@@ -64,6 +64,9 @@ export function OperationsOverview({
               <Anchor component={Link} href="/admin/systemprotokoll" size="sm">
                 Systemprotokoll
               </Anchor>
+              <Anchor component={Link} href="/admin/einstellungen" size="sm">
+                Einstellungen
+              </Anchor>
             </>
           )}
           {canLead && (

@@ -11,6 +11,7 @@ import {
   hasTotp,
   pendingTotpEnrollment,
   regenerateRecoveryCodes,
+  resetTwoFactor,
   startTotpEnrollment,
   totpIssuer,
   totpStatus,
@@ -277,5 +278,53 @@ describe("disableTotp", () => {
         at(60),
       ),
     ).rejects.toThrow(required);
+  });
+});
+
+describe("resetTwoFactor", () => {
+  const CHEF = { id: "00000000-0000-0000-0000-00000000c4ef", username: "chef" };
+
+  it("clears TOTP and the recovery codes, ends all sessions and records it", async () => {
+    const db = await freshDb();
+    const { user } = await enrolledAnna(db);
+    await db.query(
+      `INSERT INTO sessions (token_hash, user_id, expires_at)
+       VALUES ('h', $1, now() + interval '1 hour')`,
+      [user.id],
+    );
+
+    await resetTwoFactor(db, user.id, CHEF);
+
+    expect(await totpStatus(db, user.id)).toEqual({
+      enabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+    });
+    expect((await db.query("SELECT 1 FROM sessions")).rows).toEqual([]);
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "2fa-zurückgesetzt",
+      actor: "chef",
+      text: "Zwei-Faktor-Anmeldung von „anna“ zurückgesetzt",
+    });
+  });
+
+  it("refuses the admin's own, an account without TOTP, an unknown one and a malformed ID", async () => {
+    const db = await freshDb();
+    const { user } = await enrolledAnna(db);
+    await expect(
+      resetTwoFactor(db, user.id, { id: user.id, username: "anna" }),
+    ).rejects.toThrow(
+      "Die eigene Zwei-Faktor-Anmeldung lässt sich nicht zurücksetzen.",
+    );
+    await resetTwoFactor(db, user.id, CHEF);
+    await expect(resetTwoFactor(db, user.id, CHEF)).rejects.toThrow(
+      "Für dieses Konto ist keine Zwei-Faktor-Anmeldung eingerichtet.",
+    );
+    await expect(
+      resetTwoFactor(db, "00000000-0000-0000-0000-000000000099", CHEF),
+    ).rejects.toThrow("Nutzer nicht gefunden.");
+    await expect(resetTwoFactor(db, "kein-uuid", CHEF)).rejects.toThrow(
+      "Ungültige ID.",
+    );
   });
 });

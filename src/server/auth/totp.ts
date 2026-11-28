@@ -1,13 +1,14 @@
 import { generateSecret, generateURI, verifySync } from "otplib";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
-import { ValidationError } from "@/server/validation";
+import { assertUuid, ValidationError } from "@/server/validation";
 import {
   countRecoveryCodes,
   deleteRecoveryCodes,
   replaceRecoveryCodes,
 } from "./recovery-codes";
 import { openSecret, sealSecret } from "./secret-box";
+import { deleteSessionsForUser } from "./sessions";
 import { twoFactorRequired } from "./two-factor";
 import type { Role } from "./users";
 
@@ -273,4 +274,43 @@ async function usernameOf(db: Queryable, userId: string): Promise<string> {
     [userId],
   );
   return rows[0]?.username ?? "";
+}
+
+/**
+ * Setzt die Zwei-Faktor-Anmeldung eines anderen Kontos zurück (Admin):
+ * TOTP und Wiederherstellungscodes werden gelöscht, alle Sitzungen und
+ * Vor-Anmeldungen enden. Wo der zweite Faktor Pflicht ist, wird er bei der
+ * nächsten Anmeldung neu eingerichtet.
+ */
+export async function resetTwoFactor(
+  db: Db,
+  id: string,
+  actor: { id: string; username: string },
+): Promise<void> {
+  assertUuid(id);
+  if (id === actor.id) {
+    throw new ValidationError(
+      "Die eigene Zwei-Faktor-Anmeldung lässt sich nicht zurücksetzen.",
+    );
+  }
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ totp_secret: string | null }>(
+      "SELECT totp_secret FROM users WHERE id = $1 FOR UPDATE",
+      [id],
+    );
+    if (!rows[0]) throw new ValidationError("Nutzer nicht gefunden.");
+    if (!rows[0].totp_secret) {
+      throw new ValidationError(
+        "Für dieses Konto ist keine Zwei-Faktor-Anmeldung eingerichtet.",
+      );
+    }
+    const username = await clearTotp(tx, id);
+    await deleteSessionsForUser(tx, id);
+    await tx.query("DELETE FROM login_challenges WHERE user_id = $1", [id]);
+    await appendSystemLogEntry(tx, {
+      kind: "2fa-zurückgesetzt",
+      actor: actor.username,
+      text: `Zwei-Faktor-Anmeldung von „${username}“ zurückgesetzt`,
+    });
+  });
 }

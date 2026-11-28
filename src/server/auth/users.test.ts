@@ -124,6 +124,7 @@ describe("users repository", () => {
         username: "anna",
         active: false,
         lockedUntil: null,
+        twoFactor: false,
       }),
     ]);
     expect(await countAdmins(db)).toBe(0);

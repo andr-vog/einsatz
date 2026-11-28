@@ -29,6 +29,8 @@ export interface Account extends AuthenticatedUser {
   active: boolean;
   /** Bis wann die Passwort-Anmeldung gesperrt ist (Kontosperre), sonst `null`. */
   lockedUntil: Date | null;
+  /** Ob die Zwei-Faktor-Anmeldung (TOTP) eingerichtet ist. */
+  twoFactor: boolean;
 }
 
 interface UserRow {
@@ -97,9 +99,11 @@ export async function findUserById(
 
 /** Alle Konten, auch deaktivierte, alphabetisch nach Nutzername – ohne Passwort-Hash. */
 export async function listUsers(db: Queryable): Promise<Account[]> {
-  const { rows } = await db.query<UserRow & { locked_until: Date | null }>(
+  const { rows } = await db.query<
+    UserRow & { locked_until: Date | null; two_factor: boolean }
+  >(
     `SELECT u.id, u.username, u.password_hash, u.role, u.deactivated_at,
-            l.locked_until
+            l.locked_until, u.totp_secret IS NOT NULL AS two_factor
        FROM users u
        LEFT JOIN login_locks l
          ON l.username_lower = lower(u.username) AND l.locked_until > now()
@@ -109,6 +113,7 @@ export async function listUsers(db: Queryable): Promise<Account[]> {
     ...toAuthenticatedUser(row),
     active: row.deactivated_at === null,
     lockedUntil: row.locked_until ? new Date(row.locked_until) : null,
+    twoFactor: row.two_factor,
   }));
 }
 

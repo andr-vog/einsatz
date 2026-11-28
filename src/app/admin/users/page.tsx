@@ -6,6 +6,7 @@ import { getDb } from "@/server/db/pg";
 import {
   createAccountAction,
   resetPasswordAction,
+  resetTwoFactorAction,
   setAccountActiveAction,
   setRoleAction,
   unlockAccountAction,
@@ -20,6 +21,7 @@ export default async function UsersAdminPage() {
     role: u.role,
     active: u.active,
     lockedUntil: u.lockedUntil?.toISOString() ?? null,
+    twoFactor: u.twoFactor,
   }));
 
   return (
@@ -34,6 +36,7 @@ export default async function UsersAdminPage() {
           onResetPassword={resetPasswordAction}
           onSetActive={setAccountActiveAction}
           onUnlock={unlockAccountAction}
+          onResetTwoFactor={resetTwoFactorAction}
           currentUserId={admin.id}
         />
       </Stack>

@@ -69,6 +69,19 @@ describe("OperationsOverview", () => {
     );
   });
 
+  it("links admins, and only admins, to the Einstellungen", () => {
+    const { unmount } = render(
+      <OperationsOverview operations={[]} createAction={noop} isAdmin />,
+    );
+    expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
+      "href",
+      "/admin/einstellungen",
+    );
+    unmount();
+    render(<OperationsOverview operations={[]} createAction={noop} canLead />);
+    expect(screen.queryByRole("link", { name: "Einstellungen" })).toBeNull();
+  });
+
   it("links admins, and only admins, to the Systemprotokoll", () => {
     const { unmount } = render(
       <OperationsOverview operations={[]} createAction={noop} isAdmin />,
