@@ -2,8 +2,14 @@ import { generateSecret, generateURI, verifySync } from "otplib";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
-import { replaceRecoveryCodes } from "./recovery-codes";
+import {
+  countRecoveryCodes,
+  deleteRecoveryCodes,
+  replaceRecoveryCodes,
+} from "./recovery-codes";
 import { openSecret, sealSecret } from "./secret-box";
+import { twoFactorRequired } from "./two-factor";
+import type { Role } from "./users";
 
 const DEFAULT_ISSUER = "Einsatz (DRK)";
 /** ±1 Zeitschritt von 30 Sekunden, wie Authenticator-Apps es erwarten. */
@@ -166,4 +172,105 @@ function checkCode(
     // Fenster liegt (etwa nach einer zurückgestellten Uhr): kein gültiger Code.
     return null;
   }
+}
+
+export interface TotpStatus {
+  enabled: boolean;
+  enabledAt: Date | null;
+  recoveryCodesLeft: number;
+}
+
+export async function totpStatus(
+  db: Queryable,
+  userId: string,
+): Promise<TotpStatus> {
+  const { rows } = await db.query<{ totp_enabled_at: Date | null }>(
+    "SELECT totp_enabled_at FROM users WHERE id = $1 AND totp_secret IS NOT NULL",
+    [userId],
+  );
+  const enabledAt = rows[0]?.totp_enabled_at ?? null;
+  return {
+    enabled: rows.length > 0,
+    enabledAt: enabledAt ? new Date(enabledAt) : null,
+    recoveryCodesLeft: await countRecoveryCodes(db, userId),
+  };
+}
+
+/**
+ * Ersetzt die Wiederherstellungscodes, wenn ein gültiger TOTP-Code es
+ * bestätigt; ohne gültigen Code `null`.
+ */
+export async function regenerateRecoveryCodes(
+  db: Db,
+  userId: string,
+  code: string,
+  now: Date = new Date(),
+): Promise<string[] | null> {
+  if (!(await verifyUserTotp(db, userId, code, now))) return null;
+  return db.transaction(async (tx) => {
+    const codes = await replaceRecoveryCodes(tx, userId);
+    const username = await usernameOf(tx, userId);
+    await appendSystemLogEntry(tx, {
+      kind: "wiederherstellungscodes-erzeugt",
+      actor: username,
+      text: `Neue Wiederherstellungscodes für „${username}“ erzeugt`,
+    });
+    return codes;
+  });
+}
+
+/**
+ * Schaltet TOTP mit einem gültigen Code ab, nur wo der zweite Faktor keine
+ * Pflicht ist; liefert, ob der Code stimmte. Wo er Pflicht ist, kann nur ein
+ * Admin TOTP zurücksetzen.
+ */
+export async function disableTotp(
+  db: Db,
+  userId: string,
+  code: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const { rows } = await db.query<{ role: Role }>(
+    "SELECT role FROM users WHERE id = $1",
+    [userId],
+  );
+  if (!rows[0]) throw new ValidationError("Nutzer nicht gefunden.");
+  if (await twoFactorRequired(db, rows[0].role)) {
+    throw new ValidationError(
+      "Für dieses Konto ist die Zwei-Faktor-Anmeldung Pflicht; abschalten kann sie nur ein Admin per Zurücksetzen.",
+    );
+  }
+  if (!(await verifyUserTotp(db, userId, code, now))) return false;
+  await db.transaction(async (tx) => {
+    const username = await clearTotp(tx, userId);
+    await appendSystemLogEntry(tx, {
+      kind: "2fa-abgeschaltet",
+      actor: username,
+      text: `Zwei-Faktor-Anmeldung (TOTP) für „${username}“ abgeschaltet`,
+    });
+  });
+  return true;
+}
+
+/** Löscht TOTP und Wiederherstellungscodes eines Nutzers; liefert seinen Namen. */
+export async function clearTotp(
+  tx: Queryable,
+  userId: string,
+): Promise<string> {
+  await tx.query(
+    `UPDATE users SET totp_secret = NULL, totp_pending_secret = NULL,
+            totp_enabled_at = NULL, totp_last_step = NULL
+      WHERE id = $1`,
+    [userId],
+  );
+  await deleteRecoveryCodes(tx, userId);
+  return usernameOf(tx, userId);
+}
+
+async function usernameOf(db: Queryable, userId: string): Promise<string> {
+  const { rows } = await db.query<{ username: string }>(
+    "SELECT username FROM users WHERE id = $1",
+    [userId],
+  );
+  return rows[0]?.username ?? "";
 }

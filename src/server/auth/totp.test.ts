@@ -7,10 +7,13 @@ import { freshDb } from "@/test/db";
 import { countRecoveryCodes } from "./recovery-codes";
 import {
   confirmTotpEnrollment,
+  disableTotp,
   hasTotp,
   pendingTotpEnrollment,
+  regenerateRecoveryCodes,
   startTotpEnrollment,
   totpIssuer,
+  totpStatus,
   verifyUserTotp,
 } from "./totp";
 import { insertUser } from "./users";
@@ -163,5 +166,116 @@ describe("verifyUserTotp", () => {
     ]) {
       expect(await verifyUserTotp(db, user.id, bad, NOW)).toBe(false);
     }
+  });
+});
+
+describe("totpStatus", () => {
+  it("says whether TOTP is on, since when, and how many recovery codes are left", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    expect(await totpStatus(db, user.id)).toEqual({
+      enabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+    });
+    const { secret } = await startTotpEnrollment(db, user.id);
+    await confirmTotpEnrollment(db, user.id, codeAt(secret, NOW), NOW);
+    expect(await totpStatus(db, user.id)).toEqual({
+      enabled: true,
+      enabledAt: NOW,
+      recoveryCodesLeft: 10,
+    });
+  });
+});
+
+describe("regenerateRecoveryCodes", () => {
+  it("replaces the codes with a valid TOTP code and records it", async () => {
+    const db = await freshDb();
+    const { user, secret } = await enrolledAnna(db);
+
+    const codes = await regenerateRecoveryCodes(
+      db,
+      user.id,
+      codeAt(secret, at(60)),
+      at(60),
+    );
+
+    expect(codes).toHaveLength(10);
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "wiederherstellungscodes-erzeugt",
+      actor: "anna",
+      text: "Neue Wiederherstellungscodes für „anna“ erzeugt",
+    });
+  });
+
+  it("changes nothing without a valid code", async () => {
+    const db = await freshDb();
+    const { user } = await enrolledAnna(db);
+    expect(
+      await regenerateRecoveryCodes(db, user.id, "000000", at(60)),
+    ).toBeNull();
+    expect(await countRecoveryCodes(db, user.id)).toBe(10);
+  });
+});
+
+describe("disableTotp", () => {
+  async function enrolledMitarbeit(db: Db) {
+    const user = await insertUser(db, {
+      username: "carla",
+      passwordHash: "x",
+      role: "mitarbeit",
+    });
+    const { secret } = await startTotpEnrollment(db, user.id);
+    await confirmTotpEnrollment(db, user.id, codeAt(secret, NOW), NOW);
+    return { user, secret };
+  }
+
+  it("turns TOTP off for Mitarbeit without the requirement, with a valid code, and records it", async () => {
+    const db = await freshDb();
+    const { user, secret } = await enrolledMitarbeit(db);
+
+    expect(await disableTotp(db, user.id, codeAt(secret, at(60)), at(60))).toBe(
+      true,
+    );
+
+    expect(await totpStatus(db, user.id)).toEqual({
+      enabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+    });
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "2fa-abgeschaltet",
+      actor: "carla",
+      text: "Zwei-Faktor-Anmeldung (TOTP) für „carla“ abgeschaltet",
+    });
+  });
+
+  it("keeps TOTP on with a wrong code", async () => {
+    const db = await freshDb();
+    const { user } = await enrolledMitarbeit(db);
+    expect(await disableTotp(db, user.id, "000000", at(60))).toBe(false);
+    expect(await hasTotp(db, user.id)).toBe(true);
+  });
+
+  it("refuses where the second factor is required", async () => {
+    const db = await freshDb();
+    const { user, secret } = await enrolledAnna(db);
+    const required = new ValidationError(
+      "Für dieses Konto ist die Zwei-Faktor-Anmeldung Pflicht; abschalten kann sie nur ein Admin per Zurücksetzen.",
+    );
+    await expect(
+      disableTotp(db, user.id, codeAt(secret, at(60)), at(60)),
+    ).rejects.toThrow(required);
+
+    const mitarbeit = await enrolledMitarbeit(db);
+    await db.query("UPDATE app_settings SET two_factor_for_all = true");
+    await expect(
+      disableTotp(
+        db,
+        mitarbeit.user.id,
+        codeAt(mitarbeit.secret, at(60)),
+        at(60),
+      ),
+    ).rejects.toThrow(required);
   });
 });

@@ -39,6 +39,8 @@ export interface EnrollmentFormProps {
   secret: string;
   /** Wohin es nach dem Notieren der Codes weitergeht. */
   next?: string;
+  /** Der Satz vor der Anleitung; bei der Anmeldung: die Pflicht. */
+  intro?: string;
 }
 
 /** Richtet TOTP ein: QR-Code scannen, Code bestätigen, Codes notieren. */
@@ -47,6 +49,7 @@ export function EnrollmentForm({
   uri,
   secret,
   next = "/operations",
+  intro = "Für dieses Konto ist ein zweiter Faktor Pflicht.",
 }: EnrollmentFormProps) {
   const [state, formAction, pending] = useActionState(action, {});
 
@@ -79,9 +82,9 @@ export function EnrollmentForm({
         ) : (
           <>
             <Text size="sm">
-              Für dieses Konto ist ein zweiter Faktor Pflicht. QR-Code mit einer
-              Authenticator-App scannen (etwa Aegis, Google Authenticator oder
-              Microsoft Authenticator) und den angezeigten Code eingeben.
+              {intro} QR-Code mit einer Authenticator-App scannen (etwa Aegis,
+              Google Authenticator oder Microsoft Authenticator) und den
+              angezeigten Code eingeben.
             </Text>
             <Box bg="white" p="sm" w="fit-content" mx="auto">
               <QRCode
