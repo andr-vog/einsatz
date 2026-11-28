@@ -17,6 +17,7 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 09 | Kartenoverlay aus Kachel-Export (Drohnen-Orthofotos) | – |
 | 10 | Betrieb und Härtung | parallel, spätestens vor Produktivbetrieb |
 | 11 | Einsatzabschluss mit PDF/A-Archiv und Versand | 02 |
+| 12 | Fahrzeuge aus den Stammdaten im Einsatz | 01, Stammdaten |
 
 ## Zielarchitektur
 
