@@ -9,9 +9,17 @@ import {
   lockedUntil,
   recordFailure,
 } from "./account-lock";
+import {
+  type Challenge,
+  countChallengeFailure,
+  deleteChallenge,
+  findChallenge,
+} from "./login-challenges";
 import { DUMMY_PASSWORD_HASH, verifyPassword } from "./password";
 import type { LoginRateLimiter } from "./rate-limit";
+import { countRecoveryCodes, redeemRecoveryCode } from "./recovery-codes";
 import { deleteExpiredSessions, insertSession } from "./sessions";
+import { verifyUserTotp } from "./totp";
 import type { User } from "./users";
 import { findUserByUsername } from "./users";
 
@@ -77,36 +85,132 @@ export async function attemptLogin(
     return checked.user;
   });
   if (attempt.status === "rate-limited") return attempt;
-  const user = attempt.result;
-  if (user) {
-    await clearFailures(db, username);
-    await appendSystemLogEntry(db, {
-      kind: "anmeldung-erfolgreich",
-      actor: user.username,
-      text: `Anmeldung von „${user.username}“ mit Passwort`,
-      ip: truncatedIp(ip),
-    });
-    return { status: "ok", user };
-  }
+  // Ein richtiges Passwort allein ist noch keine Anmeldung: Protokoll und
+  // Zurücksetzen der Fehlversuche folgen erst mit completeLogin.
+  if (attempt.result) return { status: "ok", user: attempt.result };
   const known = await findUserByUsername(db, username);
-  await appendSystemLogEntry(db, {
-    kind: "anmeldung-fehlgeschlagen",
-    actor: known?.username ?? null,
-    text: known
+  await recordLoginFailure(
+    db,
+    username,
+    known?.username ?? null,
+    known
       ? `Anmeldung von „${known.username}“ fehlgeschlagen${deactivated ? " (Konto deaktiviert)" : ""}`
       : "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen",
+    ip,
+  );
+  return { status: "invalid" };
+}
+
+/**
+ * Hält einen Fehlversuch im Systemprotokoll fest, zählt ihn für die
+ * Kontosperre und meldet eine dadurch ausgelöste Sperre eines Kontos.
+ */
+async function recordLoginFailure(
+  db: Queryable,
+  typedUsername: string,
+  knownUsername: string | null,
+  text: string,
+  ip: string,
+): Promise<{ lockedNow: boolean }> {
+  await appendSystemLogEntry(db, {
+    kind: "anmeldung-fehlgeschlagen",
+    actor: knownUsername,
+    text,
     ip: truncatedIp(ip),
   });
-  const { lockedNow } = await recordFailure(db, username);
-  if (lockedNow && known) {
+  const { lockedNow } = await recordFailure(db, typedUsername);
+  if (lockedNow && knownUsername) {
     await appendSystemLogEntry(db, {
       kind: "anmeldung-gesperrt",
-      actor: known.username,
-      text: `Passwort-Anmeldung von „${known.username}“ nach ${LOCK_AFTER_FAILURES} Fehlversuchen für ${LOCK_DURATION_MS / 60_000} Minuten gesperrt`,
+      actor: knownUsername,
+      text: `Passwort-Anmeldung von „${knownUsername}“ nach ${LOCK_AFTER_FAILURES} Fehlversuchen für ${LOCK_DURATION_MS / 60_000} Minuten gesperrt`,
       ip: truncatedIp(ip),
     });
   }
-  return { status: "invalid" };
+  return { lockedNow };
+}
+
+/** Womit sich jemand angemeldet hat, wie es im Systemprotokoll steht. */
+export type LoginMethod =
+  | "Passwort"
+  | "Passwort und TOTP"
+  | "Wiederherstellungscode";
+
+/**
+ * Schließt eine Anmeldung ab: Die Fehlversuche verfallen, das
+ * Systemprotokoll hält Anmeldung und Verfahren fest, und eine Sitzung
+ * entsteht.
+ */
+export async function completeLogin(
+  db: Db,
+  user: { id: string; username: string },
+  ip: string,
+  method: LoginMethod,
+): Promise<{ token: string; expiresAt: Date }> {
+  await clearFailures(db, user.username);
+  await appendSystemLogEntry(db, {
+    kind: "anmeldung-erfolgreich",
+    actor: user.username,
+    text: `Anmeldung von „${user.username}“ mit ${method}`,
+    ip: truncatedIp(ip),
+  });
+  return createSession(db, user.id);
+}
+
+export type SecondFactorResult =
+  | { status: "ok"; user: Challenge; method: LoginMethod }
+  | { status: "invalid" }
+  | { status: "expired" }
+  | { status: "locked" };
+
+/**
+ * Prüft den zweiten Faktor einer Vor-Anmeldung: einen TOTP-Code oder einen
+ * Wiederherstellungscode. Ein Fehlversuch steht im Systemprotokoll und zählt
+ * für die Kontosperre; nach fünf endet die Vor-Anmeldung. Ist das Konto
+ * gesperrt, gilt auch der richtige Code nicht.
+ */
+export async function verifySecondFactor(
+  db: Queryable,
+  challengeToken: string,
+  code: string,
+  ip: string,
+): Promise<SecondFactorResult> {
+  const challenge = await findChallenge(db, challengeToken, "zweiter-faktor");
+  if (!challenge) return { status: "expired" };
+  if (await lockedUntil(db, challenge.username)) {
+    await deleteChallenge(db, challengeToken);
+    return { status: "locked" };
+  }
+  const typed = typeof code === "string" ? code.trim() : "";
+  if (/^\d{6}$/.test(typed)) {
+    if (await verifyUserTotp(db, challenge.userId, typed)) {
+      await deleteChallenge(db, challengeToken);
+      return { status: "ok", user: challenge, method: "Passwort und TOTP" };
+    }
+  } else if (await redeemRecoveryCode(db, challenge.userId, typed)) {
+    await deleteChallenge(db, challengeToken);
+    const left = await countRecoveryCodes(db, challenge.userId);
+    await appendSystemLogEntry(db, {
+      kind: "wiederherstellungscode-genutzt",
+      actor: challenge.username,
+      text: `Wiederherstellungscode von „${challenge.username}“ genutzt, noch ${left} übrig`,
+      ip: truncatedIp(ip),
+    });
+    return { status: "ok", user: challenge, method: "Wiederherstellungscode" };
+  }
+  const { lockedNow } = await recordLoginFailure(
+    db,
+    challenge.username,
+    challenge.username,
+    `Anmeldung von „${challenge.username}“ fehlgeschlagen (zweiter Faktor)`,
+    ip,
+  );
+  if (lockedNow) {
+    await deleteChallenge(db, challengeToken);
+    return { status: "locked" };
+  }
+  const { ended } = await countChallengeFailure(db, challengeToken);
+  return ended ? { status: "expired" } : { status: "invalid" };
 }
 
 /** Erzeugt eine Session und liefert deren Token samt Ablaufzeitpunkt. */

@@ -1,7 +1,9 @@
+import { generateSync } from "otplib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hashPassword } from "@/server/auth/password";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
+import { confirmTotpEnrollment, startTotpEnrollment } from "@/server/auth/totp";
 import { insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import {
@@ -41,6 +43,9 @@ vi.mock("next/headers", () => ({
     get: (name: string) => state.cookieJar.get(name),
     set: (name: string, value: string, options?: CookieOptions) => {
       state.cookieJar.set(name, { value, options });
+    },
+    delete: (name: string | { name: string }) => {
+      state.cookieJar.delete(typeof name === "string" ? name : name.name);
     },
   }),
 }));
@@ -86,10 +91,11 @@ const actAs: ActAs = async (caller) => {
 beforeEach(async () => {
   state.db = await freshDb();
   state.cookieJar.clear();
+  // Mitarbeit ohne Pflicht zum zweiten Faktor: Das Passwort allein meldet an.
   ({ id: annaId } = await insertUser(state.db as Db, {
     username: "anna",
     passwordHash: await hashPassword(PASSWORD),
-    role: "fuehrung",
+    role: "mitarbeit",
   }));
 });
 
@@ -198,6 +204,73 @@ describe("loginAction session", () => {
     );
 
     expect(await findUserBySessionToken(db(), token)).not.toBeNull();
+  });
+});
+
+describe("loginAction with a second factor", () => {
+  const db = () => state.db as Db;
+  const challengeCookie = () => state.cookieJar.get("einsatz_login");
+
+  async function aUser(
+    username: string,
+    role: "admin" | "fuehrung" | "mitarbeit",
+  ) {
+    return insertUser(db(), {
+      username,
+      passwordHash: await hashPassword(PASSWORD),
+      role,
+    });
+  }
+
+  async function loginTo(username: string) {
+    state.forwardedFor = "198.51.100.40";
+    const form = new FormData();
+    form.set("username", username);
+    form.set("password", PASSWORD);
+    try {
+      return await loginAction({}, form);
+    } catch (error) {
+      return error as { redirectTo?: string };
+    }
+  }
+
+  it.each(["admin", "fuehrung"] as const)(
+    "sends %s without TOTP to set it up, without a session yet",
+    async (role) => {
+      await aUser("bert", role);
+      expect(await loginTo("bert")).toMatchObject({
+        redirectTo: "/login/2fa-einrichten",
+      });
+      expect(challengeCookie()).toMatchObject({
+        options: expect.objectContaining({
+          httpOnly: true,
+          sameSite: "strict",
+          path: "/login",
+        }),
+      });
+      expect(state.cookieJar.get("einsatz_session")).toBeUndefined();
+      expect((await db().query("SELECT 1 FROM sessions")).rows).toHaveLength(0);
+    },
+  );
+
+  it("sends Mitarbeit without TOTP to set it up once „2FA für alle“ is on", async () => {
+    await db().query("UPDATE app_settings SET two_factor_for_all = true");
+    expect(await loginTo("anna")).toMatchObject({
+      redirectTo: "/login/2fa-einrichten",
+    });
+  });
+
+  it("asks anyone with TOTP for the second factor, Mitarbeit too", async () => {
+    const { secret } = await startTotpEnrollment(db(), annaId);
+    await confirmTotpEnrollment(
+      db(),
+      annaId,
+      generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
+    );
+    expect(await loginTo("anna")).toMatchObject({
+      redirectTo: "/login/zweiter-faktor",
+    });
+    expect(state.cookieJar.get("einsatz_session")).toBeUndefined();
   });
 });
 

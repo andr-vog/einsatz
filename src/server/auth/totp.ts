@@ -42,6 +42,27 @@ export async function startTotpEnrollment(
 }
 
 /**
+ * Wie {@link startTotpEnrollment}, nutzt aber ein schon vorgemerktes
+ * Geheimnis weiter, damit eine erneut geladene Seite denselben QR-Code zeigt.
+ */
+export async function pendingTotpEnrollment(
+  db: Queryable,
+  userId: string,
+): Promise<{ secret: string; uri: string }> {
+  const { rows } = await db.query<{
+    username: string;
+    totp_pending_secret: string | null;
+  }>("SELECT username, totp_pending_secret FROM users WHERE id = $1", [userId]);
+  const pending = rows[0]?.totp_pending_secret;
+  if (!pending) return startTotpEnrollment(db, userId);
+  const secret = openSecret(pending);
+  return {
+    secret,
+    uri: generateURI({ issuer: totpIssuer(), label: rows[0].username, secret }),
+  };
+}
+
+/**
  * Bestätigt die Einrichtung mit einem Code aus der App: TOTP ist danach an,
  * die zehn Wiederherstellungscodes kommen einmalig zurück, und das
  * Systemprotokoll hält es fest.

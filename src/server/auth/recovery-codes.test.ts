@@ -4,8 +4,8 @@ import { freshDb } from "@/test/db";
 import {
   countRecoveryCodes,
   RECOVERY_CODE_COUNT,
+  redeemRecoveryCode,
   replaceRecoveryCodes,
-  useRecoveryCode,
 } from "./recovery-codes";
 import { insertUser } from "./users";
 
@@ -45,13 +45,13 @@ describe("recovery codes", () => {
     const [code] = await replaceRecoveryCodes(db, user.id);
 
     expect(
-      await useRecoveryCode(
+      await redeemRecoveryCode(
         db,
         user.id,
         ` ${code.replaceAll("-", "").toLowerCase()} `,
       ),
     ).toBe(true);
-    expect(await useRecoveryCode(db, user.id, code)).toBe(false);
+    expect(await redeemRecoveryCode(db, user.id, code)).toBe(false);
     expect(await countRecoveryCodes(db, user.id)).toBe(9);
   });
 
@@ -66,9 +66,9 @@ describe("recovery codes", () => {
     const [code] = await replaceRecoveryCodes(db, other.id);
     await replaceRecoveryCodes(db, user.id);
 
-    expect(await useRecoveryCode(db, user.id, code)).toBe(false);
-    expect(await useRecoveryCode(db, user.id, "AAAA-AAAA-AA")).toBe(false);
-    expect(await useRecoveryCode(db, user.id, 7 as unknown as string)).toBe(
+    expect(await redeemRecoveryCode(db, user.id, code)).toBe(false);
+    expect(await redeemRecoveryCode(db, user.id, "AAAA-AAAA-AA")).toBe(false);
+    expect(await redeemRecoveryCode(db, user.id, 7 as unknown as string)).toBe(
       false,
     );
   });
@@ -77,11 +77,11 @@ describe("recovery codes", () => {
     const db = await freshDb();
     const user = await anna(db);
     const old = await replaceRecoveryCodes(db, user.id);
-    await useRecoveryCode(db, user.id, old[0]);
+    await redeemRecoveryCode(db, user.id, old[0]);
 
     await replaceRecoveryCodes(db, user.id);
 
-    expect(await useRecoveryCode(db, user.id, old[1])).toBe(false);
+    expect(await redeemRecoveryCode(db, user.id, old[1])).toBe(false);
     expect(await countRecoveryCodes(db, user.id)).toBe(10);
   });
 });
