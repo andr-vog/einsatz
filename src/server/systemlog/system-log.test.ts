@@ -4,6 +4,7 @@ import {
   appendSystemLogEntry,
   listSystemLogEntries,
   listSystemLogPage,
+  pruneLoginEntries,
   type SystemLogKind,
 } from "./system-log";
 
@@ -130,5 +131,70 @@ describe("listSystemLogPage", () => {
         beforeId: "00000000-0000-0000-0000-000000000099",
       }),
     ).toEqual({ entries: [], hasMore: false });
+  });
+});
+
+describe("keeping login entries for 90 days", () => {
+  /** Ein Eintrag der Art `kind`, `days` Tage alt. */
+  async function entryAged(
+    db: Awaited<ReturnType<typeof freshDb>>,
+    kind: SystemLogKind,
+    days: number,
+  ) {
+    await db.query(
+      `INSERT INTO system_log (id, occurred_at, kind, actor, text)
+       VALUES (gen_random_uuid(), now() - make_interval(days => $2), $1, null, $3)`,
+      [kind, days, `${kind} vor ${days} Tagen`],
+    );
+  }
+  const texts = async (db: Awaited<ReturnType<typeof freshDb>>) =>
+    (await listSystemLogEntries(db)).map((e) => e.text).toSorted();
+
+  it("names 90 days in one place, the database", async () => {
+    const db = await freshDb();
+    const { rows } = await db.query<{ days: number }>(
+      "SELECT extract(day FROM system_log_login_retention())::int AS days",
+    );
+    expect(rows[0].days).toBe(90);
+  });
+
+  it("prunes only login entries older than 90 days", async () => {
+    const db = await freshDb();
+    await entryAged(db, "anmeldung-erfolgreich", 91);
+    await entryAged(db, "anmeldung-fehlgeschlagen", 120);
+    await entryAged(db, "anmeldung-erfolgreich", 89);
+    await entryAged(db, "nutzer-angelegt", 400);
+    await entryAged(db, "fahrzeug-angelegt", 400);
+
+    expect(await pruneLoginEntries(db)).toBe(2);
+
+    expect(await texts(db)).toEqual([
+      "anmeldung-erfolgreich vor 89 Tagen",
+      "fahrzeug-angelegt vor 400 Tagen",
+      "nutzer-angelegt vor 400 Tagen",
+    ]);
+  });
+
+  it("lets the database delete nothing else, even directly", async () => {
+    const db = await freshDb();
+    await entryAged(db, "anmeldung-erfolgreich", 89);
+    await entryAged(db, "nutzer-angelegt", 400);
+    await entryAged(db, "anmeldung-erfolgreich", 91);
+
+    for (const sql of [
+      "DELETE FROM system_log WHERE kind = 'nutzer-angelegt'",
+      "DELETE FROM system_log WHERE occurred_at > now() - interval '90 days'",
+      "DELETE FROM system_log",
+      "TRUNCATE system_log",
+      "UPDATE system_log SET text = 'anders' WHERE kind LIKE 'anmeldung-%'",
+    ]) {
+      await expect(db.query(sql)).rejects.toThrow(/nicht änderbar/);
+    }
+    expect(await texts(db)).toHaveLength(3);
+
+    await db.query(
+      "DELETE FROM system_log WHERE occurred_at < now() - interval '90 days' AND kind LIKE 'anmeldung-%'",
+    );
+    expect(await texts(db)).toHaveLength(2);
   });
 });

@@ -50,7 +50,11 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   Stammdaten werden nie gelöscht, nur deaktiviert; jede Änderung landet im
   Systemprotokoll.
 - **Systemprotokoll** für Admins: Anmeldungen mit gekürzter IP-Adresse,
-  Änderungen an Nutzerkonten und an den Stammdaten.
+  Änderungen an Nutzerkonten und an den Stammdaten. Anmeldeeinträge löscht ein
+  täglicher Aufräumlauf im Server nach 90 Tagen; alle anderen Einträge bleiben
+  dauerhaft. Die Frist steht an einer Stelle, in der Datenbankfunktion
+  `system_log_login_retention()` (Migration `030_system_log_retention.sql`);
+  über sie verweigert die Datenbank auch jedes andere Löschen.
 - **Ansichtslinks**, um die Lagekarte ohne Konto zu teilen.
 - **Live-Aktualisierung** für alle Betrachter über Server-Sent Events.
 

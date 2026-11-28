@@ -5,5 +5,9 @@ export async function register() {
     refuseToStartWithoutTiles();
     const { startTraccar } = await import("@/server/traccar/traccar");
     startTraccar();
+    const { startLoginLogPruning } = await import(
+      "@/server/systemlog/login-log-pruning"
+    );
+    startLoginLogPruning();
   }
 }

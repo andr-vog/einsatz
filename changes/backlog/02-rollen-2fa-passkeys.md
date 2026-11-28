@@ -60,7 +60,8 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 - Sitzungen nach Passwortwechsel, 2FA-Reset, Rollenwechsel oder Deaktivieren invalidieren.
 - Sitzungs-Cookies mit `HttpOnly`, `Secure`, `SameSite=Lax` oder strenger.
 - Anmeldeereignisse (erfolgreich, fehlgeschlagen, gesperrt, 2FA-Reset) und Änderungen an Nutzerkonten im bestehenden **Systemprotokoll**: für technische Ereignisse ohne Einsatzbezug, nicht änderbar, getrennt vom ETB und vom technischen Einsatzprotokoll. Einsehbar nur für Admins auf einer eigenen Seite.
-- IP-Adressen im Systemprotokoll nur gekürzt: IPv4 ohne letztes Oktett, IPv6 auf /48. Bei Fehlversuchen steht der Nutzername nur, wenn das Konto existiert, sonst „unbekannter Nutzername“.
+- IP-Adressen im Systemprotokoll nur gekürzt: IPv4 ohne letztes Oktett, IPv6 auf /48. Bei Fehlversuchen steht der Nutzername nur, wenn das Konto existiert, sonst „unbekannter Nutzername“. Stimmt das Passwort, ist das Konto aber deaktiviert, steht dort „fehlgeschlagen (Konto deaktiviert)“; die Meldung an den Nutzer bleibt allgemein.
+- Anmeldeeinträge im Systemprotokoll werden nach 90 Tagen automatisch gelöscht (täglicher Aufräumlauf im Server). Die Datenbank erlaubt das Löschen nur für diese Einträge und nur nach Ablauf der Frist; alle anderen Einträge bleiben unlöschbar, Leeren bleibt gesperrt. Die Frist steht an einer Stelle (Datenbankfunktion `system_log_login_retention()`).
 
 ## Akzeptanzkriterien
 
