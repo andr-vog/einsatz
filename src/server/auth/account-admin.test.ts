@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { appendEntry, listEntries } from "@/server/journal/journal";
+import { listLogEntries } from "@/server/operationlog/operation-log";
 import { insertOperation } from "@/server/operations/operations";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
@@ -15,6 +16,7 @@ import {
   setAccountActive,
   setRole,
 } from "./account-admin";
+import { assignMember, isMember } from "./operation-members";
 import { hashPassword, verifyPassword } from "./password";
 import { LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
 import { findUserBySessionToken, insertSession } from "./sessions";
@@ -256,6 +258,28 @@ describe("setRole (last-admin protection)", () => {
     expect(
       (await logged(db)).filter((e) => e.kind === "nutzer-rolle-geändert"),
     ).toHaveLength(1);
+  });
+
+  it("refuses Einsatzleiter mobil until it can log in with a passkey", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const anna = await createAnna(db);
+    const refusal = new ValidationError(
+      "Die Rolle Einsatzleiter mobil lässt sich erst mit der Anmeldung per Passkey vergeben.",
+    );
+
+    await expect(
+      setRole(db, anna.id, "einsatzleiter_mobil", "chef"),
+    ).rejects.toThrow(refusal);
+    await expect(
+      createAccount(db, {
+        username: "el",
+        password: "a-good-password",
+        role: "einsatzleiter_mobil",
+      }),
+    ).rejects.toThrow(refusal);
+    expect((await findUserById(db, anna.id))?.role).toBe("fuehrung");
+    expect(await findUserByUsername(db, "el")).toBeNull();
   });
 
   it("refuses an unknown role", async () => {
@@ -508,6 +532,49 @@ describe("setAccountActive", () => {
 
     const [entry] = await listEntries(db, op.id);
     expect(entry).toMatchObject({ text: "Lage", author: "anna" });
+  });
+});
+
+describe("the Zuweisungen of a Mitarbeit", () => {
+  async function assignedCarla(db: Db) {
+    await seedAdmin(db);
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    const carla = await createAccount(db, {
+      username: "carla",
+      password: "a-good-password",
+      role: "mitarbeit",
+    });
+    await assignMember(db, op.id, carla.id, "chef");
+    return { op, carla };
+  }
+
+  it("end when the role moves away from Mitarbeit, and stay ended when it comes back", async () => {
+    const db = await freshDb();
+    const { op, carla } = await assignedCarla(db);
+
+    await setRole(db, carla.id, "fuehrung", "chef");
+    await setRole(db, carla.id, "mitarbeit", "chef");
+
+    expect(await isMember(db, op.id, carla.id)).toBe(false);
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "mitarbeit-entzogen",
+      actor: "chef",
+      text: "Zuweisung von Nutzer „carla“ entzogen (Rolle geändert)",
+    });
+  });
+
+  it("end when the account is deactivated, and stay ended when it is reactivated", async () => {
+    const db = await freshDb();
+    const { op, carla } = await assignedCarla(db);
+
+    await setAccountActive(db, carla.id, false, CHEF);
+    await setAccountActive(db, carla.id, true, CHEF);
+
+    expect(await isMember(db, op.id, carla.id)).toBe(false);
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "mitarbeit-entzogen",
+      text: "Zuweisung von Nutzer „carla“ entzogen (Konto deaktiviert)",
+    });
   });
 });
 

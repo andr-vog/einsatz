@@ -169,6 +169,7 @@ export default async function LageansichtPage({
         assignable: await listAssignableUsers(db),
         onAssign: assignMemberAction.bind(null, operation.id),
         onUnassign: unassignMemberAction.bind(null, operation.id),
+        readOnly: operation.status !== "active",
       }
     : null;
   const operationLog = (await listLogEntries(db, operation.id)).map((e) => ({

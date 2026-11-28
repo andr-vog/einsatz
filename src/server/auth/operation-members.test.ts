@@ -6,6 +6,7 @@ import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
   assignMember,
+  endAssignmentsOf,
   isMember,
   listAssignableUsers,
   listMembers,
@@ -112,6 +113,22 @@ describe("unassignMember", () => {
   });
 });
 
+describe("unassignMember in a closed Einsatz", () => {
+  it("refuses and keeps the Zuweisung", async () => {
+    const { db, op } = await setup();
+    const carla = await aUser(db, "carla");
+    await assignMember(db, op.id, carla.id, "anna");
+    await db.query("UPDATE operations SET status = 'closed' WHERE id = $1", [
+      op.id,
+    ]);
+
+    await expect(unassignMember(db, op.id, carla.id, "anna")).rejects.toThrow(
+      "Der Einsatz ist abgeschlossen.",
+    );
+    expect(await isMember(db, op.id, carla.id)).toBe(true);
+  });
+});
+
 describe("listAssignableUsers", () => {
   it("lists the active Mitarbeit by name", async () => {
     const { db } = await setup();
@@ -136,5 +153,31 @@ describe("listOperationIdsOfMember", () => {
     const carla = await aUser(db, "carla");
     await assignMember(db, op.id, carla.id, "anna");
     expect(await listOperationIdsOfMember(db, carla.id)).toEqual([op.id]);
+  });
+});
+
+describe("endAssignmentsOf", () => {
+  it("ends every Zuweisung of a Nutzer and records it in each Einsatz", async () => {
+    const { db, op } = await setup();
+    const other = await insertOperation(db, { name: "B", description: null });
+    const carla = await aUser(db, "carla");
+    const dora = await aUser(db, "dora");
+    await assignMember(db, op.id, carla.id, "anna");
+    await assignMember(db, other.id, carla.id, "anna");
+    await assignMember(db, op.id, dora.id, "anna");
+
+    await db.transaction((tx) =>
+      endAssignmentsOf(tx, carla.id, "chef", "Konto deaktiviert"),
+    );
+
+    expect(await listOperationIdsOfMember(db, carla.id)).toEqual([]);
+    expect(await isMember(db, op.id, dora.id)).toBe(true);
+    for (const id of [op.id, other.id]) {
+      expect((await listLogEntries(db, id)).at(-1)).toMatchObject({
+        kind: "mitarbeit-entzogen",
+        actor: "chef",
+        text: "Zuweisung von Nutzer „carla“ entzogen (Konto deaktiviert)",
+      });
+    }
   });
 });

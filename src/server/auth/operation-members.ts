@@ -99,7 +99,10 @@ export async function assignMember(
   });
 }
 
-/** Entzieht die Zuweisung und hält das im technischen Einsatzprotokoll fest. */
+/**
+ * Entzieht die Zuweisung in einem laufenden Einsatz und hält das im
+ * technischen Einsatzprotokoll fest.
+ */
 export async function unassignMember(
   db: Db,
   operationId: string,
@@ -109,6 +112,7 @@ export async function unassignMember(
   assertUuid(operationId);
   assertUuid(userId);
   await db.transaction(async (tx) => {
+    await lockActiveOperation(tx, operationId);
     const { rows } = await tx.query<{ username: string }>(
       `DELETE FROM operation_members m USING users u
         WHERE m.operation_id = $1 AND m.user_id = $2 AND u.id = m.user_id
@@ -123,6 +127,33 @@ export async function unassignMember(
       text: `Zuweisung von Nutzer „${rows[0].username}“ entzogen`,
     });
   });
+}
+
+/**
+ * Beendet alle Zuweisungen eines Nutzers, auch in abgeschlossenen Einsätzen,
+ * und hält das im technischen Protokoll jedes Einsatzes fest; `reason` sagt,
+ * warum (etwa „Konto deaktiviert“). Läuft in der Transaktion des Aufrufers.
+ */
+export async function endAssignmentsOf(
+  tx: Queryable,
+  userId: string,
+  actor: string,
+  reason: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ operation_id: string; username: string }>(
+    `DELETE FROM operation_members m USING users u
+      WHERE m.user_id = $1 AND u.id = m.user_id
+      RETURNING m.operation_id, u.username`,
+    [userId],
+  );
+  for (const row of rows) {
+    await appendLogEntry(tx, {
+      operationId: row.operation_id,
+      kind: "mitarbeit-entzogen",
+      actor,
+      text: `Zuweisung von Nutzer „${row.username}“ entzogen (${reason})`,
+    });
+  }
 }
 
 async function lockActiveOperation(tx: Queryable, operationId: string) {

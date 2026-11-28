@@ -166,11 +166,16 @@ export const symbolName = (composition: SymbolComposition) =>
  * Löscht ein Kartenzeichen. Folgte es einem Traccar-Gerät, hält das technische
  * Einsatzprotokoll in derselben Transaktion fest, dass die Zuordnung endet.
  */
+/**
+ * Löscht ein Kartenzeichen; folgt es einem Traccar-Gerät, löst das die
+ * Zuordnung. Das darf nur, wer Traccar verwaltet (`mayReleaseTracker`).
+ */
 export async function deleteMapSymbol(
   db: Db,
   operationId: string,
   id: string,
   actor: string,
+  mayReleaseTracker = true,
 ): Promise<void> {
   assertUuid(operationId);
   assertUuid(id);
@@ -186,6 +191,11 @@ export async function deleteMapSymbol(
     assertFound(rows);
     const { composition, traccar_device_id } = rows[0];
     if (traccar_device_id === null) return;
+    if (!mayReleaseTracker) {
+      throw new ValidationError(
+        "Ein Kartenzeichen mit Traccar-Gerät dürfen nur Führung und Admin löschen.",
+      );
+    }
     await appendLogEntry(tx, {
       operationId,
       kind: "traccar-gelöst",
