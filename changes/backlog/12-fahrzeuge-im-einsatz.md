@@ -4,7 +4,7 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`.
 
 ## Ziel
 
-Ein Fahrzeug aus der Fahrzeugliste (Stammdaten) lässt sich in einen Einsatz einsetzen und erscheint dort als Kartenzeichen, das sofort seinem Traccar-Gerät folgt. Die Stammdaten bleiben dabei die Vorlage: Was im Einsatz gilt, wird beim Einsetzen übernommen.
+Ein Fahrzeug aus der Fahrzeugliste (Stammdaten) lässt sich in einen Einsatz einsetzen und erscheint dort als Kartenzeichen, das sofort seinem Traccar-Gerät folgt. Mit `13` wird daraus der Fahrzeugpool des Rahmeneinsatzes; bis dahin entspricht der heutige Einsatz dem Rahmeneinsatz. Die Stammdaten bleiben dabei die Vorlage: Was im Einsatz gilt, wird beim Einsetzen übernommen.
 
 ## Vor der Umsetzung
 

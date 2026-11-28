@@ -1,10 +1,12 @@
 # Feature: Helfer-Zugang per QR-Code
 
+**Zurückgestellt.** Wird vorerst nicht umgesetzt; `08` und die Erweiterung der Helfer-Smartphones (geparkt, siehe `00-uebersicht.md`) warten darauf.
+
 ## Ziel
 
 Einsatzkräfte, die nur einmalig oder gelegentlich dabei sind, sollen ohne eigenes Konto und ohne Passkey einen schlanken, zeitlich begrenzten Zugang zu einem Einsatz bekommen. Sie scannen einen QR-Code, geben ihren Namen ein und sehen eine Minimalansicht des Einsatzes.
 
-Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden Geräte-Link (Token, QR-Erzeugung, Login-freier Zugriff) analysieren und dessen Muster wiederverwenden, wo es passt.
+Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden Ansichtslink (Token, QR-Erzeugung, Login-freier Zugriff) analysieren und dessen Muster wiederverwenden, wo es passt.
 
 ## Rahmenbedingungen
 

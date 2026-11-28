@@ -35,7 +35,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 ### Abgeschlossene Einsätze
 - Lesbar: Lagekarte, ETB, Stärke und technisches Protokoll werden angezeigt.
 - Nicht bearbeitbar: Keine Eingabefelder und Aktionen in der Oberfläche; serverseitig weist jede schreibende Action einen abgeschlossenen Einsatz ab, unabhängig von der Oberfläche.
-- Live-Positionen (Traccar, Gerätelinks) bewegen Kartenzeichen eines abgeschlossenen Einsatzes nicht (heute schon so).
+- Live-Positionen aus Traccar bewegen Kartenzeichen eines abgeschlossenen Einsatzes nicht (heute schon so).
 
 ## Sicherheit
 

@@ -9,15 +9,16 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 01 | Traccar-Anbindung | – |
 | 02 | Rollenmodell, 2FA und Passkeys | – |
 | 03 | Freigabe-Links mit Ablauf und Widerruf | 02 |
-| 04 | Helfer-Zugang per QR-Code | 02 |
+| 04 | Helfer-Zugang per QR-Code (zurückgestellt) | 02 |
 | 05 | Mobilansicht für Einsatzleiter | 02 |
 | 06 | Fahrzeug- und Kräfteübersicht mit Status | 01, 02 |
 | 07 | Fotos im ETB | 02 |
-| 08 | Patienten- und Betroffenenzähler | 04 |
+| 08 | Patienten- und Betroffenenzähler | 04 (zurückgestellt) |
 | 09 | Kartenoverlay aus Kachel-Export (Drohnen-Orthofotos) | – |
 | 10 | Betrieb und Härtung | parallel, spätestens vor Produktivbetrieb |
 | 11 | Einsatzabschluss mit PDF/A-Archiv und Versand | 02 |
 | 12 | Fahrzeuge aus den Stammdaten im Einsatz | 01, Stammdaten |
+| 13 | Rahmeneinsatz, Abschnitte und Einsätze | 12 |
 
 ## Zielarchitektur
 
@@ -33,10 +34,21 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 - Jede Änderung am Datenmodell als Migration; bestehende Daten dürfen nicht verloren gehen.
 - ETB-Einträge werden nie still überschrieben oder gelöscht.
 - Das ETB ist ausschließlich fachliche Einsatzdokumentation. Fachliche Ereignisse (z. B. Fahrzeugstatus-Wechsel) erzeugen einen ETB-Eintrag.
-- Technische Ereignisse mit Einsatzbezug (Traccar-Zuordnungen, Gerätelinks an/aus, Freigabe-Links, Helfer-Beitritte und -Widerrufe) gehen ins **technische Einsatzprotokoll**: pro Einsatz einsehbar, nicht änderbar. Technische Ereignisse ohne Einsatzbezug (z. B. Anmeldungen) gehen ins **Systemprotokoll** (`02`).
+- Technische Ereignisse mit Einsatzbezug (Traccar-Zuordnungen, Freigabe-Links, Helfer-Beitritte und -Widerrufe) gehen ins **technische Einsatzprotokoll**: pro Einsatz einsehbar, nicht änderbar. Technische Ereignisse ohne Einsatzbezug (z. B. Anmeldungen, Änderungen an Stammdaten) gehen ins **Systemprotokoll**.
+- Das technische Einsatzprotokoll enthält keine einzelnen Positionsmeldungen, nur Ereignisse wie „Tracker veraltet“ und „wieder live“.
+- Ortung läuft ausschließlich über Traccar; Handys bei Bedarf über die Traccar-Client-App. Den Gerätelink gibt es nicht mehr.
 - Tests für jede neue Regel, besonders für Berechtigungen, Ablaufzeiten und Isolation zwischen Einsätzen.
 - `npm run check` muss fehlerfrei durchlaufen, bevor ein Feature als fertig gilt.
 - Neue Abhängigkeiten nur, wenn nötig; aktiv gepflegte Pakete bevorzugen.
+
+## Geparkt
+
+Ideen ohne Spezifikation und ohne Termin; bei Bedarf als eigene Spezifikation aufnehmen.
+
+- **Live-Status-Punkt am Funkrufnamen**: grün = Position jünger als 3 Minuten, rot = veraltet, grau = kein Tracker bzw. manuell verortet.
+- **Fahrzeugbewegungen speichern**: eigene Speicherung der Positionen je Fahrzeug, mit optionaler Positionsübersicht und Karte pro Fahrzeug im Einsatzbericht. Das technische Protokoll bleibt davon frei von einzelnen Positionsmeldungen.
+- **Helfer-Smartphones erweitern**: weitere Funktionen für Helfer auf dem Smartphone, aufbauend auf `04`, sobald dieses wieder aufgenommen wird.
+- **Ereignisse „Tracker veraltet“ und „wieder live“** im technischen Protokoll erzeugen; heute wird Veralten nur angezeigt.
 
 ## Stil
 
