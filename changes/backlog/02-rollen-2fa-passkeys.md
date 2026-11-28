@@ -43,7 +43,11 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 - Pflicht für Admin und Führung; per Einstellung für alle Rollen erzwingbar. **Einstellungen** sind vorerst nur diese eine, gespeichert in der Datenbank und auf einer Admin-Seite änderbar; jede Änderung steht im Systemprotokoll.
 - Das TOTP-Geheimnis wird mit `AUTH_ENCRYPTION_KEY` verschlüsselt gespeichert; der Schlüssel ist in Produktion Pflicht. Geht er verloren, sind alle TOTP-Einrichtungen ungültig.
 - 10 Wiederherstellungscodes, einmalig nutzbar, nur gehasht gespeichert.
-- Admin kann 2FA eines Nutzers zurücksetzen; das steht im Systemprotokoll.
+- Admin kann 2FA eines Nutzers zurücksetzen, nicht die eigene; das beendet alle Sitzungen des Nutzers und steht im Systemprotokoll.
+- Der Eintrag in der Authenticator-App heißt nach `TOTP_ISSUER` (Standard „Einsatz (DRK)“), mit dem Nutzernamen als Konto.
+- Anmeldung mit TOTP in zwei Schritten: Nach richtigem Passwort gilt eine **Vor-Anmeldung** 5 Minuten mit höchstens 5 Versuchen. Wo der zweite Faktor Pflicht ist, er aber fehlt, führt die Anmeldung durch die Einrichtung. Erst die vollständige Anmeldung steht im Systemprotokoll und setzt die Fehlversuche zurück.
+- Mitarbeit ohne Pflicht kann TOTP auf der Kontoseite selbst einrichten und mit gültigem Code abschalten.
+- Das Update mit der Pflicht beendet die laufenden Sitzungen von Admin und Führung; es sollte nicht während eines laufenden Einsatzes eingespielt werden. Das Einschalten von „2FA für alle“ beendet keine Sitzungen.
 
 ## Passkeys (WebAuthn)
 
@@ -55,7 +59,7 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 
 ## Sicherheit
 
-- Rate-Limiting und vorübergehende Sperre bei Fehlversuchen (Passwort, TOTP). Zusätzlich eine Kontosperre je Nutzername: nach 10 Fehlversuchen in 15 Minuten ist die Passwort-Anmeldung 15 Minuten gesperrt. Die Passkey-Anmeldung bleibt während der Sperre möglich, damit niemand gezielt ausgesperrt werden kann.
+- Rate-Limiting und vorübergehende Sperre bei Fehlversuchen (Passwort, TOTP). Zusätzlich eine Kontosperre je Nutzername: nach 10 Fehlversuchen in 15 Minuten (falsches Passwort oder falscher zweiter Faktor) ist die Passwort-Anmeldung 15 Minuten gesperrt; unbekannte Nutzernamen zählen genauso, protokolliert werden nur Sperren existierender Konten. Admins können eine Sperre vorzeitig aufheben, nicht die eigene. Die Passkey-Anmeldung bleibt während der Sperre möglich, damit niemand gezielt ausgesperrt werden kann.
 - Prüfung gegen eine Liste häufiger Passwörter.
 - Sitzungen nach Passwortwechsel, 2FA-Reset, Rollenwechsel oder Deaktivieren invalidieren.
 - Sitzungs-Cookies mit `HttpOnly`, `Secure`, `SameSite=Lax` oder strenger.
