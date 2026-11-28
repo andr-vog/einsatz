@@ -12,8 +12,8 @@ Pro Einsatz ist jederzeit sichtbar, welche Fahrzeuge mit welcher Besatzung und w
 
 ## Stammdaten
 
-- Fahrzeuge: Funkrufname, Typ (z. B. KTW, RTW, GW-San, ELW, MTW), Standard-Besatzungsstärke, optional zugeordnetes Traccar-Gerät (`01`), optional taktisches Zeichen.
-- Einheiten: Name, Organisation; pflegbare Liste, auch für die Auswahl im Helfer-Zugang (`04`).
+- Umgesetzt als Stammdaten (`/admin/stammdaten`): Fahrzeuge mit Funkrufname, Typ, Gliederung, Standard-Besatzung, optional taktischem Zeichen und Traccar-Gerät; Gliederungen, auch für die Auswahl im Helfer-Zugang (`04`).
+- Das Einsetzen von Fahrzeugen in einen Einsatz beschreibt `12`.
 
 ## Im Einsatz
 

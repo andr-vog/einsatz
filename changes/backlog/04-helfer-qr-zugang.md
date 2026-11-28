@@ -15,7 +15,7 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden
 
 1. Ein angemeldeter Nutzer mit entsprechender Berechtigung erzeugt pro Einsatz einen **Beitritts-Code**. Er wird als QR-Code und als Link angezeigt und lässt sich drucken bzw. im ELW auf einem Bildschirm zeigen.
 2. Der Helfer scannt den QR-Code und landet auf der Beitrittsseite.
-3. Er gibt Vor- und Nachnamen ein, optional seine Einheit (Auswahlliste, pflegbar).
+3. Er gibt Vor- und Nachnamen ein, optional seine Gliederung (Auswahl aus den aktiven Gliederungen der Stammdaten).
 4. Er erhält eine **Helfer-Sitzung**, gebunden an genau diesen Einsatz.
 5. Er sieht die Minimalansicht (siehe unten), bis die Sitzung endet.
 
@@ -31,10 +31,10 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden
 - Endet automatisch mit dem Abschluss des Einsatzes, spätestens aber 24 Stunden nach Beitritt.
 - Im ELW jederzeit einzeln widerrufbar. Widerruf wirkt sofort, auch für laufende Live-Updates (SSE-Verbindung schließen).
 - Keine Rechte außerhalb des eigenen Einsatzes, keine Schreibrechte auf ETB, Lagekarte oder Stärkemeldungen.
-- Beitritt und Widerruf werden im technischen Einsatzprotokoll festgehalten (Name, Einheit, Zeitpunkt), nicht im ETB.
+- Beitritt und Widerruf werden im technischen Einsatzprotokoll festgehalten (Name, Gliederung, Zeitpunkt), nicht im ETB.
 
 ### Übersicht im ELW
-- Liste der Helfer-Sitzungen pro Einsatz: Name, Einheit, Beitrittszeit, Status (aktiv, abgelaufen, widerrufen), Aktion „Widerrufen“.
+- Liste der Helfer-Sitzungen pro Einsatz: Name, Gliederung, Beitrittszeit, Status (aktiv, abgelaufen, widerrufen), Aktion „Widerrufen“.
 
 ## Minimalansicht für Helfer
 
@@ -50,7 +50,7 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden
 - Ablauf und Widerruf werden bei jedem Request serverseitig geprüft, nicht nur beim Beitritt.
 - Rate-Limiting für Beitritt und PIN-Eingabe (z. B. 5 Fehlversuche, dann Sperre für einige Minuten pro Code und IP).
 - Namenseingabe validieren (Länge, keine Steuerzeichen) und überall korrekt escapen.
-- Datensparsamkeit: nur Name und Einheit. Sitzungsdaten werden nach Ablauf gelöscht bzw. anonymisiert; die Einträge im technischen Einsatzprotokoll bleiben erhalten.
+- Datensparsamkeit: nur Name und Gliederung. Sitzungsdaten werden nach Ablauf gelöscht bzw. anonymisiert; die Einträge im technischen Einsatzprotokoll bleiben erhalten.
 
 ## Akzeptanzkriterien
 
