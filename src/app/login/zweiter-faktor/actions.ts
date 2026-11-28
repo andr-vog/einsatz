@@ -9,6 +9,7 @@ import {
 } from "@/server/auth/current-user";
 import { verifySecondFactor } from "@/server/auth/login";
 import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
+import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { getDb } from "@/server/db/pg";
 import { clientIpFromForwardedFor } from "@/server/http/client-ip";
 import {
@@ -36,8 +37,16 @@ export async function secondFactorAction(
   if (!token) return { error: LOGIN_EXPIRED, restart: true };
   const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
 
-  const result = await verifySecondFactor(getDb(), token, code, ip);
+  const result = await verifySecondFactor(
+    getDb(),
+    loginRateLimiter,
+    token,
+    code,
+    ip,
+  );
   if (result.status === "invalid") return { error: WRONG_SECOND_FACTOR };
+  // Das IP-Limit bremst nur; die Vor-Anmeldung gilt weiter.
+  if (result.status === "rate-limited") return { error: RATE_LIMITED_MESSAGE };
   await clearLoginChallengeCookie();
   if (result.status === "expired")
     return { error: LOGIN_EXPIRED, restart: true };

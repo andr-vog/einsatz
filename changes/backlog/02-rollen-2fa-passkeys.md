@@ -45,7 +45,7 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 - 10 Wiederherstellungscodes, einmalig nutzbar, nur gehasht gespeichert.
 - Admin kann 2FA eines Nutzers zurücksetzen, nicht die eigene; das beendet alle Sitzungen des Nutzers und steht im Systemprotokoll.
 - Der Eintrag in der Authenticator-App heißt nach `TOTP_ISSUER` (Standard „Einsatz (DRK)“), mit dem Nutzernamen als Konto.
-- Anmeldung mit TOTP in zwei Schritten: Nach richtigem Passwort gilt eine **Vor-Anmeldung** 5 Minuten mit höchstens 5 Versuchen. Wo der zweite Faktor Pflicht ist, er aber fehlt, führt die Anmeldung durch die Einrichtung. Erst die vollständige Anmeldung steht im Systemprotokoll und setzt die Fehlversuche zurück.
+- Anmeldung mit TOTP in zwei Schritten: Nach richtigem Passwort gilt eine **Vor-Anmeldung** 5 Minuten mit höchstens 5 Versuchen. Jeder Versuch ist verbucht, bevor er geprüft wird, und gleichzeitige Versuche eines Kontos laufen nacheinander, damit parallele Anfragen weder diese Grenze noch die Kontosperre umgehen. Der zweite Faktor zählt gegen dasselbe IP-Limit wie die Passwort-Anmeldung. Wo der zweite Faktor Pflicht ist, er aber fehlt, führt die Anmeldung durch die Einrichtung. Erst die vollständige Anmeldung steht im Systemprotokoll und setzt die Fehlversuche zurück.
 - Mitarbeit ohne Pflicht kann TOTP auf der Kontoseite selbst einrichten und mit gültigem Code abschalten.
 - Das Update mit der Pflicht beendet die laufenden Sitzungen von Admin und Führung; es sollte nicht während eines laufenden Einsatzes eingespielt werden. Das Einschalten von „2FA für alle“ beendet keine Sitzungen.
 

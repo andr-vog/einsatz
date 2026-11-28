@@ -65,6 +65,47 @@ export async function findChallenge(
     : null;
 }
 
+/**
+ * Verbucht einen Versuch an einer gültigen Vor-Anmeldung, bevor er geprüft
+ * wird, und sperrt dafür die Nutzerzeile bis zum Ende der Transaktion:
+ * Gleichzeitige Versuche desselben Kontos laufen so nacheinander, und keiner
+ * kommt an der Grenze von fünf Versuchen oder an der Kontosperre vorbei.
+ * `lastAttempt` sagt, ob es der fünfte war. Nur innerhalb einer Transaktion
+ * aufrufen.
+ */
+export async function claimChallengeAttempt(
+  tx: Queryable,
+  token: string,
+  purpose: ChallengePurpose,
+  now: Date = new Date(),
+): Promise<(Challenge & { lastAttempt: boolean }) | null> {
+  const { rows: owner } = await tx.query<{ user_id: string }>(
+    "SELECT user_id FROM login_challenges WHERE token_hash = $1",
+    [hashToken(token)],
+  );
+  if (!owner[0]) return null;
+  const { rows: users } = await tx.query<{ username: string; role: Role }>(
+    `SELECT username, role FROM users
+      WHERE id = $1 AND deactivated_at IS NULL FOR UPDATE`,
+    [owner[0].user_id],
+  );
+  if (!users[0]) return null;
+  const { rows } = await tx.query<{ attempts: number }>(
+    `UPDATE login_challenges SET attempts = attempts + 1
+      WHERE token_hash = $1 AND purpose = $2 AND expires_at > $3
+        AND attempts < $4
+      RETURNING attempts`,
+    [hashToken(token), purpose, now.toISOString(), CHALLENGE_MAX_ATTEMPTS],
+  );
+  if (!rows[0]) return null;
+  return {
+    userId: owner[0].user_id,
+    username: users[0].username,
+    role: users[0].role,
+    lastAttempt: rows[0].attempts >= CHALLENGE_MAX_ATTEMPTS,
+  };
+}
+
 /** Zählt einen Fehlversuch; nach dem fünften endet die Vor-Anmeldung. */
 export async function countChallengeFailure(
   db: Queryable,

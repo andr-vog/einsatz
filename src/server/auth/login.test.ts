@@ -432,6 +432,7 @@ describe("verifySecondFactor", () => {
     const challenge = await createChallenge(db, anna.id, "zweiter-faktor");
     return { anna, secret, codes, challenge };
   }
+  const limiter = () => new LoginRateLimiter();
   const currentCode = (secret: string) =>
     generateSync({ secret, epoch: Math.floor(Date.now() / 1000) });
   const kinds = async (db: Queryable) =>
@@ -442,14 +443,26 @@ describe("verifySecondFactor", () => {
     const { anna, secret, challenge } = await annaWithTotp(db);
 
     expect(
-      await verifySecondFactor(db, challenge, currentCode(secret), IP),
+      await verifySecondFactor(
+        db,
+        limiter(),
+        challenge,
+        currentCode(secret),
+        IP,
+      ),
     ).toEqual({
       status: "ok",
       user: { userId: anna.id, username: "anna", role: "fuehrung" },
       method: "Passwort und TOTP",
     });
     expect(
-      await verifySecondFactor(db, challenge, currentCode(secret), IP),
+      await verifySecondFactor(
+        db,
+        limiter(),
+        challenge,
+        currentCode(secret),
+        IP,
+      ),
     ).toEqual({ status: "expired" });
   });
 
@@ -457,12 +470,12 @@ describe("verifySecondFactor", () => {
     const db = await freshDb();
     const { codes, challenge } = await annaWithTotp(db);
 
-    expect(await verifySecondFactor(db, challenge, codes[0], IP)).toMatchObject(
-      {
-        status: "ok",
-        method: "Wiederherstellungscode",
-      },
-    );
+    expect(
+      await verifySecondFactor(db, limiter(), challenge, codes[0], IP),
+    ).toMatchObject({
+      status: "ok",
+      method: "Wiederherstellungscode",
+    });
     expect((await listSystemLogEntries(db))[0]).toMatchObject({
       kind: "wiederherstellungscode-genutzt",
       actor: "anna",
@@ -478,11 +491,15 @@ describe("verifySecondFactor", () => {
     const { challenge } = await annaWithTotp(db);
 
     for (let i = 0; i < 4; i++) {
-      expect(await verifySecondFactor(db, challenge, "000000", IP)).toEqual({
+      expect(
+        await verifySecondFactor(db, limiter(), challenge, "000000", IP),
+      ).toEqual({
         status: "invalid",
       });
     }
-    expect(await verifySecondFactor(db, challenge, "000000", IP)).toEqual({
+    expect(
+      await verifySecondFactor(db, limiter(), challenge, "000000", IP),
+    ).toEqual({
       status: "expired",
     });
 
@@ -498,6 +515,64 @@ describe("verifySecondFactor", () => {
     expect(rows[0].count).toBe(5);
   });
 
+  it("counts every one of many simultaneous attempts before checking it", async () => {
+    const db = await freshDb();
+    const { challenge } = await annaWithTotp(db);
+
+    const results = await Promise.all(
+      Array.from({ length: 40 }, () =>
+        verifySecondFactor(db, limiter(), challenge, "000000", IP),
+      ),
+    );
+
+    // Nur fünf Versuche werden geprüft, alle weiteren finden die
+    // Vor-Anmeldung schon beendet vor.
+    const { rows } = await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM login_failures WHERE username_lower = 'anna'",
+    );
+    expect(rows[0].count).toBe(5);
+    expect(results.filter((r) => r.status === "invalid")).toHaveLength(4);
+    expect(results.filter((r) => r.status === "expired")).toHaveLength(36);
+  });
+
+  it("locks the account at exactly the tenth of many simultaneous attempts on several Vor-Anmeldungen", async () => {
+    const db = await freshDb();
+    const { anna } = await annaWithTotp(db);
+    const challenges = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        createChallenge(db, anna.id, "zweiter-faktor"),
+      ),
+    );
+
+    await Promise.all(
+      challenges.flatMap((challenge) =>
+        Array.from({ length: 10 }, () =>
+          verifySecondFactor(db, limiter(), challenge, "000000", IP),
+        ),
+      ),
+    );
+
+    expect(
+      (await kinds(db)).filter((k) => k === "anmeldung-fehlgeschlagen"),
+    ).toHaveLength(10);
+    expect(
+      (await kinds(db)).filter((k) => k === "anmeldung-gesperrt"),
+    ).toHaveLength(1);
+  });
+
+  it("refuses without checking once the IP limit for this account is used up", async () => {
+    const db = await freshDb();
+    const { secret, challenge } = await annaWithTotp(db);
+    const strict = new LoginRateLimiter(2, 1000, 60_000);
+    for (let i = 0; i < 2; i++) {
+      await verifySecondFactor(db, strict, challenge, "000000", IP);
+    }
+    expect(
+      await verifySecondFactor(db, strict, challenge, currentCode(secret), IP),
+    ).toEqual({ status: "rate-limited" });
+    expect(await kinds(db)).not.toContain("anmeldung-erfolgreich");
+  });
+
   it("refuses even the right code while the account is locked", async () => {
     const db = await freshDb();
     const { secret, challenge } = await annaWithTotp(db);
@@ -505,14 +580,22 @@ describe("verifySecondFactor", () => {
       "INSERT INTO login_locks (username_lower, locked_until) VALUES ('anna', now() + interval '10 minutes')",
     );
     expect(
-      await verifySecondFactor(db, challenge, currentCode(secret), IP),
+      await verifySecondFactor(
+        db,
+        limiter(),
+        challenge,
+        currentCode(secret),
+        IP,
+      ),
     ).toEqual({ status: "locked" });
     expect(await kinds(db)).not.toContain("anmeldung-erfolgreich");
   });
 
   it("refuses an unknown or expired Vor-Anmeldung", async () => {
     const db = await freshDb();
-    expect(await verifySecondFactor(db, "kein-token", "123456", IP)).toEqual({
+    expect(
+      await verifySecondFactor(db, limiter(), "kein-token", "123456", IP),
+    ).toEqual({
       status: "expired",
     });
   });

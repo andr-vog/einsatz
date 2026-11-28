@@ -11,7 +11,7 @@ import {
 } from "./account-lock";
 import {
   type Challenge,
-  countChallengeFailure,
+  claimChallengeAttempt,
   deleteChallenge,
   findChallenge,
 } from "./login-challenges";
@@ -161,36 +161,67 @@ export type SecondFactorResult =
   | { status: "ok"; user: Challenge; method: LoginMethod }
   | { status: "invalid" }
   | { status: "expired" }
-  | { status: "locked" };
+  | { status: "locked" }
+  | { status: "rate-limited" };
 
 /**
  * Prüft den zweiten Faktor einer Vor-Anmeldung: einen TOTP-Code oder einen
- * Wiederherstellungscode. Ein Fehlversuch steht im Systemprotokoll und zählt
- * für die Kontosperre; nach fünf endet die Vor-Anmeldung. Ist das Konto
- * gesperrt, gilt auch der richtige Code nicht.
+ * Wiederherstellungscode. Jeder Versuch zählt gegen das IP-Limit des Kontos;
+ * ein Fehlversuch steht im Systemprotokoll und zählt für die Kontosperre;
+ * nach fünf endet die Vor-Anmeldung. Ist das Konto gesperrt, gilt auch der
+ * richtige Code nicht.
  */
 export async function verifySecondFactor(
-  db: Queryable,
+  db: Db,
+  limiter: LoginRateLimiter,
   challengeToken: string,
   code: string,
   ip: string,
 ): Promise<SecondFactorResult> {
   const challenge = await findChallenge(db, challengeToken, "zweiter-faktor");
   if (!challenge) return { status: "expired" };
-  if (await lockedUntil(db, challenge.username)) {
-    await deleteChallenge(db, challengeToken);
+  let result: SecondFactorResult = { status: "expired" };
+  const attempt = await limiter.attempt(ip, challenge.username, async () => {
+    result = await db.transaction((tx) =>
+      checkSecondFactor(tx, challengeToken, code, ip),
+    );
+    return result.status === "ok";
+  });
+  return attempt.status === "rate-limited" ? attempt : result;
+}
+
+/**
+ * Ein Versuch, in einer Transaktion: Die Nutzerzeile ist gesperrt, solange er
+ * läuft, sodass gleichzeitige Versuche desselben Kontos nacheinander laufen.
+ * Der Versuch ist verbucht, bevor der Code geprüft wird.
+ */
+async function checkSecondFactor(
+  tx: Queryable,
+  challengeToken: string,
+  code: string,
+  ip: string,
+): Promise<SecondFactorResult> {
+  const claimed = await claimChallengeAttempt(
+    tx,
+    challengeToken,
+    "zweiter-faktor",
+  );
+  if (!claimed) return { status: "expired" };
+  const { lastAttempt, ...challenge } = claimed;
+  if (await lockedUntil(tx, challenge.username)) {
+    await deleteChallenge(tx, challengeToken);
     return { status: "locked" };
   }
   const typed = typeof code === "string" ? code.trim() : "";
   if (/^\d{6}$/.test(typed)) {
-    if (await verifyUserTotp(db, challenge.userId, typed)) {
-      await deleteChallenge(db, challengeToken);
+    if (await verifyUserTotp(tx, challenge.userId, typed)) {
+      await deleteChallenge(tx, challengeToken);
       return { status: "ok", user: challenge, method: "Passwort und TOTP" };
     }
-  } else if (await redeemRecoveryCode(db, challenge.userId, typed)) {
-    await deleteChallenge(db, challengeToken);
-    const left = await countRecoveryCodes(db, challenge.userId);
-    await appendSystemLogEntry(db, {
+  } else if (await redeemRecoveryCode(tx, challenge.userId, typed)) {
+    await deleteChallenge(tx, challengeToken);
+    const left = await countRecoveryCodes(tx, challenge.userId);
+    await appendSystemLogEntry(tx, {
       kind: "wiederherstellungscode-genutzt",
       actor: challenge.username,
       text: `Wiederherstellungscode von „${challenge.username}“ genutzt, noch ${left} übrig`,
@@ -198,18 +229,21 @@ export async function verifySecondFactor(
     return { status: "ok", user: challenge, method: "Wiederherstellungscode" };
   }
   const { lockedNow } = await recordLoginFailure(
-    db,
+    tx,
     challenge.username,
     challenge.username,
     `Anmeldung von „${challenge.username}“ fehlgeschlagen (zweiter Faktor)`,
     ip,
   );
   if (lockedNow) {
-    await deleteChallenge(db, challengeToken);
+    await deleteChallenge(tx, challengeToken);
     return { status: "locked" };
   }
-  const { ended } = await countChallengeFailure(db, challengeToken);
-  return ended ? { status: "expired" } : { status: "invalid" };
+  if (lastAttempt) {
+    await deleteChallenge(tx, challengeToken);
+    return { status: "expired" };
+  }
+  return { status: "invalid" };
 }
 
 /** Erzeugt eine Session und liefert deren Token samt Ablaufzeitpunkt. */

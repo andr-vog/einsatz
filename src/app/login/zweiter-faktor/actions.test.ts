@@ -5,11 +5,15 @@ import type { Db } from "@/server/db/db";
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
   cookieJar: new Map<string, { value: string; options?: unknown }>(),
+  // Je Test eine eigene Adresse, damit das prozessweite IP-Limit nicht von
+  // einem Test in den nächsten reicht.
+  ip: "192.168.17.42",
+  ipCount: 0,
 }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-forwarded-for": "192.168.17.42" }),
+  headers: async () => new Headers({ "x-forwarded-for": state.ip }),
   cookies: async () => ({
     get: (name: string) => state.cookieJar.get(name),
     set: (name: string, value: string, options?: unknown) => {
@@ -27,6 +31,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { createChallenge } from "@/server/auth/login-challenges";
+import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { confirmTotpEnrollment, startTotpEnrollment } from "@/server/auth/totp";
 import { insertUser } from "@/server/auth/users";
@@ -60,6 +65,8 @@ const actAs: ActAs = async (caller) => {
 beforeEach(async () => {
   state.db = await freshDb();
   state.cookieJar.clear();
+  state.ipCount += 1;
+  state.ip = `192.168.17.${state.ipCount}`;
 });
 
 expectEveryActionRequiresLogin(actions, {
@@ -145,6 +152,26 @@ describe("secondFactorAction", () => {
       restart: true,
     });
     expect(state.cookieJar.get("einsatz_login")).toBeUndefined();
+    expect(state.cookieJar.get("einsatz_session")).toBeUndefined();
+  });
+
+  it("refuses even the right code once the IP limit for the account is used up, but keeps the Vor-Anmeldung", async () => {
+    const { secret } = await annaAtTheSecondStep();
+    await submit("000000");
+    // Weitere Fehlversuche derselben Adresse am selben Konto, etwa von der
+    // Passwort-Anmeldung; zusammen fünf.
+    for (let i = 0; i < 4; i++) {
+      loginRateLimiter.tryReserve(state.ip, "anna");
+    }
+    expect(
+      await submit(
+        generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
+      ),
+    ).toEqual({
+      error:
+        "Zu viele Fehlversuche. Bitte einen Moment warten und erneut versuchen.",
+    });
+    expect(state.cookieJar.get("einsatz_login")).toBeDefined();
     expect(state.cookieJar.get("einsatz_session")).toBeUndefined();
   });
 
