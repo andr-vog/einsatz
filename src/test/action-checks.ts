@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as accountActions from "@/app/account/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
+import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
 import * as memberActions from "@/app/operations/[id]/member-actions";
 import * as traccarActions from "@/app/operations/[id]/traccar-actions";
@@ -24,11 +25,12 @@ export type ActAs = (caller: "anonymous" | Role) => Promise<void>;
 
 /**
  * Admin-only by AC-6, whatever a test file declares: every export of the user
- * administration.
+ * administration and of the Systemprotokoll.
  */
-const ADMIN_ONLY: ReadonlySet<unknown> = new Set(
-  Object.values(adminUsersActions),
-);
+const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
+  ...Object.values(adminUsersActions),
+  ...Object.values(systemLogActions),
+]);
 
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
