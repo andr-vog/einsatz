@@ -117,10 +117,14 @@ export default function DatenschutzPage() {
             Bei der Anmeldung und beim Ändern des Passworts wird Ihre IP-Adresse
             ausschließlich vorübergehend und ausschließlich im Arbeitsspeicher
             verwendet, um wiederholte fehlgeschlagene Versuche zu begrenzen
-            (Schutz vor automatisierten Angriffen). Eine dauerhafte Speicherung
-            der IP-Adresse durch die Anwendung findet nicht statt.
-            Rechtsgrundlage ist unser berechtigtes Interesse an der
-            IT-Sicherheit (Art. 6 Abs. 1 lit. f DSGVO).
+            (Schutz vor automatisierten Angriffen). Bei Anmeldeversuchen
+            speichert die Anwendung im Systemprotokoll den Nutzernamen (nur bei
+            existierenden Konten), den Zeitpunkt, das Ergebnis und eine gekürzte
+            IP-Adresse (IPv4 ohne letzte Stelle, IPv6 auf die ersten 48 Bit
+            gekürzt). Das Systemprotokoll dient der Sicherheit der Anwendung und
+            ist nur für Administratoren einsehbar. Rechtsgrundlage ist unser
+            berechtigtes Interesse an der IT-Sicherheit (Art. 6 Abs. 1 lit. f
+            DSGVO).
           </Text>
         </Stack>
 

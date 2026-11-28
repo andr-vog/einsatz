@@ -22,6 +22,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { assignMember } from "@/server/auth/operation-members";
+import { findUserByUsername } from "@/server/auth/users";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { listLogEntries } from "@/server/operationlog/operation-log";
 import { insertOperation } from "@/server/operations/operations";
@@ -169,5 +171,31 @@ describe("deleteMapSymbolAction", () => {
 
     const [, released] = await listLogEntries(db(), op.id);
     expect(released).toMatchObject({ kind: "traccar-gelöst", actor: "anna" });
+  });
+
+  it("lets Mitarbeit delete a Kartenzeichen, but not one that follows a Traccar-Gerät", async () => {
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    state.token = await signInAs(db(), "dora", "mitarbeit");
+    const dora = await findUserByUsername(db(), "dora");
+    await assignMember(db(), op.id, dora!.id, "anna");
+    await placeMapSymbolAction(op.id, { text: "RTW 1" }, 50, 8);
+    await placeMapSymbolAction(op.id, { text: "Zelt" }, 50, 8);
+    const [rtw, zelt] = await listMapSymbols(db(), op.id);
+    await assignTraccarDevice(
+      db(),
+      op.id,
+      rtw.id,
+      { id: 7, name: "GPS" },
+      "anna",
+    );
+
+    expect(await deleteMapSymbolAction(op.id, rtw.id)).toEqual({
+      error:
+        "Ein Kartenzeichen mit Traccar-Gerät dürfen nur Führung und Admin löschen.",
+    });
+    expect(await deleteMapSymbolAction(op.id, zelt.id)).toEqual({});
+    expect((await listMapSymbols(db(), op.id)).map((s) => s.id)).toEqual([
+      rtw.id,
+    ]);
   });
 });

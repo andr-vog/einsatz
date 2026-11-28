@@ -230,6 +230,27 @@ describe("map symbols repository", () => {
     });
   });
 
+  it("keeps a symbol that follows a Traccar-Gerät for whoever may not release it", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(
+      db,
+      op.id,
+      symbol.id,
+      { id: 7, name: "GPS" },
+      "anna",
+    );
+
+    await expect(
+      deleteMapSymbol(db, op.id, symbol.id, "carla", false),
+    ).rejects.toThrow(
+      "Ein Kartenzeichen mit Traccar-Gerät dürfen nur Führung und Admin löschen.",
+    );
+
+    expect(await listMapSymbols(db, op.id)).toHaveLength(1);
+    expect(await listLogEntries(db, op.id)).toHaveLength(1);
+  });
+
   it("keeps the symbol and logs nothing when the delete is refused", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);

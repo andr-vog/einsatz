@@ -68,7 +68,23 @@ describe("Lageansicht page", () => {
 
     expect(props.canShare).toBe(true);
     expect(props.viewLinks).toHaveLength(1);
-    expect(props.members).toMatchObject({ members: [], assignable: [] });
+    expect(props.members).toMatchObject({
+      members: [],
+      assignable: [],
+      readOnly: false,
+    });
+  });
+
+  it("shows the Zuweisungen of a closed Einsatz read only", async () => {
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    await db.query("UPDATE operations SET status = 'closed' WHERE id = $1", [
+      op.id,
+    ]);
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props.members).toMatchObject({ readOnly: true });
   });
 
   it("lets an assigned Mitarbeit in, without Ansichtslinks, Traccar or Zuweisung", async () => {

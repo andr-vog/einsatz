@@ -61,4 +61,16 @@ describe("MemberPanel", () => {
       ),
     );
   });
+
+  it("only lists the Zuweisungen of a closed Einsatz", () => {
+    setup({ readOnly: true });
+    expect(screen.getByText("carla")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(
+      screen.getByText(
+        "Der Einsatz ist abgeschlossen; die Zuweisungen lassen sich nicht mehr ändern.",
+      ),
+    ).toBeInTheDocument();
+  });
 });

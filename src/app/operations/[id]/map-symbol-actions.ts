@@ -2,6 +2,7 @@
 
 import type { ActionResult } from "@/app/action-result";
 import type { SymbolComposition } from "@/map/composition";
+import { hasRight } from "@/server/auth/permissions";
 import {
   createMapSymbol,
   deleteMapSymbol,
@@ -61,7 +62,13 @@ export async function deleteMapSymbolAction(
   return operationAction(
     { right: "einsätze-mitarbeiten", operation: operationId },
     async (db, user) => {
-      await deleteMapSymbol(db, operationId, id, user.username);
+      await deleteMapSymbol(
+        db,
+        operationId,
+        id,
+        user.username,
+        hasRight(user.role, "einsätze-führen"),
+      );
       return operationId;
     },
   );

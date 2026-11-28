@@ -32,18 +32,21 @@ function group(text: string): Groups {
 
 /**
  * Die IP-Adresse fürs Systemprotokoll, gekürzt: IPv4 ohne letztes Oktett,
- * IPv6 auf das /48-Netz (auch eine IPv4 in IPv6 als IPv4). Was keine
- * IP-Adresse ist (etwa „local“ ohne Proxy-Header), ergibt `null`.
+ * IPv6 auf das /48-Netz. Eine IPv4 in IPv6 (`::ffff:…`, gepunktet oder hex)
+ * gilt als IPv4. Was keine IP-Adresse ist (etwa „local“ ohne Proxy-Header),
+ * ergibt `null`.
  */
 export function truncatedIp(ip: string): string | null {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
-  const candidate = mapped ?? ip;
-  if (isIPv4(candidate)) {
-    return `${candidate.split(".").slice(0, 3).join(".")}.0`;
-  }
+  if (isIPv4(ip)) return ipv4Network(ip.split(".").map(Number));
   const groups = parseIpv6(ip);
   if (!groups) return null;
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+    const [high, low] = groups.slice(6);
+    return ipv4Network([high >> 8, high & 0xff, low >> 8, low & 0xff]);
+  }
   const network = groups.slice(0, 3);
   while (network.length > 0 && network.at(-1) === 0) network.pop();
   return `${network.map((g) => g.toString(16)).join(":")}::`;
 }
+
+const ipv4Network = (octets: number[]) => `${octets.slice(0, 3).join(".")}.0`;

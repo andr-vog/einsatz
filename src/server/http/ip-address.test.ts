@@ -54,6 +54,8 @@ describe("truncatedIp", () => {
     ["2001:db8::1", "2001:db8::"],
     ["fe80::1%eth0", "fe80::"],
     ["::ffff:192.168.17.42", "192.168.17.0"],
+    ["::ffff:c000:201", "192.0.2.0"],
+    ["::FFFF:C000:0201", "192.0.2.0"],
   ])("shortens %s to %s", (ip, shortened) => {
     expect(truncatedIp(ip)).toBe(shortened);
   });

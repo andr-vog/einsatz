@@ -1,6 +1,7 @@
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
+import { endAssignmentsOf } from "./operation-members";
 import { assertPasswordPolicy, hashPassword, verifyPassword } from "./password";
 import { isRole, roleLabel } from "./permissions";
 import { type LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
@@ -83,6 +84,11 @@ export async function setRole(
     }
     await updateUserRole(tx, id, role);
     await deleteSessionsForUser(tx, id);
+    // Zuweisungen gelten nur für Mitarbeit; kommt die Rolle zurück, muss
+    // Führung neu zuweisen.
+    if (user.role === "mitarbeit") {
+      await endAssignmentsOf(tx, id, actor, "Rolle geändert");
+    }
     await appendSystemLogEntry(tx, {
       kind: "nutzer-rolle-geändert",
       actor,
@@ -193,7 +199,10 @@ export async function setAccountActive(
     if (!user) throw userNotFound();
     if (!active) await guardLastAdmin(tx, id, "deaktiviert");
     if (!(await setUserActive(tx, id, active))) return;
-    if (!active) await deleteSessionsForUser(tx, id);
+    if (!active) {
+      await deleteSessionsForUser(tx, id);
+      await endAssignmentsOf(tx, id, actor.username, "Konto deaktiviert");
+    }
     await appendSystemLogEntry(tx, {
       kind: active ? "nutzer-reaktiviert" : "nutzer-deaktiviert",
       actor: actor.username,
@@ -225,6 +234,15 @@ function assertPasswordText(password: unknown): asserts password is string {
   }
 }
 
+/**
+ * Eine Rolle, die sich vergeben lässt. Einsatzleiter mobil meldet sich nur
+ * per Passkey an; bis es die gibt (Backlog 02, Schritt 3), bleibt sie zu.
+ */
 function assertRole(role: unknown): asserts role is Role {
   if (!isRole(role)) throw new ValidationError("Unbekannte Rolle.");
+  if (role === "einsatzleiter_mobil") {
+    throw new ValidationError(
+      "Die Rolle Einsatzleiter mobil lässt sich erst mit der Anmeldung per Passkey vergeben.",
+    );
+  }
 }

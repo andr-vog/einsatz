@@ -137,6 +137,19 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
+  it("describes the login attempts in the Systemprotokoll, with a shortened IP address", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /Bei Anmeldeversuchen speichert die Anwendung im Systemprotokoll den Nutzernamen \(nur bei existierenden Konten\), den Zeitpunkt, das Ergebnis und eine gekürzte IP-Adresse \(IPv4 ohne letzte Stelle, IPv6 auf die ersten 48 Bit gekürzt\)\./,
+        /Das Systemprotokoll dient der Sicherheit der Anwendung und ist nur für Administratoren einsehbar\./,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      screen.queryByText(/dauerhafte Speicherung der IP-Adresse/),
+    ).toBeNull();
+  });
+
   it("lists the stored Kartenobjekte in the glossary's terms", () => {
     render(<DatenschutzPage />);
     expect(
