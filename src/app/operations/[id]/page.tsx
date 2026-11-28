@@ -18,6 +18,7 @@ import { listCorrespondents } from "@/server/journal/correspondents";
 import { type JournalEntry, listEntries } from "@/server/journal/journal";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { listLogEntries } from "@/server/operationlog/operation-log";
 import { getOperation } from "@/server/operations/operations";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
@@ -147,6 +148,12 @@ export default async function LageansichtPage({
     label: l.label,
     token: l.token,
   }));
+  const operationLog = (await listLogEntries(db, operation.id)).map((e) => ({
+    id: e.id,
+    occurredAt: e.occurredAt.toISOString(),
+    actor: e.actor,
+    text: e.text,
+  }));
   const reports = await listStrengthReports(db, operation.id);
   const stations: StationView[] = (await listStations(db, operation.id)).map(
     (s) => ({
@@ -178,6 +185,7 @@ export default async function LageansichtPage({
       viewLinks={viewLinks}
       onCreateViewLink={createViewLinkAction.bind(null, operation.id)}
       onDeleteViewLink={deleteViewLinkAction.bind(null, operation.id)}
+      operationLog={operationLog}
       operationDefaultView={operation.defaultView}
       tileUrl={tileUrl}
       attribution={attribution}

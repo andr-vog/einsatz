@@ -20,6 +20,7 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
     viewLinks: [],
     onCreateViewLink: vi.fn(succeed),
     onDeleteViewLink: vi.fn(succeed),
+    operationLog: [],
     operationDefaultView: null,
     tileUrl: "t",
     attribution: "© OpenStreetMap",

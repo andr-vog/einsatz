@@ -23,6 +23,7 @@ const baseProps = {
   viewLinks: [],
   onCreateViewLink: async (): Promise<ActionResult> => ({}),
   onDeleteViewLink: async (): Promise<ActionResult> => ({}),
+  operationLog: [],
   onSetDefaultView: async (): Promise<ActionResult> => ({}),
   setDefaultViewDisabled: false,
 } satisfies ShellProps;
@@ -150,6 +151,7 @@ describe("LageansichtShell", () => {
       ).toEqual([
         "Teilen",
         "Standard-Ausschnitt festlegen",
+        "Technisches Protokoll",
         "Zurück zu Einsätze",
       ]);
     });
@@ -166,6 +168,26 @@ describe("LageansichtShell", () => {
       expect(within(dialog).getByText("Leitstelle")).toBeInTheDocument();
     });
 
+    it("opens the technisches Einsatzprotokoll, read only", async () => {
+      renderShell({
+        operationLog: [
+          {
+            id: "1",
+            occurredAt: "2026-07-01T08:15:30Z",
+            actor: "anna",
+            text: "Gerätelinks eingeschaltet",
+          },
+        ],
+      });
+      await chooseFromMenu("Technisches Protokoll", testId);
+      const dialog = await screen.findByRole("dialog", {
+        name: "Technisches Einsatzprotokoll",
+      });
+      expect(
+        within(dialog).getByText("Gerätelinks eingeschaltet"),
+      ).toBeInTheDocument();
+    });
+
     it("leads back to the list of Einsätze", async () => {
       renderShell();
       await openMenu(testId);
@@ -177,6 +199,7 @@ describe("LageansichtShell", () => {
     it.each([
       ["Teilen", "Ansichtslinks teilen"],
       ["Standard-Ausschnitt festlegen", "Standard-Ausschnitt festlegen"],
+      ["Technisches Protokoll", "Technisches Einsatzprotokoll"],
     ])(
       "returns the focus to ⋮ when the dialog of %s closes",
       async (entry, title) => {

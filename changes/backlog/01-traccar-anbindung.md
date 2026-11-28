@@ -29,6 +29,10 @@ Positionen von Fahrzeugen und GPS-Sendern kommen aus dem eigenen Traccar-Server 
 ### Geräte-Link
 - Der bisherige Geräte-Link bleibt technisch erhalten, ist aber pro Einsatz abschaltbar und standardmäßig aus.
 
+### Technisches Einsatzprotokoll
+- Zuordnen und Lösen eines Traccar-Geräts sowie Ein- und Ausschalten der Gerätelinks werden im technischen Einsatzprotokoll festgehalten, nicht im ETB. Abbrüche der Traccar-Verbindung nicht.
+- Das Protokoll gehört zum Umfang dieses Features: pro Einsatz einsehbar, nicht änderbar.
+
 ## Sicherheit
 
 - Zugangsdaten nur serverseitig; der Browser spricht nie direkt mit Traccar.

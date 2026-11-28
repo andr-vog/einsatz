@@ -15,6 +15,7 @@ import type { StrengthValues } from "@/strength/strength";
 import { LageansichtShell } from "./LageansichtShell";
 import { MainViewBar } from "./MainViewBar";
 import { closeLageansichtNotifications } from "./notification-sources";
+import type { OperationLogItem } from "./OperationLogPanel";
 import type { SituationMapHandle } from "./SituationMap";
 import {
   MAP_LOADING,
@@ -40,6 +41,7 @@ export interface SituationWorkspaceProps
   viewLinks: ViewLinkItem[];
   onCreateViewLink: (label: string) => Promise<ActionResult>;
   onDeleteViewLink: (id: string) => Promise<ActionResult>;
+  operationLog: OperationLogItem[];
   onSetDefaultView: (view: MapView) => Promise<ActionResult>;
   journalEntries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen ETB-Eintrags und einer Korrektur. */
@@ -76,6 +78,7 @@ export function SituationWorkspace({
   viewLinks,
   onCreateViewLink,
   onDeleteViewLink,
+  operationLog,
   onSetDefaultView,
   journalEntries,
   correspondents,
@@ -134,6 +137,7 @@ export function SituationWorkspace({
       viewLinks={viewLinks}
       onCreateViewLink={onCreateViewLink}
       onDeleteViewLink={onDeleteViewLink}
+      operationLog={operationLog}
       onSetDefaultView={saveDefaultView}
       setDefaultViewDisabled={!mapShown}
       navigation={mainViewBar}
