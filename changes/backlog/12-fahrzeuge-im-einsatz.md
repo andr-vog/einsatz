@@ -25,8 +25,8 @@ Ein Fahrzeug aus der Fahrzeugliste (Stammdaten) lässt sich in einen Einsatz ein
 - Ein Hinweis in der Lageansicht zeigt, wenn die Stammdaten eines eingesetzten Fahrzeugs inzwischen abweichen; übernehmen lässt sich die Änderung nur bewusst und wird dann im technischen Einsatzprotokoll vermerkt.
 - Abgeschlossene Einsätze bleiben unverändert.
 
-### Optional: Einsatzvorbereitung durch Admins
-- Admins (ab `02` auch Führung) wählen für einen vorbereiteten Einsatz vorab die Fahrzeuge aus, die eingesetzt werden sollen. Sie erscheinen im Einsatz oben in der Liste der noch nicht eingesetzten Fahrzeuge, sind aber noch nicht auf der Karte.
+### Optional: Einsatzvorbereitung durch Admins und Führung
+- Admins und Führung (Rollen siehe `02`) wählen für einen vorbereiteten Einsatz vorab die Fahrzeuge aus, die eingesetzt werden sollen. Sie erscheinen im Einsatz oben in der Liste der noch nicht eingesetzten Fahrzeuge, sind aber noch nicht auf der Karte.
 
 ## Sicherheit
 

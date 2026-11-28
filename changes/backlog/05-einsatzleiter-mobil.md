@@ -4,16 +4,16 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`.
 
 ## Ziel
 
-Einsatzleiter sehen unterwegs auf Handy oder Tablet die Lagekarte und die laufenden Einsätze. Die Ansicht ist schlank, nur lesend, per Passkey geschützt und hinterlässt keine Daten auf dem Gerät.
+Einsatzleiter sehen unterwegs auf Handy oder Tablet die Lagekarte und die laufenden Einsätze (nach `13`: die laufenden Rahmeneinsätze mit ihren offenen Einsätzen). Die Ansicht ist schlank, nur lesend, per Passkey geschützt und hinterlässt keine Daten auf dem Gerät.
 
 ## Rahmenbedingungen
 
 - Eigener Pfadbereich `/m/...` für alle Seiten und Endpunkte, damit nur dieser über das Gateway freigegeben werden kann.
-- Anmeldung nur per Passkey mit der Rolle „Einsatzleiter mobil“ (siehe `02`).
+- Anmeldung nur per Passkey mit der Rolle „Einsatzleiter mobil“ (siehe `02`). Rolle, Passkey-Anmeldung, Einrichtungslink und eine Platzhalterseite legt `02` an; dieses Feature ersetzt die Platzhalterseite durch die Mobilansicht.
 
 ## Inhalt
 
-- Liste der laufenden Einsätze.
+- Liste der laufenden Einsätze; nach `13` die laufenden Rahmeneinsätze, darunter ihre offenen Einsätze.
 - Pro Einsatz: Lagekarte nur lesend mit Live-Updates, Kräfteübersicht als Summen (sobald `06` umgesetzt ist), Patienten- und Betroffenenzahlen (sobald `08` umgesetzt ist).
 - Kein ETB, keine Personennamen, keine Verwaltung.
 - Für Handybedienung optimiert (große Bedienelemente, gut lesbar bei Sonnenlicht).
@@ -22,7 +22,7 @@ Einsatzleiter sehen unterwegs auf Handy oder Tablet die Lagekarte und die laufen
 
 - Der Server liefert nur laufende Einsätze bzw. Daten der letzten 24 Stunden aus. Die Filterung erfolgt serverseitig.
 - Alle Antworten mit `Cache-Control: no-store`. Kein Service Worker, kein `localStorage`, keine Offline-Daten.
-- Sitzungsdauer maximal 12 Stunden, danach erneute Anmeldung per Passkey.
+- Sitzungsdauer maximal 12 Stunden, danach erneute Anmeldung per Passkey (in `02` bereits für die Rolle vorbereitet).
 
 ## Sicherheit
 
