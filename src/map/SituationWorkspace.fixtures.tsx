@@ -18,6 +18,7 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
     status: "active",
     currentUsername: "anna",
     viewLinks: [],
+    canShare: true,
     onCreateViewLink: vi.fn(succeed),
     onDeleteViewLink: vi.fn(succeed),
     operationLog: [],

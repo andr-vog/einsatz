@@ -35,7 +35,7 @@ export function OperationsOverview({
   onReopenOperation = succeed,
   onLogout = noop,
   isAdmin = false,
-  canLead = true,
+  canLead = false,
   traccarProblem = null,
 }: {
   operations: OperationSummary[];

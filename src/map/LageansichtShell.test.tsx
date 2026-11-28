@@ -26,6 +26,7 @@ const baseProps = {
   operationLog: [],
   onSetDefaultView: async (): Promise<ActionResult> => ({}),
   setDefaultViewDisabled: false,
+  canShare: true,
 } satisfies ShellProps;
 
 const shell = (over: Partial<ShellProps> = {}) => (
@@ -154,6 +155,18 @@ describe("LageansichtShell", () => {
         "Technisches Protokoll",
         "Zurück zu Einsätze",
       ]);
+    });
+
+    it("leaves out Teilen unless told the caller may share", async () => {
+      render(
+        <LageansichtShell {...baseProps} canShare={undefined}>
+          <div>Karte</div>
+        </LageansichtShell>,
+      );
+      await openMenu(testId);
+      expect(
+        (await screen.findAllByRole("menuitem")).map((i) => i.textContent),
+      ).not.toContain("Teilen");
     });
 
     it("leaves out Teilen for Mitarbeit and offers Mitarbeit to Admin and Führung", async () => {

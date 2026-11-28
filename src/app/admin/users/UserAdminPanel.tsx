@@ -77,6 +77,12 @@ export function UserAdminPanel({
   const [deactivateTarget, setDeactivateTarget] =
     useState<AccountSummary | null>(null);
   const [deactivateAsked, setDeactivateAsked] = useState(false);
+  // Wie beim Deaktivieren bleibt die Anfrage nach dem Schließen gesetzt.
+  const [roleChange, setRoleChange] = useState<{
+    account: AccountSummary;
+    role: Role;
+  } | null>(null);
+  const [roleChangeAsked, setRoleChangeAsked] = useState(false);
   const [pending, setPending] = useState(false);
 
   const run = async (action: Promise<ActionResult>): Promise<ActionResult> => {
@@ -173,9 +179,14 @@ export function UserAdminPanel({
                   data={roleOptions(account.role)}
                   value={account.role}
                   disabled={pending}
-                  onChange={(e) =>
-                    run(onSetRole(account.id, e.currentTarget.value as Role))
-                  }
+                  onChange={(e) => {
+                    setError(null);
+                    setRoleChange({
+                      account,
+                      role: e.currentTarget.value as Role,
+                    });
+                    setRoleChangeAsked(true);
+                  }}
                 />
                 <Button
                   size="xs"
@@ -233,6 +244,40 @@ export function UserAdminPanel({
           </Paper>
         ))}
       </Stack>
+
+      <ConfirmationModal
+        opened={roleChangeAsked}
+        onClose={() => setRoleChangeAsked(false)}
+        title="Rolle ändern"
+        confirmLabel="Rolle ändern"
+        onConfirm={async () =>
+          roleChange ? onSetRole(roleChange.account.id, roleChange.role) : {}
+        }
+      >
+        {roleChange && (
+          <Stack gap="xs">
+            <Text style={{ overflowWrap: "anywhere" }}>
+              Die Rolle von <strong>{roleChange.account.username}</strong> wird
+              von {ROLE_LABELS[roleChange.account.role]} auf{" "}
+              {ROLE_LABELS[roleChange.role]} geändert. Alle Sitzungen von{" "}
+              {roleChange.account.username} enden.
+            </Text>
+            {roleChange.account.role === "mitarbeit" && (
+              <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                Alle Zuweisungen von {roleChange.account.username} zu Einsätzen
+                enden; kommt die Rolle Mitarbeit zurück, muss neu zugewiesen
+                werden.
+              </Text>
+            )}
+            {roleChange.account.id === currentUserId && (
+              <Text fw={600}>
+                Das ist dein eigenes Konto: Du wirst sofort abgemeldet und hast
+                danach nur noch die Rechte der neuen Rolle.
+              </Text>
+            )}
+          </Stack>
+        )}
+      </ConfirmationModal>
 
       <ConfirmationModal
         opened={deactivateAsked}

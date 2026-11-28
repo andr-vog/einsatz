@@ -101,13 +101,80 @@ describe("UserAdminPanel", () => {
     );
   });
 
-  it("changes the role of an account", async () => {
-    const props = setup();
-    await userEvent.selectOptions(
-      screen.getByLabelText("Rolle von anna"),
-      "Mitarbeit",
-    );
-    expect(props.onSetRole).toHaveBeenCalledWith("u1", "mitarbeit");
+  describe("changing a role", () => {
+    const askToChange = async (username: string, role: string) => {
+      await userEvent.selectOptions(
+        screen.getByLabelText(`Rolle von ${username}`),
+        role,
+      );
+      return screen.findByRole("dialog", { name: "Rolle ändern" });
+    };
+    const confirm = (dialog: HTMLElement) =>
+      userEvent.click(
+        within(dialog).getByRole("button", { name: "Rolle ändern" }),
+      );
+
+    it("asks first, saying that the sessions end, and changes only once confirmed", async () => {
+      const props = setup();
+      const dialog = await askToChange("anna", "Mitarbeit");
+
+      expect(dialog).toHaveTextContent(
+        "Die Rolle von anna wird von Führung auf Mitarbeit geändert. Alle Sitzungen von anna enden.",
+      );
+      expect(props.onSetRole).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Rolle von anna")).toHaveValue("fuehrung");
+
+      await confirm(dialog);
+
+      expect(props.onSetRole).toHaveBeenCalledWith("u1", "mitarbeit");
+    });
+
+    it("changes nothing when cancelled", async () => {
+      const props = setup();
+      const dialog = await askToChange("anna", "Admin");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Abbrechen" }),
+      );
+      expect(props.onSetRole).not.toHaveBeenCalled();
+    });
+
+    it("warns that the Zuweisungen end when the role moves away from Mitarbeit", async () => {
+      setup({
+        accounts: [
+          ...accounts,
+          { id: "u3", username: "carla", role: "mitarbeit", active: true },
+        ],
+      });
+      const dialog = await askToChange("carla", "Führung");
+      expect(dialog).toHaveTextContent(
+        "Alle Zuweisungen von carla zu Einsätzen enden; kommt die Rolle Mitarbeit zurück, muss neu zugewiesen werden.",
+      );
+    });
+
+    it("warns that it is the admin's own account", async () => {
+      setup({ currentUserId: "a1" });
+      const dialog = await askToChange("chef", "Führung");
+      expect(dialog).toHaveTextContent(
+        "Das ist dein eigenes Konto: Du wirst sofort abgemeldet und hast danach nur noch die Rechte der neuen Rolle.",
+      );
+      expect(dialog).not.toHaveTextContent("Zuweisungen");
+    });
+
+    it("shows a returned error in the open confirmation (e.g. last-admin protection)", async () => {
+      const message =
+        "Der letzte verbleibende Admin kann nicht einer anderen Rolle zugeordnet werden.";
+      setup({ onSetRole: async () => ({ error: message }) });
+      const dialog = await askToChange("chef", "Führung");
+
+      await confirm(dialog);
+
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        message,
+      );
+      expect(notificationArea()).not.toContainElement(
+        within(dialog).getByRole("alert"),
+      );
+    });
   });
 
   it("reactivates a deactivated account at once", async () => {
@@ -186,14 +253,18 @@ describe("UserAdminPanel", () => {
     });
 
     it("dismisses an earlier error above the account list when asking", async () => {
-      const onSetRole = vi.fn(async () => ({
-        error:
-          "Der letzte verbleibende Admin kann nicht einer anderen Rolle zugeordnet werden.",
-      }));
-      setup({ onSetRole });
-      await userEvent.selectOptions(
-        screen.getByLabelText("Rolle von chef"),
-        "Führung",
+      setup({
+        onResetPassword: async () => ({
+          error: "Das Passwort muss mindestens 12 Zeichen lang sein.",
+        }),
+      });
+      await userEvent.click(
+        within(rowOf("anna")).getByRole("button", {
+          name: /Passwort zurücksetzen/,
+        }),
+      );
+      await userEvent.click(
+        within(rowOf("anna")).getByRole("button", { name: "Setzen" }),
       );
       await screen.findByRole("alert");
 
@@ -258,18 +329,22 @@ describe("UserAdminPanel", () => {
     );
   });
 
-  it("shows the error an action returns (e.g. last-admin protection) in itself", async () => {
-    const onSetRole = vi.fn(async () => ({
-      error:
-        "Der letzte verbleibende Admin kann nicht einer anderen Rolle zugeordnet werden.",
-    }));
-    setup({ onSetRole });
-    await userEvent.selectOptions(
-      screen.getByLabelText("Rolle von chef"),
-      "Führung",
+  it("shows the error an action returns (e.g. a password rule) in itself", async () => {
+    setup({
+      onResetPassword: async () => ({
+        error: "Das Passwort muss mindestens 12 Zeichen lang sein.",
+      }),
+    });
+    await userEvent.click(
+      within(rowOf("anna")).getByRole("button", {
+        name: /Passwort zurücksetzen/,
+      }),
+    );
+    await userEvent.click(
+      within(rowOf("anna")).getByRole("button", { name: "Setzen" }),
     );
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/letzte verbleibende Admin/);
+    expect(alert).toHaveTextContent(/mindestens 12 Zeichen/);
     expect(notificationArea()).not.toContainElement(alert);
   });
 });

@@ -167,18 +167,10 @@ describe("attemptLogin in the Systemprotokoll", () => {
     ]);
   });
 
-  it("names an existing account after a wrong password, also a deactivated one", async () => {
+  it("names an existing account after a wrong password", async () => {
     const db = await freshDb();
-    const anna = await seedAnna(db);
+    await seedAnna(db);
     await attemptLogin(db, new LoginRateLimiter(), IP, "anna", "falsch-falsch");
-    await setUserActive(db, anna.id, false);
-    await attemptLogin(
-      db,
-      new LoginRateLimiter(),
-      IP,
-      "anna",
-      "a-good-password",
-    );
     expect(await logged(db)).toEqual([
       {
         kind: "anmeldung-fehlgeschlagen",
@@ -186,12 +178,28 @@ describe("attemptLogin in the Systemprotokoll", () => {
         text: "Anmeldung von „anna“ fehlgeschlagen",
         ip: "192.168.17.0",
       },
-      {
-        kind: "anmeldung-fehlgeschlagen",
-        actor: "anna",
-        text: "Anmeldung von „anna“ fehlgeschlagen",
-        ip: "192.168.17.0",
-      },
+    ]);
+  });
+
+  it("tells a deactivated account apart when the password was right, but refuses it all the same", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    await setUserActive(db, anna.id, false);
+
+    expect(
+      await attemptLogin(
+        db,
+        new LoginRateLimiter(),
+        IP,
+        "anna",
+        "a-good-password",
+      ),
+    ).toEqual({ status: "invalid" });
+    await attemptLogin(db, new LoginRateLimiter(), IP, "anna", "falsch-falsch");
+
+    expect((await logged(db)).map((e) => e.text).toReversed()).toEqual([
+      "Anmeldung von „anna“ fehlgeschlagen (Konto deaktiviert)",
+      "Anmeldung von „anna“ fehlgeschlagen",
     ]);
   });
 
