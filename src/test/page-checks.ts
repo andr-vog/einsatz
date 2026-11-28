@@ -84,6 +84,36 @@ export function expectPageForEinsatzleiterMobil<P>(
 }
 
 /**
+ * Registers tests for a step of the login after the password (second factor,
+ * setting it up): without a valid Vor-Anmeldung the caller goes back to the
+ * login, with one (`withChallenge` sets it up) the page renders, and a
+ * signed-in caller goes to the overview.
+ */
+export function expectPageRequiresLoginChallenge<P>(
+  page: (props: P) => unknown,
+  options: PageOptions<P> & { withChallenge: () => Promise<void> },
+): void {
+  const { actAs, props, withChallenge } = options;
+  describe("Vor-Anmeldung required", () => {
+    it("sends a caller without a Vor-Anmeldung to the login", async () => {
+      await actAs("anonymous");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/login" });
+    });
+
+    it("shows the page with a valid Vor-Anmeldung", async () => {
+      await actAs("anonymous");
+      await withChallenge();
+      expect(await visit(page, props)).toBe("rendered");
+    });
+
+    it("sends a signed-in caller to the overview", async () => {
+      await actAs("fuehrung");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/operations" });
+    });
+  });
+}
+
+/**
  * Registers a test that a token which is no valid link gets the closure page,
  * and with it no Einsatz data.
  */

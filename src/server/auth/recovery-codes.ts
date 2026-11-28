@@ -42,7 +42,7 @@ export async function replaceRecoveryCodes(
 }
 
 /** Entwertet einen unbenutzten Code des Nutzers; liefert, ob es ihn gab. */
-export async function useRecoveryCode(
+export async function redeemRecoveryCode(
   db: Queryable,
   userId: string,
   code: string,

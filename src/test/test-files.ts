@@ -221,6 +221,7 @@ function pageChecks(source: string): RequiredChecks {
       [
         "expectPageRequiresLogin",
         "expectPageForEinsatzleiterMobil",
+        "expectPageRequiresLoginChallenge",
         "expectPublicPage",
       ],
     ],

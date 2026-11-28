@@ -3,13 +3,18 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
+import { completeLogin, type LoginMethod } from "./login";
 import {
   hasRight,
   mayWorkInOperation,
   type Right,
   seesAllOperations,
 } from "./permissions";
-import { findUserBySessionToken, recordSessionUse } from "./sessions";
+import {
+  deleteSession,
+  findUserBySessionToken,
+  recordSessionUse,
+} from "./sessions";
 import type { AuthenticatedUser } from "./users";
 
 /** Setzt das Session-Cookie mit den festen Sicherheitsflags. */
@@ -26,6 +31,53 @@ export async function clearSessionCookie(): Promise<void> {
   // Ohne dieselben Flags verwirft der Browser das Löschen eines __Host-Cookies.
   const { name, attributes } = sessionCookie();
   (await cookies()).delete({ name, ...attributes });
+}
+
+const LOGIN_CHALLENGE_COOKIE = "einsatz_login";
+
+/**
+ * Das Cookie der Vor-Anmeldung (zweiter Faktor oder Einrichtung): nur unter
+ * /login, nur von dieser Seite aus, so lange wie die Vor-Anmeldung gilt.
+ */
+export async function setLoginChallengeCookie(token: string): Promise<void> {
+  (await cookies()).set(LOGIN_CHALLENGE_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+    path: "/login",
+    maxAge: 5 * 60,
+  });
+}
+
+export async function loginChallengeToken(): Promise<string | undefined> {
+  return (await cookies()).get(LOGIN_CHALLENGE_COOKIE)?.value;
+}
+
+export async function clearLoginChallengeCookie(): Promise<void> {
+  (await cookies()).delete({
+    name: LOGIN_CHALLENGE_COOKIE,
+    path: "/login",
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "strict",
+  });
+}
+
+/**
+ * Meldet diesen Browser an, wenn die Anmeldung vollständig ist: Seine
+ * bisherige Sitzung endet, die neue beginnt, und das Systemprotokoll hält
+ * Anmeldung und Verfahren fest.
+ */
+export async function signInBrowser(
+  user: { id: string; username: string },
+  ip: string,
+  method: LoginMethod,
+): Promise<void> {
+  const db = getDb();
+  const previous = await currentSessionToken();
+  if (previous) await deleteSession(db, previous);
+  const { token, expiresAt } = await completeLogin(db, user, ip, method);
+  await setSessionCookie(token, expiresAt);
 }
 
 /** Der Token aus dem Session-Cookie dieses Browsers, falls gesetzt. */

@@ -1,8 +1,16 @@
+import { generateSync } from "otplib";
 import { describe, expect, it, vi } from "vitest";
-import type { Queryable } from "@/server/db/db";
+import type { Db, Queryable } from "@/server/db/db";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
-import { attemptLogin, authenticate, createSession } from "./login";
+import {
+  attemptLogin,
+  authenticate,
+  completeLogin,
+  createSession,
+  verifySecondFactor,
+} from "./login";
+import { createChallenge } from "./login-challenges";
 import { hashPassword } from "./password";
 import { LoginRateLimiter } from "./rate-limit";
 import {
@@ -10,6 +18,7 @@ import {
   insertSession,
   recordSessionUse,
 } from "./sessions";
+import { confirmTotpEnrollment, startTotpEnrollment } from "./totp";
 import { insertUser, setUserActive } from "./users";
 
 async function seedAnna(db: Awaited<ReturnType<typeof freshDb>>) {
@@ -147,24 +156,38 @@ describe("attemptLogin in the Systemprotokoll", () => {
       ip,
     }));
 
-  it("records a successful login with the shortened IP address", async () => {
+  it("records nothing yet for a right password; the login is not complete", async () => {
     const db = await freshDb();
     await seedAnna(db);
-    await attemptLogin(
-      db,
-      new LoginRateLimiter(),
-      IP,
-      "ANNA",
-      "a-good-password",
-    );
+    expect(
+      await attemptLogin(
+        db,
+        new LoginRateLimiter(),
+        IP,
+        "ANNA",
+        "a-good-password",
+      ),
+    ).toMatchObject({ status: "ok" });
+    expect(await logged(db)).toEqual([]);
+  });
+
+  it("records a completed login with its method and the shortened IP address, and opens a session", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+
+    const { token } = await completeLogin(db, anna, IP, "Passwort und TOTP");
+
     expect(await logged(db)).toEqual([
       {
         kind: "anmeldung-erfolgreich",
         actor: "anna",
-        text: "Anmeldung von „anna“ mit Passwort",
+        text: "Anmeldung von „anna“ mit Passwort und TOTP",
         ip: "192.168.17.0",
       },
     ]);
+    expect(await findUserBySessionToken(db, token)).toMatchObject({
+      id: anna.id,
+    });
   });
 
   it("names an existing account after a wrong password", async () => {
@@ -281,12 +304,20 @@ describe("attemptLogin with the Kontosperre", () => {
     ).toEqual([]);
   });
 
-  it("forgets earlier failures after a successful login", async () => {
+  it("keeps counting failures after a right password alone, but forgets them after a completed login", async () => {
     const db = await freshDb();
-    await seedAnna(db);
+    const anna = await seedAnna(db);
     const limiter = generous();
     await failTimes(db, limiter, 9);
     await attemptLogin(db, limiter, IP, "anna", "a-good-password");
+    await failTimes(db, limiter, 1);
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password"),
+    ).toEqual({ status: "rate-limited" });
+
+    await db.query("DELETE FROM login_locks");
+    await failTimes(db, limiter, 9);
+    await completeLogin(db, anna, IP, "Passwort");
     await failTimes(db, limiter, 9);
 
     expect(
@@ -382,5 +413,104 @@ describe("createSession", () => {
       purgeBoom,
     );
     errorLog.mockRestore();
+  });
+});
+
+describe("verifySecondFactor", () => {
+  const IP = "192.168.17.42";
+  const NOW = new Date();
+
+  async function annaWithTotp(db: Queryable & Db) {
+    const anna = await seedAnna(db);
+    const { secret } = await startTotpEnrollment(db, anna.id);
+    const codes = await confirmTotpEnrollment(
+      db,
+      anna.id,
+      generateSync({ secret, epoch: Math.floor(NOW.getTime() / 1000) - 60 }),
+      new Date(NOW.getTime() - 60_000),
+    );
+    const challenge = await createChallenge(db, anna.id, "zweiter-faktor");
+    return { anna, secret, codes, challenge };
+  }
+  const currentCode = (secret: string) =>
+    generateSync({ secret, epoch: Math.floor(Date.now() / 1000) });
+  const kinds = async (db: Queryable) =>
+    (await listSystemLogEntries(db)).map((e) => e.kind).toReversed();
+
+  it("accepts the current TOTP code once and ends the Vor-Anmeldung", async () => {
+    const db = await freshDb();
+    const { anna, secret, challenge } = await annaWithTotp(db);
+
+    expect(
+      await verifySecondFactor(db, challenge, currentCode(secret), IP),
+    ).toEqual({
+      status: "ok",
+      user: { userId: anna.id, username: "anna", role: "fuehrung" },
+      method: "Passwort und TOTP",
+    });
+    expect(
+      await verifySecondFactor(db, challenge, currentCode(secret), IP),
+    ).toEqual({ status: "expired" });
+  });
+
+  it("accepts a recovery code and records that it was used, with how many are left", async () => {
+    const db = await freshDb();
+    const { codes, challenge } = await annaWithTotp(db);
+
+    expect(await verifySecondFactor(db, challenge, codes[0], IP)).toMatchObject(
+      {
+        status: "ok",
+        method: "Wiederherstellungscode",
+      },
+    );
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "wiederherstellungscode-genutzt",
+      actor: "anna",
+      text: "Wiederherstellungscode von „anna“ genutzt, noch 9 übrig",
+    });
+  });
+
+  it("refuses a wrong code, records it, counts it for the Kontosperre and ends after 5", async () => {
+    const db = await freshDb();
+    const { challenge } = await annaWithTotp(db);
+
+    for (let i = 0; i < 4; i++) {
+      expect(await verifySecondFactor(db, challenge, "000000", IP)).toEqual({
+        status: "invalid",
+      });
+    }
+    expect(await verifySecondFactor(db, challenge, "000000", IP)).toEqual({
+      status: "expired",
+    });
+
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "anmeldung-fehlgeschlagen",
+      actor: "anna",
+      text: "Anmeldung von „anna“ fehlgeschlagen (zweiter Faktor)",
+      ip: "192.168.17.0",
+    });
+    const { rows } = await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM login_failures WHERE username_lower = 'anna'",
+    );
+    expect(rows[0].count).toBe(5);
+  });
+
+  it("refuses even the right code while the account is locked", async () => {
+    const db = await freshDb();
+    const { secret, challenge } = await annaWithTotp(db);
+    await db.query(
+      "INSERT INTO login_locks (username_lower, locked_until) VALUES ('anna', now() + interval '10 minutes')",
+    );
+    expect(
+      await verifySecondFactor(db, challenge, currentCode(secret), IP),
+    ).toEqual({ status: "locked" });
+    expect(await kinds(db)).not.toContain("anmeldung-erfolgreich");
+  });
+
+  it("refuses an unknown or expired Vor-Anmeldung", async () => {
+    const db = await freshDb();
+    expect(await verifySecondFactor(db, "kein-token", "123456", IP)).toEqual({
+      status: "expired",
+    });
   });
 });

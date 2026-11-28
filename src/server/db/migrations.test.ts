@@ -198,6 +198,36 @@ describe("migrate", () => {
     );
   });
 
+  it("ends the sessions of Admin and Führung when the second factor becomes required", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "033_login_challenges.sql"),
+    );
+    for (const [id, role] of [
+      ["00000000-0000-0000-0000-000000000001", "admin"],
+      ["00000000-0000-0000-0000-000000000002", "fuehrung"],
+      ["00000000-0000-0000-0000-000000000003", "mitarbeit"],
+    ]) {
+      await db.query(
+        "INSERT INTO users (id, username, password_hash, role) VALUES ($1, $2, 'x', $2)",
+        [id, role],
+      );
+      await db.query(
+        `INSERT INTO sessions (token_hash, user_id, expires_at)
+         VALUES ($1, $2, now() + interval '1 hour')`,
+        [`hash-${role}`, id],
+      );
+    }
+
+    await migrate(db);
+
+    const { rows } = await db.query<{ token_hash: string }>(
+      "SELECT token_hash FROM sessions",
+    );
+    expect(rows.map((r) => r.token_hash)).toEqual(["hash-mitarbeit"]);
+  });
+
   it("keeps Gerätelinks switched on only for Einsätze that already have one", async () => {
     const db = await emptyDb();
     await migrate(

@@ -8,6 +8,7 @@ import { countRecoveryCodes } from "./recovery-codes";
 import {
   confirmTotpEnrollment,
   hasTotp,
+  pendingTotpEnrollment,
   startTotpEnrollment,
   totpIssuer,
   verifyUserTotp,
@@ -65,6 +66,17 @@ describe("TOTP enrollment", () => {
     expect(rows[0].totp_pending_secret).toMatch(/^v1:/);
     expect(rows[0].totp_pending_secret).not.toContain(secret);
     expect(await hasTotp(db, user.id)).toBe(false);
+  });
+
+  it("keeps offering the same pending secret until it is confirmed", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const first = await pendingTotpEnrollment(db, user.id);
+    expect(await pendingTotpEnrollment(db, user.id)).toEqual(first);
+    await confirmTotpEnrollment(db, user.id, codeAt(first.secret, NOW), NOW);
+    expect((await startTotpEnrollment(db, user.id)).secret).not.toBe(
+      first.secret,
+    );
   });
 
   it("turns TOTP on once a code confirms it, hands out the recovery codes and records it", async () => {
