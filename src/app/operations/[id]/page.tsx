@@ -22,6 +22,7 @@ import { listLogEntries } from "@/server/operationlog/operation-log";
 import { getOperation } from "@/server/operations/operations";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
+import { traccar } from "@/server/traccar/traccar";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
 import { setDefaultViewAction, setDeviceLinksEnabledAction } from "./actions";
@@ -64,6 +65,11 @@ import {
   renameStationAction,
   reportTotalStrengthAction,
 } from "./strength-actions";
+import {
+  assignTraccarDeviceAction,
+  listTraccarDevicesAction,
+  unassignTraccarDeviceAction,
+} from "./traccar-actions";
 import {
   createViewLinkAction,
   deleteViewLinkAction,
@@ -114,6 +120,7 @@ export default async function LageansichtPage({
     positionSource: s.positionSource,
     reportedAt: s.reportedAt,
     deviceLinkToken: s.deviceLinkToken,
+    traccarDeviceId: s.traccarDeviceId,
   }));
   const areas: RenderedArea[] = (await listAreas(db, operation.id)).map(
     (a) => ({
@@ -187,6 +194,15 @@ export default async function LageansichtPage({
       onDeleteViewLink={deleteViewLinkAction.bind(null, operation.id)}
       operationLog={operationLog}
       deviceLinksEnabled={operation.deviceLinksEnabled}
+      traccar={
+        traccar()
+          ? {
+              onListDevices: listTraccarDevicesAction,
+              onAssign: assignTraccarDeviceAction.bind(null, operation.id),
+              onUnassign: unassignTraccarDeviceAction.bind(null, operation.id),
+            }
+          : null
+      }
       onSetDeviceLinksEnabled={setDeviceLinksEnabledAction.bind(
         null,
         operation.id,

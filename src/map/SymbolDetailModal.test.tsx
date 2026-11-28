@@ -39,6 +39,7 @@ async function openDetail(over: Partial<Props> = {}) {
     onGenerateDeviceLink: vi.fn(async () => ({})),
     onRemoveDeviceLink: vi.fn(async () => ({})),
     deviceLinksEnabled: true,
+    traccar: null,
     ...over,
   };
   // The workspace closes the dialog by clearing the symbol.
@@ -149,6 +150,50 @@ describe("SymbolDetailModal", () => {
         "Gerätelinks sind in diesem Einsatz ausgeschaltet; einschalten über das ⋮-Menü.",
       ),
     ).toBeInTheDocument();
+  });
+
+  describe("with Traccar set up", () => {
+    const traccar = () => ({
+      onListDevices: vi.fn(async () => ({
+        devices: [
+          { id: 7, name: "GPS RTW", status: "online", lastUpdate: null },
+        ],
+      })),
+      onAssign: vi.fn(async (): Promise<ActionResult> => ({})),
+      onUnassign: vi.fn(async (): Promise<ActionResult> => ({})),
+    });
+
+    it("assigns a device to this Kartenzeichen", async () => {
+      const actions = traccar();
+      await openDetail({ symbol: rk1(), traccar: actions });
+      await userEvent.click(
+        await screen.findByRole("combobox", { name: "Traccar-Gerät" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("option", { name: /GPS RTW/ }),
+      );
+      expect(actions.onAssign).toHaveBeenCalledWith("s1", 7);
+    });
+
+    it("offers no Gerätelink while a device is assigned", async () => {
+      const actions = traccar();
+      await openDetail({
+        symbol: { ...rk1(), traccarDeviceId: 7 },
+        traccar: actions,
+      });
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Zuordnung lösen" }),
+      );
+      expect(actions.onUnassign).toHaveBeenCalledWith("s1");
+      expect(screen.queryByText(/Gerätelink erzeugen/)).toBeNull();
+    });
+  });
+
+  it("offers no Traccar device without Traccar", async () => {
+    await openDetail({ symbol: rk1() });
+    expect(
+      screen.queryByRole("combobox", { name: "Traccar-Gerät" }),
+    ).toBeNull();
   });
 
   describe("confirming", () => {

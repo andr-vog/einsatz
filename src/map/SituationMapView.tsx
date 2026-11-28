@@ -27,6 +27,7 @@ import {
   SituationMap,
   type SituationMapHandle,
 } from "./SituationMap";
+import type { TraccarActions } from "./SymbolDetailModal";
 import { SymbolDetailModal } from "./SymbolDetailModal";
 import { SymbolsPanel } from "./SymbolsPanel";
 import { useAreaFlows } from "./useAreaFlows";
@@ -42,6 +43,7 @@ export const MAP_LOADING = "Die Karte lädt noch. Bitte erneut versuchen.";
 
 export interface WorkspaceSymbol extends StatefulSymbol {
   deviceLinkToken: string | null;
+  traccarDeviceId: number | null;
 }
 
 export interface WorkspaceKmlOverlay {
@@ -83,6 +85,8 @@ export interface SituationMapViewProps {
   onRemoveDeviceLink: (id: string) => Promise<ActionResult>;
   /** Ob Kartenzeichen dieses Einsatzes Gerätelinks haben dürfen. */
   deviceLinksEnabled: boolean;
+  /** Die Traccar-Actions; ohne eingerichtetes Traccar `null`. */
+  traccar: TraccarActions | null;
   onGeocode: (query: string) => Promise<GeoHit[]>;
   geocoderAttribution: string;
   areas: RenderedArea[];
@@ -133,6 +137,7 @@ export function SituationMapView({
   onGenerateDeviceLink,
   onRemoveDeviceLink,
   deviceLinksEnabled,
+  traccar,
   onGeocode,
   geocoderAttribution,
   areas,
@@ -375,6 +380,7 @@ export function SituationMapView({
         onGenerateDeviceLink={onGenerateDeviceLink}
         onRemoveDeviceLink={onRemoveDeviceLink}
         deviceLinksEnabled={deviceLinksEnabled}
+        traccar={traccar}
       />
     </>
   );

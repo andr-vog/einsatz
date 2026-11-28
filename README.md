@@ -22,8 +22,13 @@ The user interface and the domain language are German.
 - **Operations journal** (Einsatztagebuch, ETB): numbered, timestamped entries;
   corrections and annulments stay visible as struck-through history.
 - **Strength reports** (Stärkemeldungen) per station, with totals and history.
-- **Live position tracking**: a secret device link (with QR code) per map
-  symbol lets a phone report its location without logging in.
+- **Live position tracking**: a map symbol can follow a device of your own
+  [Traccar](https://www.traccar.org/) server, or a secret device link (with QR
+  code) lets a phone report its location without logging in. Device links are
+  off for a new operation and can be switched on per operation.
+- **Technical operation log** (technisches Einsatzprotokoll): technical events
+  such as Traccar assignments and switching device links, kept apart from the
+  journal, read only.
 - **Read-only view links** to share the map without an account.
 - Live updates for all viewers via server-sent events.
 
@@ -58,6 +63,16 @@ Log in with the `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env`.
 | `ADMIN_PASSWORD`   | Password of the first admin. Needed only while there are no users. See the password rules below. |
 | `MAPTILER_API_KEY` | MapTiler key for map tiles. Required in production: without it the app refuses to start. In development the public OSM tile server is used instead. |
 | `UPLOADS_DIR`      | Optional. Where uploaded images are stored; defaults to `data/uploads` in the working directory. |
+| `TRACCAR_URL`      | Optional. Base URL of a Traccar server, e.g. `https://traccar.example.org`. Without it, the Traccar features are hidden. |
+| `TRACCAR_TOKEN`    | Traccar access token. Needed with `TRACCAR_URL`, unless `TRACCAR_USER` and `TRACCAR_PASSWORD` are set. |
+| `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar login, instead of `TRACCAR_TOKEN`. |
+
+With Traccar configured, the server logs in to Traccar, receives positions over
+its WebSocket and falls back to polling the REST API every 15 seconds while the
+WebSocket is down, reconnecting on its own. The browser never talks to Traccar;
+the credentials stay on the server. Give the app its own Traccar user, set to
+read only, that sees only the devices it needs. Half a Traccar configuration
+(a URL without credentials, or the reverse) stops the server at start-up.
 
 Every password, the first admin's included, must be 12 characters to 72 bytes
 long (an umlaut counts as two bytes) and must not equal the username, ignoring

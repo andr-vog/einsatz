@@ -21,5 +21,6 @@ export const aSymbol = (
 ): WorkspaceSymbol => ({
   ...aStatefulSymbol(),
   deviceLinkToken: null,
+  traccarDeviceId: null,
   ...over,
 });
