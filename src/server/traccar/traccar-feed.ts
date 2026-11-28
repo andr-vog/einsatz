@@ -9,7 +9,7 @@ export const POLL_INTERVAL_MS = 15_000;
 /** Der Teil eines WebSockets, den der Feed braucht. */
 export interface SocketLike {
   addEventListener(
-    type: "open" | "message" | "close",
+    type: "open" | "message" | "close" | "error",
     listener: (event: { data?: unknown }) => void,
   ): void;
   close(): void;
@@ -90,14 +90,18 @@ export function startTraccarFeed(deps: {
         );
       }
     });
-    ws.addEventListener("close", () => {
+    const drop = () => {
       if (socket !== ws || stopped) return;
       socket = null;
       open = false;
+      ws.close();
       // Ohne Handshake ist oft die Sitzung abgelaufen.
       if (!opened) client.forgetSession();
       lost();
-    });
+    };
+    ws.addEventListener("close", drop);
+    // Node meldet einen gescheiterten Handshake nur mit "error", ohne "close".
+    ws.addEventListener("error", drop);
   }
 
   function lost() {

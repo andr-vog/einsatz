@@ -199,6 +199,21 @@ describe("startTraccarFeed", () => {
     expect(sockets).toHaveLength(4);
   });
 
+  it("treats an error without close as a lost connection, as Node does on a failed handshake", async () => {
+    start();
+    await vi.advanceTimersByTimeAsync(0);
+    const failed = current();
+    failed.emit("error");
+    expect(failed.closed).toBe(true);
+    expect(client.forgetSession).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.positions).toHaveBeenCalledTimes(1);
+
+    failed.emit("close");
+    await vi.advanceTimersByTimeAsync(BACKOFF_START_MS);
+    expect(sockets).toHaveLength(2);
+  });
+
   it("logs in anew when the WebSocket closes before it opened", async () => {
     start();
     await vi.advanceTimersByTimeAsync(0);
