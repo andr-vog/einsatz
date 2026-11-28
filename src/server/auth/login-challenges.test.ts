@@ -4,6 +4,7 @@ import { freshDb } from "@/test/db";
 import {
   CHALLENGE_MAX_ATTEMPTS,
   CHALLENGE_TTL_MS,
+  claimChallengeAttempt,
   countChallengeFailure,
   createChallenge,
   deleteChallenge,
@@ -71,6 +72,52 @@ describe("login challenges", () => {
     }
     expect(await countChallengeFailure(db, token)).toEqual({ ended: true });
     expect(await findChallenge(db, token, "zweiter-faktor", NOW)).toBeNull();
+  });
+
+  it("claims an attempt before it is checked, says which is the fifth, and none after", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const token = await createChallenge(db, user.id, "zweiter-faktor", NOW);
+    const claim = () =>
+      db.transaction((tx) =>
+        claimChallengeAttempt(tx, token, "zweiter-faktor", NOW),
+      );
+
+    expect(
+      await db.transaction((tx) =>
+        claimChallengeAttempt(tx, token, "einrichtung", NOW),
+      ),
+    ).toBeNull();
+    for (let i = 1; i < 5; i++) {
+      expect(await claim()).toEqual({
+        userId: user.id,
+        username: "anna",
+        role: "fuehrung",
+        lastAttempt: false,
+      });
+    }
+    expect(await claim()).toMatchObject({ lastAttempt: true });
+    expect(await claim()).toBeNull();
+  });
+
+  it("claims nothing for an expired Vor-Anmeldung or a deactivated Nutzer", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const token = await createChallenge(db, user.id, "zweiter-faktor", NOW);
+    const later = new Date(NOW.getTime() + CHALLENGE_TTL_MS);
+    expect(
+      await db.transaction((tx) =>
+        claimChallengeAttempt(tx, token, "zweiter-faktor", later),
+      ),
+    ).toBeNull();
+    await db.query("UPDATE users SET deactivated_at = now() WHERE id = $1", [
+      user.id,
+    ]);
+    expect(
+      await db.transaction((tx) =>
+        claimChallengeAttempt(tx, token, "zweiter-faktor", NOW),
+      ),
+    ).toBeNull();
   });
 
   it("is gone once deleted, and a deactivated Nutzer has none", async () => {
