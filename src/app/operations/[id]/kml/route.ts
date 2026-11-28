@@ -11,6 +11,7 @@ export async function POST(
   const { id: operationId } = await params;
   return handleUpload(
     request,
+    operationId,
     {
       tooLarge: KML_TOO_LARGE,
       failed: KML_LOAD_FAILED,

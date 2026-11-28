@@ -3,11 +3,11 @@ import { freshDb } from "@/test/db";
 import {
   countAdmins,
   countUsers,
-  deleteUser,
   findUserById,
   findUserByUsername,
   insertUser,
   listUsers,
+  setUserActive,
   updateUserPasswordHash,
   updateUserRole,
 } from "./users";
@@ -37,9 +37,13 @@ describe("users repository", () => {
 
   it("rejects a duplicate username", async () => {
     const db = await freshDb();
-    await insertUser(db, { username: "anna", passwordHash: "h", role: "user" });
+    await insertUser(db, {
+      username: "anna",
+      passwordHash: "h",
+      role: "fuehrung",
+    });
     await expect(
-      insertUser(db, { username: "anna", passwordHash: "x", role: "user" }),
+      insertUser(db, { username: "anna", passwordHash: "x", role: "fuehrung" }),
     ).rejects.toThrow();
   });
 
@@ -56,7 +60,11 @@ describe("users repository", () => {
 
   it("lists users alphabetically and finds by id", async () => {
     const db = await freshDb();
-    await insertUser(db, { username: "bob", passwordHash: "h", role: "user" });
+    await insertUser(db, {
+      username: "bob",
+      passwordHash: "h",
+      role: "fuehrung",
+    });
     const anna = await insertUser(db, {
       username: "anna",
       passwordHash: "h",
@@ -77,7 +85,7 @@ describe("users repository", () => {
     const u = await insertUser(db, {
       username: "anna",
       passwordHash: "h",
-      role: "user",
+      role: "fuehrung",
     });
     expect(await countAdmins(db)).toBe(0);
     await updateUserRole(db, u.id, "admin");
@@ -86,14 +94,23 @@ describe("users repository", () => {
     expect((await findUserById(db, u.id))?.passwordHash).toBe("newhash");
   });
 
-  it("deletes a user", async () => {
+  it("deactivates and reactivates a user, and counts only active admins", async () => {
     const db = await freshDb();
     const u = await insertUser(db, {
       username: "anna",
       passwordHash: "h",
-      role: "user",
+      role: "admin",
     });
-    await deleteUser(db, u.id);
-    expect(await findUserById(db, u.id)).toBeNull();
+    expect(await setUserActive(db, u.id, false)).toBe(true);
+    expect(await setUserActive(db, u.id, false)).toBe(false);
+    expect(await findUserById(db, u.id)).toMatchObject({ active: false });
+    expect(await listUsers(db)).toEqual([
+      expect.objectContaining({ username: "anna", active: false }),
+    ]);
+    expect(await countAdmins(db)).toBe(0);
+
+    expect(await setUserActive(db, u.id, true)).toBe(true);
+    expect(await findUserById(db, u.id)).toMatchObject({ active: true });
+    expect(await countAdmins(db)).toBe(1);
   });
 });

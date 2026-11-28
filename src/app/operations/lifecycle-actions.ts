@@ -26,10 +26,13 @@ async function changeStatus(
   operationId: string,
   change: (db: Db, operationId: string) => Promise<void>,
 ): Promise<ActionResult> {
-  const result = await operationAction(async (db) => {
-    await change(db, operationId);
-    return operationId;
-  });
+  const result = await operationAction(
+    { right: "einsätze-führen", operation: operationId },
+    async (db) => {
+      await change(db, operationId);
+      return operationId;
+    },
+  );
   if (!result.error) revalidatePath("/operations");
   return result;
 }

@@ -5,7 +5,7 @@ import { insertUser, type Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 
 /** Legt einen Nutzer mit gültiger Sitzung an und liefert deren Token. */
-export async function signIn(db: Db, role: Role = "user"): Promise<string> {
+export async function signIn(db: Db, role: Role = "fuehrung"): Promise<string> {
   return signInAs(db, `u-${randomUUID().slice(0, 8)}`, role);
 }
 
@@ -13,7 +13,7 @@ export async function signIn(db: Db, role: Role = "user"): Promise<string> {
 export async function signInAs(
   db: Db,
   username: string,
-  role: Role = "user",
+  role: Role = "fuehrung",
 ): Promise<string> {
   const user = await insertUser(db, {
     username,

@@ -57,7 +57,9 @@ describe("migrate", () => {
     const db = await emptyDb();
     await migrate(
       db,
-      loadMigrations().filter((m) => !later.includes(m.name)),
+      loadMigrations().filter(
+        (m) => m.name <= "026_tracker_stale.sql" && !later.includes(m.name),
+      ),
     );
     const appliedSql =
       "SELECT name, applied_at::text AS applied_at FROM schema_migrations ORDER BY name";
@@ -72,8 +74,8 @@ describe("migrate", () => {
     const after = (
       await db.query<{ name: string; applied_at: string }>(appliedSql)
     ).rows;
-    expect(after.map((r) => r.name).sort()).toEqual(
-      [...before.map((r) => r.name), ...later].sort(),
+    expect(after.map((r) => r.name)).toEqual(
+      expect.arrayContaining([...before.map((r) => r.name), ...later]),
     );
     for (const row of before) {
       expect(after.find((r) => r.name === row.name)?.applied_at).toBe(
@@ -155,6 +157,45 @@ describe("migrate", () => {
       "SELECT count(*)::int AS count FROM sessions",
     );
     expect(rows[0].count).toBe(0);
+  });
+
+  it("makes every former Nutzer a Führung and keeps the Admins", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "027_roles.sql"),
+    );
+    await db.query(
+      `INSERT INTO users (id, username, password_hash, role) VALUES
+         ('00000000-0000-0000-0000-000000000001', 'anna', 'x', 'admin'),
+         ('00000000-0000-0000-0000-000000000002', 'bert', 'x', 'user')`,
+    );
+
+    await migrate(db);
+
+    const { rows } = await db.query<{ username: string; role: string }>(
+      "SELECT username, role FROM users ORDER BY username",
+    );
+    expect(rows).toEqual([
+      { username: "anna", role: "admin" },
+      { username: "bert", role: "fuehrung" },
+    ]);
+  });
+
+  it("refuses to delete or truncate a Nutzer, even beside the application", async () => {
+    const db = await emptyDb();
+    await migrate(db);
+    await db.query(
+      `INSERT INTO users (id, username, password_hash, role)
+       VALUES ('00000000-0000-0000-0000-000000000001', 'anna', 'x', 'admin')`,
+    );
+
+    await expect(db.query("DELETE FROM users")).rejects.toThrow(
+      /nicht löschen, nur deaktivieren/,
+    );
+    await expect(db.query("TRUNCATE users CASCADE")).rejects.toThrow(
+      /nicht löschen, nur deaktivieren/,
+    );
   });
 
   it("keeps Gerätelinks switched on only for Einsätze that already have one", async () => {

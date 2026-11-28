@@ -76,7 +76,14 @@ beforeEach(async () => {
   };
 });
 
-expectEveryActionRequiresLogin(actions, { actAs });
+expectEveryActionRequiresLogin(actions, {
+  actAs,
+  leadOnly: [
+    "listTraccarDevicesAction",
+    "assignTraccarDeviceAction",
+    "unassignTraccarDeviceAction",
+  ],
+});
 
 expectBadCallsRejected(
   actions,
@@ -128,7 +135,7 @@ async function aSymbol() {
 
 describe("listTraccarDevicesAction", () => {
   it("lists the devices Traccar knows", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     expect(await listTraccarDevicesAction()).toEqual({
       devices: [
         {
@@ -142,7 +149,7 @@ describe("listTraccarDevicesAction", () => {
   });
 
   it("says so when Traccar is not set up", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     state.traccar = null;
     expect(await listTraccarDevicesAction()).toEqual({
       error: "Traccar ist nicht eingerichtet.",
@@ -150,7 +157,7 @@ describe("listTraccarDevicesAction", () => {
   });
 
   it("says so when Traccar cannot be reached", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     vi.spyOn(console, "error").mockImplementation(() => {});
     state.traccar = {
       client: {
@@ -185,7 +192,7 @@ describe("assignTraccarDeviceAction", () => {
   });
 
   it("moves the Kartenzeichen to the device's last known position right away", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     state.traccar = {
       client: { devices: async () => [GPS_RTW] },
       feed: {
@@ -209,7 +216,7 @@ describe("assignTraccarDeviceAction", () => {
   });
 
   it("refuses while Traccar is not set up", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     state.traccar = null;
     const { op, symbol } = await aSymbol();
     expect(await assignTraccarDeviceAction(op.id, symbol.id, 7)).toEqual({

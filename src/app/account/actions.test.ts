@@ -110,7 +110,7 @@ beforeEach(async () => {
   anna = await insertUser(db, {
     username: "anna",
     passwordHash: await hashPassword(PASSWORD),
-    role: "user",
+    role: "fuehrung",
   });
   state.cookieJar.set(SESSION_COOKIE, {
     value: (await createSession(db, anna.id)).token,
@@ -233,7 +233,7 @@ describe("logoutOtherSessionsAction", () => {
     const bob = await insertUser(db, {
       username: "bob",
       passwordHash: "h",
-      role: "user",
+      role: "fuehrung",
     });
     const bobs = (await createSession(db, bob.id)).token;
 

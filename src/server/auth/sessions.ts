@@ -115,7 +115,8 @@ export async function findUserBySessionToken(
     `SELECT u.id, u.username, u.role
        FROM sessions s
        JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = $1 AND s.expires_at > $2 AND s.last_seen_at > $3`,
+      WHERE s.token_hash = $1 AND s.expires_at > $2 AND s.last_seen_at > $3
+        AND u.deactivated_at IS NULL`,
     [hashSessionToken(token), now.toISOString(), idleCutoff(now).toISOString()],
   );
   const row = rows[0];

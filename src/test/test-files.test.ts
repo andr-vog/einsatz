@@ -244,7 +244,7 @@ describe("checkTestFiles: route handlers", () => {
 describe("checkTestFiles: pages", () => {
   it("requires a test file", () => {
     expect(check({ "src/app/x/page.tsx": "" })).toEqual([
-      `src/app/x/page.tsx: no test file - create src/app/x/page.test.tsx calling expectPageRequiresLogin or expectPublicPage (${PAGE_CHECKS})`,
+      `src/app/x/page.tsx: no test file - create src/app/x/page.test.tsx calling expectPageRequiresLogin or expectPageForEinsatzleiterMobil or expectPublicPage (${PAGE_CHECKS})`,
     ]);
   });
 
@@ -266,7 +266,7 @@ describe("checkTestFiles: pages", () => {
         "src/app/x/page.test.tsx": "it('renders', () => {});",
       }),
     ).toEqual([
-      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPublicPage (${PAGE_CHECKS})`,
+      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPageForEinsatzleiterMobil or expectPublicPage (${PAGE_CHECKS})`,
     ]);
   });
 
@@ -278,7 +278,7 @@ describe("checkTestFiles: pages", () => {
           "// expectPageRequiresLogin(Page, { actAs });\n/* expectPublicPage(Page); */",
       }),
     ).toEqual([
-      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPublicPage (${PAGE_CHECKS})`,
+      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPageForEinsatzleiterMobil or expectPublicPage (${PAGE_CHECKS})`,
     ]);
   });
 
@@ -324,14 +324,14 @@ describe("checkTestFiles: pages", () => {
     ]);
   });
 
-  it("requires the admin check under admin/", () => {
+  it("requires the admin or lead check under admin/", () => {
     expect(
       check({
         "src/app/admin/users/page.tsx": "",
         "src/app/admin/users/page.test.ts": "expectPublicPage(Page);",
       }),
     ).toEqual([
-      `src/app/admin/users/page.tsx: its test file src/app/admin/users/page.test.ts does not call expectPageRequiresAdmin (${PAGE_CHECKS})`,
+      `src/app/admin/users/page.tsx: its test file src/app/admin/users/page.test.ts does not call expectPageRequiresAdmin or expectPageRequiresLead (${PAGE_CHECKS})`,
       `src/app/admin/users/page.tsx: its test file src/app/admin/users/page.test.ts declares the page public with expectPublicPage, but a page under src/app/admin/ cannot be public - remove that call (${PAGE_CHECKS})`,
     ]);
   });

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { currentSessionToken, requireUser } from "@/server/auth/current-user";
+import {
+  currentSessionToken,
+  requireOperationRight,
+} from "@/server/auth/current-user";
+import { mayWorkInOperation } from "@/server/auth/permissions";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/pg";
 import { openLiveConnection } from "@/server/events/live-connections";
@@ -14,9 +18,9 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await requireUser();
-  const token = await currentSessionToken();
   const { id } = await params;
+  const user = await requireOperationRight("einsätze-mitarbeiten", id);
+  const token = await currentSessionToken();
   if (!(await getOperation(getDb(), id))) {
     return new NextResponse("Einsatz nicht gefunden", { status: 404 });
   }
@@ -33,10 +37,12 @@ export async function GET(
     // Nutzung und hält die Sitzung nicht am Leben.
     stillAllowed: async () => {
       const db = getDb();
-      const stillSignedIn = token
-        ? (await findUserBySessionToken(db, token))?.id === user.id
-        : false;
-      return stillSignedIn && (await getOperation(db, id)) !== null;
+      const current = token ? await findUserBySessionToken(db, token) : null;
+      return (
+        current?.id === user.id &&
+        (await mayWorkInOperation(db, current, id)) &&
+        (await getOperation(db, id)) !== null
+      );
     },
     onClose: release,
   });

@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { MAX_USERNAME_LENGTH } from "@/server/auth/account-admin";
 import {
   currentSessionToken,
   setSessionCookie,
@@ -19,6 +20,9 @@ import {
 } from "@/server/validation";
 import type { LoginState } from "./LoginForm";
 
+const LOGIN_FAILED =
+  "Anmeldung fehlgeschlagen. Bitte Nutzername und Passwort prüfen.";
+
 export async function loginAction(
   _prev: LoginState,
   formData: FormData,
@@ -34,6 +38,9 @@ export async function loginAction(
     throw error;
   }
 
+  // Länger als jedes Konto: gar nicht erst prüfen und protokollieren.
+  if (username.length > MAX_USERNAME_LENGTH) return { error: LOGIN_FAILED };
+
   const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
 
   const db = getDb();
@@ -48,9 +55,7 @@ export async function loginAction(
     return { error: RATE_LIMITED_MESSAGE };
   }
   if (result.status === "invalid") {
-    return {
-      error: "Anmeldung fehlgeschlagen. Bitte Nutzername und Passwort prüfen.",
-    };
+    return { error: LOGIN_FAILED };
   }
 
   const previousToken = await currentSessionToken();

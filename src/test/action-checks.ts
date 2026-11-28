@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import * as accountActions from "@/app/account/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
+import * as memberActions from "@/app/operations/[id]/member-actions";
+import * as traccarActions from "@/app/operations/[id]/traccar-actions";
+import * as viewLinkActions from "@/app/operations/[id]/view-link-actions";
+import * as createActions from "@/app/operations/actions";
+import * as lifecycleActions from "@/app/operations/lifecycle-actions";
+import { assignMember } from "@/server/auth/operation-members";
 import type { Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { insertOperation } from "@/server/operations/operations";
@@ -17,32 +24,58 @@ export type ActAs = (caller: "anonymous" | Role) => Promise<void>;
 
 /**
  * Admin-only by AC-6, whatever a test file declares: every export of the user
- * administration and of the Stammdaten.
+ * administration.
  */
-const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
-  ...Object.values(adminUsersActions),
+const ADMIN_ONLY: ReadonlySet<unknown> = new Set(
+  Object.values(adminUsersActions),
+);
+
+/**
+ * For Admin and Führung only (Backlog 02), whatever a test file declares: the
+ * Stammdaten, creating, closing and reopening an Einsatz, Ansichtslinks,
+ * Traccar and the Zuweisung of Mitarbeit.
+ */
+const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(masterDataActions),
+  ...Object.values(createActions),
+  ...Object.values(lifecycleActions),
+  ...Object.values(viewLinkActions),
+  ...Object.values(traccarActions),
+  ...Object.values(memberActions),
 ]);
+
+/** What every signed-in role of the full application may call: its own account. */
+const FOR_EVERY_ROLE: ReadonlySet<unknown> = new Set(
+  Object.values(accountActions),
+);
 
 /**
  * Registers tests that every export of `module` sends an anonymous caller to
- * the login, except those declared `public`, and that every export declared
- * `adminOnly` also sends a signed-in non-admin to the overview. Each export is
+ * the login and Einsatzleiter mobil to its own page, except those declared
+ * `public`; that every export declared `adminOnly` sends Führung and
+ * Mitarbeit to the overview, every one declared `leadOnly` sends Mitarbeit
+ * there, and every other one sends Mitarbeit there unless it is assigned to
+ * the Einsatz, which a call without arguments never names. Each export is
  * called without arguments: every action checks the caller before its input.
  */
 export function expectEveryActionRequiresLogin(
   module: ActionModule,
-  options: { public?: string[]; adminOnly?: string[]; actAs: ActAs },
+  options: {
+    public?: string[];
+    adminOnly?: string[];
+    leadOnly?: string[];
+    actAs: ActAs;
+  },
 ): void {
-  const { public: open = [], adminOnly = [], actAs } = options;
+  const { public: open = [], adminOnly = [], leadOnly = [], actAs } = options;
   const actions = exportedActions(module);
   const names = actions.map(([name]) => name);
 
   describe("login required", () => {
-    it("declares only exports of the module public or admin-only", () => {
-      expect([...open, ...adminOnly].filter((n) => !names.includes(n))).toEqual(
-        [],
-      );
+    it("declares only exports of the module public, admin-only or lead-only", () => {
+      expect(
+        [...open, ...adminOnly, ...leadOnly].filter((n) => !names.includes(n)),
+      ).toEqual([]);
     });
 
     it("declares every admin-only export admin-only", () => {
@@ -50,6 +83,15 @@ export function expectEveryActionRequiresLogin(
         .filter(
           ([name, action]) =>
             ADMIN_ONLY.has(action) && !adminOnly.includes(name),
+        )
+        .map(([name]) => name);
+      expect(undeclared).toEqual([]);
+    });
+
+    it("declares every lead-only export lead-only", () => {
+      const undeclared = actions
+        .filter(
+          ([name, action]) => LEAD_ONLY.has(action) && !leadOnly.includes(name),
         )
         .map(([name]) => name);
       expect(undeclared).toEqual([]);
@@ -69,13 +111,24 @@ export function expectEveryActionRequiresLogin(
           });
         });
 
-        if (!adminOnly.includes(name)) return;
-        it("sends a signed-in non-admin to the overview", async () => {
-          await actAs("user");
-          await expect(action()).rejects.toMatchObject({
-            redirectTo: "/operations",
-          });
+        it("sends Einsatzleiter mobil to its own page", async () => {
+          await actAs("einsatzleiter_mobil");
+          await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
         });
+
+        const refused: Role[] = adminOnly.includes(name)
+          ? ["fuehrung", "mitarbeit"]
+          : FOR_EVERY_ROLE.has(action)
+            ? []
+            : ["mitarbeit"];
+        for (const role of refused) {
+          it(`sends ${role} to the overview`, async () => {
+            await actAs(role);
+            await expect(action()).rejects.toMatchObject({
+              redirectTo: "/operations",
+            });
+          });
+        }
       });
     }
   });
@@ -189,7 +242,7 @@ export function expectForeignObjectsRejected(
 
   describe("calls with another Einsatz's object", () => {
     const uploadsDir = uploadsDirPerTest();
-    beforeEach(() => actAs("user"));
+    beforeEach(() => actAs("fuehrung"));
 
     for (const [name, entry] of calls) {
       it(`rejects ${name} with an object of another Einsatz and changes nothing`, async () => {
@@ -206,6 +259,43 @@ export function expectForeignObjectsRejected(
       });
     }
   });
+
+  describe("calls by Mitarbeit", () => {
+    const uploadsDir = uploadsDirPerTest();
+
+    for (const [name, entry] of calls) {
+      const leadOnly = LEAD_ONLY.has(module[name]);
+      it(`refuses ${name} to Mitarbeit outside its Einsatz${leadOnly ? " and inside" : ", accepts it inside"}`, async () => {
+        const a = await insertOperation(db(), { name: "A", description: null });
+        const objects = await oneOfEachIn(db(), a.id);
+        await actAs("mitarbeit");
+        const before = await snapshotDbAndUploads(db(), uploadsDir());
+
+        await expect(entry.call(objects, a.id)).rejects.toMatchObject({
+          redirectTo: "/operations",
+        });
+        expect(await snapshotDbAndUploads(db(), uploadsDir())).toEqual(before);
+
+        await assignMember(db(), a.id, await newestMitarbeit(db()), "lead");
+        if (leadOnly) {
+          await expect(entry.call(objects, a.id)).rejects.toMatchObject({
+            redirectTo: "/operations",
+          });
+        } else {
+          expect(await entry.call(objects, a.id)).not.toHaveProperty("error");
+        }
+      });
+    }
+  });
+}
+
+/** The Mitarbeit `actAs("mitarbeit")` just signed in. */
+async function newestMitarbeit(db: Db): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT id FROM users WHERE role = 'mitarbeit'
+      ORDER BY created_at DESC, id LIMIT 1`,
+  );
+  return rows[0].id;
 }
 
 type ServerAction = () => Promise<unknown>;

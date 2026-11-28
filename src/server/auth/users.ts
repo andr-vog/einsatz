@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
 
-export type Role = "admin" | "user";
+export type Role = "admin" | "fuehrung" | "mitarbeit" | "einsatzleiter_mobil";
 
 /**
  * Der breit durch die App gereichte Identitätstyp – **ohne** Passwort-Hash.
@@ -20,6 +20,13 @@ export interface AuthenticatedUser {
  */
 export interface User extends AuthenticatedUser {
   passwordHash: string;
+  /** Ein deaktivierter Nutzer kann sich nicht anmelden. */
+  active: boolean;
+}
+
+/** Ein Konto, wie die Nutzerverwaltung es zeigt. */
+export interface Account extends AuthenticatedUser {
+  active: boolean;
 }
 
 interface UserRow {
@@ -27,13 +34,17 @@ interface UserRow {
   username: string;
   password_hash: string;
   role: Role;
+  deactivated_at: Date | string | null;
 }
+
+const USER_COLUMNS = "id, username, password_hash, role, deactivated_at";
 
 const toUser = (row: UserRow): User => ({
   id: row.id,
   username: row.username,
   passwordHash: row.password_hash,
   role: row.role,
+  active: row.deactivated_at === null,
 });
 
 const toAuthenticatedUser = (row: {
@@ -53,7 +64,7 @@ export async function insertUser(
   const { rows } = await db.query<UserRow>(
     `INSERT INTO users (id, username, password_hash, role)
      VALUES ($1, $2, $3, $4)
-     RETURNING id, username, password_hash, role`,
+     RETURNING ${USER_COLUMNS}`,
     [randomUUID(), user.username, user.passwordHash, user.role],
   );
   return toUser(rows[0]);
@@ -65,8 +76,7 @@ export async function findUserByUsername(
   username: string,
 ): Promise<User | null> {
   const { rows } = await db.query<UserRow>(
-    `SELECT id, username, password_hash, role FROM users
-      WHERE lower(username) = lower($1)`,
+    `SELECT ${USER_COLUMNS} FROM users WHERE lower(username) = lower($1)`,
     [username],
   );
   return rows[0] ? toUser(rows[0]) : null;
@@ -77,18 +87,36 @@ export async function findUserById(
   id: string,
 ): Promise<User | null> {
   const { rows } = await db.query<UserRow>(
-    `SELECT id, username, password_hash, role FROM users WHERE id = $1`,
+    `SELECT ${USER_COLUMNS} FROM users WHERE id = $1`,
     [id],
   );
   return rows[0] ? toUser(rows[0]) : null;
 }
 
-/** Alle Konten, alphabetisch nach Nutzername – ohne Passwort-Hash. */
-export async function listUsers(db: Queryable): Promise<AuthenticatedUser[]> {
-  const { rows } = await db.query<{ id: string; username: string; role: Role }>(
-    `SELECT id, username, role FROM users ORDER BY username ASC`,
+/** Alle Konten, auch deaktivierte, alphabetisch nach Nutzername – ohne Passwort-Hash. */
+export async function listUsers(db: Queryable): Promise<Account[]> {
+  const { rows } = await db.query<UserRow>(
+    `SELECT ${USER_COLUMNS} FROM users ORDER BY username ASC`,
   );
-  return rows.map(toAuthenticatedUser);
+  return rows.map((row) => ({
+    ...toAuthenticatedUser(row),
+    active: row.deactivated_at === null,
+  }));
+}
+
+/** Setzt oder löscht die Deaktivierung; liefert, ob sich etwas geändert hat. */
+export async function setUserActive(
+  db: Queryable,
+  id: string,
+  active: boolean,
+): Promise<boolean> {
+  const { rows } = await db.query(
+    active
+      ? "UPDATE users SET deactivated_at = NULL WHERE id = $1 AND deactivated_at IS NOT NULL RETURNING id"
+      : "UPDATE users SET deactivated_at = now() WHERE id = $1 AND deactivated_at IS NULL RETURNING id",
+    [id],
+  );
+  return rows.length > 0;
 }
 
 /** Liefert, ob es den Nutzer gab. */
@@ -115,10 +143,6 @@ export async function updateUserPasswordHash(
   ]);
 }
 
-export async function deleteUser(db: Queryable, id: string): Promise<void> {
-  await db.query("DELETE FROM users WHERE id = $1", [id]);
-}
-
 export async function countUsers(db: Queryable): Promise<number> {
   const { rows } = await db.query<{ count: string }>(
     "SELECT count(*)::text AS count FROM users",
@@ -126,9 +150,10 @@ export async function countUsers(db: Queryable): Promise<number> {
   return Number(rows[0].count);
 }
 
+/** Die aktiven Admins; deaktivierte können nichts mehr verwalten. */
 export async function countAdmins(db: Queryable): Promise<number> {
   const { rows } = await db.query<{ count: string }>(
-    "SELECT count(*)::text AS count FROM users WHERE role = 'admin'",
+    "SELECT count(*)::text AS count FROM users WHERE role = 'admin' AND deactivated_at IS NULL",
   );
   return Number(rows[0].count);
 }

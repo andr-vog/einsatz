@@ -35,6 +35,7 @@ export function OperationsOverview({
   onReopenOperation = succeed,
   onLogout = noop,
   isAdmin = false,
+  canLead = true,
   traccarProblem = null,
 }: {
   operations: OperationSummary[];
@@ -43,6 +44,8 @@ export function OperationsOverview({
   onReopenOperation?: (operationId: string) => Promise<ActionResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
+  /** Einsätze anlegen, abschließen, wieder öffnen und Stammdaten pflegen (Admin und Führung). */
+  canLead?: boolean;
   /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
   traccarProblem?: string | null;
 }) {
@@ -58,10 +61,15 @@ export function OperationsOverview({
               <Anchor component={Link} href="/admin/users" size="sm">
                 Nutzerverwaltung
               </Anchor>
-              <Anchor component={Link} href="/admin/stammdaten" size="sm">
-                Stammdaten
+              <Anchor component={Link} href="/admin/systemprotokoll" size="sm">
+                Systemprotokoll
               </Anchor>
             </>
+          )}
+          {canLead && (
+            <Anchor component={Link} href="/admin/stammdaten" size="sm">
+              Stammdaten
+            </Anchor>
           )}
           <Anchor component={Link} href="/account" size="sm">
             Konto
@@ -69,7 +77,7 @@ export function OperationsOverview({
           <Button variant="subtle" size="sm" onClick={() => onLogout()}>
             Abmelden
           </Button>
-          <Button onClick={open}>Neuer Einsatz</Button>
+          {canLead && <Button onClick={open}>Neuer Einsatz</Button>}
         </Group>
       </Group>
 
@@ -80,7 +88,11 @@ export function OperationsOverview({
       )}
 
       {operations.length === 0 ? (
-        <Text c="dimmed">Noch kein Einsatz. Eröffne den ersten.</Text>
+        <Text c="dimmed">
+          {canLead
+            ? "Noch kein Einsatz. Eröffne den ersten."
+            : "Du bist noch keinem Einsatz zugewiesen."}
+        </Text>
       ) : (
         <Stack>
           {operations.map((operation) => (
@@ -113,12 +125,14 @@ export function OperationsOverview({
                   >
                     {operation.status === "active" ? "aktiv" : "abgeschlossen"}
                   </Badge>
-                  <OperationLifecycleActions
-                    name={operation.name}
-                    status={operation.status}
-                    onClose={() => onCloseOperation(operation.id)}
-                    onReopen={() => onReopenOperation(operation.id)}
-                  />
+                  {canLead && (
+                    <OperationLifecycleActions
+                      name={operation.name}
+                      status={operation.status}
+                      onClose={() => onCloseOperation(operation.id)}
+                      onReopen={() => onReopenOperation(operation.id)}
+                    />
+                  )}
                 </Group>
               </Group>
             </Card>

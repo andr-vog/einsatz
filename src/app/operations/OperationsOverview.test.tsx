@@ -61,17 +61,68 @@ describe("OperationsOverview", () => {
     expect(screen.queryByText(/Traccar/)).toBeNull();
   });
 
-  it("links admins to the Stammdaten", () => {
-    render(<OperationsOverview operations={[]} createAction={noop} isAdmin />);
+  it("links Admin and Führung to the Stammdaten", () => {
+    render(<OperationsOverview operations={[]} createAction={noop} canLead />);
     expect(screen.getByRole("link", { name: "Stammdaten" })).toHaveAttribute(
       "href",
       "/admin/stammdaten",
     );
   });
 
-  it("hides the Stammdaten link from non-admins", () => {
-    render(<OperationsOverview operations={[]} createAction={noop} />);
-    expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
+  it("links admins, and only admins, to the Systemprotokoll", () => {
+    const { unmount } = render(
+      <OperationsOverview operations={[]} createAction={noop} isAdmin />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Systemprotokoll" }),
+    ).toHaveAttribute("href", "/admin/systemprotokoll");
+    unmount();
+    render(<OperationsOverview operations={[]} createAction={noop} canLead />);
+    expect(screen.queryByRole("link", { name: "Systemprotokoll" })).toBeNull();
+  });
+
+  describe("for Mitarbeit", () => {
+    const operations = [
+      {
+        id: "op-1",
+        name: "Hochwasser",
+        description: null,
+        status: "active" as const,
+      },
+    ];
+
+    it("offers neither the Stammdaten, nor a new Einsatz, nor closing one", () => {
+      render(
+        <OperationsOverview
+          operations={operations}
+          createAction={noop}
+          canLead={false}
+        />,
+      );
+      expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /Neuer Einsatz/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Einsatz-Aktionen" }),
+      ).toBeNull();
+      expect(
+        screen.getByRole("link", { name: /Hochwasser/ }),
+      ).toBeInTheDocument();
+    });
+
+    it("says when it is assigned to no Einsatz yet", () => {
+      render(
+        <OperationsOverview
+          operations={[]}
+          createAction={noop}
+          canLead={false}
+        />,
+      );
+      expect(
+        screen.getByText("Du bist noch keinem Einsatz zugewiesen."),
+      ).toBeInTheDocument();
+    });
   });
 
   it("hides the Nutzerverwaltung link from non-admins", () => {

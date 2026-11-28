@@ -52,10 +52,13 @@ const actAs: ActAs = async (caller) => {
 beforeEach(async () => {
   db = await freshDb();
   state.db = db;
-  await actAs("user");
+  await actAs("fuehrung");
 });
 
-expectEveryActionRequiresLogin(actions, { actAs });
+expectEveryActionRequiresLogin(actions, {
+  actAs,
+  leadOnly: ["createOperationAction"],
+});
 
 expectBadCallsRejected(
   actions,

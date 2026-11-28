@@ -46,7 +46,7 @@ expectPageRequiresLogin(AccountPage, { actAs });
 
 describe("account page", () => {
   it("offers to log out everywhere else", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     render(await AccountPage());
     expect(
       screen.getByRole("button", { name: "Überall abmelden" }),

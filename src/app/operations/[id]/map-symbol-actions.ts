@@ -16,10 +16,13 @@ export async function placeMapSymbolAction(
   lat: number,
   lng: number,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await createMapSymbol(db, { operationId, composition, lat, lng });
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await createMapSymbol(db, { operationId, composition, lat, lng });
+      return operationId;
+    },
+  );
 }
 
 export async function moveMapSymbolAction(
@@ -28,10 +31,13 @@ export async function moveMapSymbolAction(
   lat: number,
   lng: number,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await moveMapSymbol(db, operationId, id, lat, lng);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await moveMapSymbol(db, operationId, id, lat, lng);
+      return operationId;
+    },
+  );
 }
 
 export async function updateMapSymbolCompositionAction(
@@ -39,18 +45,24 @@ export async function updateMapSymbolCompositionAction(
   id: string,
   composition: SymbolComposition,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await updateMapSymbolComposition(db, operationId, id, composition);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await updateMapSymbolComposition(db, operationId, id, composition);
+      return operationId;
+    },
+  );
 }
 
 export async function deleteMapSymbolAction(
   operationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(async (db, user) => {
-    await deleteMapSymbol(db, operationId, id, user.username);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db, user) => {
+      await deleteMapSymbol(db, operationId, id, user.username);
+      return operationId;
+    },
+  );
 }

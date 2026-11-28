@@ -1,0 +1,63 @@
+import type { Queryable } from "@/server/db/db";
+import { isUuid } from "@/server/db/uuid";
+import { isMember } from "./operation-members";
+import type { AuthenticatedUser, Role } from "./users";
+
+/** Alle Rollen, in der Reihenfolge, in der die Oberfläche sie anbietet. */
+export const ROLES = [
+  "admin",
+  "fuehrung",
+  "mitarbeit",
+  "einsatzleiter_mobil",
+] as const satisfies readonly Role[];
+
+const ROLE_LABELS: Record<Role, string> = {
+  admin: "Admin",
+  fuehrung: "Führung",
+  mitarbeit: "Mitarbeit",
+  einsatzleiter_mobil: "Einsatzleiter mobil",
+};
+
+export const roleLabel = (role: Role): string => ROLE_LABELS[role];
+
+export const isRole = (value: unknown): value is Role =>
+  typeof value === "string" && (ROLES as readonly string[]).includes(value);
+
+/**
+ * Was eine Rolle in der vollen Anwendung darf. „einsätze-mitarbeiten“ heißt
+ * für Mitarbeit: nur in zugewiesenen Einsätzen ({@link mayWorkInOperation}).
+ * Einsatzleiter mobil hat hier kein Recht; seine Ansicht kommt mit Backlog 05.
+ */
+const RIGHTS = {
+  "nutzer-verwalten": ["admin"],
+  "systemprotokoll-lesen": ["admin"],
+  "stammdaten-pflegen": ["admin", "fuehrung"],
+  /** Einsätze anlegen, abschließen, wieder öffnen; Ansichtslinks, Traccar, Zuweisung. */
+  "einsätze-führen": ["admin", "fuehrung"],
+  /** Einsatz ansehen; ETB, Stärke, Lagekarte. */
+  "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
+} as const satisfies Record<string, readonly Role[]>;
+
+export type Right = keyof typeof RIGHTS;
+
+export function hasRight(role: Role, right: Right): boolean {
+  return (RIGHTS[right] as readonly Role[]).includes(role);
+}
+
+/** Ob die Rolle jeden Einsatz sieht, statt nur zugewiesene. */
+export const seesAllOperations = (role: Role): boolean =>
+  hasRight(role, "einsätze-führen");
+
+/**
+ * Ob der Nutzer in diesem Einsatz mitarbeiten darf: Admin und Führung in
+ * jedem, Mitarbeit nur in zugewiesenen, sonst niemand.
+ */
+export async function mayWorkInOperation(
+  db: Queryable,
+  user: AuthenticatedUser,
+  operationId: string,
+): Promise<boolean> {
+  if (!hasRight(user.role, "einsätze-mitarbeiten")) return false;
+  if (seesAllOperations(user.role)) return true;
+  return isUuid(operationId) && isMember(db, operationId, user.id);
+}

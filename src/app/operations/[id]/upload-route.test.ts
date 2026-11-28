@@ -16,9 +16,11 @@ vi.mock("next/headers", () => ({
 }));
 
 import { MAX_KML_BYTES } from "@/kml/kmz";
+import { assignMember } from "@/server/auth/operation-members";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
 import { MAX_UPLOAD_BYTES } from "@/server/image-overlays/image-upload";
+import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { multipartRequest } from "@/test/upload-request";
 import { formJson, handleUpload } from "./upload-route";
@@ -34,7 +36,7 @@ beforeEach(async () => {
   const user = await insertUser(db, {
     username: "anna",
     passwordHash: "h",
-    role: "user",
+    role: "fuehrung",
   });
   state.token = "tok";
   await insertSession(db, {
@@ -53,6 +55,7 @@ describe("handleUpload", () => {
     vi.setSystemTime(LOGIN + 23 * HOUR);
     const response = await handleUpload(
       await multipartRequest("POST", new FormData()),
+      "op-1",
       { tooLarge: "zu groß", failed: "fehlgeschlagen" },
       async () => "op-1",
     );
@@ -77,8 +80,9 @@ describe("handleUpload", () => {
 
     const response = await handleUpload(
       await multipartRequest("POST", form),
+      "op-1",
       { tooLarge: "zu groß", failed: "fehlgeschlagen" },
-      async (_db, sent) => {
+      async (_db: unknown, sent: FormData) => {
         received = (sent.get("file") as File).size;
         return "op-1";
       },
@@ -101,6 +105,7 @@ describe("handleUpload", () => {
   ])("accepts an upload with an Origin matching %s", async (_, headers) => {
     const response = await handleUpload(
       await multipartRequest("POST", new FormData(), headers),
+      "op-1",
       { tooLarge: "zu groß", failed: "fehlgeschlagen" },
       async () => "op-1",
     );
@@ -119,5 +124,60 @@ describe("formJson", () => {
     form.append("view", "{lat: 53.55");
 
     expect(formJson(form, "view")).toBeUndefined();
+  });
+
+  it("refuses with 403 whoever may not work in the Einsatz, before running anything", async () => {
+    const db = state.db as Db;
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    for (const role of ["mitarbeit", "einsatzleiter_mobil"] as const) {
+      const user = await insertUser(db, {
+        username: role,
+        passwordHash: "h",
+        role,
+      });
+      state.token = `tok-${role}`;
+      await insertSession(db, {
+        token: state.token,
+        userId: user.id,
+        expiresAt: new Date(LOGIN + HOUR),
+      });
+      const run = vi.fn(async () => op.id);
+
+      const response = await handleUpload(
+        await multipartRequest("POST", new FormData()),
+        op.id,
+        { tooLarge: "zu groß", failed: "fehlgeschlagen" },
+        run,
+      );
+
+      expect(response.status).toBe(403);
+      expect(run).not.toHaveBeenCalled();
+    }
+  });
+
+  it("accepts an upload from a Mitarbeit assigned to the Einsatz", async () => {
+    const db = state.db as Db;
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    const carla = await insertUser(db, {
+      username: "carla",
+      passwordHash: "h",
+      role: "mitarbeit",
+    });
+    await assignMember(db, op.id, carla.id, "anna");
+    state.token = "tok-carla";
+    await insertSession(db, {
+      token: state.token,
+      userId: carla.id,
+      expiresAt: new Date(LOGIN + HOUR),
+    });
+
+    const response = await handleUpload(
+      await multipartRequest("POST", new FormData()),
+      op.id,
+      { tooLarge: "zu groß", failed: "fehlgeschlagen" },
+      async () => op.id,
+    );
+
+    expect(response.status).toBe(200);
   });
 });

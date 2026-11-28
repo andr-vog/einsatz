@@ -1,7 +1,14 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
+import {
+  hasRight,
+  mayWorkInOperation,
+  type Right,
+  seesAllOperations,
+} from "./permissions";
 import { findUserBySessionToken, recordSessionUse } from "./sessions";
 import type { AuthenticatedUser } from "./users";
 
@@ -75,16 +82,54 @@ function isUserActivity(requestHeaders: Headers): boolean {
   );
 }
 
-/** Wie {@link getCurrentUser}, leitet aber unangemeldete Zugriffe auf /login um. */
+/**
+ * Wie {@link getCurrentUser}, leitet aber unangemeldete Zugriffe auf /login
+ * um. Einsatzleiter mobil hat in der vollen Anwendung nichts zu suchen und
+ * landet auf seiner eigenen Seite.
+ */
 export async function requireUser(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.role === "einsatzleiter_mobil") redirect("/m");
+  return user;
+}
+
+/** Erzwingt ein Recht; wem es fehlt, der landet auf der Einsatzübersicht. */
+export async function requireRight(right: Right): Promise<AuthenticatedUser> {
+  const user = await requireUser();
+  if (!hasRight(user.role, right)) redirect("/operations");
+  return user;
+}
+
+/**
+ * Der Einsatz, um den es geht: seine ID, oder wie sie sich aus dem Objekt
+ * ergibt, das eine Action ändert (`null`, wenn es das Objekt nicht gibt).
+ */
+export type OperationRef = string | ((db: Queryable) => Promise<string | null>);
+
+/**
+ * Erzwingt ein Recht in einem bestimmten Einsatz: Mitarbeit kommt nur in
+ * Einsätze, denen sie zugewiesen ist. Wer alle Einsätze sieht, braucht keine
+ * Nachschau; für alle anderen gilt ein unbekanntes Objekt als fremd.
+ */
+export async function requireOperationRight(
+  right: Right,
+  operation: OperationRef,
+): Promise<AuthenticatedUser> {
+  const user = await requireRight(right);
+  if (seesAllOperations(user.role)) return user;
+  const db = getDb();
+  const operationId =
+    typeof operation === "function" ? await operation(db) : operation;
+  if (
+    operationId === null ||
+    !(await mayWorkInOperation(db, user, operationId))
+  ) {
+    redirect("/operations");
+  }
   return user;
 }
 
 /** Erzwingt Admin-Rechte; Nicht-Admins werden auf die Einsatzübersicht umgeleitet. */
-export async function requireAdmin(): Promise<AuthenticatedUser> {
-  const user = await requireUser();
-  if (user.role !== "admin") redirect("/operations");
-  return user;
-}
+export const requireAdmin = (): Promise<AuthenticatedUser> =>
+  requireRight("nutzer-verwalten");

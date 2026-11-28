@@ -9,8 +9,11 @@ export async function setDefaultViewAction(
   operationId: string,
   view: MapView,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await setDefaultView(db, operationId, view);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await setDefaultView(db, operationId, view);
+      return operationId;
+    },
+  );
 }

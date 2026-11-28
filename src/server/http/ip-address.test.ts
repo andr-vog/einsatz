@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ipv4Groups, parseIpv6 } from "./ip-address";
+import { ipv4Groups, parseIpv6, truncatedIp } from "./ip-address";
 
 describe("parseIpv6", () => {
   it.each([
@@ -43,5 +43,23 @@ describe("parseIpv6", () => {
 describe("ipv4Groups", () => {
   it("reads an IPv4 address as two groups", () => {
     expect(ipv4Groups("203.0.113.7")).toEqual([0xcb00, 0x7107]);
+  });
+});
+
+describe("truncatedIp", () => {
+  it.each([
+    ["192.168.17.42", "192.168.17.0"],
+    ["10.0.0.1", "10.0.0.0"],
+    ["2001:db8:abcd:12:34:56:78:9a", "2001:db8:abcd::"],
+    ["2001:db8::1", "2001:db8::"],
+    ["fe80::1%eth0", "fe80::"],
+    ["::ffff:192.168.17.42", "192.168.17.0"],
+  ])("shortens %s to %s", (ip, shortened) => {
+    expect(truncatedIp(ip)).toBe(shortened);
+  });
+
+  it("keeps nothing of what is no IP address", () => {
+    expect(truncatedIp("unknown")).toBeNull();
+    expect(truncatedIp("")).toBeNull();
   });
 });

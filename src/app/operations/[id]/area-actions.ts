@@ -21,14 +21,17 @@ export async function createAreaAction(
   geometry: AreaGeometry,
 ): Promise<ActionResult & { id?: string }> {
   let id: string | undefined;
-  const result = await operationAction(async (db) => {
-    ({ id } = await createArea(db, {
-      operationId,
-      geometry,
-      ...DEFAULT_AREA_STYLE,
-    }));
-    return operationId;
-  });
+  const result = await operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      ({ id } = await createArea(db, {
+        operationId,
+        geometry,
+        ...DEFAULT_AREA_STYLE,
+      }));
+      return operationId;
+    },
+  );
   return { ...result, id };
 }
 
@@ -37,10 +40,13 @@ export async function updateAreaStyleAction(
   id: string,
   style: AreaStyle,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await updateAreaStyle(db, operationId, id, style);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await updateAreaStyle(db, operationId, id, style);
+      return operationId;
+    },
+  );
 }
 
 export async function updateAreaGeometryAction(
@@ -48,18 +54,24 @@ export async function updateAreaGeometryAction(
   id: string,
   geometry: AreaGeometry,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await updateAreaGeometry(db, operationId, id, geometry);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await updateAreaGeometry(db, operationId, id, geometry);
+      return operationId;
+    },
+  );
 }
 
 export async function deleteAreaAction(
   operationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await deleteArea(db, operationId, id);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await deleteArea(db, operationId, id);
+      return operationId;
+    },
+  );
 }

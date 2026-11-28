@@ -1,6 +1,7 @@
 import "server-only";
 import { MAX_KML_BYTES } from "@/kml/kmz";
 import { getCurrentUser } from "@/server/auth/current-user";
+import { mayWorkInOperation } from "@/server/auth/permissions";
 import type { Db } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { BodyTooLargeError, readBody } from "@/server/http/read-body";
@@ -19,21 +20,27 @@ const MAX_UPLOAD_REQUEST_BYTES =
 /**
  * Gemeinsamer Ablauf der Upload-Routen (KML-Datei, Bild-Overlay hinzufügen und
  * ersetzen): prüft Herkunft und Sitzung, bevor ein Byte gelesen wird, zählt
- * den Upload als Nutzung der Sitzung, liest den Body höchstens bis 1 MB über
+ * den Upload als Nutzung der Sitzung, verweigert mit 403, wer in diesem
+ * Einsatz nicht mitarbeiten darf, liest den Body höchstens bis 1 MB über
  * der Dateigrenze, führt `run` wie eine Einsatz-Action aus und antwortet mit
  * `{}` oder `{ error }`. Ohne Sitzung 401 statt einer Umleitung, weil `fetch`
  * einer Umleitung samt Body folgen würde.
  */
 export async function handleUpload(
   request: Request,
+  operationId: string,
   messages: { tooLarge: string; failed: string },
   run: (db: Db, form: FormData) => Promise<string>,
 ): Promise<Response> {
   if (!isSameOrigin(request.headers)) {
     return new Response(null, { status: 403 });
   }
-  if (!(await getCurrentUser({ recordUse: true }))) {
+  const user = await getCurrentUser({ recordUse: true });
+  if (!user) {
     return new Response(null, { status: 401 });
+  }
+  if (!(await mayWorkInOperation(getDb(), user, operationId))) {
+    return new Response(null, { status: 403 });
   }
 
   let form: FormData;

@@ -1,4 +1,4 @@
-import { requireUser } from "@/server/auth/current-user";
+import { requireOperationRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { replaceImageOverlayImage } from "@/server/image-overlays/image-overlay-uploads";
 import { overlayImageResponse } from "@/server/image-overlays/overlay-response";
@@ -13,8 +13,8 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string; overlayId: string }> },
 ) {
-  await requireUser();
   const { id, overlayId } = await params;
+  await requireOperationRight("einsätze-mitarbeiten", id);
   return overlayImageResponse(getDb(), overlayId, id);
 }
 
@@ -24,7 +24,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string; overlayId: string }> },
 ) {
   const { id, overlayId } = await params;
-  return handleUpload(request, IMAGE_UPLOAD_MESSAGES, async (db, form) => {
+  return handleUpload(request, id, IMAGE_UPLOAD_MESSAGES, async (db, form) => {
     await replaceImageOverlayImage(db, {
       operationId: id,
       overlayId,

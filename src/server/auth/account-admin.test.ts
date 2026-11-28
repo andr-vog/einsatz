@@ -4,14 +4,15 @@ import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { appendEntry, listEntries } from "@/server/journal/journal";
 import { insertOperation } from "@/server/operations/operations";
+import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
 import { freshDb, raceBehindLock } from "@/test/db";
 import { POLICY_USERNAME, REFUSED_PASSWORDS } from "@/test/refused-passwords";
 import {
   changePassword,
   createAccount,
-  deleteAccount,
   resetPassword,
+  setAccountActive,
   setRole,
 } from "./account-admin";
 import { hashPassword, verifyPassword } from "./password";
@@ -50,15 +51,23 @@ function createAnna(db: Db) {
   return createAccount(db, {
     username: "anna",
     password: "a-good-password",
-    role: "user",
+    role: "fuehrung",
   });
+}
+
+const CHEF = { id: "00000000-0000-0000-0000-00000000c4ef", username: "chef" };
+
+async function logged(db: Db) {
+  return (await listSystemLogEntries(db))
+    .map(({ kind, actor, text }) => ({ kind, actor, text }))
+    .reverse();
 }
 
 describe("createAccount", () => {
   it("creates a user with a hashed password and role", async () => {
     const db = await freshDb();
     const created = await createAnna(db);
-    expect(created.role).toBe("user");
+    expect(created.role).toBe("fuehrung");
     const found = await findUserByUsername(db, "anna");
     expect(await verifyPassword("a-good-password", found!.passwordHash)).toBe(
       true,
@@ -72,7 +81,7 @@ describe("createAccount", () => {
     await createAccount(db, {
       username: ` ${username} `,
       password: "a-good-password",
-      role: "user",
+      role: "fuehrung",
     });
 
     expect(await findUserByUsername(db, username)).toMatchObject({ username });
@@ -86,7 +95,7 @@ describe("createAccount", () => {
       createAccount(db, {
         username: "Anna",
         password: "a-good-password",
-        role: "user",
+        role: "fuehrung",
       }),
     ).rejects.toThrow(new ValidationError(TAKEN));
     expect((await listUsers(db)).map((u) => u.username)).toEqual(["anna"]);
@@ -98,7 +107,7 @@ describe("createAccount", () => {
       createAccount(db, {
         username,
         password: "a-good-password",
-        role: "user",
+        role: "fuehrung",
       });
 
     const results = await Promise.allSettled([create("bob"), create("Bob")]);
@@ -121,7 +130,7 @@ describe("createAccount", () => {
         createAccount(db, {
           username: POLICY_USERNAME,
           password,
-          role: "user",
+          role: "fuehrung",
         }),
       ).rejects.toThrow(new ValidationError(message));
       expect(await findUserByUsername(db, POLICY_USERNAME)).toBeNull();
@@ -131,7 +140,11 @@ describe("createAccount", () => {
   it("rejects a too-short password and creates nothing", async () => {
     const db = await freshDb();
     await expect(
-      createAccount(db, { username: "anna", password: "short", role: "user" }),
+      createAccount(db, {
+        username: "anna",
+        password: "short",
+        role: "fuehrung",
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(await findUserByUsername(db, "anna")).toBeNull();
   });
@@ -166,7 +179,7 @@ describe("createAccount", () => {
         createAccount(db, {
           username: username as Bad,
           password: password as Bad,
-          role: "user",
+          role: "fuehrung",
         }),
       ).rejects.toThrow(new ValidationError(message));
 
@@ -180,16 +193,16 @@ describe("setRole (last-admin protection)", () => {
     const db = await freshDb();
     await seedAdmin(db);
     const anna = await createAnna(db);
-    await setRole(db, anna.id, "admin");
+    await setRole(db, anna.id, "admin", "chef");
     expect((await findUserById(db, anna.id))?.role).toBe("admin");
   });
 
   it("blocks demoting the last remaining admin", async () => {
     const db = await freshDb();
     const chef = await seedAdmin(db);
-    await expect(setRole(db, chef.id, "user")).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      setRole(db, chef.id, "fuehrung", "chef"),
+    ).rejects.toBeInstanceOf(ValidationError);
     expect((await findUserById(db, chef.id))?.role).toBe("admin");
   });
 
@@ -197,8 +210,8 @@ describe("setRole (last-admin protection)", () => {
     const db = await freshDb();
     const chef = await seedAdmin(db, "chef");
     await seedAdmin(db, "vize");
-    await setRole(db, chef.id, "user");
-    expect((await findUserById(db, chef.id))?.role).toBe("user");
+    await setRole(db, chef.id, "fuehrung", "chef");
+    expect((await findUserById(db, chef.id))?.role).toBe("fuehrung");
     expect(await countAdmins(db)).toBe(1);
   });
 
@@ -210,20 +223,48 @@ describe("setRole (last-admin protection)", () => {
     const results = await raceBehindLock(
       db,
       "SELECT id FROM users FOR UPDATE",
-      [() => setRole(db, chef.id, "user"), () => setRole(db, vize.id, "user")],
+      [
+        () => setRole(db, chef.id, "fuehrung", "chef"),
+        () => setRole(db, vize.id, "fuehrung", "chef"),
+      ],
     );
 
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
     expect(await countAdmins(db)).toBe(1);
   });
 
-  it("refuses a role other than admin and user", async () => {
+  it("ends the Nutzer's sessions and records the change, but not a role it already has", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const anna = await createAnna(db);
+    await insertSession(db, {
+      token: "anna-tok",
+      userId: anna.id,
+      expiresAt: inAnHour(),
+    });
+
+    await setRole(db, anna.id, "fuehrung", "chef");
+    expect(await findUserBySessionToken(db, "anna-tok")).not.toBeNull();
+    await setRole(db, anna.id, "mitarbeit", "chef");
+
+    expect(await findUserBySessionToken(db, "anna-tok")).toBeNull();
+    expect((await logged(db)).at(-1)).toEqual({
+      kind: "nutzer-rolle-geändert",
+      actor: "chef",
+      text: "Rolle von „anna“ von Führung auf Mitarbeit geändert",
+    });
+    expect(
+      (await logged(db)).filter((e) => e.kind === "nutzer-rolle-geändert"),
+    ).toHaveLength(1);
+  });
+
+  it("refuses an unknown role", async () => {
     const db = await freshDb();
     const chef = await seedAdmin(db);
 
-    await expect(setRole(db, chef.id, "superadmin" as Bad)).rejects.toThrow(
-      new ValidationError("Unbekannte Rolle."),
-    );
+    await expect(
+      setRole(db, chef.id, "superadmin" as Bad, "chef"),
+    ).rejects.toThrow(new ValidationError("Unbekannte Rolle."));
   });
 });
 
@@ -231,7 +272,7 @@ describe("resetPassword", () => {
   it("sets a new hashed password", async () => {
     const db = await freshDb();
     const anna = await createAnna(db);
-    await resetPassword(db, anna.id, "brand-new-pass");
+    await resetPassword(db, anna.id, "brand-new-pass", "chef");
     expect(
       await verifyPassword(
         "brand-new-pass",
@@ -243,16 +284,16 @@ describe("resetPassword", () => {
   it("rejects a too-short new password", async () => {
     const db = await freshDb();
     const anna = await createAnna(db);
-    await expect(resetPassword(db, anna.id, "short")).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      resetPassword(db, anna.id, "short", "chef"),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("refuses a number as new password", async () => {
     const db = await freshDb();
     const chef = await seedAdmin(db);
 
-    await expect(resetPassword(db, chef.id, 7 as Bad)).rejects.toThrow(
+    await expect(resetPassword(db, chef.id, 7 as Bad, "chef")).rejects.toThrow(
       new ValidationError("Das Passwort muss Text sein."),
     );
   });
@@ -263,9 +304,9 @@ describe("resetPassword", () => {
       const db = await freshDb();
       const user = await seedAdmin(db, POLICY_USERNAME);
 
-      await expect(resetPassword(db, user.id, password)).rejects.toThrow(
-        new ValidationError(message),
-      );
+      await expect(
+        resetPassword(db, user.id, password, "chef"),
+      ).rejects.toThrow(new ValidationError(message));
       expect(await passwordIs(db, user.id, "admin-secret-1")).toBe(true);
     },
   );
@@ -279,7 +320,7 @@ describe("resetPassword", () => {
       expiresAt: inAnHour(),
     });
 
-    await resetPassword(db, anna.id, "brand-new-pass");
+    await resetPassword(db, anna.id, "brand-new-pass", "chef");
 
     expect(await findUserBySessionToken(db, "anna-session")).toBeNull();
   });
@@ -395,25 +436,59 @@ describe("changePassword (self-service)", () => {
   );
 });
 
-describe("deleteAccount (last-admin protection)", () => {
-  it("blocks deleting the last remaining admin", async () => {
-    const db = await freshDb();
-    const chef = await seedAdmin(db);
-    await expect(deleteAccount(db, chef.id)).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    expect(await findUserById(db, chef.id)).not.toBeNull();
-  });
-
-  it("deletes a non-last account", async () => {
+describe("setAccountActive", () => {
+  it("deactivates an account, ends its sessions, refuses its login and records it", async () => {
     const db = await freshDb();
     await seedAdmin(db);
     const anna = await createAnna(db);
-    await deleteAccount(db, anna.id);
-    expect(await findUserById(db, anna.id)).toBeNull();
+    await insertSession(db, {
+      token: "anna-tok",
+      userId: anna.id,
+      expiresAt: inAnHour(),
+    });
+
+    await setAccountActive(db, anna.id, false, CHEF);
+
+    expect(await findUserById(db, anna.id)).toMatchObject({ active: false });
+    expect(await findUserBySessionToken(db, "anna-tok")).toBeNull();
+    expect((await logged(db)).at(-1)).toEqual({
+      kind: "nutzer-deaktiviert",
+      actor: "chef",
+      text: "Nutzer „anna“ deaktiviert",
+    });
   });
 
-  it("leaves the deleted user's ETB entries readable with their author snapshot", async () => {
+  it("reactivates an account and records it, once", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const anna = await createAnna(db);
+    await setAccountActive(db, anna.id, false, CHEF);
+
+    await setAccountActive(db, anna.id, true, CHEF);
+    await setAccountActive(db, anna.id, true, CHEF);
+
+    expect(await findUserById(db, anna.id)).toMatchObject({ active: true });
+    expect(
+      (await logged(db)).filter((e) => e.kind === "nutzer-reaktiviert"),
+    ).toHaveLength(1);
+  });
+
+  it("keeps the last active admin and the caller's own account active", async () => {
+    const db = await freshDb();
+    const chef = await seedAdmin(db);
+    await expect(
+      setAccountActive(db, chef.id, false, { id: randomUUID(), username: "x" }),
+    ).rejects.toThrow(
+      "Der letzte verbleibende Admin kann nicht deaktiviert werden.",
+    );
+    const vize = await seedAdmin(db, "vize");
+    await expect(
+      setAccountActive(db, vize.id, false, { id: vize.id, username: "vize" }),
+    ).rejects.toThrow("Das eigene Konto lässt sich nicht deaktivieren.");
+    expect(await countAdmins(db)).toBe(2);
+  });
+
+  it("leaves the deactivated user's ETB entries readable with their author snapshot", async () => {
     const db = await freshDb();
     await seedAdmin(db);
     const anna = await createAnna(db);
@@ -429,21 +504,61 @@ describe("deleteAccount (last-admin protection)", () => {
       route: NO_ROUTE,
     });
 
-    await deleteAccount(db, anna.id);
+    await setAccountActive(db, anna.id, false, CHEF);
 
     const [entry] = await listEntries(db, op.id);
     expect(entry).toMatchObject({ text: "Lage", author: "anna" });
   });
 });
 
+describe("the Systemprotokoll of account changes", () => {
+  it("records creating an account, resetting and changing a password", async () => {
+    const db = await freshDb();
+    const anna = await createAccount(
+      db,
+      { username: "anna", password: "a-good-password", role: "mitarbeit" },
+      "chef",
+    );
+    await resetPassword(db, anna.id, "reset-password-1", "chef");
+    await changePassword(
+      db,
+      new LoginRateLimiter(),
+      "10.0.0.1",
+      anna.id,
+      "reset-password-1",
+      "changed-password-1",
+    );
+    expect(await logged(db)).toEqual([
+      {
+        kind: "nutzer-angelegt",
+        actor: "chef",
+        text: "Nutzer „anna“ mit der Rolle Mitarbeit angelegt",
+      },
+      {
+        kind: "nutzer-passwort-zurückgesetzt",
+        actor: "chef",
+        text: "Passwort von „anna“ zurückgesetzt",
+      },
+      {
+        kind: "nutzer-passwort-geändert",
+        actor: "anna",
+        text: "Passwort von „anna“ selbst geändert",
+      },
+    ]);
+  });
+});
+
 describe("refusing a Nutzer-ID that is not a UUID", () => {
   it.each([
-    ["setting a role", (db: Db) => setRole(db, "user-1", "admin")],
+    ["setting a role", (db: Db) => setRole(db, "user-1", "admin", "chef")],
     [
       "resetting a password",
-      (db: Db) => resetPassword(db, "user-1", "a-good-password"),
+      (db: Db) => resetPassword(db, "user-1", "a-good-password", "chef"),
     ],
-    ["deleting an account", (db: Db) => deleteAccount(db, "user-1")],
+    [
+      "deactivating an account",
+      (db: Db) => setAccountActive(db, "user-1", false, CHEF),
+    ],
   ])("refuses %s", async (_, call) => {
     const db = await freshDb();
     await seedAdmin(db);
@@ -456,11 +571,11 @@ describe("refusing a Nutzer-ID that is not a UUID", () => {
 
 describe("refusing a Nutzer that no longer exists", () => {
   it.each([
-    ["promoting", (db: Db, id: string) => setRole(db, id, "admin")],
-    ["demoting", (db: Db, id: string) => setRole(db, id, "user")],
+    ["promoting", (db: Db, id: string) => setRole(db, id, "admin", "chef")],
+    ["demoting", (db: Db, id: string) => setRole(db, id, "fuehrung", "chef")],
     [
       "resetting a password",
-      (db: Db, id: string) => resetPassword(db, id, "a-good-password"),
+      (db: Db, id: string) => resetPassword(db, id, "a-good-password", "chef"),
     ],
   ])("refuses %s", async (_, call) => {
     const db = await freshDb();

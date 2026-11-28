@@ -1,11 +1,9 @@
 import { Alert, Container, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
-import { OperationLogPanel } from "@/map/OperationLogPanel";
-import { requireAdmin } from "@/server/auth/current-user";
+import { requireRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { listOrganizationalUnits } from "@/server/masterdata/organizational-units";
 import { listVehicles } from "@/server/masterdata/vehicles";
-import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { traccar } from "@/server/traccar/traccar";
 import {
   createOrganizationalUnitAction,
@@ -42,16 +40,10 @@ async function traccarDevices(): Promise<{
 }
 
 export default async function MasterDataPage() {
-  await requireAdmin();
+  await requireRight("stammdaten-pflegen");
   const db = getDb();
   const units = await listOrganizationalUnits(db);
   const vehicles = await listVehicles(db);
-  const log = (await listSystemLogEntries(db)).map((e) => ({
-    id: e.id,
-    occurredAt: e.occurredAt.toISOString(),
-    actor: e.actor,
-    text: e.text,
-  }));
   const { devices, unreachable } = await traccarDevices();
 
   return (
@@ -80,10 +72,6 @@ export default async function MasterDataPage() {
           onUpdate={updateOrganizationalUnitAction}
           onSetActive={setOrganizationalUnitActiveAction}
         />
-        <Stack>
-          <Title order={3}>Systemprotokoll</Title>
-          <OperationLogPanel entries={log} />
-        </Stack>
       </Stack>
     </Container>
   );

@@ -156,6 +156,34 @@ describe("LageansichtShell", () => {
       ]);
     });
 
+    it("leaves out Teilen for Mitarbeit and offers Mitarbeit to Admin and Führung", async () => {
+      renderShell({
+        canShare: false,
+        members: {
+          members: [{ id: "u1", username: "carla" }],
+          assignable: [{ id: "u1", username: "carla" }],
+          onAssign: vi.fn(async () => ({})),
+          onUnassign: vi.fn(async () => ({})),
+        },
+      });
+      await openMenu(testId);
+      expect(
+        (await screen.findAllByRole("menuitem")).map(
+          (item) => item.textContent,
+        ),
+      ).toEqual([
+        "Mitarbeit",
+        "Standard-Ausschnitt festlegen",
+        "Technisches Protokoll",
+        "Zurück zu Einsätze",
+      ]);
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Mitarbeit" }),
+      );
+      const dialog = await screen.findByRole("dialog", { name: "Mitarbeit" });
+      expect(within(dialog).getByText("carla")).toBeInTheDocument();
+    });
+
     it("opens Teilen, showing the given view links", async () => {
       renderShell({
         viewLinks: [{ id: "1", label: "Leitstelle", token: "tok-a" }],

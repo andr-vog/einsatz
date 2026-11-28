@@ -14,6 +14,7 @@ import { type StationView, StrengthPanel } from "@/strength/StrengthPanel";
 import type { StrengthValues } from "@/strength/strength";
 import { LageansichtShell } from "./LageansichtShell";
 import { MainViewBar } from "./MainViewBar";
+import type { MemberPanelProps } from "./MemberPanel";
 import { closeLageansichtNotifications } from "./notification-sources";
 import type { OperationLogItem } from "./OperationLogPanel";
 import type { SituationMapHandle } from "./SituationMap";
@@ -42,6 +43,10 @@ export interface SituationWorkspaceProps
   onCreateViewLink: (label: string) => Promise<ActionResult>;
   onDeleteViewLink: (id: string) => Promise<ActionResult>;
   operationLog: OperationLogItem[];
+  /** Ansichtslinks verwalten nur Admin und Führung. */
+  canShare?: boolean;
+  /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */
+  members?: MemberPanelProps | null;
   onSetDefaultView: (view: MapView) => Promise<ActionResult>;
   journalEntries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen ETB-Eintrags und einer Korrektur. */
@@ -79,6 +84,8 @@ export function SituationWorkspace({
   onCreateViewLink,
   onDeleteViewLink,
   operationLog,
+  canShare,
+  members,
   onSetDefaultView,
   journalEntries,
   correspondents,
@@ -138,6 +145,8 @@ export function SituationWorkspace({
       onCreateViewLink={onCreateViewLink}
       onDeleteViewLink={onDeleteViewLink}
       operationLog={operationLog}
+      canShare={canShare}
+      members={members}
       onSetDefaultView={saveDefaultView}
       setDefaultViewDisabled={!mapShown}
       navigation={mainViewBar}

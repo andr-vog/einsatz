@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
-import { requireAdmin } from "@/server/auth/current-user";
+import { requireRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import {
   createOrganizationalUnit,
@@ -30,7 +30,7 @@ export type VehicleFormValues = Omit<VehicleInput, "traccarDevice"> & {
 async function guarded(
   fn: (actor: string) => Promise<unknown>,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireRight("stammdaten-pflegen");
   try {
     await fn(admin.username);
     revalidatePath(MASTER_DATA_PATH);

@@ -53,7 +53,10 @@ const actAs: ActAs = async (caller) => {
     caller === "anonymous" ? undefined : await signIn(state.db as Db, caller);
 };
 
-expectEveryActionRequiresLogin(actions, { actAs });
+expectEveryActionRequiresLogin(actions, {
+  actAs,
+  leadOnly: ["closeOperationAction", "reopenOperationAction"],
+});
 
 it("offers no way to delete an Einsatz", () => {
   expect(Object.keys(actions).filter((name) => /delete/i.test(name))).toEqual(
@@ -106,7 +109,7 @@ describe.each([
   ["reopenOperationAction", reopenOperationAction, "closed", "active"],
 ] as const)("%s", (_, changeStatus, from, to) => {
   it("changes the status, refreshes the Einsatz and the overview, and notifies the Einsatz's clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const op = await operationWithUpload(from);
     const { result, events } = await liveEventsFor(op.id, () =>
       changeStatus(op.id),

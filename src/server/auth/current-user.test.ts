@@ -10,6 +10,12 @@ const state = vi.hoisted(() => ({
 type CookieOptions = Record<string, unknown>;
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  redirect: (to: string) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
+  },
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(state.headers),
   cookies: async () => ({
@@ -20,10 +26,19 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+import type { Db } from "@/server/db/db";
+import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
-import { getCurrentUser, setSessionCookie } from "./current-user";
+import {
+  getCurrentUser,
+  requireOperationRight,
+  requireRight,
+  requireUser,
+  setSessionCookie,
+} from "./current-user";
+import { assignMember } from "./operation-members";
 import { insertSession } from "./sessions";
-import { insertUser } from "./users";
+import { insertUser, type Role } from "./users";
 
 const HOUR = 60 * 60_000;
 const LOGIN = Date.parse("2026-10-01T08:00:00Z");
@@ -36,7 +51,7 @@ beforeEach(async () => {
   const user = await insertUser(db, {
     username: "anna",
     passwordHash: "h",
-    role: "user",
+    role: "fuehrung",
   });
   state.cookieJar.clear();
   state.cookieJar.set("einsatz_session", { value: "tok" });
@@ -133,3 +148,57 @@ async function signedInAt(
   state.headers = headers;
   return (await getCurrentUser({ recordUse })) !== null;
 }
+
+describe("role checks", () => {
+  const db = () => state.db as Db;
+
+  async function signInAs(role: Role, username = `u-${role}`) {
+    const user = await insertUser(db(), { username, passwordHash: "h", role });
+    await insertSession(db(), {
+      token: `tok-${username}`,
+      userId: user.id,
+      expiresAt: new Date(LOGIN + HOUR),
+    });
+    state.cookieJar.set("einsatz_session", { value: `tok-${username}` });
+    return user;
+  }
+
+  it("sends Einsatzleiter mobil away from the full application", async () => {
+    await signInAs("einsatzleiter_mobil");
+    await expect(requireUser()).rejects.toMatchObject({ redirectTo: "/m" });
+  });
+
+  it("lets a role through that has the right and sends others to the overview", async () => {
+    await signInAs("fuehrung");
+    await expect(requireRight("stammdaten-pflegen")).resolves.toMatchObject({
+      role: "fuehrung",
+    });
+    await expect(requireRight("nutzer-verwalten")).rejects.toMatchObject({
+      redirectTo: "/operations",
+    });
+  });
+
+  it("lets Mitarbeit into an assigned Einsatz only", async () => {
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const helper = await signInAs("mitarbeit");
+    await expect(
+      requireOperationRight("einsätze-mitarbeiten", op.id),
+    ).rejects.toMatchObject({ redirectTo: "/operations" });
+
+    await assignMember(db(), op.id, helper.id, "anna");
+
+    await expect(
+      requireOperationRight("einsätze-mitarbeiten", op.id),
+    ).resolves.toMatchObject({ id: helper.id });
+    await expect(
+      requireOperationRight("einsätze-führen", op.id),
+    ).rejects.toMatchObject({ redirectTo: "/operations" });
+  });
+
+  it("sends an anonymous caller to the login", async () => {
+    state.cookieJar.clear();
+    await expect(requireRight("einsätze-mitarbeiten")).rejects.toMatchObject({
+      redirectTo: "/login",
+    });
+  });
+});

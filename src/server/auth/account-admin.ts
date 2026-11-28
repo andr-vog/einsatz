@@ -1,23 +1,31 @@
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
+import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
 import { assertPasswordPolicy, hashPassword, verifyPassword } from "./password";
+import { isRole, roleLabel } from "./permissions";
 import { type LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
 import { deleteSessionsForUser } from "./sessions";
 import {
   countAdmins,
-  deleteUser,
   findUserById,
   insertUser,
   type Role,
+  setUserActive,
   type User,
   updateUserPasswordHash,
   updateUserRole,
 } from "./users";
 
+/**
+ * Legt ein Konto an und hält es im Systemprotokoll fest; `actor` ist der
+ * anlegende Admin, beim Erst-Admin aus dem Seed niemand.
+ */
 export async function createAccount(
   db: Db,
   input: { username: string; password: string; role: Role },
+  actor: string | null = null,
 ): Promise<User> {
+  assertRole(input.role);
   const username = trimmedText(
     input.username,
     "Der Nutzername",
@@ -29,7 +37,19 @@ export async function createAccount(
   assertPasswordPolicy(input.password, username);
   const passwordHash = await hashPassword(input.password);
   try {
-    return await insertUser(db, { username, passwordHash, role: input.role });
+    return await db.transaction(async (tx) => {
+      const user = await insertUser(tx, {
+        username,
+        passwordHash,
+        role: input.role,
+      });
+      await appendSystemLogEntry(tx, {
+        kind: "nutzer-angelegt",
+        actor,
+        text: `Nutzer „${username}“ mit der Rolle ${roleLabel(input.role)} angelegt`,
+      });
+      return user;
+    });
   } catch (err) {
     // Eindeutig ohne Rücksicht auf Groß-/Kleinschreibung: users_username_lower_idx.
     if (isUniqueViolation(err)) {
@@ -39,19 +59,36 @@ export async function createAccount(
   }
 }
 
-const MAX_USERNAME_LENGTH = 200;
+export const MAX_USERNAME_LENGTH = 200;
 
-export async function setRole(db: Db, id: string, role: Role): Promise<void> {
+/**
+ * Ändert die Rolle, beendet alle Sitzungen des Nutzers, damit die neue Rolle
+ * sofort gilt, und hält den Wechsel im Systemprotokoll fest. Der letzte
+ * aktive Admin bleibt Admin.
+ */
+export async function setRole(
+  db: Db,
+  id: string,
+  role: Role,
+  actor: string,
+): Promise<void> {
   assertUuid(id);
   assertRole(role);
-  if (role === "user") {
-    await db.transaction(async (tx) => {
-      await guardLastAdmin(tx, id, "zum Nutzer degradiert");
-      if (!(await updateUserRole(tx, id, role))) throw userNotFound();
+  await db.transaction(async (tx) => {
+    const user = await findUserById(tx, id);
+    if (!user) throw userNotFound();
+    if (user.role === role) return;
+    if (user.role === "admin") {
+      await guardLastAdmin(tx, id, "einer anderen Rolle zugeordnet");
+    }
+    await updateUserRole(tx, id, role);
+    await deleteSessionsForUser(tx, id);
+    await appendSystemLogEntry(tx, {
+      kind: "nutzer-rolle-geändert",
+      actor,
+      text: `Rolle von „${user.username}“ von ${roleLabel(user.role)} auf ${roleLabel(role)} geändert`,
     });
-    return;
-  }
-  if (!(await updateUserRole(db, id, role))) throw userNotFound();
+  });
 }
 
 const userNotFound = () => new ValidationError("Nutzer nicht gefunden.");
@@ -64,6 +101,24 @@ export async function resetPassword(
   db: Db,
   id: string,
   newPassword: string,
+  actor: string,
+): Promise<void> {
+  await setPassword(db, id, newPassword, {
+    kind: "nutzer-passwort-zurückgesetzt",
+    actor,
+    text: (username) => `Passwort von „${username}“ zurückgesetzt`,
+  });
+}
+
+async function setPassword(
+  db: Db,
+  id: string,
+  newPassword: string,
+  log: {
+    kind: "nutzer-passwort-zurückgesetzt" | "nutzer-passwort-geändert";
+    actor: string;
+    text: (username: string) => string;
+  },
 ): Promise<void> {
   assertUuid(id);
   assertPasswordText(newPassword);
@@ -74,13 +129,18 @@ export async function resetPassword(
   await db.transaction(async (tx) => {
     await updateUserPasswordHash(tx, id, passwordHash);
     await deleteSessionsForUser(tx, id);
+    await appendSystemLogEntry(tx, {
+      kind: log.kind,
+      actor: log.actor,
+      text: log.text(user.username),
+    });
   });
 }
 
 /**
  * Selbst-Passwortänderung: prüft zunächst das aktuelle Passwort, gezählt gegen
- * dasselbe Login-Limit wie die Anmeldung, bevor {@link resetPassword} das neue
- * setzt und alle Sessions widerruft.
+ * dasselbe Login-Limit wie die Anmeldung, bevor es wie {@link resetPassword}
+ * das neue setzt und alle Sessions widerruft.
  */
 export async function changePassword(
   db: Db,
@@ -99,16 +159,46 @@ export async function changePassword(
     throw new ValidationError(RATE_LIMITED_MESSAGE);
   }
   if (!attempt.result) throw new ValidationError(WRONG_CURRENT_PASSWORD);
-  await resetPassword(db, id, newPassword);
+  await setPassword(db, id, newPassword, {
+    kind: "nutzer-passwort-geändert",
+    actor: user.username,
+    text: (username) => `Passwort von „${username}“ selbst geändert`,
+  });
 }
 
 const WRONG_CURRENT_PASSWORD = "Das aktuelle Passwort ist nicht korrekt.";
 
-export async function deleteAccount(db: Db, id: string): Promise<void> {
+/**
+ * Deaktiviert oder reaktiviert ein Konto. Deaktivieren beendet alle Sitzungen;
+ * das eigene Konto und der letzte aktive Admin bleiben aktiv. Gelöscht wird
+ * ein Nutzer nie: Er steht als Urheber im ETB und in den Protokollen.
+ */
+export async function setAccountActive(
+  db: Db,
+  id: string,
+  active: boolean,
+  actor: { id: string; username: string },
+): Promise<void> {
   assertUuid(id);
+  if (typeof active !== "boolean") {
+    throw new ValidationError("„Aktiv“ muss ja oder nein sein.");
+  }
+  if (!active && id === actor.id) {
+    throw new ValidationError(
+      "Das eigene Konto lässt sich nicht deaktivieren.",
+    );
+  }
   await db.transaction(async (tx) => {
-    await guardLastAdmin(tx, id, "gelöscht");
-    await deleteUser(tx, id);
+    const user = await findUserById(tx, id);
+    if (!user) throw userNotFound();
+    if (!active) await guardLastAdmin(tx, id, "deaktiviert");
+    if (!(await setUserActive(tx, id, active))) return;
+    if (!active) await deleteSessionsForUser(tx, id);
+    await appendSystemLogEntry(tx, {
+      kind: active ? "nutzer-reaktiviert" : "nutzer-deaktiviert",
+      actor: actor.username,
+      text: `Nutzer „${user.username}“ ${active ? "reaktiviert" : "deaktiviert"}`,
+    });
   });
 }
 
@@ -119,7 +209,7 @@ async function guardLastAdmin(
   verb: string,
 ): Promise<void> {
   const target = await findUserById(tx, id);
-  if (target?.role !== "admin") return;
+  if (target?.role !== "admin" || !target.active) return;
   // Admin-Zeilen sperren, damit parallele Aktionen nicht beide „letzter Admin" verpassen.
   await tx.query("SELECT id FROM users WHERE role = 'admin' FOR UPDATE");
   if ((await countAdmins(tx)) <= 1) {
@@ -136,7 +226,5 @@ function assertPasswordText(password: unknown): asserts password is string {
 }
 
 function assertRole(role: unknown): asserts role is Role {
-  if (role !== "admin" && role !== "user") {
-    throw new ValidationError("Unbekannte Rolle.");
-  }
+  if (!isRole(role)) throw new ValidationError("Unbekannte Rolle.");
 }

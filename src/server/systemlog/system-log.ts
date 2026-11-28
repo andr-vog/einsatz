@@ -10,7 +10,15 @@ export type SystemLogKind =
   | "gliederung-angelegt"
   | "gliederung-geändert"
   | "gliederung-deaktiviert"
-  | "gliederung-reaktiviert";
+  | "gliederung-reaktiviert"
+  | "anmeldung-erfolgreich"
+  | "anmeldung-fehlgeschlagen"
+  | "nutzer-angelegt"
+  | "nutzer-rolle-geändert"
+  | "nutzer-passwort-zurückgesetzt"
+  | "nutzer-passwort-geändert"
+  | "nutzer-deaktiviert"
+  | "nutzer-reaktiviert";
 
 export interface SystemLogEntry {
   id: string;
@@ -19,6 +27,8 @@ export interface SystemLogEntry {
   /** Nutzername als Momentaufnahme wie beim Urheber eines ETB-Eintrags. */
   actor: string | null;
   text: string;
+  /** Bei Anmeldungen die gekürzte IP-Adresse, sonst `null`. */
+  ip: string | null;
 }
 
 interface SystemLogRow {
@@ -27,6 +37,7 @@ interface SystemLogRow {
   kind: SystemLogKind;
   actor: string | null;
   text: string;
+  ip: string | null;
 }
 
 const toEntry = (row: SystemLogRow): SystemLogEntry => ({
@@ -35,20 +46,26 @@ const toEntry = (row: SystemLogRow): SystemLogEntry => ({
   kind: row.kind,
   actor: row.actor,
   text: row.text,
+  ip: row.ip,
 });
 
-const COLUMNS = "id, occurred_at, kind, actor, text";
+const COLUMNS = "id, occurred_at, kind, actor, text, ip";
 
 /** Hängt einen Eintrag an; ändern oder löschen lässt er sich danach nicht mehr. */
 export async function appendSystemLogEntry(
   db: Queryable,
-  input: { kind: SystemLogKind; actor: string | null; text: string },
+  input: {
+    kind: SystemLogKind;
+    actor: string | null;
+    text: string;
+    ip?: string | null;
+  },
 ): Promise<SystemLogEntry> {
   const { rows } = await db.query<SystemLogRow>(
-    `INSERT INTO system_log (id, kind, actor, text)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO system_log (id, kind, actor, text, ip)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING ${COLUMNS}`,
-    [randomUUID(), input.kind, input.actor, input.text],
+    [randomUUID(), input.kind, input.actor, input.text, input.ip ?? null],
   );
   return toEntry(rows[0]);
 }

@@ -170,7 +170,7 @@ expectForeignObjectsRejected(
 
 describe("updateImageOverlayPlacementAction", () => {
   it("stores the new placement and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const { op, overlay } = await anOverlayWithStoredFile();
 
     const result = await updateImageOverlayPlacementAction(
@@ -190,7 +190,7 @@ describe("updateImageOverlayPlacementAction", () => {
 
 describe("setImageOverlayVisibilityAction", () => {
   it("hides the Bild-Overlay and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const { op, overlay } = await anOverlayWithStoredFile();
 
     const result = await setImageOverlayVisibilityAction(
@@ -208,7 +208,7 @@ describe("setImageOverlayVisibilityAction", () => {
   });
 
   it("shows a hidden Bild-Overlay again and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const { op, overlay } = await anOverlayWithStoredFile();
     await setImageOverlayVisibilityAction(op.id, overlay.id, false);
     state.publishOperationChanged.mockClear();
@@ -226,7 +226,7 @@ describe("setImageOverlayVisibilityAction", () => {
 });
 
 describe("deleteImageOverlayAction", () => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("deletes the overlay and returns {} on success", async () => {
     const { op, overlay } = await anOverlayWithStoredFile();

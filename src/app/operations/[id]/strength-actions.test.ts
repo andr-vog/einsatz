@@ -361,7 +361,7 @@ const reportings: [
 ];
 
 describe.each(namings)("%s with the longest name allowed", (_, call) => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("stores a name of 200 characters, trimmed of surrounding blanks", async () => {
     const o = await aJournalAndStrength(db());
@@ -376,7 +376,7 @@ describe.each(namings)("%s with the longest name allowed", (_, call) => {
 });
 
 describe.each(reportings)("%s with the longest note allowed", (_, call) => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("stores a note of 2,000 characters, trimmed of surrounding blanks", async () => {
     const o = await aJournalAndStrength(db());
