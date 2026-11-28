@@ -1,8 +1,10 @@
+import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attemptLogin, authenticate, createSession } from "@/server/auth/login";
 import { hashPassword } from "@/server/auth/password";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { hasTotp } from "@/server/auth/totp";
 import { insertUser, type User } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import {
@@ -129,9 +131,27 @@ expectBadCallsRejected(
     changePasswordAction: UNREADABLE_FORMS,
     logoutAction: "takes no input",
     logoutOtherSessionsAction: "takes no input",
+    startTotpSetupAction: "takes no input",
+    confirmTotpSetupAction: codeCalls(actions.confirmTotpSetupAction),
+    regenerateRecoveryCodesAction: codeCalls(
+      actions.regenerateRecoveryCodesAction,
+    ),
+    disableTotpAction: codeCalls(actions.disableTotpAction),
   },
   { db: () => db, actAs },
 );
+
+/** Bad calls of an action that takes a form with a TOTP code. */
+function codeCalls(
+  action: (prev: object, formData: FormData) => Promise<unknown>,
+): BadCall[] {
+  return [
+    rejects("no FormData", INVALID_FORM_DATA, () => action({}, null as Bad)),
+    rejects("a code as a file", "Der Code muss Text sein.", () =>
+      action({}, form({ code: aFile() })),
+    ),
+  ];
+}
 
 async function changePassword(
   ip: string,
@@ -252,3 +272,69 @@ describe("logoutOtherSessionsAction", () => {
 
 /** The calls in {@link UNREADABLE_FORMS} use no object of the fixture. */
 const NO_FIXTURE = {} as Fixture;
+
+describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
+  const nowCode = (secret: string) =>
+    generateSync({ secret, epoch: Math.floor(Date.now() / 1000) });
+
+  async function setUp() {
+    const started = await actions.startTotpSetupAction();
+    if (!started.secret) throw new Error("no secret");
+    state.forwardedFor = "198.51.100.70";
+    const confirmed = await actions.confirmTotpSetupAction(
+      {},
+      form({ code: nowCode(started.secret) }),
+    );
+    return { secret: started.secret, confirmed };
+  }
+
+  it("sets TOTP up for oneself and hands out the recovery codes", async () => {
+    const { confirmed } = await setUp();
+    expect(confirmed.recoveryCodes).toHaveLength(10);
+    expect(await hasTotp(db, anna.id)).toBe(true);
+    expect(await actions.startTotpSetupAction()).toEqual({
+      error: "Die Zwei-Faktor-Anmeldung ist schon eingerichtet.",
+    });
+  });
+
+  it("replaces the recovery codes only with a valid code", async () => {
+    const { secret } = await setUp();
+    state.forwardedFor = "198.51.100.71";
+    expect(
+      await actions.regenerateRecoveryCodesAction({}, form({ code: "000000" })),
+    ).toEqual({ error: "Der Code stimmt nicht." });
+    // Der Code der Einrichtung gilt nicht noch einmal; erst der nächste.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 30_000);
+    const result = await actions.regenerateRecoveryCodesAction(
+      {},
+      form({ code: nowCode(secret) }),
+    );
+    vi.useRealTimers();
+    expect(result.recoveryCodes).toHaveLength(10);
+  });
+
+  it("does not let Führung switch TOTP off, but lets Mitarbeit do it and ends its other sessions", async () => {
+    const { secret } = await setUp();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 30_000);
+    expect(
+      await actions.disableTotpAction({}, form({ code: nowCode(secret) })),
+    ).toEqual({
+      error:
+        "Für dieses Konto ist die Zwei-Faktor-Anmeldung Pflicht; abschalten kann sie nur ein Admin per Zurücksetzen.",
+    });
+
+    await db.query("UPDATE users SET role = 'mitarbeit' WHERE id = $1", [
+      anna.id,
+    ]);
+    const other = await createSession(db, anna.id);
+    vi.setSystemTime(Date.now() + 30_000);
+    expect(
+      await actions.disableTotpAction({}, form({ code: nowCode(secret) })),
+    ).toEqual({ disabled: true });
+    vi.useRealTimers();
+    expect(await hasTotp(db, anna.id)).toBe(false);
+    expect(await findUserBySessionToken(db, other.token)).toBeNull();
+  });
+});

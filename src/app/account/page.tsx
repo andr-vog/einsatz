@@ -1,16 +1,27 @@
 import { Button, Container, Divider, Group, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireUser } from "@/server/auth/current-user";
+import { totpStatus } from "@/server/auth/totp";
+import { twoFactorRequired } from "@/server/auth/two-factor";
+import { getDb } from "@/server/db/pg";
 import {
   changePasswordAction,
+  confirmTotpSetupAction,
+  disableTotpAction,
   logoutAction,
   logoutOtherSessionsAction,
+  regenerateRecoveryCodesAction,
+  startTotpSetupAction,
 } from "./actions";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { LogoutOtherSessions } from "./LogoutOtherSessions";
+import { TwoFactorPanel } from "./TwoFactorPanel";
 
 export default async function AccountPage() {
   const user = await requireUser();
+  const db = getDb();
+  const totp = await totpStatus(db, user.id);
+  const required = await twoFactorRequired(db, user.role);
   return (
     <Container size="sm" py="lg">
       <Stack>
@@ -24,6 +35,17 @@ export default async function AccountPage() {
         </Group>
         <Title order={2}>Konto: {user.username}</Title>
         <ChangePasswordForm action={changePasswordAction} />
+        <Divider />
+        <TwoFactorPanel
+          enabled={totp.enabled}
+          enabledAt={totp.enabledAt?.toISOString() ?? null}
+          recoveryCodesLeft={totp.recoveryCodesLeft}
+          required={required}
+          onStart={startTotpSetupAction}
+          setupAction={confirmTotpSetupAction}
+          regenerateAction={regenerateRecoveryCodesAction}
+          disableAction={disableTotpAction}
+        />
         <Divider />
         <LogoutOtherSessions action={logoutOtherSessionsAction} />
       </Stack>

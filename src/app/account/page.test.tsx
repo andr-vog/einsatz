@@ -22,6 +22,10 @@ vi.mock("./actions", () => ({
   changePasswordAction: async () => ({}),
   logoutAction: async () => {},
   logoutOtherSessionsAction: async () => ({}),
+  startTotpSetupAction: async () => ({}),
+  confirmTotpSetupAction: async () => ({}),
+  regenerateRecoveryCodesAction: async () => ({}),
+  disableTotpAction: async () => ({}),
 }));
 
 import type { ActAs } from "@/test/action-checks";
