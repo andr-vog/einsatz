@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { refuseToStartWithoutTiles } from "./startup-checks";
+import {
+  refuseToStartWithBrokenTraccar,
+  refuseToStartWithoutTiles,
+} from "./startup-checks";
 
 let exit: ReturnType<typeof vi.spyOn>;
 let logged: ReturnType<typeof vi.spyOn>;
@@ -28,5 +31,30 @@ describe("refuseToStartWithoutTiles", () => {
     refuseToStartWithoutTiles();
     expect(exit).not.toHaveBeenCalled();
     expect(logged).not.toHaveBeenCalled();
+  });
+});
+
+describe("refuseToStartWithBrokenTraccar", () => {
+  it("stops with half a Traccar configuration and logs why", () => {
+    vi.stubEnv("TRACCAR_URL", "https://traccar.example");
+    vi.stubEnv("TRACCAR_TOKEN", "");
+    vi.stubEnv("TRACCAR_USER", "");
+    vi.stubEnv("TRACCAR_PASSWORD", "");
+    refuseToStartWithBrokenTraccar();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(/TRACCAR_TOKEN/);
+  });
+
+  it("starts without any Traccar configuration", () => {
+    for (const name of [
+      "TRACCAR_URL",
+      "TRACCAR_TOKEN",
+      "TRACCAR_USER",
+      "TRACCAR_PASSWORD",
+    ]) {
+      vi.stubEnv(name, "");
+    }
+    refuseToStartWithBrokenTraccar();
+    expect(exit).not.toHaveBeenCalled();
   });
 });

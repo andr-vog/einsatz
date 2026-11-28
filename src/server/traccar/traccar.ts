@@ -1,0 +1,65 @@
+import type { Queryable } from "@/server/db/db";
+import { getDb } from "@/server/db/pg";
+import { publishOperationChanged } from "@/server/events/operation-events";
+import {
+  applyTraccarPositions,
+  type TraccarPosition,
+} from "./traccar-assignments";
+import { createTraccarClient, type TraccarClient } from "./traccar-client";
+import { traccarConfig } from "./traccar-config";
+import { startTraccarFeed, type TraccarFeed } from "./traccar-feed";
+
+interface TraccarRuntime {
+  client: TraccarClient;
+  feed: TraccarFeed;
+}
+
+/**
+ * An globalThis gepinnt wie der Event-Bus: Im Next-Dev-Modus werden
+ * Server-Module mehrfach ausgewertet, es soll aber nur eine Verbindung zu
+ * Traccar geben, und Actions sollen dieselbe sehen.
+ */
+const globalForTraccar = globalThis as unknown as {
+  __einsatzTraccar?: TraccarRuntime;
+};
+
+/** Die laufende Traccar-Anbindung; ohne Konfiguration `null`. */
+export function traccar(): TraccarRuntime | null {
+  return globalForTraccar.__einsatzTraccar ?? null;
+}
+
+export const socketUrlOf = (url: string) =>
+  `${url.replace(/^http/, "ws")}/api/socket`;
+
+/** Übernimmt Positionen und meldet jeden Einsatz, in dem sich etwas bewegt hat. */
+export async function publishTraccarPositions(
+  db: Queryable,
+  positions: TraccarPosition[],
+): Promise<void> {
+  for (const operationId of await applyTraccarPositions(db, positions)) {
+    publishOperationChanged(operationId);
+  }
+}
+
+/** Startet die Anbindung, sofern konfiguriert und noch nicht gestartet. */
+export function startTraccar(): void {
+  if (globalForTraccar.__einsatzTraccar) return;
+  const config = traccarConfig();
+  if (!config) return;
+  const client = createTraccarClient(config);
+  const feed = startTraccarFeed({
+    client,
+    socketUrl: socketUrlOf(config.url),
+    // Node kennt Header für den Handshake; die DOM-Typen nicht.
+    openSocket: (url, cookie) =>
+      new WebSocket(url, { headers: { cookie } } as unknown as string[]),
+    onPositions: (positions) => publishTraccarPositions(getDb(), positions),
+    log: (message, error) => console.error(message, error),
+  });
+  globalForTraccar.__einsatzTraccar = { client, feed };
+}
+
+export function stopTraccar(): void {
+  globalForTraccar.__einsatzTraccar?.feed.stop();
+  globalForTraccar.__einsatzTraccar = undefined;
+}
