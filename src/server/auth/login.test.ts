@@ -288,6 +288,31 @@ describe("attemptLogin with the Kontosperre", () => {
     ).toHaveLength(10);
   });
 
+  it("counts attempts during a lock against the IP limit, so one address cannot keep an account locked", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    await db.query(
+      "INSERT INTO login_locks (username_lower, locked_until) VALUES ('anna', now() + interval '10 minutes')",
+    );
+    const limiter = new LoginRateLimiter(3, 1000, 60_000);
+    await failTimes(db, limiter, 3);
+
+    // Die Sperre ist vorbei, das IP-Limit dieser Adresse aber aufgebraucht.
+    await db.query("DELETE FROM login_locks");
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password"),
+    ).toEqual({ status: "rate-limited" });
+    expect(
+      await attemptLogin(
+        db,
+        limiter,
+        "192.168.99.1",
+        "anna",
+        "a-good-password",
+      ),
+    ).toMatchObject({ status: "ok" });
+  });
+
   it("locks an unknown Nutzername as well, without recording the lock", async () => {
     const db = await freshDb();
     const limiter = generous();

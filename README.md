@@ -167,6 +167,21 @@ Upload-Volume muss daher UID 1000 gehören. Ein neues Volume tut das
 automatisch: Das Image legt `/data/uploads` mit Besitzer `node` an, und Docker
 übernimmt das beim ersten Einhängen in ein leeres Volume.
 
+### Kontosperre im Notfall aufheben
+
+Nach 10 Fehlversuchen in 15 Minuten ist die Passwort-Anmeldung eines Kontos
+für 15 Minuten gesperrt. Normalerweise hebt ein Admin die Sperre in der
+Nutzerverwaltung auf. Sind alle Admins gesperrt, geht es auf der
+Kommandozeile, im Container:
+
+```sh
+docker compose -f compose.prod.yaml exec app npm run user:unlock -- <nutzername>
+```
+
+Der Befehl hebt die Sperre auf, setzt die Fehlversuche zurück und vermerkt
+das im Systemprotokoll („auf der Kommandozeile aufgehoben“). Er meldet, wenn
+es den Nutzer nicht gibt oder das Konto nicht gesperrt ist.
+
 ## Updates
 
 Jedes Update führt beim Start die Migrationen aus. Hinweise zu einzelnen

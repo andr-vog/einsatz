@@ -1,7 +1,7 @@
 import type { Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, ValidationError } from "@/server/validation";
-import { findUserById } from "./users";
+import { findUserById, findUserByUsername } from "./users";
 
 /** Nach so vielen Fehlversuchen innerhalb von {@link FAILURE_WINDOW_MS} … */
 export const LOCK_AFTER_FAILURES = 10;
@@ -88,19 +88,43 @@ export async function unlockAccount(
   }
   const user = await findUserById(db, id);
   if (!user) throw new ValidationError("Nutzer nicht gefunden.");
+  await liftLock(db, user.username, {
+    actor: actor.username,
+    text: `Sperre der Passwort-Anmeldung von „${user.username}“ aufgehoben`,
+  });
+}
+
+/**
+ * Für den Notfall auf der Kommandozeile (`npm run user:unlock`), etwa wenn
+ * alle Admins gesperrt sind: hebt die Sperre eines Nutzernamens auf, ohne
+ * angemeldeten Admin, und hält das im Systemprotokoll fest.
+ */
+export async function unlockAccountByName(
+  db: Queryable,
+  username: string,
+): Promise<void> {
+  const user = await findUserByUsername(db, username);
+  if (!user) throw new ValidationError("Nutzer nicht gefunden.");
+  await liftLock(db, user.username, {
+    actor: null,
+    text: `Sperre der Passwort-Anmeldung von „${user.username}“ auf der Kommandozeile aufgehoben`,
+  });
+}
+
+async function liftLock(
+  db: Queryable,
+  username: string,
+  log: { actor: string | null; text: string },
+): Promise<void> {
   const { rows } = await db.query(
     "DELETE FROM login_locks WHERE username_lower = $1 AND locked_until > now() RETURNING 1",
-    [key(user.username)],
+    [key(username)],
   );
   if (rows.length === 0) {
     throw new ValidationError("Das Konto ist nicht gesperrt.");
   }
-  await clearFailures(db, user.username);
-  await appendSystemLogEntry(db, {
-    kind: "nutzer-entsperrt",
-    actor: actor.username,
-    text: `Sperre der Passwort-Anmeldung von „${user.username}“ aufgehoben`,
-  });
+  await clearFailures(db, username);
+  await appendSystemLogEntry(db, { kind: "nutzer-entsperrt", ...log });
 }
 
 /**

@@ -75,16 +75,24 @@ export async function attemptLogin(
   username: string,
   password: string,
 ): Promise<LoginAttempt> {
-  // Gesperrt: ohne Prüfung und ohne Zählung ablehnen, mit derselben Meldung
-  // wie das IP-Limit, damit die Sperre nicht verrät, ob es das Konto gibt.
-  if (await lockedUntil(db, username)) return { status: "rate-limited" };
+  // Gesperrt: ohne Prüfung ablehnen, mit derselben Meldung wie das IP-Limit,
+  // damit die Sperre nicht verrät, ob es das Konto gibt. Der Versuch zählt
+  // trotzdem gegen das IP-Limit, damit eine einzelne Adresse ein Konto nicht
+  // dauerhaft gesperrt halten kann.
+  let locked = false;
   let deactivated = false;
   const attempt = await limiter.attempt(ip, username, async () => {
+    if (await lockedUntil(db, username)) {
+      locked = true;
+      return null;
+    }
     const checked = await checkCredentials(db, username, password);
     deactivated = checked.deactivated;
     return checked.user;
   });
-  if (attempt.status === "rate-limited") return attempt;
+  if (attempt.status === "rate-limited" || locked) {
+    return { status: "rate-limited" };
+  }
   // Ein richtiges Passwort allein ist noch keine Anmeldung: Protokoll und
   // Zurücksetzen der Fehlversuche folgen erst mit completeLogin.
   if (attempt.result) return { status: "ok", user: attempt.result };

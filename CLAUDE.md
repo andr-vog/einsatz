@@ -22,6 +22,7 @@ Weitere Kommandos:
 - `npm run format` – Biome-Formatter schreibend anwenden
 - `npm run test:watch` – Vitest im Watch-Modus
 - `npm run db:migrate` / `npm run db:seed` – DB migrieren / Erst-Admin anlegen
+- `npm run user:unlock -- <nutzername>` – Kontosperre im Notfall aufheben
 
 ## Tests
 
