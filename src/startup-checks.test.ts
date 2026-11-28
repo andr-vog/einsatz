@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { refuseToStartWithoutTiles } from "./startup-checks";
+import {
+  refuseToStartWithoutAuthKey,
+  refuseToStartWithoutTiles,
+} from "./startup-checks";
 
 let exit: ReturnType<typeof vi.spyOn>;
 let logged: ReturnType<typeof vi.spyOn>;
@@ -28,5 +31,26 @@ describe("refuseToStartWithoutTiles", () => {
     refuseToStartWithoutTiles();
     expect(exit).not.toHaveBeenCalled();
     expect(logged).not.toHaveBeenCalled();
+  });
+});
+
+describe("refuseToStartWithoutAuthKey", () => {
+  it("stops in production without AUTH_ENCRYPTION_KEY and logs why", () => {
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", "");
+    refuseToStartWithoutAuthKey();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(/AUTH_ENCRYPTION_KEY/);
+  });
+
+  it("stops with a key of the wrong length", () => {
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", "kurz");
+    refuseToStartWithoutAuthKey();
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("starts in production with a key of 32 bytes", () => {
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    refuseToStartWithoutAuthKey();
+    expect(exit).not.toHaveBeenCalled();
   });
 });

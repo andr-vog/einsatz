@@ -19,6 +19,10 @@ export default defineConfig({
   test: {
     globals: true,
     setupFiles: ["./src/test/fast-bcrypt.ts", "./src/test/fail-on-console.ts"],
+    // Ein fester Testschlüssel, damit verschlüsselte Geheimnisse (TOTP) ohne
+    // die Warnung zum Entwicklungsschlüssel laufen; Tests zum Schlüssel selbst
+    // setzen ihn per vi.stubEnv um.
+    env: { AUTH_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") },
     // jsdom kostet ~3 s Aufbau je Testdatei; nur Tests, die ein DOM brauchen
     // (Komponenten, Browser-Hooks, Leaflet), bekommen es. Alles andere läuft
     // unter Node.
