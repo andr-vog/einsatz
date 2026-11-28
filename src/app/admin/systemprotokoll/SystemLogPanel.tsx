@@ -52,14 +52,18 @@ export function SystemLogPanel({ initialPage, onLoad }: SystemLogPanelProps) {
   const [page, setPage] = useState(initialPage);
   const loading = useActionRunner();
 
-  const choose = (next: SystemLogCategory) => {
-    setCategory(next);
-    void loading.run(async () => {
+  // Der Filter wechselt erst mit seinen Einträgen; schlägt das Laden fehl,
+  // bleiben Filter und Liste, wie sie waren.
+  const choose = (next: SystemLogCategory) =>
+    loading.run(async () => {
       const result = await onLoad(next, null);
-      if (result.page) setPage(result.page);
+      const loaded = result.page;
+      if (loaded) {
+        setCategory(next);
+        setPage(loaded);
+      }
       return result;
     });
-  };
 
   const loadOlder = () =>
     loading.run(async () => {
@@ -80,7 +84,9 @@ export function SystemLogPanel({ initialPage, onLoad }: SystemLogPanelProps) {
         label="Art"
         data={CATEGORIES}
         value={category}
-        onChange={(e) => choose(e.currentTarget.value as SystemLogCategory)}
+        onChange={(e) =>
+          void choose(e.currentTarget.value as SystemLogCategory)
+        }
         disabled={loading.busy}
         w="fit-content"
       />

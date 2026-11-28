@@ -17,16 +17,30 @@ export async function authenticate(
   username: string,
   password: string,
 ): Promise<User | null> {
+  return (await checkCredentials(db, username, password)).user;
+}
+
+/**
+ * Wie {@link authenticate}, sagt aber auch, ob das Passwort zu einem
+ * deaktivierten Konto passte: fürs Systemprotokoll, nie für den Nutzer.
+ */
+async function checkCredentials(
+  db: Queryable,
+  username: string,
+  password: string,
+): Promise<{ user: User | null; deactivated: boolean }> {
   const user = await findUserByUsername(db, username);
   if (!user) {
     // Gegen einen Dummy-Hash vergleichen, um die Antwortzeit anzugleichen.
     await verifyPassword(password, DUMMY_PASSWORD_HASH);
-    return null;
+    return { user: null, deactivated: false };
   }
-  if (!(await verifyPassword(password, user.passwordHash))) return null;
+  if (!(await verifyPassword(password, user.passwordHash))) {
+    return { user: null, deactivated: false };
+  }
   // Erst nach der Passwortprüfung, damit die Antwortzeit nichts verrät.
-  if (!user.active) return null;
-  return user;
+  if (!user.active) return { user: null, deactivated: true };
+  return { user, deactivated: false };
 }
 
 export type LoginAttempt =
@@ -46,9 +60,12 @@ export async function attemptLogin(
   username: string,
   password: string,
 ): Promise<LoginAttempt> {
-  const attempt = await limiter.attempt(ip, username, () =>
-    authenticate(db, username, password),
-  );
+  let deactivated = false;
+  const attempt = await limiter.attempt(ip, username, async () => {
+    const checked = await checkCredentials(db, username, password);
+    deactivated = checked.deactivated;
+    return checked.user;
+  });
   if (attempt.status === "rate-limited") return attempt;
   const user = attempt.result;
   if (user) {
@@ -65,7 +82,7 @@ export async function attemptLogin(
     kind: "anmeldung-fehlgeschlagen",
     actor: known?.username ?? null,
     text: known
-      ? `Anmeldung von „${known.username}“ fehlgeschlagen`
+      ? `Anmeldung von „${known.username}“ fehlgeschlagen${deactivated ? " (Konto deaktiviert)" : ""}`
       : "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen",
     ip: truncatedIp(ip),
   });

@@ -62,7 +62,7 @@ export function LageansichtShell({
   operationLog,
   onSetDefaultView,
   setDefaultViewDisabled,
-  canShare = true,
+  canShare = false,
   members = null,
   navigation = null,
   children,

@@ -76,9 +76,13 @@ export async function assignMember(
       username: string;
       role: string;
       deactivated_at: Date | null;
-    }>("SELECT username, role, deactivated_at FROM users WHERE id = $1", [
-      userId,
-    ]);
+    }>(
+      // FOR SHARE: Rollenwechsel und Deaktivieren (FOR UPDATE) warten, bis
+      // diese Zuweisung steht, und beenden sie dann; oder sie kommen zuerst,
+      // und die Zuweisung sieht die neue Rolle.
+      "SELECT username, role, deactivated_at FROM users WHERE id = $1 FOR SHARE",
+      [userId],
+    );
     const user = rows[0];
     if (!user) throw new ValidationError("Nutzer nicht gefunden.");
     if (user.role !== "mitarbeit" || user.deactivated_at !== null) {

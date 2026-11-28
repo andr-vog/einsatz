@@ -81,6 +81,12 @@ describe("OperationsOverview", () => {
     expect(screen.queryByRole("link", { name: "Systemprotokoll" })).toBeNull();
   });
 
+  it("offers nothing to lead unless told the caller may lead", () => {
+    render(<OperationsOverview operations={[]} createAction={noop} />);
+    expect(screen.queryByRole("button", { name: /Neuer Einsatz/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
+  });
+
   describe("for Mitarbeit", () => {
     const operations = [
       {
@@ -146,7 +152,7 @@ describe("OperationsOverview", () => {
   });
 
   it("shows an empty state and a way to open a new Einsatz when there are none", () => {
-    render(<OperationsOverview operations={[]} createAction={noop} />);
+    render(<OperationsOverview operations={[]} createAction={noop} canLead />);
     expect(screen.getByText(/noch kein einsatz/i)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Neuer Einsatz/ }),
@@ -161,6 +167,7 @@ describe("OperationsOverview", () => {
           op({ id: "b", name: "Sturm" }),
         ]}
         createAction={noop}
+        canLead
       />,
     );
     expect(screen.getByRole("link", { name: /Hochwasser/ })).toHaveAttribute(
@@ -174,7 +181,7 @@ describe("OperationsOverview", () => {
   });
 
   it('opens a create form when "Neuer Einsatz" is clicked', async () => {
-    render(<OperationsOverview operations={[]} createAction={noop} />);
+    render(<OperationsOverview operations={[]} createAction={noop} canLead />);
     await userEvent.click(
       screen.getByRole("button", { name: /Neuer Einsatz/ }),
     );
@@ -187,6 +194,7 @@ describe("OperationsOverview", () => {
       <OperationsOverview
         operations={[op({ id: "a" })]}
         createAction={noop}
+        canLead
         onCloseOperation={onCloseOperation}
       />,
     );
@@ -210,6 +218,7 @@ describe("OperationsOverview", () => {
       <OperationsOverview
         operations={[op({ status: "closed" })]}
         createAction={noop}
+        canLead
         isAdmin
       />,
     );
@@ -231,6 +240,7 @@ describe("OperationsOverview", () => {
           op({ id: "b", name: "Sturm", status: "closed" }),
         ]}
         createAction={noop}
+        canLead
         onReopenOperation={onReopenOperation}
       />,
     );

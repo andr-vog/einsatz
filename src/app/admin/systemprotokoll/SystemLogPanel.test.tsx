@@ -84,6 +84,16 @@ describe("SystemLogPanel", () => {
     expect(screen.queryByText("zweiter")).toBeNull();
   });
 
+  it("keeps the previous kind and its entries when switching fails", async () => {
+    setup({ onLoad: async () => ({ error: "Das hat nicht geklappt." }) });
+    await userEvent.selectOptions(screen.getByLabelText("Art"), "Anmeldungen");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Das hat nicht geklappt.",
+    );
+    expect(screen.getByLabelText("Art")).toHaveValue("alle");
+    expect(screen.getByText("zweiter")).toBeInTheDocument();
+  });
+
   it("shows an error the loading returns", async () => {
     setup({ onLoad: async () => ({ error: "Ungültige ID." }) });
     await userEvent.click(screen.getByRole("button", { name: "Ältere laden" }));

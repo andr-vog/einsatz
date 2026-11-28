@@ -76,7 +76,7 @@ export async function setRole(
   assertUuid(id);
   assertRole(role);
   await db.transaction(async (tx) => {
-    const user = await findUserById(tx, id);
+    const user = await lockUser(tx, id);
     if (!user) throw userNotFound();
     if (user.role === role) return;
     if (user.role === "admin") {
@@ -195,7 +195,7 @@ export async function setAccountActive(
     );
   }
   await db.transaction(async (tx) => {
-    const user = await findUserById(tx, id);
+    const user = await lockUser(tx, id);
     if (!user) throw userNotFound();
     if (!active) await guardLastAdmin(tx, id, "deaktiviert");
     if (!(await setUserActive(tx, id, active))) return;
@@ -209,6 +209,16 @@ export async function setAccountActive(
       text: `Nutzer „${user.username}“ ${active ? "reaktiviert" : "deaktiviert"}`,
     });
   });
+}
+
+/**
+ * Liest den Nutzer und sperrt seine Zeile bis zum Ende der Transaktion, damit
+ * gleichzeitige Rollenwechsel, Deaktivierungen und Zuweisungen nacheinander
+ * entscheiden.
+ */
+async function lockUser(tx: Queryable, id: string): Promise<User | null> {
+  await tx.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [id]);
+  return findUserById(tx, id);
 }
 
 /** Wirft, wenn die Aktion den letzten verbleibenden Admin treffen würde. */

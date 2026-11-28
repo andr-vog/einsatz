@@ -203,7 +203,7 @@ describe("map symbols repository", () => {
   it("deletes a symbol", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
-    await deleteMapSymbol(db, symbol.operationId, symbol.id, "anna");
+    await deleteMapSymbol(db, symbol.operationId, symbol.id, "anna", true);
     expect(await listMapSymbols(db, op.id)).toHaveLength(0);
     expect(await listLogEntries(db, op.id)).toHaveLength(0);
   });
@@ -219,7 +219,7 @@ describe("map symbols repository", () => {
       "anna",
     );
 
-    await deleteMapSymbol(db, op.id, symbol.id, "berta");
+    await deleteMapSymbol(db, op.id, symbol.id, "berta", true);
 
     expect(await listMapSymbols(db, op.id)).toHaveLength(0);
     const [, released] = await listLogEntries(db, op.id);
@@ -263,7 +263,7 @@ describe("map symbols repository", () => {
     );
 
     await expect(
-      deleteMapSymbol(db, op.id, randomUUID(), "berta"),
+      deleteMapSymbol(db, op.id, randomUUID(), "berta", true),
     ).rejects.toBeInstanceOf(ValidationError);
 
     expect(await listMapSymbols(db, op.id)).toHaveLength(1);
@@ -308,7 +308,7 @@ const changes: {
   },
   {
     name: "deleteMapSymbol",
-    change: (db, op, id) => deleteMapSymbol(db, op, id, "anna"),
+    change: (db, op, id) => deleteMapSymbol(db, op, id, "anna", true),
   },
 ];
 
@@ -343,7 +343,7 @@ describe.each(changes)("$name", ({ change }) => {
   it("reports a Kartenzeichen that no longer exists", async () => {
     const db = await freshDb();
     const { operationId, symbolId } = await aSymbolIdIn(db);
-    await deleteMapSymbol(db, operationId, symbolId, "anna");
+    await deleteMapSymbol(db, operationId, symbolId, "anna", true);
 
     await expect(change(db, operationId, symbolId)).rejects.toThrow(
       new ValidationError("Kartenzeichen nicht gefunden."),

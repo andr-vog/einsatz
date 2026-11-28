@@ -563,6 +563,52 @@ describe("the Zuweisungen of a Mitarbeit", () => {
     });
   });
 
+  it("leave no Zuweisung behind when assigning and deactivating run at once", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    const carla = await createAccount(db, {
+      username: "carla",
+      password: "a-good-password",
+      role: "mitarbeit",
+    });
+
+    await raceBehindLock(
+      db,
+      `SELECT id FROM users WHERE id = '${carla.id}' FOR UPDATE`,
+      [
+        () => assignMember(db, op.id, carla.id, "anna"),
+        () => setAccountActive(db, carla.id, false, CHEF),
+      ],
+    );
+
+    expect(await findUserById(db, carla.id)).toMatchObject({ active: false });
+    expect(await isMember(db, op.id, carla.id)).toBe(false);
+  });
+
+  it("logs one role change when two run at once", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const carla = await createAccount(db, {
+      username: "carla",
+      password: "a-good-password",
+      role: "mitarbeit",
+    });
+
+    await raceBehindLock(
+      db,
+      `SELECT id FROM users WHERE id = '${carla.id}' FOR UPDATE`,
+      [
+        () => setRole(db, carla.id, "fuehrung", "chef"),
+        () => setRole(db, carla.id, "fuehrung", "chef"),
+      ],
+    );
+
+    expect(
+      (await logged(db)).filter((e) => e.kind === "nutzer-rolle-geändert"),
+    ).toHaveLength(1);
+  });
+
   it("end when the account is deactivated, and stay ended when it is reactivated", async () => {
     const db = await freshDb();
     const { op, carla } = await assignedCarla(db);

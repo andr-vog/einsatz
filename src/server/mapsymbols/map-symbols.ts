@@ -163,19 +163,16 @@ export const symbolName = (composition: SymbolComposition) =>
   composition.text?.trim() || "Ohne Bezeichnung";
 
 /**
- * Löscht ein Kartenzeichen. Folgte es einem Traccar-Gerät, hält das technische
- * Einsatzprotokoll in derselben Transaktion fest, dass die Zuordnung endet.
- */
-/**
- * Löscht ein Kartenzeichen; folgt es einem Traccar-Gerät, löst das die
- * Zuordnung. Das darf nur, wer Traccar verwaltet (`mayReleaseTracker`).
+ * Löscht ein Kartenzeichen. Folgte es einem Traccar-Gerät, endet die
+ * Zuordnung; das darf nur, wer Traccar verwaltet (`mayReleaseTracker`), und
+ * das technische Einsatzprotokoll hält es in derselben Transaktion fest.
  */
 export async function deleteMapSymbol(
   db: Db,
   operationId: string,
   id: string,
   actor: string,
-  mayReleaseTracker = true,
+  mayReleaseTracker: boolean,
 ): Promise<void> {
   assertUuid(operationId);
   assertUuid(id);
