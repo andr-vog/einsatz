@@ -19,7 +19,10 @@ vi.mock("next/navigation", () => ({
     throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
   },
 }));
-vi.mock("./actions", () => ({ confirmEnrollmentAction: vi.fn() }));
+vi.mock("./actions", () => ({
+  confirmEnrollmentAction: vi.fn(),
+  finishEnrollmentAction: vi.fn(),
+}));
 
 import { createChallenge } from "@/server/auth/login-challenges";
 import { insertUser } from "@/server/auth/users";
@@ -82,6 +85,26 @@ describe("EnrollmentPage", () => {
 
     render(await EnrollmentPage());
     expect(screen.getByTestId("totp-secret").textContent).toBe(secret);
+  });
+
+  it("offers only the way on, no new QR code, once TOTP is set up", async () => {
+    const anna = await insertUser(db, {
+      username: "anna",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    await db.query("UPDATE users SET totp_secret = 'v1:x:y:z' WHERE id = $1", [
+      anna.id,
+    ]);
+    state.cookies.set(
+      "einsatz_login",
+      await createChallenge(db, anna.id, "einrichtung"),
+    );
+
+    render(await EnrollmentPage());
+
+    expect(screen.queryByTestId("totp-secret")).toBeNull();
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeInTheDocument();
   });
 
   it("sends back to the login without a valid Vor-Anmeldung, or one for the second factor", async () => {

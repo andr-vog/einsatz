@@ -48,7 +48,7 @@ import { signIn } from "@/test/sign-in";
 import { LOGIN_EXPIRED } from "../login-messages";
 import * as actions from "./actions";
 
-const { confirmEnrollmentAction } = actions;
+const { confirmEnrollmentAction, finishEnrollmentAction } = actions;
 const db = () => state.db as Db;
 
 const actAs: ActAs = async (caller) => {
@@ -63,7 +63,7 @@ beforeEach(async () => {
 });
 
 expectEveryActionRequiresLogin(actions, {
-  public: ["confirmEnrollmentAction"],
+  public: ["confirmEnrollmentAction", "finishEnrollmentAction"],
   actAs,
 });
 
@@ -81,6 +81,7 @@ expectBadCallsRejected(
         confirmEnrollmentAction({}, form({ code: "123456" })),
       ),
     ],
+    finishEnrollmentAction: "takes no input",
   },
   { db, actAs },
 );
@@ -99,8 +100,9 @@ describe("confirmEnrollmentAction", () => {
     return { anna, secret };
   }
 
-  it("turns TOTP on, signs the browser in and hands out the recovery codes once", async () => {
+  it("turns TOTP on and hands out the recovery codes, touching no cookie so the page stays to show them", async () => {
     const { anna, secret } = await annaSettingUp();
+    const before = new Map(state.cookieJar);
 
     const result = await confirmEnrollmentAction(
       {},
@@ -111,6 +113,23 @@ describe("confirmEnrollmentAction", () => {
 
     expect(result.recoveryCodes).toHaveLength(10);
     expect(await hasTotp(db(), anna.id)).toBe(true);
+    expect(state.cookieJar).toEqual(before);
+    expect((await db().query("SELECT 1 FROM sessions")).rows).toEqual([]);
+  });
+
+  it("signs the browser in once the codes are noted, and records the login", async () => {
+    const { anna, secret } = await annaSettingUp();
+    await confirmEnrollmentAction(
+      {},
+      form({
+        code: generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
+      }),
+    );
+
+    await expect(finishEnrollmentAction()).rejects.toMatchObject({
+      redirectTo: "/operations",
+    });
+
     expect(state.cookieJar.get("einsatz_login")).toBeUndefined();
     const token = state.cookieJar.get("einsatz_session")?.value ?? "";
     expect(await findUserBySessionToken(db(), token)).toMatchObject({
@@ -119,6 +138,18 @@ describe("confirmEnrollmentAction", () => {
     expect(
       (await listSystemLogEntries(db())).map((e) => e.kind).toReversed(),
     ).toEqual(["2fa-eingerichtet", "anmeldung-erfolgreich"]);
+  });
+
+  it("signs nobody in before TOTP is set up, or without a Vor-Anmeldung", async () => {
+    await annaSettingUp();
+    await expect(finishEnrollmentAction()).rejects.toMatchObject({
+      redirectTo: "/login",
+    });
+    state.cookieJar.clear();
+    await expect(finishEnrollmentAction()).rejects.toMatchObject({
+      redirectTo: "/login",
+    });
+    expect((await db().query("SELECT 1 FROM sessions")).rows).toEqual([]);
   });
 
   it("says a wrong code is wrong, and after 5 that the login has to start again", async () => {

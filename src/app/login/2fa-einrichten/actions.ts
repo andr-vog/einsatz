@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import {
   clearLoginChallengeCookie,
   loginChallengeToken,
@@ -11,7 +12,7 @@ import {
   deleteChallenge,
   findChallenge,
 } from "@/server/auth/login-challenges";
-import { confirmTotpEnrollment } from "@/server/auth/totp";
+import { confirmTotpEnrollment, hasTotp } from "@/server/auth/totp";
 import { getDb } from "@/server/db/pg";
 import { clientIpFromForwardedFor } from "@/server/http/client-ip";
 import {
@@ -23,9 +24,10 @@ import { LOGIN_EXPIRED } from "../login-messages";
 import type { EnrollmentState } from "./EnrollmentForm";
 
 /**
- * Schließt die Pflicht-Einrichtung bei der Anmeldung ab: Stimmt der Code,
- * ist TOTP an, der Browser angemeldet, und die Wiederherstellungscodes kommen
- * einmalig zurück.
+ * Bestätigt die Pflicht-Einrichtung bei der Anmeldung: Stimmt der Code, ist
+ * TOTP an, und die Wiederherstellungscodes kommen einmalig zurück. Angemeldet
+ * wird erst mit {@link finishEnrollmentAction}: Ein Cookie hier ließe Next
+ * die Seite neu laden, und die Codes wären weg, bevor jemand sie notiert.
  */
 export async function confirmEnrollmentAction(
   _prev: EnrollmentState,
@@ -56,6 +58,22 @@ export async function confirmEnrollmentAction(
     await clearLoginChallengeCookie();
     return { error: LOGIN_EXPIRED, restart: true };
   }
+  return { recoveryCodes };
+}
+
+/**
+ * Meldet den Browser an, sobald die Codes notiert sind: nur mit gültiger
+ * Vor-Anmeldung und eingerichtetem TOTP, sonst zurück zur Anmeldung.
+ */
+export async function finishEnrollmentAction(): Promise<void> {
+  const db = getDb();
+  const token = await loginChallengeToken();
+  const challenge = token
+    ? await findChallenge(db, token, "einrichtung")
+    : null;
+  if (!token || !challenge || !(await hasTotp(db, challenge.userId))) {
+    redirect("/login");
+  }
   await deleteChallenge(db, token);
   await clearLoginChallengeCookie();
   const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
@@ -64,5 +82,5 @@ export async function confirmEnrollmentAction(
     ip,
     "Passwort und TOTP",
   );
-  return { recoveryCodes };
+  redirect("/operations");
 }
