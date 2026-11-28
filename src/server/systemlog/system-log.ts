@@ -81,3 +81,50 @@ export async function listSystemLogEntries(
   );
   return rows.map(toEntry);
 }
+
+/** Wonach sich das Systemprotokoll filtern lässt. */
+export const SYSTEM_LOG_CATEGORIES = {
+  alle: { label: "Alle", prefixes: [""] },
+  anmeldungen: { label: "Anmeldungen", prefixes: ["anmeldung-"] },
+  nutzerkonten: { label: "Nutzerkonten", prefixes: ["nutzer-"] },
+  stammdaten: { label: "Stammdaten", prefixes: ["fahrzeug-", "gliederung-"] },
+} as const;
+
+export type SystemLogCategory = keyof typeof SYSTEM_LOG_CATEGORIES;
+
+export const isSystemLogCategory = (
+  value: unknown,
+): value is SystemLogCategory =>
+  typeof value === "string" && Object.hasOwn(SYSTEM_LOG_CATEGORIES, value);
+
+export const SYSTEM_LOG_PAGE_SIZE = 100;
+
+/**
+ * Eine Seite des Systemprotokolls, jüngste Einträge zuerst: die Einträge der
+ * Art `category`, älter als der Eintrag `beforeId` (ohne: ab dem jüngsten),
+ * und ob es noch ältere gibt.
+ */
+export async function listSystemLogPage(
+  db: Queryable,
+  options: {
+    category: SystemLogCategory;
+    beforeId?: string | null;
+    limit?: number;
+  },
+): Promise<{ entries: SystemLogEntry[]; hasMore: boolean }> {
+  const { category, beforeId = null, limit = SYSTEM_LOG_PAGE_SIZE } = options;
+  const patterns = SYSTEM_LOG_CATEGORIES[category].prefixes.map((p) => `${p}%`);
+  const { rows } = await db.query<SystemLogRow>(
+    `SELECT ${COLUMNS} FROM system_log
+      WHERE kind LIKE ANY($1::text[])
+        AND ($2::uuid IS NULL OR (occurred_at, id) <
+              (SELECT occurred_at, id FROM system_log WHERE id = $2::uuid))
+      ORDER BY occurred_at DESC, id DESC
+      LIMIT $3`,
+    [patterns, beforeId, limit + 1],
+  );
+  return {
+    entries: rows.slice(0, limit).map(toEntry),
+    hasMore: rows.length > limit,
+  };
+}
