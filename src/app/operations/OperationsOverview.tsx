@@ -70,7 +70,7 @@ export function OperationsOverview({
 
       {isAdmin && traccarProblem && (
         <Alert color="yellow" role="alert" title="Traccar">
-          Traccar ist falsch eingerichtet und bleibt aus: {traccarProblem}
+          {traccarProblem}
         </Alert>
       )}
 

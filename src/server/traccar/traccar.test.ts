@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
@@ -10,8 +10,22 @@ import {
   stopTraccar,
   traccar,
   traccarConfigProblem,
+  traccarProblem,
 } from "./traccar";
 import { assignTraccarDevice } from "./traccar-assignments";
+
+// Die Tests sollen nicht davon abhängen, ob die Umgebung, in der sie laufen,
+// selbst einen Traccar-Zugang gesetzt hat.
+beforeEach(() => {
+  for (const name of [
+    "TRACCAR_URL",
+    "TRACCAR_TOKEN",
+    "TRACCAR_USER",
+    "TRACCAR_PASSWORD",
+  ]) {
+    vi.stubEnv(name, "");
+  }
+});
 
 afterEach(() => {
   stopTraccar();
@@ -21,8 +35,6 @@ afterEach(() => {
 
 describe("startTraccar", () => {
   it("starts nothing without configuration", () => {
-    vi.stubEnv("TRACCAR_URL", "");
-    vi.stubEnv("TRACCAR_TOKEN", "");
     startTraccar();
     expect(traccar()).toBeNull();
   });
@@ -32,7 +44,7 @@ describe("startTraccar", () => {
     vi.stubEnv("TRACCAR_TOKEN", "t0k");
     const fetchImpl = vi.fn(async () => new Response(null, { status: 401 }));
     vi.stubGlobal("fetch", fetchImpl);
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
 
     startTraccar();
     const first = traccar();
@@ -87,6 +99,37 @@ describe("traccarConfigProblem", () => {
     vi.stubEnv("TRACCAR_URL", "https://traccar.example");
     vi.stubEnv("TRACCAR_TOKEN", "t0k");
     expect(traccarConfigProblem()).toBeNull();
+  });
+});
+
+describe("traccarProblem", () => {
+  it("is null without Traccar", () => {
+    expect(traccarProblem()).toBeNull();
+  });
+
+  it("says that Traccar stays off with half a configuration", () => {
+    vi.stubEnv("TRACCAR_URL", "https://traccar.example");
+    expect(traccarProblem()).toBe(
+      "Traccar ist falsch eingerichtet und bleibt aus: Für Traccar fehlt TRACCAR_TOKEN oder TRACCAR_USER mit TRACCAR_PASSWORD.",
+    );
+  });
+
+  it("says when the running Traccar cannot be reached, and why", async () => {
+    vi.stubEnv("TRACCAR_URL", "https://traccar.example");
+    vi.stubEnv("TRACCAR_TOKEN", "falsch");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 400 })),
+    );
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    startTraccar();
+
+    await vi.waitFor(() =>
+      expect(traccarProblem()).toBe(
+        "Traccar ist nicht erreichbar, es kommen keine Positionen an: Traccar-Anmeldung abgelehnt (400).",
+      ),
+    );
   });
 });
 

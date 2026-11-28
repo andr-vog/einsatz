@@ -55,6 +55,21 @@ export function traccarConfigProblem(): string | null {
 }
 
 /**
+ * Was Admins über Traccar wissen müssen: eine fehlerhafte Konfiguration oder
+ * dass der laufende Traccar nicht erreichbar ist; sonst `null`.
+ */
+export function traccarProblem(): string | null {
+  const configProblem = traccarConfigProblem();
+  if (configProblem) {
+    return `Traccar ist falsch eingerichtet und bleibt aus: ${configProblem}`;
+  }
+  const feedProblem = traccar()?.feed.problem();
+  return feedProblem
+    ? `Traccar ist nicht erreichbar, es kommen keine Positionen an: ${feedProblem}`
+    : null;
+}
+
+/**
  * Startet die Anbindung, sofern konfiguriert und noch nicht gestartet. Eine
  * fehlerhafte Konfiguration hält den Server nicht an: Traccar bleibt dann aus,
  * und das Log sagt deutlich, warum.
@@ -76,7 +91,10 @@ export function startTraccar(): void {
     openSocket: (url, cookie) =>
       new WebSocket(url, { headers: { cookie } } as unknown as string[]),
     onPositions: (positions) => publishTraccarPositions(getDb(), positions),
-    log: (message, error) => console.error(message, error),
+    log: (message, error) =>
+      error === undefined
+        ? console.warn(message)
+        : console.error(message, error),
   });
   globalForTraccar.__einsatzTraccar = { client, feed };
 }

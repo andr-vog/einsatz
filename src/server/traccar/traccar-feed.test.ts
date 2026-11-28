@@ -232,6 +232,61 @@ describe("startTraccarFeed", () => {
     expect(logged.length).toBeGreaterThan(0);
   });
 
+  it("names the problem while Traccar cannot be reached and forgets it once it can", async () => {
+    client.sessionCookie.mockRejectedValue(
+      new Error("Traccar-Anmeldung abgelehnt (400)."),
+    );
+    client.positions.mockRejectedValue(
+      new Error("Traccar-Anmeldung abgelehnt (400)."),
+    );
+    start();
+    expect(feed?.problem()).toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(feed?.problem()).toBe("Traccar-Anmeldung abgelehnt (400).");
+
+    client.sessionCookie.mockResolvedValue("JSESSIONID=s2");
+    await vi.advanceTimersByTimeAsync(BACKOFF_START_MS);
+    current().emit("open");
+    expect(feed?.problem()).toBeNull();
+  });
+
+  it("forgets the problem once polling REST works again", async () => {
+    client.sessionCookie.mockRejectedValueOnce(new Error("abgelehnt"));
+    client.positions.mockRejectedValueOnce(new Error("abgelehnt"));
+    start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(feed?.problem()).toBe("abgelehnt");
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(feed?.problem()).toBeNull();
+  });
+
+  it("names the cause of a failed request, such as an unknown host", async () => {
+    const failed = new TypeError("fetch failed", {
+      cause: new Error("getaddrinfo ENOTFOUND traccar.invalid"),
+    });
+    client.sessionCookie.mockRejectedValue(failed);
+    client.positions.mockRejectedValue(failed);
+    start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(feed?.problem()).toBe(
+      "fetch failed (getaddrinfo ENOTFOUND traccar.invalid)",
+    );
+  });
+
+  it("logs a lasting problem once, not on every attempt, and when it is over", async () => {
+    client.sessionCookie.mockRejectedValue(new Error("abgelehnt"));
+    client.positions.mockRejectedValue(new Error("abgelehnt"));
+    start();
+    await vi.advanceTimersByTimeAsync(5 * BACKOFF_MAX_MS);
+    expect(logged).toEqual([["Traccar nicht erreichbar: abgelehnt"]]);
+
+    client.sessionCookie.mockResolvedValue("JSESSIONID=s2");
+    await vi.advanceTimersByTimeAsync(BACKOFF_MAX_MS);
+    current().emit("open");
+    expect(logged.at(-1)).toEqual(["Traccar wieder erreichbar."]);
+    expect(logged).toHaveLength(2);
+  });
+
   it("remembers the newest position per device", async () => {
     start();
     await vi.advanceTimersByTimeAsync(0);

@@ -34,17 +34,19 @@ describe("OperationsOverview", () => {
     ).toHaveAttribute("href", "/admin/users");
   });
 
-  it("tells admins why Traccar stays off", () => {
+  it("tells admins what is wrong with Traccar", () => {
     render(
       <OperationsOverview
         operations={[]}
         createAction={noop}
         isAdmin
-        traccarProblem="TRACCAR_USER ist gesetzt, TRACCAR_PASSWORD fehlt."
+        traccarProblem="Traccar ist nicht erreichbar, es kommen keine Positionen an: Traccar-Anmeldung abgelehnt (400)."
       />,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Traccar ist falsch eingerichtet und bleibt aus: TRACCAR_USER ist gesetzt, TRACCAR_PASSWORD fehlt.",
+    expect(screen.getByRole("alert")).toContainElement(
+      screen.getByText(
+        "Traccar ist nicht erreichbar, es kommen keine Positionen an: Traccar-Anmeldung abgelehnt (400).",
+      ),
     );
   });
 

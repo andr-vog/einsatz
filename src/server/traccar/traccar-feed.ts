@@ -21,6 +21,17 @@ export interface TraccarFeed {
   connected(): boolean;
   /** Die jüngste bekannte Position eines Geräts. */
   latest(deviceId: number): TraccarPosition | undefined;
+  /** Woran es gerade scheitert, Traccar zu erreichen; sonst `null`. */
+  problem(): string | null;
+}
+
+/** Fehlertext samt Ursache, etwa der unbekannte Rechnername hinter „fetch failed“. */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const { cause } = error;
+  return cause instanceof Error
+    ? `${error.message} (${cause.message})`
+    : error.message;
 }
 
 /**
@@ -43,6 +54,22 @@ export function startTraccarFeed(deps: {
   let backoff = BACKOFF_START_MS;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let problem: string | null = null;
+
+  // Ins Log nur, wenn sich etwas ändert: Ein Traccar, das stundenlang nicht
+  // erreichbar ist, soll das Log nicht im Takt der Versuche füllen.
+  function failed(error: unknown) {
+    const description = describeError(error);
+    if (description !== problem) {
+      log(`Traccar nicht erreichbar: ${description}`);
+    }
+    problem = description;
+  }
+
+  function reached() {
+    if (problem !== null) log("Traccar wieder erreichbar.");
+    problem = null;
+  }
 
   async function deliver(positions: TraccarPosition[]) {
     if (positions.length === 0) return;
@@ -63,7 +90,7 @@ export function startTraccarFeed(deps: {
     try {
       cookie = await client.sessionCookie();
     } catch (error) {
-      log("Traccar-Anmeldung fehlgeschlagen:", error);
+      failed(error);
       lost();
       return;
     }
@@ -75,6 +102,7 @@ export function startTraccarFeed(deps: {
       opened = true;
       open = true;
       backoff = BACKOFF_START_MS;
+      reached();
       stopPolling();
     });
     ws.addEventListener("message", (event) => {
@@ -112,11 +140,15 @@ export function startTraccarFeed(deps: {
   }
 
   async function poll() {
+    let positions: TraccarPosition[];
     try {
-      await deliver(await client.positions());
+      positions = await client.positions();
     } catch (error) {
-      log("Traccar-Abfrage fehlgeschlagen:", error);
+      failed(error);
+      return;
     }
+    reached();
+    await deliver(positions);
   }
 
   function startPolling() {
@@ -143,5 +175,6 @@ export function startTraccarFeed(deps: {
     },
     connected: () => open,
     latest: (deviceId) => newest.get(deviceId),
+    problem: () => problem,
   };
 }
