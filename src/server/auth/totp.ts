@@ -14,7 +14,7 @@ import {
   replaceRecoveryCodes,
 } from "./recovery-codes";
 import { openSecret, sealSecret } from "./secret-box";
-import { deleteSessionsForUser, hashSessionToken } from "./sessions";
+import { hashSessionToken, revokeLoginsOfUser } from "./sessions";
 import { twoFactorRequired } from "./two-factor";
 import type { Role } from "./users";
 
@@ -415,8 +415,7 @@ export async function resetTwoFactor(
       );
     }
     const username = await clearTotp(tx, id);
-    await deleteSessionsForUser(tx, id);
-    await tx.query("DELETE FROM login_challenges WHERE user_id = $1", [id]);
+    await revokeLoginsOfUser(tx, id);
     await appendSystemLogEntry(tx, {
       kind: "2fa-zurückgesetzt",
       actor: actor.username,

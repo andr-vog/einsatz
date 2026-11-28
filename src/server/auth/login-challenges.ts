@@ -152,3 +152,14 @@ export async function deleteChallenge(
     hashChallengeToken(token),
   ]);
 }
+
+/**
+ * Beendet alle offenen Vor-Anmeldungen eines Nutzers, etwa wenn sein
+ * Passwort, seine Rolle oder sein zweiter Faktor sich ändert.
+ */
+export async function deleteChallengesForUser(
+  db: Queryable,
+  userId: string,
+): Promise<void> {
+  await db.query("DELETE FROM login_challenges WHERE user_id = $1", [userId]);
+}

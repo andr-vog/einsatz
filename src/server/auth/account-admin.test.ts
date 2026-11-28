@@ -16,6 +16,7 @@ import {
   setAccountActive,
   setRole,
 } from "./account-admin";
+import { createChallenge } from "./login-challenges";
 import { assignMember, isMember } from "./operation-members";
 import { hashPassword, verifyPassword } from "./password";
 import { LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
@@ -703,3 +704,63 @@ async function passwordIs(db: Db, id: string, password: string) {
   const user = await findUserById(db, id);
   return user !== null && (await verifyPassword(password, user.passwordHash));
 }
+
+describe("open Vor-Anmeldungen", () => {
+  async function annaLoggingIn(db: Db) {
+    const anna = await createAnna(db);
+    await createChallenge(db, anna.id, "einrichtung");
+    await createChallenge(db, anna.id, "zweiter-faktor");
+    return anna;
+  }
+  const openChallenges = async (db: Db) =>
+    (await db.query("SELECT 1 FROM login_challenges")).rows.length;
+
+  it("end when an admin resets the password", async () => {
+    const db = await freshDb();
+    const anna = await annaLoggingIn(db);
+    await resetPassword(db, anna.id, "brand-new-pass", "chef");
+    expect(await openChallenges(db)).toBe(0);
+  });
+
+  it("end when the Nutzer changes the password", async () => {
+    const db = await freshDb();
+    const anna = await annaLoggingIn(db);
+    await changePassword(
+      db,
+      new LoginRateLimiter(),
+      "10.0.0.1",
+      anna.id,
+      "a-good-password",
+      "brand-new-pass",
+    );
+    expect(await openChallenges(db)).toBe(0);
+  });
+
+  it("end with a new role", async () => {
+    const db = await freshDb();
+    const anna = await annaLoggingIn(db);
+    await setRole(db, anna.id, "mitarbeit", "chef");
+    expect(await openChallenges(db)).toBe(0);
+  });
+
+  it("end when the account is deactivated", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const anna = await annaLoggingIn(db);
+    await setAccountActive(db, anna.id, false, CHEF);
+    expect(await openChallenges(db)).toBe(0);
+  });
+
+  it("of others stay", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    const bert = await insertUser(db, {
+      username: "bert",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    await createChallenge(db, bert.id, "zweiter-faktor");
+    await resetPassword(db, anna.id, "brand-new-pass", "chef");
+    expect(await openChallenges(db)).toBe(1);
+  });
+});

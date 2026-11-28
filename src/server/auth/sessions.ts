@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
+import { deleteChallengesForUser } from "./login-challenges";
 import type { AuthenticatedUser, Role } from "./users";
 
 /** Ohne Nutzung endet eine Sitzung nach 24 Stunden. */
@@ -73,12 +74,18 @@ export async function deleteExpiredSessions(
   );
 }
 
-/** Widerruft alle Sessions eines Nutzers (z. B. nach Passwortänderung). */
-export async function deleteSessionsForUser(
+/**
+ * Widerruft alle Sitzungen eines Nutzers und beendet seine offenen
+ * Vor-Anmeldungen (nach Passwortwechsel, Rollenwechsel, Deaktivieren oder
+ * 2FA-Reset): Auch eine halbe Anmeldung von vorher führt dann nicht mehr
+ * hinein.
+ */
+export async function revokeLoginsOfUser(
   db: Queryable,
   userId: string,
 ): Promise<void> {
   await db.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
+  await deleteChallengesForUser(db, userId);
 }
 
 /** „Überall abmelden": beendet alle Sessions des Nutzers außer dieser. */

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { freshDb } from "@/test/db";
+import { createChallenge, findChallenge } from "./login-challenges";
 import {
   deleteExpiredSessions,
   deleteSession,
-  deleteSessionsForUser,
   findUserBySessionToken,
   insertSession,
   recordSessionUse,
+  revokeLoginsOfUser,
 } from "./sessions";
 import { insertUser } from "./users";
 
@@ -141,11 +142,20 @@ describe("sessions repository", () => {
       expiresAt: inAnHour(),
     });
 
-    await deleteSessionsForUser(db, anna.id);
+    const annasChallenge = await createChallenge(db, anna.id, "zweiter-faktor");
+    const bobsChallenge = await createChallenge(db, bob.id, "zweiter-faktor");
+
+    await revokeLoginsOfUser(db, anna.id);
 
     expect(await findUserBySessionToken(db, "anna1")).toBeNull();
     expect(await findUserBySessionToken(db, "anna2")).toBeNull();
     expect(await findUserBySessionToken(db, "bob1")).not.toBeNull();
+    expect(
+      await findChallenge(db, annasChallenge, "zweiter-faktor"),
+    ).toBeNull();
+    expect(
+      await findChallenge(db, bobsChallenge, "zweiter-faktor"),
+    ).not.toBeNull();
   });
 });
 
