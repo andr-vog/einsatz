@@ -4,8 +4,8 @@ import {
   Alert,
   Badge,
   Button,
-  Checkbox,
   Group,
+  NativeSelect,
   Paper,
   PasswordInput,
   Stack,
@@ -16,11 +16,13 @@ import {
 import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import type { Role } from "@/server/auth/users";
 
 export interface AccountSummary {
   id: string;
   username: string;
-  role: "admin" | "user";
+  role: Role;
+  active: boolean;
 }
 
 export interface UserAdminPanelProps {
@@ -28,30 +30,53 @@ export interface UserAdminPanelProps {
   onCreate: (
     username: string,
     password: string,
-    admin: boolean,
+    role: Role,
   ) => Promise<ActionResult>;
-  onSetRole: (id: string, role: "admin" | "user") => Promise<ActionResult>;
+  onSetRole: (id: string, role: Role) => Promise<ActionResult>;
   onResetPassword: (id: string, password: string) => Promise<ActionResult>;
-  onDelete: (id: string) => Promise<ActionResult>;
+  onSetActive: (id: string, active: boolean) => Promise<ActionResult>;
+  /** Das eigene Konto lässt sich nicht deaktivieren. */
+  currentUserId?: string;
 }
+
+const ROLE_LABELS: Record<Role, string> = {
+  admin: "Admin",
+  fuehrung: "Führung",
+  mitarbeit: "Mitarbeit",
+  einsatzleiter_mobil: "Einsatzleiter mobil",
+};
+
+/**
+ * Was sich wählen lässt. Einsatzleiter mobil meldet sich nur per Passkey an
+ * und kommt mit Schritt 3 von Backlog 02 dazu.
+ */
+const SELECTABLE_ROLES: Role[] = ["admin", "fuehrung", "mitarbeit"];
+
+const roleOptions = (current?: Role) =>
+  (current && !SELECTABLE_ROLES.includes(current)
+    ? [...SELECTABLE_ROLES, current]
+    : SELECTABLE_ROLES
+  ).map((role) => ({ value: role, label: ROLE_LABELS[role] }));
 
 export function UserAdminPanel({
   accounts,
   onCreate,
   onSetRole,
   onResetPassword,
-  onDelete,
+  onSetActive,
+  currentUserId,
 }: UserAdminPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [admin, setAdmin] = useState(false);
+  const [role, setRole] = useState<Role>("mitarbeit");
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [resetValue, setResetValue] = useState("");
   // Bleibt nach dem Schließen gesetzt, damit der Name beim Ausblenden
   // stehen bleibt.
-  const [deleteTarget, setDeleteTarget] = useState<AccountSummary | null>(null);
-  const [deleteAsked, setDeleteAsked] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] =
+    useState<AccountSummary | null>(null);
+  const [deactivateAsked, setDeactivateAsked] = useState(false);
   const [pending, setPending] = useState(false);
 
   const run = async (action: Promise<ActionResult>): Promise<ActionResult> => {
@@ -66,11 +91,11 @@ export function UserAdminPanel({
   };
 
   const create = async () => {
-    const result = await run(onCreate(username, password, admin));
+    const result = await run(onCreate(username, password, role));
     if (!result.error) {
       setUsername("");
       setPassword("");
-      setAdmin(false);
+      setRole("mitarbeit");
     }
   };
 
@@ -106,10 +131,11 @@ export function UserAdminPanel({
             onChange={(e) => setPassword(e.currentTarget.value)}
             required
           />
-          <Checkbox
-            label="Administrator"
-            checked={admin}
-            onChange={(e) => setAdmin(e.currentTarget.checked)}
+          <NativeSelect
+            label="Rolle"
+            data={roleOptions()}
+            value={role}
+            onChange={(e) => setRole(e.currentTarget.value as Role)}
           />
           <Button onClick={create} w="fit-content" disabled={pending}>
             Konto anlegen
@@ -119,36 +145,38 @@ export function UserAdminPanel({
 
       <Stack gap="sm">
         {accounts.map((account) => (
-          <Paper key={account.id} data-account withBorder p="sm">
+          <Paper
+            key={account.id}
+            data-account
+            withBorder
+            p="sm"
+            opacity={account.active ? 1 : 0.6}
+          >
             <Group justify="space-between" wrap="nowrap">
               <Group gap="xs" miw={0}>
                 <Text fw={600} style={{ overflowWrap: "anywhere" }}>
                   {account.username}
                 </Text>
                 <Badge color={account.role === "admin" ? "drk" : "gray"}>
-                  {account.role === "admin" ? "Admin" : "Nutzer"}
+                  {ROLE_LABELS[account.role]}
                 </Badge>
+                {!account.active && (
+                  <Badge color="gray" variant="outline">
+                    deaktiviert
+                  </Badge>
+                )}
               </Group>
               <Group gap="xs">
-                {account.role === "user" ? (
-                  <Button
-                    size="xs"
-                    variant="light"
-                    disabled={pending}
-                    onClick={() => run(onSetRole(account.id, "admin"))}
-                  >
-                    Zu Admin
-                  </Button>
-                ) : (
-                  <Button
-                    size="xs"
-                    variant="light"
-                    disabled={pending}
-                    onClick={() => run(onSetRole(account.id, "user"))}
-                  >
-                    Zu Nutzer
-                  </Button>
-                )}
+                <NativeSelect
+                  size="xs"
+                  aria-label={`Rolle von ${account.username}`}
+                  data={roleOptions(account.role)}
+                  value={account.role}
+                  disabled={pending}
+                  onChange={(e) =>
+                    run(onSetRole(account.id, e.currentTarget.value as Role))
+                  }
+                />
                 <Button
                   size="xs"
                   variant="light"
@@ -160,19 +188,30 @@ export function UserAdminPanel({
                 >
                   Passwort zurücksetzen
                 </Button>
-                <Button
-                  size="xs"
-                  variant="light"
-                  color="red"
-                  disabled={pending}
-                  onClick={() => {
-                    setError(null);
-                    setDeleteTarget(account);
-                    setDeleteAsked(true);
-                  }}
-                >
-                  Löschen
-                </Button>
+                {account.id === currentUserId ? null : account.active ? (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="red"
+                    disabled={pending}
+                    onClick={() => {
+                      setError(null);
+                      setDeactivateTarget(account);
+                      setDeactivateAsked(true);
+                    }}
+                  >
+                    Deaktivieren
+                  </Button>
+                ) : (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    disabled={pending}
+                    onClick={() => run(onSetActive(account.id, true))}
+                  >
+                    Reaktivieren
+                  </Button>
+                )}
               </Group>
             </Group>
             {resettingId === account.id && (
@@ -196,15 +235,18 @@ export function UserAdminPanel({
       </Stack>
 
       <ConfirmationModal
-        opened={deleteAsked}
-        onClose={() => setDeleteAsked(false)}
-        title="Konto löschen"
-        confirmLabel="Endgültig löschen"
-        onConfirm={async () => (deleteTarget ? onDelete(deleteTarget.id) : {})}
+        opened={deactivateAsked}
+        onClose={() => setDeactivateAsked(false)}
+        title="Konto deaktivieren"
+        confirmLabel="Deaktivieren"
+        onConfirm={async () =>
+          deactivateTarget ? onSetActive(deactivateTarget.id, false) : {}
+        }
       >
         <Text style={{ overflowWrap: "anywhere" }}>
-          Das Konto <strong>{deleteTarget?.username}</strong> wird
-          unwiderruflich gelöscht.
+          Das Konto <strong>{deactivateTarget?.username}</strong> wird
+          deaktiviert, alle seine Sitzungen enden. Es lässt sich später
+          reaktivieren.
         </Text>
       </ConfirmationModal>
     </Stack>

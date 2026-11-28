@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
-import { expectPageRequiresAdmin } from "@/test/page-checks";
+import { expectPageRequiresLead } from "@/test/page-checks";
 import { signIn } from "@/test/sign-in";
 import MasterDataPage from "./page";
 
@@ -36,4 +36,4 @@ beforeEach(async () => {
   state.db = db;
 });
 
-expectPageRequiresAdmin(MasterDataPage, { actAs });
+expectPageRequiresLead(MasterDataPage, { actAs });

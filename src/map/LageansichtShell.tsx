@@ -20,6 +20,7 @@ import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { HEADER_HEIGHT } from "@/map/lageansicht-sizes";
+import { MemberPanel, type MemberPanelProps } from "@/map/MemberPanel";
 import {
   type OperationLogItem,
   OperationLogPanel,
@@ -61,6 +62,8 @@ export function LageansichtShell({
   operationLog,
   onSetDefaultView,
   setDefaultViewDisabled,
+  canShare = true,
+  members = null,
   navigation = null,
   children,
 }: {
@@ -77,12 +80,17 @@ export function LageansichtShell({
   onSetDefaultView: () => Promise<ActionResult>;
   /** Am Handy unter ETB und Stärke: dann ist keine Karte zu sehen. */
   setDefaultViewDisabled: boolean;
+  /** Ansichtslinks verwalten nur Admin und Führung. */
+  canShare?: boolean;
+  /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */
+  members?: MemberPanelProps | null;
   /** Die Hauptansichten-Leiste unten am Handy. */
   navigation?: ReactNode;
   children: ReactNode;
 }) {
   const [shareOpened, share] = useDisclosure(false);
   const [logOpened, log] = useDisclosure(false);
+  const [membersOpened, membersDialog] = useDisclosure(false);
   const [setDefaultViewConfirmationOpened, setDefaultViewConfirmation] =
     useDisclosure(false);
   const keyboardOpen = useKeyboardOpen();
@@ -110,7 +118,10 @@ export function LageansichtShell({
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item onClick={share.open}>Teilen</Menu.Item>
+        {canShare && <Menu.Item onClick={share.open}>Teilen</Menu.Item>}
+        {members && (
+          <Menu.Item onClick={membersDialog.open}>Mitarbeit</Menu.Item>
+        )}
         <Menu.Item
           disabled={setDefaultViewDisabled}
           onClick={setDefaultViewConfirmation.open}
@@ -219,6 +230,18 @@ export function LageansichtShell({
             onDelete={onDeleteViewLink}
           />
         </Modal>
+        {members && (
+          <Modal
+            stackId="mitarbeit"
+            opened={membersOpened}
+            onClose={membersDialog.close}
+            returnFocus={false}
+            onExitTransitionEnd={focusMenuButton}
+            title="Mitarbeit"
+          >
+            <MemberPanel {...members} />
+          </Modal>
+        )}
         <Modal
           stackId="technisches-einsatzprotokoll"
           opened={logOpened}

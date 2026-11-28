@@ -5,18 +5,19 @@ import { listUsers } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import {
   createAccountAction,
-  deleteAccountAction,
   resetPasswordAction,
+  setAccountActiveAction,
   setRoleAction,
 } from "./actions";
 import { type AccountSummary, UserAdminPanel } from "./UserAdminPanel";
 
 export default async function UsersAdminPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const accounts: AccountSummary[] = (await listUsers(getDb())).map((u) => ({
     id: u.id,
     username: u.username,
     role: u.role,
+    active: u.active,
   }));
 
   return (
@@ -29,7 +30,8 @@ export default async function UsersAdminPage() {
           onCreate={createAccountAction}
           onSetRole={setRoleAction}
           onResetPassword={resetPasswordAction}
-          onDelete={deleteAccountAction}
+          onSetActive={setAccountActiveAction}
+          currentUserId={admin.id}
         />
       </Stack>
     </Container>

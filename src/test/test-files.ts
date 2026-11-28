@@ -211,13 +211,19 @@ function pageChecks(source: string): RequiredChecks {
   if (source.startsWith(ADMIN_AREA)) {
     return {
       definedIn,
-      helpers: [["expectPageRequiresAdmin"]],
+      helpers: [["expectPageRequiresAdmin", "expectPageRequiresLead"]],
       publicRefusedIn: ADMIN_AREA,
     };
   }
   return {
     definedIn,
-    helpers: [["expectPageRequiresLogin", "expectPublicPage"]],
+    helpers: [
+      [
+        "expectPageRequiresLogin",
+        "expectPageForEinsatzleiterMobil",
+        "expectPublicPage",
+      ],
+    ],
   };
 }
 

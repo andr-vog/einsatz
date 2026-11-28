@@ -57,7 +57,10 @@ beforeEach(async () => {
   state.token = undefined;
 });
 
-expectEveryActionRequiresLogin(actions, { actAs });
+expectEveryActionRequiresLogin(actions, {
+  actAs,
+  leadOnly: ["createViewLinkAction", "deleteViewLinkAction"],
+});
 
 expectBadCallsRejected(
   actions,
@@ -97,7 +100,7 @@ async function anOperation() {
 }
 
 describe("createViewLinkAction", () => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("creates a named view link and tells open clients", async () => {
     const op = await anOperation();
@@ -124,7 +127,7 @@ describe("createViewLinkAction", () => {
 });
 
 describe("deleteViewLinkAction", () => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("deletes the view link and tells open clients", async () => {
     const op = await anOperation();

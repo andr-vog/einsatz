@@ -20,13 +20,15 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { deleteAccount } from "@/server/auth/account-admin";
+import { setAccountActive } from "@/server/auth/account-admin";
 import { createSession } from "@/server/auth/login";
+import { assignMember, unassignMember } from "@/server/auth/operation-members";
 import {
   deleteOtherSessionsOfUser,
   deleteSession,
   findUserBySessionToken,
 } from "@/server/auth/sessions";
+import { insertUser } from "@/server/auth/users";
 import { closeOperation } from "@/server/operations/operation-lifecycle";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
@@ -136,17 +138,40 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     expect(otherDevice.ended()).toBe(false);
   });
 
-  it("ends within 30 seconds after the user was deleted, but not another user's", async () => {
+  it("ends within 30 seconds after the user was deactivated, but not another user's", async () => {
     const userId = await signedInUserId();
     const stream = await openLageansicht();
     state.token = await signIn(db());
     const otherUsersStream = await openLageansicht();
 
-    await deleteAccount(db(), userId);
+    await setAccountActive(db(), userId, false, {
+      id: "00000000-0000-0000-0000-0000000000ad",
+      username: "admin",
+    });
     await elapse(WITHIN_A_HEARTBEAT);
 
     expect(stream.ended()).toBe(true);
     expect(otherUsersStream.ended()).toBe(false);
+  });
+
+  it("lets in a Mitarbeit only while assigned, and ends within 30 seconds once unassigned", async () => {
+    const carla = await insertUser(db(), {
+      username: "carla",
+      passwordHash: "x",
+      role: "mitarbeit",
+    });
+    const { token } = await createSession(db(), carla.id);
+    state.token = token;
+    await expect(openLiveEvents(operationId)).rejects.toMatchObject({
+      redirectTo: "/operations",
+    });
+
+    await assignMember(db(), operationId, carla.id, "anna");
+    const stream = await openLageansicht();
+    await unassignMember(db(), operationId, carla.id, "anna");
+    await elapse(WITHIN_A_HEARTBEAT);
+
+    expect(stream.ended()).toBe(true);
   });
 
   it("stays open after its Einsatz was closed", async () => {

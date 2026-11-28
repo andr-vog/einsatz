@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireUser } from "@/server/auth/current-user";
+import { requireRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { createOperation } from "@/server/operations/create-operation";
 import {
@@ -15,7 +15,7 @@ export async function createOperationAction(
   _prev: OperationFormState,
   formData: FormData,
 ): Promise<OperationFormState> {
-  await requireUser();
+  await requireRight("einsätze-führen");
   if (!(formData instanceof FormData)) return { error: INVALID_FORM_DATA };
   let operationId: string;
   try {

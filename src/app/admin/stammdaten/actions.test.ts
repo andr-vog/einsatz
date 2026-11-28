@@ -85,7 +85,7 @@ beforeEach(async () => {
 });
 
 expectEveryActionRequiresLogin(actions, {
-  adminOnly: [
+  leadOnly: [
     "createOrganizationalUnitAction",
     "updateOrganizationalUnitAction",
     "setOrganizationalUnitActiveAction",

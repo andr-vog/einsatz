@@ -40,7 +40,7 @@ import * as actions from "./actions";
 
 const {
   createAccountAction,
-  deleteAccountAction,
+  setAccountActiveAction,
   resetPasswordAction,
   setRoleAction,
 } = actions;
@@ -66,7 +66,7 @@ expectEveryActionRequiresLogin(actions, {
     "createAccountAction",
     "setRoleAction",
     "resetPasswordAction",
-    "deleteAccountAction",
+    "setAccountActiveAction",
   ],
   actAs,
 });
@@ -78,21 +78,19 @@ expectBadCallsRejected(
       rejects(
         "a Nutzername as a number",
         "Der Nutzername muss Text sein.",
-        () => createAccountAction(7 as Bad, NEW_PASSWORD, false),
+        () => createAccountAction(7 as Bad, NEW_PASSWORD, "mitarbeit"),
       ),
       rejects("a Nutzername of 201", tooLong("Der Nutzername", "200"), () =>
-        createAccountAction(text(201), NEW_PASSWORD, false),
+        createAccountAction(text(201), NEW_PASSWORD, "mitarbeit"),
       ),
       rejects("a password of null", NOT_TEXT, () =>
-        createAccountAction("anna", null as Bad, false),
+        createAccountAction("anna", null as Bad, "mitarbeit"),
       ),
       rejects("a password as a number", NOT_TEXT, () =>
-        createAccountAction("anna", 7 as Bad, false),
+        createAccountAction("anna", 7 as Bad, "mitarbeit"),
       ),
-      rejects(
-        'admin as "yes"',
-        "„Administrator“ muss wahr oder falsch sein.",
-        () => createAccountAction("anna", NEW_PASSWORD, "yes" as Bad),
+      rejects('the role "root"', "Unbekannte Rolle.", () =>
+        createAccountAction("anna", NEW_PASSWORD, "root" as Bad),
       ),
     ],
     setRoleAction: [
@@ -111,9 +109,12 @@ expectBadCallsRejected(
         resetPasswordAction(f.userId, 7 as Bad),
       ),
     ],
-    deleteAccountAction: [
+    setAccountActiveAction: [
       rejects("a non-UUID Konto-ID", INVALID_ID, () =>
-        deleteAccountAction(NOT_A_UUID),
+        setAccountActiveAction(NOT_A_UUID, false),
+      ),
+      rejects('active as "no"', "„Aktiv“ muss ja oder nein sein.", (f) =>
+        setAccountActiveAction(f.userId, "no" as Bad),
       ),
     ],
   },
@@ -121,12 +122,26 @@ expectBadCallsRejected(
 );
 
 describe("createAccountAction", () => {
-  it.each([
-    ["a Nutzer", false, "user"],
-    ["an Administrator", true, "admin"],
-  ])("creates %s as asked", async (_, admin, role) => {
-    expect(await createAccountAction("bob", PASSWORD, admin)).toEqual({});
+  it.each(["admin", "fuehrung", "mitarbeit"] as const)(
+    "creates an account with the role %s",
+    async (role) => {
+      expect(await createAccountAction("bob", PASSWORD, role)).toEqual({});
 
-    expect(await findUserByUsername(db, "bob")).toMatchObject({ role });
+      expect(await findUserByUsername(db, "bob")).toMatchObject({ role });
+    },
+  );
+});
+
+describe("setAccountActiveAction", () => {
+  it("deactivates and reactivates an account in the admin's name", async () => {
+    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    const bob = await findUserByUsername(db, "bob");
+
+    expect(await setAccountActiveAction(bob!.id, false)).toEqual({});
+    expect(await findUserByUsername(db, "bob")).toMatchObject({
+      active: false,
+    });
+    expect(await setAccountActiveAction(bob!.id, true)).toEqual({});
+    expect(await findUserByUsername(db, "bob")).toMatchObject({ active: true });
   });
 });

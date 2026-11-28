@@ -100,7 +100,7 @@ expectForeignObjectsRejected(
 
 describe("setDefaultViewAction", () => {
   it("stores the Einsatz's default view and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const op = await insertOperation(db(), { name: "Lage", description: null });
     const view = { lat: 53.55, lng: 9.99, zoom: 12 };
     const { result, events } = await liveEventsFor(op.id, () =>

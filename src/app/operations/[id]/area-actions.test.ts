@@ -233,7 +233,7 @@ function anOperation() {
 
 describe("createAreaAction", () => {
   it("returns the id of the new Bereich, drawn in the default style, and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const op = await anOperation();
     const { result, events } = await liveEventsFor(op.id, () =>
       createAreaAction(op.id, CIRCLE),
@@ -250,7 +250,7 @@ describe("createAreaAction", () => {
     expect(events).toBe(1);
   });
   it("returns no id when the Bereich is refused", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const op = await anOperation();
 
     const result = await createAreaAction(op.id, { ...CIRCLE, radius: 0 });
@@ -262,7 +262,7 @@ describe("createAreaAction", () => {
 
 describe("updateAreaStyleAction", () => {
   it("stores a Beschriftung of 200 characters", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const op = await anOperation();
     const { id } = await createArea(db(), {
       operationId: op.id,

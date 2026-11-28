@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Queryable } from "@/server/db/db";
+import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
 import { attemptLogin, authenticate, createSession } from "./login";
 import { hashPassword } from "./password";
@@ -9,13 +10,13 @@ import {
   insertSession,
   recordSessionUse,
 } from "./sessions";
-import { insertUser } from "./users";
+import { insertUser, setUserActive } from "./users";
 
 async function seedAnna(db: Awaited<ReturnType<typeof freshDb>>) {
   return insertUser(db, {
     username: "anna",
     passwordHash: await hashPassword("a-good-password"),
-    role: "user",
+    role: "fuehrung",
   });
 }
 
@@ -132,6 +133,88 @@ describe("attemptLogin", () => {
       "a-good-password",
     );
     expect(result.status).toBe("ok");
+  });
+});
+
+describe("attemptLogin in the Systemprotokoll", () => {
+  const IP = "192.168.17.42";
+
+  const logged = async (db: Queryable) =>
+    (await listSystemLogEntries(db)).map(({ kind, actor, text, ip }) => ({
+      kind,
+      actor,
+      text,
+      ip,
+    }));
+
+  it("records a successful login with the shortened IP address", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    await attemptLogin(
+      db,
+      new LoginRateLimiter(),
+      IP,
+      "ANNA",
+      "a-good-password",
+    );
+    expect(await logged(db)).toEqual([
+      {
+        kind: "anmeldung-erfolgreich",
+        actor: "anna",
+        text: "Anmeldung von „anna“ mit Passwort",
+        ip: "192.168.17.0",
+      },
+    ]);
+  });
+
+  it("names an existing account after a wrong password, also a deactivated one", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    await attemptLogin(db, new LoginRateLimiter(), IP, "anna", "falsch-falsch");
+    await setUserActive(db, anna.id, false);
+    await attemptLogin(
+      db,
+      new LoginRateLimiter(),
+      IP,
+      "anna",
+      "a-good-password",
+    );
+    expect(await logged(db)).toEqual([
+      {
+        kind: "anmeldung-fehlgeschlagen",
+        actor: "anna",
+        text: "Anmeldung von „anna“ fehlgeschlagen",
+        ip: "192.168.17.0",
+      },
+      {
+        kind: "anmeldung-fehlgeschlagen",
+        actor: "anna",
+        text: "Anmeldung von „anna“ fehlgeschlagen",
+        ip: "192.168.17.0",
+      },
+    ]);
+  });
+
+  it("keeps an unknown Nutzername out of the log", async () => {
+    const db = await freshDb();
+    await attemptLogin(db, new LoginRateLimiter(), IP, "mallory", "egal-egal");
+    expect(await logged(db)).toEqual([
+      {
+        kind: "anmeldung-fehlgeschlagen",
+        actor: null,
+        text: "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen",
+        ip: "192.168.17.0",
+      },
+    ]);
+  });
+
+  it("records nothing for an attempt the rate limit refuses unchecked", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    const limiter = new LoginRateLimiter(1, 1000, 60_000);
+    await attemptLogin(db, limiter, IP, "anna", "falsch-falsch");
+    await attemptLogin(db, limiter, IP, "anna", "a-good-password");
+    expect(await logged(db)).toHaveLength(1);
   });
 });
 

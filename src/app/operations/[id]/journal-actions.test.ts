@@ -193,7 +193,7 @@ const writes: [
 ];
 
 describe.each(writes)("%s with the longest texts allowed", (_, call) => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("stores a text of 10,000 characters, trimmed of surrounding blanks", async () => {
     const o = await aJournalAndStrength(db());

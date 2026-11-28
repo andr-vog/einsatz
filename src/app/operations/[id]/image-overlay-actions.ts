@@ -17,10 +17,13 @@ export async function updateImageOverlayPlacementAction(
   id: string,
   placement: ImagePlacement,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await updateImagePlacement(db, operationId, id, placement);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await updateImagePlacement(db, operationId, id, placement);
+      return operationId;
+    },
+  );
 }
 
 export async function setImageOverlayVisibilityAction(
@@ -28,10 +31,13 @@ export async function setImageOverlayVisibilityAction(
   id: string,
   visible: boolean,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await setImageOverlayVisibility(db, operationId, id, visible);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await setImageOverlayVisibility(db, operationId, id, visible);
+      return operationId;
+    },
+  );
 }
 
 // Ist die Zeile gelöscht, ist die Löschung vollzogen: Ein Fehler beim
@@ -42,11 +48,15 @@ export async function deleteImageOverlayAction(
   operationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    const { filePath } = await deleteImageOverlay(db, operationId, id);
-    await cleanUpOverlayFile(filePath);
-    return operationId;
-  }, DELETE_FAILED);
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      const { filePath } = await deleteImageOverlay(db, operationId, id);
+      await cleanUpOverlayFile(filePath);
+      return operationId;
+    },
+    DELETE_FAILED,
+  );
 }
 
 async function cleanUpOverlayFile(filePath: string): Promise<void> {

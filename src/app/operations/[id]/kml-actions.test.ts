@@ -152,7 +152,7 @@ expectForeignObjectsRejected(
 );
 
 describe("addKmlUrlAction", () => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("adds the KML-Ebene fetched from the trimmed URL and tells open clients", async () => {
     const op = await anOperation();
@@ -216,7 +216,7 @@ describe("addKmlUrlAction", () => {
 });
 
 describe("reloadKmlAction", () => {
-  beforeEach(() => actAs("user"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("replaces the KML-Ebene's content with the one fetched again and tells open clients", async () => {
     const { op, kml } = await aKmlLayer();
@@ -238,7 +238,7 @@ describe("reloadKmlAction", () => {
 
 describe("setKmlVisibilityAction", () => {
   it("hides the KML-Ebene and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const { op, kml } = await aKmlLayer();
 
     const { result, events } = await liveEventsFor(op.id, () =>
@@ -253,7 +253,7 @@ describe("setKmlVisibilityAction", () => {
   });
 
   it("shows a hidden KML-Ebene again and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const { op, kml } = await aKmlLayer();
     await setKmlVisibilityAction(op.id, kml.id, false);
 
@@ -269,7 +269,7 @@ describe("setKmlVisibilityAction", () => {
 
 describe("removeKmlAction", () => {
   it("removes the KML-Ebene and tells open clients", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     const { op, kml } = await aKmlLayer();
 
     const { result, events } = await liveEventsFor(op.id, () =>

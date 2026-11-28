@@ -1,0 +1,137 @@
+import type { Db, Queryable } from "@/server/db/db";
+import { appendLogEntry } from "@/server/operationlog/operation-log";
+import { assertUuid, ValidationError } from "@/server/validation";
+
+export interface Member {
+  id: string;
+  username: string;
+}
+
+const NOT_ASSIGNABLE =
+  "Nur Nutzer mit der Rolle Mitarbeit lassen sich zuweisen.";
+
+export async function isMember(
+  db: Queryable,
+  operationId: string,
+  userId: string,
+): Promise<boolean> {
+  const { rows } = await db.query(
+    "SELECT 1 FROM operation_members WHERE operation_id = $1 AND user_id = $2",
+    [operationId, userId],
+  );
+  return rows.length > 0;
+}
+
+/** Die zugewiesenen Nutzer eines Einsatzes, nach Name. */
+export async function listMembers(
+  db: Queryable,
+  operationId: string,
+): Promise<Member[]> {
+  const { rows } = await db.query<Member>(
+    `SELECT u.id, u.username FROM operation_members m
+       JOIN users u ON u.id = m.user_id
+      WHERE m.operation_id = $1
+      ORDER BY lower(u.username)`,
+    [operationId],
+  );
+  return rows;
+}
+
+/** Wen Führung zuweisen kann: alle aktiven Nutzer mit der Rolle Mitarbeit. */
+export async function listAssignableUsers(db: Queryable): Promise<Member[]> {
+  const { rows } = await db.query<Member>(
+    `SELECT id, username FROM users
+      WHERE role = 'mitarbeit' AND deactivated_at IS NULL
+      ORDER BY lower(username)`,
+  );
+  return rows;
+}
+
+export async function listOperationIdsOfMember(
+  db: Queryable,
+  userId: string,
+): Promise<string[]> {
+  const { rows } = await db.query<{ operation_id: string }>(
+    "SELECT operation_id FROM operation_members WHERE user_id = $1",
+    [userId],
+  );
+  return rows.map((r) => r.operation_id);
+}
+
+/**
+ * Weist einen aktiven Nutzer mit der Rolle Mitarbeit einem laufenden Einsatz
+ * zu und hält das im technischen Einsatzprotokoll fest.
+ */
+export async function assignMember(
+  db: Db,
+  operationId: string,
+  userId: string,
+  actor: string,
+): Promise<void> {
+  assertUuid(operationId);
+  assertUuid(userId);
+  await db.transaction(async (tx) => {
+    await lockActiveOperation(tx, operationId);
+    const { rows } = await tx.query<{
+      username: string;
+      role: string;
+      deactivated_at: Date | null;
+    }>("SELECT username, role, deactivated_at FROM users WHERE id = $1", [
+      userId,
+    ]);
+    const user = rows[0];
+    if (!user) throw new ValidationError("Nutzer nicht gefunden.");
+    if (user.role !== "mitarbeit" || user.deactivated_at !== null) {
+      throw new ValidationError(NOT_ASSIGNABLE);
+    }
+    const inserted = await tx.query(
+      `INSERT INTO operation_members (operation_id, user_id) VALUES ($1, $2)
+       ON CONFLICT DO NOTHING RETURNING user_id`,
+      [operationId, userId],
+    );
+    if (inserted.rows.length === 0) return;
+    await appendLogEntry(tx, {
+      operationId,
+      kind: "mitarbeit-zugewiesen",
+      actor,
+      text: `Nutzer „${user.username}“ als Mitarbeit zugewiesen`,
+    });
+  });
+}
+
+/** Entzieht die Zuweisung und hält das im technischen Einsatzprotokoll fest. */
+export async function unassignMember(
+  db: Db,
+  operationId: string,
+  userId: string,
+  actor: string,
+): Promise<void> {
+  assertUuid(operationId);
+  assertUuid(userId);
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ username: string }>(
+      `DELETE FROM operation_members m USING users u
+        WHERE m.operation_id = $1 AND m.user_id = $2 AND u.id = m.user_id
+        RETURNING u.username`,
+      [operationId, userId],
+    );
+    if (!rows[0]) return;
+    await appendLogEntry(tx, {
+      operationId,
+      kind: "mitarbeit-entzogen",
+      actor,
+      text: `Zuweisung von Nutzer „${rows[0].username}“ entzogen`,
+    });
+  });
+}
+
+async function lockActiveOperation(tx: Queryable, operationId: string) {
+  const { rows } = await tx.query<{ status: string }>(
+    "SELECT status FROM operations WHERE id = $1 FOR SHARE",
+    [operationId],
+  );
+  if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");
+  if (rows[0].status !== "active") {
+    throw new ValidationError("Der Einsatz ist abgeschlossen.");
+  }
+}

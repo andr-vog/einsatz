@@ -18,8 +18,9 @@ import {
 } from "./UserAdminPanel";
 
 const accounts: AccountSummary[] = [
-  { id: "a1", username: "chef", role: "admin" },
-  { id: "u1", username: "anna", role: "user" },
+  { id: "a1", username: "chef", role: "admin", active: true },
+  { id: "u1", username: "anna", role: "fuehrung", active: true },
+  { id: "u2", username: "otto", role: "mitarbeit", active: false },
 ];
 
 function setup(over: Partial<UserAdminPanelProps> = {}) {
@@ -28,7 +29,7 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
     onCreate: vi.fn(async () => ({})),
     onSetRole: vi.fn(async () => ({})),
     onResetPassword: vi.fn(async () => ({})),
-    onDelete: vi.fn(async () => ({})),
+    onSetActive: vi.fn(async () => ({})),
     ...over,
   };
   render(<UserAdminPanel {...props} />);
@@ -43,16 +44,28 @@ const rowOf = (username: string) => {
   return row;
 };
 
+/** Die Rolle als Abzeichen, nicht als Auswahl im Menü daneben. */
+const NOT_OPTIONS = { ignore: "option, script, style" };
+
 const PASSWORD_RULES = "12 Zeichen bis 72 Byte, nicht der Nutzername.";
 
 describe("UserAdminPanel", () => {
-  it("lists each account with its role", () => {
+  it("lists each account with its role, and marks deactivated ones", () => {
     setup();
-    expect(within(rowOf("chef")).getByText(/admin/i)).toBeInTheDocument();
-    expect(within(rowOf("anna")).getByText(/nutzer|user/i)).toBeInTheDocument();
+    expect(
+      within(rowOf("chef")).getByText("Admin", NOT_OPTIONS),
+    ).toBeInTheDocument();
+    expect(
+      within(rowOf("anna")).getByText("Führung", NOT_OPTIONS),
+    ).toBeInTheDocument();
+    expect(
+      within(rowOf("otto")).getByText("Mitarbeit", NOT_OPTIONS),
+    ).toBeInTheDocument();
+    expect(within(rowOf("otto")).getByText("deaktiviert")).toBeInTheDocument();
+    expect(within(rowOf("anna")).queryByText("deaktiviert")).toBeNull();
   });
 
-  it("creates an account", async () => {
+  it("creates an account with the chosen role, Mitarbeit unless chosen otherwise", async () => {
     const props = setup();
     fireEvent.change(screen.getByLabelText(/Nutzername/), {
       target: { value: "bob" },
@@ -60,11 +73,25 @@ describe("UserAdminPanel", () => {
     fireEvent.change(screen.getByLabelText(/Start-Passwort/), {
       target: { value: "a-good-password" },
     });
-    await userEvent.click(screen.getByLabelText(/Administrator/));
+    expect(screen.getByLabelText("Rolle")).toHaveValue("mitarbeit");
+    await userEvent.selectOptions(screen.getByLabelText("Rolle"), "Führung");
     await userEvent.click(
       screen.getByRole("button", { name: "Konto anlegen" }),
     );
-    expect(props.onCreate).toHaveBeenCalledWith("bob", "a-good-password", true);
+    expect(props.onCreate).toHaveBeenCalledWith(
+      "bob",
+      "a-good-password",
+      "fuehrung",
+    );
+  });
+
+  it("offers Admin, Führung and Mitarbeit, not yet Einsatzleiter mobil", () => {
+    setup();
+    expect(
+      [...(screen.getByLabelText("Rolle") as HTMLSelectElement).options].map(
+        (o) => o.text,
+      ),
+    ).toEqual(["Admin", "Führung", "Mitarbeit"]);
   });
 
   it("names the password rules under the start password", () => {
@@ -74,44 +101,64 @@ describe("UserAdminPanel", () => {
     );
   });
 
-  it("promotes a user and demotes an admin", async () => {
+  it("changes the role of an account", async () => {
     const props = setup();
-    await userEvent.click(
-      within(rowOf("anna")).getByRole("button", { name: /Zu Admin/ }),
+    await userEvent.selectOptions(
+      screen.getByLabelText("Rolle von anna"),
+      "Mitarbeit",
     );
-    expect(props.onSetRole).toHaveBeenCalledWith("u1", "admin");
-    await userEvent.click(
-      within(rowOf("chef")).getByRole("button", { name: /Zu Nutzer/ }),
-    );
-    expect(props.onSetRole).toHaveBeenCalledWith("a1", "user");
+    expect(props.onSetRole).toHaveBeenCalledWith("u1", "mitarbeit");
   });
 
-  describe("deleting an account", () => {
-    const askToDelete = async (username = "anna") => {
+  it("reactivates a deactivated account at once", async () => {
+    const props = setup();
+    await userEvent.click(
+      within(rowOf("otto")).getByRole("button", { name: "Reaktivieren" }),
+    );
+    expect(props.onSetActive).toHaveBeenCalledWith("u2", true);
+  });
+
+  it("offers no way to deactivate the admin's own account", () => {
+    setup({ currentUserId: "a1" });
+    expect(
+      within(rowOf("chef")).queryByRole("button", { name: "Deaktivieren" }),
+    ).toBeNull();
+    expect(
+      within(rowOf("anna")).getByRole("button", { name: "Deaktivieren" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers no way to delete an account", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: /Löschen/ })).toBeNull();
+  });
+
+  describe("deactivating an account", () => {
+    const askToDeactivate = async (username = "anna") => {
       await userEvent.click(
-        within(rowOf(username)).getByRole("button", { name: "Löschen" }),
+        within(rowOf(username)).getByRole("button", { name: "Deaktivieren" }),
       );
-      return screen.findByRole("dialog", { name: "Konto löschen" });
+      return screen.findByRole("dialog", { name: "Konto deaktivieren" });
     };
     const confirmButton = (dialog: HTMLElement) =>
-      within(dialog).getByRole("button", { name: "Endgültig löschen" });
+      within(dialog).getByRole("button", { name: "Deaktivieren" });
 
-    it("asks in a dialog and deletes only once confirmed", async () => {
-      const onDelete = vi.fn(async () => ({}));
-      setup({ onDelete });
+    it("asks in a dialog and deactivates only once confirmed", async () => {
+      const onSetActive = vi.fn(async () => ({}));
+      setup({ onSetActive });
 
-      const dialog = await askToDelete("anna");
+      const dialog = await askToDeactivate("anna");
 
       expect(dialog).toHaveTextContent(
-        "Das Konto anna wird unwiderruflich gelöscht.",
+        "Das Konto anna wird deaktiviert, alle seine Sitzungen enden. Es lässt sich später reaktivieren.",
       );
       expect(buttonColor(confirmButton(dialog))).toBe("red");
-      expect(onDelete).not.toHaveBeenCalled();
+      expect(onSetActive).not.toHaveBeenCalled();
 
       await userEvent.click(confirmButton(dialog));
 
-      expect(onDelete).toHaveBeenCalledWith("u1");
-      expect(onDelete).toHaveBeenCalledTimes(1);
+      expect(onSetActive).toHaveBeenCalledWith("u1", false);
+      expect(onSetActive).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(screen.queryByRole("alert")).toBeNull();
     });
@@ -125,42 +172,41 @@ describe("UserAdminPanel", () => {
             onCreate={vi.fn()}
             onSetRole={vi.fn()}
             onResetPassword={vi.fn()}
-            onDelete={vi.fn()}
+            onSetActive={vi.fn()}
           />
         </MantineProvider>,
       );
-      const dialog = await askToDelete("anna");
+      const dialog = await askToDeactivate("anna");
 
       await userEvent.click(
         within(dialog).getByRole("button", { name: "Abbrechen" }),
       );
 
-      expect(dialog).toHaveTextContent(
-        "Das Konto anna wird unwiderruflich gelöscht.",
-      );
+      expect(dialog).toHaveTextContent("Das Konto anna wird deaktiviert");
     });
 
     it("dismisses an earlier error above the account list when asking", async () => {
       const onSetRole = vi.fn(async () => ({
         error:
-          "Der letzte verbleibende Admin kann nicht zum Nutzer degradiert werden.",
+          "Der letzte verbleibende Admin kann nicht einer anderen Rolle zugeordnet werden.",
       }));
       setup({ onSetRole });
-      await userEvent.click(
-        within(rowOf("chef")).getByRole("button", { name: /Zu Nutzer/ }),
+      await userEvent.selectOptions(
+        screen.getByLabelText("Rolle von chef"),
+        "Führung",
       );
       await screen.findByRole("alert");
 
-      await askToDelete("anna");
+      await askToDeactivate("anna");
 
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("shows a returned error in the open confirmation, not above the account list", async () => {
       const message =
-        "Der letzte verbleibende Admin kann nicht gelöscht werden.";
-      setup({ onDelete: async () => ({ error: message }) });
-      const dialog = await askToDelete("chef");
+        "Der letzte verbleibende Admin kann nicht deaktiviert werden.";
+      setup({ onSetActive: async () => ({ error: message }) });
+      const dialog = await askToDeactivate("chef");
 
       await userEvent.click(confirmButton(dialog));
 
@@ -215,11 +261,12 @@ describe("UserAdminPanel", () => {
   it("shows the error an action returns (e.g. last-admin protection) in itself", async () => {
     const onSetRole = vi.fn(async () => ({
       error:
-        "Der letzte verbleibende Admin kann nicht zum Nutzer degradiert werden.",
+        "Der letzte verbleibende Admin kann nicht einer anderen Rolle zugeordnet werden.",
     }));
     setup({ onSetRole });
-    await userEvent.click(
-      within(rowOf("chef")).getByRole("button", { name: /Zu Nutzer/ }),
+    await userEvent.selectOptions(
+      screen.getByLabelText("Rolle von chef"),
+      "Führung",
     );
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/letzte verbleibende Admin/);

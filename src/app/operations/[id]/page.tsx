@@ -9,7 +9,12 @@ import type {
 import { SituationWorkspace } from "@/map/SituationWorkspace";
 import { mapTileConfig } from "@/map/tiles";
 import { listAreas } from "@/server/areas/areas";
-import { requireUser } from "@/server/auth/current-user";
+import { requireOperationRight } from "@/server/auth/current-user";
+import {
+  listAssignableUsers,
+  listMembers,
+} from "@/server/auth/operation-members";
+import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
@@ -55,6 +60,7 @@ import {
   placeMapSymbolAction,
   updateMapSymbolCompositionAction,
 } from "./map-symbol-actions";
+import { assignMemberAction, unassignMemberAction } from "./member-actions";
 import {
   annulStrengthReportAction,
   correctStrengthReportAction,
@@ -100,11 +106,14 @@ export default async function LageansichtPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await requireUser();
   const { id } = await params;
+  const user = await requireOperationRight("einsätze-mitarbeiten", id);
   const db = getDb();
   const operation = await getOperation(db, id);
   if (!operation) notFound();
+  // Ansichtslinks, Traccar und Zuweisung nur für Admin und Führung; Mitarbeit
+  // bekommt deren Daten gar nicht erst.
+  const canLead = hasRight(user.role, "einsätze-führen");
 
   const entries = (await listEntries(db, operation.id)).map(toView);
   const correspondents = await listCorrespondents(db, operation.id);
@@ -147,11 +156,21 @@ export default async function LageansichtPage({
     aspect: o.widthPx / o.heightPx,
     visible: o.visible,
   }));
-  const viewLinks = (await listViewLinks(db, operation.id)).map((l) => ({
-    id: l.id,
-    label: l.label,
-    token: l.token,
-  }));
+  const viewLinks = canLead
+    ? (await listViewLinks(db, operation.id)).map((l) => ({
+        id: l.id,
+        label: l.label,
+        token: l.token,
+      }))
+    : [];
+  const members = canLead
+    ? {
+        members: await listMembers(db, operation.id),
+        assignable: await listAssignableUsers(db),
+        onAssign: assignMemberAction.bind(null, operation.id),
+        onUnassign: unassignMemberAction.bind(null, operation.id),
+      }
+    : null;
   const operationLog = (await listLogEntries(db, operation.id)).map((e) => ({
     id: e.id,
     occurredAt: e.occurredAt.toISOString(),
@@ -187,11 +206,13 @@ export default async function LageansichtPage({
       status={operation.status}
       currentUsername={user.username}
       viewLinks={viewLinks}
+      canShare={canLead}
+      members={members}
       onCreateViewLink={createViewLinkAction.bind(null, operation.id)}
       onDeleteViewLink={deleteViewLinkAction.bind(null, operation.id)}
       operationLog={operationLog}
       traccar={
-        traccar()
+        canLead && traccar()
           ? {
               onListDevices: listTraccarDevicesAction,
               onAssign: assignTraccarDeviceAction.bind(null, operation.id),
@@ -213,7 +234,7 @@ export default async function LageansichtPage({
       onMove={moveMapSymbolAction.bind(null, operation.id)}
       onUpdate={updateMapSymbolCompositionAction.bind(null, operation.id)}
       onDelete={deleteMapSymbolAction.bind(null, operation.id)}
-      onGeocode={geocodeAddressAction}
+      onGeocode={geocodeAddressAction.bind(null, operation.id)}
       geocoderAttribution={GEOCODER_ATTRIBUTION}
       areas={areas}
       onCreateArea={createAreaAction.bind(null, operation.id)}

@@ -1,36 +1,84 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { LinkClosed } from "@/map/LinkClosed";
+import type { Role } from "@/server/auth/users";
 import type { ActAs } from "./action-checks";
 
-/** Who calls the page, and `props`: what Next.js would pass the page. */
-type PageOptions<P> = { actAs: ActAs; props?: () => P };
+/**
+ * Who calls the page, and `props`: what Next.js would pass the page.
+ * `refuses`: the signed-in roles the page sends to the overview.
+ */
+type PageOptions<P> = { actAs: ActAs; props?: () => P; refuses?: Role[] };
 
-/** Registers a test that an anonymous caller is sent to the login. */
+/**
+ * Registers tests that an anonymous caller is sent to the login,
+ * Einsatzleiter mobil to its own page and each role in `refuses` to the
+ * overview.
+ */
 export function expectPageRequiresLogin<P>(
   page: (props: P) => unknown,
   options: PageOptions<P>,
 ): void {
+  const { actAs, props, refuses = [] } = options;
   describe("login required", () => {
     itSendsAnAnonymousCallerToTheLogin(page, options);
+
+    it("sends Einsatzleiter mobil to its own page", async () => {
+      await actAs("einsatzleiter_mobil");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/m" });
+    });
+
+    for (const role of refuses) {
+      it(`sends ${role} to the overview`, async () => {
+        await actAs(role);
+        expect(await visit(page, props)).toEqual({ redirectTo: "/operations" });
+      });
+    }
   });
 }
 
-/**
- * Registers tests that an anonymous caller is sent to the login and a
- * signed-in non-admin to the overview, as `requireAdmin` refuses them.
- */
+/** Like {@link expectPageRequiresLogin}, refusing Führung and Mitarbeit. */
 export function expectPageRequiresAdmin<P>(
   page: (props: P) => unknown,
   options: PageOptions<P>,
 ): void {
+  expectPageRequiresLogin(page, {
+    ...options,
+    refuses: ["fuehrung", "mitarbeit"],
+  });
+}
+
+/** Like {@link expectPageRequiresLogin}, refusing Mitarbeit: for Admin and Führung. */
+export function expectPageRequiresLead<P>(
+  page: (props: P) => unknown,
+  options: PageOptions<P>,
+): void {
+  expectPageRequiresLogin(page, { ...options, refuses: ["mitarbeit"] });
+}
+
+/**
+ * Registers tests that the page belongs to Einsatzleiter mobil alone: an
+ * anonymous caller goes to the login, every other role to the overview, and
+ * Einsatzleiter mobil sees it.
+ */
+export function expectPageForEinsatzleiterMobil<P>(
+  page: (props: P) => unknown,
+  options: PageOptions<P>,
+): void {
   const { actAs, props } = options;
-  describe("admin rights required", () => {
+  describe("for Einsatzleiter mobil only", () => {
     itSendsAnAnonymousCallerToTheLogin(page, options);
 
-    it("sends a signed-in non-admin to the overview", async () => {
-      await actAs("user");
-      expect(await visit(page, props)).toEqual({ redirectTo: "/operations" });
+    for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
+      it(`sends ${role} to the overview`, async () => {
+        await actAs(role);
+        expect(await visit(page, props)).toEqual({ redirectTo: "/operations" });
+      });
+    }
+
+    it("shows Einsatzleiter mobil the page", async () => {
+      await actAs("einsatzleiter_mobil");
+      expect(await visit(page, props)).toBe("rendered");
     });
   });
 }

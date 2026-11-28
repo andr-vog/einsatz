@@ -13,7 +13,11 @@ import { insertUser } from "./users";
 const inAnHour = () => new Date(Date.now() + 60 * 60_000);
 
 async function seedUser(db: Awaited<ReturnType<typeof freshDb>>) {
-  return insertUser(db, { username: "anna", passwordHash: "h", role: "user" });
+  return insertUser(db, {
+    username: "anna",
+    passwordHash: "h",
+    role: "fuehrung",
+  });
 }
 
 describe("deleteExpiredSessions", () => {
@@ -119,7 +123,7 @@ describe("sessions repository", () => {
     const bob = await insertUser(db, {
       username: "bob",
       passwordHash: "h",
-      role: "user",
+      role: "fuehrung",
     });
     await insertSession(db, {
       token: "anna1",

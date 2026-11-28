@@ -20,21 +20,25 @@ export async function addKmlUrlAction(
   name: string,
   url: string,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    assertText(url, "Die KML-URL", MAX_KML_URL_LENGTH);
-    const source = url.trim();
-    if (!source) throw new ValidationError("Bitte eine KML-URL angeben.");
-    await requireOperation(db, operationId);
-    const content = await loadKmlFromUrl(source);
-    await createKmlOverlay(db, {
-      operationId,
-      sourceType: "url",
-      sourceUrl: source,
-      name,
-      content,
-    });
-    return operationId;
-  }, KML_LOAD_FAILED);
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      assertText(url, "Die KML-URL", MAX_KML_URL_LENGTH);
+      const source = url.trim();
+      if (!source) throw new ValidationError("Bitte eine KML-URL angeben.");
+      await requireOperation(db, operationId);
+      const content = await loadKmlFromUrl(source);
+      await createKmlOverlay(db, {
+        operationId,
+        sourceType: "url",
+        sourceUrl: source,
+        name,
+        content,
+      });
+      return operationId;
+    },
+    KML_LOAD_FAILED,
+  );
 }
 
 export async function setKmlVisibilityAction(
@@ -42,28 +46,38 @@ export async function setKmlVisibilityAction(
   id: string,
   visible: boolean,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await setKmlVisibility(db, operationId, id, visible);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await setKmlVisibility(db, operationId, id, visible);
+      return operationId;
+    },
+  );
 }
 
 export async function reloadKmlAction(
   operationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await reloadKmlOverlay(db, operationId, id, loadKmlFromUrl);
-    return operationId;
-  }, KML_LOAD_FAILED);
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await reloadKmlOverlay(db, operationId, id, loadKmlFromUrl);
+      return operationId;
+    },
+    KML_LOAD_FAILED,
+  );
 }
 
 export async function removeKmlAction(
   operationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await deleteKmlOverlay(db, operationId, id);
-    return operationId;
-  });
+  return operationAction(
+    { right: "einsätze-mitarbeiten", operation: operationId },
+    async (db) => {
+      await deleteKmlOverlay(db, operationId, id);
+      return operationId;
+    },
+  );
 }

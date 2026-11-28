@@ -58,7 +58,7 @@ export async function oneOfEach(db: Db): Promise<Fixture> {
   const user = await insertUser(db, {
     username: "berta",
     passwordHash: await hashPassword(PASSWORD),
-    role: "user",
+    role: "fuehrung",
   });
   return { ...mapObjects, ...journalAndStrength, userId: user.id };
 }

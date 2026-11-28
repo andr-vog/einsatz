@@ -33,15 +33,24 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   Einträge mit Zeitstempel; Korrekturen und Streichungen bleiben
   durchgestrichen sichtbar.
 - **Technisches Einsatzprotokoll**, getrennt vom ETB und nur lesbar: technische
-  Ereignisse wie Tracker-Zuordnungen und „veraltet“/„wieder live“.
+  Ereignisse wie Tracker-Zuordnungen, „veraltet“/„wieder live“ und die
+  Zuweisung von Mitarbeit.
 - **Stärkemeldungen** je Station mit Summen und Verlauf.
 - **Fahrzeugortung ausschließlich über einen eigenen
   [Traccar](https://www.traccar.org/)-Server**: Ein Kartenzeichen folgt einem
   Traccar-Gerät; Smartphones melden bei Bedarf über die Traccar-Client-App.
-- **Stammdaten** für Admins: Fahrzeuge mit Funkrufname, Typ, Gliederung,
-  Regelbesatzung, optionalem taktischem Zeichen und Standard-Traccar-Gerät
-  sowie Gliederungen (Ortsverein, Bereitschaft, SEG). Stammdaten werden nie
-  gelöscht, nur deaktiviert; jede Änderung landet im Systemprotokoll.
+- **Rollen**: Admin (Nutzerverwaltung, Systemprotokoll und alles Übrige),
+  Führung (alle Einsätze, Stammdaten), Mitarbeit (ETB, Stärke und Lagekarte,
+  nur in zugewiesenen Einsätzen) und Einsatzleiter mobil (vorbereitet für die
+  künftige Mobilansicht). Jede Server Action, Seite und Route prüft die Rolle.
+  Nutzer werden nie gelöscht, nur deaktiviert.
+- **Stammdaten** für Admins und Führung: Fahrzeuge mit Funkrufname, Typ,
+  Gliederung, Regelbesatzung, optionalem taktischem Zeichen und
+  Standard-Traccar-Gerät sowie Gliederungen (Ortsverein, Bereitschaft, SEG).
+  Stammdaten werden nie gelöscht, nur deaktiviert; jede Änderung landet im
+  Systemprotokoll.
+- **Systemprotokoll** für Admins: Anmeldungen mit gekürzter IP-Adresse,
+  Änderungen an Nutzerkonten und an den Stammdaten.
 - **Ansichtslinks**, um die Lagekarte ohne Konto zu teilen.
 - **Live-Aktualisierung** für alle Betrachter über Server-Sent Events.
 
@@ -50,8 +59,8 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 Spezifikationen liegen unter [changes/backlog/](changes/backlog/). Als Nächstes
 stehen an:
 
-- Rollen, Zwei-Faktor-Anmeldung und Passkeys – Voraussetzung, bevor die App
-  im Netz erreichbar ist.
+- Zwei-Faktor-Anmeldung und Passkeys – Voraussetzung, bevor die App im Netz
+  erreichbar ist.
 - Rahmeneinsatz, Abschnitte und Einsätze: Der Rahmeneinsatz führt ETB,
   Lagekarte und Fahrzeugpool; Fahrzeuge werden einzelnen Einsätzen zugewiesen
   und kehren danach in den Pool zurück.

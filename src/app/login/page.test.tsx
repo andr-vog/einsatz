@@ -43,7 +43,7 @@ expectPublicPage(LoginPage, { actAs });
 
 describe("LoginPage", () => {
   it("sends a signed-in user to the overview", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
     await expect(LoginPage()).rejects.toMatchObject({
       redirectTo: "/operations",
     });

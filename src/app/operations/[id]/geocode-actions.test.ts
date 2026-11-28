@@ -30,6 +30,7 @@ vi.mock("@/server/geocoder/photon", () => ({
 }));
 
 import { geocodeGate } from "@/server/geocoder/geocode-service";
+import { insertOperation } from "@/server/operations/operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -63,10 +64,18 @@ expectBadCallsRejected(
   actions,
   {
     geocodeAddressAction: [
-      noHits("a query as a number", () => geocodeAddressAction(12345 as Bad)),
-      noHits("a query of null", () => geocodeAddressAction(null as Bad)),
-      noHits("a query as an object", () => geocodeAddressAction({} as Bad)),
-      noHits("a query of 201", () => geocodeAddressAction(`Ha${text(199)}`)),
+      noHits("a query as a number", (f) =>
+        geocodeAddressAction(f.operationId, 12345 as Bad),
+      ),
+      noHits("a query of null", (f) =>
+        geocodeAddressAction(f.operationId, null as Bad),
+      ),
+      noHits("a query as an object", (f) =>
+        geocodeAddressAction(f.operationId, {} as Bad),
+      ),
+      noHits("a query of 201", (f) =>
+        geocodeAddressAction(f.operationId, `Ha${text(199)}`),
+      ),
     ],
   },
   { db, actAs },
@@ -74,15 +83,16 @@ expectBadCallsRejected(
 
 expectForeignObjectsRejected(
   actions,
-  { geocodeAddressAction: "takes no Einsatz-ID" },
+  { geocodeAddressAction: "takes only the Einsatz-ID" },
   { db, actAs },
 );
 
 describe("geocodeAddressAction", () => {
   it("finds the address Photon finds", async () => {
-    await actAs("user");
+    await actAs("fuehrung");
 
-    expect(await geocodeAddressAction("Hamburg")).toEqual([
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    expect(await geocodeAddressAction(op.id, "Hamburg")).toEqual([
       { label: "Hamburg", lat: 53.55, lng: 9.99 },
     ]);
   });

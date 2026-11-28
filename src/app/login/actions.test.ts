@@ -89,7 +89,7 @@ beforeEach(async () => {
   ({ id: annaId } = await insertUser(state.db as Db, {
     username: "anna",
     passwordHash: await hashPassword(PASSWORD),
-    role: "user",
+    role: "fuehrung",
   }));
 });
 

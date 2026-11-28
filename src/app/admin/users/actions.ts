@@ -4,20 +4,23 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import {
   createAccount,
-  deleteAccount,
   resetPassword,
+  setAccountActive,
   setRole,
 } from "@/server/auth/account-admin";
 import { requireAdmin } from "@/server/auth/current-user";
+import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
-import { assertBoolean, ValidationError } from "@/server/validation";
+import { ValidationError } from "@/server/validation";
 
 const ADMIN_USERS_PATH = "/admin/users";
 
-async function guarded(fn: () => Promise<unknown>): Promise<ActionResult> {
-  await requireAdmin();
+async function guarded(
+  fn: (admin: AuthenticatedUser) => Promise<unknown>,
+): Promise<ActionResult> {
+  const admin = await requireAdmin();
   try {
-    await fn();
+    await fn(admin);
     revalidatePath(ADMIN_USERS_PATH);
     return {};
   } catch (error) {
@@ -29,32 +32,32 @@ async function guarded(fn: () => Promise<unknown>): Promise<ActionResult> {
 export async function createAccountAction(
   username: string,
   password: string,
-  admin: boolean,
+  role: Role,
 ): Promise<ActionResult> {
-  return guarded(() => {
-    assertBoolean(admin, "„Administrator“");
-    return createAccount(getDb(), {
-      username,
-      password,
-      role: admin ? "admin" : "user",
-    });
-  });
+  return guarded((admin) =>
+    createAccount(getDb(), { username, password, role }, admin.username),
+  );
 }
 
 export async function setRoleAction(
   id: string,
-  role: "admin" | "user",
+  role: Role,
 ): Promise<ActionResult> {
-  return guarded(() => setRole(getDb(), id, role));
+  return guarded((admin) => setRole(getDb(), id, role, admin.username));
 }
 
 export async function resetPasswordAction(
   id: string,
   password: string,
 ): Promise<ActionResult> {
-  return guarded(() => resetPassword(getDb(), id, password));
+  return guarded((admin) =>
+    resetPassword(getDb(), id, password, admin.username),
+  );
 }
 
-export async function deleteAccountAction(id: string): Promise<ActionResult> {
-  return guarded(() => deleteAccount(getDb(), id));
+export async function setAccountActiveAction(
+  id: string,
+  active: boolean,
+): Promise<ActionResult> {
+  return guarded((admin) => setAccountActive(getDb(), id, active, admin));
 }

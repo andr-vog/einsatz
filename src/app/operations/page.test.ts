@@ -19,6 +19,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { describe, expect, it } from "vitest";
+import { assignMember } from "@/server/auth/operation-members";
+import { findUserBySessionToken } from "@/server/auth/sessions";
+import { insertOperation } from "@/server/operations/operations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
@@ -37,3 +41,36 @@ beforeEach(async () => {
 });
 
 expectPageRequiresLogin(OperationsPage, { actAs });
+
+/** Die Einsätze, die die Übersicht zeigt, und ob sie das Führen anbietet. */
+async function overview() {
+  const page = (await OperationsPage()) as {
+    props: {
+      children: { props: { operations: { name: string }[]; canLead: boolean } };
+    };
+  };
+  const { operations, canLead } = page.props.children.props;
+  return { names: operations.map((o) => o.name), canLead };
+}
+
+describe("OperationsPage", () => {
+  it("shows Führung every Einsatz and offers to lead them", async () => {
+    await insertOperation(db, { name: "A", description: null });
+    await insertOperation(db, { name: "B", description: null });
+    await actAs("fuehrung");
+    expect(await overview()).toEqual({
+      names: expect.arrayContaining(["A", "B"]),
+      canLead: true,
+    });
+  });
+
+  it("shows Mitarbeit only the Einsätze it is assigned to, without leading them", async () => {
+    const a = await insertOperation(db, { name: "A", description: null });
+    await insertOperation(db, { name: "B", description: null });
+    await actAs("mitarbeit");
+    const me = await findUserBySessionToken(db, state.token as string);
+    await assignMember(db, a.id, me!.id, "anna");
+
+    expect(await overview()).toEqual({ names: ["A"], canLead: false });
+  });
+});
