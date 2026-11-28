@@ -1,0 +1,58 @@
+# Feature: Einsatzabschluss mit PDF/A-Archiv und Versand
+
+Allgemeine Vorgaben: siehe `00-uebersicht.md`.
+
+## Ziel
+
+Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzprotokoll als PDF/A gespeichert, damit die Dokumentation unveränderlich in die Akte geht. Ein Dialog bietet an, das Archiv per E-Mail zu versenden. Abgeschlossene Einsätze bleiben lesbar, sind aber nicht mehr bearbeitbar.
+
+## Vor der Umsetzung
+
+- `etb-exportieren.md` lesen: Es beschreibt dasselbe Problem (ETB in die Akte) und wird von diesem Feature mit erledigt.
+- Abschließen und „Wieder öffnen“ analysieren (`src/server/operations/operation-lifecycle.ts`, `src/app/operations/lifecycle-actions.ts`, `OperationLifecycleActions.tsx`). Heute ist ein abgeschlossener Einsatz wieder zu öffnen; das widerspricht „nicht mehr bearbeitbar“ und muss entschieden werden (siehe Offene Fragen).
+- Prüfen, welche Aktionen heute auf abgeschlossenen Einsätzen noch schreiben (z. B. `appendEntry` nach Abschluss, Kartenobjekte, Stärkemeldungen).
+
+## Anforderungen
+
+### Archiv beim Abschließen
+- Abschließen erzeugt in derselben Transaktion bzw. unmittelbar danach ein PDF/A-Dokument (PDF/A-2b oder -3b) mit:
+  - Kopf: Einsatzname, Beschreibung, Beginn, Abschluss, abschließender Nutzer.
+  - ETB vollständig in Nummernfolge, mit Zeitstempel, Typ, Urheber, Von/An/Weg; Korrekturen und Annullierungen als sichtbare Historie (durchgestrichene Fassungen mit Urheber und Zeitstempel).
+  - Technisches Einsatzprotokoll vollständig, mit Zeit, Ereignis und Nutzer.
+  - Optional: Stärkemeldungen und Summenverlauf, ein Kartenausschnitt der Lagekarte zum Abschlusszeitpunkt.
+- Schriften eingebettet, Zeitzone Europe/Berlin, Seitenzahlen und Erzeugungszeitpunkt auf jeder Seite.
+- Eine Prüfsumme (SHA-256) des PDFs wird gespeichert und im technischen Einsatzprotokoll vermerkt.
+- Das PDF wird serverseitig gespeichert und ist nicht änderbar oder löschbar (wie Einsatz und Protokoll). Ein erneutes Abschließen nach „Wieder öffnen“ (falls erlaubt) erzeugt eine neue Fassung, die alte bleibt erhalten.
+- Scheitert die PDF-Erzeugung, bleibt der Einsatz abgeschlossen; der Fehler wird angezeigt und die Erzeugung lässt sich wiederholen. Das wird im technischen Einsatzprotokoll vermerkt.
+- Die gespeicherten PDFs eines Einsatzes sind in der Einsatzansicht herunterladbar.
+
+### Versand per E-Mail
+- Nach erfolgreichem Abschluss öffnet sich ein Dialog: Empfänger (mehrere, mit Vorschlägen aus früheren Versänden), Betreff und Text vorbelegt, PDF als Anhang.
+- Der Dialog lässt sich überspringen; der Versand ist später aus der Einsatzansicht erneut möglich.
+- SMTP-Zugang über Umgebungsvariablen, in `README.md` dokumentiert. Ohne Konfiguration fehlt der Versand-Dialog, alles andere funktioniert; eine halbe Konfiguration hält den Server nicht an (wie bei Traccar: Warnung im Log, Hinweis für Admins).
+- Jeder Versand (Empfänger, Zeitpunkt, Nutzer, Ergebnis) steht im technischen Einsatzprotokoll.
+
+### Abgeschlossene Einsätze
+- Lesbar: Lagekarte, ETB, Stärke und technisches Protokoll werden angezeigt.
+- Nicht bearbeitbar: Keine Eingabefelder und Aktionen in der Oberfläche; serverseitig weist jede schreibende Action einen abgeschlossenen Einsatz ab, unabhängig von der Oberfläche.
+- Live-Positionen (Traccar, Gerätelinks) bewegen Kartenzeichen eines abgeschlossenen Einsatzes nicht (heute schon so).
+
+## Sicherheit
+
+- PDF-Download und Versand nur für angemeldete Nutzer mit Zugriff auf den Einsatz (Rollen aus `02`).
+- Empfängeradressen validieren; keine Header-Injection über Betreff oder Namen.
+- Der Versand ist eine Schnittstelle zu einem Fremdsystem (Mailserver). Laut `00-uebersicht.md` sind solche Schnittstellen außer Traccar nicht vorgesehen; diese Ausnahme ist bewusst aufgenommen.
+
+## Offene Fragen
+
+- Bleibt „Wieder öffnen“ erhalten (dann mit neuer PDF-Fassung beim erneuten Abschließen) oder entfällt es, sodass „abgeschlossen“ endgültig ist?
+- Wo liegen die PDFs: in der Datenbank (vgl. `uploads-in-postgres.md`) oder im Uploads-Volume?
+- Welche PDF/A-Bibliothek? Sie muss gepflegt sein und PDF/A-Konformität (eingebettete Schriften, XMP-Metadaten, Farbprofil) sicherstellen; Prüfung mit veraPDF in den Tests oder in der CI.
+
+## Akzeptanzkriterien
+
+- Abschließen eines Einsatzes erzeugt ein PDF/A, das veraPDF als konform bestätigt und das ETB samt Korrektur-Historie sowie das technische Einsatzprotokoll enthält.
+- Das PDF und seine Prüfsumme sind gespeichert und im technischen Einsatzprotokoll vermerkt; das PDF ist herunterladbar und nicht löschbar.
+- Der Versand-Dialog verschickt das PDF an die angegebenen Empfänger und protokolliert den Versand; ohne SMTP-Konfiguration fehlt er.
+- Jede schreibende Action auf einem abgeschlossenen Einsatz schlägt serverseitig fehl.
+- Tests für PDF-Inhalt, Prüfsumme, Versand (Mailserver gemockt), Schreibschutz und das Verhalten ohne SMTP-Konfiguration.

@@ -23,7 +23,7 @@ import { useStalenessClock } from "./useStalenessClock";
 import type { MapView } from "./view";
 
 /** Präfix der token-gebundenen Routen einer login-freien Kartenansicht. */
-export type TokenBasePath = "/device" | "/view";
+export type TokenBasePath = "/view";
 
 /** Was der Server einer login-freien, token-gebundenen Kartenansicht mitgibt. */
 export interface ReadOnlySituationMapData {
@@ -49,7 +49,7 @@ export interface ReadOnlySituationMapSeams {
 }
 
 /**
- * Die Lagekarte nur zum Lesen, geteilt von Geräte- und Ansichtslink: Karte,
+ * Die Lagekarte nur zum Lesen über einen Ansichtslink: Karte,
  * Suche, Live-Aktualisierung über die token-gebundenen Routen unter `basePath`
  * und der Knopf zurück zum Standard-Ausschnitt. Was ein Tap auf ein Zeichen
  * tut und welche Bedienelemente dazukommen (`children`), bestimmt die Ansicht.

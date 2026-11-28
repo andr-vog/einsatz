@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import { DeviceClosed } from "@/map/DeviceClosed";
+import { LinkClosed } from "@/map/LinkClosed";
 import type { ActAs } from "./action-checks";
 
 /** Who calls the page, and `props`: what Next.js would pass the page. */
@@ -47,7 +47,7 @@ export function expectPageRequiresToken(
       const shown = await page({
         params: Promise.resolve({ token: "no-such-link" }),
       });
-      expect(shown).toEqual(createElement(DeviceClosed));
+      expect(shown).toEqual(createElement(LinkClosed));
     });
   });
 }

@@ -22,14 +22,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import {
-  createMapSymbol,
-  generateDeviceLink,
-  listMapSymbols,
-  reportPosition,
-  resolveDeviceAccess,
-} from "@/server/mapsymbols/map-symbols";
+import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { listLogEntries } from "@/server/operationlog/operation-log";
 import { insertOperation } from "@/server/operations/operations";
+import { assignTraccarDevice } from "@/server/traccar/traccar-assignments";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -46,16 +42,13 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { liveEventsFor } from "@/test/live-events";
-import { signIn } from "@/test/sign-in";
+import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./map-symbol-actions";
 
 const {
   deleteMapSymbolAction,
-  generateDeviceLinkAction,
   moveMapSymbolAction,
   placeMapSymbolAction,
-  removeDeviceLinkAction,
   updateMapSymbolCompositionAction,
 } = actions;
 
@@ -132,8 +125,6 @@ expectBadCallsRejected(
       ),
     ],
     deleteMapSymbolAction: idCalls("symbolId", deleteMapSymbolAction),
-    generateDeviceLinkAction: idCalls("symbolId", generateDeviceLinkAction),
-    removeDeviceLinkAction: idCalls("symbolId", removeDeviceLinkAction),
   },
   { db, actAs },
 );
@@ -155,57 +146,28 @@ expectForeignObjectsRejected(
       error: NOT_FOUND,
       call: (a, b) => deleteMapSymbolAction(b, a.symbolId),
     },
-    generateDeviceLinkAction: {
-      error: NOT_FOUND,
-      call: (a, b) => generateDeviceLinkAction(b, a.symbolId),
-    },
-    removeDeviceLinkAction: {
-      error: NOT_FOUND,
-      call: (a, b) => removeDeviceLinkAction(b, a.symbolId),
-    },
   },
   { db, actAs },
 );
 
-async function aSymbolWithDeviceLink() {
-  const op = await insertOperation(db(), { name: "Lage", description: null });
-  const symbol = await createMapSymbol(db(), {
-    operationId: op.id,
-    composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
-    lat: 53.55,
-    lng: 10,
-  });
-  const token = await generateDeviceLink(db(), symbol.operationId, symbol.id);
-  return { op, symbol, token };
-}
-
-describe("removeDeviceLinkAction", () => {
-  beforeEach(() => actAs("user"));
-
-  it("ends the device's access and tells open clients, keeping the Kartenzeichen", async () => {
-    const { op, symbol, token } = await aSymbolWithDeviceLink();
-    const { result, events } = await liveEventsFor(op.id, () =>
-      removeDeviceLinkAction(op.id, symbol.id),
+describe("deleteMapSymbolAction", () => {
+  it("records who released a Traccar device by deleting its Kartenzeichen", async () => {
+    state.token = await signInAs(db(), "anna");
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const placed = await placeMapSymbolAction(op.id, { text: "RTW 1" }, 50, 8);
+    expect(placed).toEqual({});
+    const [symbol] = await listMapSymbols(db(), op.id);
+    await assignTraccarDevice(
+      db(),
+      op.id,
+      symbol.id,
+      { id: 7, name: "GPS" },
+      "berta",
     );
 
-    expect(result).toEqual({});
-    expect(events).toBe(1);
-    expect(await resolveDeviceAccess(db(), token)).toBeNull();
-    const [after] = await listMapSymbols(db(), op.id);
-    expect(after).toEqual({ ...symbol, deviceLinkToken: null });
-  });
+    expect(await deleteMapSymbolAction(op.id, symbol.id)).toEqual({});
 
-  it("places a Kartenzeichen whose device had reported by hand again", async () => {
-    const { op, symbol, token } = await aSymbolWithDeviceLink();
-    await reportPosition(db(), token, 53.6, 10.1);
-
-    await removeDeviceLinkAction(op.id, symbol.id);
-
-    const [after] = await listMapSymbols(db(), op.id);
-    expect(after).toMatchObject({
-      lat: 53.6,
-      lng: 10.1,
-      positionSource: "manual",
-    });
+    const [, released] = await listLogEntries(db(), op.id);
+    expect(released).toMatchObject({ kind: "traccar-gelöst", actor: "anna" });
   });
 });

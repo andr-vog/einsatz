@@ -3,5 +3,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { refuseToStartWithoutTiles } = await import("./startup-checks");
     refuseToStartWithoutTiles();
+    const { startTraccar } = await import("@/server/traccar/traccar");
+    startTraccar();
   }
 }

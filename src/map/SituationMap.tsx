@@ -75,7 +75,7 @@ export interface SituationMapProps {
   operationDefaultView: MapView | null;
   tileUrl: string;
   attribution: string;
-  /** Read-only (mobile Geräteansicht): keine Werkzeuge/Bearbeitung. */
+  /** Read-only (Ansichtslink): keine Werkzeuge/Bearbeitung. */
   readOnly?: boolean;
   symbols?: PlacedSymbol[];
   /** Die aktuell in der Schnellauswahl scharfgestellte Komposition (oder null). */

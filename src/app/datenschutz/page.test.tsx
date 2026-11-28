@@ -17,12 +17,19 @@ describe("DatenschutzPage", () => {
     expect(screen.getByText(/IONOS SE/)).toBeInTheDocument();
   });
 
-  it("beschreibt Kartendienst und Standortverarbeitung", () => {
+  it("beschreibt Kartendienst und Ansichtslinks", () => {
     render(<DatenschutzPage />);
     expect(screen.getAllByText(/MapTiler/).length).toBeGreaterThan(0);
     expect(
-      screen.getByRole("heading", { name: /Standortdaten/ }),
+      screen.getByRole("heading", { name: /Ansichtslinks/ }),
     ).toBeInTheDocument();
+  });
+
+  it("erwähnt keinen Gerätelink und keine Standortmeldung im Browser mehr", () => {
+    render(<DatenschutzPage />);
+    expect(screen.queryByText(/Gerätelink/)).toBeNull();
+    expect(screen.queryByText(/Standortfreigabe/)).toBeNull();
+    expect(screen.queryByText(/Standortmeldung/)).toBeNull();
   });
 
   it("verweist auf das Impressum", () => {
@@ -39,12 +46,9 @@ describe("DatenschutzPage", () => {
     expect(screen.getByText(/Angemessenheitsbeschluss/)).toBeInTheDocument();
   });
 
-  it("hält den Grundsatz ohne Personenbezug fest und die Einwilligung für Standortdaten", () => {
+  it("hält den Grundsatz ohne Personenbezug fest", () => {
     render(<DatenschutzPage />);
     expect(screen.getByText(/Grundsatz:/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Art\. 6 Abs\. 1 lit\. a DSGVO/),
-    ).toBeInTheDocument();
   });
 
   it("enthält keine offenen Prüf-/Bestätigungshinweise mehr", () => {
@@ -52,21 +56,25 @@ describe("DatenschutzPage", () => {
     expect(screen.queryByText(/zu prüfen|zu bestätigen/)).toBeNull();
   });
 
-  it("keeps an Einsatz with ETB, Kartenobjekte and Uploads until an admin deletes it after closing", () => {
+  it("keeps an Einsatz with ETB, Kartenobjekte and Uploads, promising no deletion of it", () => {
     render(<DatenschutzPage />);
     expect(
       paragraphsWith(
         /Einsatztagebuch/,
         /Kartenobjekte/,
         /Uploads/,
-        /Admin/,
-        /abgeschlossen/,
-        /gelöscht/,
+        /aufbewahrt/,
       ),
     ).not.toHaveLength(0);
-    expect(paragraphsWith(/keine automatischen Löschfristen/)).not.toHaveLength(
-      0,
-    );
+    for (const promise of [
+      /bis ein Admin ihn löscht/,
+      /Mit dem Einsatz werden alle zugehörigen/,
+      /längstens bis der Einsatz gelöscht/,
+      /aufbewahrt und gelöscht/,
+    ]) {
+      expect(screen.queryByText(promise)).toBeNull();
+    }
+    expect(paragraphsWith(/ohne automatische Löschfrist/)).not.toHaveLength(0);
   });
 
   it("drops the promise of deletion once the purpose ends", () => {
@@ -104,21 +112,16 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
-  it("states that a deleted user stays Urheber in the ETB until the Einsatz is deleted", () => {
+  it("states that a deleted user stays Urheber in the ETB", () => {
     render(<DatenschutzPage />);
-    expect(
-      paragraphsWith(/Nutzerkont/, /Urheber/, /bis der Einsatz gelöscht/),
-    ).not.toHaveLength(0);
+    expect(paragraphsWith(/Nutzerkont/, /Urheber/)).not.toHaveLength(0);
+    expect(screen.queryByText(/bis der Einsatz gelöscht/)).toBeNull();
   });
 
-  it("states that closing an Einsatz deletes all Gerätelinks and Ansichtslinks", () => {
+  it("states that closing an Einsatz deletes all Ansichtslinks", () => {
     render(<DatenschutzPage />);
     expect(
-      paragraphsWith(
-        /Abschließen/,
-        /alle Gerätelinks und Ansichtslinks/,
-        /gelöscht/,
-      ),
+      paragraphsWith(/Abschließen/, /alle Ansichtslinks/, /gelöscht/),
     ).not.toHaveLength(0);
   });
 
@@ -145,16 +148,6 @@ describe("DatenschutzPage", () => {
       ),
     ).not.toHaveLength(0);
     expect(screen.queryByText(/taktische Zeichen, Gebiete/)).toBeNull();
-  });
-
-  it("keeps the last reported position only as long as its Kartenzeichen keeps it", () => {
-    render(<DatenschutzPage />);
-    expect(
-      paragraphsWith(
-        /zuletzt gemeldete Position/,
-        /bis das Kartenzeichen verschoben oder gelöscht wird/,
-      ),
-    ).not.toHaveLength(0);
   });
 
   it("states that MapTiler is the only external service a browser contacts", () => {

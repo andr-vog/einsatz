@@ -7,7 +7,7 @@ const MAX_GEOCODE_QUERY_LENGTH = 200;
 
 // Serverweites Rate-Limit ~1 req/s über eine Container-Instanz – geteilt von der
 // Führungs-Action und den Token-Routen, damit alle zusammen den externen
-// Geocoder schonen. Die Token-Routen (Ansichts- und Gerätelinks) gehen vorher
+// Geocoder schonen. Die Token-Routen der Ansichtslinks gehen vorher
 // zusätzlich durch ein eigenes, langsameres Limit, damit den angemeldeten
 // Nutzern mindestens zwei Drittel bleiben. An globalThis gepinnt, um
 // HMR/Modul-Neuladen zu überstehen.
@@ -42,7 +42,7 @@ export async function geocodeQuery(
 }
 
 /**
- * Adress-Suche über einen Ansichts- oder Gerätelink: zuerst das eigene Limit
+ * Adress-Suche über einen Ansichtslink: zuerst das eigene Limit
  * der Token-Routen, dann das gemeinsame. In dieser Reihenfolge belegt eine
  * abgewiesene Token-Suche nie einen Platz, der angemeldeten Nutzern fehlt.
  */

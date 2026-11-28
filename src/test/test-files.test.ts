@@ -181,20 +181,16 @@ describe("checkTestFiles: route handlers", () => {
     ]);
   });
 
-  it("requires the token check under device/ and view/, not the login", () => {
+  it("requires the token check under view/, not the login", () => {
     expect(
       check({
-        "src/app/device/[token]/geocode/route.ts":
-          "export async function GET() {}",
-        "src/app/device/[token]/geocode/route.test.ts":
-          "expectRouteRequiresLogin(route, {});",
         "src/app/view/[token]/geocode/route.ts":
           "export async function GET() {}",
         "src/app/view/[token]/geocode/route.test.ts":
-          "expectRouteRequiresToken(route, {});",
+          "expectRouteRequiresLogin(route, {});",
       }),
     ).toEqual([
-      `src/app/device/[token]/geocode/route.ts: its test file src/app/device/[token]/geocode/route.test.ts does not call expectRouteRequiresToken (${ROUTE_CHECKS})`,
+      `src/app/view/[token]/geocode/route.ts: its test file src/app/view/[token]/geocode/route.test.ts does not call expectRouteRequiresToken (${ROUTE_CHECKS})`,
     ]);
   });
 
@@ -231,9 +227,9 @@ describe("checkTestFiles: route handlers", () => {
           "export async function GET() {}",
         "src/app/operations/[id]/events/route.test.ts":
           "expectRouteRequiresLogin(route, {});",
-        "src/app/device/[token]/position/route.ts":
+        "src/app/view/[token]/feedback/route.ts":
           "export async function POST() {}",
-        "src/app/device/[token]/position/route.test.ts":
+        "src/app/view/[token]/feedback/route.test.ts":
           "expectRouteRequiresToken(route, {});",
       }),
     ).toEqual([
@@ -300,7 +296,7 @@ describe("checkTestFiles: pages", () => {
     },
   );
 
-  it("requires the token check under device/ and view/", () => {
+  it("requires the token check under view/", () => {
     expect(
       check({
         "src/app/view/[token]/page.tsx": "",
@@ -312,19 +308,19 @@ describe("checkTestFiles: pages", () => {
     ]);
   });
 
-  it("refuses a public declaration under admin/, device/ and view/", () => {
+  it("refuses a public declaration under admin/ and view/", () => {
     expect(
       check({
         "src/app/admin/users/page.tsx": "",
         "src/app/admin/users/page.test.ts":
           "expectPageRequiresAdmin(Page, { actAs });\nexpectPublicPage(Page);",
-        "src/app/device/[token]/page.tsx": "",
-        "src/app/device/[token]/page.test.tsx":
+        "src/app/view/[token]/page.tsx": "",
+        "src/app/view/[token]/page.test.tsx":
           "expectPageRequiresToken(Page);\nexpectPublicPage(Page);",
       }),
     ).toEqual([
       `src/app/admin/users/page.tsx: its test file src/app/admin/users/page.test.ts declares the page public with expectPublicPage, but a page under src/app/admin/ cannot be public - remove that call (${PAGE_CHECKS})`,
-      `src/app/device/[token]/page.tsx: its test file src/app/device/[token]/page.test.tsx declares the page public with expectPublicPage, but a page under src/app/device/ cannot be public - remove that call (${PAGE_CHECKS})`,
+      `src/app/view/[token]/page.tsx: its test file src/app/view/[token]/page.test.tsx declares the page public with expectPublicPage, but a page under src/app/view/ cannot be public - remove that call (${PAGE_CHECKS})`,
     ]);
   });
 

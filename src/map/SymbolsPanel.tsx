@@ -1,5 +1,6 @@
 import { Badge, Button, Group, Image, Stack, Text } from "@mantine/core";
 import { useMemo } from "react";
+import { berlinTimeOfDay } from "@/strength/strength";
 import type { SymbolComposition } from "./composition";
 import { PanelRow } from "./PanelRow";
 import { QuickSelectToolbar } from "./QuickSelectToolbar";
@@ -52,7 +53,8 @@ export function SymbolsPanel({
         iconUrl: marker?.iconUrl ?? renderSymbolDataUrl(s.composition),
         name: s.composition.text?.trim() || "Ohne Bezeichnung",
         stale: (marker?.opacity ?? 1) < 1,
-        device: s.positionSource === "device",
+        live: s.positionSource !== "manual",
+        reportedAt: s.reportedAt,
         lat: s.lat,
         lng: s.lng,
       };
@@ -89,8 +91,9 @@ export function SymbolsPanel({
                 row.stale ? (
                   <Badge size="xs" color="orange">
                     veraltet
+                    {row.reportedAt && ` · ${berlinTimeOfDay(row.reportedAt)}`}
                   </Badge>
-                ) : row.device ? (
+                ) : row.live ? (
                   <Badge size="xs" color="green">
                     live
                   </Badge>

@@ -27,7 +27,6 @@ import {
   deleteSession,
   findUserBySessionToken,
 } from "@/server/auth/sessions";
-import { deleteOperation } from "@/server/operations/delete-operation";
 import { closeOperation } from "@/server/operations/operation-lifecycle";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
@@ -155,20 +154,6 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     await closeOperation(db(), operationId);
     await elapse(WITHIN_A_HEARTBEAT);
     expect(stream.ended()).toBe(false);
-  });
-
-  it("ends within 30 seconds after its Einsatz was deleted, and frees the user's places", async () => {
-    await closeOperation(db(), operationId);
-    const streams = await Promise.all(
-      Array.from({ length: 10 }, () => openLageansicht()),
-    );
-    const otherOperation = await newOperation();
-
-    await deleteOperation(db(), operationId);
-    await elapse(WITHIN_A_HEARTBEAT);
-
-    expect(streams.every((s) => s.ended())).toBe(true);
-    expectAccepted(await openLiveEvents(otherOperation));
   });
 
   it("lets ten in per user, refuses the eleventh, and lets the next in once one closes", async () => {

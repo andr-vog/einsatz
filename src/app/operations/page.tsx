@@ -2,11 +2,11 @@ import { Container } from "@mantine/core";
 import { requireUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { listOperations } from "@/server/operations/operations";
+import { traccarProblem } from "@/server/traccar/traccar";
 import { logoutAction } from "../account/actions";
 import { createOperationAction } from "./actions";
 import {
   closeOperationAction,
-  deleteOperationAction,
   reopenOperationAction,
 } from "./lifecycle-actions";
 import {
@@ -31,9 +31,9 @@ export default async function OperationsPage() {
         createAction={createOperationAction}
         onCloseOperation={closeOperationAction}
         onReopenOperation={reopenOperationAction}
-        onDeleteOperation={deleteOperationAction}
         onLogout={logoutAction}
         isAdmin={user.role === "admin"}
+        traccarProblem={user.role === "admin" ? traccarProblem() : null}
       />
     </Container>
   );

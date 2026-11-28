@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { berlinTimeOfDay } from "@/strength/strength";
 import { render, screen } from "@/test/render";
 import { toPlacedSymbols } from "./placed-symbols";
 import { QUICK_SELECT } from "./quick-select";
@@ -65,7 +66,7 @@ describe("SymbolsPanel", () => {
     );
   });
 
-  it("badges a fresh device symbol as live, a stale one as veraltet and a manual one not at all", () => {
+  it("badges a fresh Traccar symbol as live, a stale one as veraltet and a manual one not at all", () => {
     const comp = {
       grundzeichen: "ortsfeste-stelle" as const,
       organisation: "hilfsorganisation" as const,
@@ -77,7 +78,7 @@ describe("SymbolsPanel", () => {
           lat: 1,
           lng: 2,
           composition: comp,
-          positionSource: "device",
+          positionSource: "traccar",
           reportedAt: new Date(Date.now() - 10 * 1000),
         }),
         aSymbol({
@@ -85,7 +86,7 @@ describe("SymbolsPanel", () => {
           lat: 3,
           lng: 4,
           composition: { ...comp, text: "THW 1" },
-          positionSource: "device",
+          positionSource: "traccar",
           reportedAt: new Date(Date.now() - 4 * 60 * 1000),
         }),
         PUMP,
@@ -98,6 +99,41 @@ describe("SymbolsPanel", () => {
     expect(row("THW 1")).toHaveTextContent("veraltet");
     expect(row("THW 1")).not.toHaveTextContent("live");
     expect(row("Rotkreuz 83/1")).toHaveTextContent(/^Rotkreuz 83\/1$/);
+  });
+
+  it("badges a stale Traccar symbol with the time of its last fix", () => {
+    const comp = {
+      grundzeichen: "kraftfahrzeug-landgebunden" as const,
+      organisation: "hilfsorganisation" as const,
+    };
+    const lastFix = new Date(Date.now() - 10 * 60 * 1000);
+    renderPanel({
+      symbols: [
+        aSymbol({
+          id: "fresh",
+          lat: 1,
+          lng: 2,
+          composition: { ...comp, text: "RTW 1" },
+          positionSource: "traccar",
+          reportedAt: new Date(Date.now() - 10 * 1000),
+        }),
+        aSymbol({
+          id: "stale",
+          lat: 3,
+          lng: 4,
+          composition: { ...comp, text: "RTW 2" },
+          positionSource: "traccar",
+          reportedAt: lastFix,
+        }),
+      ],
+    });
+    const row = (name: string) =>
+      screen.getByText(name).closest("button") as HTMLElement;
+
+    expect(row("RTW 1")).toHaveTextContent("live");
+    expect(row("RTW 2")).toHaveTextContent(
+      `veraltet · ${berlinTimeOfDay(lastFix)}`,
+    );
   });
 
   it("shows the icon of the marker in the row", () => {

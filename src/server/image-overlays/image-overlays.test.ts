@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import {
-  deleteOperationRow,
-  insertOperation,
-} from "@/server/operations/operations";
+import { insertOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -255,22 +251,6 @@ describe("image overlays repository", () => {
     expect((await getImageOverlay(db, overlay.id))?.placement.rotationDeg).toBe(
       -30,
     );
-  });
-
-  it("cascades when the operation is deleted", async () => {
-    const db = await freshDb();
-    const op = await anOperation(db);
-    await createImageOverlay(db, {
-      operationId: op.id,
-      filePath: "op/x/plan.png",
-      name: "Plan",
-      widthPx: 100,
-      heightPx: 100,
-      placement: A_PLACEMENT,
-    });
-    await closeOperation(db, op.id);
-    await deleteOperationRow(db, op.id);
-    expect(await listImageOverlays(db, op.id)).toHaveLength(0);
   });
 });
 

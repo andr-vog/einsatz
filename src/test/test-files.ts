@@ -225,9 +225,7 @@ const ADMIN_AREA = "src/app/admin/";
 
 /** The area under `src/app/` whose routes and pages are opened by a link token. */
 function tokenArea(source: string): string | undefined {
-  return ["src/app/view/", "src/app/device/"].find((area) =>
-    source.startsWith(area),
-  );
+  return ["src/app/view/"].find((area) => source.startsWith(area));
 }
 
 /** A dynamic segment other than the Einsatz-ID and the link token. */

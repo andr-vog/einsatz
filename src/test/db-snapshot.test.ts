@@ -22,10 +22,14 @@ describe("snapshotDb", () => {
   it.each<[string, (db: Db) => Promise<unknown>]>([
     ["a row is added", (db) => addOperation(db, "Hochwasser")],
     ["a row is changed", (db) => db.query("UPDATE operations SET name = 'B'")],
-    ["a row is deleted", (db) => db.query("DELETE FROM operations")],
+    ["a row is deleted", (db) => db.query("DELETE FROM view_links")],
   ])("differs when %s", async (_, write) => {
     const db = await freshDb();
     await addOperation(db, "Lage");
+    await db.query(
+      `INSERT INTO view_links (id, operation_id, token, label)
+       SELECT gen_random_uuid(), id, 'tok', 'Leitstelle' FROM operations`,
+    );
     const before = await snapshotDb(db);
 
     await write(db);

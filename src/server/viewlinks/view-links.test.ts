@@ -3,10 +3,7 @@ import {
   closeOperation,
   reopenOperation,
 } from "@/server/operations/operation-lifecycle";
-import {
-  deleteOperationRow,
-  insertOperation,
-} from "@/server/operations/operations";
+import { insertOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -129,17 +126,6 @@ describe("view links repository", () => {
     const b = await anOperation(db);
     await createViewLink(db, { operationId: a.id, label: "a" });
     expect(await listViewLinks(db, b.id)).toHaveLength(0);
-  });
-
-  it("cascades when the operation is deleted", async () => {
-    const db = await freshDb();
-    const op = await anOperation(db);
-    const link = await createViewLink(db, { operationId: op.id, label: "a" });
-    await closeOperation(db, op.id);
-
-    await deleteOperationRow(db, op.id);
-
-    expect(await resolveViewAccess(db, link.token)).toBeNull();
   });
 });
 

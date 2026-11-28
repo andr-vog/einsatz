@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Alert,
   Anchor,
   Badge,
   Button,
@@ -32,17 +33,18 @@ export function OperationsOverview({
   createAction,
   onCloseOperation = succeed,
   onReopenOperation = succeed,
-  onDeleteOperation = succeed,
   onLogout = noop,
   isAdmin = false,
+  traccarProblem = null,
 }: {
   operations: OperationSummary[];
   createAction: OperationFormAction;
   onCloseOperation?: (operationId: string) => Promise<ActionResult>;
   onReopenOperation?: (operationId: string) => Promise<ActionResult>;
-  onDeleteOperation?: (operationId: string) => Promise<ActionResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
+  /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
+  traccarProblem?: string | null;
 }) {
   const [opened, { open, close }] = useDisclosure(false);
 
@@ -65,6 +67,12 @@ export function OperationsOverview({
           <Button onClick={open}>Neuer Einsatz</Button>
         </Group>
       </Group>
+
+      {isAdmin && traccarProblem && (
+        <Alert color="yellow" role="alert" title="Traccar">
+          {traccarProblem}
+        </Alert>
+      )}
 
       {operations.length === 0 ? (
         <Text c="dimmed">Noch kein Einsatz. Eröffne den ersten.</Text>
@@ -103,10 +111,8 @@ export function OperationsOverview({
                   <OperationLifecycleActions
                     name={operation.name}
                     status={operation.status}
-                    isAdmin={isAdmin}
                     onClose={() => onCloseOperation(operation.id)}
                     onReopen={() => onReopenOperation(operation.id)}
-                    onDelete={() => onDeleteOperation(operation.id)}
                   />
                 </Group>
               </Group>

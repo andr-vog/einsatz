@@ -1,7 +1,6 @@
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendEntry } from "@/server/journal/journal";
-import { removeAllDeviceLinks } from "@/server/mapsymbols/map-symbols";
 import { assertUuid } from "@/server/validation";
 import { deleteAllViewLinks } from "@/server/viewlinks/view-links";
 import { OPERATION_OPENED_ENTRY_TEXT } from "./create-operation";
@@ -48,7 +47,6 @@ async function transition(
     await setOperationStatus(tx, id, change.to);
     if (change.to === "closed") {
       // Alte Links dürfen auch nach „Wieder öffnen" nicht mehr funktionieren.
-      await removeAllDeviceLinks(tx, id);
       await deleteAllViewLinks(tx, id);
     }
     await appendEntry(tx, {

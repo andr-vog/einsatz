@@ -8,22 +8,17 @@ import { ConfirmationModal } from "@/app/ConfirmationModal";
 export interface OperationLifecycleActionsProps {
   name: string;
   status: "active" | "closed";
-  isAdmin: boolean;
   onClose: () => Promise<ActionResult>;
   onReopen: () => Promise<ActionResult>;
-  onDelete: () => Promise<ActionResult>;
 }
 
 export function OperationLifecycleActions({
   name,
   status,
-  isAdmin,
   onClose,
   onReopen,
-  onDelete,
 }: OperationLifecycleActionsProps) {
   const [closeConfirmOpen, closeConfirm] = useDisclosure(false);
-  const [deleteConfirmOpen, deleteConfirm] = useDisclosure(false);
 
   return (
     <>
@@ -43,14 +38,6 @@ export function OperationLifecycleActions({
           ) : (
             <Menu.Item onClick={() => onReopen()}>Wieder öffnen</Menu.Item>
           )}
-          {isAdmin && status === "closed" && (
-            <>
-              <Menu.Divider />
-              <Menu.Item color="red" onClick={deleteConfirm.open}>
-                Einsatz löschen
-              </Menu.Item>
-            </>
-          )}
         </Menu.Dropdown>
       </Menu>
 
@@ -62,22 +49,8 @@ export function OperationLifecycleActions({
         onConfirm={onClose}
       >
         <Text>
-          Dabei werden alle Gerätelinks und Ansichtslinks dieses Einsatzes
-          gelöscht. Sie funktionieren auch nach „Wieder öffnen“ nicht mehr.
-        </Text>
-      </ConfirmationModal>
-
-      <ConfirmationModal
-        opened={deleteConfirmOpen}
-        onClose={deleteConfirm.close}
-        title={`Einsatz „${name}“ löschen`}
-        confirmLabel="Endgültig löschen"
-        onConfirm={onDelete}
-      >
-        <Text>
-          Dieser Einsatz wird mit seinem gesamten{" "}
-          <strong>Einsatztagebuch</strong> und allen Kartenobjekten
-          unwiderruflich gelöscht.
+          Dabei werden alle Ansichtslinks dieses Einsatzes gelöscht. Sie
+          funktionieren auch nach „Wieder öffnen“ nicht mehr.
         </Text>
       </ConfirmationModal>
     </>

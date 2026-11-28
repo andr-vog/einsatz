@@ -20,10 +20,10 @@ describe("tokenGeocode", () => {
     const hits: GeoHit[] = [{ label: "Hamburg", lat: 53.55, lng: 9.99 }];
     const fetchMock = mockFetch({ ok: true, body: hits });
 
-    const result = await tokenGeocode("/device", "tok-1", "Hamburg");
+    const result = await tokenGeocode("/view", "tok-1", "Hamburg");
 
     expect(result).toEqual(hits);
-    expect(fetchMock).toHaveBeenCalledWith("/device/tok-1/geocode?q=Hamburg");
+    expect(fetchMock).toHaveBeenCalledWith("/view/tok-1/geocode?q=Hamburg");
   });
 
   it("returns [] on a non-ok response", async () => {

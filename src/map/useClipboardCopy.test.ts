@@ -26,9 +26,9 @@ describe("useClipboardCopy", () => {
     provideClipboard();
     const result = setup();
 
-    await copyWith(result, "https://example.org/device/t");
+    await copyWith(result, "https://example.org/view/t");
 
-    expect(writeText).toHaveBeenCalledWith("https://example.org/device/t");
+    expect(writeText).toHaveBeenCalledWith("https://example.org/view/t");
     expect(result.current.status).toBe("copied");
   });
 

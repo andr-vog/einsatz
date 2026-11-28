@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { appendEntry, listEntries } from "@/server/journal/journal";
-import {
-  createMapSymbol,
-  generateDeviceLink,
-  listMapSymbols,
-  resolveDeviceAccess,
-} from "@/server/mapsymbols/map-symbols";
 import { ValidationError } from "@/server/validation";
 import {
   createViewLink,
@@ -113,34 +107,21 @@ describe("closeOperation / reopenOperation", () => {
   });
 });
 
-describe("closing an operation deletes its Gerätelinks and Ansichtslinks", () => {
+describe("closing an operation deletes its Ansichtslinks", () => {
   async function operationWithLinks(db: Db) {
     const op = await createOperation(db, { name: "Hochwasser" });
     for (const label of ["Leitstelle", "Stab"]) {
       await createViewLink(db, { operationId: op.id, label });
     }
-    for (const lat of [1, 2]) {
-      const symbol = await createMapSymbol(db, {
-        operationId: op.id,
-        composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
-        lat,
-        lng: 2,
-      });
-      await generateDeviceLink(db, symbol.operationId, symbol.id);
-    }
     return op;
   }
 
-  const deviceTokens = async (db: Db, operationId: string) =>
-    (await listMapSymbols(db, operationId)).map((s) => s.deviceLinkToken);
-
-  it("removes every Gerätelink and Ansichtslink of the closed operation", async () => {
+  it("removes every Ansichtslink of the closed operation", async () => {
     const db = await freshDb();
     const op = await operationWithLinks(db);
 
     await closeOperation(db, op.id);
 
-    expect(await deviceTokens(db, op.id)).toEqual([null, null]);
     expect(await listViewLinks(db, op.id)).toEqual([]);
   });
 
@@ -161,17 +142,6 @@ describe("closing an operation deletes its Gerätelinks and Ansichtslinks", () =
   it("keeps old links dead after reopening, while new ones work", async () => {
     const db = await freshDb();
     const op = await createOperation(db, { name: "Hochwasser" });
-    const symbol = await createMapSymbol(db, {
-      operationId: op.id,
-      composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
-      lat: 1,
-      lng: 2,
-    });
-    const oldDeviceToken = await generateDeviceLink(
-      db,
-      symbol.operationId,
-      symbol.id,
-    );
     const oldViewLink = await createViewLink(db, {
       operationId: op.id,
       label: "Leitstelle",
@@ -180,19 +150,10 @@ describe("closing an operation deletes its Gerätelinks and Ansichtslinks", () =
     await closeOperation(db, op.id);
     await reopenOperation(db, op.id);
 
-    expect(await resolveDeviceAccess(db, oldDeviceToken)).toBeNull();
     expect(await resolveViewAccess(db, oldViewLink.token)).toBeNull();
-    const newDeviceToken = await generateDeviceLink(
-      db,
-      symbol.operationId,
-      symbol.id,
-    );
     const newViewLink = await createViewLink(db, {
       operationId: op.id,
       label: "Leitstelle",
-    });
-    expect(await resolveDeviceAccess(db, newDeviceToken)).toEqual({
-      operationId: op.id,
     });
     expect(await resolveViewAccess(db, newViewLink.token)).toEqual({
       operationId: op.id,

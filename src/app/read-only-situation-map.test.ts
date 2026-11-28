@@ -48,7 +48,7 @@ describe("loadReadOnlySituationMap", () => {
     const hiddenImage = await anImageOverlay(db, op.id, "verdeckt.webp");
     await setImageOverlayVisibility(db, op.id, hiddenImage.id, false);
 
-    const map = await loadReadOnlySituationMap(db, op.id, "/device", "tok");
+    const map = await loadReadOnlySituationMap(db, op.id, "/view", "tok");
 
     expect(map?.kmlOverlays.map((o) => o.id)).toEqual([visibleKml.id]);
     expect(map?.imageOverlays.map((o) => o.id)).toEqual([visibleImage.id]);
@@ -62,7 +62,7 @@ describe("loadReadOnlySituationMap", () => {
       await loadReadOnlySituationMap(
         db,
         "00000000-0000-0000-0000-000000000000",
-        "/device",
+        "/view",
         "tok",
       ),
     ).toBeNull();

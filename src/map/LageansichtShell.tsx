@@ -20,6 +20,10 @@ import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { HEADER_HEIGHT } from "@/map/lageansicht-sizes";
+import {
+  type OperationLogItem,
+  OperationLogPanel,
+} from "@/map/OperationLogPanel";
 import { useKeyboardOpen } from "@/map/useKeyboardOpen";
 import { type ViewLinkItem, ViewLinkPanel } from "@/map/ViewLinkPanel";
 import type { OperationStatus } from "@/server/operations/operations";
@@ -54,6 +58,7 @@ export function LageansichtShell({
   viewLinks,
   onCreateViewLink,
   onDeleteViewLink,
+  operationLog,
   onSetDefaultView,
   setDefaultViewDisabled,
   navigation = null,
@@ -66,6 +71,8 @@ export function LageansichtShell({
   viewLinks: ViewLinkItem[];
   onCreateViewLink: (label: string) => Promise<ActionResult>;
   onDeleteViewLink: (id: string) => Promise<ActionResult>;
+  /** Das technische Einsatzprotokoll, nur lesend. */
+  operationLog: OperationLogItem[];
   /** Macht den gerade gezeigten Kartenausschnitt zum Standard-Ausschnitt. */
   onSetDefaultView: () => Promise<ActionResult>;
   /** Am Handy unter ETB und Stärke: dann ist keine Karte zu sehen. */
@@ -75,6 +82,7 @@ export function LageansichtShell({
   children: ReactNode;
 }) {
   const [shareOpened, share] = useDisclosure(false);
+  const [logOpened, log] = useDisclosure(false);
   const [setDefaultViewConfirmationOpened, setDefaultViewConfirmation] =
     useDisclosure(false);
   const keyboardOpen = useKeyboardOpen();
@@ -109,6 +117,7 @@ export function LageansichtShell({
         >
           Standard-Ausschnitt festlegen
         </Menu.Item>
+        <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
         <Menu.Item component={Link} href="/operations">
           Zurück zu Einsätze
         </Menu.Item>
@@ -209,6 +218,17 @@ export function LageansichtShell({
             onCreate={onCreateViewLink}
             onDelete={onDeleteViewLink}
           />
+        </Modal>
+        <Modal
+          stackId="technisches-einsatzprotokoll"
+          opened={logOpened}
+          onClose={log.close}
+          returnFocus={false}
+          onExitTransitionEnd={focusMenuButton}
+          title="Technisches Einsatzprotokoll"
+          size="lg"
+        >
+          <OperationLogPanel entries={operationLog} />
         </Modal>
       </Modal.Stack>
       <ConfirmationModal

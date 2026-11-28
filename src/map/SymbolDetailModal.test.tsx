@@ -17,8 +17,7 @@ import { aSymbol } from "./symbol.fixtures";
 
 type Props = ComponentProps<typeof SymbolDetailModal>;
 
-const token = "secret-token-123";
-const rk1 = (deviceLinkToken: string | null = null) =>
+const rk1 = () =>
   aSymbol({
     lat: 1,
     lng: 2,
@@ -27,17 +26,15 @@ const rk1 = (deviceLinkToken: string | null = null) =>
       organisation: "hilfsorganisation",
       text: "RK 1",
     },
-    deviceLinkToken,
   });
 
 async function openDetail(over: Partial<Props> = {}) {
   const props: Props = {
-    symbol: rk1(token),
+    symbol: rk1(),
     onClose: vi.fn(),
     onUpdate: vi.fn(async () => ({})),
     onDelete: vi.fn(async () => ({})),
-    onGenerateDeviceLink: vi.fn(async () => ({})),
-    onRemoveDeviceLink: vi.fn(async () => ({})),
+    traccar: null,
     ...over,
   };
   // The workspace closes the dialog by clearing the symbol.
@@ -134,10 +131,47 @@ describe("SymbolDetailModal", () => {
     await waitFor(() => expect(detailDialog()).toBeNull());
   });
 
-  it("generates a device link", async () => {
-    const { props } = await openDetail({ symbol: rk1() });
-    await userEvent.click(screen.getByText(/Gerätelink erzeugen/));
-    expect(props.onGenerateDeviceLink).toHaveBeenCalledWith("s1");
+  describe("with Traccar set up", () => {
+    const traccar = () => ({
+      onListDevices: vi.fn(async () => ({
+        devices: [
+          { id: 7, name: "GPS RTW", status: "online", lastUpdate: null },
+        ],
+      })),
+      onAssign: vi.fn(async (): Promise<ActionResult> => ({})),
+      onUnassign: vi.fn(async (): Promise<ActionResult> => ({})),
+    });
+
+    it("assigns a device to this Kartenzeichen", async () => {
+      const actions = traccar();
+      await openDetail({ symbol: rk1(), traccar: actions });
+      await userEvent.click(
+        await screen.findByRole("combobox", { name: "Traccar-Gerät" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("option", { name: /GPS RTW/ }),
+      );
+      expect(actions.onAssign).toHaveBeenCalledWith("s1", 7);
+    });
+
+    it("lets the assigned device go", async () => {
+      const actions = traccar();
+      await openDetail({
+        symbol: { ...rk1(), traccarDeviceId: 7 },
+        traccar: actions,
+      });
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Zuordnung lösen" }),
+      );
+      expect(actions.onUnassign).toHaveBeenCalledWith("s1");
+    });
+  });
+
+  it("offers no Traccar device without Traccar", async () => {
+    await openDetail({ symbol: rk1() });
+    expect(
+      screen.queryByRole("combobox", { name: "Traccar-Gerät" }),
+    ).toBeNull();
   });
 
   describe("confirming", () => {
@@ -148,22 +182,6 @@ describe("SymbolDetailModal", () => {
         opener: () => screen.getByRole("button", { name: "Löschen" }),
         confirmLabel: "Endgültig löschen",
         action: "onDelete",
-      },
-      {
-        name: "regenerating the device link",
-        title: "Gerätelink neu generieren",
-        opener: () =>
-          screen.getByRole("button", { name: "Gerätelink neu generieren" }),
-        confirmLabel: "Neu generieren",
-        action: "onGenerateDeviceLink",
-      },
-      {
-        name: "removing the device link",
-        title: "Gerätelink entfernen",
-        opener: () =>
-          screen.getByRole("button", { name: "Gerätelink entfernen" }),
-        confirmLabel: "Entfernen",
-        action: "onRemoveDeviceLink",
       },
     ] as const;
 
@@ -227,7 +245,7 @@ describe("SymbolDetailModal", () => {
 
       expect(onDelete).not.toHaveBeenCalled();
       expect(dialog).toHaveTextContent(
-        "Das Kartenzeichen verschwindet von der Lagekarte, ein Gerätelink wird ungültig. Das lässt sich nicht rückgängig machen.",
+        "Das Kartenzeichen verschwindet von der Lagekarte. Das lässt sich nicht rückgängig machen.",
       );
       const confirm = within(dialog).getByRole("button", {
         name: "Endgültig löschen",
@@ -291,68 +309,6 @@ describe("SymbolDetailModal", () => {
       expect(
         screen.queryByRole("dialog", { name: "Kartenzeichen löschen" }),
       ).toBeNull();
-    });
-
-    it("keeps the detail open after regenerating and shows the new link", async () => {
-      const { props, rerenderWith } = await openDetail();
-      await userEvent.click(
-        screen.getByRole("button", { name: "Gerätelink neu generieren" }),
-      );
-      const dialog = await screen.findByRole("dialog", {
-        name: "Gerätelink neu generieren",
-      });
-
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Neu generieren" }),
-      );
-
-      expect(props.onGenerateDeviceLink).toHaveBeenCalledWith("s1");
-      await waitFor(() =>
-        expect(
-          screen.queryByRole("dialog", { name: "Gerätelink neu generieren" }),
-        ).toBeNull(),
-      );
-      expect(detailDialog()).toBeInTheDocument();
-      await waitFor(() =>
-        expect(
-          screen.getByRole("button", { name: "Gerätelink neu generieren" }),
-        ).toHaveFocus(),
-      );
-
-      rerenderWith({ symbol: rk1("fresh-token") });
-
-      expect(screen.getByLabelText("Gerätelink")).toHaveValue(
-        `${window.location.origin}/device/fresh-token`,
-      );
-    });
-
-    it("keeps the detail open after removing the device link and then offers a new one", async () => {
-      const { props, rerenderWith } = await openDetail();
-      await userEvent.click(
-        screen.getByRole("button", { name: "Gerätelink entfernen" }),
-      );
-      const dialog = await screen.findByRole("dialog", {
-        name: "Gerätelink entfernen",
-      });
-
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Entfernen" }),
-      );
-
-      expect(props.onRemoveDeviceLink).toHaveBeenCalledWith("s1");
-      await waitFor(() =>
-        expect(
-          screen.queryByRole("dialog", { name: "Gerätelink entfernen" }),
-        ).toBeNull(),
-      );
-      expect(detailDialog()).toBeInTheDocument();
-
-      rerenderWith({ symbol: rk1(null) });
-
-      expect(
-        screen.getByRole("button", { name: "Gerätelink erzeugen" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByLabelText("Gerätelink")).toBeNull();
     });
   });
 });

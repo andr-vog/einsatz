@@ -27,7 +27,6 @@ import {
   moveImageOnMap,
   noModeBand,
   openAreaEditor,
-  openSymbolDetail,
   type RenderedMapView,
   renderMapView,
   startDrawing,
@@ -321,26 +320,6 @@ describe("SituationMapView", () => {
         await clickAndConfirm("Löschen", "Endgültig löschen");
       },
       "onDelete",
-      [SYMBOL.id],
-    ],
-    [
-      "generates a device link from the Kartenzeichen detail",
-      { symbols: [SYMBOL] },
-      async (view) => {
-        await openSymbolDetail(view, SYMBOL.id);
-        await click(/Gerätelink erzeugen/);
-      },
-      "onGenerateDeviceLink",
-      [SYMBOL.id],
-    ],
-    [
-      "removes a device link from the Kartenzeichen detail once confirmed",
-      { symbols: [{ ...SYMBOL, deviceLinkToken: "token-1" }] },
-      async (view) => {
-        await openSymbolDetail(view, SYMBOL.id);
-        await clickAndConfirm("Gerätelink entfernen", "Entfernen");
-      },
-      "onRemoveDeviceLink",
       [SYMBOL.id],
     ],
     [

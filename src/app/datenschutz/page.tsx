@@ -30,8 +30,8 @@ export default function DatenschutzPage() {
           die Anwendung eingegeben werden – insbesondere keine Gesundheits- oder
           anderen besonderen Daten nach Art. 9 DSGVO. Unvermeidbar verarbeitet
           werden im Wesentlichen nur Daten der angemeldeten Nutzenden selbst
-          (Anmeldedaten, Protokoll- und Urheberangaben, freiwillige
-          Standortmeldung), die nachfolgend beschrieben sind.
+          (Anmeldedaten, Protokoll- und Urheberangaben), die nachfolgend
+          beschrieben sind.
         </Text>
 
         <Stack gap="xs">
@@ -179,44 +179,21 @@ export default function DatenschutzPage() {
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            7. Standortdaten
+            7. Ansichtslinks
           </Title>
           <Text>
-            Über einen Gerätelink kann eine Ansicht geöffnet werden, in der das
-            Endgerät seinen Standort meldet. Die betroffene Person öffnet den
-            Link selbst und gibt die Standortermittlung im Browser aktiv frei;
-            daraufhin wird die geografische Position des Geräts an die Anwendung
-            übertragen und als Position des zugehörigen Kartenzeichens auf der
-            Lagekarte dargestellt. Gespeichert wird jeweils nur die zuletzt
-            gemeldete Position; ein Bewegungsverlauf (Track) wird nicht
-            angelegt. Der Zugang ist an das jeweilige Gerätelink-Token und den
-            laufenden Einsatz gebunden.
-          </Text>
-          <Text>
-            Soweit die Position einer identifizierbaren Person zugeordnet werden
-            kann, handelt es sich um personenbezogene Daten. Rechtsgrundlage ist
-            die Einwilligung, die durch das eigenständige Öffnen des Gerätelinks
-            und die aktive Standortfreigabe erteilt wird (Art. 6 Abs. 1 lit. a
-            DSGVO). Die Einwilligung ist freiwillig und kann jederzeit für die
-            Zukunft widerrufen werden, indem die Ansicht geschlossen oder die
-            Standortfreigabe im Browser entzogen wird.
-          </Text>
-          <Text>
-            Daneben kann ein Einsatz rein lesende Ansichtslinks bereitstellen,
-            über die die Lagekarte ohne Anmeldung nur betrachtet wird. Über
-            einen Ansichtslink wird kein Standort abgefragt oder übertragen; er
+            Ein Einsatz kann rein lesende Ansichtslinks bereitstellen, über die
+            die Lagekarte ohne Anmeldung nur betrachtet wird. Über einen
+            Ansichtslink wird kein Standort abgefragt oder übertragen; er
             begründet gegenüber der oben beschriebenen Kartendarstellung und
             Ortssuche keine weitergehende Verarbeitung personenbezogener Daten.
           </Text>
           <Text>
-            Ein Gerätelink oder Ansichtslink kann in der Lageführung jederzeit
-            entfernt werden; er wird dabei gelöscht. Beim Abschließen eines
-            Einsatzes werden alle Gerätelinks und Ansichtslinks dieses Einsatzes
-            gelöscht. Ein gelöschter Link zeigt danach nur noch „Zugang
-            beendet", auch wenn der Einsatz wieder geöffnet wird. Die zuletzt
-            gemeldete Position bleibt als Position des Kartenzeichens auf der
-            Lagekarte, bis das Kartenzeichen verschoben oder gelöscht wird,
-            längstens bis der Einsatz gelöscht wird (Abschnitt 12).
+            Ein Ansichtslink kann in der Lageführung jederzeit entfernt werden;
+            er wird dabei gelöscht. Beim Abschließen eines Einsatzes werden alle
+            Ansichtslinks dieses Einsatzes gelöscht. Ein gelöschter Link zeigt
+            danach nur noch „Zugang beendet", auch wenn der Einsatz wieder
+            geöffnet wird.
           </Text>
         </Stack>
 
@@ -292,7 +269,7 @@ export default function DatenschutzPage() {
             können personenbezogene Inhalte enthalten, soweit sie durch die
             Nutzenden hochgeladen werden. Zweck ist die Darstellung als Overlay
             auf der Lagekarte. Die Dateien werden zusammen mit dem Einsatz
-            aufbewahrt und gelöscht (Abschnitt 12).
+            aufbewahrt (Abschnitt 12).
           </Text>
         </Stack>
 
@@ -302,19 +279,15 @@ export default function DatenschutzPage() {
           </Title>
           <Text>
             Ein Einsatz wird mit seinem Einsatztagebuch einschließlich früherer
-            Fassungen, seinen Kartenobjekten und seinen Uploads aufbewahrt, bis
-            ein Admin ihn löscht; gelöscht werden kann ein Einsatz erst, nachdem
-            er abgeschlossen wurde. Mit dem Einsatz werden alle zugehörigen
-            Daten und Dateien gelöscht. Darüber hinaus gibt es keine
-            automatischen Löschfristen.
+            Fassungen, seinen Kartenobjekten und seinen Uploads ohne
+            automatische Löschfrist aufbewahrt.
           </Text>
           <Text>
             Sitzungen enden nach 24 Stunden ohne Nutzung, spätestens nach 30
-            Tagen (Abschnitt 5). Gerätelinks und Ansichtslinks werden beim
-            Entfernen und beim Abschließen des Einsatzes gelöscht (Abschnitt 7).
-            Nutzerkonten bleiben bestehen, bis ein Admin sie löscht. Der
-            Nutzername bleibt dabei als Urheber in den Einträgen des
-            Einsatztagebuchs erhalten, bis der Einsatz gelöscht wird.
+            Tagen (Abschnitt 5). Ansichtslinks werden beim Entfernen und beim
+            Abschließen des Einsatzes gelöscht (Abschnitt 7). Nutzerkonten
+            bleiben bestehen, bis ein Admin sie löscht. Der Nutzername bleibt
+            dabei als Urheber in den Einträgen des Einsatztagebuchs erhalten.
           </Text>
         </Stack>
 
