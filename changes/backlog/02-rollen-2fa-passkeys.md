@@ -40,6 +40,7 @@ Angemeldete Nutzer haben klar getrennte Rechte und melden sich mit einem zweiten
 ## Sicherheit
 
 - Rate-Limiting und vorübergehende Sperre bei Fehlversuchen (Passwort, TOTP).
+- Prüfung gegen eine Liste häufiger Passwörter.
 - Sitzungen nach Passwortwechsel, 2FA-Reset oder Rollenwechsel invalidieren.
 - Sitzungs-Cookies mit `HttpOnly`, `Secure`, `SameSite=Lax` oder strenger.
 - Anmeldeereignisse (erfolgreich, fehlgeschlagen, 2FA-Reset) im Systemprotokoll: für technische Ereignisse ohne Einsatzbezug, nicht änderbar, getrennt vom ETB und vom technischen Einsatzprotokoll.
