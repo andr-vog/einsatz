@@ -467,6 +467,9 @@ describe("verifySecondFactor", () => {
       kind: "wiederherstellungscode-genutzt",
       actor: "anna",
       text: "Wiederherstellungscode von „anna“ genutzt, noch 9 übrig",
+      // Bleibt dauerhaft; die IP steht nur im Anmeldeeintrag, der nach
+      // 90 Tagen gelöscht wird.
+      ip: null,
     });
   });
 
