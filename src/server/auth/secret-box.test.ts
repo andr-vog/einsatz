@@ -8,6 +8,7 @@ import {
 } from "./secret-box";
 
 const KEY = randomBytes(32).toString("base64");
+const CTX = "users.totp_secret:00000000-0000-0000-0000-000000000001";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -17,27 +18,61 @@ afterEach(() => {
 describe("sealSecret and openSecret", () => {
   it("encrypt and decrypt with AUTH_ENCRYPTION_KEY, differently each time", () => {
     vi.stubEnv("AUTH_ENCRYPTION_KEY", KEY);
-    const a = sealSecret("JBSWY3DPEHPK3PXP");
-    const b = sealSecret("JBSWY3DPEHPK3PXP");
-    expect(a).toMatch(/^v1:/);
+    const a = sealSecret("JBSWY3DPEHPK3PXP", CTX);
+    const b = sealSecret("JBSWY3DPEHPK3PXP", CTX);
+    expect(a).toMatch(/^v2:/);
     expect(a).not.toContain("JBSWY3DPEHPK3PXP");
     expect(a).not.toBe(b);
-    expect(openSecret(a)).toBe("JBSWY3DPEHPK3PXP");
+    expect(openSecret(a, CTX)).toBe("JBSWY3DPEHPK3PXP");
   });
 
   it("refuses a sealed secret that was changed or sealed with another key", () => {
     vi.stubEnv("AUTH_ENCRYPTION_KEY", KEY);
-    const sealed = sealSecret("JBSWY3DPEHPK3PXP");
+    const sealed = sealSecret("JBSWY3DPEHPK3PXP", CTX);
     const [v, iv, tag, data] = sealed.split(":");
     const flipped = Buffer.from(data, "base64");
     flipped[0] ^= 1;
     expect(() =>
-      openSecret([v, iv, tag, flipped.toString("base64")].join(":")),
+      openSecret([v, iv, tag, flipped.toString("base64")].join(":"), CTX),
     ).toThrow();
 
     vi.stubEnv("AUTH_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
-    expect(() => openSecret(sealed)).toThrow();
-    expect(() => openSecret("v2:a:b:c")).toThrow(/Unbekanntes Format/);
+    expect(() => openSecret(sealed, CTX)).toThrow();
+    expect(() => openSecret("v9:a:b:c", CTX)).toThrow(/Unbekanntes Format/);
+  });
+});
+
+describe("sealSecret and openSecret, hardened", () => {
+  it("bind a secret to its context, so it cannot be copied to another row or column", () => {
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", KEY);
+    const sealed = sealSecret("JBSWY3DPEHPK3PXP", CTX);
+    expect(() =>
+      openSecret(
+        sealed,
+        "users.totp_secret:00000000-0000-0000-0000-000000000002",
+      ),
+    ).toThrow();
+    expect(() =>
+      openSecret(
+        sealed,
+        "sessions.totp_pending_secret:00000000-0000-0000-0000-000000000001",
+      ),
+    ).toThrow();
+  });
+
+  it("refuse a shortened authentication tag", () => {
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", KEY);
+    const [v, iv, tag, data] = sealSecret("JBSWY3DPEHPK3PXP", CTX).split(":");
+    const short = Buffer.from(tag, "base64").subarray(0, 4).toString("base64");
+    expect(() => openSecret([v, iv, short, data].join(":"), CTX)).toThrow();
+  });
+
+  it("refuse the earlier format without context", () => {
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", KEY);
+    const [, iv, tag, data] = sealSecret("JBSWY3DPEHPK3PXP", CTX).split(":");
+    expect(() => openSecret(["v1", iv, tag, data].join(":"), CTX)).toThrow(
+      /Unbekanntes Format/,
+    );
   });
 });
 

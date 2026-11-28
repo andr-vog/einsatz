@@ -38,6 +38,24 @@ const epochOf = (now: Date) => Math.floor(now.getTime() / 1000);
  */
 export type EnrollmentOwner = { challenge: string } | { session: string };
 
+/**
+ * Der Kontext, an den ein verschlüsseltes Geheimnis gebunden ist: Spalte und
+ * Nutzer. Kopiert in eine andere Zeile oder Spalte, lässt es sich nicht mehr
+ * öffnen.
+ */
+const secretContext = (
+  column:
+    | "users.totp_secret"
+    | "login_challenges.totp_pending_secret"
+    | "sessions.totp_pending_secret",
+  userId: string,
+) => `${column}:${userId}`;
+
+const pendingColumn = (owner: EnrollmentOwner) =>
+  "challenge" in owner
+    ? "login_challenges.totp_pending_secret"
+    : "sessions.totp_pending_secret";
+
 /** So lange gilt eine auf der Kontoseite begonnene Einrichtung. */
 export const SESSION_ENROLLMENT_TTL_MS = 15 * 60_000;
 
@@ -119,10 +137,18 @@ export async function pendingTotpEnrollment(
   if (!row) throw enrollmentExpired();
   let secret: string;
   if (row.pending) {
-    secret = openSecret(row.pending);
+    secret = openSecret(
+      row.pending,
+      secretContext(pendingColumn(owner), row.user_id),
+    );
   } else {
     secret = generateSecret();
-    await storePending(db, owner, sealSecret(secret), now);
+    await storePending(
+      db,
+      owner,
+      sealSecret(secret, secretContext(pendingColumn(owner), row.user_id)),
+      now,
+    );
   }
   return {
     secret,
@@ -181,7 +207,10 @@ export async function confirmTotpEnrollment(
       if ("challenge" in owner) await deleteChallenge(tx, owner.challenge);
       return { status: "expired" };
     }
-    const secret = openSecret(row.pending);
+    const secret = openSecret(
+      row.pending,
+      secretContext(pendingColumn(owner), userId),
+    );
     const step = checkCode(secret, code, null, now);
     if (step === null) {
       if (lastAttempt && "challenge" in owner) {
@@ -194,7 +223,12 @@ export async function confirmTotpEnrollment(
       `UPDATE users
           SET totp_secret = $2, totp_enabled_at = $3, totp_last_step = $4
         WHERE id = $1`,
-      [userId, sealSecret(secret), now.toISOString(), step],
+      [
+        userId,
+        sealSecret(secret, secretContext("users.totp_secret", userId)),
+        now.toISOString(),
+        step,
+      ],
     );
     if ("challenge" in owner) {
       await tx.query(
@@ -249,7 +283,12 @@ export async function verifyUserTotp(
   if (!sealed) return false;
   const lastStep =
     rows[0].totp_last_step === null ? null : Number(rows[0].totp_last_step);
-  const step = checkCode(openSecret(sealed), code, lastStep, now);
+  const step = checkCode(
+    openSecret(sealed, secretContext("users.totp_secret", userId)),
+    code,
+    lastStep,
+    now,
+  );
   if (step === null) return false;
   // Nur der erste von zwei gleichzeitigen Versuchen mit demselben Code zählt.
   const updated = await db.query(

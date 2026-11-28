@@ -8,7 +8,9 @@ import {
 
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
-const VERSION = "v1";
+const TAG_BYTES = 16;
+/** v2: mit Kontext (AAD) und festem 16-Byte-Tag; v1 (ohne) gilt nicht mehr. */
+const VERSION = "v2";
 
 /** Nur außerhalb der Produktion, wenn AUTH_ENCRYPTION_KEY fehlt. */
 const DEVELOPMENT_KEY = createHash("sha256")
@@ -48,18 +50,30 @@ export function authEncryptionKey(): Buffer {
   return key;
 }
 
-/** Verschlüsselt mit AES-256-GCM; das Ergebnis trägt seine Formatversion. */
-export function sealSecret(plain: string): string {
+/**
+ * Verschlüsselt mit AES-256-GCM; das Ergebnis trägt seine Formatversion.
+ * `context` (Spalte und Nutzer-ID) geht als zusätzliche authentisierte
+ * Angabe ein: Wer Schreibzugriff auf die Datenbank hat, kann ein Geheimnis
+ * nicht in eine andere Zeile oder Spalte kopieren, es ließe sich dort nicht
+ * mehr öffnen.
+ */
+export function sealSecret(plain: string, context: string): string {
   const iv = randomBytes(IV_BYTES);
-  const cipher = createCipheriv("aes-256-gcm", authEncryptionKey(), iv);
+  const cipher = createCipheriv("aes-256-gcm", authEncryptionKey(), iv, {
+    authTagLength: TAG_BYTES,
+  });
+  cipher.setAAD(Buffer.from(context, "utf8"));
   const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return [VERSION, iv, cipher.getAuthTag(), data]
     .map((part) => (typeof part === "string" ? part : part.toString("base64")))
     .join(":");
 }
 
-/** Entschlüsselt, was {@link sealSecret} verschlüsselt hat; wirft bei Manipulation. */
-export function openSecret(sealed: string): string {
+/**
+ * Entschlüsselt, was {@link sealSecret} mit demselben `context` verschlüsselt
+ * hat; wirft bei Manipulation, anderem Kontext oder verkürztem Tag.
+ */
+export function openSecret(sealed: string, context: string): string {
   const [version, iv, tag, data] = sealed.split(":");
   if (version !== VERSION || !iv || !tag || data === undefined) {
     throw new Error("Unbekanntes Format eines verschlüsselten Geheimnisses.");
@@ -68,7 +82,9 @@ export function openSecret(sealed: string): string {
     "aes-256-gcm",
     authEncryptionKey(),
     Buffer.from(iv, "base64"),
+    { authTagLength: TAG_BYTES },
   );
+  decipher.setAAD(Buffer.from(context, "utf8"));
   decipher.setAuthTag(Buffer.from(tag, "base64"));
   return Buffer.concat([
     decipher.update(Buffer.from(data, "base64")),
