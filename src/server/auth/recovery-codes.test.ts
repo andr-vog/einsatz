@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { createHash, randomBytes } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 import { freshDb } from "@/test/db";
 import {
@@ -8,6 +9,10 @@ import {
   replaceRecoveryCodes,
 } from "./recovery-codes";
 import { insertUser } from "./users";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 async function anna(db: Db) {
   return insertUser(db, {
@@ -37,6 +42,35 @@ describe("recovery codes", () => {
     );
     expect(rows.map((r) => r.code_hash).join()).not.toContain(codes[0]);
     expect(await countRecoveryCodes(db, user.id)).toBe(10);
+  });
+
+  it("stores a keyed hash: worthless without AUTH_ENCRYPTION_KEY and bound to the Nutzer", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const [code] = await replaceRecoveryCodes(db, user.id);
+    const { rows } = await db.query<{ code_hash: string }>(
+      "SELECT code_hash FROM recovery_codes",
+    );
+    const plain = createHash("sha256")
+      .update(code.replaceAll("-", ""))
+      .digest("hex");
+    expect(rows.map((r) => r.code_hash)).not.toContain(plain);
+
+    // Kopiert jemand den Hash zu einem anderen Konto, gilt er dort nicht.
+    const bert = await insertUser(db, {
+      username: "bert",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    await db.query(
+      "INSERT INTO recovery_codes (user_id, code_hash) SELECT $1, code_hash FROM recovery_codes WHERE user_id = $2",
+      [bert.id, user.id],
+    );
+    expect(await redeemRecoveryCode(db, bert.id, code)).toBe(false);
+
+    // Mit einem anderen Schlüssel passt kein Code mehr.
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    expect(await redeemRecoveryCode(db, user.id, code)).toBe(false);
   });
 
   it("accepts each code once, however it is typed", async () => {

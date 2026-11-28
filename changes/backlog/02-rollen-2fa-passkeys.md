@@ -41,8 +41,8 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 
 - Einrichtung per QR-Code für Authenticator-Apps, Bestätigung mit einem Code vor Aktivierung.
 - Pflicht für Admin und Führung; per Einstellung für alle Rollen erzwingbar. **Einstellungen** sind vorerst nur diese eine, gespeichert in der Datenbank und auf einer Admin-Seite änderbar; jede Änderung steht im Systemprotokoll.
-- Das TOTP-Geheimnis wird mit `AUTH_ENCRYPTION_KEY` verschlüsselt gespeichert; der Schlüssel ist in Produktion Pflicht. Geht er verloren, sind alle TOTP-Einrichtungen ungültig.
-- 10 Wiederherstellungscodes, einmalig nutzbar, nur gehasht gespeichert.
+- Das TOTP-Geheimnis wird mit `AUTH_ENCRYPTION_KEY` verschlüsselt gespeichert; der Schlüssel ist in Produktion Pflicht. Geht er verloren, sind alle TOTP-Einrichtungen und Wiederherstellungscodes ungültig.
+- 10 Wiederherstellungscodes, einmalig nutzbar, nur als HMAC über Nutzer und Code gespeichert, mit einem per HKDF aus `AUTH_ENCRYPTION_KEY` abgeleiteten Schlüssel. Codes aus Vorabständen (nur Testumgebungen) gelten damit nicht mehr; eine Migration ist dafür nicht vorgesehen.
 - Admin kann 2FA eines Nutzers zurücksetzen, nicht die eigene; das beendet alle Sitzungen des Nutzers und steht im Systemprotokoll.
 - Der Eintrag in der Authenticator-App heißt nach `TOTP_ISSUER` (Standard „Einsatz (DRK)“), mit dem Nutzernamen als Konto.
 - Anmeldung mit TOTP in zwei Schritten: Nach richtigem Passwort gilt eine **Vor-Anmeldung** 5 Minuten mit höchstens 5 Versuchen. Jeder Versuch ist verbucht, bevor er geprüft wird, und gleichzeitige Versuche eines Kontos laufen nacheinander, damit parallele Anfragen weder diese Grenze noch die Kontosperre umgehen. Der zweite Faktor zählt gegen dasselbe IP-Limit wie die Passwort-Anmeldung. Wo der zweite Faktor Pflicht ist, er aber fehlt, führt die Anmeldung durch die Einrichtung. Erst die vollständige Anmeldung steht im Systemprotokoll und setzt die Fehlversuche zurück.

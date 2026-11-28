@@ -2,6 +2,7 @@ import {
   createCipheriv,
   createDecipheriv,
   createHash,
+  hkdfSync,
   randomBytes,
 } from "node:crypto";
 
@@ -73,4 +74,21 @@ export function openSecret(sealed: string): string {
     decipher.update(Buffer.from(data, "base64")),
     decipher.final(),
   ]).toString("utf8");
+}
+
+/**
+ * Ein eigener Schlüssel für einen Zweck (etwa die Hashes der
+ * Wiederherstellungscodes), per HKDF aus `AUTH_ENCRYPTION_KEY` abgeleitet:
+ * So dient derselbe Schlüssel nie zwei Verfahren.
+ */
+export function derivedKey(purpose: string): Buffer {
+  return Buffer.from(
+    hkdfSync(
+      "sha256",
+      authEncryptionKey(),
+      Buffer.alloc(0),
+      purpose,
+      KEY_BYTES,
+    ),
+  );
 }
