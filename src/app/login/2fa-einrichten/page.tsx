@@ -5,10 +5,10 @@ import {
   loginChallengeToken,
 } from "@/server/auth/current-user";
 import { findChallenge } from "@/server/auth/login-challenges";
-import { pendingTotpEnrollment } from "@/server/auth/totp";
+import { hasTotp, pendingTotpEnrollment } from "@/server/auth/totp";
 import { getDb } from "@/server/db/pg";
-import { confirmEnrollmentAction } from "./actions";
-import { EnrollmentForm } from "./EnrollmentForm";
+import { confirmEnrollmentAction, finishEnrollmentAction } from "./actions";
+import { EnrollmentDone, EnrollmentForm } from "./EnrollmentForm";
 
 /**
  * Pflicht-Einrichtung von TOTP bei der Anmeldung (Admin, Führung oder
@@ -22,6 +22,15 @@ export default async function EnrollmentPage() {
     ? await findChallenge(db, token, "einrichtung")
     : null;
   if (!challenge) redirect("/login");
+  // Schon bestätigt (etwa neu geladen, bevor „weiter“ gedrückt war): kein
+  // neues Geheimnis, nur noch der Weg weiter.
+  if (await hasTotp(db, challenge.userId)) {
+    return (
+      <Container size="xs">
+        <EnrollmentDone onContinue={finishEnrollmentAction} />
+      </Container>
+    );
+  }
   const { uri, secret } = await pendingTotpEnrollment(db, challenge.userId);
   return (
     <Container size="xs">
@@ -29,6 +38,7 @@ export default async function EnrollmentPage() {
         action={confirmEnrollmentAction}
         uri={uri}
         secret={secret}
+        onContinue={finishEnrollmentAction}
       />
     </Container>
   );

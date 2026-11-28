@@ -13,7 +13,8 @@ vi.mock("next/headers", () => ({
     get: () => (state.token ? { value: state.token } : undefined),
   }),
 }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
   redirect: (to: string) => {
     throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
   },

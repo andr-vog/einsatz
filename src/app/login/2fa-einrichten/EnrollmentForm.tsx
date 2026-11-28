@@ -41,6 +41,10 @@ export interface EnrollmentFormProps {
   next?: string;
   /** Der Satz vor der Anleitung; bei der Anmeldung: die Pflicht. */
   intro?: string;
+  /** Bei der Anmeldung: meldet nach dem Notieren an, statt nur zu verlinken. */
+  onContinue?: () => Promise<void>;
+  /** Auf derselben Seite: was nach dem Notieren geschieht, statt eines Links. */
+  onDone?: () => void;
 }
 
 /** Richtet TOTP ein: QR-Code scannen, Code bestätigen, Codes notieren. */
@@ -50,11 +54,20 @@ export function EnrollmentForm({
   secret,
   next = "/operations",
   intro = "Für dieses Konto ist ein zweiter Faktor Pflicht.",
+  onContinue,
+  onDone,
 }: EnrollmentFormProps) {
   const [state, formAction, pending] = useActionState(action, {});
 
   if (state.recoveryCodes) {
-    return <RecoveryCodes codes={state.recoveryCodes} next={next} />;
+    return (
+      <RecoveryCodes
+        codes={state.recoveryCodes}
+        next={next}
+        onContinue={onContinue}
+        onDone={onDone}
+      />
+    );
   }
 
   return (
@@ -120,9 +133,13 @@ export function EnrollmentForm({
 export function RecoveryCodes({
   codes,
   next,
+  onContinue,
+  onDone,
 }: {
   codes: string[];
   next: string;
+  onContinue?: () => Promise<void>;
+  onDone?: () => void;
 }) {
   return (
     <Paper withBorder shadow="sm" p="lg" maw={420} mx="auto" mt="xl">
@@ -143,9 +160,43 @@ export function RecoveryCodes({
         <List size="sm" c="dimmed">
           <List.Item>Neue Codes gibt es jederzeit unter „Konto“.</List.Item>
         </List>
-        <Button component={Link} href={next}>
-          Codes notiert, weiter
-        </Button>
+        {onContinue ? (
+          <form action={onContinue}>
+            <Button type="submit" fullWidth>
+              Codes notiert, weiter
+            </Button>
+          </form>
+        ) : onDone ? (
+          <Button onClick={onDone}>Codes notiert, weiter</Button>
+        ) : (
+          <Button component={Link} href={next}>
+            Codes notiert, weiter
+          </Button>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/** Die Einrichtung ist bestätigt; die Codes wurden schon angezeigt. */
+export function EnrollmentDone({
+  onContinue,
+}: {
+  onContinue: () => Promise<void>;
+}) {
+  return (
+    <Paper withBorder shadow="sm" p="lg" maw={420} mx="auto" mt="xl">
+      <Stack>
+        <Title order={2}>Zwei-Faktor-Anmeldung eingerichtet</Title>
+        <Text size="sm">
+          Die Wiederherstellungscodes wurden bereits angezeigt. Neue gibt es
+          jederzeit unter „Konto“.
+        </Text>
+        <form action={onContinue}>
+          <Button type="submit" fullWidth>
+            Weiter
+          </Button>
+        </form>
       </Stack>
     </Paper>
   );

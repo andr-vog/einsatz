@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test/render";
+import { render, routerRefresh, screen } from "@/test/render";
 import { TwoFactorPanel, type TwoFactorPanelProps } from "./TwoFactorPanel";
 
 function setup(over: Partial<TwoFactorPanelProps> = {}) {
@@ -46,7 +46,8 @@ describe("TwoFactorPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows new recovery codes once they are made", async () => {
+  it("shows new recovery codes once they are made, and hides them and reloads the page once noted", async () => {
+    routerRefresh.mockClear();
     setup({
       regenerateAction: async () => ({
         recoveryCodes: Array.from(
@@ -67,9 +68,42 @@ describe("TwoFactorPanel", () => {
     expect(await screen.findByTestId("recovery-codes")).toHaveTextContent(
       "CCCC-DDDD-00",
     );
-    expect(
-      screen.getByRole("link", { name: "Codes notiert, weiter" }),
-    ).toHaveAttribute("href", "/account");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Codes notiert, weiter" }),
+    );
+
+    expect(screen.queryByTestId("recovery-codes")).toBeNull();
+    expect(routerRefresh).toHaveBeenCalled();
+  });
+
+  it("reloads the page once the codes of a new setup are noted", async () => {
+    routerRefresh.mockClear();
+    setup({
+      enabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+      setupAction: async () => ({
+        recoveryCodes: Array.from(
+          { length: 10 },
+          (_, i) => `EEEE-FFFF-${i}${i}`,
+        ),
+      }),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+    await userEvent.type(
+      await screen.findByLabelText(/Code aus der App/),
+      "123456",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+    await screen.findByTestId("recovery-codes");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Codes notiert, weiter" }),
+    );
+
+    expect(screen.queryByTestId("recovery-codes")).toBeNull();
+    expect(routerRefresh).toHaveBeenCalled();
   });
 
   it("starts the setup where TOTP is not on yet", async () => {

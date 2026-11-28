@@ -10,6 +10,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
@@ -68,6 +69,7 @@ function NotEnabled({ required, onStart, setupAction }: TwoFactorPanelProps) {
     secret: string;
   } | null>(null);
   const starting = useActionRunner();
+  const router = useRouter();
 
   if (enrollment) {
     return (
@@ -76,6 +78,10 @@ function NotEnabled({ required, onStart, setupAction }: TwoFactorPanelProps) {
         uri={enrollment.uri}
         secret={enrollment.secret}
         next="/account"
+        onDone={() => {
+          setEnrollment(null);
+          router.refresh();
+        }}
         intro="Mit einem zweiten Faktor ist das Konto auch dann geschützt, wenn jemand das Passwort kennt."
       />
     );
@@ -122,9 +128,21 @@ function Enabled({
     {},
   );
   const [disabled, disable, disabling] = useActionState(disableAction, {});
+  // Die zuletzt notierten Codes; neue aus einem späteren Erzeugen erscheinen wieder.
+  const [noted, setNoted] = useState<string[] | undefined>();
+  const router = useRouter();
 
-  if (regenerated.recoveryCodes) {
-    return <RecoveryCodes codes={regenerated.recoveryCodes} next="/account" />;
+  if (regenerated.recoveryCodes && regenerated.recoveryCodes !== noted) {
+    return (
+      <RecoveryCodes
+        codes={regenerated.recoveryCodes}
+        next="/account"
+        onDone={() => {
+          setNoted(regenerated.recoveryCodes);
+          router.refresh();
+        }}
+      />
+    );
   }
   if (disabled.disabled) {
     return (
