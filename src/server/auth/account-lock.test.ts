@@ -11,6 +11,7 @@ import {
   pruneExpiredFailures,
   recordFailure,
   unlockAccount,
+  unlockAccountByName,
 } from "./account-lock";
 import { insertUser } from "./users";
 
@@ -115,6 +116,42 @@ describe("unlockAccount", () => {
     ).rejects.toThrow("Nutzer nicht gefunden.");
     await expect(unlockAccount(db, "kein-uuid", chef)).rejects.toThrow(
       "Ungültige ID.",
+    );
+  });
+});
+
+describe("unlockAccountByName", () => {
+  it("lifts the lock of a Nutzername in any case, and records that it came from the command line", async () => {
+    const db = await freshDb();
+    await insertUser(db, {
+      username: "anna",
+      passwordHash: "x",
+      role: "admin",
+    });
+    await fail(db, "anna", 10, new Date());
+
+    await unlockAccountByName(db, "ANNA");
+
+    expect(await lockedUntil(db, "anna")).toBeNull();
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "nutzer-entsperrt",
+      actor: null,
+      text: "Sperre der Passwort-Anmeldung von „anna“ auf der Kommandozeile aufgehoben",
+    });
+  });
+
+  it("refuses an unknown Nutzername and an account that is not locked", async () => {
+    const db = await freshDb();
+    await insertUser(db, {
+      username: "anna",
+      passwordHash: "x",
+      role: "admin",
+    });
+    await expect(unlockAccountByName(db, "niemand")).rejects.toThrow(
+      "Nutzer nicht gefunden.",
+    );
+    await expect(unlockAccountByName(db, "anna")).rejects.toThrow(
+      "Das Konto ist nicht gesperrt.",
     );
   });
 });
