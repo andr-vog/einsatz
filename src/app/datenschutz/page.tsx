@@ -215,8 +215,7 @@ export default function DatenschutzPage() {
             gelöscht. Ein gelöschter Link zeigt danach nur noch „Zugang
             beendet", auch wenn der Einsatz wieder geöffnet wird. Die zuletzt
             gemeldete Position bleibt als Position des Kartenzeichens auf der
-            Lagekarte, bis das Kartenzeichen verschoben oder gelöscht wird,
-            längstens bis der Einsatz gelöscht wird (Abschnitt 12).
+            Lagekarte, bis das Kartenzeichen verschoben oder gelöscht wird.
           </Text>
         </Stack>
 
@@ -292,7 +291,7 @@ export default function DatenschutzPage() {
             können personenbezogene Inhalte enthalten, soweit sie durch die
             Nutzenden hochgeladen werden. Zweck ist die Darstellung als Overlay
             auf der Lagekarte. Die Dateien werden zusammen mit dem Einsatz
-            aufbewahrt und gelöscht (Abschnitt 12).
+            aufbewahrt (Abschnitt 12).
           </Text>
         </Stack>
 
@@ -302,11 +301,8 @@ export default function DatenschutzPage() {
           </Title>
           <Text>
             Ein Einsatz wird mit seinem Einsatztagebuch einschließlich früherer
-            Fassungen, seinen Kartenobjekten und seinen Uploads aufbewahrt, bis
-            ein Admin ihn löscht; gelöscht werden kann ein Einsatz erst, nachdem
-            er abgeschlossen wurde. Mit dem Einsatz werden alle zugehörigen
-            Daten und Dateien gelöscht. Darüber hinaus gibt es keine
-            automatischen Löschfristen.
+            Fassungen, seinen Kartenobjekten und seinen Uploads aufbewahrt.
+            Darüber hinaus gibt es keine automatischen Löschfristen.
           </Text>
           <Text>
             Sitzungen enden nach 24 Stunden ohne Nutzung, spätestens nach 30
@@ -314,7 +310,7 @@ export default function DatenschutzPage() {
             Entfernen und beim Abschließen des Einsatzes gelöscht (Abschnitt 7).
             Nutzerkonten bleiben bestehen, bis ein Admin sie löscht. Der
             Nutzername bleibt dabei als Urheber in den Einträgen des
-            Einsatztagebuchs erhalten, bis der Einsatz gelöscht wird.
+            Einsatztagebuchs erhalten.
           </Text>
         </Stack>
 
