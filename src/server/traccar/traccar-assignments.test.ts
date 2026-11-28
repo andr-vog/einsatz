@@ -1,0 +1,291 @@
+import { describe, expect, it } from "vitest";
+import type { SymbolComposition } from "@/map/composition";
+import type { Db } from "@/server/db/db";
+import {
+  createMapSymbol,
+  generateDeviceLink,
+  listMapSymbols,
+  resolveDeviceAccess,
+} from "@/server/mapsymbols/map-symbols";
+import { listLogEntries } from "@/server/operationlog/operation-log";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
+import { closeOperation } from "@/server/operations/operation-lifecycle";
+import { insertOperation } from "@/server/operations/operations";
+import { ValidationError } from "@/server/validation";
+import { freshDb } from "@/test/db";
+import {
+  applyTraccarPositions,
+  assignTraccarDevice,
+  unassignTraccarDevice,
+} from "./traccar-assignments";
+
+const rtw: SymbolComposition = {
+  grundzeichen: "kraftfahrzeug-landgebunden",
+  fachaufgabe: "rettungswesen",
+  organisation: "hilfsorganisation",
+  text: "RTW 1",
+};
+
+const GPS_RTW = { id: 7, name: "GPS RTW" };
+
+async function aSymbolIn(db: Db, composition = rtw) {
+  const op = await insertOperation(db, { name: "Lage", description: null });
+  const symbol = await createMapSymbol(db, {
+    operationId: op.id,
+    composition,
+    lat: 1,
+    lng: 2,
+  });
+  return { op, symbol };
+}
+
+const position = (deviceId: number, lat: number, at: string) => ({
+  deviceId,
+  lat,
+  lng: 10,
+  fixTime: new Date(at),
+});
+
+async function symbolOf(db: Db, operationId: string) {
+  const [symbol] = await listMapSymbols(db, operationId);
+  return symbol;
+}
+
+describe("assignTraccarDevice", () => {
+  it("ties the Kartenzeichen to the device and records it", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+
+    expect(await symbolOf(db, op.id)).toMatchObject({
+      traccarDeviceId: 7,
+      positionSource: "manual",
+    });
+    expect(await listLogEntries(db, op.id)).toMatchObject([
+      {
+        kind: "traccar-zugeordnet",
+        actor: "anna",
+        text: "Traccar-Gerät „GPS RTW“ (ID 7) dem Kartenzeichen „RTW 1“ zugeordnet",
+      },
+    ]);
+  });
+
+  it("names a Kartenzeichen without Bezeichnung as such", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db, {
+      grundzeichen: "kraftfahrzeug-landgebunden",
+    });
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    const [entry] = await listLogEntries(db, op.id);
+    expect(entry.text).toBe(
+      "Traccar-Gerät „GPS RTW“ (ID 7) dem Kartenzeichen „Ohne Bezeichnung“ zugeordnet",
+    );
+  });
+
+  it("replaces a Gerätelink, so the Kartenzeichen has one source", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await setDeviceLinksEnabled(db, op.id, true, "anna");
+    const token = await generateDeviceLink(db, op.id, symbol.id);
+
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+
+    expect(await resolveDeviceAccess(db, token)).toBeNull();
+    expect((await symbolOf(db, op.id)).deviceLinkToken).toBeNull();
+  });
+
+  it("refuses a device that another Kartenzeichen of the Einsatz already has", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    const second = await createMapSymbol(db, {
+      operationId: op.id,
+      composition: { ...rtw, text: "RTW 2" },
+      lat: 1,
+      lng: 2,
+    });
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+
+    await expect(
+      assignTraccarDevice(db, op.id, second.id, GPS_RTW, "anna"),
+    ).rejects.toThrow(
+      new ValidationError(
+        "Das Traccar-Gerät ist schon dem Kartenzeichen „RTW 1“ zugeordnet.",
+      ),
+    );
+    expect(await listLogEntries(db, op.id)).toHaveLength(1);
+  });
+
+  it("lets the same device serve a Kartenzeichen in another Einsatz", async () => {
+    const db = await freshDb();
+    const a = await aSymbolIn(db);
+    const b = await aSymbolIn(db);
+    await assignTraccarDevice(db, a.op.id, a.symbol.id, GPS_RTW, "anna");
+    await assignTraccarDevice(db, b.op.id, b.symbol.id, GPS_RTW, "anna");
+    expect((await symbolOf(db, b.op.id)).traccarDeviceId).toBe(7);
+  });
+
+  it("records nothing when the device is already assigned to it", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    expect(await listLogEntries(db, op.id)).toHaveLength(1);
+  });
+
+  it("refuses a Kartenzeichen of another Einsatz and leaves it unchanged", async () => {
+    const db = await freshDb();
+    const { symbol } = await aSymbolIn(db);
+    const other = await aSymbolIn(db);
+    await expect(
+      assignTraccarDevice(db, other.op.id, symbol.id, GPS_RTW, "anna"),
+    ).rejects.toThrow(new ValidationError("Kartenzeichen nicht gefunden."));
+    expect((await symbolOf(db, symbol.operationId)).traccarDeviceId).toBeNull();
+  });
+
+  it("refuses an invalid device id", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    for (const id of [0, -1, 1.5, Number.NaN, "7" as never]) {
+      await expect(
+        assignTraccarDevice(db, op.id, symbol.id, { id, name: "x" }, "anna"),
+      ).rejects.toThrow(new ValidationError("Ungültiges Traccar-Gerät."));
+    }
+  });
+});
+
+describe("unassignTraccarDevice", () => {
+  it("releases the device; the Kartenzeichen stays put, manually placed", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await applyTraccarPositions(db, [
+      position(7, 53.5, "2026-07-01T10:00:00Z"),
+    ]);
+
+    await unassignTraccarDevice(db, op.id, symbol.id, "bert");
+
+    expect(await symbolOf(db, op.id)).toMatchObject({
+      traccarDeviceId: null,
+      positionSource: "manual",
+      lat: 53.5,
+    });
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "traccar-gelöst",
+      actor: "bert",
+      text: "Traccar-Gerät (ID 7) vom Kartenzeichen „RTW 1“ gelöst",
+    });
+  });
+
+  it("records nothing for a Kartenzeichen without device", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await unassignTraccarDevice(db, op.id, symbol.id, "anna");
+    expect(await listLogEntries(db, op.id)).toEqual([]);
+  });
+
+  it("refuses a Kartenzeichen of another Einsatz", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    const other = await aSymbolIn(db);
+    await expect(
+      unassignTraccarDevice(db, other.op.id, symbol.id, "anna"),
+    ).rejects.toThrow(new ValidationError("Kartenzeichen nicht gefunden."));
+    expect((await symbolOf(db, op.id)).traccarDeviceId).toBe(7);
+  });
+});
+
+describe("applyTraccarPositions", () => {
+  it("moves every Kartenzeichen of the device and names their Einsätze", async () => {
+    const db = await freshDb();
+    const a = await aSymbolIn(db);
+    const b = await aSymbolIn(db);
+    await assignTraccarDevice(db, a.op.id, a.symbol.id, GPS_RTW, "anna");
+    await assignTraccarDevice(db, b.op.id, b.symbol.id, GPS_RTW, "anna");
+
+    const changed = await applyTraccarPositions(db, [
+      position(7, 53.5, "2026-07-01T10:00:00Z"),
+    ]);
+
+    expect(changed.sort()).toEqual([a.op.id, b.op.id].sort());
+    for (const op of [a.op, b.op]) {
+      expect(await symbolOf(db, op.id)).toMatchObject({
+        lat: 53.5,
+        lng: 10,
+        positionSource: "traccar",
+        reportedAt: new Date("2026-07-01T10:00:00Z"),
+      });
+    }
+  });
+
+  it("ignores devices assigned to no Kartenzeichen", async () => {
+    const db = await freshDb();
+    const { op } = await aSymbolIn(db);
+    expect(
+      await applyTraccarPositions(db, [
+        position(99, 53.5, "2026-07-01T10:00:00Z"),
+      ]),
+    ).toEqual([]);
+    expect(await symbolOf(db, op.id)).toMatchObject({
+      lat: 1,
+      positionSource: "manual",
+    });
+  });
+
+  it("leaves a closed Einsatz alone, but keeps its assignment", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await closeOperation(db, op.id);
+
+    expect(
+      await applyTraccarPositions(db, [
+        position(7, 53.5, "2026-07-01T10:00:00Z"),
+      ]),
+    ).toEqual([]);
+    expect(await symbolOf(db, op.id)).toMatchObject({
+      lat: 1,
+      traccarDeviceId: 7,
+    });
+  });
+
+  it("never goes back to an older fix", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await applyTraccarPositions(db, [
+      position(7, 53.5, "2026-07-01T10:00:00Z"),
+    ]);
+
+    expect(
+      await applyTraccarPositions(db, [
+        position(7, 53.4, "2026-07-01T09:59:00Z"),
+        position(7, 53.5, "2026-07-01T10:00:00Z"),
+      ]),
+    ).toEqual([]);
+    expect((await symbolOf(db, op.id)).lat).toBe(53.5);
+  });
+
+  it("takes the newest of several fixes for one device", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await applyTraccarPositions(db, [
+      position(7, 53.6, "2026-07-01T10:01:00Z"),
+      position(7, 53.5, "2026-07-01T10:00:00Z"),
+    ]);
+    expect((await symbolOf(db, op.id)).lat).toBe(53.6);
+  });
+
+  it("skips positions outside the valid range", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await applyTraccarPositions(db, [
+      position(7, 91, "2026-07-01T10:00:00Z"),
+      { deviceId: 7, lat: 53, lng: 10, fixTime: new Date("kaputt") },
+    ]);
+    expect((await symbolOf(db, op.id)).lat).toBe(1);
+  });
+});

@@ -10,6 +10,7 @@ import {
   reopenOperation,
 } from "@/server/operations/operation-lifecycle";
 import { insertOperation } from "@/server/operations/operations";
+import { assignTraccarDevice } from "@/server/traccar/traccar-assignments";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -158,6 +159,25 @@ describe("map symbols repository", () => {
     ).rejects.toBeInstanceOf(ValidationError);
     const [loaded] = await listMapSymbols(db, op.id);
     expect(loaded.composition).toEqual(composition);
+  });
+
+  it("gives no Gerätelink to a Kartenzeichen that has a Traccar-Gerät", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(
+      db,
+      op.id,
+      symbol.id,
+      { id: 7, name: "GPS" },
+      "anna",
+    );
+    await expect(generateDeviceLink(db, op.id, symbol.id)).rejects.toThrow(
+      new ValidationError(
+        "Das Kartenzeichen hat ein Traccar-Gerät; erst die Zuordnung lösen.",
+      ),
+    );
+    const [loaded] = await listMapSymbols(db, op.id);
+    expect(loaded.deviceLinkToken).toBeNull();
   });
 
   it("resets the position source to manual when the symbol is moved by hand", async () => {

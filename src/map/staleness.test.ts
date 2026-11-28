@@ -18,6 +18,12 @@ describe("isStale", () => {
     expect(isStale("manual", null, now)).toBe(false);
   });
 
+  it("treats a Traccar symbol like a device symbol", () => {
+    expect(isStale("traccar", ago(STALE_AFTER_MS + 1000), now)).toBe(true);
+    expect(isStale("traccar", ago(STALE_AFTER_MS - 1000), now)).toBe(false);
+    expect(isStale("traccar", null, now)).toBe(false);
+  });
+
   it("is not stale when a device symbol has never reported", () => {
     expect(isStale("device", null, now)).toBe(false);
   });

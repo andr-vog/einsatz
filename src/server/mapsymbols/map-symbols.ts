@@ -47,7 +47,7 @@ export function assertComposition(composition: SymbolComposition): void {
   }
 }
 
-export type PositionSource = "manual" | "device";
+export type PositionSource = "manual" | "device" | "traccar";
 
 export interface MapSymbol {
   id: string;
@@ -56,6 +56,7 @@ export interface MapSymbol {
   lat: number;
   lng: number;
   deviceLinkToken: string | null;
+  traccarDeviceId: number | null;
   positionSource: PositionSource;
   reportedAt: Date | null;
 }
@@ -67,6 +68,7 @@ interface MapSymbolRow {
   lat: number;
   lng: number;
   device_link_token: string | null;
+  traccar_device_id: number | null;
   position_source: PositionSource;
   reported_at: string | Date | null;
 }
@@ -78,12 +80,13 @@ const toMapSymbol = (row: MapSymbolRow): MapSymbol => ({
   lat: row.lat,
   lng: row.lng,
   deviceLinkToken: row.device_link_token,
+  traccarDeviceId: row.traccar_device_id,
   positionSource: row.position_source,
   reportedAt: row.reported_at ? new Date(row.reported_at) : null,
 });
 
 const COLUMNS =
-  "id, operation_id, composition, lat, lng, device_link_token, position_source, reported_at";
+  "id, operation_id, composition, lat, lng, device_link_token, traccar_device_id, position_source, reported_at";
 
 export async function createMapSymbol(
   db: Queryable,
@@ -185,18 +188,22 @@ export async function generateDeviceLink(
     `UPDATE map_symbols AS ms SET device_link_token = $3
        FROM operations AS o
       WHERE ms.operation_id = $1 AND ms.id = $2 AND o.id = ms.operation_id
-        AND o.device_links_enabled
+        AND o.device_links_enabled AND ms.traccar_device_id IS NULL
       RETURNING ms.id`,
     [operationId, id, token],
   );
   if (rows.length > 0) return token;
-  const { rows: symbols } = await db.query(
-    "SELECT id FROM map_symbols WHERE operation_id = $1 AND id = $2",
+  const { rows: symbols } = await db.query<{
+    traccar_device_id: number | null;
+  }>(
+    "SELECT traccar_device_id FROM map_symbols WHERE operation_id = $1 AND id = $2",
     [operationId, id],
   );
   assertFound(symbols);
   throw new ValidationError(
-    "Gerätelinks sind in diesem Einsatz ausgeschaltet.",
+    symbols[0].traccar_device_id === null
+      ? "Gerätelinks sind in diesem Einsatz ausgeschaltet."
+      : "Das Kartenzeichen hat ein Traccar-Gerät; erst die Zuordnung lösen.",
   );
 }
 
@@ -284,7 +291,7 @@ export async function reportPosition(
 }
 
 /** Kein Kartenzeichen dieser ID im genannten Einsatz – nie dort gewesen oder schon gelöscht. */
-function assertFound(rows: unknown[]): void {
+export function assertFound(rows: unknown[]): void {
   if (rows.length === 0) {
     throw new ValidationError("Kartenzeichen nicht gefunden.");
   }
