@@ -4,7 +4,8 @@ import {
   MAX_COMPOSITION_FIELD_LENGTH,
   type SymbolComposition,
 } from "@/map/composition";
-import type { Queryable } from "@/server/db/db";
+import type { Db, Queryable } from "@/server/db/db";
+import { appendLogEntry } from "@/server/operationlog/operation-log";
 import {
   assertLatLng,
   assertText,
@@ -158,18 +159,40 @@ export async function updateMapSymbolComposition(
   assertFound(rows);
 }
 
+export const symbolName = (composition: SymbolComposition) =>
+  composition.text?.trim() || "Ohne Bezeichnung";
+
+/**
+ * Löscht ein Kartenzeichen. Folgte es einem Traccar-Gerät, hält das technische
+ * Einsatzprotokoll in derselben Transaktion fest, dass die Zuordnung endet.
+ */
 export async function deleteMapSymbol(
-  db: Queryable,
+  db: Db,
   operationId: string,
   id: string,
+  actor: string,
 ): Promise<void> {
   assertUuid(operationId);
   assertUuid(id);
-  const { rows } = await db.query(
-    "DELETE FROM map_symbols WHERE operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id],
-  );
-  assertFound(rows);
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.query<{
+      composition: SymbolComposition;
+      traccar_device_id: number | null;
+    }>(
+      `DELETE FROM map_symbols WHERE operation_id = $1 AND id = $2
+       RETURNING composition, traccar_device_id`,
+      [operationId, id],
+    );
+    assertFound(rows);
+    const { composition, traccar_device_id } = rows[0];
+    if (traccar_device_id === null) return;
+    await appendLogEntry(tx, {
+      operationId,
+      kind: "traccar-gelöst",
+      actor,
+      text: `Traccar-Gerät (ID ${traccar_device_id}) gelöst, Kartenzeichen „${symbolName(composition)}“ gelöscht`,
+    });
+  });
 }
 
 /** Kein Kartenzeichen dieser ID im genannten Einsatz – nie dort gewesen oder schon gelöscht. */

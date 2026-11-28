@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   MAX_COMPOSITION_FIELD_LENGTH,
   type SymbolComposition,
 } from "@/map/composition";
 import type { Db } from "@/server/db/db";
+import { listLogEntries } from "@/server/operationlog/operation-log";
 import { insertOperation } from "@/server/operations/operations";
 import {
   applyTraccarPositions,
@@ -201,8 +203,50 @@ describe("map symbols repository", () => {
   it("deletes a symbol", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
-    await deleteMapSymbol(db, symbol.operationId, symbol.id);
+    await deleteMapSymbol(db, symbol.operationId, symbol.id, "anna");
     expect(await listMapSymbols(db, op.id)).toHaveLength(0);
+    expect(await listLogEntries(db, op.id)).toHaveLength(0);
+  });
+
+  it("records the release when the deleted symbol followed a Traccar device", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(
+      db,
+      op.id,
+      symbol.id,
+      { id: 7, name: "GPS" },
+      "anna",
+    );
+
+    await deleteMapSymbol(db, op.id, symbol.id, "berta");
+
+    expect(await listMapSymbols(db, op.id)).toHaveLength(0);
+    const [, released] = await listLogEntries(db, op.id);
+    expect(released).toMatchObject({
+      kind: "traccar-gelöst",
+      actor: "berta",
+      text: "Traccar-Gerät (ID 7) gelöst, Kartenzeichen „Ohne Bezeichnung“ gelöscht",
+    });
+  });
+
+  it("keeps the symbol and logs nothing when the delete is refused", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(
+      db,
+      op.id,
+      symbol.id,
+      { id: 7, name: "GPS" },
+      "anna",
+    );
+
+    await expect(
+      deleteMapSymbol(db, op.id, randomUUID(), "berta"),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    expect(await listMapSymbols(db, op.id)).toHaveLength(1);
+    expect(await listLogEntries(db, op.id)).toHaveLength(1);
   });
 
   it("rejects placing a symbol at out-of-range coordinates", async () => {
@@ -243,7 +287,7 @@ const changes: {
   },
   {
     name: "deleteMapSymbol",
-    change: (db, op, id) => deleteMapSymbol(db, op, id),
+    change: (db, op, id) => deleteMapSymbol(db, op, id, "anna"),
   },
 ];
 
@@ -278,7 +322,7 @@ describe.each(changes)("$name", ({ change }) => {
   it("reports a Kartenzeichen that no longer exists", async () => {
     const db = await freshDb();
     const { operationId, symbolId } = await aSymbolIdIn(db);
-    await deleteMapSymbol(db, operationId, symbolId);
+    await deleteMapSymbol(db, operationId, symbolId, "anna");
 
     await expect(change(db, operationId, symbolId)).rejects.toThrow(
       new ValidationError("Kartenzeichen nicht gefunden."),

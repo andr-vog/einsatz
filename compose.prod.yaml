@@ -17,6 +17,10 @@ services:
       - ADMIN_USERNAME=$ADMIN_USERNAME
       - ADMIN_PASSWORD=$ADMIN_PASSWORD
       - MAPTILER_API_KEY=$MAPTILER_API_KEY
+      - TRACCAR_URL=$TRACCAR_URL
+      - TRACCAR_TOKEN=$TRACCAR_TOKEN
+      - TRACCAR_USER=$TRACCAR_USER
+      - TRACCAR_PASSWORD=$TRACCAR_PASSWORD
     networks:
       database_network:
       service_network:

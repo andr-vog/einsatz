@@ -49,8 +49,8 @@ export async function deleteMapSymbolAction(
   operationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await deleteMapSymbol(db, operationId, id);
+  return operationAction(async (db, user) => {
+    await deleteMapSymbol(db, operationId, id, user.username);
     return operationId;
   });
 }

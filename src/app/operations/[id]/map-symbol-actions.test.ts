@@ -1,4 +1,4 @@
-import { beforeEach, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
 // IO-/Trust-Grenzen faken, damit die echte Action-Logik unverändert läuft.
@@ -22,6 +22,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { listLogEntries } from "@/server/operationlog/operation-log";
+import { insertOperation } from "@/server/operations/operations";
+import { assignTraccarDevice } from "@/server/traccar/traccar-assignments";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -38,7 +42,7 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { signIn } from "@/test/sign-in";
+import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./map-symbol-actions";
 
 const {
@@ -145,3 +149,25 @@ expectForeignObjectsRejected(
   },
   { db, actAs },
 );
+
+describe("deleteMapSymbolAction", () => {
+  it("records who released a Traccar device by deleting its Kartenzeichen", async () => {
+    state.token = await signInAs(db(), "anna");
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const placed = await placeMapSymbolAction(op.id, { text: "RTW 1" }, 50, 8);
+    expect(placed).toEqual({});
+    const [symbol] = await listMapSymbols(db(), op.id);
+    await assignTraccarDevice(
+      db(),
+      op.id,
+      symbol.id,
+      { id: 7, name: "GPS" },
+      "berta",
+    );
+
+    expect(await deleteMapSymbolAction(op.id, symbol.id)).toEqual({});
+
+    const [, released] = await listLogEntries(db(), op.id);
+    expect(released).toMatchObject({ kind: "traccar-gelöst", actor: "anna" });
+  });
+});

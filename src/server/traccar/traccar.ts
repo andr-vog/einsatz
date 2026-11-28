@@ -1,5 +1,5 @@
 import { STALE_TICK_MS } from "@/map/staleness";
-import type { Queryable } from "@/server/db/db";
+import type { Db } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { publishOperationChanged } from "@/server/events/operation-events";
 import {
@@ -36,7 +36,7 @@ export const socketUrlOf = (url: string) =>
 
 /** Übernimmt Positionen und meldet jeden Einsatz, in dem sich etwas bewegt hat. */
 export async function publishTraccarPositions(
-  db: Queryable,
+  db: Db,
   positions: TraccarPosition[],
 ): Promise<void> {
   for (const operationId of await applyTraccarPositions(db, positions)) {
@@ -46,7 +46,7 @@ export async function publishTraccarPositions(
 
 /** Hält veraltete Tracker fest und meldet jeden betroffenen Einsatz. */
 export async function publishStaleTrackers(
-  db: Queryable,
+  db: Db,
   now: Date = new Date(),
 ): Promise<void> {
   for (const operationId of await markStaleTrackers(db, now)) {

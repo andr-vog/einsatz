@@ -1,7 +1,7 @@
 import type { SymbolComposition } from "@/map/composition";
 import { STALE_AFTER_MS } from "@/map/staleness";
 import type { Db, Queryable } from "@/server/db/db";
-import { assertFound } from "@/server/mapsymbols/map-symbols";
+import { assertFound, symbolName } from "@/server/mapsymbols/map-symbols";
 import { appendLogEntry } from "@/server/operationlog/operation-log";
 import {
   assertText,
@@ -27,9 +27,6 @@ const MAX_DEVICE_NAME_LENGTH = 200;
 
 const isDeviceId = (id: unknown): id is number =>
   typeof id === "number" && Number.isSafeInteger(id) && id > 0;
-
-const symbolName = (composition: SymbolComposition) =>
-  composition.text?.trim() || "Ohne Bezeichnung";
 
 interface AssignedRow {
   composition: SymbolComposition;
@@ -162,11 +159,13 @@ const trackerName = (row: TrackerRow) =>
  * bekommen hat; je Wechsel einmal. Liefert die betroffenen Einsätze.
  */
 export async function markStaleTrackers(
-  db: Queryable,
+  db: Db,
   now: Date = new Date(),
 ): Promise<string[]> {
-  const { rows } = await db.query<TrackerRow>(
-    `UPDATE map_symbols AS ms SET tracker_stale = true
+  // Eine Transaktion: Flag und Protokolleintrag gelten zusammen oder gar nicht.
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.query<TrackerRow>(
+      `UPDATE map_symbols AS ms SET tracker_stale = true
        FROM operations AS o
       WHERE o.id = ms.operation_id AND o.status = 'active'
         AND ms.traccar_device_id IS NOT NULL
@@ -174,17 +173,18 @@ export async function markStaleTrackers(
         AND NOT ms.tracker_stale
         AND ms.reported_at < $1
       RETURNING ms.operation_id, ms.composition, ms.traccar_device_id, ms.reported_at`,
-    [new Date(now.getTime() - STALE_AFTER_MS).toISOString()],
-  );
-  for (const row of rows) {
-    await appendLogEntry(db, {
-      operationId: row.operation_id,
-      kind: "traccar-veraltet",
-      actor: null,
-      text: `${trackerName(row)} veraltet, letzte Position ${berlinDateTime(new Date(row.reported_at))}`,
-    });
-  }
-  return [...new Set(rows.map((r) => r.operation_id))];
+      [new Date(now.getTime() - STALE_AFTER_MS).toISOString()],
+    );
+    for (const row of rows) {
+      await appendLogEntry(tx, {
+        operationId: row.operation_id,
+        kind: "traccar-veraltet",
+        actor: null,
+        text: `${trackerName(row)} veraltet, letzte Position ${berlinDateTime(new Date(row.reported_at))}`,
+      });
+    }
+    return [...new Set(rows.map((r) => r.operation_id))];
+  });
 }
 
 /**
@@ -196,7 +196,7 @@ export async function markStaleTrackers(
  * denen sich etwas bewegt hat.
  */
 export async function applyTraccarPositions(
-  db: Queryable,
+  db: Db,
   positions: TraccarPosition[],
   now: Date = new Date(),
 ): Promise<string[]> {
@@ -209,10 +209,12 @@ export async function applyTraccarPositions(
   }
   if (newest.size === 0) return [];
   const latest = [...newest.values()];
-  // `before` ist dieselbe Zeile im Stand vor dem UPDATE; so zeigt RETURNING,
-  // welches Zeichen gerade aufgehört hat, veraltet zu sein.
-  const { rows } = await db.query<TrackerRow & { live_again: boolean }>(
-    `UPDATE map_symbols AS ms
+  // Eine Transaktion: Position und Protokolleintrag gelten zusammen oder gar nicht.
+  return db.transaction(async (tx) => {
+    // `before` ist dieselbe Zeile im Stand vor dem UPDATE; so zeigt RETURNING,
+    // welches Zeichen gerade aufgehört hat, veraltet zu sein.
+    const { rows } = await tx.query<TrackerRow & { live_again: boolean }>(
+      `UPDATE map_symbols AS ms
         SET lat = p.lat, lng = p.lng, position_source = 'traccar', reported_at = p.fix_time,
             tracker_stale = ms.tracker_stale AND p.fix_time < $5
        FROM unnest($1::int[], $2::float8[], $3::float8[], $4::timestamptz[])
@@ -225,21 +227,22 @@ export async function applyTraccarPositions(
         AND (ms.reported_at IS NULL OR ms.reported_at < p.fix_time)
       RETURNING ms.operation_id, ms.composition, ms.traccar_device_id, ms.reported_at,
                 before.tracker_stale AND NOT ms.tracker_stale AS live_again`,
-    [
-      latest.map((p) => p.deviceId),
-      latest.map((p) => p.lat),
-      latest.map((p) => p.lng),
-      latest.map((p) => p.fixTime.toISOString()),
-      new Date(now.getTime() - STALE_AFTER_MS).toISOString(),
-    ],
-  );
-  for (const row of rows.filter((r) => r.live_again)) {
-    await appendLogEntry(db, {
-      operationId: row.operation_id,
-      kind: "traccar-live",
-      actor: null,
-      text: `${trackerName(row)} wieder live`,
-    });
-  }
-  return [...new Set(rows.map((r) => r.operation_id))];
+      [
+        latest.map((p) => p.deviceId),
+        latest.map((p) => p.lat),
+        latest.map((p) => p.lng),
+        latest.map((p) => p.fixTime.toISOString()),
+        new Date(now.getTime() - STALE_AFTER_MS).toISOString(),
+      ],
+    );
+    for (const row of rows.filter((r) => r.live_again)) {
+      await appendLogEntry(tx, {
+        operationId: row.operation_id,
+        kind: "traccar-live",
+        actor: null,
+        text: `${trackerName(row)} wieder live`,
+      });
+    }
+    return [...new Set(rows.map((r) => r.operation_id))];
+  });
 }
