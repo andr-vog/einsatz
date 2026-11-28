@@ -91,7 +91,7 @@ export function TraccarDevicePanel({
         <>
           <Text size="sm" c="dimmed">
             {positionSource === "traccar" && reportedAt
-              ? `Positionsquelle: Live (Traccar) – zuletzt gemeldet: ${reportedAt.toLocaleString("de-DE")}`
+              ? `Positionsquelle: Live (Traccar) – zuletzt gemeldet: ${berlinDateTime(reportedAt)}`
               : "Noch keine Position von Traccar."}
           </Text>
           <Button

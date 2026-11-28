@@ -68,7 +68,9 @@ describe("TraccarDevicePanel", () => {
       ),
     );
     expect(
-      screen.getByText(/Positionsquelle: Live \(Traccar\) – zuletzt gemeldet:/),
+      screen.getByText(
+        "Positionsquelle: Live (Traccar) – zuletzt gemeldet: 01.07.26, 12:05",
+      ),
     ).toBeInTheDocument();
 
     await userEvent.click(
