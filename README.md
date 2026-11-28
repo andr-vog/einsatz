@@ -49,6 +49,11 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   Standard-Traccar-Gerät sowie Gliederungen (Ortsverein, Bereitschaft, SEG).
   Stammdaten werden nie gelöscht, nur deaktiviert; jede Änderung landet im
   Systemprotokoll.
+- **Zwei-Faktor-Anmeldung** mit einer Authenticator-App (TOTP) und zehn
+  Wiederherstellungscodes, Pflicht für Admin und Führung, per Einstellung für
+  alle Rollen. Admins können sie zurücksetzen. Nach 10 Fehlversuchen in
+  15 Minuten ist die Passwort-Anmeldung eines Kontos 15 Minuten gesperrt;
+  Admins können die Sperre vorzeitig aufheben.
 - **Systemprotokoll** für Admins: Anmeldungen mit gekürzter IP-Adresse,
   Änderungen an Nutzerkonten und an den Stammdaten. Anmeldeeinträge löscht ein
   täglicher Aufräumlauf im Server nach 90 Tagen; alle anderen Einträge bleiben
@@ -90,7 +95,9 @@ npm run db:seed               # ersten Admin anlegen
 npm run dev                   # http://localhost:3000
 ```
 
-Anmeldung mit `ADMIN_USERNAME` und `ADMIN_PASSWORD` aus der `.env`.
+Anmeldung mit `ADMIN_USERNAME` und `ADMIN_PASSWORD` aus der `.env`. Weil für
+Admins ein zweiter Faktor Pflicht ist, führt die erste Anmeldung durch die
+Einrichtung einer Authenticator-App.
 
 ## Konfiguration
 
@@ -104,6 +111,14 @@ Anmeldung mit `ADMIN_USERNAME` und `ADMIN_PASSWORD` aus der `.env`.
 | `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`. Ohne sie sind die Traccar-Funktionen ausgeblendet. |
 | `TRACCAR_TOKEN`    | Traccar-Zugriffstoken. Nötig mit `TRACCAR_URL`, außer `TRACCAR_USER` und `TRACCAR_PASSWORD` sind gesetzt. |
 | `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
+| `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |
+| `TOTP_ISSUER`      | Optional. Name des Eintrags in der Authenticator-App, Standard `Einsatz (DRK)`; als Konto erscheint der Benutzername. |
+
+**`AUTH_ENCRYPTION_KEY` unbedingt sichern**, getrennt von den
+Datenbank-Backups. Geht er verloren oder wird er geändert, sind alle
+TOTP-Einrichtungen ungültig: Niemand mit zweitem Faktor kann sich dann noch
+anmelden, bis ein Admin dessen Zwei-Faktor-Anmeldung zurücksetzt, und den
+Admins selbst bleibt nur der Weg über die Datenbank.
 
 Mit Traccar meldet sich der Server bei Traccar an, empfängt Positionen über
 dessen WebSocket und fragt bei getrenntem WebSocket alle 15 Sekunden die
@@ -151,6 +166,18 @@ Der Container läuft als unprivilegierter Benutzer `node` (UID 1000), das
 Upload-Volume muss daher UID 1000 gehören. Ein neues Volume tut das
 automatisch: Das Image legt `/data/uploads` mit Besitzer `node` an, und Docker
 übernimmt das beim ersten Einhängen in ein leeres Volume.
+
+## Updates
+
+Jedes Update führt beim Start die Migrationen aus. Hinweise zu einzelnen
+Updates:
+
+- **Zwei-Faktor-Anmeldung (Migration `033_login_challenges.sql`):** Das
+  Update beendet alle Sitzungen von Admin und Führung, weil für sie ab jetzt
+  ein zweiter Faktor Pflicht ist; bei der nächsten Anmeldung richten sie ihn
+  ein. **Dieses Update nicht während eines laufenden Einsatzes einspielen.**
+  Vorher `AUTH_ENCRYPTION_KEY` setzen und sichern (siehe Konfiguration), sonst
+  startet die App in Produktion nicht.
 
 ## Herkunft und Lizenz
 
