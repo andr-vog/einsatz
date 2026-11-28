@@ -194,7 +194,6 @@ export async function verifySecondFactor(
       kind: "wiederherstellungscode-genutzt",
       actor: challenge.username,
       text: `Wiederherstellungscode von „${challenge.username}“ genutzt, noch ${left} übrig`,
-      ip: truncatedIp(ip),
     });
     return { status: "ok", user: challenge, method: "Wiederherstellungscode" };
   }
