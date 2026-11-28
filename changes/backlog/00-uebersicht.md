@@ -29,7 +29,9 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 - Erst einen kurzen Umsetzungsplan vorlegen (betroffene Dateien, Migrationen, Routen), dann implementieren.
 - Bestehende Muster im Code wiederverwenden (Datenbankzugriff, Live-Updates per SSE, Formulare, Tests), statt parallele Lösungen einzuführen.
 - Jede Änderung am Datenmodell als Migration; bestehende Daten dürfen nicht verloren gehen.
-- ETB-Einträge werden nie still überschrieben oder gelöscht. Systemereignisse, die für die Dokumentation relevant sind, erzeugen einen ETB-Eintrag.
+- ETB-Einträge werden nie still überschrieben oder gelöscht.
+- Das ETB ist ausschließlich fachliche Einsatzdokumentation. Fachliche Ereignisse (z. B. Fahrzeugstatus-Wechsel) erzeugen einen ETB-Eintrag.
+- Technische Ereignisse mit Einsatzbezug (Traccar-Zuordnungen, Gerätelinks an/aus, Freigabe-Links, Helfer-Beitritte und -Widerrufe) gehen ins **technische Einsatzprotokoll**: pro Einsatz einsehbar, nicht änderbar. Technische Ereignisse ohne Einsatzbezug (z. B. Anmeldungen) gehen ins **Systemprotokoll** (`02`).
 - Tests für jede neue Regel, besonders für Berechtigungen, Ablaufzeiten und Isolation zwischen Einsätzen.
 - `npm run check` muss fehlerfrei durchlaufen, bevor ein Feature als fertig gilt.
 - Neue Abhängigkeiten nur, wenn nötig; aktiv gepflegte Pakete bevorzugen.

@@ -31,7 +31,7 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden
 - Endet automatisch mit dem Abschluss des Einsatzes, spätestens aber 24 Stunden nach Beitritt.
 - Im ELW jederzeit einzeln widerrufbar. Widerruf wirkt sofort, auch für laufende Live-Updates (SSE-Verbindung schließen).
 - Keine Rechte außerhalb des eigenen Einsatzes, keine Schreibrechte auf ETB, Lagekarte oder Stärkemeldungen.
-- Beitritt und Widerruf werden im ETB als Eintrag protokolliert (Name, Einheit, Zeitpunkt), damit die Dokumentation vollständig bleibt.
+- Beitritt und Widerruf werden im technischen Einsatzprotokoll festgehalten (Name, Einheit, Zeitpunkt), nicht im ETB.
 
 ### Übersicht im ELW
 - Liste der Helfer-Sitzungen pro Einsatz: Name, Einheit, Beitrittszeit, Status (aktiv, abgelaufen, widerrufen), Aktion „Widerrufen“.
@@ -50,12 +50,12 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden
 - Ablauf und Widerruf werden bei jedem Request serverseitig geprüft, nicht nur beim Beitritt.
 - Rate-Limiting für Beitritt und PIN-Eingabe (z. B. 5 Fehlversuche, dann Sperre für einige Minuten pro Code und IP).
 - Namenseingabe validieren (Länge, keine Steuerzeichen) und überall korrekt escapen.
-- Datensparsamkeit: nur Name und Einheit. Sitzungsdaten werden nach Ablauf gelöscht bzw. anonymisiert; die ETB-Einträge bleiben für die Dokumentation.
+- Datensparsamkeit: nur Name und Einheit. Sitzungsdaten werden nach Ablauf gelöscht bzw. anonymisiert; die Einträge im technischen Einsatzprotokoll bleiben erhalten.
 
 ## Akzeptanzkriterien
 
 - Ein Code kann für einen vorbereiteten Einsatz erzeugt, als QR angezeigt und widerrufen werden.
-- Beitritt mit Name (und ggf. PIN) erzeugt eine Sitzung und einen ETB-Eintrag.
+- Beitritt mit Name (und ggf. PIN) erzeugt eine Sitzung und einen Eintrag im technischen Einsatzprotokoll.
 - Nach Einsatzabschluss, nach 24 Stunden oder nach Widerruf liefert jeder Helfer-Request einen Fehler und die Live-Verbindung wird beendet.
 - Ein Helfer kann keine Daten eines anderen Einsatzes und keine Endpunkte außerhalb des Helfer-Bereichs abrufen.
 - Abgelaufene oder widerrufene Codes führen zu einer verständlichen Meldung, nicht zu einem Absturz.

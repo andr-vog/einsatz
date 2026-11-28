@@ -13,7 +13,7 @@ Die bestehenden Nur-Lese-Links zur Lagekarte bekommen Ablaufzeit, Widerruf und N
 - Abgelaufene oder widerrufene Links zeigen eine neutrale Meldung, keine Einsatzdaten.
 - Mit Einsatzabschluss werden alle Links des Einsatzes ungültig.
 - Bestehende Links werden bei der Migration mit Ablauf zum Einsatzende versehen.
-- Erzeugen und Widerrufen eines Links wird im ETB protokolliert.
+- Erzeugen und Widerrufen eines Links wird im technischen Einsatzprotokoll festgehalten, nicht im ETB.
 
 ## Sicherheit
 
