@@ -12,7 +12,7 @@ Der Fork läuft betriebssicher auf eigener Infrastruktur, mit klarer Trennung zw
 - Getrennte Hostnamen bzw. Routen: interne Anwendung nur im Tunnel, öffentlich nur `/h/...` und `/m/...`. Die Trennung wird im Proxy erzwungen, nicht nur in der Anwendung.
 - Sicherheits-Header im Proxy: HSTS, Content-Security-Policy, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` (Kamera nur, wo für `07` nötig, Standort nur, wo nötig).
 - Rate-Limiting im Proxy für die öffentlichen Bereiche zusätzlich zur Anwendung.
-- Eigene sops-Schlüssel; die `secrets.prod.env` des Originalprojekts durch eine eigene ersetzen.
+- Eigenes Deploy-Skript mit eigenen sops-Schlüsseln und eigener `secrets.prod.env`. Skript, Secrets und Empfänger des Originalprojekts sind entfernt.
 
 ## Netz
 

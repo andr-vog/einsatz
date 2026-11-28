@@ -28,7 +28,7 @@ vitest.config.mts
 # Lokale Uploads aus dem Dev-Betrieb
 data
 
-# Encrypted production secrets and their recipients; bin/deploy-prod sends
-# the secrets to the server.
+# Verschlüsselte Produktiv-Secrets und ihre Empfänger, falls wieder angelegt
+# (siehe changes/backlog/10-betrieb-haertung.md)
 secrets.prod.env
 .sops.yaml

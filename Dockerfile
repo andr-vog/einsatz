@@ -26,7 +26,7 @@ RUN chmod +x docker-entrypoint.sh \
 EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0 UPLOADS_DIR=/data/uploads
 # Gesund erst, wenn nach Migration und Seed der Server antwortet; darauf wartet
-# `docker compose up --wait` in bin/deploy-prod.
+# `docker compose up --wait`.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:3000/login || exit 1
 USER node
