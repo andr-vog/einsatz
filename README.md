@@ -193,10 +193,12 @@ Updates:
   ein. **Dieses Update nicht während eines laufenden Einsatzes einspielen.**
   Vorher `AUTH_ENCRYPTION_KEY` setzen und sichern (siehe Konfiguration), sonst
   startet die App in Produktion nicht.
-- **Wiederherstellungscodes als HMAC:** Codes, die mit einem Vorabstand der
-  Zwei-Faktor-Anmeldung erzeugt wurden (nur in Testumgebungen), gelten nicht
-  mehr; dort auf der Kontoseite neue erzeugen. Eine Migration gibt es dafür
-  bewusst nicht.
+- **Vorabstände der Zwei-Faktor-Anmeldung (nur Testumgebungen):** Die
+  Wiederherstellungscodes liegen jetzt als HMAC, die TOTP-Geheimnisse in
+  einem neuen Verschlüsselungsformat. Codes und TOTP-Einrichtungen aus einem
+  Vorabstand gelten deshalb nicht mehr: dort die Zwei-Faktor-Anmeldung der
+  betroffenen Konten zurücksetzen und neu einrichten. Eine Migration gibt es
+  dafür bewusst nicht.
 
 ## Herkunft und Lizenz
 

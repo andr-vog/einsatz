@@ -23,6 +23,9 @@ vi.mock("next/headers", () => ({
     set: (name: string, value: string, options?: CookieOptions) => {
       state.cookieJar.set(name, { value, options });
     },
+    delete: (options: { name: string }) => {
+      state.cookieJar.delete(options.name);
+    },
   }),
 }));
 
@@ -30,10 +33,13 @@ import type { Db } from "@/server/db/db";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import {
+  clearLoginChallengeCookie,
   getCurrentUser,
+  loginChallengeToken,
   requireOperationRight,
   requireRight,
   requireUser,
+  setLoginChallengeCookie,
   setSessionCookie,
 } from "./current-user";
 import { assignMember } from "./operation-members";
@@ -135,6 +141,39 @@ describe("setSessionCookie", () => {
       secure: false,
       path: "/",
     });
+  });
+});
+
+describe("the Vor-Anmeldung cookie", () => {
+  it("is __Secure-einsatz_login in production: Secure, httpOnly, strict, only under /login, 5 minutes", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    state.cookieJar.clear();
+
+    await setLoginChallengeCookie("vor");
+
+    expect([...state.cookieJar.keys()]).toEqual(["__Secure-einsatz_login"]);
+    expect(state.cookieJar.get("__Secure-einsatz_login")?.options).toEqual({
+      httpOnly: true,
+      sameSite: "strict",
+      secure: true,
+      path: "/login",
+      maxAge: 300,
+    });
+    expect(await loginChallengeToken()).toBe("vor");
+    await clearLoginChallengeCookie();
+    expect(state.cookieJar.size).toBe(0);
+  });
+
+  it("is einsatz_login, without Secure, outside production", async () => {
+    state.cookieJar.clear();
+
+    await setLoginChallengeCookie("vor");
+
+    expect([...state.cookieJar.keys()]).toEqual(["einsatz_login"]);
+    expect(state.cookieJar.get("einsatz_login")?.options).toMatchObject({
+      secure: false,
+    });
+    expect(await loginChallengeToken()).toBe("vor");
   });
 });
 

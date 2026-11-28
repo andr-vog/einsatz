@@ -180,7 +180,9 @@ describe("confirmEnrollmentAction", () => {
       "SELECT totp_secret FROM users WHERE id = $1",
       [anna.id],
     );
-    expect(openSecret(rows[0].totp_secret)).toBe(elsewhere.secret);
+    expect(
+      openSecret(rows[0].totp_secret, `users.totp_secret:${anna.id}`),
+    ).toBe(elsewhere.secret);
   });
 
   const lockAnna = () =>

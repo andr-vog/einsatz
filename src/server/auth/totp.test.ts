@@ -83,7 +83,7 @@ describe("TOTP enrollment", () => {
     const { rows } = await db.query<{ totp_pending_secret: string }>(
       "SELECT totp_pending_secret FROM login_challenges",
     );
-    expect(rows[0].totp_pending_secret).toMatch(/^v1:/);
+    expect(rows[0].totp_pending_secret).toMatch(/^v2:/);
     expect(rows[0].totp_pending_secret).not.toContain(secret);
     expect(await hasTotp(db, user.id)).toBe(false);
   });
@@ -296,6 +296,26 @@ describe("verifyUserTotp", () => {
     ]) {
       expect(await verifyUserTotp(db, user.id, bad, NOW)).toBe(false);
     }
+  });
+});
+
+describe("the encrypted TOTP secret", () => {
+  it("is bound to its Nutzer: copied to another account, it opens nothing", async () => {
+    const db = await freshDb();
+    const { secret } = await enrolledAnna(db);
+    const bert = await insertUser(db, {
+      username: "bert",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    await db.query(
+      `UPDATE users SET totp_secret = (SELECT totp_secret FROM users WHERE username = 'anna')
+        WHERE id = $1`,
+      [bert.id],
+    );
+    await expect(
+      verifyUserTotp(db, bert.id, codeAt(secret, at(60)), at(60)),
+    ).rejects.toThrow();
   });
 });
 

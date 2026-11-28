@@ -33,34 +33,38 @@ export async function clearSessionCookie(): Promise<void> {
   (await cookies()).delete({ name, ...attributes });
 }
 
-const LOGIN_CHALLENGE_COOKIE = "einsatz_login";
-
 /**
  * Das Cookie der Vor-Anmeldung (zweiter Faktor oder Einrichtung): nur unter
- * /login, nur von dieser Seite aus, so lange wie die Vor-Anmeldung gilt.
+ * /login, nur von dieser Seite aus, so lange wie die Vor-Anmeldung gilt. In
+ * Produktion heißt es `__Secure-…`: Der Browser nimmt es dann nur über HTTPS
+ * an, auch nicht von einer Subdomain ohne Secure. `__Host-` ginge nur mit
+ * `path=/`.
  */
+function loginChallengeCookie() {
+  const secure = process.env.NODE_ENV === "production";
+  return {
+    name: secure ? "__Secure-einsatz_login" : "einsatz_login",
+    attributes: {
+      httpOnly: true,
+      sameSite: "strict",
+      secure,
+      path: "/login",
+    } as const,
+  };
+}
+
 export async function setLoginChallengeCookie(token: string): Promise<void> {
-  (await cookies()).set(LOGIN_CHALLENGE_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-    path: "/login",
-    maxAge: 5 * 60,
-  });
+  const { name, attributes } = loginChallengeCookie();
+  (await cookies()).set(name, token, { ...attributes, maxAge: 5 * 60 });
 }
 
 export async function loginChallengeToken(): Promise<string | undefined> {
-  return (await cookies()).get(LOGIN_CHALLENGE_COOKIE)?.value;
+  return (await cookies()).get(loginChallengeCookie().name)?.value;
 }
 
 export async function clearLoginChallengeCookie(): Promise<void> {
-  (await cookies()).delete({
-    name: LOGIN_CHALLENGE_COOKIE,
-    path: "/login",
-    secure: process.env.NODE_ENV === "production",
-    httpOnly: true,
-    sameSite: "strict",
-  });
+  const { name, attributes } = loginChallengeCookie();
+  (await cookies()).delete({ name, ...attributes });
 }
 
 /**
