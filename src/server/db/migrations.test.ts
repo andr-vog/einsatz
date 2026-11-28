@@ -51,6 +51,46 @@ describe("migrate", () => {
     expect(afterSecond.rows[0].count).toBe(afterFirst.rows[0].count);
   });
 
+  it("adds migrations numbered before ones already applied, without rerunning those", async () => {
+    // Stand nach PR #1: alles bis 026, aber ohne 023/024 aus feature/stammdaten.
+    const later = ["023_system_log.sql", "024_master_data.sql"];
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => !later.includes(m.name)),
+    );
+    const appliedSql =
+      "SELECT name, applied_at::text AS applied_at FROM schema_migrations ORDER BY name";
+    const before = (
+      await db.query<{ name: string; applied_at: string }>(appliedSql)
+    ).rows;
+    expect(before.map((r) => r.name)).toContain("026_tracker_stale.sql");
+    expect(before.map((r) => r.name)).not.toContain(later[0]);
+
+    await migrate(db);
+
+    const after = (
+      await db.query<{ name: string; applied_at: string }>(appliedSql)
+    ).rows;
+    expect(after.map((r) => r.name).sort()).toEqual(
+      [...before.map((r) => r.name), ...later].sort(),
+    );
+    for (const row of before) {
+      expect(after.find((r) => r.name === row.name)?.applied_at).toBe(
+        row.applied_at,
+      );
+    }
+    const { rows } = await db.query<{ t: string | null }>(
+      `SELECT to_regclass(t)::text AS t
+         FROM unnest(ARRAY['system_log', 'organizational_units', 'vehicles']) AS t`,
+    );
+    expect(rows.map((r) => r.t)).toEqual([
+      "system_log",
+      "organizational_units",
+      "vehicles",
+    ]);
+  });
+
   describe("case-insensitive usernames", () => {
     const UNIQUE_USERNAMES = "016_username_lower_unique.sql";
     const migrationsBefore = () =>
