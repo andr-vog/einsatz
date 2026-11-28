@@ -14,6 +14,7 @@ import { insertUser, type Role } from "./users";
 const MATRIX: Record<Right, Role[]> = {
   "nutzer-verwalten": ["admin"],
   "systemprotokoll-lesen": ["admin"],
+  "einstellungen-ändern": ["admin"],
   "stammdaten-pflegen": ["admin", "fuehrung"],
   "einsätze-führen": ["admin", "fuehrung"],
   "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],

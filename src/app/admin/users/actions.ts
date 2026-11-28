@@ -10,6 +10,7 @@ import {
 } from "@/server/auth/account-admin";
 import { unlockAccount } from "@/server/auth/account-lock";
 import { requireAdmin } from "@/server/auth/current-user";
+import { resetTwoFactor } from "@/server/auth/totp";
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import { ValidationError } from "@/server/validation";
@@ -65,4 +66,8 @@ export async function setAccountActiveAction(
 
 export async function unlockAccountAction(id: string): Promise<ActionResult> {
   return guarded((admin) => unlockAccount(getDb(), id, admin));
+}
+
+export async function resetTwoFactorAction(id: string): Promise<ActionResult> {
+  return guarded((admin) => resetTwoFactor(getDb(), id, admin));
 }

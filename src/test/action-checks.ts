@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as accountActions from "@/app/account/actions";
+import * as settingsActions from "@/app/admin/einstellungen/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
@@ -25,11 +26,12 @@ export type ActAs = (caller: "anonymous" | Role) => Promise<void>;
 
 /**
  * Admin-only by AC-6, whatever a test file declares: every export of the user
- * administration and of the Systemprotokoll.
+ * administration, the Systemprotokoll and the Einstellungen.
  */
 const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(adminUsersActions),
   ...Object.values(systemLogActions),
+  ...Object.values(settingsActions),
 ]);
 
 /**

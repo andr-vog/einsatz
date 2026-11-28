@@ -31,6 +31,7 @@ export const isRole = (value: unknown): value is Role =>
 const RIGHTS = {
   "nutzer-verwalten": ["admin"],
   "systemprotokoll-lesen": ["admin"],
+  "einstellungen-ändern": ["admin"],
   "stammdaten-pflegen": ["admin", "fuehrung"],
   /** Einsätze anlegen, abschließen, wieder öffnen; Ansichtslinks, Traccar, Zuweisung. */
   "einsätze-führen": ["admin", "fuehrung"],

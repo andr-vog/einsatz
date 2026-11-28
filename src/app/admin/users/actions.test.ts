@@ -44,6 +44,7 @@ const {
   resetPasswordAction,
   setRoleAction,
   unlockAccountAction,
+  resetTwoFactorAction,
 } = actions;
 
 const PASSWORD = "a-good-password";
@@ -69,6 +70,7 @@ expectEveryActionRequiresLogin(actions, {
     "resetPasswordAction",
     "setAccountActiveAction",
     "unlockAccountAction",
+    "resetTwoFactorAction",
   ],
   actAs,
 });
@@ -109,6 +111,16 @@ expectBadCallsRejected(
       ),
       rejects("a password as a number", NOT_TEXT, (f) =>
         resetPasswordAction(f.userId, 7 as Bad),
+      ),
+    ],
+    resetTwoFactorAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        resetTwoFactorAction(NOT_A_UUID),
+      ),
+      rejects(
+        "an account without 2FA",
+        "Für dieses Konto ist keine Zwei-Faktor-Anmeldung eingerichtet.",
+        (f) => resetTwoFactorAction(f.userId),
       ),
     ],
     unlockAccountAction: [

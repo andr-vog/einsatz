@@ -25,6 +25,8 @@ export interface AccountSummary {
   active: boolean;
   /** Bis wann die Passwort-Anmeldung gesperrt ist (ISO-Zeit), sonst `null`. */
   lockedUntil: string | null;
+  /** Ob die Zwei-Faktor-Anmeldung eingerichtet ist. */
+  twoFactor: boolean;
 }
 
 export interface UserAdminPanelProps {
@@ -38,6 +40,7 @@ export interface UserAdminPanelProps {
   onResetPassword: (id: string, password: string) => Promise<ActionResult>;
   onSetActive: (id: string, active: boolean) => Promise<ActionResult>;
   onUnlock: (id: string) => Promise<ActionResult>;
+  onResetTwoFactor: (id: string) => Promise<ActionResult>;
   /** Das eigene Konto lässt sich nicht deaktivieren. */
   currentUserId?: string;
 }
@@ -74,6 +77,7 @@ export function UserAdminPanel({
   onResetPassword,
   onSetActive,
   onUnlock,
+  onResetTwoFactor,
   currentUserId,
 }: UserAdminPanelProps) {
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +97,8 @@ export function UserAdminPanel({
     role: Role;
   } | null>(null);
   const [roleChangeAsked, setRoleChangeAsked] = useState(false);
+  const [resetTarget, setResetTarget] = useState<AccountSummary | null>(null);
+  const [resetAsked, setResetAsked] = useState(false);
   const [pending, setPending] = useState(false);
 
   const run = async (action: Promise<ActionResult>): Promise<ActionResult> => {
@@ -181,6 +187,11 @@ export function UserAdminPanel({
                     deaktiviert
                   </Badge>
                 )}
+                {account.twoFactor && (
+                  <Badge color="green" variant="light">
+                    2FA aktiv
+                  </Badge>
+                )}
                 {account.lockedUntil && (
                   <Badge color="orange" variant="light">
                     gesperrt bis {berlinTime(account.lockedUntil)}
@@ -203,6 +214,20 @@ export function UserAdminPanel({
                     setRoleChangeAsked(true);
                   }}
                 />
+                {account.twoFactor && account.id !== currentUserId && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    disabled={pending}
+                    onClick={() => {
+                      setError(null);
+                      setResetTarget(account);
+                      setResetAsked(true);
+                    }}
+                  >
+                    2FA zurücksetzen
+                  </Button>
+                )}
                 {account.lockedUntil && account.id !== currentUserId && (
                   <Button
                     size="xs"
@@ -302,6 +327,23 @@ export function UserAdminPanel({
             )}
           </Stack>
         )}
+      </ConfirmationModal>
+
+      <ConfirmationModal
+        opened={resetAsked}
+        onClose={() => setResetAsked(false)}
+        title="Zwei-Faktor-Anmeldung zurücksetzen"
+        confirmLabel="Zurücksetzen"
+        onConfirm={async () =>
+          resetTarget ? onResetTwoFactor(resetTarget.id) : {}
+        }
+      >
+        <Text style={{ overflowWrap: "anywhere" }}>
+          TOTP und Wiederherstellungscodes von{" "}
+          <strong>{resetTarget?.username}</strong> werden gelöscht, alle
+          Sitzungen enden. Ist der zweite Faktor Pflicht, wird er bei der
+          nächsten Anmeldung neu eingerichtet.
+        </Text>
       </ConfirmationModal>
 
       <ConfirmationModal

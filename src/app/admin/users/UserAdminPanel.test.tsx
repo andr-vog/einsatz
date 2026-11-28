@@ -24,6 +24,7 @@ const accounts: AccountSummary[] = [
     role: "admin",
     active: true,
     lockedUntil: null,
+    twoFactor: false,
   },
   {
     id: "u1",
@@ -31,6 +32,7 @@ const accounts: AccountSummary[] = [
     role: "fuehrung",
     active: true,
     lockedUntil: null,
+    twoFactor: false,
   },
   {
     id: "u2",
@@ -38,6 +40,7 @@ const accounts: AccountSummary[] = [
     role: "mitarbeit",
     active: false,
     lockedUntil: null,
+    twoFactor: false,
   },
 ];
 
@@ -49,6 +52,7 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
     onResetPassword: vi.fn(async () => ({})),
     onSetActive: vi.fn(async () => ({})),
     onUnlock: vi.fn(async () => ({})),
+    onResetTwoFactor: vi.fn(async () => ({})),
     ...over,
   };
   render(<UserAdminPanel {...props} />);
@@ -167,6 +171,7 @@ describe("UserAdminPanel", () => {
             role: "mitarbeit",
             active: true,
             lockedUntil: null,
+            twoFactor: false,
           },
         ],
       });
@@ -257,6 +262,41 @@ describe("UserAdminPanel", () => {
     });
   });
 
+  describe("resetting the Zwei-Faktor-Anmeldung", () => {
+    const withTwoFactor = (...ids: string[]) =>
+      accounts.map((a) => (ids.includes(a.id) ? { ...a, twoFactor: true } : a));
+
+    it("marks accounts with 2FA and resets it only once confirmed", async () => {
+      const props = setup({ accounts: withTwoFactor("u1") });
+      expect(
+        within(rowOf("anna")).getByText("2FA aktiv", NOT_OPTIONS),
+      ).toBeInTheDocument();
+      await userEvent.click(
+        within(rowOf("anna")).getByRole("button", { name: "2FA zurücksetzen" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Zwei-Faktor-Anmeldung zurücksetzen",
+      });
+      expect(dialog).toHaveTextContent(
+        "TOTP und Wiederherstellungscodes von anna werden gelöscht, alle Sitzungen enden.",
+      );
+      expect(props.onResetTwoFactor).not.toHaveBeenCalled();
+
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Zurücksetzen" }),
+      );
+
+      expect(props.onResetTwoFactor).toHaveBeenCalledWith("u1");
+    });
+
+    it("offers no reset for the admin's own account or one without 2FA", () => {
+      setup({ accounts: withTwoFactor("a1"), currentUserId: "a1" });
+      expect(
+        screen.queryByRole("button", { name: "2FA zurücksetzen" }),
+      ).toBeNull();
+    });
+  });
+
   it("offers no way to delete an account", () => {
     setup();
     expect(screen.queryByRole("button", { name: /Löschen/ })).toBeNull();
@@ -303,6 +343,7 @@ describe("UserAdminPanel", () => {
             onResetPassword={vi.fn()}
             onSetActive={vi.fn()}
             onUnlock={vi.fn()}
+            onResetTwoFactor={vi.fn()}
           />
         </MantineProvider>,
       );
