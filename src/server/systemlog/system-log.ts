@@ -20,7 +20,13 @@ export type SystemLogKind =
   | "nutzer-passwort-geändert"
   | "nutzer-deaktiviert"
   | "nutzer-reaktiviert"
-  | "nutzer-entsperrt";
+  | "nutzer-entsperrt"
+  | "2fa-eingerichtet"
+  | "2fa-abgeschaltet"
+  | "2fa-zurückgesetzt"
+  | "wiederherstellungscodes-erzeugt"
+  | "wiederherstellungscode-genutzt"
+  | "einstellung-geändert";
 
 export interface SystemLogEntry {
   id: string;

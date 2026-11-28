@@ -29,6 +29,7 @@
     "leaflet": "1.9.4",
     "leaflet-imageoverlay-rotated": "^0.2.1",
     "next": "16.3.6",
+    "otplib": "13.6.0",
     "pdf-to-png-converter": "^4.1.1",
     "pg": "8.23.0",
     "react": "19.3.0",

@@ -13,6 +13,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
 });
 
 afterEach(() => {
@@ -25,6 +26,13 @@ afterEach(() => {
 describe("server start-up", () => {
   it("runs the start-up checks in Node.js", async () => {
     vi.stubEnv("MAPTILER_API_KEY", "");
+    await register();
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("stops in production without AUTH_ENCRYPTION_KEY", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", "");
     await register();
     expect(exit).toHaveBeenCalledWith(1);
   });
