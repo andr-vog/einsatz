@@ -3,8 +3,8 @@
 import { Anchor, Group } from "@mantine/core";
 import { usePathname } from "next/navigation";
 
-// Die Vollbild-Kartenseiten (Lageansicht /operations/<id>, Geräteansicht
-// /device/<token>, Ansichtslink /view/<token>) füllen die volle Höhe; ein
+// Die Vollbild-Kartenseiten (Lageansicht /operations/<id>, Ansichtslink
+// /view/<token>) füllen die volle Höhe; ein
 // Footer darunter würde die Seite unnötig verlängern. Dort erscheinen Impressum
 // und Datenschutz stattdessen in der Karten-Attribution (siehe leaflet-adapter).
 // Auf allen übrigen Seiten (Login, Einsatzübersicht, Konto …) bleibt der Footer
@@ -12,9 +12,7 @@ import { usePathname } from "next/navigation";
 export function isFullscreenMapPath(pathname: string | null): boolean {
   if (!pathname) return false;
   return (
-    /^\/operations\/[^/]+$/.test(pathname) ||
-    /^\/device\/[^/]+/.test(pathname) ||
-    /^\/view\/[^/]+/.test(pathname)
+    /^\/operations\/[^/]+$/.test(pathname) || /^\/view\/[^/]+/.test(pathname)
   );
 }
 

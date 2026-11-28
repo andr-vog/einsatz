@@ -42,7 +42,6 @@ import type { MapView, ViewExtent } from "./view";
 export const MAP_LOADING = "Die Karte lädt noch. Bitte erneut versuchen.";
 
 export interface WorkspaceSymbol extends StatefulSymbol {
-  deviceLinkToken: string | null;
   traccarDeviceId: number | null;
 }
 
@@ -81,10 +80,6 @@ export interface SituationMapViewProps {
     composition: SymbolComposition,
   ) => Promise<ActionResult>;
   onDelete: (id: string) => Promise<ActionResult>;
-  onGenerateDeviceLink: (id: string) => Promise<ActionResult>;
-  onRemoveDeviceLink: (id: string) => Promise<ActionResult>;
-  /** Ob Kartenzeichen dieses Einsatzes Gerätelinks haben dürfen. */
-  deviceLinksEnabled: boolean;
   /** Die Traccar-Actions; ohne eingerichtetes Traccar `null`. */
   traccar: TraccarActions | null;
   onGeocode: (query: string) => Promise<GeoHit[]>;
@@ -134,9 +129,6 @@ export function SituationMapView({
   onMove,
   onUpdate,
   onDelete,
-  onGenerateDeviceLink,
-  onRemoveDeviceLink,
-  deviceLinksEnabled,
   traccar,
   onGeocode,
   geocoderAttribution,
@@ -377,9 +369,6 @@ export function SituationMapView({
         onClose={() => setSelectedId(null)}
         onUpdate={onUpdate}
         onDelete={onDelete}
-        onGenerateDeviceLink={onGenerateDeviceLink}
-        onRemoveDeviceLink={onRemoveDeviceLink}
-        deviceLinksEnabled={deviceLinksEnabled}
         traccar={traccar}
       />
     </>

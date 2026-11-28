@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
 // IO-/Trust-Grenzen faken, damit die echte Action-Logik unverändert läuft.
@@ -23,15 +23,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 import {
-  createMapSymbol,
-  generateDeviceLink,
-  listMapSymbols,
-  reportPosition,
-  resolveDeviceAccess,
-} from "@/server/mapsymbols/map-symbols";
-import { setDeviceLinksEnabled } from "@/server/operations/device-links";
-import { insertOperation } from "@/server/operations/operations";
-import {
   type ActAs,
   expectBadCallsRejected,
   expectEveryActionRequiresLogin,
@@ -47,16 +38,13 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { liveEventsFor } from "@/test/live-events";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./map-symbol-actions";
 
 const {
   deleteMapSymbolAction,
-  generateDeviceLinkAction,
   moveMapSymbolAction,
   placeMapSymbolAction,
-  removeDeviceLinkAction,
   updateMapSymbolCompositionAction,
 } = actions;
 
@@ -133,8 +121,6 @@ expectBadCallsRejected(
       ),
     ],
     deleteMapSymbolAction: idCalls("symbolId", deleteMapSymbolAction),
-    generateDeviceLinkAction: idCalls("symbolId", generateDeviceLinkAction),
-    removeDeviceLinkAction: idCalls("symbolId", removeDeviceLinkAction),
   },
   { db, actAs },
 );
@@ -156,58 +142,6 @@ expectForeignObjectsRejected(
       error: NOT_FOUND,
       call: (a, b) => deleteMapSymbolAction(b, a.symbolId),
     },
-    generateDeviceLinkAction: {
-      error: NOT_FOUND,
-      call: (a, b) => generateDeviceLinkAction(b, a.symbolId),
-    },
-    removeDeviceLinkAction: {
-      error: NOT_FOUND,
-      call: (a, b) => removeDeviceLinkAction(b, a.symbolId),
-    },
   },
   { db, actAs },
 );
-
-async function aSymbolWithDeviceLink() {
-  const op = await insertOperation(db(), { name: "Lage", description: null });
-  await setDeviceLinksEnabled(db(), op.id, true, "anna");
-  const symbol = await createMapSymbol(db(), {
-    operationId: op.id,
-    composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
-    lat: 53.55,
-    lng: 10,
-  });
-  const token = await generateDeviceLink(db(), symbol.operationId, symbol.id);
-  return { op, symbol, token };
-}
-
-describe("removeDeviceLinkAction", () => {
-  beforeEach(() => actAs("user"));
-
-  it("ends the device's access and tells open clients, keeping the Kartenzeichen", async () => {
-    const { op, symbol, token } = await aSymbolWithDeviceLink();
-    const { result, events } = await liveEventsFor(op.id, () =>
-      removeDeviceLinkAction(op.id, symbol.id),
-    );
-
-    expect(result).toEqual({});
-    expect(events).toBe(1);
-    expect(await resolveDeviceAccess(db(), token)).toBeNull();
-    const [after] = await listMapSymbols(db(), op.id);
-    expect(after).toEqual({ ...symbol, deviceLinkToken: null });
-  });
-
-  it("places a Kartenzeichen whose device had reported by hand again", async () => {
-    const { op, symbol, token } = await aSymbolWithDeviceLink();
-    await reportPosition(db(), token, 53.6, 10.1);
-
-    await removeDeviceLinkAction(op.id, symbol.id);
-
-    const [after] = await listMapSymbols(db(), op.id);
-    expect(after).toMatchObject({
-      lat: 53.6,
-      lng: 10.1,
-      positionSource: "manual",
-    });
-  });
-});

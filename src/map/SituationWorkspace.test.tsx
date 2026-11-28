@@ -414,7 +414,7 @@ describe("SituationWorkspace", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith(...args));
   });
 
-  it("grays a device symbol and marks a Stärkemeldung going stale while the view stays open", async () => {
+  it("grays a Traccar symbol and marks a Stärkemeldung going stale while the view stays open", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const minutesAgo = (minutes: number) =>
@@ -423,7 +423,7 @@ describe("SituationWorkspace", () => {
         symbols: [
           aSymbol({
             id: "dev",
-            positionSource: "device",
+            positionSource: "traccar",
             reportedAt: minutesAgo(1),
           }),
         ],

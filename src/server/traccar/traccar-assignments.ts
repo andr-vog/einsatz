@@ -51,9 +51,8 @@ async function lockSymbol(
 
 /**
  * Lässt ein Kartenzeichen einem Traccar-Gerät folgen und hält das im
- * technischen Einsatzprotokoll fest. Ein Gerätelink des Kartenzeichens wird
- * ungültig: Es hat genau eine Positionsquelle. Bis zur ersten Position aus
- * Traccar bleibt es, wo es ist.
+ * technischen Einsatzprotokoll fest. Bis zur ersten Position aus Traccar
+ * bleibt es, wo es ist.
  */
 export async function assignTraccarDevice(
   db: Db,
@@ -86,8 +85,7 @@ export async function assignTraccarDevice(
     }
     await tx.query(
       `UPDATE map_symbols
-          SET traccar_device_id = $3, device_link_token = NULL,
-              position_source = 'manual', reported_at = NULL
+          SET traccar_device_id = $3, position_source = 'manual', reported_at = NULL
         WHERE operation_id = $1 AND id = $2`,
       [operationId, id, device.id],
     );

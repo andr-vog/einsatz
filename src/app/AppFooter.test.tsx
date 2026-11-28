@@ -8,9 +8,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("isFullscreenMapPath", () => {
-  it("erkennt Lageansicht, Geräteansicht und Ansichtslink", () => {
+  it("erkennt Lageansicht und Ansichtslink", () => {
     expect(isFullscreenMapPath("/operations/abc")).toBe(true);
-    expect(isFullscreenMapPath("/device/tok123")).toBe(true);
+    expect(isFullscreenMapPath("/device/tok123")).toBe(false);
     expect(isFullscreenMapPath("/view/tok123")).toBe(true);
   });
 

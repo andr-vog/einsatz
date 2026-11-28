@@ -4,10 +4,11 @@ import { assertUuid } from "@/server/validation";
 
 /** Welches technische Ereignis ein Eintrag festhält. */
 export type OperationLogKind =
-  | "gerätelinks-eingeschaltet"
-  | "gerätelinks-ausgeschaltet"
   | "traccar-zugeordnet"
-  | "traccar-gelöst";
+  | "traccar-gelöst"
+  // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
+  | "gerätelinks-eingeschaltet"
+  | "gerätelinks-ausgeschaltet";
 
 export interface OperationLogEntry {
   id: string;

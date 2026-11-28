@@ -80,14 +80,14 @@ describe("ReadOnlySituationMap", () => {
     );
   });
 
-  it("grays a device symbol that goes stale while the map stays open", async () => {
+  it("grays a Traccar symbol that goes stale while the map stays open", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const justNow = new Date(Date.now() - 10 * 1000); // frisch gemeldet
       const { adapter } = renderMap({
         eventsHook: () => ({ connected: true }),
         symbols: [
-          { ...aSymbol, positionSource: "device", reportedAt: justNow },
+          { ...aSymbol, positionSource: "traccar", reportedAt: justNow },
         ],
       });
       await vi.waitFor(() =>

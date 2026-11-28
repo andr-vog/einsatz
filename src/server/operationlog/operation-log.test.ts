@@ -15,16 +15,16 @@ describe("operation log", () => {
 
     const entry = await appendLogEntry(db, {
       operationId: op.id,
-      kind: "gerätelinks-eingeschaltet",
+      kind: "traccar-zugeordnet",
       actor: "einsatzleitung",
-      text: "Gerätelinks eingeschaltet",
+      text: "Traccar-Gerät zugeordnet",
     });
 
     expect(entry).toMatchObject({
       operationId: op.id,
-      kind: "gerätelinks-eingeschaltet",
+      kind: "traccar-zugeordnet",
       actor: "einsatzleitung",
-      text: "Gerätelinks eingeschaltet",
+      text: "Traccar-Gerät zugeordnet",
     });
     expect(entry.occurredAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
     expect(await listLogEntries(db, op.id)).toEqual([entry]);
@@ -36,7 +36,7 @@ describe("operation log", () => {
     for (const text of ["erster", "zweiter", "dritter"]) {
       await appendLogEntry(db, {
         operationId: op.id,
-        kind: "gerätelinks-eingeschaltet",
+        kind: "traccar-zugeordnet",
         actor: null,
         text,
       });
@@ -51,7 +51,7 @@ describe("operation log", () => {
     const other = await anOperation(db);
     await appendLogEntry(db, {
       operationId: other.id,
-      kind: "gerätelinks-eingeschaltet",
+      kind: "traccar-zugeordnet",
       actor: null,
       text: "anderer Einsatz",
     });
@@ -63,9 +63,9 @@ describe("operation log", () => {
     const op = await anOperation(db);
     const entry = await appendLogEntry(db, {
       operationId: op.id,
-      kind: "gerätelinks-eingeschaltet",
+      kind: "traccar-zugeordnet",
       actor: "einsatzleitung",
-      text: "Gerätelinks eingeschaltet",
+      text: "Traccar-Gerät zugeordnet",
     });
 
     await expect(

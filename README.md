@@ -22,13 +22,11 @@ The user interface and the domain language are German.
 - **Operations journal** (Einsatztagebuch, ETB): numbered, timestamped entries;
   corrections and annulments stay visible as struck-through history.
 - **Strength reports** (Stärkemeldungen) per station, with totals and history.
-- **Live position tracking**: a map symbol can follow a device of your own
-  [Traccar](https://www.traccar.org/) server, or a secret device link (with QR
-  code) lets a phone report its location without logging in. Device links are
-  off for a new operation and can be switched on per operation.
+- **Live position tracking** only through your own
+  [Traccar](https://www.traccar.org/) server: a map symbol follows a Traccar
+  device; phones report through the Traccar client app.
 - **Technical operation log** (technisches Einsatzprotokoll): technical events
-  such as Traccar assignments and switching device links, kept apart from the
-  journal, read only.
+  such as Traccar assignments, kept apart from the journal, read only.
 - **Read-only view links** to share the map without an account.
 - Live updates for all viewers via server-sent events.
 

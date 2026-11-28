@@ -5,9 +5,7 @@ import type { SymbolComposition } from "@/map/composition";
 import {
   createMapSymbol,
   deleteMapSymbol,
-  generateDeviceLink,
   moveMapSymbol,
-  removeDeviceLink,
   updateMapSymbolComposition,
 } from "@/server/mapsymbols/map-symbols";
 import { operationAction } from "./operation-action";
@@ -53,26 +51,6 @@ export async function deleteMapSymbolAction(
 ): Promise<ActionResult> {
   return operationAction(async (db) => {
     await deleteMapSymbol(db, operationId, id);
-    return operationId;
-  });
-}
-
-export async function generateDeviceLinkAction(
-  operationId: string,
-  id: string,
-): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await generateDeviceLink(db, operationId, id);
-    return operationId;
-  });
-}
-
-export async function removeDeviceLinkAction(
-  operationId: string,
-  id: string,
-): Promise<ActionResult> {
-  return operationAction(async (db) => {
-    await removeDeviceLink(db, operationId, id);
     return operationId;
   });
 }

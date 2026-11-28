@@ -1,6 +1,5 @@
 /**
- * Zählt offene Live-Verbindungen je Schlüssel (Nutzer, Gerätelink,
- * Ansichtslink). Wie der Event-Bus an globalThis gepinnt, damit alle Routen
+ * Zählt offene Live-Verbindungen je Schlüssel (Nutzer, Ansichtslink). Wie der Event-Bus an globalThis gepinnt, damit alle Routen
  * desselben Prozesses dieselben Zähler sehen.
  */
 const globalForLiveConnections = globalThis as unknown as {

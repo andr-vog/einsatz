@@ -137,11 +137,46 @@ describe("migrate", () => {
       );
     }
 
-    await migrate(db);
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "021"),
+    );
 
     const { rows } = await db.query<{ id: string; enabled: boolean }>(
       "SELECT id, device_links_enabled AS enabled FROM operations ORDER BY id",
     );
     expect(rows.map((r) => r.enabled)).toEqual([true, false]);
+  });
+
+  it("removes the Gerätelinks, placing their Kartenzeichen manually where they were last reported", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "025_remove_device_links.sql"),
+    );
+    await db.query(
+      "INSERT INTO operations (id, name, device_links_enabled) VALUES ('00000000-0000-0000-0000-00000000000a', 'Lage', true)",
+    );
+    await db.query(
+      `INSERT INTO map_symbols (id, operation_id, composition, lat, lng, device_link_token, position_source, reported_at)
+       VALUES ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000a', '{}', 53.6, 10.1, 'tok', 'device', now())`,
+    );
+
+    await migrate(db);
+
+    const { rows } = await db.query(
+      "SELECT lat, lng, position_source, reported_at FROM map_symbols",
+    );
+    expect(rows).toEqual([
+      { lat: 53.6, lng: 10.1, position_source: "manual", reported_at: null },
+    ]);
+    const { rows: columns } = await db.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+        WHERE column_name IN ('device_link_token', 'device_links_enabled')`,
+    );
+    expect(columns).toEqual([]);
+    await expect(
+      db.query("UPDATE map_symbols SET position_source = 'device'"),
+    ).rejects.toThrow(/position_source_check/);
   });
 });

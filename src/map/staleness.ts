@@ -7,9 +7,9 @@ export const STALE_AFTER_MS = 3 * 60 * 1000;
 export const STALE_TICK_MS = 30 * 1000;
 
 /**
- * Veraltet ist nur ein live verortetes Kartenzeichen (Gerätelink oder Traccar),
- * dessen letzte Meldung länger als 3 Minuten zurückliegt. Manuell gesetzte
- * Zeichen werden nie veraltet.
+ * Veraltet ist nur ein über Traccar live verortetes Kartenzeichen, dessen
+ * letzte Meldung länger als 3 Minuten zurückliegt. Manuell gesetzte Zeichen
+ * werden nie veraltet.
  */
 export function isStale(
   source: PositionSource,

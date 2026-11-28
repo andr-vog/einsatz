@@ -27,9 +27,8 @@ export interface MapSearch {
 
 /**
  * Karten-Suche: lokale Objektsuche über die Bezeichnung (sofort) und debouncte
- * Adress-Geocodierung über den übergebenen `geocode`. Von Führungsansicht,
- * Ansicht und Geräteansicht geteilt; der Unterschied liegt nur in der
- * `geocode`-Quelle.
+ * Adress-Geocodierung über den übergebenen `geocode`. Von Führungsansicht und
+ * Ansichtslink geteilt; der Unterschied liegt nur in der `geocode`-Quelle.
  */
 export function useMapSearch(
   symbols: SearchableSymbol[],

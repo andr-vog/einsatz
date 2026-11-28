@@ -25,7 +25,7 @@ import { listStrengthReports } from "@/server/strength/strength-reports";
 import { traccar } from "@/server/traccar/traccar";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
-import { setDefaultViewAction, setDeviceLinksEnabledAction } from "./actions";
+import { setDefaultViewAction } from "./actions";
 import {
   createAreaAction,
   deleteAreaAction,
@@ -51,10 +51,8 @@ import {
 } from "./kml-actions";
 import {
   deleteMapSymbolAction,
-  generateDeviceLinkAction,
   moveMapSymbolAction,
   placeMapSymbolAction,
-  removeDeviceLinkAction,
   updateMapSymbolCompositionAction,
 } from "./map-symbol-actions";
 import {
@@ -119,7 +117,6 @@ export default async function LageansichtPage({
     composition: s.composition,
     positionSource: s.positionSource,
     reportedAt: s.reportedAt,
-    deviceLinkToken: s.deviceLinkToken,
     traccarDeviceId: s.traccarDeviceId,
   }));
   const areas: RenderedArea[] = (await listAreas(db, operation.id)).map(
@@ -193,7 +190,6 @@ export default async function LageansichtPage({
       onCreateViewLink={createViewLinkAction.bind(null, operation.id)}
       onDeleteViewLink={deleteViewLinkAction.bind(null, operation.id)}
       operationLog={operationLog}
-      deviceLinksEnabled={operation.deviceLinksEnabled}
       traccar={
         traccar()
           ? {
@@ -203,10 +199,6 @@ export default async function LageansichtPage({
             }
           : null
       }
-      onSetDeviceLinksEnabled={setDeviceLinksEnabledAction.bind(
-        null,
-        operation.id,
-      )}
       operationDefaultView={operation.defaultView}
       tileUrl={tileUrl}
       attribution={attribution}
@@ -221,8 +213,6 @@ export default async function LageansichtPage({
       onMove={moveMapSymbolAction.bind(null, operation.id)}
       onUpdate={updateMapSymbolCompositionAction.bind(null, operation.id)}
       onDelete={deleteMapSymbolAction.bind(null, operation.id)}
-      onGenerateDeviceLink={generateDeviceLinkAction.bind(null, operation.id)}
-      onRemoveDeviceLink={removeDeviceLinkAction.bind(null, operation.id)}
       onGeocode={geocodeAddressAction}
       geocoderAttribution={GEOCODER_ATTRIBUTION}
       areas={areas}

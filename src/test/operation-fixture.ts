@@ -6,11 +6,7 @@ import { createImageOverlay } from "@/server/image-overlays/image-overlays";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
 import { appendEntry } from "@/server/journal/journal";
 import { createKmlOverlay } from "@/server/kml/kml-overlays";
-import {
-  createMapSymbol,
-  generateDeviceLink,
-} from "@/server/mapsymbols/map-symbols";
-import { setDeviceLinksEnabled } from "@/server/operations/device-links";
+import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { insertOperation } from "@/server/operations/operations";
 import { createStation } from "@/server/strength/stations";
 import {
@@ -133,7 +129,7 @@ export interface MapObjects {
 
 /**
  * Je ein Lagekarten-Objekt jeder Art im Einsatz `operationId`: ein
- * Kartenzeichen mit Gerätelink, ein Bereich, eine KML-Ebene, ein Bild-Overlay
+ * Kartenzeichen, ein Bereich, eine KML-Ebene, ein Bild-Overlay
  * mit gespeicherter Datei unter `UPLOADS_DIR` und ein Ansichtslink.
  */
 export async function oneOfEachIn(
@@ -146,8 +142,6 @@ export async function oneOfEachIn(
     lat: 53.55,
     lng: 9.99,
   });
-  await setDeviceLinksEnabled(db, operationId, true, "anna");
-  await generateDeviceLink(db, operationId, symbol.id);
   const area = await createArea(db, {
     operationId,
     geometry: { shape: "circle", center: { lat: 53.5, lng: 10 }, radius: 100 },

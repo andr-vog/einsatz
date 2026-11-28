@@ -20,7 +20,6 @@ export const aSymbol = (
   over: Partial<WorkspaceSymbol> = {},
 ): WorkspaceSymbol => ({
   ...aStatefulSymbol(),
-  deviceLinkToken: null,
   traccarDeviceId: null,
   ...over,
 });

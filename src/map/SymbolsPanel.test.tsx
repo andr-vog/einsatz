@@ -66,7 +66,7 @@ describe("SymbolsPanel", () => {
     );
   });
 
-  it("badges a fresh device symbol as live, a stale one as veraltet and a manual one not at all", () => {
+  it("badges a fresh Traccar symbol as live, a stale one as veraltet and a manual one not at all", () => {
     const comp = {
       grundzeichen: "ortsfeste-stelle" as const,
       organisation: "hilfsorganisation" as const,
@@ -78,7 +78,7 @@ describe("SymbolsPanel", () => {
           lat: 1,
           lng: 2,
           composition: comp,
-          positionSource: "device",
+          positionSource: "traccar",
           reportedAt: new Date(Date.now() - 10 * 1000),
         }),
         aSymbol({
@@ -86,7 +86,7 @@ describe("SymbolsPanel", () => {
           lat: 3,
           lng: 4,
           composition: { ...comp, text: "THW 1" },
-          positionSource: "device",
+          positionSource: "traccar",
           reportedAt: new Date(Date.now() - 4 * 60 * 1000),
         }),
         PUMP,
@@ -101,7 +101,7 @@ describe("SymbolsPanel", () => {
     expect(row("Rotkreuz 83/1")).toHaveTextContent(/^Rotkreuz 83\/1$/);
   });
 
-  it("badges a Traccar symbol like a device symbol, a stale one with the time of its last fix", () => {
+  it("badges a stale Traccar symbol with the time of its last fix", () => {
     const comp = {
       grundzeichen: "kraftfahrzeug-landgebunden" as const,
       organisation: "hilfsorganisation" as const,

@@ -42,7 +42,6 @@ export interface SituationWorkspaceProps
   onCreateViewLink: (label: string) => Promise<ActionResult>;
   onDeleteViewLink: (id: string) => Promise<ActionResult>;
   operationLog: OperationLogItem[];
-  onSetDeviceLinksEnabled: (enabled: boolean) => Promise<ActionResult>;
   onSetDefaultView: (view: MapView) => Promise<ActionResult>;
   journalEntries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen ETB-Eintrags und einer Korrektur. */
@@ -80,7 +79,6 @@ export function SituationWorkspace({
   onCreateViewLink,
   onDeleteViewLink,
   operationLog,
-  onSetDeviceLinksEnabled,
   onSetDefaultView,
   journalEntries,
   correspondents,
@@ -140,8 +138,6 @@ export function SituationWorkspace({
       onCreateViewLink={onCreateViewLink}
       onDeleteViewLink={onDeleteViewLink}
       operationLog={operationLog}
-      deviceLinksEnabled={mapProps.deviceLinksEnabled}
-      onSetDeviceLinksEnabled={onSetDeviceLinksEnabled}
       onSetDefaultView={saveDefaultView}
       setDefaultViewDisabled={!mapShown}
       navigation={mainViewBar}

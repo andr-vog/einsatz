@@ -41,7 +41,7 @@ describe("OperationLifecycleActions", () => {
     const dialog = await askToClose();
 
     expect(dialog).toHaveTextContent(
-      "Dabei werden alle Gerätelinks und Ansichtslinks dieses Einsatzes gelöscht.",
+      "Dabei werden alle Ansichtslinks dieses Einsatzes gelöscht.",
     );
     expect(props.onClose).not.toHaveBeenCalled();
     await userEvent.click(

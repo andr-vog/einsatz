@@ -1,11 +1,10 @@
-import { Alert, Button, Modal, Stack, Text } from "@mantine/core";
+import { Alert, Button, Modal, Stack } from "@mantine/core";
 import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import type { TraccarDeviceItem } from "@/app/operations/[id]/traccar-actions";
 import { AdvancedSymbolForm } from "./AdvancedSymbolForm";
 import type { SymbolComposition } from "./composition";
-import { DeviceLinkPanel } from "./DeviceLinkPanel";
 import type { WorkspaceSymbol } from "./SituationMapView";
 import { TraccarDevicePanel } from "./TraccarDevicePanel";
 
@@ -24,16 +23,12 @@ interface SymbolDetailProps {
     composition: SymbolComposition,
   ) => Promise<ActionResult>;
   onDelete: (id: string) => Promise<ActionResult>;
-  onGenerateDeviceLink: (id: string) => Promise<ActionResult>;
-  onRemoveDeviceLink: (id: string) => Promise<ActionResult>;
-  /** Ob Kartenzeichen dieses Einsatzes Gerätelinks haben dürfen. */
-  deviceLinksEnabled: boolean;
   traccar: TraccarActions | null;
 }
 
 /**
  * Der Dialog „Kartenzeichen": die Zusammensetzung ändern, das Kartenzeichen
- * löschen, ein Traccar-Gerät zuordnen, den Gerätelink erzeugen oder entfernen. Offen, solange `symbol` gesetzt ist.
+ * löschen, ein Traccar-Gerät zuordnen oder die Zuordnung lösen. Offen, solange `symbol` gesetzt ist.
  */
 export function SymbolDetailModal({
   symbol,
@@ -58,9 +53,6 @@ function SymbolDetail({
   onClose,
   onUpdate,
   onDelete,
-  onGenerateDeviceLink,
-  onRemoveDeviceLink,
-  deviceLinksEnabled,
   traccar,
 }: SymbolDetailProps & { symbol: WorkspaceSymbol }) {
   const [error, setError] = useState<string | null>(null);
@@ -118,8 +110,8 @@ function SymbolDetail({
         confirmLabel="Endgültig löschen"
         onConfirm={deleteSymbol}
       >
-        Das Kartenzeichen verschwindet von der Lagekarte, ein Gerätelink wird
-        ungültig. Das lässt sich nicht rückgängig machen.
+        Das Kartenzeichen verschwindet von der Lagekarte. Das lässt sich nicht
+        rückgängig machen.
       </ConfirmationModal>
       {traccar && (
         <TraccarDevicePanel
@@ -130,20 +122,6 @@ function SymbolDetail({
           onAssign={(deviceId) => traccar.onAssign(symbol.id, deviceId)}
           onUnassign={() => traccar.onUnassign(symbol.id)}
         />
-      )}
-      {symbol.traccarDeviceId !== null ? null : deviceLinksEnabled ? (
-        <DeviceLinkPanel
-          token={symbol.deviceLinkToken}
-          positionSource={symbol.positionSource}
-          reportedAt={symbol.reportedAt}
-          onGenerate={() => onGenerateDeviceLink(symbol.id)}
-          onRemove={() => onRemoveDeviceLink(symbol.id)}
-        />
-      ) : (
-        <Text size="sm" c="dimmed">
-          Gerätelinks sind in diesem Einsatz ausgeschaltet; einschalten über das
-          ⋮-Menü.
-        </Text>
       )}
     </Stack>
   );

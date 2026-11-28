@@ -4,25 +4,18 @@ import {
   type SymbolComposition,
 } from "@/map/composition";
 import type { Db } from "@/server/db/db";
-import { setDeviceLinksEnabled } from "@/server/operations/device-links";
-import {
-  closeOperation,
-  reopenOperation,
-} from "@/server/operations/operation-lifecycle";
 import { insertOperation } from "@/server/operations/operations";
-import { assignTraccarDevice } from "@/server/traccar/traccar-assignments";
+import {
+  applyTraccarPositions,
+  assignTraccarDevice,
+} from "@/server/traccar/traccar-assignments";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
   createMapSymbol,
   deleteMapSymbol,
-  generateDeviceLink,
   listMapSymbols,
   moveMapSymbol,
-  removeAllDeviceLinks,
-  removeDeviceLink,
-  reportPosition,
-  resolveDeviceAccess,
   updateMapSymbolComposition,
 } from "./map-symbols";
 
@@ -33,12 +26,7 @@ const composition: SymbolComposition = {
 };
 
 async function anOperation(db: Db) {
-  const op = await insertOperation(db, {
-    name: "Hochwasser",
-    description: null,
-  });
-  await setDeviceLinksEnabled(db, op.id, true, "anna");
-  return op;
+  return insertOperation(db, { name: "Hochwasser", description: null });
 }
 
 /** Ein Einsatz mit einem Kartenzeichen bei 1/2. */
@@ -70,13 +58,12 @@ describe("map symbols repository", () => {
     expect(loaded.composition).toEqual(composition);
   });
 
-  it("creates a symbol with a manual position source and no device link", async () => {
+  it("creates a symbol with a manual position source", async () => {
     const db = await freshDb();
     const { op } = await aSymbolIn(db);
     const [loaded] = await listMapSymbols(db, op.id);
     expect(loaded).toMatchObject({
       positionSource: "manual",
-      deviceLinkToken: null,
       reportedAt: null,
     });
   });
@@ -161,7 +148,7 @@ describe("map symbols repository", () => {
     expect(loaded.composition).toEqual(composition);
   });
 
-  it("gives no Gerätelink to a Kartenzeichen that has a Traccar-Gerät", async () => {
+  it("resets the position source to manual when the symbol is moved by hand", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
     await assignTraccarDevice(
@@ -171,152 +158,13 @@ describe("map symbols repository", () => {
       { id: 7, name: "GPS" },
       "anna",
     );
-    await expect(generateDeviceLink(db, op.id, symbol.id)).rejects.toThrow(
-      new ValidationError(
-        "Das Kartenzeichen hat ein Traccar-Gerät; erst die Zuordnung lösen.",
-      ),
-    );
-    const [loaded] = await listMapSymbols(db, op.id);
-    expect(loaded.deviceLinkToken).toBeNull();
-  });
-
-  it("resets the position source to manual when the symbol is moved by hand", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-    await reportPosition(db, token, 53, 9, new Date()); // wird 'device'
+    await applyTraccarPositions(db, [
+      { deviceId: 7, lat: 53, lng: 9, fixTime: new Date() },
+    ]); // wird 'traccar'
 
     await moveMapSymbol(db, symbol.operationId, symbol.id, 5, 6); // Führungskraft verschiebt manuell
     const [loaded] = await listMapSymbols(db, op.id);
     expect(loaded).toMatchObject({ lat: 5, lng: 6, positionSource: "manual" });
-  });
-
-  it("reports a live position that overrides the manual one, even after a manual move", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-
-    await moveMapSymbol(db, symbol.operationId, symbol.id, 10, 20); // Verbindung riss ab, manuell verschoben
-    const at = new Date("2026-07-03T12:00:00Z");
-    expect(await reportPosition(db, token, 53.5, 9.9, at)).toEqual({
-      operationId: op.id,
-      stored: true,
-    });
-
-    const [loaded] = await listMapSymbols(db, op.id);
-    expect(loaded).toMatchObject({
-      lat: 53.5,
-      lng: 9.9,
-      positionSource: "device",
-    });
-    expect(loaded.reportedAt?.toISOString()).toBe(at.toISOString());
-  });
-
-  it("stores only one of two concurrent reports at the same moment", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-    const at = new Date("2026-07-03T12:00:00Z");
-
-    const results = await Promise.all([
-      reportPosition(db, token, 50, 8, at),
-      reportPosition(db, token, 51, 7, at),
-    ]);
-
-    expect(results.map((r) => r?.stored).sort()).toEqual([false, true]);
-    expect(results.every((r) => r?.operationId === op.id)).toBe(true);
-  });
-
-  it("denies a position report for an unknown or regenerated token", async () => {
-    const db = await freshDb();
-    const { symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-    await generateDeviceLink(db, symbol.operationId, symbol.id); // Token neu generiert → alter ungültig
-
-    expect(await reportPosition(db, token, 50, 8, new Date())).toBeNull();
-    expect(
-      await reportPosition(db, "never-issued", 50, 8, new Date()),
-    ).toBeNull();
-  });
-
-  it("denies reports for a closed operation and accepts again once reopened", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-
-    await closeOperation(db, op.id);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-    expect(await reportPosition(db, token, 50, 8, new Date())).toBeNull();
-
-    await reopenOperation(db, op.id);
-    expect(await reportPosition(db, token, 51, 7, new Date())).toEqual({
-      operationId: op.id,
-      stored: true,
-    });
-  });
-
-  it("denies reports over a link from before closing, also after reopening", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-
-    await closeOperation(db, op.id);
-    await reopenOperation(db, op.id);
-
-    expect(await reportPosition(db, token, 51, 7, new Date())).toBeNull();
-  });
-
-  it("resolves device access to the symbol and operation only while the operation is active", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-
-    expect(await resolveDeviceAccess(db, token)).toEqual({
-      operationId: op.id,
-    });
-    expect(await resolveDeviceAccess(db, "nope")).toBeNull();
-
-    await closeOperation(db, op.id);
-    expect(await resolveDeviceAccess(db, token)).toBeNull(); // abgeschlossen → kein Zugang
-
-    await reopenOperation(db, op.id);
-    await generateDeviceLink(db, symbol.operationId, symbol.id); // Token neu generiert
-    expect(await resolveDeviceAccess(db, token)).toBeNull(); // alter Link ungültig
-  });
-
-  it("removes a device link so the old link has no access and a new one can be generated", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-
-    await reportPosition(db, token, 53.6, 10.1);
-
-    await removeDeviceLink(db, symbol.operationId, symbol.id);
-
-    expect((await listMapSymbols(db, op.id))[0]).toMatchObject({
-      deviceLinkToken: null,
-      lat: 53.6,
-      lng: 10.1,
-      positionSource: "manual",
-    });
-    expect(await resolveDeviceAccess(db, token)).toBeNull();
-    const fresh = await generateDeviceLink(db, symbol.operationId, symbol.id);
-    expect(await resolveDeviceAccess(db, fresh)).toEqual({
-      operationId: op.id,
-    });
-  });
-
-  it("generates a device link and regenerating yields a different token", async () => {
-    const db = await freshDb();
-    const { symbol } = await aSymbolIn(db);
-
-    const token = await generateDeviceLink(db, symbol.operationId, symbol.id);
-    expect(token).toBeTruthy();
-    const regenerated = await generateDeviceLink(
-      db,
-      symbol.operationId,
-      symbol.id,
-    );
-    expect(regenerated).not.toBe(token);
   });
 
   it("scopes symbols to their operation", async () => {
@@ -397,27 +245,17 @@ const changes: {
     name: "deleteMapSymbol",
     change: (db, op, id) => deleteMapSymbol(db, op, id),
   },
-  {
-    name: "generateDeviceLink",
-    change: (db, op, id) => generateDeviceLink(db, op, id),
-  },
-  {
-    name: "removeDeviceLink",
-    change: (db, op, id) => removeDeviceLink(db, op, id),
-  },
 ];
 
-/** Ein Kartenzeichen mit Gerätelink, damit jede Änderung etwas ändert. */
-async function aLinkedSymbolIn(db: Db) {
+async function aSymbolIdIn(db: Db) {
   const { op, symbol } = await aSymbolIn(db);
-  await generateDeviceLink(db, op.id, symbol.id);
   return { operationId: op.id, symbolId: symbol.id };
 }
 
 describe.each(changes)("$name", ({ change }) => {
   it("changes a Kartenzeichen of the named Einsatz", async () => {
     const db = await freshDb();
-    const { operationId, symbolId } = await aLinkedSymbolIn(db);
+    const { operationId, symbolId } = await aSymbolIdIn(db);
     const before = await listMapSymbols(db, operationId);
 
     await change(db, operationId, symbolId);
@@ -427,7 +265,7 @@ describe.each(changes)("$name", ({ change }) => {
 
   it("refuses a Kartenzeichen of another Einsatz and leaves it unchanged", async () => {
     const db = await freshDb();
-    const { operationId, symbolId } = await aLinkedSymbolIn(db);
+    const { operationId, symbolId } = await aSymbolIdIn(db);
     const other = await anOperation(db);
     const before = await listMapSymbols(db, operationId);
 
@@ -439,40 +277,11 @@ describe.each(changes)("$name", ({ change }) => {
 
   it("reports a Kartenzeichen that no longer exists", async () => {
     const db = await freshDb();
-    const { operationId, symbolId } = await aLinkedSymbolIn(db);
+    const { operationId, symbolId } = await aSymbolIdIn(db);
     await deleteMapSymbol(db, operationId, symbolId);
 
     await expect(change(db, operationId, symbolId)).rejects.toThrow(
       new ValidationError("Kartenzeichen nicht gefunden."),
     );
-  });
-});
-
-describe("removeAllDeviceLinks", () => {
-  it("makes Kartenzeichen whose device had reported manually placed again", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    const token = await generateDeviceLink(db, op.id, symbol.id);
-    await reportPosition(db, token, 53.6, 10.1);
-
-    await removeAllDeviceLinks(db, op.id);
-
-    expect((await listMapSymbols(db, op.id))[0]).toMatchObject({
-      lat: 53.6,
-      lng: 10.1,
-      deviceLinkToken: null,
-      positionSource: "manual",
-    });
-  });
-
-  it("leaves another Einsatz's Gerätelinks alone", async () => {
-    const db = await freshDb();
-    const { operationId } = await aLinkedSymbolIn(db);
-    const other = await aLinkedSymbolIn(db);
-    const otherBefore = await listMapSymbols(db, other.operationId);
-
-    await removeAllDeviceLinks(db, operationId);
-
-    expect(await listMapSymbols(db, other.operationId)).toEqual(otherBefore);
   });
 });

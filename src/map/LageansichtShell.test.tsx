@@ -24,8 +24,6 @@ const baseProps = {
   onCreateViewLink: async (): Promise<ActionResult> => ({}),
   onDeleteViewLink: async (): Promise<ActionResult> => ({}),
   operationLog: [],
-  deviceLinksEnabled: false,
-  onSetDeviceLinksEnabled: async (): Promise<ActionResult> => ({}),
   onSetDefaultView: async (): Promise<ActionResult> => ({}),
   setDefaultViewDisabled: false,
 } satisfies ShellProps;
@@ -153,7 +151,6 @@ describe("LageansichtShell", () => {
       ).toEqual([
         "Teilen",
         "Standard-Ausschnitt festlegen",
-        "Gerätelinks einschalten",
         "Technisches Protokoll",
         "Zurück zu Einsätze",
       ]);
@@ -178,7 +175,7 @@ describe("LageansichtShell", () => {
             id: "1",
             occurredAt: "2026-07-01T08:15:30Z",
             actor: "anna",
-            text: "Gerätelinks eingeschaltet",
+            text: "Traccar-Gerät zugeordnet",
           },
         ],
       });
@@ -187,7 +184,7 @@ describe("LageansichtShell", () => {
         name: "Technisches Einsatzprotokoll",
       });
       expect(
-        within(dialog).getByText("Gerätelinks eingeschaltet"),
+        within(dialog).getByText("Traccar-Gerät zugeordnet"),
       ).toBeInTheDocument();
     });
 
@@ -203,7 +200,6 @@ describe("LageansichtShell", () => {
       ["Teilen", "Ansichtslinks teilen"],
       ["Standard-Ausschnitt festlegen", "Standard-Ausschnitt festlegen"],
       ["Technisches Protokoll", "Technisches Einsatzprotokoll"],
-      ["Gerätelinks einschalten", "Gerätelinks einschalten"],
     ])(
       "returns the focus to ⋮ when the dialog of %s closes",
       async (entry, title) => {
@@ -241,69 +237,6 @@ describe("LageansichtShell", () => {
     expect(
       header("desktop-header").queryByRole("link", { name: /Einsätze/ }),
     ).toBeNull();
-  });
-
-  describe("Gerätelinks", () => {
-    it("switches them on only after confirming", async () => {
-      const onSetDeviceLinksEnabled = vi.fn(
-        async (_enabled: boolean): Promise<ActionResult> => ({}),
-      );
-      renderShell({ onSetDeviceLinksEnabled });
-      await chooseFromMenu("Gerätelinks einschalten", "desktop-header");
-      const dialog = await screen.findByRole("dialog", {
-        name: "Gerätelinks einschalten",
-      });
-      expect(onSetDeviceLinksEnabled).not.toHaveBeenCalled();
-      const button = within(dialog).getByRole("button", {
-        name: "Einschalten",
-      });
-      expect(buttonColor(button)).toBe("blue");
-
-      await userEvent.click(button);
-
-      expect(onSetDeviceLinksEnabled).toHaveBeenCalledWith(true);
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    });
-
-    it("warns that switching off makes every Gerätelink invalid", async () => {
-      const onSetDeviceLinksEnabled = vi.fn(
-        async (_enabled: boolean): Promise<ActionResult> => ({}),
-      );
-      renderShell({ deviceLinksEnabled: true, onSetDeviceLinksEnabled });
-      await chooseFromMenu("Gerätelinks ausschalten", "desktop-header");
-      const dialog = await screen.findByRole("dialog", {
-        name: "Gerätelinks ausschalten",
-      });
-      expect(dialog).toHaveTextContent(
-        "Alle Gerätelinks dieses Einsatzes werden ungültig",
-      );
-      const button = within(dialog).getByRole("button", {
-        name: "Ausschalten",
-      });
-      expect(buttonColor(button)).toBe("red");
-
-      await userEvent.click(button);
-
-      expect(onSetDeviceLinksEnabled).toHaveBeenCalledWith(false);
-    });
-
-    it("shows a failure in the open dialog", async () => {
-      renderShell({
-        onSetDeviceLinksEnabled: async () => ({
-          error: "Einsatz nicht gefunden.",
-        }),
-      });
-      await chooseFromMenu("Gerätelinks einschalten", "desktop-header");
-      const dialog = await screen.findByRole("dialog", {
-        name: "Gerätelinks einschalten",
-      });
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Einschalten" }),
-      );
-      expect(
-        await within(dialog).findByText("Einsatz nicht gefunden."),
-      ).toBeInTheDocument();
-    });
   });
 
   describe("Standard-Ausschnitt festlegen", () => {

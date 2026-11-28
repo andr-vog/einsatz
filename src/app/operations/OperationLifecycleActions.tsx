@@ -49,8 +49,8 @@ export function OperationLifecycleActions({
         onConfirm={onClose}
       >
         <Text>
-          Dabei werden alle Gerätelinks und Ansichtslinks dieses Einsatzes
-          gelöscht. Sie funktionieren auch nach „Wieder öffnen“ nicht mehr.
+          Dabei werden alle Ansichtslinks dieses Einsatzes gelöscht. Sie
+          funktionieren auch nach „Wieder öffnen“ nicht mehr.
         </Text>
       </ConfirmationModal>
     </>

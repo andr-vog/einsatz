@@ -3,12 +3,9 @@ import type { SymbolComposition } from "@/map/composition";
 import type { Db } from "@/server/db/db";
 import {
   createMapSymbol,
-  generateDeviceLink,
   listMapSymbols,
-  resolveDeviceAccess,
 } from "@/server/mapsymbols/map-symbols";
 import { listLogEntries } from "@/server/operationlog/operation-log";
-import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { closeOperation } from "@/server/operations/operation-lifecycle";
 import { insertOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
@@ -81,18 +78,6 @@ describe("assignTraccarDevice", () => {
     expect(entry.text).toBe(
       "Traccar-Gerät „GPS RTW“ (ID 7) dem Kartenzeichen „Ohne Bezeichnung“ zugeordnet",
     );
-  });
-
-  it("replaces a Gerätelink, so the Kartenzeichen has one source", async () => {
-    const db = await freshDb();
-    const { op, symbol } = await aSymbolIn(db);
-    await setDeviceLinksEnabled(db, op.id, true, "anna");
-    const token = await generateDeviceLink(db, op.id, symbol.id);
-
-    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
-
-    expect(await resolveDeviceAccess(db, token)).toBeNull();
-    expect((await symbolOf(db, op.id)).deviceLinkToken).toBeNull();
   });
 
   it("refuses a device that another Kartenzeichen of the Einsatz already has", async () => {

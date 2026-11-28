@@ -16,7 +16,7 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { IconWifiOff } from "@tabler/icons-react";
 import Link from "next/link";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { HEADER_HEIGHT } from "@/map/lageansicht-sizes";
@@ -59,8 +59,6 @@ export function LageansichtShell({
   onCreateViewLink,
   onDeleteViewLink,
   operationLog,
-  deviceLinksEnabled,
-  onSetDeviceLinksEnabled,
   onSetDefaultView,
   setDefaultViewDisabled,
   navigation = null,
@@ -75,9 +73,6 @@ export function LageansichtShell({
   onDeleteViewLink: (id: string) => Promise<ActionResult>;
   /** Das technische Einsatzprotokoll, nur lesend. */
   operationLog: OperationLogItem[];
-  /** Ob Kartenzeichen dieses Einsatzes Gerätelinks haben dürfen. */
-  deviceLinksEnabled: boolean;
-  onSetDeviceLinksEnabled: (enabled: boolean) => Promise<ActionResult>;
   /** Macht den gerade gezeigten Kartenausschnitt zum Standard-Ausschnitt. */
   onSetDefaultView: () => Promise<ActionResult>;
   /** Am Handy unter ETB und Stärke: dann ist keine Karte zu sehen. */
@@ -88,14 +83,6 @@ export function LageansichtShell({
 }) {
   const [shareOpened, share] = useDisclosure(false);
   const [logOpened, log] = useDisclosure(false);
-  const [deviceLinksConfirmationOpened, deviceLinksConfirmation] =
-    useDisclosure(false);
-  // Bleibt während des Ausblendens stehen, auch wenn der Schalter schon umsprang.
-  const [switchTo, setSwitchTo] = useState(!deviceLinksEnabled);
-  const askToSwitchDeviceLinks = () => {
-    setSwitchTo(!deviceLinksEnabled);
-    deviceLinksConfirmation.open();
-  };
   const [setDefaultViewConfirmationOpened, setDefaultViewConfirmation] =
     useDisclosure(false);
   const keyboardOpen = useKeyboardOpen();
@@ -129,11 +116,6 @@ export function LageansichtShell({
           onClick={setDefaultViewConfirmation.open}
         >
           Standard-Ausschnitt festlegen
-        </Menu.Item>
-        <Menu.Item onClick={askToSwitchDeviceLinks}>
-          {deviceLinksEnabled
-            ? "Gerätelinks ausschalten"
-            : "Gerätelinks einschalten"}
         </Menu.Item>
         <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
         <Menu.Item component={Link} href="/operations">
@@ -249,21 +231,6 @@ export function LageansichtShell({
           <OperationLogPanel entries={operationLog} />
         </Modal>
       </Modal.Stack>
-      <ConfirmationModal
-        opened={deviceLinksConfirmationOpened}
-        onClose={deviceLinksConfirmation.close}
-        title={switchTo ? "Gerätelinks einschalten" : "Gerätelinks ausschalten"}
-        confirmLabel={switchTo ? "Einschalten" : "Ausschalten"}
-        confirmColor={switchTo ? "blue" : "red"}
-        onConfirm={() => onSetDeviceLinksEnabled(switchTo)}
-        onExited={focusMenuButton}
-      >
-        <Text>
-          {switchTo
-            ? "Kartenzeichen dieses Einsatzes können dann einen Gerätelink bekommen, über den ein Handy ohne Login seinen Standort meldet."
-            : "Alle Gerätelinks dieses Einsatzes werden ungültig; ihre Kartenzeichen bleiben an der zuletzt gemeldeten Position, manuell verortet."}
-        </Text>
-      </ConfirmationModal>
       <ConfirmationModal
         opened={setDefaultViewConfirmationOpened}
         onClose={setDefaultViewConfirmation.close}

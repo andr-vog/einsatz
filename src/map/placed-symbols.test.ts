@@ -44,15 +44,15 @@ describe("toPlacedSymbols", () => {
     expect(placed.opacity).toBe(1);
   });
 
-  it("dims a stale device symbol and keeps a fresh one full", () => {
+  it("dims a stale Traccar symbol and keeps a fresh one full", () => {
     const stale = symbol({
       id: "old",
-      positionSource: "device",
+      positionSource: "traccar",
       reportedAt: new Date(NOW - 10 * 60 * 1000),
     });
     const fresh = symbol({
       id: "new",
-      positionSource: "device",
+      positionSource: "traccar",
       reportedAt: new Date(NOW - 30 * 1000),
     });
     const [placedStale, placedFresh] = toPlacedSymbols([stale, fresh], NOW);
