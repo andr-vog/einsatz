@@ -2,17 +2,18 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { lockedUntil } from "@/server/auth/account-lock";
 import {
   clearLoginChallengeCookie,
   loginChallengeToken,
   signInBrowser,
 } from "@/server/auth/current-user";
 import {
-  countChallengeFailure,
   deleteChallenge,
-  findChallenge,
+  findConfirmedEnrollment,
 } from "@/server/auth/login-challenges";
-import { confirmTotpEnrollment, hasTotp } from "@/server/auth/totp";
+import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
+import { confirmTotpEnrollment } from "@/server/auth/totp";
 import { getDb } from "@/server/db/pg";
 import { clientIpFromForwardedFor } from "@/server/http/client-ip";
 import {
@@ -20,7 +21,7 @@ import {
   INVALID_FORM_DATA,
   ValidationError,
 } from "@/server/validation";
-import { LOGIN_EXPIRED } from "../login-messages";
+import { LOGIN_EXPIRED, WRONG_ENROLLMENT_CODE } from "../login-messages";
 import type { EnrollmentState } from "./EnrollmentForm";
 
 /**
@@ -41,41 +42,35 @@ export async function confirmEnrollmentAction(
     if (error instanceof ValidationError) return { error: error.message };
     throw error;
   }
-  const db = getDb();
   const token = await loginChallengeToken();
-  const challenge = token
-    ? await findChallenge(db, token, "einrichtung")
-    : null;
-  if (!token || !challenge) return { error: LOGIN_EXPIRED, restart: true };
+  if (!token) return { error: LOGIN_EXPIRED, restart: true };
 
-  let recoveryCodes: string[];
-  try {
-    recoveryCodes = await confirmTotpEnrollment(db, challenge.userId, code);
-  } catch (error) {
-    if (!(error instanceof ValidationError)) throw error;
-    const { ended } = await countChallengeFailure(db, token);
-    if (!ended) return { error: error.message };
-    await clearLoginChallengeCookie();
-    return { error: LOGIN_EXPIRED, restart: true };
-  }
-  return { recoveryCodes };
+  const result = await confirmTotpEnrollment(
+    getDb(),
+    { challenge: token },
+    code,
+  );
+  if (result.status === "ok") return { recoveryCodes: result.recoveryCodes };
+  if (result.status === "invalid") return { error: WRONG_ENROLLMENT_CODE };
+  await clearLoginChallengeCookie();
+  return result.status === "locked"
+    ? { error: RATE_LIMITED_MESSAGE, restart: true }
+    : { error: LOGIN_EXPIRED, restart: true };
 }
 
 /**
- * Meldet den Browser an, sobald die Codes notiert sind: nur mit gültiger
- * Vor-Anmeldung und eingerichtetem TOTP, sonst zurück zur Anmeldung.
+ * Meldet den Browser an, sobald die Codes notiert sind: nur, wenn genau
+ * diese Vor-Anmeldung TOTP eingerichtet hat und das Konto nicht gesperrt
+ * ist, sonst zurück zur Anmeldung.
  */
 export async function finishEnrollmentAction(): Promise<void> {
   const db = getDb();
   const token = await loginChallengeToken();
-  const challenge = token
-    ? await findChallenge(db, token, "einrichtung")
-    : null;
-  if (!token || !challenge || !(await hasTotp(db, challenge.userId))) {
-    redirect("/login");
-  }
+  const challenge = token ? await findConfirmedEnrollment(db, token) : null;
+  if (!token || !challenge) redirect("/login");
   await deleteChallenge(db, token);
   await clearLoginChallengeCookie();
+  if (await lockedUntil(db, challenge.username)) redirect("/login");
   const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
   await signInBrowser(
     { id: challenge.userId, username: challenge.username },

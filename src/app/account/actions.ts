@@ -20,6 +20,7 @@ import {
 import {
   confirmTotpEnrollment,
   disableTotp,
+  type EnrollmentResult,
   hasTotp,
   pendingTotpEnrollment,
   regenerateRecoveryCodes,
@@ -32,6 +33,7 @@ import {
   ValidationError,
 } from "@/server/validation";
 import type { EnrollmentState } from "../login/2fa-einrichten/EnrollmentForm";
+import { WRONG_ENROLLMENT_CODE } from "../login/login-messages";
 import type { ChangePasswordState } from "./ChangePasswordForm";
 import type { TotpCodeState } from "./TwoFactorPanel";
 
@@ -75,7 +77,7 @@ export async function logoutOtherSessionsAction(): Promise<ActionResult> {
   return {};
 }
 
-/** Beginnt die freiwillige Einrichtung von TOTP: QR-Code und Schlüssel. */
+/** Beginnt die freiwillige Einrichtung: QR-Code und Schlüssel, an diese Sitzung gebunden. */
 export async function startTotpSetupAction(): Promise<
   ActionResult & { uri?: string; secret?: string }
 > {
@@ -84,7 +86,14 @@ export async function startTotpSetupAction(): Promise<
   if (await hasTotp(db, user.id)) {
     return { error: "Die Zwei-Faktor-Anmeldung ist schon eingerichtet." };
   }
-  return pendingTotpEnrollment(db, user.id);
+  const token = await currentSessionToken();
+  if (!token) return { error: SETUP_EXPIRED };
+  try {
+    return await pendingTotpEnrollment(db, { session: token });
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
 }
 
 export async function confirmTotpSetupAction(
@@ -94,19 +103,32 @@ export async function confirmTotpSetupAction(
   const user = await requireUser();
   const read = await readCode(formData);
   if ("error" in read) return read;
-  const ip = await requestIp();
-  try {
-    const attempt = await loginRateLimiter.attempt(ip, user.username, () =>
-      confirmTotpEnrollment(getDb(), user.id, read.code),
-    );
-    if (attempt.status === "rate-limited")
-      return { error: RATE_LIMITED_MESSAGE };
-    return { recoveryCodes: attempt.result };
-  } catch (error) {
-    if (error instanceof ValidationError) return { error: error.message };
-    throw error;
-  }
+  const token = await currentSessionToken();
+  if (!token) return { error: SETUP_EXPIRED };
+  const outcome: { result: EnrollmentResult } = {
+    result: { status: "expired" },
+  };
+  const attempt = await loginRateLimiter.attempt(
+    await requestIp(),
+    user.username,
+    async () => {
+      outcome.result = await confirmTotpEnrollment(
+        getDb(),
+        { session: token },
+        read.code,
+      );
+      return outcome.result.status === "ok";
+    },
+  );
+  if (attempt.status === "rate-limited") return { error: RATE_LIMITED_MESSAGE };
+  const { result } = outcome;
+  if (result.status === "ok") return { recoveryCodes: result.recoveryCodes };
+  if (result.status === "invalid") return { error: WRONG_ENROLLMENT_CODE };
+  return { error: SETUP_EXPIRED };
 }
+
+const SETUP_EXPIRED =
+  "Die Einrichtung ist abgelaufen. Bitte die Seite neu laden und neu beginnen.";
 
 export async function regenerateRecoveryCodesAction(
   _prev: TotpCodeState,

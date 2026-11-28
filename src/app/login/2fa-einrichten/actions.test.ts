@@ -27,6 +27,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { createChallenge } from "@/server/auth/login-challenges";
+import { openSecret } from "@/server/auth/secret-box";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { hasTotp, pendingTotpEnrollment } from "@/server/auth/totp";
 import { insertUser } from "@/server/auth/users";
@@ -45,6 +46,7 @@ import {
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { signIn } from "@/test/sign-in";
+import { enableTotp } from "@/test/totp";
 import { LOGIN_EXPIRED } from "../login-messages";
 import * as actions from "./actions";
 
@@ -93,10 +95,9 @@ describe("confirmEnrollmentAction", () => {
       passwordHash: "x",
       role: "fuehrung",
     });
-    const { secret } = await pendingTotpEnrollment(db(), anna.id);
-    state.cookieJar.set("einsatz_login", {
-      value: await createChallenge(db(), anna.id, "einrichtung"),
-    });
+    const challenge = await createChallenge(db(), anna.id, "einrichtung");
+    state.cookieJar.set("einsatz_login", { value: challenge });
+    const { secret } = await pendingTotpEnrollment(db(), { challenge });
     return { anna, secret };
   }
 
@@ -146,6 +147,74 @@ describe("confirmEnrollmentAction", () => {
       redirectTo: "/login",
     });
     state.cookieJar.clear();
+    await expect(finishEnrollmentAction()).rejects.toMatchObject({
+      redirectTo: "/login",
+    });
+    expect((await db().query("SELECT 1 FROM sessions")).rows).toEqual([]);
+  });
+
+  it("signs nobody in whose Vor-Anmeldung did not set TOTP up itself", async () => {
+    const { anna } = await annaSettingUp();
+    // Unterdessen richtet jemand anderes TOTP für das Konto ein.
+    await enableTotp(db(), anna.id);
+
+    await expect(finishEnrollmentAction()).rejects.toMatchObject({
+      redirectTo: "/login",
+    });
+    expect((await db().query("SELECT 1 FROM sessions")).rows).toEqual([]);
+  });
+
+  it("never replaces a TOTP set up elsewhere in the meantime", async () => {
+    const { anna, secret } = await annaSettingUp();
+    const elsewhere = await enableTotp(db(), anna.id);
+
+    expect(
+      await confirmEnrollmentAction(
+        {},
+        form({
+          code: generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
+        }),
+      ),
+    ).toEqual({ error: LOGIN_EXPIRED, restart: true });
+    const { rows } = await db().query<{ totp_secret: string }>(
+      "SELECT totp_secret FROM users WHERE id = $1",
+      [anna.id],
+    );
+    expect(openSecret(rows[0].totp_secret)).toBe(elsewhere.secret);
+  });
+
+  const lockAnna = () =>
+    db().query(
+      "INSERT INTO login_locks (username_lower, locked_until) VALUES ('anna', now() + interval '10 minutes')",
+    );
+
+  it("sets nothing up while the account is locked", async () => {
+    const { anna, secret } = await annaSettingUp();
+    await lockAnna();
+    expect(
+      await confirmEnrollmentAction(
+        {},
+        form({
+          code: generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
+        }),
+      ),
+    ).toEqual({
+      error:
+        "Zu viele Fehlversuche. Bitte einen Moment warten und erneut versuchen.",
+      restart: true,
+    });
+    expect(await hasTotp(db(), anna.id)).toBe(false);
+  });
+
+  it("signs nobody in who was locked between confirming and going on", async () => {
+    const { secret } = await annaSettingUp();
+    await confirmEnrollmentAction(
+      {},
+      form({
+        code: generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
+      }),
+    );
+    await lockAnna();
     await expect(finishEnrollmentAction()).rejects.toMatchObject({
       redirectTo: "/login",
     });

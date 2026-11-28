@@ -2,13 +2,19 @@ import { generateSecret, generateURI, verifySync } from "otplib";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, ValidationError } from "@/server/validation";
+import { lockedUntil } from "./account-lock";
+import {
+  claimChallengeAttempt,
+  deleteChallenge,
+  hashChallengeToken,
+} from "./login-challenges";
 import {
   countRecoveryCodes,
   deleteRecoveryCodes,
   replaceRecoveryCodes,
 } from "./recovery-codes";
 import { openSecret, sealSecret } from "./secret-box";
-import { deleteSessionsForUser } from "./sessions";
+import { deleteSessionsForUser, hashSessionToken } from "./sessions";
 import { twoFactorRequired } from "./two-factor";
 import type { Role } from "./users";
 
@@ -20,94 +26,198 @@ const TOLERANCE_SECONDS = 30;
 export const totpIssuer = (): string =>
   process.env.TOTP_ISSUER || DEFAULT_ISSUER;
 
-const WRONG_CODE =
-  "Der Code stimmt nicht. Bitte den aktuellen Code der App eingeben.";
-
 const isCode = (code: unknown): code is string =>
   typeof code === "string" && /^\d{6}$/.test(code);
 
 const epochOf = (now: Date) => Math.floor(now.getTime() / 1000);
 
 /**
- * Beginnt die Einrichtung: ein neues Geheimnis, verschlüsselt vorgemerkt, bis
- * ein Code es bestätigt. Eine frühere, unbestätigte Einrichtung verfällt.
+ * Wem eine begonnene Einrichtung gehört: der Vor-Anmeldung bei der
+ * Pflicht-Einrichtung oder der Sitzung auf der Kontoseite, jeweils ihr
+ * Token. Das vorgemerkte Geheimnis sieht nur sie, und es verfällt mit ihr.
  */
-export async function startTotpEnrollment(
-  db: Queryable,
-  userId: string,
-): Promise<{ secret: string; uri: string }> {
-  const secret = generateSecret();
-  const { rows } = await db.query<{ username: string }>(
-    "UPDATE users SET totp_pending_secret = $2 WHERE id = $1 RETURNING username",
-    [userId, sealSecret(secret)],
-  );
-  if (!rows[0]) throw new ValidationError("Nutzer nicht gefunden.");
-  return {
-    secret,
-    uri: generateURI({ issuer: totpIssuer(), label: rows[0].username, secret }),
-  };
+export type EnrollmentOwner = { challenge: string } | { session: string };
+
+/** So lange gilt eine auf der Kontoseite begonnene Einrichtung. */
+export const SESSION_ENROLLMENT_TTL_MS = 15 * 60_000;
+
+interface PendingRow {
+  user_id: string;
+  username: string;
+  pending: string | null;
 }
 
+/** Die Einrichtung des Eigentümers, falls er noch gilt; ohne Geheimnis `pending: null`. */
+async function pendingOf(
+  db: Queryable,
+  owner: EnrollmentOwner,
+  now: Date,
+): Promise<PendingRow | null> {
+  const { rows } =
+    "challenge" in owner
+      ? await db.query<PendingRow>(
+          `SELECT c.user_id, u.username, c.totp_pending_secret AS pending
+             FROM login_challenges c JOIN users u ON u.id = c.user_id
+            WHERE c.token_hash = $1 AND c.purpose = 'einrichtung'
+              AND c.expires_at > $2 AND NOT c.totp_confirmed
+              AND u.deactivated_at IS NULL`,
+          [hashChallengeToken(owner.challenge), now.toISOString()],
+        )
+      : await db.query<PendingRow>(
+          `SELECT s.user_id, u.username,
+                  CASE WHEN s.totp_pending_expires_at > $2
+                       THEN s.totp_pending_secret END AS pending
+             FROM sessions s JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = $1`,
+          [hashSessionToken(owner.session), now.toISOString()],
+        );
+  return rows[0] ?? null;
+}
+
+/** Merkt ein neues Geheimnis beim Eigentümer vor, verschlüsselt. */
+async function storePending(
+  db: Queryable,
+  owner: EnrollmentOwner,
+  sealed: string,
+  now: Date,
+): Promise<void> {
+  if ("challenge" in owner) {
+    await db.query(
+      "UPDATE login_challenges SET totp_pending_secret = $2 WHERE token_hash = $1",
+      [hashChallengeToken(owner.challenge), sealed],
+    );
+  } else {
+    await db.query(
+      `UPDATE sessions
+          SET totp_pending_secret = $2, totp_pending_expires_at = $3
+        WHERE token_hash = $1`,
+      [
+        hashSessionToken(owner.session),
+        sealed,
+        new Date(now.getTime() + SESSION_ENROLLMENT_TTL_MS).toISOString(),
+      ],
+    );
+  }
+}
+
+const enrollmentExpired = () =>
+  new ValidationError(
+    "Die Einrichtung ist abgelaufen. Bitte die Seite neu laden und neu beginnen.",
+  );
+
 /**
- * Wie {@link startTotpEnrollment}, nutzt aber ein schon vorgemerktes
- * Geheimnis weiter, damit eine erneut geladene Seite denselben QR-Code zeigt.
+ * Die Einrichtung des Eigentümers: das schon vorgemerkte Geheimnis, damit
+ * eine neu geladene Seite denselben QR-Code zeigt, sonst ein neues. Jede
+ * neue Vor-Anmeldung und jede neue Sitzung beginnt mit einem eigenen.
  */
 export async function pendingTotpEnrollment(
   db: Queryable,
-  userId: string,
+  owner: EnrollmentOwner,
+  now: Date = new Date(),
 ): Promise<{ secret: string; uri: string }> {
-  const { rows } = await db.query<{
-    username: string;
-    totp_pending_secret: string | null;
-  }>("SELECT username, totp_pending_secret FROM users WHERE id = $1", [userId]);
-  const pending = rows[0]?.totp_pending_secret;
-  if (!pending) return startTotpEnrollment(db, userId);
-  const secret = openSecret(pending);
+  const row = await pendingOf(db, owner, now);
+  if (!row) throw enrollmentExpired();
+  let secret: string;
+  if (row.pending) {
+    secret = openSecret(row.pending);
+  } else {
+    secret = generateSecret();
+    await storePending(db, owner, sealSecret(secret), now);
+  }
   return {
     secret,
-    uri: generateURI({ issuer: totpIssuer(), label: rows[0].username, secret }),
+    uri: generateURI({ issuer: totpIssuer(), label: row.username, secret }),
   };
 }
+
+export type EnrollmentResult =
+  | { status: "ok"; recoveryCodes: string[] }
+  | { status: "invalid" }
+  | { status: "expired" }
+  | { status: "locked" };
 
 /**
  * Bestätigt die Einrichtung mit einem Code aus der App: TOTP ist danach an,
  * die zehn Wiederherstellungscodes kommen einmalig zurück, und das
- * Systemprotokoll hält es fest.
+ * Systemprotokoll hält es fest. Bei der Anmeldung zählt jeder Versuch an der
+ * Vor-Anmeldung, bevor er geprüft wird, und während einer Kontosperre gilt
+ * kein Code. Ein schon eingerichtetes TOTP wird nie ersetzt.
  */
 export async function confirmTotpEnrollment(
   db: Db,
-  userId: string,
+  owner: EnrollmentOwner,
   code: string,
   now: Date = new Date(),
-): Promise<string[]> {
+): Promise<EnrollmentResult> {
   return db.transaction(async (tx) => {
-    const { rows } = await tx.query<{
-      username: string;
-      totp_pending_secret: string | null;
-    }>(
-      "SELECT username, totp_pending_secret FROM users WHERE id = $1 FOR UPDATE",
-      [userId],
-    );
-    const pending = rows[0]?.totp_pending_secret;
-    if (!pending) {
-      throw new ValidationError("Die Einrichtung ist nicht gestartet.");
+    let userId: string;
+    let lastAttempt = false;
+    if ("challenge" in owner) {
+      const claimed = await claimChallengeAttempt(
+        tx,
+        owner.challenge,
+        "einrichtung",
+        now,
+      );
+      if (!claimed) return { status: "expired" };
+      if (await lockedUntil(tx, claimed.username, now)) {
+        await deleteChallenge(tx, owner.challenge);
+        return { status: "locked" };
+      }
+      userId = claimed.userId;
+      lastAttempt = claimed.lastAttempt;
+    } else {
+      const { rows } = await tx.query<{ user_id: string }>(
+        "SELECT user_id FROM sessions WHERE token_hash = $1",
+        [hashSessionToken(owner.session)],
+      );
+      if (!rows[0]) return { status: "expired" };
+      userId = rows[0].user_id;
+      // Wie bei der Anmeldung: Versuche eines Kontos nacheinander.
+      await tx.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [userId]);
     }
-    const step = checkCode(openSecret(pending), code, null, now);
-    if (step === null) throw new ValidationError(WRONG_CODE);
+    const row = await pendingOf(tx, owner, now);
+    if (!row?.pending || (await hasTotp(tx, userId))) {
+      if ("challenge" in owner) await deleteChallenge(tx, owner.challenge);
+      return { status: "expired" };
+    }
+    const secret = openSecret(row.pending);
+    const step = checkCode(secret, code, null, now);
+    if (step === null) {
+      if (lastAttempt && "challenge" in owner) {
+        await deleteChallenge(tx, owner.challenge);
+        return { status: "expired" };
+      }
+      return { status: "invalid" };
+    }
     await tx.query(
       `UPDATE users
-          SET totp_secret = totp_pending_secret, totp_pending_secret = NULL,
-              totp_enabled_at = $2, totp_last_step = $3
+          SET totp_secret = $2, totp_enabled_at = $3, totp_last_step = $4
         WHERE id = $1`,
-      [userId, now.toISOString(), step],
+      [userId, sealSecret(secret), now.toISOString(), step],
     );
-    const codes = await replaceRecoveryCodes(tx, userId);
+    if ("challenge" in owner) {
+      await tx.query(
+        `UPDATE login_challenges
+            SET totp_pending_secret = NULL, totp_confirmed = true
+          WHERE token_hash = $1`,
+        [hashChallengeToken(owner.challenge)],
+      );
+    } else {
+      await tx.query(
+        `UPDATE sessions
+            SET totp_pending_secret = NULL, totp_pending_expires_at = NULL
+          WHERE token_hash = $1`,
+        [hashSessionToken(owner.session)],
+      );
+    }
+    const recoveryCodes = await replaceRecoveryCodes(tx, userId);
     await appendSystemLogEntry(tx, {
       kind: "2fa-eingerichtet",
-      actor: rows[0].username,
-      text: `Zwei-Faktor-Anmeldung (TOTP) für „${rows[0].username}“ eingerichtet`,
+      actor: row.username,
+      text: `Zwei-Faktor-Anmeldung (TOTP) für „${row.username}“ eingerichtet`,
     });
-    return codes;
+    return { status: "ok", recoveryCodes };
   });
 }
 
@@ -259,8 +369,8 @@ export async function clearTotp(
   userId: string,
 ): Promise<string> {
   await tx.query(
-    `UPDATE users SET totp_secret = NULL, totp_pending_secret = NULL,
-            totp_enabled_at = NULL, totp_last_step = NULL
+    `UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL,
+            totp_last_step = NULL
       WHERE id = $1`,
     [userId],
   );

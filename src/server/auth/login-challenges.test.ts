@@ -5,7 +5,6 @@ import {
   CHALLENGE_MAX_ATTEMPTS,
   CHALLENGE_TTL_MS,
   claimChallengeAttempt,
-  countChallengeFailure,
   createChallenge,
   deleteChallenge,
   findChallenge,
@@ -59,19 +58,6 @@ describe("login challenges", () => {
       "SELECT token_hash FROM login_challenges",
     );
     expect(rows[0].token_hash).not.toContain(token);
-  });
-
-  it("ends after 5 failed attempts", async () => {
-    const db = await freshDb();
-    const user = await anna(db);
-    const token = await createChallenge(db, user.id, "zweiter-faktor", NOW);
-    expect(CHALLENGE_MAX_ATTEMPTS).toBe(5);
-
-    for (let i = 1; i < 5; i++) {
-      expect(await countChallengeFailure(db, token)).toEqual({ ended: false });
-    }
-    expect(await countChallengeFailure(db, token)).toEqual({ ended: true });
-    expect(await findChallenge(db, token, "zweiter-faktor", NOW)).toBeNull();
   });
 
   it("claims an attempt before it is checked, says which is the fifth, and none after", async () => {

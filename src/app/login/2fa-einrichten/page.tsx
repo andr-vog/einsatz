@@ -4,7 +4,10 @@ import {
   getCurrentUser,
   loginChallengeToken,
 } from "@/server/auth/current-user";
-import { findChallenge } from "@/server/auth/login-challenges";
+import {
+  findChallenge,
+  findConfirmedEnrollment,
+} from "@/server/auth/login-challenges";
 import { hasTotp, pendingTotpEnrollment } from "@/server/auth/totp";
 import { getDb } from "@/server/db/pg";
 import { confirmEnrollmentAction, finishEnrollmentAction } from "./actions";
@@ -18,20 +21,21 @@ export default async function EnrollmentPage() {
   if (await getCurrentUser()) redirect("/operations");
   const db = getDb();
   const token = await loginChallengeToken();
-  const challenge = token
-    ? await findChallenge(db, token, "einrichtung")
-    : null;
-  if (!challenge) redirect("/login");
+  if (!token) redirect("/login");
   // Schon bestätigt (etwa neu geladen, bevor „weiter“ gedrückt war): kein
   // neues Geheimnis, nur noch der Weg weiter.
-  if (await hasTotp(db, challenge.userId)) {
+  if (await findConfirmedEnrollment(db, token)) {
     return (
       <Container size="xs">
         <EnrollmentDone onContinue={finishEnrollmentAction} />
       </Container>
     );
   }
-  const { uri, secret } = await pendingTotpEnrollment(db, challenge.userId);
+  const challenge = await findChallenge(db, token, "einrichtung");
+  // Hat unterdessen eine andere Anmeldung TOTP eingerichtet, gilt diese
+  // Vor-Anmeldung nicht mehr: Die Anmeldung beginnt neu, mit zweitem Faktor.
+  if (!challenge || (await hasTotp(db, challenge.userId))) redirect("/login");
+  const { uri, secret } = await pendingTotpEnrollment(db, { challenge: token });
   return (
     <Container size="xs">
       <EnrollmentForm

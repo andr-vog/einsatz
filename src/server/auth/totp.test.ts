@@ -1,10 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { generateSync } from "otplib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
+import { enableTotp } from "@/test/totp";
+import { createChallenge, findConfirmedEnrollment } from "./login-challenges";
 import { countRecoveryCodes } from "./recovery-codes";
+import { insertSession } from "./sessions";
 import {
   confirmTotpEnrollment,
   disableTotp,
@@ -12,7 +16,7 @@ import {
   pendingTotpEnrollment,
   regenerateRecoveryCodes,
   resetTwoFactor,
-  startTotpEnrollment,
+  SESSION_ENROLLMENT_TTL_MS,
   totpIssuer,
   totpStatus,
   verifyUserTotp,
@@ -38,8 +42,7 @@ async function anna(db: Db) {
 
 async function enrolledAnna(db: Db) {
   const user = await anna(db);
-  const { secret } = await startTotpEnrollment(db, user.id);
-  await confirmTotpEnrollment(db, user.id, codeAt(secret, NOW), NOW);
+  const { secret } = await enableTotp(db, user.id, NOW);
   return { user, secret };
 }
 
@@ -53,49 +56,102 @@ describe("totpIssuer", () => {
 });
 
 describe("TOTP enrollment", () => {
-  it("offers a secret and an otpauth URI with issuer and Nutzername, stored only encrypted", async () => {
+  const atLogin = async (db: Db, userId: string, when = NOW) => ({
+    challenge: await createChallenge(db, userId, "einrichtung", when),
+  });
+  async function onTheKontoPage(db: Db, userId: string) {
+    const session = randomUUID();
+    await insertSession(db, {
+      token: session,
+      userId,
+      expiresAt: new Date(NOW.getTime() + 86_400_000),
+    });
+    return { session };
+  }
+
+  it("offers a secret and an otpauth URI with issuer and Nutzername, stored only encrypted with its Vor-Anmeldung", async () => {
     vi.stubEnv("TOTP_ISSUER", "");
     const db = await freshDb();
     const user = await anna(db);
+    const owner = await atLogin(db, user.id);
 
-    const { secret, uri } = await startTotpEnrollment(db, user.id);
+    const { secret, uri } = await pendingTotpEnrollment(db, owner, NOW);
 
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(uri).toMatch(/^otpauth:\/\/totp\/Einsatz%20\(DRK\):anna\?/);
     expect(uri).toContain(`secret=${secret}`);
     const { rows } = await db.query<{ totp_pending_secret: string }>(
-      "SELECT totp_pending_secret FROM users WHERE id = $1",
-      [user.id],
+      "SELECT totp_pending_secret FROM login_challenges",
     );
     expect(rows[0].totp_pending_secret).toMatch(/^v1:/);
     expect(rows[0].totp_pending_secret).not.toContain(secret);
     expect(await hasTotp(db, user.id)).toBe(false);
   });
 
-  it("keeps offering the same pending secret until it is confirmed", async () => {
+  it("keeps offering the same secret to its owner, and a new one to every other", async () => {
     const db = await freshDb();
     const user = await anna(db);
-    const first = await pendingTotpEnrollment(db, user.id);
-    expect(await pendingTotpEnrollment(db, user.id)).toEqual(first);
-    await confirmTotpEnrollment(db, user.id, codeAt(first.secret, NOW), NOW);
-    expect((await startTotpEnrollment(db, user.id)).secret).not.toBe(
-      first.secret,
+    const login = await atLogin(db, user.id);
+    const konto = await onTheKontoPage(db, user.id);
+
+    const first = await pendingTotpEnrollment(db, login, NOW);
+    expect(await pendingTotpEnrollment(db, login, NOW)).toEqual(first);
+    const other = await pendingTotpEnrollment(
+      db,
+      await atLogin(db, user.id),
+      NOW,
     );
+    const onKonto = await pendingTotpEnrollment(db, konto, NOW);
+    expect(new Set([first.secret, other.secret, onKonto.secret]).size).toBe(3);
+    expect(await pendingTotpEnrollment(db, konto, NOW)).toEqual(onKonto);
+  });
+
+  it("forgets the secret begun on the Konto page after 15 minutes", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const konto = await onTheKontoPage(db, user.id);
+    const { secret } = await pendingTotpEnrollment(db, konto, NOW);
+    expect(SESSION_ENROLLMENT_TTL_MS).toBe(15 * 60_000);
+    const later = new Date(NOW.getTime() + SESSION_ENROLLMENT_TTL_MS);
+
+    expect(
+      await confirmTotpEnrollment(db, konto, codeAt(secret, later), later),
+    ).toEqual({ status: "expired" });
+    expect((await pendingTotpEnrollment(db, konto, later)).secret).not.toBe(
+      secret,
+    );
+  });
+
+  it("refuses to begin for an expired Vor-Anmeldung or an unknown session", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const login = await atLogin(db, user.id);
+    const later = new Date(NOW.getTime() + 5 * 60_000);
+    const expired =
+      "Die Einrichtung ist abgelaufen. Bitte die Seite neu laden und neu beginnen.";
+    await expect(pendingTotpEnrollment(db, login, later)).rejects.toThrow(
+      expired,
+    );
+    await expect(
+      pendingTotpEnrollment(db, { session: "keine" }, NOW),
+    ).rejects.toThrow(expired);
   });
 
   it("turns TOTP on once a code confirms it, hands out the recovery codes and records it", async () => {
     const db = await freshDb();
     const user = await anna(db);
-    const { secret } = await startTotpEnrollment(db, user.id);
+    const konto = await onTheKontoPage(db, user.id);
+    const { secret } = await pendingTotpEnrollment(db, konto, NOW);
 
-    const codes = await confirmTotpEnrollment(
+    const result = await confirmTotpEnrollment(
       db,
-      user.id,
+      konto,
       codeAt(secret, NOW),
       NOW,
     );
 
-    expect(codes).toHaveLength(10);
+    expect(result).toMatchObject({ status: "ok" });
+    expect(result.status === "ok" && result.recoveryCodes).toHaveLength(10);
     expect(await hasTotp(db, user.id)).toBe(true);
     expect(await countRecoveryCodes(db, user.id)).toBe(10);
     expect((await listSystemLogEntries(db))[0]).toMatchObject({
@@ -103,22 +159,95 @@ describe("TOTP enrollment", () => {
       actor: "anna",
       text: "Zwei-Faktor-Anmeldung (TOTP) für „anna“ eingerichtet",
     });
+    const { rows } = await db.query(
+      "SELECT 1 FROM sessions WHERE totp_pending_secret IS NOT NULL",
+    );
+    expect(rows).toEqual([]);
   });
 
-  it("keeps TOTP off after a wrong code, and without a started enrollment", async () => {
+  it("marks the Vor-Anmeldung that set TOTP up, and only that one", async () => {
     const db = await freshDb();
     const user = await anna(db);
-    const wrong = new ValidationError(
-      "Der Code stimmt nicht. Bitte den aktuellen Code der App eingeben.",
-    );
-    await expect(
-      confirmTotpEnrollment(db, user.id, "123456", NOW),
-    ).rejects.toThrow("Die Einrichtung ist nicht gestartet.");
-    await startTotpEnrollment(db, user.id);
-    await expect(
-      confirmTotpEnrollment(db, user.id, "000000", NOW),
-    ).rejects.toThrow(wrong);
+    const login = await atLogin(db, user.id);
+    const bystander = await atLogin(db, user.id);
+    const { secret } = await pendingTotpEnrollment(db, login, NOW);
+    await confirmTotpEnrollment(db, login, codeAt(secret, NOW), NOW);
+
+    expect(await findConfirmedEnrollment(db, login.challenge, NOW)).toEqual({
+      userId: user.id,
+      username: "anna",
+      role: "fuehrung",
+    });
+    expect(
+      await findConfirmedEnrollment(db, bystander.challenge, NOW),
+    ).toBeNull();
+  });
+
+  it("keeps TOTP off after a wrong code, and without a begun enrollment", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const konto = await onTheKontoPage(db, user.id);
+    expect(await confirmTotpEnrollment(db, konto, "123456", NOW)).toEqual({
+      status: "expired",
+    });
+    await pendingTotpEnrollment(db, konto, NOW);
+    expect(await confirmTotpEnrollment(db, konto, "000000", NOW)).toEqual({
+      status: "invalid",
+    });
     expect(await hasTotp(db, user.id)).toBe(false);
+  });
+
+  it("counts every attempt at a Vor-Anmeldung, and ends it after the fifth", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const login = await atLogin(db, user.id);
+    const { secret } = await pendingTotpEnrollment(db, login, NOW);
+    for (let i = 0; i < 4; i++) {
+      expect(await confirmTotpEnrollment(db, login, "000000", NOW)).toEqual({
+        status: "invalid",
+      });
+    }
+    expect(await confirmTotpEnrollment(db, login, "000000", NOW)).toEqual({
+      status: "expired",
+    });
+    expect(
+      await confirmTotpEnrollment(db, login, codeAt(secret, NOW), NOW),
+    ).toEqual({ status: "expired" });
+  });
+
+  it("never replaces a TOTP already set up, nor confirms while the account is locked", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const login = await atLogin(db, user.id);
+    const konto = await onTheKontoPage(db, user.id);
+    const fromLogin = await pendingTotpEnrollment(db, login, NOW);
+    const fromKonto = await pendingTotpEnrollment(db, konto, NOW);
+    await confirmTotpEnrollment(db, konto, codeAt(fromKonto.secret, NOW), NOW);
+
+    expect(
+      await confirmTotpEnrollment(
+        db,
+        login,
+        codeAt(fromLogin.secret, NOW),
+        NOW,
+      ),
+    ).toEqual({ status: "expired" });
+
+    const carla = await insertUser(db, {
+      username: "carla",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    const locked = await atLogin(db, carla.id);
+    const { secret } = await pendingTotpEnrollment(db, locked, NOW);
+    await db.query(
+      "INSERT INTO login_locks (username_lower, locked_until) VALUES ('carla', $1)",
+      [new Date(NOW.getTime() + 60_000).toISOString()],
+    );
+    expect(
+      await confirmTotpEnrollment(db, locked, codeAt(secret, NOW), NOW),
+    ).toEqual({ status: "locked" });
+    expect(await hasTotp(db, carla.id)).toBe(false);
   });
 });
 
@@ -179,8 +308,7 @@ describe("totpStatus", () => {
       enabledAt: null,
       recoveryCodesLeft: 0,
     });
-    const { secret } = await startTotpEnrollment(db, user.id);
-    await confirmTotpEnrollment(db, user.id, codeAt(secret, NOW), NOW);
+    await enableTotp(db, user.id, NOW);
     expect(await totpStatus(db, user.id)).toEqual({
       enabled: true,
       enabledAt: NOW,
@@ -226,8 +354,7 @@ describe("disableTotp", () => {
       passwordHash: "x",
       role: "mitarbeit",
     });
-    const { secret } = await startTotpEnrollment(db, user.id);
-    await confirmTotpEnrollment(db, user.id, codeAt(secret, NOW), NOW);
+    const { secret } = await enableTotp(db, user.id, NOW);
     return { user, secret };
   }
 

@@ -1,9 +1,7 @@
-import { generateSync } from "otplib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hashPassword } from "@/server/auth/password";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
-import { confirmTotpEnrollment, startTotpEnrollment } from "@/server/auth/totp";
 import { insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import {
@@ -26,6 +24,7 @@ import {
   type Fixture,
 } from "@/test/operation-fixture";
 import { signIn } from "@/test/sign-in";
+import { enableTotp } from "@/test/totp";
 
 // The limiter is process-wide and never reset: each test uses its own address.
 const state = vi.hoisted(() => ({
@@ -261,12 +260,7 @@ describe("loginAction with a second factor", () => {
   });
 
   it("asks anyone with TOTP for the second factor, Mitarbeit too", async () => {
-    const { secret } = await startTotpEnrollment(db(), annaId);
-    await confirmTotpEnrollment(
-      db(),
-      annaId,
-      generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
-    );
+    await enableTotp(db(), annaId);
     expect(await loginTo("anna")).toMatchObject({
       redirectTo: "/login/zweiter-faktor",
     });
