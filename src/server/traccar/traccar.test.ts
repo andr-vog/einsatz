@@ -4,6 +4,7 @@ import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
 import {
+  publishStaleTrackers,
   publishTraccarPositions,
   socketUrlOf,
   startTraccar,
@@ -12,7 +13,10 @@ import {
   traccarConfigProblem,
   traccarProblem,
 } from "./traccar";
-import { assignTraccarDevice } from "./traccar-assignments";
+import {
+  applyTraccarPositions,
+  assignTraccarDevice,
+} from "./traccar-assignments";
 
 // Die Tests sollen nicht davon abhängen, ob die Umgebung, in der sie laufen,
 // selbst einen Traccar-Zugang gesetzt hat.
@@ -169,6 +173,38 @@ describe("publishTraccarPositions", () => {
           fixTime: new Date("2026-07-01T10:00:00Z"),
         },
       ]),
+    );
+
+    expect(events).toBe(1);
+  });
+});
+
+describe("publishStaleTrackers", () => {
+  it("tells the open views of every Einsatz whose tracker went stale", async () => {
+    const db = await freshDb();
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    const symbol = await createMapSymbol(db, {
+      operationId: op.id,
+      composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
+      lat: 1,
+      lng: 2,
+    });
+    await assignTraccarDevice(
+      db,
+      op.id,
+      symbol.id,
+      { id: 7, name: "GPS" },
+      "anna",
+    );
+    const fixTime = new Date("2026-07-01T10:00:00Z");
+    await applyTraccarPositions(
+      db,
+      [{ deviceId: 7, lat: 53.5, lng: 10, fixTime }],
+      fixTime,
+    );
+
+    const { events } = await liveEventsFor(op.id, () =>
+      publishStaleTrackers(db, new Date("2026-07-01T10:04:00Z")),
     );
 
     expect(events).toBe(1);

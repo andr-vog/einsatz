@@ -13,6 +13,7 @@ import { freshDb } from "@/test/db";
 import {
   applyTraccarPositions,
   assignTraccarDevice,
+  markStaleTrackers,
   unassignTraccarDevice,
 } from "./traccar-assignments";
 
@@ -272,5 +273,115 @@ describe("applyTraccarPositions", () => {
       { deviceId: 7, lat: 53, lng: 10, fixTime: new Date("kaputt") },
     ]);
     expect((await symbolOf(db, op.id)).lat).toBe(1);
+  });
+});
+
+describe("markStaleTrackers", () => {
+  const FIX = "2026-07-01T10:00:00Z";
+  const minutesAfterFix = (minutes: number) =>
+    new Date(new Date(FIX).getTime() + minutes * 60_000);
+
+  async function tracked(db: Db) {
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await applyTraccarPositions(
+      db,
+      [position(7, 53.5, FIX)],
+      minutesAfterFix(0),
+    );
+    return { op, symbol };
+  }
+
+  const technicalKinds = async (db: Db, operationId: string) =>
+    (await listLogEntries(db, operationId))
+      .map((e) => e.kind)
+      .filter((k) => k === "traccar-veraltet" || k === "traccar-live");
+
+  it("records once that a tracker went stale", async () => {
+    const db = await freshDb();
+    const { op } = await tracked(db);
+
+    expect(await markStaleTrackers(db, minutesAfterFix(4))).toEqual([op.id]);
+    expect(await markStaleTrackers(db, minutesAfterFix(5))).toEqual([]);
+
+    const stale = (await listLogEntries(db, op.id)).filter(
+      (e) => e.kind === "traccar-veraltet",
+    );
+    expect(stale).toEqual([
+      expect.objectContaining({
+        actor: null,
+        text: "Tracker von „RTW 1“ (Traccar-Gerät ID 7) veraltet, letzte Position 01.07.26, 12:00",
+      }),
+    ]);
+  });
+
+  it("leaves fresh trackers, manual Kartenzeichen and closed Einsätze alone", async () => {
+    const db = await freshDb();
+    const fresh = await tracked(db);
+    const manual = await aSymbolIn(db);
+    const closed = await tracked(db);
+    await closeOperation(db, closed.op.id);
+
+    expect(await markStaleTrackers(db, minutesAfterFix(2))).toEqual([]);
+    await closeOperation(db, fresh.op.id);
+    expect(await markStaleTrackers(db, minutesAfterFix(60))).toEqual([]);
+    expect(await technicalKinds(db, manual.op.id)).toEqual([]);
+  });
+
+  it("records when a stale tracker is live again", async () => {
+    const db = await freshDb();
+    const { op } = await tracked(db);
+    await markStaleTrackers(db, minutesAfterFix(4));
+
+    await applyTraccarPositions(
+      db,
+      [position(7, 53.6, minutesAfterFix(5).toISOString())],
+      minutesAfterFix(5),
+    );
+
+    expect(await technicalKinds(db, op.id)).toEqual([
+      "traccar-veraltet",
+      "traccar-live",
+    ]);
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      actor: null,
+      text: "Tracker von „RTW 1“ (Traccar-Gerät ID 7) wieder live",
+    });
+    expect(await markStaleTrackers(db, minutesAfterFix(6))).toEqual([]);
+  });
+
+  it("stays stale when a late fix is itself old", async () => {
+    const db = await freshDb();
+    const { op } = await tracked(db);
+    await markStaleTrackers(db, minutesAfterFix(4));
+
+    await applyTraccarPositions(
+      db,
+      [position(7, 53.6, minutesAfterFix(1).toISOString())],
+      minutesAfterFix(10),
+    );
+    await markStaleTrackers(db, minutesAfterFix(11));
+
+    expect(await technicalKinds(db, op.id)).toEqual(["traccar-veraltet"]);
+  });
+
+  it("starts afresh when the device is assigned again", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await tracked(db);
+    await markStaleTrackers(db, minutesAfterFix(4));
+
+    await unassignTraccarDevice(db, op.id, symbol.id, "anna");
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    await applyTraccarPositions(
+      db,
+      [position(7, 53.6, minutesAfterFix(5).toISOString())],
+      minutesAfterFix(5),
+    );
+    await markStaleTrackers(db, minutesAfterFix(9));
+
+    expect(await technicalKinds(db, op.id)).toEqual([
+      "traccar-veraltet",
+      "traccar-veraltet",
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import type { SymbolComposition } from "@/map/composition";
+import { STALE_AFTER_MS } from "@/map/staleness";
 import type { Db, Queryable } from "@/server/db/db";
 import { assertFound } from "@/server/mapsymbols/map-symbols";
 import { appendLogEntry } from "@/server/operationlog/operation-log";
@@ -85,7 +86,8 @@ export async function assignTraccarDevice(
     }
     await tx.query(
       `UPDATE map_symbols
-          SET traccar_device_id = $3, position_source = 'manual', reported_at = NULL
+          SET traccar_device_id = $3, position_source = 'manual', reported_at = NULL,
+              tracker_stale = false
         WHERE operation_id = $1 AND id = $2`,
       [operationId, id, device.id],
     );
@@ -114,7 +116,8 @@ export async function unassignTraccarDevice(
     const symbol = await lockSymbol(tx, operationId, id);
     if (symbol.traccar_device_id === null) return;
     await tx.query(
-      `UPDATE map_symbols SET traccar_device_id = NULL, position_source = 'manual'
+      `UPDATE map_symbols
+          SET traccar_device_id = NULL, position_source = 'manual', tracker_stale = false
         WHERE operation_id = $1 AND id = $2`,
       [operationId, id],
     );
@@ -136,15 +139,66 @@ function logReleased(
   });
 }
 
+const berlinDateTime = (time: Date) =>
+  new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(time);
+
+interface TrackerRow {
+  operation_id: string;
+  composition: SymbolComposition;
+  traccar_device_id: number;
+  reported_at: string | Date;
+}
+
+const trackerName = (row: TrackerRow) =>
+  `Tracker von „${symbolName(row.composition)}“ (Traccar-Gerät ID ${row.traccar_device_id})`;
+
+/**
+ * Hält im technischen Einsatzprotokoll fest, wenn ein Kartenzeichen laufender
+ * Einsätze seit mehr als 3 Minuten keine Position von seinem Traccar-Gerät
+ * bekommen hat; je Wechsel einmal. Liefert die betroffenen Einsätze.
+ */
+export async function markStaleTrackers(
+  db: Queryable,
+  now: Date = new Date(),
+): Promise<string[]> {
+  const { rows } = await db.query<TrackerRow>(
+    `UPDATE map_symbols AS ms SET tracker_stale = true
+       FROM operations AS o
+      WHERE o.id = ms.operation_id AND o.status = 'active'
+        AND ms.traccar_device_id IS NOT NULL
+        AND ms.position_source = 'traccar'
+        AND NOT ms.tracker_stale
+        AND ms.reported_at < $1
+      RETURNING ms.operation_id, ms.composition, ms.traccar_device_id, ms.reported_at`,
+    [new Date(now.getTime() - STALE_AFTER_MS).toISOString()],
+  );
+  for (const row of rows) {
+    await appendLogEntry(db, {
+      operationId: row.operation_id,
+      kind: "traccar-veraltet",
+      actor: null,
+      text: `${trackerName(row)} veraltet, letzte Position ${berlinDateTime(new Date(row.reported_at))}`,
+    });
+  }
+  return [...new Set(rows.map((r) => r.operation_id))];
+}
+
 /**
  * Übernimmt Positionen aus Traccar für alle Kartenzeichen laufender Einsätze,
  * die dem jeweiligen Gerät folgen. Je Gerät zählt die jüngste Messung; eine,
- * die nicht jünger ist als die gespeicherte, ändert nichts. Liefert die
- * Einsätze, in denen sich etwas bewegt hat.
+ * die nicht jünger ist als die gespeicherte, ändert nichts. War ein Zeichen
+ * veraltet und ist die neue Messung frisch, hält das technische
+ * Einsatzprotokoll fest, dass es wieder live ist. Liefert die Einsätze, in
+ * denen sich etwas bewegt hat.
  */
 export async function applyTraccarPositions(
   db: Queryable,
   positions: TraccarPosition[],
+  now: Date = new Date(),
 ): Promise<string[]> {
   const newest = new Map<number, TraccarPosition>();
   for (const p of positions) {
@@ -155,22 +209,37 @@ export async function applyTraccarPositions(
   }
   if (newest.size === 0) return [];
   const latest = [...newest.values()];
-  const { rows } = await db.query<{ operation_id: string }>(
+  // `before` ist dieselbe Zeile im Stand vor dem UPDATE; so zeigt RETURNING,
+  // welches Zeichen gerade aufgehört hat, veraltet zu sein.
+  const { rows } = await db.query<TrackerRow & { live_again: boolean }>(
     `UPDATE map_symbols AS ms
-        SET lat = p.lat, lng = p.lng, position_source = 'traccar', reported_at = p.fix_time
+        SET lat = p.lat, lng = p.lng, position_source = 'traccar', reported_at = p.fix_time,
+            tracker_stale = ms.tracker_stale AND p.fix_time < $5
        FROM unnest($1::int[], $2::float8[], $3::float8[], $4::timestamptz[])
               AS p (device_id, lat, lng, fix_time),
-            operations AS o
+            operations AS o,
+            map_symbols AS before
       WHERE ms.traccar_device_id = p.device_id
         AND o.id = ms.operation_id AND o.status = 'active'
+        AND before.id = ms.id
         AND (ms.reported_at IS NULL OR ms.reported_at < p.fix_time)
-      RETURNING ms.operation_id`,
+      RETURNING ms.operation_id, ms.composition, ms.traccar_device_id, ms.reported_at,
+                before.tracker_stale AND NOT ms.tracker_stale AS live_again`,
     [
       latest.map((p) => p.deviceId),
       latest.map((p) => p.lat),
       latest.map((p) => p.lng),
       latest.map((p) => p.fixTime.toISOString()),
+      new Date(now.getTime() - STALE_AFTER_MS).toISOString(),
     ],
   );
+  for (const row of rows.filter((r) => r.live_again)) {
+    await appendLogEntry(db, {
+      operationId: row.operation_id,
+      kind: "traccar-live",
+      actor: null,
+      text: `${trackerName(row)} wieder live`,
+    });
+  }
   return [...new Set(rows.map((r) => r.operation_id))];
 }

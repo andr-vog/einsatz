@@ -1,8 +1,10 @@
+import { STALE_TICK_MS } from "@/map/staleness";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { publishOperationChanged } from "@/server/events/operation-events";
 import {
   applyTraccarPositions,
+  markStaleTrackers,
   type TraccarPosition,
 } from "./traccar-assignments";
 import { createTraccarClient, type TraccarClient } from "./traccar-client";
@@ -12,6 +14,7 @@ import { startTraccarFeed, type TraccarFeed } from "./traccar-feed";
 interface TraccarRuntime {
   client: TraccarClient;
   feed: TraccarFeed;
+  staleTimer: ReturnType<typeof setInterval>;
 }
 
 /**
@@ -37,6 +40,16 @@ export async function publishTraccarPositions(
   positions: TraccarPosition[],
 ): Promise<void> {
   for (const operationId of await applyTraccarPositions(db, positions)) {
+    publishOperationChanged(operationId);
+  }
+}
+
+/** Hält veraltete Tracker fest und meldet jeden betroffenen Einsatz. */
+export async function publishStaleTrackers(
+  db: Queryable,
+  now: Date = new Date(),
+): Promise<void> {
+  for (const operationId of await markStaleTrackers(db, now)) {
     publishOperationChanged(operationId);
   }
 }
@@ -96,10 +109,16 @@ export function startTraccar(): void {
         ? console.warn(message)
         : console.error(message, error),
   });
-  globalForTraccar.__einsatzTraccar = { client, feed };
+  const staleTimer = setInterval(() => {
+    publishStaleTrackers(getDb()).catch((error) =>
+      console.error("Veraltete Tracker nicht geprüft:", error),
+    );
+  }, STALE_TICK_MS);
+  globalForTraccar.__einsatzTraccar = { client, feed, staleTimer };
 }
 
 export function stopTraccar(): void {
+  clearInterval(globalForTraccar.__einsatzTraccar?.staleTimer);
   globalForTraccar.__einsatzTraccar?.feed.stop();
   globalForTraccar.__einsatzTraccar = undefined;
 }

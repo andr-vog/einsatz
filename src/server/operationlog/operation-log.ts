@@ -6,6 +6,8 @@ import { assertUuid } from "@/server/validation";
 export type OperationLogKind =
   | "traccar-zugeordnet"
   | "traccar-gelöst"
+  | "traccar-veraltet"
+  | "traccar-live"
   // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
   | "gerätelinks-eingeschaltet"
   | "gerätelinks-ausgeschaltet";
