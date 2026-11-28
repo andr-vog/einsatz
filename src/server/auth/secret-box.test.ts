@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authEncryptionKey, openSecret, sealSecret } from "./secret-box";
+import {
+  authEncryptionKey,
+  derivedKey,
+  openSecret,
+  sealSecret,
+} from "./secret-box";
 
 const KEY = randomBytes(32).toString("base64");
 
@@ -61,5 +66,18 @@ describe("authEncryptionKey", () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringMatching(/AUTH_ENCRYPTION_KEY fehlt.*Entwicklungsschlüssel/),
     );
+  });
+});
+
+describe("derivedKey", () => {
+  it("derives a distinct 32-byte key per purpose from AUTH_ENCRYPTION_KEY, never the key itself", () => {
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", KEY);
+    const a = derivedKey("zweck-a");
+    expect(a).toHaveLength(32);
+    expect(derivedKey("zweck-a")).toEqual(a);
+    expect(derivedKey("zweck-b")).not.toEqual(a);
+    expect(a).not.toEqual(Buffer.from(KEY, "base64"));
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    expect(derivedKey("zweck-a")).not.toEqual(a);
   });
 });

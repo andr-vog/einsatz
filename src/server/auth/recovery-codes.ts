@@ -1,5 +1,6 @@
-import { createHash, randomInt } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
+import { derivedKey } from "./secret-box";
 
 export const RECOVERY_CODE_COUNT = 10;
 
@@ -9,9 +10,17 @@ const CODE_LENGTH = 10;
 
 const normalize = (code: string) => code.replace(/[\s-]/g, "").toUpperCase();
 
-/** Genug Zufall, dass ein einfacher Hash reicht (wie beim Sitzungs-Token). */
-const hashCode = (code: string) =>
-  createHash("sha256").update(normalize(code)).digest("hex");
+/**
+ * Gespeichert wird ein HMAC mit einem aus `AUTH_ENCRYPTION_KEY` abgeleiteten
+ * Schlüssel, über Nutzer und Code: Rund 50 Bit ließen sich aus einem
+ * einfachen Hash nach einem Datenbank-Leck offline durchprobieren, für alle
+ * Nutzer auf einmal; ohne den Schlüssel geht das nicht, und ein kopierter
+ * Hash gilt bei keinem anderen Nutzer.
+ */
+const hashCode = (userId: string, code: string) =>
+  createHmac("sha256", derivedKey("einsatz/wiederherstellungscodes/v1"))
+    .update(`${userId}:${normalize(code)}`)
+    .digest("hex");
 
 function newCode(): string {
   const chars = Array.from(
@@ -36,7 +45,7 @@ export async function replaceRecoveryCodes(
   await db.query(
     `INSERT INTO recovery_codes (user_id, code_hash)
      SELECT $1, unnest($2::text[])`,
-    [userId, [...codes].map(hashCode)],
+    [userId, [...codes].map((code) => hashCode(userId, code))],
   );
   return [...codes];
 }
@@ -54,7 +63,7 @@ export async function redeemRecoveryCode(
     `UPDATE recovery_codes SET used_at = now()
       WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL
       RETURNING 1`,
-    [userId, hashCode(code)],
+    [userId, hashCode(userId, code)],
   );
   return rows.length > 0;
 }

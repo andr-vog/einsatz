@@ -111,12 +111,12 @@ Einrichtung einer Authenticator-App.
 | `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`. Ohne sie sind die Traccar-Funktionen ausgeblendet. |
 | `TRACCAR_TOKEN`    | Traccar-Zugriffstoken. Nötig mit `TRACCAR_URL`, außer `TRACCAR_USER` und `TRACCAR_PASSWORD` sind gesetzt. |
 | `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
-| `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |
+| `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt und die Wiederherstellungscodes als HMAC in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |
 | `TOTP_ISSUER`      | Optional. Name des Eintrags in der Authenticator-App, Standard `Einsatz (DRK)`; als Konto erscheint der Benutzername. |
 
 **`AUTH_ENCRYPTION_KEY` unbedingt sichern**, getrennt von den
 Datenbank-Backups. Geht er verloren oder wird er geändert, sind alle
-TOTP-Einrichtungen ungültig: Niemand mit zweitem Faktor kann sich dann noch
+TOTP-Einrichtungen und Wiederherstellungscodes ungültig: Niemand mit zweitem Faktor kann sich dann noch
 anmelden, bis ein Admin dessen Zwei-Faktor-Anmeldung zurücksetzt, und den
 Admins selbst bleibt nur der Weg über die Datenbank.
 
@@ -193,6 +193,10 @@ Updates:
   ein. **Dieses Update nicht während eines laufenden Einsatzes einspielen.**
   Vorher `AUTH_ENCRYPTION_KEY` setzen und sichern (siehe Konfiguration), sonst
   startet die App in Produktion nicht.
+- **Wiederherstellungscodes als HMAC:** Codes, die mit einem Vorabstand der
+  Zwei-Faktor-Anmeldung erzeugt wurden (nur in Testumgebungen), gelten nicht
+  mehr; dort auf der Kontoseite neue erzeugen. Eine Migration gibt es dafür
+  bewusst nicht.
 
 ## Herkunft und Lizenz
 
