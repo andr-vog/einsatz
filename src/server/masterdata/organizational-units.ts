@@ -1,4 +1,8 @@
 import { randomUUID } from "node:crypto";
+import {
+  ORGANIZATIONAL_UNIT_KINDS,
+  type OrganizationalUnitKind,
+} from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import {
@@ -7,15 +11,6 @@ import {
   trimmedName,
   ValidationError,
 } from "@/server/validation";
-
-export const ORGANIZATIONAL_UNIT_KINDS = {
-  ortsverein: "Ortsverein",
-  bereitschaft: "Bereitschaft",
-  seg: "SEG",
-  sonstige: "sonstige",
-} as const;
-
-export type OrganizationalUnitKind = keyof typeof ORGANIZATIONAL_UNIT_KINDS;
 
 export interface OrganizationalUnitInput {
   name: string;

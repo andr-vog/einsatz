@@ -54,9 +54,14 @@ export function OperationsOverview({
         <Title order={1}>Einsätze</Title>
         <Group gap="sm">
           {isAdmin && (
-            <Anchor component={Link} href="/admin/users" size="sm">
-              Nutzerverwaltung
-            </Anchor>
+            <>
+              <Anchor component={Link} href="/admin/users" size="sm">
+                Nutzerverwaltung
+              </Anchor>
+              <Anchor component={Link} href="/admin/stammdaten" size="sm">
+                Stammdaten
+              </Anchor>
+            </>
           )}
           <Anchor component={Link} href="/account" size="sm">
             Konto
