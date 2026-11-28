@@ -14,7 +14,8 @@ export interface Challenge {
   role: Role;
 }
 
-const hashToken = (token: string) =>
+/** Nur der Hash des Tokens liegt in der DB, wie bei Sitzungen. */
+export const hashChallengeToken = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 
 /** Legt nach richtigem Passwort eine Vor-Anmeldung an; liefert ihr Token. */
@@ -32,7 +33,7 @@ export async function createChallenge(
     `INSERT INTO login_challenges (token_hash, user_id, purpose, expires_at)
      VALUES ($1, $2, $3, $4)`,
     [
-      hashToken(token),
+      hashChallengeToken(token),
       userId,
       purpose,
       new Date(now.getTime() + CHALLENGE_TTL_MS).toISOString(),
@@ -57,7 +58,12 @@ export async function findChallenge(
        FROM login_challenges c JOIN users u ON u.id = c.user_id
       WHERE c.token_hash = $1 AND c.purpose = $2 AND c.expires_at > $3
         AND c.attempts < $4 AND u.deactivated_at IS NULL`,
-    [hashToken(token), purpose, now.toISOString(), CHALLENGE_MAX_ATTEMPTS],
+    [
+      hashChallengeToken(token),
+      purpose,
+      now.toISOString(),
+      CHALLENGE_MAX_ATTEMPTS,
+    ],
   );
   const row = rows[0];
   return row
@@ -81,7 +87,7 @@ export async function claimChallengeAttempt(
 ): Promise<(Challenge & { lastAttempt: boolean }) | null> {
   const { rows: owner } = await tx.query<{ user_id: string }>(
     "SELECT user_id FROM login_challenges WHERE token_hash = $1",
-    [hashToken(token)],
+    [hashChallengeToken(token)],
   );
   if (!owner[0]) return null;
   const { rows: users } = await tx.query<{ username: string; role: Role }>(
@@ -95,7 +101,12 @@ export async function claimChallengeAttempt(
       WHERE token_hash = $1 AND purpose = $2 AND expires_at > $3
         AND attempts < $4
       RETURNING attempts`,
-    [hashToken(token), purpose, now.toISOString(), CHALLENGE_MAX_ATTEMPTS],
+    [
+      hashChallengeToken(token),
+      purpose,
+      now.toISOString(),
+      CHALLENGE_MAX_ATTEMPTS,
+    ],
   );
   if (!rows[0]) return null;
   return {
@@ -106,20 +117,31 @@ export async function claimChallengeAttempt(
   };
 }
 
-/** Zählt einen Fehlversuch; nach dem fünften endet die Vor-Anmeldung. */
-export async function countChallengeFailure(
+/**
+ * Die Vor-Anmeldung zur Einrichtung, wenn genau sie TOTP eingerichtet hat
+ * und noch gilt; sonst `null`. Nur sie darf die Anmeldung abschließen.
+ */
+export async function findConfirmedEnrollment(
   db: Queryable,
   token: string,
-): Promise<{ ended: boolean }> {
-  const { rows } = await db.query<{ attempts: number }>(
-    `UPDATE login_challenges SET attempts = attempts + 1
-      WHERE token_hash = $1 RETURNING attempts`,
-    [hashToken(token)],
+  now: Date = new Date(),
+): Promise<Challenge | null> {
+  const { rows } = await db.query<{
+    user_id: string;
+    username: string;
+    role: Role;
+  }>(
+    `SELECT c.user_id, u.username, u.role
+       FROM login_challenges c JOIN users u ON u.id = c.user_id
+      WHERE c.token_hash = $1 AND c.purpose = 'einrichtung'
+        AND c.totp_confirmed AND c.expires_at > $2
+        AND u.deactivated_at IS NULL`,
+    [hashChallengeToken(token), now.toISOString()],
   );
-  const ended =
-    (rows[0]?.attempts ?? CHALLENGE_MAX_ATTEMPTS) >= CHALLENGE_MAX_ATTEMPTS;
-  if (ended) await deleteChallenge(db, token);
-  return { ended };
+  const row = rows[0];
+  return row
+    ? { userId: row.user_id, username: row.username, role: row.role }
+    : null;
 }
 
 export async function deleteChallenge(
@@ -127,6 +149,6 @@ export async function deleteChallenge(
   token: string,
 ): Promise<void> {
   await db.query("DELETE FROM login_challenges WHERE token_hash = $1", [
-    hashToken(token),
+    hashChallengeToken(token),
   ]);
 }

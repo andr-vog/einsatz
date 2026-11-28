@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Db, Queryable } from "@/server/db/db";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
+import { enableTotp } from "@/test/totp";
 import {
   attemptLogin,
   authenticate,
@@ -18,7 +19,6 @@ import {
   insertSession,
   recordSessionUse,
 } from "./sessions";
-import { confirmTotpEnrollment, startTotpEnrollment } from "./totp";
 import { insertUser, setUserActive } from "./users";
 
 async function seedAnna(db: Awaited<ReturnType<typeof freshDb>>) {
@@ -422,11 +422,9 @@ describe("verifySecondFactor", () => {
 
   async function annaWithTotp(db: Queryable & Db) {
     const anna = await seedAnna(db);
-    const { secret } = await startTotpEnrollment(db, anna.id);
-    const codes = await confirmTotpEnrollment(
+    const { secret, recoveryCodes: codes } = await enableTotp(
       db,
       anna.id,
-      generateSync({ secret, epoch: Math.floor(NOW.getTime() / 1000) - 60 }),
       new Date(NOW.getTime() - 60_000),
     );
     const challenge = await createChallenge(db, anna.id, "zweiter-faktor");

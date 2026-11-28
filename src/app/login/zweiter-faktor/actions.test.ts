@@ -33,7 +33,6 @@ vi.mock("next/navigation", () => ({
 import { createChallenge } from "@/server/auth/login-challenges";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken } from "@/server/auth/sessions";
-import { confirmTotpEnrollment, startTotpEnrollment } from "@/server/auth/totp";
 import { insertUser } from "@/server/auth/users";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import {
@@ -50,6 +49,7 @@ import {
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { signIn } from "@/test/sign-in";
+import { enableTotp } from "@/test/totp";
 import { LOGIN_EXPIRED } from "../login-messages";
 import * as actions from "./actions";
 
@@ -99,14 +99,7 @@ describe("secondFactorAction", () => {
       passwordHash: "x",
       role: "fuehrung",
     });
-    const { secret } = await startTotpEnrollment(db(), anna.id);
-    const earlier = new Date(Date.now() - 60_000);
-    await confirmTotpEnrollment(
-      db(),
-      anna.id,
-      generateSync({ secret, epoch: Math.floor(earlier.getTime() / 1000) }),
-      earlier,
-    );
+    const { secret } = await enableTotp(db(), anna.id);
     state.cookieJar.set("einsatz_login", {
       value: await createChallenge(db(), anna.id, "zweiter-faktor"),
     });

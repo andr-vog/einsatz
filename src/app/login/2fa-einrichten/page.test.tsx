@@ -24,13 +24,19 @@ vi.mock("./actions", () => ({
   finishEnrollmentAction: vi.fn(),
 }));
 
+import { generateSync } from "otplib";
 import { createChallenge } from "@/server/auth/login-challenges";
+import {
+  confirmTotpEnrollment,
+  pendingTotpEnrollment,
+} from "@/server/auth/totp";
 import { insertUser } from "@/server/auth/users";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLoginChallenge } from "@/test/page-checks";
 import { render, screen } from "@/test/render";
 import { signIn } from "@/test/sign-in";
+import { enableTotp } from "@/test/totp";
 import EnrollmentPage from "./page";
 
 let db: Db;
@@ -87,24 +93,64 @@ describe("EnrollmentPage", () => {
     expect(screen.getByTestId("totp-secret").textContent).toBe(secret);
   });
 
-  it("offers only the way on, no new QR code, once TOTP is set up", async () => {
+  it("shows a new secret to every new Vor-Anmeldung, so nobody else sees the one being set up", async () => {
     const anna = await insertUser(db, {
       username: "anna",
       passwordHash: "x",
       role: "fuehrung",
     });
-    await db.query("UPDATE users SET totp_secret = 'v1:x:y:z' WHERE id = $1", [
-      anna.id,
-    ]);
     state.cookies.set(
       "einsatz_login",
       await createChallenge(db, anna.id, "einrichtung"),
+    );
+    const { unmount } = render(await EnrollmentPage());
+    const first = screen.getByTestId("totp-secret").textContent;
+    unmount();
+
+    state.cookies.set(
+      "einsatz_login",
+      await createChallenge(db, anna.id, "einrichtung"),
+    );
+    render(await EnrollmentPage());
+    expect(screen.getByTestId("totp-secret").textContent).not.toBe(first);
+  });
+
+  it("offers only the way on, no new QR code, once this Vor-Anmeldung has set TOTP up", async () => {
+    const anna = await insertUser(db, {
+      username: "anna",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    const challenge = await createChallenge(db, anna.id, "einrichtung");
+    state.cookies.set("einsatz_login", challenge);
+    const { secret } = await pendingTotpEnrollment(db, { challenge });
+    await confirmTotpEnrollment(
+      db,
+      { challenge },
+      generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
     );
 
     render(await EnrollmentPage());
 
     expect(screen.queryByTestId("totp-secret")).toBeNull();
     expect(screen.getByRole("button", { name: "Weiter" })).toBeInTheDocument();
+  });
+
+  it("sends back to the login once TOTP was set up elsewhere", async () => {
+    const anna = await insertUser(db, {
+      username: "anna",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    state.cookies.set(
+      "einsatz_login",
+      await createChallenge(db, anna.id, "einrichtung"),
+    );
+    await enableTotp(db, anna.id);
+
+    await expect(EnrollmentPage()).rejects.toMatchObject({
+      redirectTo: "/login",
+    });
   });
 
   it("sends back to the login without a valid Vor-Anmeldung, or one for the second factor", async () => {
