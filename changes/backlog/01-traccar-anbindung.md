@@ -4,11 +4,11 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`.
 
 ## Ziel
 
-Positionen von Fahrzeugen und GPS-Sendern kommen aus dem eigenen Traccar-Server statt über den Geräte-Link vom Handy. Kartensymbole werden einem Traccar-Gerät zugeordnet und bewegen sich live auf der Lagekarte.
+Positionen von Fahrzeugen und GPS-Sendern kommen aus dem eigenen Traccar-Server; Handys melden bei Bedarf über die Traccar-Client-App. Kartensymbole werden einem Traccar-Gerät zugeordnet und bewegen sich live auf der Lagekarte.
 
 ## Vor der Umsetzung
 
-- Den bestehenden Geräte-Link (Live-Ortung pro Kartensymbol) analysieren: wie Positionen gespeichert, verteilt (SSE) und angezeigt werden. Die Traccar-Anbindung soll denselben Weg in die Karte nutzen.
+- Die bisherige Live-Ortung pro Kartensymbol analysieren: wie Positionen gespeichert, verteilt (SSE) und angezeigt werden. Die Traccar-Anbindung soll denselben Weg in die Karte nutzen.
 
 ## Anforderungen
 
@@ -24,13 +24,13 @@ Positionen von Fahrzeugen und GPS-Sendern kommen aus dem eigenen Traccar-Server 
 ### Zuordnung
 - Liste der Traccar-Geräte (Name, ID, letzter Kontakt) in der Anwendung anzeigen.
 - Pro Kartensymbol ein Traccar-Gerät auswählen oder die Zuordnung lösen.
-- Optional: Standard-Zuordnung Gerät ↔ Fahrzeug, damit ein Fahrzeug in jedem neuen Einsatz automatisch richtig verknüpft ist (Grundlage für `06`).
+- Standard-Zuordnung Gerät ↔ Fahrzeug: umgesetzt in den Stammdaten (Fahrzeugliste); die Übernahme in Einsätze beschreibt `12`.
 
 ### Geräte-Link
-- Der bisherige Geräte-Link bleibt technisch erhalten, ist aber pro Einsatz abschaltbar und standardmäßig aus.
+- Entfallen: Der Geräte-Link (Ortung per Link und Browser-Standort) ist ausgebaut, Ortung läuft ausschließlich über Traccar.
 
 ### Technisches Einsatzprotokoll
-- Zuordnen und Lösen eines Traccar-Geräts sowie Ein- und Ausschalten der Gerätelinks werden im technischen Einsatzprotokoll festgehalten, nicht im ETB. Abbrüche der Traccar-Verbindung nicht.
+- Zuordnen und Lösen eines Traccar-Geräts werden im technischen Einsatzprotokoll festgehalten, nicht im ETB. Abbrüche der Traccar-Verbindung und einzelne Positionsmeldungen nicht.
 - Das Protokoll gehört zum Umfang dieses Features: pro Einsatz einsehbar, nicht änderbar.
 
 ## Sicherheit

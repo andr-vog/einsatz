@@ -12,15 +12,14 @@ Pro Einsatz ist jederzeit sichtbar, welche Fahrzeuge mit welcher Besatzung und w
 
 ## Stammdaten
 
-- Umgesetzt als Stammdaten (`/admin/stammdaten`): Fahrzeuge mit Funkrufname, Typ, Gliederung, Standard-Besatzung, optional taktischem Zeichen und Traccar-Gerät; Gliederungen, auch für die Auswahl im Helfer-Zugang (`04`).
-- Das Einsetzen von Fahrzeugen in einen Einsatz beschreibt `12`.
+- Erledigt: Die Fahrzeugliste mit Gliederungen und Traccar-Gerät ist mit den Stammdaten umgesetzt (`/admin/stammdaten`). Das Einsetzen von Fahrzeugen beschreibt `12`, die Zuweisung an Einsätze `13`.
 
 ## Im Einsatz
 
-- Fahrzeuge dem Einsatz zuordnen und optional einem Einsatzabschnitt oder einer Station.
+- Fahrzeuge aus dem Pool des Rahmeneinsatzes einem Einsatz zuweisen (`13`), optional einem Abschnitt oder einer Station.
 - Besatzung als Stärke im Format Führer/Unterführer/Helfer/Gesamt, optional mit Namen.
-- Status nach FMS-Logik (1 bis 8 sowie Sonderstatus), per Klick änderbar. Jede Statusänderung erzeugt einen ETB-Eintrag mit Zeitstempel.
-- Helfer aus dem QR-Zugang (`04`) erscheinen als Einzelkräfte und können einem Fahrzeug oder Abschnitt zugeordnet werden.
+- Status nach FMS-Logik (1 bis 8 sowie Sonderstatus), per Klick änderbar. Jede Statusänderung steht mit Zeitstempel im ETB des Einsatzes, dem das Fahrzeug zugewiesen ist, und im technischen Protokoll des Rahmeneinsatzes; ein Fahrzeug im Pool nur im technischen Protokoll (`13`).
+- Sobald `04` umgesetzt ist: Helfer aus dem QR-Zugang erscheinen als Einzelkräfte und können einem Fahrzeug oder Abschnitt zugeordnet werden.
 
 ## Übersicht
 
@@ -31,7 +30,7 @@ Pro Einsatz ist jederzeit sichtbar, welche Fahrzeuge mit welcher Besatzung und w
 
 ## Akzeptanzkriterien
 
-- Statusänderungen sind sofort bei allen Betrachtern sichtbar und im ETB nachvollziehbar.
+- Statusänderungen sind sofort bei allen Betrachtern sichtbar und im ETB des Einsatzes bzw. im technischen Protokoll des Rahmeneinsatzes nachvollziehbar.
 - Summen stimmen mit den Einzelwerten und den Stärkemeldungen überein.
 - Ein Fahrzeug mit Traccar-Gerät erscheint ohne weitere Schritte auf der Karte.
-- Tests für Statuswechsel, Summenberechnung und ETB-Protokollierung.
+- Tests für Statuswechsel, Summenberechnung und die Protokollierung in ETB und technischem Protokoll.
