@@ -8,9 +8,15 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 
 ## Vor der Umsetzung
 
-- Bis zur Umsetzung entspricht der heutige „Einsatz“ im Code (`operations`, `/operations/[id]`) dem künftigen Rahmeneinsatz. Vor der Umsetzung festlegen, wie Tabellen, Routen und Bezeichner umbenannt werden, ohne Daten zu verlieren (Migration), und `UBIQUITOUS_LANGUAGE.md` entsprechend nachziehen.
+- Bis zur Umsetzung entspricht der heutige „Einsatz“ im Code (`operations`, `/operations/[id]`) dem künftigen Rahmeneinsatz.
 - Stammdaten (Fahrzeugliste) und `12` lesen: Der Fahrzeugpool eines Rahmeneinsatzes besteht aus eingesetzten Fahrzeugen der Fahrzeugliste.
 - `06` lesen: Status nach FMS und Übersicht bauen auf diesem Feature auf.
+
+## Entscheidung: Umbenennung
+
+- Der heutige Einsatz wird zum **Rahmeneinsatz** umbenannt: Tabellen, Routen, Bezeichner, Oberflächentexte und `UBIQUITOUS_LANGUAGE.md`. Alle bestehenden Daten (ETB, Lagekarte, Stärke, technisches Protokoll, Ansichtslinks) gehören danach zum Rahmeneinsatz; die Migration verliert nichts.
+- Darunter entsteht die neue Ebene **Einsatz** mit eigener Tabelle. Bestehende Lagen haben nach der Migration keine Einsätze.
+- Vor der Umsetzung im Plan festlegen, wie Tabellen, Routen und Bezeichner heißen und ob alte Routen (`/operations/[id]`) weiterleiten.
 
 ## Anforderungen
 
@@ -43,7 +49,6 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 
 ## Offene Fragen
 
-- Wird die Hierarchie eine Umbenennung der bestehenden Tabellen und Routen (heutiger Einsatz → Rahmeneinsatz) oder eine neue Ebene darüber?
 - Haben Abschnitte eigene Eigenschaften (Leitung, Bereich auf der Karte) oder sind sie nur eine Gruppierung?
 - Gehen Freitext-Einträge eines Einsatzes in den PDF/A-Abschluss (`11`) des Rahmeneinsatzes ein?
 
