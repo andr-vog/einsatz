@@ -41,9 +41,31 @@ export async function publishTraccarPositions(
   }
 }
 
-/** Startet die Anbindung, sofern konfiguriert und noch nicht gestartet. */
+/**
+ * Was an der Traccar-Konfiguration nicht stimmt, für den Hinweis an Admins;
+ * ohne oder mit vollständiger Konfiguration `null`.
+ */
+export function traccarConfigProblem(): string | null {
+  try {
+    traccarConfig();
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/**
+ * Startet die Anbindung, sofern konfiguriert und noch nicht gestartet. Eine
+ * fehlerhafte Konfiguration hält den Server nicht an: Traccar bleibt dann aus,
+ * und das Log sagt deutlich, warum.
+ */
 export function startTraccar(): void {
   if (globalForTraccar.__einsatzTraccar) return;
+  const problem = traccarConfigProblem();
+  if (problem) {
+    console.warn(`Traccar bleibt aus: ${problem}`);
+    return;
+  }
   const config = traccarConfig();
   if (!config) return;
   const client = createTraccarClient(config);

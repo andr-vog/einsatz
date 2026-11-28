@@ -2,6 +2,7 @@ import { Container } from "@mantine/core";
 import { requireUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { listOperations } from "@/server/operations/operations";
+import { traccarConfigProblem } from "@/server/traccar/traccar";
 import { logoutAction } from "../account/actions";
 import { createOperationAction } from "./actions";
 import {
@@ -34,6 +35,7 @@ export default async function OperationsPage() {
         onDeleteOperation={deleteOperationAction}
         onLogout={logoutAction}
         isAdmin={user.role === "admin"}
+        traccarProblem={user.role === "admin" ? traccarConfigProblem() : null}
       />
     </Container>
   );

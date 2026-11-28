@@ -32,14 +32,15 @@ describe("server start-up", () => {
     expect(traccar.startTraccar).toHaveBeenCalled();
   });
 
-  it("refuses to start with half a Traccar configuration", async () => {
+  it("starts with half a Traccar configuration; Traccar itself stays off", async () => {
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     vi.stubEnv("TRACCAR_URL", "https://traccar.example");
     vi.stubEnv("TRACCAR_TOKEN", "");
     vi.stubEnv("TRACCAR_USER", "");
     vi.stubEnv("TRACCAR_PASSWORD", "");
     await register();
-    expect(exit).toHaveBeenCalledWith(1);
+    expect(exit).not.toHaveBeenCalled();
+    expect(traccar.startTraccar).toHaveBeenCalled();
   });
 
   it("leaves runtimes other than Node.js alone, where process.exit does not exist", async () => {

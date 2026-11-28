@@ -9,6 +9,7 @@ import {
   startTraccar,
   stopTraccar,
   traccar,
+  traccarConfigProblem,
 } from "./traccar";
 import { assignTraccarDevice } from "./traccar-assignments";
 
@@ -40,6 +41,52 @@ describe("startTraccar", () => {
     expect(first).not.toBeNull();
     expect(traccar()).toBe(first);
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("startTraccar with half a configuration", () => {
+  it("leaves Traccar off and warns clearly, without stopping the server", () => {
+    vi.stubEnv("TRACCAR_URL", "https://traccar.example");
+    vi.stubEnv("TRACCAR_TOKEN", "");
+    vi.stubEnv("TRACCAR_USER", "");
+    vi.stubEnv("TRACCAR_PASSWORD", "");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const exit = vi.spyOn(process, "exit");
+
+    startTraccar();
+
+    expect(traccar()).toBeNull();
+    expect(exit).not.toHaveBeenCalled();
+    expect(String(warn.mock.calls[0])).toMatch(
+      /Traccar bleibt aus: .*TRACCAR_TOKEN/,
+    );
+  });
+});
+
+describe("traccarConfigProblem", () => {
+  it("names what is wrong with half a configuration", () => {
+    vi.stubEnv("TRACCAR_URL", "https://traccar.example");
+    vi.stubEnv("TRACCAR_TOKEN", "");
+    vi.stubEnv("TRACCAR_USER", "u");
+    vi.stubEnv("TRACCAR_PASSWORD", "");
+    expect(traccarConfigProblem()).toBe(
+      "TRACCAR_USER ist gesetzt, TRACCAR_PASSWORD fehlt.",
+    );
+  });
+
+  it("sees no problem without any or with a whole configuration", () => {
+    for (const name of [
+      "TRACCAR_URL",
+      "TRACCAR_TOKEN",
+      "TRACCAR_USER",
+      "TRACCAR_PASSWORD",
+    ]) {
+      vi.stubEnv(name, "");
+    }
+    expect(traccarConfigProblem()).toBeNull();
+    vi.stubEnv("TRACCAR_URL", "https://traccar.example");
+    vi.stubEnv("TRACCAR_TOKEN", "t0k");
+    expect(traccarConfigProblem()).toBeNull();
   });
 });
 

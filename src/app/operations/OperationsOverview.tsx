@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Alert,
   Anchor,
   Badge,
   Button,
@@ -35,6 +36,7 @@ export function OperationsOverview({
   onDeleteOperation = succeed,
   onLogout = noop,
   isAdmin = false,
+  traccarProblem = null,
 }: {
   operations: OperationSummary[];
   createAction: OperationFormAction;
@@ -43,6 +45,8 @@ export function OperationsOverview({
   onDeleteOperation?: (operationId: string) => Promise<ActionResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
+  /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
+  traccarProblem?: string | null;
 }) {
   const [opened, { open, close }] = useDisclosure(false);
 
@@ -65,6 +69,12 @@ export function OperationsOverview({
           <Button onClick={open}>Neuer Einsatz</Button>
         </Group>
       </Group>
+
+      {isAdmin && traccarProblem && (
+        <Alert color="yellow" role="alert" title="Traccar">
+          Traccar ist falsch eingerichtet und bleibt aus: {traccarProblem}
+        </Alert>
+      )}
 
       {operations.length === 0 ? (
         <Text c="dimmed">Noch kein Einsatz. Eröffne den ersten.</Text>

@@ -34,6 +34,31 @@ describe("OperationsOverview", () => {
     ).toHaveAttribute("href", "/admin/users");
   });
 
+  it("tells admins why Traccar stays off", () => {
+    render(
+      <OperationsOverview
+        operations={[]}
+        createAction={noop}
+        isAdmin
+        traccarProblem="TRACCAR_USER ist gesetzt, TRACCAR_PASSWORD fehlt."
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Traccar ist falsch eingerichtet und bleibt aus: TRACCAR_USER ist gesetzt, TRACCAR_PASSWORD fehlt.",
+    );
+  });
+
+  it("keeps the Traccar hint from non-admins", () => {
+    render(
+      <OperationsOverview
+        operations={[]}
+        createAction={noop}
+        traccarProblem="TRACCAR_USER ist gesetzt, TRACCAR_PASSWORD fehlt."
+      />,
+    );
+    expect(screen.queryByText(/Traccar/)).toBeNull();
+  });
+
   it("hides the Nutzerverwaltung link from non-admins", () => {
     render(<OperationsOverview operations={[]} createAction={noop} />);
     expect(

@@ -72,7 +72,9 @@ its WebSocket and falls back to polling the REST API every 15 seconds while the
 WebSocket is down, reconnecting on its own. The browser never talks to Traccar;
 the credentials stay on the server. Give the app its own Traccar user, set to
 read only, that sees only the devices it needs. Half a Traccar configuration
-(a URL without credentials, or the reverse) stops the server at start-up.
+(a URL without credentials, or the reverse) never stops the server: Traccar
+stays off, the log warns `Traccar bleibt aus: …` and admins see the reason on
+the list of operations.
 
 Every password, the first admin's included, must be 12 characters to 72 bytes
 long (an umlaut counts as two bytes) and must not equal the username, ignoring
