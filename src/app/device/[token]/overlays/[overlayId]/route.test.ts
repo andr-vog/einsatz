@@ -15,6 +15,7 @@ import {
   createMapSymbol,
   generateDeviceLink,
 } from "@/server/mapsymbols/map-symbols";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { snapshotDb } from "@/test/db-snapshot";
@@ -95,8 +96,10 @@ function anImageOverlay(operationId: string, filePath: string) {
   });
 }
 
-function anOperation(name: string) {
-  return insertOperation(db(), { name, description: null });
+async function anOperation(name: string) {
+  const op = await insertOperation(db(), { name, description: null });
+  await setDeviceLinksEnabled(db(), op.id, true, "anna");
+  return op;
 }
 
 async function aLinkTo(operationId: string) {

@@ -4,6 +4,7 @@ import {
   type SymbolComposition,
 } from "@/map/composition";
 import type { Db } from "@/server/db/db";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import {
   closeOperation,
   reopenOperation,
@@ -31,7 +32,12 @@ const composition: SymbolComposition = {
 };
 
 async function anOperation(db: Db) {
-  return insertOperation(db, { name: "Hochwasser", description: null });
+  const op = await insertOperation(db, {
+    name: "Hochwasser",
+    description: null,
+  });
+  await setDeviceLinksEnabled(db, op.id, true, "anna");
+  return op;
 }
 
 /** Ein Einsatz mit einem Kartenzeichen bei 1/2. */

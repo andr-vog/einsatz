@@ -10,6 +10,7 @@ import {
   createMapSymbol,
   generateDeviceLink,
 } from "@/server/mapsymbols/map-symbols";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { insertOperation } from "@/server/operations/operations";
 import { createStation } from "@/server/strength/stations";
 import {
@@ -145,6 +146,7 @@ export async function oneOfEachIn(
     lat: 53.55,
     lng: 9.99,
   });
+  await setDeviceLinksEnabled(db, operationId, true, "anna");
   await generateDeviceLink(db, operationId, symbol.id);
   const area = await createArea(db, {
     operationId,

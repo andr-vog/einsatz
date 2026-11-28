@@ -8,6 +8,7 @@ import {
   listMapSymbols,
   resolveDeviceAccess,
 } from "@/server/mapsymbols/map-symbols";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { ValidationError } from "@/server/validation";
 import {
   createViewLink,
@@ -116,6 +117,7 @@ describe("closeOperation / reopenOperation", () => {
 describe("closing an operation deletes its Gerätelinks and Ansichtslinks", () => {
   async function operationWithLinks(db: Db) {
     const op = await createOperation(db, { name: "Hochwasser" });
+    await setDeviceLinksEnabled(db, op.id, true, "anna");
     for (const label of ["Leitstelle", "Stab"]) {
       await createViewLink(db, { operationId: op.id, label });
     }
@@ -161,6 +163,7 @@ describe("closing an operation deletes its Gerätelinks and Ansichtslinks", () =
   it("keeps old links dead after reopening, while new ones work", async () => {
     const db = await freshDb();
     const op = await createOperation(db, { name: "Hochwasser" });
+    await setDeviceLinksEnabled(db, op.id, true, "anna");
     const symbol = await createMapSymbol(db, {
       operationId: op.id,
       composition: { grundzeichen: "kraftfahrzeug-landgebunden" },

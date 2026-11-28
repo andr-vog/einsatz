@@ -182,11 +182,22 @@ export async function generateDeviceLink(
   assertUuid(id);
   const token = randomBytes(32).toString("base64url");
   const { rows } = await db.query(
-    "UPDATE map_symbols SET device_link_token = $3 WHERE operation_id = $1 AND id = $2 RETURNING id",
+    `UPDATE map_symbols AS ms SET device_link_token = $3
+       FROM operations AS o
+      WHERE ms.operation_id = $1 AND ms.id = $2 AND o.id = ms.operation_id
+        AND o.device_links_enabled
+      RETURNING ms.id`,
     [operationId, id, token],
   );
-  assertFound(rows);
-  return token;
+  if (rows.length > 0) return token;
+  const { rows: symbols } = await db.query(
+    "SELECT id FROM map_symbols WHERE operation_id = $1 AND id = $2",
+    [operationId, id],
+  );
+  assertFound(symbols);
+  throw new ValidationError(
+    "Gerätelinks sind in diesem Einsatz ausgeschaltet.",
+  );
 }
 
 /** Entfernt den Gerätelink eines Kartenzeichens; der alte Link gibt danach keinen Zugang mehr. */
@@ -204,15 +215,21 @@ export async function removeDeviceLink(
   assertFound(rows);
 }
 
-/** Entfernt alle Gerätelinks eines Einsatzes (beim Abschließen). */
+/**
+ * Entfernt alle Gerätelinks eines Einsatzes (beim Abschließen und Ausschalten)
+ * und liefert, wie viele es waren.
+ */
 export async function removeAllDeviceLinks(
   db: Queryable,
   operationId: string,
-): Promise<void> {
-  await db.query(
-    "UPDATE map_symbols SET device_link_token = NULL, position_source = 'manual' WHERE operation_id = $1",
+): Promise<number> {
+  const { rows } = await db.query(
+    `UPDATE map_symbols SET device_link_token = NULL, position_source = 'manual'
+      WHERE operation_id = $1 AND device_link_token IS NOT NULL
+      RETURNING id`,
     [operationId],
   );
+  return rows.length;
 }
 
 /**
@@ -229,7 +246,7 @@ export async function resolveDeviceAccess(
     `SELECT ms.operation_id
        FROM map_symbols AS ms
        JOIN operations AS o ON ms.operation_id = o.id
-      WHERE ms.device_link_token = $1 AND o.status = 'active'`,
+      WHERE ms.device_link_token = $1 AND o.status = 'active' AND o.device_links_enabled`,
     [token],
   );
   return rows[0] ? { operationId: rows[0].operation_id } : null;
@@ -256,6 +273,7 @@ export async function reportPosition(
         SET lat = $2, lng = $3, position_source = 'device', reported_at = $4
        FROM operations AS o
       WHERE ms.device_link_token = $1 AND ms.operation_id = o.id AND o.status = 'active'
+        AND o.device_links_enabled
         AND (ms.reported_at IS NULL OR ms.reported_at <= $4::timestamptz - interval '5 seconds')
       RETURNING ms.operation_id`,
     [token, lat, lng, now.toISOString()],

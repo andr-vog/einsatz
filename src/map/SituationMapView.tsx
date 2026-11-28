@@ -81,6 +81,8 @@ export interface SituationMapViewProps {
   onDelete: (id: string) => Promise<ActionResult>;
   onGenerateDeviceLink: (id: string) => Promise<ActionResult>;
   onRemoveDeviceLink: (id: string) => Promise<ActionResult>;
+  /** Ob Kartenzeichen dieses Einsatzes Gerätelinks haben dürfen. */
+  deviceLinksEnabled: boolean;
   onGeocode: (query: string) => Promise<GeoHit[]>;
   geocoderAttribution: string;
   areas: RenderedArea[];
@@ -130,6 +132,7 @@ export function SituationMapView({
   onDelete,
   onGenerateDeviceLink,
   onRemoveDeviceLink,
+  deviceLinksEnabled,
   onGeocode,
   geocoderAttribution,
   areas,
@@ -371,6 +374,7 @@ export function SituationMapView({
         onDelete={onDelete}
         onGenerateDeviceLink={onGenerateDeviceLink}
         onRemoveDeviceLink={onRemoveDeviceLink}
+        deviceLinksEnabled={deviceLinksEnabled}
       />
     </>
   );

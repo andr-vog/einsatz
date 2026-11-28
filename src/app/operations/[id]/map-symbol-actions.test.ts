@@ -29,6 +29,7 @@ import {
   reportPosition,
   resolveDeviceAccess,
 } from "@/server/mapsymbols/map-symbols";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { insertOperation } from "@/server/operations/operations";
 import {
   type ActAs,
@@ -169,6 +170,7 @@ expectForeignObjectsRejected(
 
 async function aSymbolWithDeviceLink() {
   const op = await insertOperation(db(), { name: "Lage", description: null });
+  await setDeviceLinksEnabled(db(), op.id, true, "anna");
   const symbol = await createMapSymbol(db(), {
     operationId: op.id,
     composition: { grundzeichen: "kraftfahrzeug-landgebunden" },

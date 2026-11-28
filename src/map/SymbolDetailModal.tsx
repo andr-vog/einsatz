@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Stack } from "@mantine/core";
+import { Alert, Button, Modal, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
@@ -16,6 +16,8 @@ interface SymbolDetailProps {
   onDelete: (id: string) => Promise<ActionResult>;
   onGenerateDeviceLink: (id: string) => Promise<ActionResult>;
   onRemoveDeviceLink: (id: string) => Promise<ActionResult>;
+  /** Ob Kartenzeichen dieses Einsatzes Gerätelinks haben dürfen. */
+  deviceLinksEnabled: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ function SymbolDetail({
   onDelete,
   onGenerateDeviceLink,
   onRemoveDeviceLink,
+  deviceLinksEnabled,
 }: SymbolDetailProps & { symbol: WorkspaceSymbol }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,13 +109,20 @@ function SymbolDetail({
         Das Kartenzeichen verschwindet von der Lagekarte, ein Gerätelink wird
         ungültig. Das lässt sich nicht rückgängig machen.
       </ConfirmationModal>
-      <DeviceLinkPanel
-        token={symbol.deviceLinkToken}
-        positionSource={symbol.positionSource}
-        reportedAt={symbol.reportedAt}
-        onGenerate={() => onGenerateDeviceLink(symbol.id)}
-        onRemove={() => onRemoveDeviceLink(symbol.id)}
-      />
+      {deviceLinksEnabled ? (
+        <DeviceLinkPanel
+          token={symbol.deviceLinkToken}
+          positionSource={symbol.positionSource}
+          reportedAt={symbol.reportedAt}
+          onGenerate={() => onGenerateDeviceLink(symbol.id)}
+          onRemove={() => onRemoveDeviceLink(symbol.id)}
+        />
+      ) : (
+        <Text size="sm" c="dimmed">
+          Gerätelinks sind in diesem Einsatz ausgeschaltet; einschalten über das
+          ⋮-Menü.
+        </Text>
+      )}
     </Stack>
   );
 }

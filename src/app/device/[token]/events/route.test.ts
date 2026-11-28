@@ -10,6 +10,7 @@ import {
   generateDeviceLink,
   removeDeviceLink,
 } from "@/server/mapsymbols/map-symbols";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { closeOperation } from "@/server/operations/operation-lifecycle";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
@@ -117,7 +118,9 @@ describe("a Live-Verbindung of the Geräteansicht", () => {
 });
 
 async function newOperation(): Promise<string> {
-  return (await insertOperation(db(), { name: "Lage", description: null })).id;
+  const op = await insertOperation(db(), { name: "Lage", description: null });
+  await setDeviceLinksEnabled(db(), op.id, true, "anna");
+  return op.id;
 }
 
 async function newMapSymbol(operationId: string): Promise<string> {

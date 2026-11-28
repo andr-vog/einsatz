@@ -30,6 +30,7 @@ export function renderMapView(over: Partial<MapViewProps> = {}) {
     onDelete: vi.fn(succeed),
     onGenerateDeviceLink: vi.fn(succeed),
     onRemoveDeviceLink: vi.fn(succeed),
+    deviceLinksEnabled: true,
     onGeocode: vi.fn(async () => []),
     geocoderAttribution: "© OpenStreetMap",
     areas: [],

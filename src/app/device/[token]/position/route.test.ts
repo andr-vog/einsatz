@@ -14,6 +14,7 @@ import {
   generateDeviceLink,
   listMapSymbols,
 } from "@/server/mapsymbols/map-symbols";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { expectRouteRequiresToken } from "@/test/route-checks";
@@ -42,6 +43,7 @@ afterEach(() => {
 async function aDeviceLink() {
   const db = state.db as Db;
   const op = await insertOperation(db, { name: "Lage", description: null });
+  await setDeviceLinksEnabled(db, op.id, true, "anna");
   const symbol = await createMapSymbol(db, {
     operationId: op.id,
     composition: {},

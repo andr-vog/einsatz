@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { listLogEntries } from "@/server/operationlog/operation-log";
 import { getOperation, insertOperation } from "@/server/operations/operations";
 import {
   type ActAs,
@@ -37,10 +38,10 @@ import {
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
-import { signIn } from "@/test/sign-in";
+import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./actions";
 
-const { setDefaultViewAction } = actions;
+const { setDefaultViewAction, setDeviceLinksEnabledAction } = actions;
 
 const INVALID_VIEW = "Der Kartenausschnitt ist ungültig.";
 
@@ -88,13 +89,27 @@ expectBadCallsRejected(
         }),
       ),
     ],
+    setDeviceLinksEnabledAction: [
+      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+        setDeviceLinksEnabledAction(NOT_A_UUID, true),
+      ),
+      rejects("a setting as text", "Ungültige Einstellung.", (f) =>
+        setDeviceLinksEnabledAction(f.operationId, "ja" as Bad),
+      ),
+      rejects("a setting of null", "Ungültige Einstellung.", (f) =>
+        setDeviceLinksEnabledAction(f.operationId, null as Bad),
+      ),
+    ],
   },
   { db, actAs },
 );
 
 expectForeignObjectsRejected(
   actions,
-  { setDefaultViewAction: "takes only the Einsatz-ID" },
+  {
+    setDefaultViewAction: "takes only the Einsatz-ID",
+    setDeviceLinksEnabledAction: "takes only the Einsatz-ID",
+  },
   { db, actAs },
 );
 
@@ -110,5 +125,24 @@ describe("setDefaultViewAction", () => {
     expect(result).toEqual({});
     expect(events).toBe(1);
     expect((await getOperation(db(), op.id))?.defaultView).toEqual(view);
+  });
+});
+
+describe("setDeviceLinksEnabledAction", () => {
+  it("switches the Gerätelinks, records who did it and tells open clients", async () => {
+    state.token = await signInAs(db(), "anna");
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const { result, events } = await liveEventsFor(op.id, () =>
+      setDeviceLinksEnabledAction(op.id, true),
+    );
+
+    expect(result).toEqual({});
+    expect(events).toBe(1);
+    expect((await getOperation(db(), op.id))?.deviceLinksEnabled).toBe(true);
+    const [entry] = await listLogEntries(db(), op.id);
+    expect(entry).toMatchObject({
+      kind: "gerätelinks-eingeschaltet",
+      actor: "anna",
+    });
   });
 });

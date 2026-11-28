@@ -38,6 +38,7 @@ async function openDetail(over: Partial<Props> = {}) {
     onDelete: vi.fn(async () => ({})),
     onGenerateDeviceLink: vi.fn(async () => ({})),
     onRemoveDeviceLink: vi.fn(async () => ({})),
+    deviceLinksEnabled: true,
     ...over,
   };
   // The workspace closes the dialog by clearing the symbol.
@@ -138,6 +139,16 @@ describe("SymbolDetailModal", () => {
     const { props } = await openDetail({ symbol: rk1() });
     await userEvent.click(screen.getByText(/Gerätelink erzeugen/));
     expect(props.onGenerateDeviceLink).toHaveBeenCalledWith("s1");
+  });
+
+  it("offers no Gerätelink while they are switched off for the Einsatz", async () => {
+    await openDetail({ symbol: rk1(), deviceLinksEnabled: false });
+    expect(screen.queryByText(/Gerätelink erzeugen/)).toBeNull();
+    expect(
+      screen.getByText(
+        "Gerätelinks sind in diesem Einsatz ausgeschaltet; einschalten über das ⋮-Menü.",
+      ),
+    ).toBeInTheDocument();
   });
 
   describe("confirming", () => {

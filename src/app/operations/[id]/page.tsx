@@ -24,7 +24,7 @@ import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
-import { setDefaultViewAction } from "./actions";
+import { setDefaultViewAction, setDeviceLinksEnabledAction } from "./actions";
 import {
   createAreaAction,
   deleteAreaAction,
@@ -186,6 +186,11 @@ export default async function LageansichtPage({
       onCreateViewLink={createViewLinkAction.bind(null, operation.id)}
       onDeleteViewLink={deleteViewLinkAction.bind(null, operation.id)}
       operationLog={operationLog}
+      deviceLinksEnabled={operation.deviceLinksEnabled}
+      onSetDeviceLinksEnabled={setDeviceLinksEnabledAction.bind(
+        null,
+        operation.id,
+      )}
       operationDefaultView={operation.defaultView}
       tileUrl={tileUrl}
       attribution={attribution}

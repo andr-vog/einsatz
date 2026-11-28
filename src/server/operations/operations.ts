@@ -18,6 +18,8 @@ export interface Operation {
   status: OperationStatus;
   startedAt: Date;
   defaultView: MapView | null;
+  /** Ob Kartenzeichen dieses Einsatzes einen Gerätelink haben dürfen. */
+  deviceLinksEnabled: boolean;
 }
 
 interface OperationRow {
@@ -27,6 +29,7 @@ interface OperationRow {
   status: OperationStatus;
   started_at: string | Date;
   default_view: MapView | null;
+  device_links_enabled: boolean;
 }
 
 const toOperation = (row: OperationRow): Operation => ({
@@ -36,9 +39,11 @@ const toOperation = (row: OperationRow): Operation => ({
   status: row.status,
   startedAt: new Date(row.started_at),
   defaultView: row.default_view,
+  deviceLinksEnabled: row.device_links_enabled,
 });
 
-const COLUMNS = "id, name, description, status, started_at, default_view";
+const COLUMNS =
+  "id, name, description, status, started_at, default_view, device_links_enabled";
 
 export async function insertOperation(
   db: Queryable,

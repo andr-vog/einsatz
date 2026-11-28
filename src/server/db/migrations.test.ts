@@ -116,4 +116,32 @@ describe("migrate", () => {
     );
     expect(rows[0].count).toBe(0);
   });
+
+  it("keeps Gerätelinks switched on only for Einsätze that already have one", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "020_device_links_enabled.sql"),
+    );
+    for (const [id, token] of [
+      ["00000000-0000-0000-0000-00000000000a", "tok"],
+      ["00000000-0000-0000-0000-00000000000b", null],
+    ]) {
+      await db.query("INSERT INTO operations (id, name) VALUES ($1, 'Lage')", [
+        id,
+      ]);
+      await db.query(
+        `INSERT INTO map_symbols (id, operation_id, composition, lat, lng, device_link_token)
+         VALUES (gen_random_uuid(), $1, '{}', 1, 2, $2)`,
+        [id, token],
+      );
+    }
+
+    await migrate(db);
+
+    const { rows } = await db.query<{ id: string; enabled: boolean }>(
+      "SELECT id, device_links_enabled AS enabled FROM operations ORDER BY id",
+    );
+    expect(rows.map((r) => r.enabled)).toEqual([true, false]);
+  });
 });

@@ -13,6 +13,7 @@ import {
   createMapSymbol,
   generateDeviceLink,
 } from "@/server/mapsymbols/map-symbols";
+import { setDeviceLinksEnabled } from "@/server/operations/device-links";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { PLACEMENT } from "@/test/operation-fixture";
@@ -29,6 +30,7 @@ describe("device page", () => {
   it("shows the link's Einsatz with its images served under /device", async () => {
     const db = state.db as Db;
     const op = await insertOperation(db, { name: "Lage", description: null });
+    await setDeviceLinksEnabled(db, op.id, true, "anna");
     const overlay = await createImageOverlay(db, {
       operationId: op.id,
       filePath: `${op.id}/plan.webp`,
