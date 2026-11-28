@@ -15,7 +15,7 @@ Allgemeine Vorgaben: siehe `00-uebersicht.md`. Vor der Umsetzung den bestehenden
 
 ## Ablauf
 
-1. Ein angemeldeter Nutzer mit entsprechender Berechtigung erzeugt pro Einsatz einen **Beitritts-Code**. Er wird als QR-Code und als Link angezeigt und lässt sich drucken bzw. im ELW auf einem Bildschirm zeigen.
+1. Ein angemeldeter Nutzer mit entsprechender Berechtigung (Führung oder Admin, Rollen siehe `02`) erzeugt pro Einsatz einen **Beitritts-Code**. Er wird als QR-Code und als Link angezeigt und lässt sich drucken bzw. im ELW auf einem Bildschirm zeigen.
 2. Der Helfer scannt den QR-Code und landet auf der Beitrittsseite.
 3. Er gibt Vor- und Nachnamen ein, optional seine Gliederung (Auswahl aus den aktiven Gliederungen der Stammdaten).
 4. Er erhält eine **Helfer-Sitzung**, gebunden an genau diesen Einsatz.

@@ -26,6 +26,7 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 - Ein Einsatz hat einen Ort (Kartenzeichen oder Adresse), eine kurze Bezeichnung (z. B. „Verletzter Läufer km 23“), eine Eröffnungs- und eine Abschlusszeit.
 - Ein Einsatz kann eigene Freitext-Einträge haben (sein ETB), muss aber nicht. Ein eigenes technisches Protokoll hat er nicht.
 - Weder Rahmeneinsatz noch Einsatz noch Abschnitt sind löschbar (wie heute der Einsatz).
+- Die Zuweisung von Mitarbeit (`02`) hängt am Rahmeneinsatz und gilt für ihn samt seinen Abschnitten und Einsätzen; die Migration übernimmt die bestehenden Zuweisungen des heutigen Einsatzes.
 
 ### Fahrzeuge
 - Fahrzeuge aus dem Pool des Rahmeneinsatzes werden einem Einsatz zugewiesen; ein Fahrzeug ist höchstens einem offenen Einsatz zugewiesen.

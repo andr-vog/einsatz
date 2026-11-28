@@ -25,6 +25,7 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 - Der Server im Netz ist datenführend. Einsätze, QR-Codes und Freigaben werden dort vorbereitet.
 - Die volle Anwendung (Verwaltung, ETB-Bearbeitung, Lagekarte bearbeiten) ist nur über Tunnel/VPN erreichbar, z. B. vom ELW aus.
 - Öffentlich erreichbar sind später nur zwei schmale Bereiche über das Gateway: die Helfer-Ansicht (`/h/...`) und die Einsatzleiter-Mobilansicht (`/m/...`). Alles, was dort liegt, muss für sich allein abgesichert sein.
+- Damit Passkeys über Tunnel- und Gateway-Domain funktionieren, sind Relying-Party-ID und erlaubte Origins per Umgebungsvariable konfigurierbar (siehe `02`).
 
 ## Allgemeine Vorgaben für jedes Feature
 
