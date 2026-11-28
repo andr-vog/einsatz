@@ -5,7 +5,7 @@ import { endAssignmentsOf } from "./operation-members";
 import { assertPasswordPolicy, hashPassword, verifyPassword } from "./password";
 import { isRole, roleLabel } from "./permissions";
 import { type LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
-import { deleteSessionsForUser } from "./sessions";
+import { revokeLoginsOfUser } from "./sessions";
 import {
   countAdmins,
   findUserById,
@@ -83,7 +83,7 @@ export async function setRole(
       await guardLastAdmin(tx, id, "einer anderen Rolle zugeordnet");
     }
     await updateUserRole(tx, id, role);
-    await deleteSessionsForUser(tx, id);
+    await revokeLoginsOfUser(tx, id);
     // Zuweisungen gelten nur für Mitarbeit; kommt die Rolle zurück, muss
     // Führung neu zuweisen.
     if (user.role === "mitarbeit") {
@@ -134,7 +134,7 @@ async function setPassword(
   const passwordHash = await hashPassword(newPassword);
   await db.transaction(async (tx) => {
     await updateUserPasswordHash(tx, id, passwordHash);
-    await deleteSessionsForUser(tx, id);
+    await revokeLoginsOfUser(tx, id);
     await appendSystemLogEntry(tx, {
       kind: log.kind,
       actor: log.actor,
@@ -200,7 +200,7 @@ export async function setAccountActive(
     if (!active) await guardLastAdmin(tx, id, "deaktiviert");
     if (!(await setUserActive(tx, id, active))) return;
     if (!active) {
-      await deleteSessionsForUser(tx, id);
+      await revokeLoginsOfUser(tx, id);
       await endAssignmentsOf(tx, id, actor.username, "Konto deaktiviert");
     }
     await appendSystemLogEntry(tx, {
