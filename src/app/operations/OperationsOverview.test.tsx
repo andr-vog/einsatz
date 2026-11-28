@@ -61,6 +61,19 @@ describe("OperationsOverview", () => {
     expect(screen.queryByText(/Traccar/)).toBeNull();
   });
 
+  it("links admins to the Stammdaten", () => {
+    render(<OperationsOverview operations={[]} createAction={noop} isAdmin />);
+    expect(screen.getByRole("link", { name: "Stammdaten" })).toHaveAttribute(
+      "href",
+      "/admin/stammdaten",
+    );
+  });
+
+  it("hides the Stammdaten link from non-admins", () => {
+    render(<OperationsOverview operations={[]} createAction={noop} />);
+    expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
+  });
+
   it("hides the Nutzerverwaltung link from non-admins", () => {
     render(<OperationsOverview operations={[]} createAction={noop} />);
     expect(

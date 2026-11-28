@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
 import type { Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
@@ -16,11 +17,12 @@ export type ActAs = (caller: "anonymous" | Role) => Promise<void>;
 
 /**
  * Admin-only by AC-6, whatever a test file declares: every export of the user
- * administration.
+ * administration and of the Stammdaten.
  */
-const ADMIN_ONLY: ReadonlySet<unknown> = new Set(
-  Object.values(adminUsersActions),
-);
+const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
+  ...Object.values(adminUsersActions),
+  ...Object.values(masterDataActions),
+]);
 
 /**
  * Registers tests that every export of `module` sends an anonymous caller to

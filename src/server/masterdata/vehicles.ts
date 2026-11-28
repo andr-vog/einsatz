@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { SymbolComposition } from "@/map/composition";
+import {
+  type Crew,
+  formatCrew,
+  VEHICLE_TYPES,
+  type VehicleType,
+} from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { assertComposition } from "@/server/mapsymbols/map-symbols";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
@@ -9,25 +15,6 @@ import {
   trimmedName,
   ValidationError,
 } from "@/server/validation";
-
-export const VEHICLE_TYPES = [
-  "KTW",
-  "RTW",
-  "NEF",
-  "GW-San",
-  "ELW",
-  "MTW",
-  "sonstiges",
-] as const;
-
-export type VehicleType = (typeof VEHICLE_TYPES)[number];
-
-/** Standard-Besatzung als Führer/Unterführer/Einsatzkräfte. */
-export interface Crew {
-  leaders: number;
-  subLeaders: number;
-  crew: number;
-}
 
 export interface VehicleInput {
   callSign: string;
@@ -133,9 +120,6 @@ function requireDevice(device: unknown): VehicleInput["traccarDevice"] {
   }
   return { id, name };
 }
-
-const formatCrew = ({ leaders, subLeaders, crew }: Crew) =>
-  `${leaders}/${subLeaders}/${crew}`;
 
 const formatDevice = (device: VehicleInput["traccarDevice"]) =>
   device ? `„${device.name}“ (ID ${device.id})` : "keins";

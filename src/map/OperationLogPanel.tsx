@@ -1,3 +1,5 @@
+"use client";
+
 import { Table, Text } from "@mantine/core";
 
 export interface OperationLogItem {
