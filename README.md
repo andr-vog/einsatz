@@ -25,6 +25,11 @@ The user interface and the domain language are German.
 - **Live position tracking** only through your own
   [Traccar](https://www.traccar.org/) server: a map symbol follows a Traccar
   device; phones report through the Traccar client app.
+- **Master data** (Stammdaten), maintained by admins: vehicles (Fahrzeuge)
+  with call sign, type, organizational unit, default crew, optional tactical
+  symbol and Traccar device, and organizational units (Gliederungen). Master
+  data is never deleted, only deactivated; every change goes to the system log
+  (Systemprotokoll).
 - **Technical operation log** (technisches Einsatzprotokoll): technical events
   such as Traccar assignments, kept apart from the journal, read only.
 - **Read-only view links** to share the map without an account.
