@@ -1,0 +1,120 @@
+import type { Queryable } from "@/server/db/db";
+import { appendSystemLogEntry } from "@/server/systemlog/system-log";
+import { assertUuid, ValidationError } from "@/server/validation";
+import { findUserById } from "./users";
+
+/** Nach so vielen Fehlversuchen innerhalb von {@link FAILURE_WINDOW_MS} … */
+export const LOCK_AFTER_FAILURES = 10;
+export const FAILURE_WINDOW_MS = 15 * 60_000;
+/** … ist die Passwort-Anmeldung so lange gesperrt. */
+export const LOCK_DURATION_MS = 15 * 60_000;
+
+const key = (username: string) => username.toLowerCase();
+
+/** Bis wann die Passwort-Anmeldung dieses Nutzernamens gesperrt ist, sonst `null`. */
+export async function lockedUntil(
+  db: Queryable,
+  username: string,
+  now: Date = new Date(),
+): Promise<Date | null> {
+  const { rows } = await db.query<{ locked_until: Date }>(
+    `SELECT locked_until FROM login_locks
+      WHERE username_lower = $1 AND locked_until > $2`,
+    [key(username), now.toISOString()],
+  );
+  return rows[0] ? new Date(rows[0].locked_until) : null;
+}
+
+/**
+ * Zählt einen Fehlversuch. Ist es der zehnte binnen 15 Minuten, beginnt die
+ * Sperre; `lockedNow` sagt, ob dieser Versuch sie ausgelöst hat. Die bis
+ * dahin gezählten Versuche verfallen mit der Sperre.
+ */
+export async function recordFailure(
+  db: Queryable,
+  username: string,
+  now: Date = new Date(),
+): Promise<{ lockedNow: boolean }> {
+  const name = key(username);
+  await db.query(
+    "INSERT INTO login_failures (username_lower, failed_at) VALUES ($1, $2)",
+    [name, now.toISOString()],
+  );
+  const { rows } = await db.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM login_failures
+      WHERE username_lower = $1 AND failed_at > $2`,
+    [name, new Date(now.getTime() - FAILURE_WINDOW_MS).toISOString()],
+  );
+  if (rows[0].count < LOCK_AFTER_FAILURES) return { lockedNow: false };
+  // Nur wer die Sperre tatsächlich setzt, meldet sie; ein gleichzeitiger
+  // zweiter Versuch findet sie schon vor.
+  const locked = await db.query(
+    `INSERT INTO login_locks (username_lower, locked_until) VALUES ($1, $2)
+     ON CONFLICT (username_lower) DO UPDATE SET locked_until = EXCLUDED.locked_until
+       WHERE login_locks.locked_until <= $3
+     RETURNING username_lower`,
+    [
+      name,
+      new Date(now.getTime() + LOCK_DURATION_MS).toISOString(),
+      now.toISOString(),
+    ],
+  );
+  await clearFailures(db, name);
+  return { lockedNow: locked.rows.length > 0 };
+}
+
+/** Nach erfolgreicher Anmeldung zählt kein früherer Fehlversuch mehr. */
+export async function clearFailures(
+  db: Queryable,
+  username: string,
+): Promise<void> {
+  await db.query("DELETE FROM login_failures WHERE username_lower = $1", [
+    key(username),
+  ]);
+}
+
+/**
+ * Hebt die Sperre eines Kontos vorzeitig auf und hält das im Systemprotokoll
+ * fest. Die eigene Sperre kann ein Admin nicht aufheben.
+ */
+export async function unlockAccount(
+  db: Queryable,
+  id: string,
+  actor: { id: string; username: string },
+): Promise<void> {
+  assertUuid(id);
+  if (id === actor.id) {
+    throw new ValidationError("Die eigene Sperre lässt sich nicht aufheben.");
+  }
+  const user = await findUserById(db, id);
+  if (!user) throw new ValidationError("Nutzer nicht gefunden.");
+  const { rows } = await db.query(
+    "DELETE FROM login_locks WHERE username_lower = $1 AND locked_until > now() RETURNING 1",
+    [key(user.username)],
+  );
+  if (rows.length === 0) {
+    throw new ValidationError("Das Konto ist nicht gesperrt.");
+  }
+  await clearFailures(db, user.username);
+  await appendSystemLogEntry(db, {
+    kind: "nutzer-entsperrt",
+    actor: actor.username,
+    text: `Sperre der Passwort-Anmeldung von „${user.username}“ aufgehoben`,
+  });
+}
+
+/**
+ * Räumt Fehlversuche weg, die nicht mehr zählen, und abgelaufene Sperren;
+ * läuft mit dem täglichen Aufräumen des Systemprotokolls.
+ */
+export async function pruneExpiredFailures(
+  db: Queryable,
+  now: Date = new Date(),
+): Promise<void> {
+  await db.query("DELETE FROM login_failures WHERE failed_at <= $1", [
+    new Date(now.getTime() - FAILURE_WINDOW_MS).toISOString(),
+  ]);
+  await db.query("DELETE FROM login_locks WHERE locked_until <= $1", [
+    now.toISOString(),
+  ]);
+}

@@ -8,6 +8,7 @@ import {
   resetPasswordAction,
   setAccountActiveAction,
   setRoleAction,
+  unlockAccountAction,
 } from "./actions";
 import { type AccountSummary, UserAdminPanel } from "./UserAdminPanel";
 
@@ -18,6 +19,7 @@ export default async function UsersAdminPage() {
     username: u.username,
     role: u.role,
     active: u.active,
+    lockedUntil: u.lockedUntil?.toISOString() ?? null,
   }));
 
   return (
@@ -31,6 +33,7 @@ export default async function UsersAdminPage() {
           onSetRole={setRoleAction}
           onResetPassword={resetPasswordAction}
           onSetActive={setAccountActiveAction}
+          onUnlock={unlockAccountAction}
           currentUserId={admin.id}
         />
       </Stack>

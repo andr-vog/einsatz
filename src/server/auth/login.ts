@@ -2,6 +2,13 @@ import { randomBytes } from "node:crypto";
 import type { Db, Queryable } from "@/server/db/db";
 import { truncatedIp } from "@/server/http/ip-address";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
+import {
+  clearFailures,
+  LOCK_AFTER_FAILURES,
+  LOCK_DURATION_MS,
+  lockedUntil,
+  recordFailure,
+} from "./account-lock";
 import { DUMMY_PASSWORD_HASH, verifyPassword } from "./password";
 import type { LoginRateLimiter } from "./rate-limit";
 import { deleteExpiredSessions, insertSession } from "./sessions";
@@ -60,6 +67,9 @@ export async function attemptLogin(
   username: string,
   password: string,
 ): Promise<LoginAttempt> {
+  // Gesperrt: ohne Prüfung und ohne Zählung ablehnen, mit derselben Meldung
+  // wie das IP-Limit, damit die Sperre nicht verrät, ob es das Konto gibt.
+  if (await lockedUntil(db, username)) return { status: "rate-limited" };
   let deactivated = false;
   const attempt = await limiter.attempt(ip, username, async () => {
     const checked = await checkCredentials(db, username, password);
@@ -69,6 +79,7 @@ export async function attemptLogin(
   if (attempt.status === "rate-limited") return attempt;
   const user = attempt.result;
   if (user) {
+    await clearFailures(db, username);
     await appendSystemLogEntry(db, {
       kind: "anmeldung-erfolgreich",
       actor: user.username,
@@ -86,6 +97,15 @@ export async function attemptLogin(
       : "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen",
     ip: truncatedIp(ip),
   });
+  const { lockedNow } = await recordFailure(db, username);
+  if (lockedNow && known) {
+    await appendSystemLogEntry(db, {
+      kind: "anmeldung-gesperrt",
+      actor: known.username,
+      text: `Passwort-Anmeldung von „${known.username}“ nach ${LOCK_AFTER_FAILURES} Fehlversuchen für ${LOCK_DURATION_MS / 60_000} Minuten gesperrt`,
+      ip: truncatedIp(ip),
+    });
+  }
   return { status: "invalid" };
 }
 

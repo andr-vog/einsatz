@@ -80,6 +80,21 @@ describe("users repository", () => {
     ).toBeNull();
   });
 
+  it("lists until when an account is locked", async () => {
+    const db = await freshDb();
+    await insertUser(db, {
+      username: "Anna",
+      passwordHash: "h",
+      role: "admin",
+    });
+    const until = new Date(Date.now() + 10 * 60_000);
+    await db.query(
+      "INSERT INTO login_locks (username_lower, locked_until) VALUES ('anna', $1)",
+      [until.toISOString()],
+    );
+    expect((await listUsers(db))[0].lockedUntil).toEqual(until);
+  });
+
   it("updates role and password, and counts admins", async () => {
     const db = await freshDb();
     const u = await insertUser(db, {
@@ -105,7 +120,11 @@ describe("users repository", () => {
     expect(await setUserActive(db, u.id, false)).toBe(false);
     expect(await findUserById(db, u.id)).toMatchObject({ active: false });
     expect(await listUsers(db)).toEqual([
-      expect.objectContaining({ username: "anna", active: false }),
+      expect.objectContaining({
+        username: "anna",
+        active: false,
+        lockedUntil: null,
+      }),
     ]);
     expect(await countAdmins(db)).toBe(0);
 

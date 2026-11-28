@@ -23,6 +23,8 @@ export interface AccountSummary {
   username: string;
   role: Role;
   active: boolean;
+  /** Bis wann die Passwort-Anmeldung gesperrt ist (ISO-Zeit), sonst `null`. */
+  lockedUntil: string | null;
 }
 
 export interface UserAdminPanelProps {
@@ -35,6 +37,7 @@ export interface UserAdminPanelProps {
   onSetRole: (id: string, role: Role) => Promise<ActionResult>;
   onResetPassword: (id: string, password: string) => Promise<ActionResult>;
   onSetActive: (id: string, active: boolean) => Promise<ActionResult>;
+  onUnlock: (id: string) => Promise<ActionResult>;
   /** Das eigene Konto lässt sich nicht deaktivieren. */
   currentUserId?: string;
 }
@@ -52,6 +55,12 @@ const ROLE_LABELS: Record<Role, string> = {
  */
 const SELECTABLE_ROLES: Role[] = ["admin", "fuehrung", "mitarbeit"];
 
+const berlinTime = (iso: string) =>
+  new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    timeStyle: "short",
+  }).format(new Date(iso));
+
 const roleOptions = (current?: Role) =>
   (current && !SELECTABLE_ROLES.includes(current)
     ? [...SELECTABLE_ROLES, current]
@@ -64,6 +73,7 @@ export function UserAdminPanel({
   onSetRole,
   onResetPassword,
   onSetActive,
+  onUnlock,
   currentUserId,
 }: UserAdminPanelProps) {
   const [error, setError] = useState<string | null>(null);
@@ -171,6 +181,11 @@ export function UserAdminPanel({
                     deaktiviert
                   </Badge>
                 )}
+                {account.lockedUntil && (
+                  <Badge color="orange" variant="light">
+                    gesperrt bis {berlinTime(account.lockedUntil)}
+                  </Badge>
+                )}
               </Group>
               <Group gap="xs">
                 <NativeSelect
@@ -188,6 +203,16 @@ export function UserAdminPanel({
                     setRoleChangeAsked(true);
                   }}
                 />
+                {account.lockedUntil && account.id !== currentUserId && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    disabled={pending}
+                    onClick={() => run(onUnlock(account.id))}
+                  >
+                    Sperre aufheben
+                  </Button>
+                )}
                 <Button
                   size="xs"
                   variant="light"

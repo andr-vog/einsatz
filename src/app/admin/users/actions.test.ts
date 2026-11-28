@@ -43,6 +43,7 @@ const {
   setAccountActiveAction,
   resetPasswordAction,
   setRoleAction,
+  unlockAccountAction,
 } = actions;
 
 const PASSWORD = "a-good-password";
@@ -67,6 +68,7 @@ expectEveryActionRequiresLogin(actions, {
     "setRoleAction",
     "resetPasswordAction",
     "setAccountActiveAction",
+    "unlockAccountAction",
   ],
   actAs,
 });
@@ -109,6 +111,16 @@ expectBadCallsRejected(
         resetPasswordAction(f.userId, 7 as Bad),
       ),
     ],
+    unlockAccountAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        unlockAccountAction(NOT_A_UUID),
+      ),
+      rejects(
+        "an account that is not locked",
+        "Das Konto ist nicht gesperrt.",
+        (f) => unlockAccountAction(f.userId),
+      ),
+    ],
     setAccountActiveAction: [
       rejects("a non-UUID Konto-ID", INVALID_ID, () =>
         setAccountActiveAction(NOT_A_UUID, false),
@@ -143,5 +155,21 @@ describe("setAccountActiveAction", () => {
     });
     expect(await setAccountActiveAction(bob!.id, true)).toEqual({});
     expect(await findUserByUsername(db, "bob")).toMatchObject({ active: true });
+  });
+});
+
+describe("unlockAccountAction", () => {
+  it("lifts the lock of another account in the admin's name", async () => {
+    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    const bob = await findUserByUsername(db, "bob");
+    await db.query(
+      "INSERT INTO login_locks (username_lower, locked_until) VALUES ('bob', now() + interval '10 minutes')",
+    );
+
+    expect(await unlockAccountAction(bob!.id)).toEqual({});
+    expect(
+      (await db.query("SELECT 1 FROM login_locks WHERE username_lower = 'bob'"))
+        .rows,
+    ).toEqual([]);
   });
 });

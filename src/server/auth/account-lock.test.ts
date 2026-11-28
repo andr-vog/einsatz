@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import type { Db } from "@/server/db/db";
+import { listSystemLogEntries } from "@/server/systemlog/system-log";
+import { ValidationError } from "@/server/validation";
+import { freshDb } from "@/test/db";
+import {
+  clearFailures,
+  LOCK_AFTER_FAILURES,
+  LOCK_DURATION_MS,
+  lockedUntil,
+  pruneExpiredFailures,
+  recordFailure,
+  unlockAccount,
+} from "./account-lock";
+import { insertUser } from "./users";
+
+const T0 = new Date("2026-11-28T10:00:00Z");
+const minutes = (n: number) => new Date(T0.getTime() + n * 60_000);
+
+async function fail(db: Db, username: string, times: number, at = T0) {
+  let lockedNow = false;
+  for (let i = 0; i < times; i++) {
+    lockedNow = (await recordFailure(db, username, at)).lockedNow;
+  }
+  return lockedNow;
+}
+
+describe("the Kontosperre", () => {
+  it("locks a Nutzername for 15 minutes after 10 failures within 15 minutes", async () => {
+    const db = await freshDb();
+    expect(LOCK_AFTER_FAILURES).toBe(10);
+    expect(LOCK_DURATION_MS).toBe(15 * 60_000);
+
+    expect(await fail(db, "anna", 9)).toBe(false);
+    expect(await lockedUntil(db, "anna", T0)).toBeNull();
+    expect(await fail(db, "anna", 1)).toBe(true);
+
+    expect(await lockedUntil(db, "ANNA", minutes(14))).toEqual(minutes(15));
+    expect(await lockedUntil(db, "anna", minutes(15))).toBeNull();
+  });
+
+  it("forgets failures older than 15 minutes", async () => {
+    const db = await freshDb();
+    await fail(db, "anna", 9, T0);
+    expect(await fail(db, "anna", 1, minutes(16))).toBe(false);
+    expect(await lockedUntil(db, "anna", minutes(16))).toBeNull();
+  });
+
+  it("starts counting afresh once a lock has run out", async () => {
+    const db = await freshDb();
+    await fail(db, "anna", 10, T0);
+    expect(await fail(db, "anna", 1, minutes(15))).toBe(false);
+    expect(await lockedUntil(db, "anna", minutes(15))).toBeNull();
+  });
+
+  it("forgets the failures after a successful login", async () => {
+    const db = await freshDb();
+    await fail(db, "anna", 9);
+    await clearFailures(db, "Anna");
+    expect(await fail(db, "anna", 1)).toBe(false);
+  });
+
+  it("counts each Nutzername on its own, known or not", async () => {
+    const db = await freshDb();
+    await fail(db, "anna", 10);
+    expect(await lockedUntil(db, "bert", T0)).toBeNull();
+    expect(await fail(db, "niemand", 10)).toBe(true);
+  });
+});
+
+describe("unlockAccount", () => {
+  async function lockedAnna() {
+    const db = await freshDb();
+    const anna = await insertUser(db, {
+      username: "anna",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    await fail(db, "anna", 10, new Date());
+    return { db, anna };
+  }
+
+  it("lifts the lock early and records it", async () => {
+    const { db, anna } = await lockedAnna();
+
+    await unlockAccount(db, anna.id, { id: "chef-id", username: "chef" });
+
+    expect(await lockedUntil(db, "anna")).toBeNull();
+    expect(await fail(db, "anna", 1, new Date())).toBe(false);
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "nutzer-entsperrt",
+      actor: "chef",
+      text: "Sperre der Passwort-Anmeldung von „anna“ aufgehoben",
+    });
+  });
+
+  it("refuses an admin's own lock and an account that is not locked", async () => {
+    const { db, anna } = await lockedAnna();
+    await expect(
+      unlockAccount(db, anna.id, { id: anna.id, username: "anna" }),
+    ).rejects.toThrow(
+      new ValidationError("Die eigene Sperre lässt sich nicht aufheben."),
+    );
+    await unlockAccount(db, anna.id, { id: "chef-id", username: "chef" });
+    await expect(
+      unlockAccount(db, anna.id, { id: "chef-id", username: "chef" }),
+    ).rejects.toThrow("Das Konto ist nicht gesperrt.");
+  });
+
+  it("refuses an unknown Nutzer and a malformed ID", async () => {
+    const db = await freshDb();
+    const chef = { id: "chef-id", username: "chef" };
+    await expect(
+      unlockAccount(db, "00000000-0000-0000-0000-000000000099", chef),
+    ).rejects.toThrow("Nutzer nicht gefunden.");
+    await expect(unlockAccount(db, "kein-uuid", chef)).rejects.toThrow(
+      "Ungültige ID.",
+    );
+  });
+});
+
+describe("pruneExpiredFailures", () => {
+  it("forgets failures and locks that no longer count", async () => {
+    const db = await freshDb();
+    await fail(db, "anna", 3, T0);
+    await fail(db, "bert", 10, T0);
+    await fail(db, "carl", 2, minutes(10));
+
+    await pruneExpiredFailures(db, minutes(20));
+
+    const { rows: failures } = await db.query<{ username_lower: string }>(
+      "SELECT username_lower FROM login_failures",
+    );
+    expect(failures.map((r) => r.username_lower)).toEqual(["carl", "carl"]);
+    expect((await db.query("SELECT 1 FROM login_locks")).rows).toEqual([]);
+  });
+});

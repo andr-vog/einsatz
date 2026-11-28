@@ -13,12 +13,14 @@ export type SystemLogKind =
   | "gliederung-reaktiviert"
   | "anmeldung-erfolgreich"
   | "anmeldung-fehlgeschlagen"
+  | "anmeldung-gesperrt"
   | "nutzer-angelegt"
   | "nutzer-rolle-geändert"
   | "nutzer-passwort-zurückgesetzt"
   | "nutzer-passwort-geändert"
   | "nutzer-deaktiviert"
-  | "nutzer-reaktiviert";
+  | "nutzer-reaktiviert"
+  | "nutzer-entsperrt";
 
 export interface SystemLogEntry {
   id: string;
