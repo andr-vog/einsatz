@@ -1,129 +1,153 @@
-# Einsatz
+# Einsatz (DRK-Fork)
 
-An incident response management system for a volunteer medical service.
+Einsatzführungssoftware für Sanitäts- und Betreuungseinsätze im DRK: Lagekarte,
+Einsatztagebuch (ETB), Stärkemeldungen und Fahrzeugortung über Traccar.
 
-Primarily a testing ground for my [skill collection](https://github.com/jorgenschaefer/skills). Use at your own risk.
+Dieses Repository ist ein Fork von
+[jorgenschaefer/einsatz](https://github.com/jorgenschaefer/einsatz). Er wird für
+die Einsatzeinheit Nord des DRK-Kreisverbands Ludwigsburg (Leistungsmodul
+Führung) weiterentwickelt, als offene Alternative zu bestehender
+Einsatzsoftware. Der Einsatz in anderen Gliederungen ist ausdrücklich möglich.
+Die Software befindet sich in Entwicklung und ist noch nicht für den
+Produktivbetrieb freigegeben.
 
-The user interface and the domain language are German.
+Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
+[UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md) festgelegt.
 
-![Situation map with tactical symbols and an operations area next to the operations journal](docs/screenshots/lagekarte-etb.png)
+![Lagekarte mit taktischen Zeichen und Einsatzabschnitt neben dem Einsatztagebuch](docs/screenshots/lagekarte-etb.png)
 
 <p>
-  <img src="docs/screenshots/staerke.png" width="68%" alt="Strength reports per station with totals">
-  <img src="docs/screenshots/mobil.png" width="29%" alt="Situation map on a phone">
+  <img src="docs/screenshots/staerke.png" width="68%" alt="Stärkemeldungen je Station mit Summen">
+  <img src="docs/screenshots/mobil.png" width="29%" alt="Lagekarte auf dem Smartphone">
 </p>
 
-## Features
+## Funktionen
 
-- **Operations** (Einsätze), each with its own situation map and journal.
-- **Situation map** (Lagekarte) on OpenStreetMap with tactical symbols following
-  DV 102, drawn areas (polygons, lines, circles), KML overlays and image
-  overlays from PDF or PNG site plans.
-- **Operations journal** (Einsatztagebuch, ETB): numbered, timestamped entries;
-  corrections and annulments stay visible as struck-through history.
-- **Strength reports** (Stärkemeldungen) per station, with totals and history.
-- **Live position tracking** only through your own
-  [Traccar](https://www.traccar.org/) server: a map symbol follows a Traccar
-  device; phones report through the Traccar client app.
-- **Master data** (Stammdaten), maintained by admins: vehicles (Fahrzeuge)
-  with call sign, type, organizational unit, default crew, optional tactical
-  symbol and Traccar device, and organizational units (Gliederungen). Master
-  data is never deleted, only deactivated; every change goes to the system log
-  (Systemprotokoll).
-- **Technical operation log** (technisches Einsatzprotokoll): technical events
-  such as Traccar assignments, kept apart from the journal, read only.
-- **Read-only view links** to share the map without an account.
-- Live updates for all viewers via server-sent events.
+- **Einsätze** mit eigener Lagekarte und eigenem ETB. Einsätze lassen sich nicht
+  löschen, auch nicht in der Datenbank; versehentlich angelegte werden leer
+  abgeschlossen.
+- **Lagekarte** auf OpenStreetMap mit taktischen Zeichen nach DV 102,
+  gezeichneten Flächen (Polygone, Linien, Kreise), KML-Ebenen und Lageplänen
+  als PDF oder PNG.
+- **Einsatztagebuch (ETB)** für die fachliche Dokumentation: nummerierte
+  Einträge mit Zeitstempel; Korrekturen und Streichungen bleiben
+  durchgestrichen sichtbar.
+- **Technisches Einsatzprotokoll**, getrennt vom ETB und nur lesbar: technische
+  Ereignisse wie Tracker-Zuordnungen und „veraltet“/„wieder live“.
+- **Stärkemeldungen** je Station mit Summen und Verlauf.
+- **Fahrzeugortung ausschließlich über einen eigenen
+  [Traccar](https://www.traccar.org/)-Server**: Ein Kartenzeichen folgt einem
+  Traccar-Gerät; Smartphones melden bei Bedarf über die Traccar-Client-App.
+- **Stammdaten** für Admins: Fahrzeuge mit Funkrufname, Typ, Gliederung,
+  Regelbesatzung, optionalem taktischem Zeichen und Standard-Traccar-Gerät
+  sowie Gliederungen (Ortsverein, Bereitschaft, SEG). Stammdaten werden nie
+  gelöscht, nur deaktiviert; jede Änderung landet im Systemprotokoll.
+- **Ansichtslinks**, um die Lagekarte ohne Konto zu teilen.
+- **Live-Aktualisierung** für alle Betrachter über Server-Sent Events.
 
-The domain vocabulary is defined in [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md).
+## Geplant
 
-## Tech stack
+Spezifikationen liegen unter [changes/backlog/](changes/backlog/). Als Nächstes
+stehen an:
+
+- Rollen, Zwei-Faktor-Anmeldung und Passkeys – Voraussetzung, bevor die App
+  im Netz erreichbar ist.
+- Rahmeneinsatz, Abschnitte und Einsätze: Der Rahmeneinsatz führt ETB,
+  Lagekarte und Fahrzeugpool; Fahrzeuge werden einzelnen Einsätzen zugewiesen
+  und kehren danach in den Pool zurück.
+- Einsatzabschluss mit ETB und technischem Protokoll als PDF/A und Versand per
+  E-Mail.
+
+## Technik
 
 Next.js (App Router), React, TypeScript, Mantine, Leaflet, PostgreSQL.
-Tested with Vitest and Testing Library, linted and formatted with Biome.
+Getestet mit Vitest und Testing Library, Lint und Formatierung mit Biome.
 
-## Getting started
+## Erste Schritte
 
-Requirements: Node.js (version in [.nvmrc](.nvmrc)) and Docker for PostgreSQL.
+Voraussetzungen: Node.js (Version in [.nvmrc](.nvmrc)) und Docker für
+PostgreSQL.
 
 ```sh
 npm install
-cp .env.example .env          # then set ADMIN_PASSWORD
-docker compose up -d          # PostgreSQL on localhost:5436
-npm run db:migrate            # create or update the schema
-npm run db:seed               # create the first admin user
+cp .env.example .env          # danach ADMIN_PASSWORD setzen
+docker compose up -d          # PostgreSQL auf localhost:5436
+npm run db:migrate            # Schema anlegen oder aktualisieren
+npm run db:seed               # ersten Admin anlegen
 npm run dev                   # http://localhost:3000
 ```
 
-Log in with the `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env`.
+Anmeldung mit `ADMIN_USERNAME` und `ADMIN_PASSWORD` aus der `.env`.
 
-## Configuration
+## Konfiguration
 
-| Variable           | Purpose                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`     | PostgreSQL connection string.                                                               |
-| `ADMIN_USERNAME`   | Username of the first admin, created by `npm run db:seed`. Needed only while there are no users. |
-| `ADMIN_PASSWORD`   | Password of the first admin. Needed only while there are no users. See the password rules below. |
-| `MAPTILER_API_KEY` | MapTiler key for map tiles. Required in production: without it the app refuses to start. In development the public OSM tile server is used instead. |
-| `UPLOADS_DIR`      | Optional. Where uploaded images are stored; defaults to `data/uploads` in the working directory. |
-| `TRACCAR_URL`      | Optional. Base URL of a Traccar server, e.g. `https://traccar.example.org`. Without it, the Traccar features are hidden. |
-| `TRACCAR_TOKEN`    | Traccar access token. Needed with `TRACCAR_URL`, unless `TRACCAR_USER` and `TRACCAR_PASSWORD` are set. |
-| `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar login, instead of `TRACCAR_TOKEN`. |
+| Variable           | Zweck |
+| ------------------ | ----- |
+| `DATABASE_URL`     | Verbindungs-URL zu PostgreSQL. |
+| `ADMIN_USERNAME`   | Benutzername des ersten Admins, angelegt von `npm run db:seed`. Nur nötig, solange es keine Benutzer gibt. |
+| `ADMIN_PASSWORD`   | Passwort des ersten Admins. Nur nötig, solange es keine Benutzer gibt. Passwortregeln siehe unten. |
+| `MAPTILER_API_KEY` | MapTiler-Schlüssel für die Kartenkacheln. In Produktion Pflicht, sonst startet die App nicht. In der Entwicklung wird der öffentliche OSM-Kachelserver verwendet. |
+| `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
+| `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`. Ohne sie sind die Traccar-Funktionen ausgeblendet. |
+| `TRACCAR_TOKEN`    | Traccar-Zugriffstoken. Nötig mit `TRACCAR_URL`, außer `TRACCAR_USER` und `TRACCAR_PASSWORD` sind gesetzt. |
+| `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
 
-With Traccar configured, the server logs in to Traccar, receives positions over
-its WebSocket and falls back to polling the REST API every 15 seconds while the
-WebSocket is down, reconnecting on its own. The browser never talks to Traccar;
-the credentials stay on the server. Give the app its own Traccar user, set to
-read only, that sees only the devices it needs. Half a Traccar configuration
-(a URL without credentials, or the reverse) never stops the server: Traccar
-stays off, the log warns `Traccar bleibt aus: …` and admins see the reason on
-the list of operations.
+Mit Traccar meldet sich der Server bei Traccar an, empfängt Positionen über
+dessen WebSocket und fragt bei getrenntem WebSocket alle 15 Sekunden die
+REST-API ab, bis die Verbindung von selbst wieder steht. Der Browser spricht nie
+mit Traccar; die Zugangsdaten bleiben auf dem Server. Die App sollte einen
+eigenen Traccar-Benutzer bekommen, nur lesend und nur mit den Geräten, die sie
+braucht. Eine halbe Traccar-Konfiguration (URL ohne Zugangsdaten oder
+umgekehrt) verhindert nie den Start: Traccar bleibt aus, das Log warnt mit
+`Traccar bleibt aus: …` und Admins sehen den Grund auf der Einsatzübersicht.
 
-Every password, the first admin's included, must be 12 characters to 72 bytes
-long (an umlaut counts as two bytes) and must not equal the username, ignoring
-case. Usernames are unique, ignoring case.
+Jedes Passwort, auch das des ersten Admins, muss 12 Zeichen bis 72 Byte lang
+sein (ein Umlaut zählt als zwei Byte) und darf nicht dem Benutzernamen
+entsprechen, ohne Beachtung der Groß- und Kleinschreibung. Benutzernamen sind
+eindeutig, ebenfalls ohne Beachtung der Groß- und Kleinschreibung.
 
-## Development
+## Entwicklung
 
 ```sh
-npm run check     # type check, lint and tests; must pass before a change is done
-npm run format    # apply the Biome formatter
+npm run check     # Typprüfung, Lint und Tests; muss vor jedem Abschluss grün sein
+npm run format    # Biome-Formatierung anwenden
 npm run test:watch
 ```
 
-Database tests need a throwaway PostgreSQL that keeps its data in memory:
+Datenbanktests brauchen ein Wegwerf-PostgreSQL, das seine Daten im Speicher
+hält:
 
 ```sh
 docker compose -f compose.test.yaml up -d    # localhost:5437
 ```
 
-Each test gets its own database cloned from a migrated template, so tests never
-touch the development database. Set `TEST_DATABASE_URL` to use a different
-server. Tests that do not use the database run without the container.
+Jeder Test bekommt eine eigene Datenbank, geklont aus einer migrierten Vorlage;
+die Entwicklungsdatenbank bleibt unberührt. Mit `TEST_DATABASE_URL` lässt sich
+ein anderer Server nutzen. Tests ohne Datenbank laufen auch ohne den Container.
 
-## Deployment
+## Betrieb
 
-The [Dockerfile](Dockerfile) builds a production image. On start the container
-runs the migrations, makes sure the first admin exists and then starts the
-server on port 3000. [compose.prod.yaml](compose.prod.yaml) shows a
-setup with an external database and a volume for uploads, mounted at
-`/data/uploads`, where the image stores them. The container counts as healthy
-once the server answers, so `docker compose up --wait` waits for migrations and
-startup. The container runs as the unprivileged user `node` (uid
-1000), so the uploads volume must belong to uid 1000. A new volume does: the
-image creates `/data/uploads` owned by `node`, and Docker copies that ownership
-into an empty volume on first mount.
+Das [Dockerfile](Dockerfile) baut ein Produktions-Image. Beim Start führt der
+Container die Migrationen aus, legt bei Bedarf den ersten Admin an und startet
+den Server auf Port 3000. [compose.prod.yaml](compose.prod.yaml) zeigt ein
+Setup mit externer Datenbank und einem Volume für Uploads unter
+`/data/uploads`. Der Container gilt als gesund, sobald der Server antwortet;
+`docker compose up --wait` wartet also auf Migrationen und Start.
 
-The production secrets are in [secrets.prod.env](secrets.prod.env), encrypted
-with [sops](https://github.com/getsops/sops); the recipients are in
-[.sops.yaml](.sops.yaml). Edit them with `sops secrets.prod.env`.
-`bin/deploy-prod` decrypts the file and writes it to the server as `.env`.
+Der Container läuft als unprivilegierter Benutzer `node` (UID 1000), das
+Upload-Volume muss daher UID 1000 gehören. Ein neues Volume tut das
+automatisch: Das Image legt `/data/uploads` mit Besitzer `node` an, und Docker
+übernimmt das beim ersten Einhängen in ein leeres Volume.
 
-## License
+## Herkunft und Lizenz
+
+Ursprüngliche Software: [einsatz](https://github.com/jorgenschaefer/einsatz)
+von Jorgen Schaefer. Änderungen in diesem Fork: Andreas Vogt.
 
 Copyright (C) 2026 Jorgen Schaefer
+Copyright (C) 2026 Andreas Vogt (Änderungen in diesem Fork)
 
-This program is free software: you can redistribute it and/or modify it under
-the terms of the GNU Affero General Public License as published by the Free
-Software Foundation, either version 3 of the License, or (at your option) any
-later version. See [LICENSE](LICENSE) for the full text.
+Dieses Programm ist freie Software: Sie können es unter den Bedingungen der GNU
+Affero General Public License, Version 3 oder (nach Ihrer Wahl) jeder späteren
+Version, wie von der Free Software Foundation veröffentlicht, weitergeben
+und/oder verändern. Den vollständigen Text enthält [LICENSE](LICENSE).
