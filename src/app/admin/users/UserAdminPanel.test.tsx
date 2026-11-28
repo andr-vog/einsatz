@@ -18,9 +18,27 @@ import {
 } from "./UserAdminPanel";
 
 const accounts: AccountSummary[] = [
-  { id: "a1", username: "chef", role: "admin", active: true },
-  { id: "u1", username: "anna", role: "fuehrung", active: true },
-  { id: "u2", username: "otto", role: "mitarbeit", active: false },
+  {
+    id: "a1",
+    username: "chef",
+    role: "admin",
+    active: true,
+    lockedUntil: null,
+  },
+  {
+    id: "u1",
+    username: "anna",
+    role: "fuehrung",
+    active: true,
+    lockedUntil: null,
+  },
+  {
+    id: "u2",
+    username: "otto",
+    role: "mitarbeit",
+    active: false,
+    lockedUntil: null,
+  },
 ];
 
 function setup(over: Partial<UserAdminPanelProps> = {}) {
@@ -30,6 +48,7 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
     onSetRole: vi.fn(async () => ({})),
     onResetPassword: vi.fn(async () => ({})),
     onSetActive: vi.fn(async () => ({})),
+    onUnlock: vi.fn(async () => ({})),
     ...over,
   };
   render(<UserAdminPanel {...props} />);
@@ -142,7 +161,13 @@ describe("UserAdminPanel", () => {
       setup({
         accounts: [
           ...accounts,
-          { id: "u3", username: "carla", role: "mitarbeit", active: true },
+          {
+            id: "u3",
+            username: "carla",
+            role: "mitarbeit",
+            active: true,
+            lockedUntil: null,
+          },
         ],
       });
       const dialog = await askToChange("carla", "Führung");
@@ -195,6 +220,43 @@ describe("UserAdminPanel", () => {
     ).toBeInTheDocument();
   });
 
+  describe("a locked account", () => {
+    const LOCKED = "2026-11-28T12:35:00Z";
+    const withLocked = (id: string) =>
+      accounts.map((a) => (a.id === id ? { ...a, lockedUntil: LOCKED } : a));
+
+    it("shows until when it is locked, in Berlin time, and lifts the lock", async () => {
+      const props = setup({ accounts: withLocked("u1") });
+      expect(
+        within(rowOf("anna")).getByText("gesperrt bis 13:35", NOT_OPTIONS),
+      ).toBeInTheDocument();
+      await userEvent.click(
+        within(rowOf("anna")).getByRole("button", { name: "Sperre aufheben" }),
+      );
+      expect(props.onUnlock).toHaveBeenCalledWith("u1");
+    });
+
+    it("offers no way to lift the admin's own lock", () => {
+      setup({ accounts: withLocked("a1"), currentUserId: "a1" });
+      expect(
+        within(rowOf("chef")).getByText("gesperrt bis 13:35", NOT_OPTIONS),
+      ).toBeInTheDocument();
+      expect(
+        within(rowOf("chef")).queryByRole("button", {
+          name: "Sperre aufheben",
+        }),
+      ).toBeNull();
+    });
+
+    it("offers nothing for an account that is not locked", () => {
+      setup();
+      expect(
+        screen.queryByRole("button", { name: "Sperre aufheben" }),
+      ).toBeNull();
+      expect(screen.queryByText(/gesperrt bis/)).toBeNull();
+    });
+  });
+
   it("offers no way to delete an account", () => {
     setup();
     expect(screen.queryByRole("button", { name: /Löschen/ })).toBeNull();
@@ -240,6 +302,7 @@ describe("UserAdminPanel", () => {
             onSetRole={vi.fn()}
             onResetPassword={vi.fn()}
             onSetActive={vi.fn()}
+            onUnlock={vi.fn()}
           />
         </MantineProvider>,
       );

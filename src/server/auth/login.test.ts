@@ -226,6 +226,75 @@ describe("attemptLogin in the Systemprotokoll", () => {
   });
 });
 
+describe("attemptLogin with the Kontosperre", () => {
+  const IP = "192.168.17.42";
+  /** Großzügig, damit nur die Kontosperre greift. */
+  const generous = () => new LoginRateLimiter(1000, 1000, 60_000);
+
+  async function failTimes(
+    db: Queryable,
+    limiter: LoginRateLimiter,
+    n: number,
+  ) {
+    for (let i = 0; i < n; i++) {
+      await attemptLogin(db, limiter, IP, "anna", "falsch-falsch");
+    }
+  }
+
+  it("refuses even the right password for 15 minutes after 10 failures, and says so once", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    const limiter = generous();
+    await failTimes(db, limiter, 10);
+
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password"),
+    ).toEqual({ status: "rate-limited" });
+    await failTimes(db, limiter, 3);
+
+    const entries = await listSystemLogEntries(db);
+    expect(entries.filter((e) => e.kind === "anmeldung-gesperrt")).toEqual([
+      expect.objectContaining({
+        actor: "anna",
+        text: "Passwort-Anmeldung von „anna“ nach 10 Fehlversuchen für 15 Minuten gesperrt",
+        ip: "192.168.17.0",
+      }),
+    ]);
+    expect(
+      entries.filter((e) => e.kind === "anmeldung-fehlgeschlagen"),
+    ).toHaveLength(10);
+  });
+
+  it("locks an unknown Nutzername as well, without recording the lock", async () => {
+    const db = await freshDb();
+    const limiter = generous();
+    for (let i = 0; i < 10; i++) {
+      await attemptLogin(db, limiter, IP, "niemand", "falsch-falsch");
+    }
+    expect(
+      await attemptLogin(db, limiter, IP, "niemand", "falsch-falsch"),
+    ).toEqual({ status: "rate-limited" });
+    expect(
+      (await listSystemLogEntries(db)).filter(
+        (e) => e.kind === "anmeldung-gesperrt",
+      ),
+    ).toEqual([]);
+  });
+
+  it("forgets earlier failures after a successful login", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    const limiter = generous();
+    await failTimes(db, limiter, 9);
+    await attemptLogin(db, limiter, IP, "anna", "a-good-password");
+    await failTimes(db, limiter, 9);
+
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password"),
+    ).toMatchObject({ status: "ok" });
+  });
+});
+
 describe("createSession", () => {
   it("creates a session that resolves to the user, valid for ~30 days", async () => {
     const db = await freshDb();

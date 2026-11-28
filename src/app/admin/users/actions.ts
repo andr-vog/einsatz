@@ -8,6 +8,7 @@ import {
   setAccountActive,
   setRole,
 } from "@/server/auth/account-admin";
+import { unlockAccount } from "@/server/auth/account-lock";
 import { requireAdmin } from "@/server/auth/current-user";
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
@@ -60,4 +61,8 @@ export async function setAccountActiveAction(
   active: boolean,
 ): Promise<ActionResult> {
   return guarded((admin) => setAccountActive(getDb(), id, active, admin));
+}
+
+export async function unlockAccountAction(id: string): Promise<ActionResult> {
+  return guarded((admin) => unlockAccount(getDb(), id, admin));
 }

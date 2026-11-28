@@ -1,3 +1,4 @@
+import { pruneExpiredFailures } from "@/server/auth/account-lock";
 import { getDb } from "@/server/db/pg";
 import { pruneLoginEntries } from "./system-log";
 
@@ -11,11 +12,15 @@ const globalForPruning = globalThis as unknown as {
 
 /**
  * Löscht beim Start und danach täglich die abgelaufenen Anmeldeeinträge im
- * Systemprotokoll. Ein Fehler hält den Server nicht an; der nächste Lauf
+ * Systemprotokoll, dazu verfallene Fehlversuche und Sperren der Kontosperre. Ein Fehler hält den Server nicht an; der nächste Lauf
  * versucht es erneut.
  */
 export function startLoginLogPruning(
-  prune: () => Promise<number> = () => pruneLoginEntries(getDb()),
+  prune: () => Promise<unknown> = async () => {
+    const db = getDb();
+    await pruneLoginEntries(db);
+    await pruneExpiredFailures(db);
+  },
 ): void {
   if (globalForPruning.__einsatzLoginLogPruning) return;
   const run = () => {
