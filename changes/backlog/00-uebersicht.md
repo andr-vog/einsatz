@@ -48,7 +48,6 @@ Ideen ohne Spezifikation und ohne Termin; bei Bedarf als eigene Spezifikation au
 - **Live-Status-Punkt am Funkrufnamen**: grün = Position jünger als 3 Minuten, rot = veraltet, grau = kein Tracker bzw. manuell verortet.
 - **Fahrzeugbewegungen speichern**: eigene Speicherung der Positionen je Fahrzeug, mit optionaler Positionsübersicht und Karte pro Fahrzeug im Einsatzbericht. Das technische Protokoll bleibt davon frei von einzelnen Positionsmeldungen.
 - **Helfer-Smartphones erweitern**: weitere Funktionen für Helfer auf dem Smartphone, aufbauend auf `04`, sobald dieses wieder aufgenommen wird.
-- **Ereignisse „Tracker veraltet“ und „wieder live“** im technischen Protokoll erzeugen; heute wird Veralten nur angezeigt.
 
 ## Stil
 
