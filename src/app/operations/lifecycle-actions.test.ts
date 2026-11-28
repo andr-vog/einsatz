@@ -1,5 +1,3 @@
-import { access } from "node:fs/promises";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
@@ -28,7 +26,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
-import { listEntries } from "@/server/journal/journal";
 import { createOperation } from "@/server/operations/create-operation";
 import { closeOperation } from "@/server/operations/operation-lifecycle";
 import { getOperation } from "@/server/operations/operations";
@@ -49,17 +46,19 @@ import { signIn } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import * as actions from "./lifecycle-actions";
 
-const { closeOperationAction, deleteOperationAction, reopenOperationAction } =
-  actions;
+const { closeOperationAction, reopenOperationAction } = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
     caller === "anonymous" ? undefined : await signIn(state.db as Db, caller);
 };
 
-expectEveryActionRequiresLogin(actions, {
-  adminOnly: ["deleteOperationAction"],
-  actAs,
+expectEveryActionRequiresLogin(actions, { actAs });
+
+it("offers no way to delete an Einsatz", () => {
+  expect(Object.keys(actions).filter((name) => /delete/i.test(name))).toEqual(
+    [],
+  );
 });
 
 expectBadCallsRejected(
@@ -81,14 +80,6 @@ expectBadCallsRejected(
         reopenOperationAction(null as Bad),
       ),
     ],
-    deleteOperationAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
-        deleteOperationAction(NOT_A_UUID),
-      ),
-      rejects("an Einsatz-ID as an object", INVALID_ID, () =>
-        deleteOperationAction({} as Bad),
-      ),
-    ],
   },
   { db: () => state.db as Db, actAs },
 );
@@ -101,53 +92,13 @@ async function operationWithUpload(status: "active" | "closed") {
   return op;
 }
 
-async function expectUntouched(operationId: string) {
-  const db = state.db as Db;
-  expect(await getOperation(db, operationId)).not.toBeNull();
-  expect(await listEntries(db, operationId)).not.toHaveLength(0);
-  await access(join(uploadsDir(), operationId));
-}
-
-const uploadsDir = uploadsDirPerTest();
+// Jeder Test bekommt ein eigenes Uploads-Verzeichnis.
+uploadsDirPerTest();
 
 beforeEach(async () => {
   state.db = await freshDb();
   state.token = undefined;
   state.revalidatedPaths = [];
-});
-
-describe("deleteOperationAction", () => {
-  it("refuses to delete an active Einsatz, even for an admin", async () => {
-    await actAs("admin");
-    const op = await operationWithUpload("active");
-
-    expect(await deleteOperationAction(op.id)).toEqual({
-      error: "Nur ein abgeschlossener Einsatz lässt sich löschen.",
-    });
-
-    await expectUntouched(op.id);
-  });
-
-  it("refreshes the overview after refusing, so it shows the Einsatz as active", async () => {
-    await actAs("admin");
-    const op = await operationWithUpload("active");
-
-    await deleteOperationAction(op.id);
-
-    expect(state.revalidatedPaths).toContain("/operations");
-  });
-
-  it("lets an admin delete a closed Einsatz and returns to the overview", async () => {
-    await actAs("admin");
-    const op = await operationWithUpload("closed");
-
-    await expect(deleteOperationAction(op.id)).rejects.toMatchObject({
-      redirectTo: "/operations",
-    });
-
-    expect(await getOperation(state.db as Db, op.id)).toBeNull();
-    await expect(access(join(uploadsDir(), op.id))).rejects.toThrow();
-  });
 });
 
 describe.each([

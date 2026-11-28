@@ -10,17 +10,13 @@ function setup(over: Partial<OperationLifecycleActionsProps> = {}) {
   const props: OperationLifecycleActionsProps = {
     name: "Hochwasser",
     status: "active",
-    isAdmin: false,
     onClose: vi.fn(async () => ({})),
     onReopen: vi.fn(async () => ({})),
-    onDelete: vi.fn(async () => ({})),
     ...over,
   };
   render(<OperationLifecycleActions {...props} />);
   return props;
 }
-
-const deletable = { isAdmin: true, status: "closed" } as const;
 
 const openMenu = () =>
   userEvent.click(screen.getByRole("button", { name: /Einsatz-Aktionen/ }));
@@ -91,85 +87,15 @@ describe("OperationLifecycleActions", () => {
     expect(props.onReopen).toHaveBeenCalled();
   });
 
-  it.each([
-    { isAdmin: false, status: "active" },
-    { isAdmin: false, status: "closed" },
-    { isAdmin: true, status: "active" },
-  ] as const)(
-    "offers no deletion when isAdmin=$isAdmin and status=$status",
-    async ({ isAdmin, status }) => {
-      setup({ isAdmin, status });
+  it.each(["active", "closed"] as const)(
+    "offers no deletion for an Einsatz that is %s",
+    async (status) => {
+      setup({ status });
       await openMenu();
       await screen.findByRole("menuitem", {
         name: status === "active" ? /Abschließen/ : /Wieder öffnen/,
       });
-      expect(
-        screen.queryByRole("menuitem", { name: /Einsatz löschen/ }),
-      ).toBeNull();
+      expect(screen.queryByRole("menuitem", { name: /löschen/i })).toBeNull();
     },
   );
-
-  it("requires explicit confirmation before deleting, warning about the Einsatztagebuch", async () => {
-    const props = setup(deletable);
-    await openMenu();
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: /Einsatz löschen/ }),
-    );
-    expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "Dieser Einsatz wird mit seinem gesamten Einsatztagebuch und allen Kartenobjekten unwiderruflich gelöscht.",
-    );
-    expect(props.onDelete).not.toHaveBeenCalled();
-    await userEvent.click(
-      screen.getByRole("button", { name: /Endgültig löschen/ }),
-    );
-    expect(props.onDelete).toHaveBeenCalled();
-  });
-
-  it("does not delete when the confirmation is cancelled", async () => {
-    const props = setup(deletable);
-    await openMenu();
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: /Einsatz löschen/ }),
-    );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Abbrechen" }),
-    );
-    expect(props.onDelete).not.toHaveBeenCalled();
-  });
-
-  async function confirmDelete() {
-    await openMenu();
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: /Einsatz löschen/ }),
-    );
-    const dialog = await screen.findByRole("dialog", {
-      name: "Einsatz „Hochwasser“ löschen",
-    });
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Endgültig löschen" }),
-    );
-    return dialog;
-  }
-
-  describe("when deleting fails", () => {
-    it("keeps the refusal in view when the Einsatz turns out to be active again", async () => {
-      const refusal = "Nur ein abgeschlossener Einsatz lässt sich löschen.";
-      const props = {
-        name: "Hochwasser",
-        isAdmin: true,
-        onClose: vi.fn(),
-        onReopen: vi.fn(),
-        onDelete: vi.fn(async () => ({ error: refusal })),
-      };
-      const { rerender } = render(
-        <OperationLifecycleActions {...props} status="closed" />,
-      );
-
-      const dialog = await confirmDelete();
-      rerender(<OperationLifecycleActions {...props} status="active" />);
-
-      expect(within(dialog).getByRole("alert")).toHaveTextContent(refusal);
-      expect(dialog).toBeInTheDocument();
-    });
-  });
 });

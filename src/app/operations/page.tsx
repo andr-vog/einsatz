@@ -7,7 +7,6 @@ import { logoutAction } from "../account/actions";
 import { createOperationAction } from "./actions";
 import {
   closeOperationAction,
-  deleteOperationAction,
   reopenOperationAction,
 } from "./lifecycle-actions";
 import {
@@ -32,7 +31,6 @@ export default async function OperationsPage() {
         createAction={createOperationAction}
         onCloseOperation={closeOperationAction}
         onReopenOperation={reopenOperationAction}
-        onDeleteOperation={deleteOperationAction}
         onLogout={logoutAction}
         isAdmin={user.role === "admin"}
         traccarProblem={user.role === "admin" ? traccarConfigProblem() : null}

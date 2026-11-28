@@ -48,7 +48,8 @@ Each command prints `ok <cmd> → result` or `ERR <cmd>: …`. Screenshots go to
 defaults to `http://localhost:3000`). Always open the PNGs and check them.
 `TOUCH=1 node --env-file=.env …driver.mjs` starts a phone context instead
 (390×844, touch events, mobile behaviour); the touch commands need it.
-Everything below writes to the dev DB, so delete any Einsatz you create.
+Everything below writes to the dev DB. An Einsatz cannot be deleted, so close
+every Einsatz you create.
 
 ### Step by step: `--serve` plus a blocking `curl`
 
@@ -90,7 +91,7 @@ and the background task ends by itself with exit 0. If the driver hangs, stop
 
 In stdin mode the driver reads one command per line. Write the script to a
 file and redirect it in. This verified flow creates an Einsatz, checks the
-Lagekarte and the ETB (desktop and mobile), then closes and deletes it again:
+Lagekarte and the ETB (desktop and mobile), then closes it again:
 
 ```bash
 cat > "${TMPDIR:-/tmp}/einsatz-cmds.txt" <<'EOF'
@@ -116,11 +117,6 @@ click '.mantine-Card-root:has-text("Smoke-Test") [aria-label="Einsatz-Aktionen"]
 click role=menuitem[name="Abschließen"]
 click role=dialog >> role=button[name="Abschließen"]
 wait-fn !document.querySelector('[role=dialog]')
-nav /operations
-click '.mantine-Card-root:has-text("Smoke-Test") [aria-label="Einsatz-Aktionen"]'
-click role=menuitem[name="Einsatz löschen"]
-click role=button[name="Endgültig löschen"]
-wait-fn !document.body.innerText.includes('Smoke-Test')
 quit
 EOF
 timeout 300 node --env-file=.env .claude/skills/run-einsatz/driver.mjs < "${TMPDIR:-/tmp}/einsatz-cmds.txt"
@@ -212,11 +208,10 @@ npm run check                                      # tsc + biome + vitest (~2.5 
   `role=button[name="ETB"]`. It matches a substring, so it also works when
   the label reads "ETB 2 neue Einträge".
 - **Each card on `/operations` has its own `Einsatz-Aktionen` button.** Scope
-  it with `.mantine-Card-root:has-text("<name>")`. `text=Einsatz löschen`
+  it with `.mantine-Card-root:has-text("<name>")`. `text=Abschließen`
   didn't reliably hit the menu item, but `role=menuitem[name=…]` does.
-- **Only a closed Einsatz can be deleted, and only by an Admin.** An active
-  card's menu offers just "Abschließen", so a click on `Einsatz löschen`
-  times out. Close it first, as the script above does.
+- **No Einsatz can be deleted,** not even by an Admin and not in the database.
+  Test Einsätze pile up in the dev DB; give them a name that says so.
 - **Screenshots right after a resize can catch the AppShell mid-transition**
   (header and footer animate across the 48 em switch). `viewport` waits 500 ms
   for this.

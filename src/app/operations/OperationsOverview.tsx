@@ -33,7 +33,6 @@ export function OperationsOverview({
   createAction,
   onCloseOperation = succeed,
   onReopenOperation = succeed,
-  onDeleteOperation = succeed,
   onLogout = noop,
   isAdmin = false,
   traccarProblem = null,
@@ -42,7 +41,6 @@ export function OperationsOverview({
   createAction: OperationFormAction;
   onCloseOperation?: (operationId: string) => Promise<ActionResult>;
   onReopenOperation?: (operationId: string) => Promise<ActionResult>;
-  onDeleteOperation?: (operationId: string) => Promise<ActionResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
   /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
@@ -113,10 +111,8 @@ export function OperationsOverview({
                   <OperationLifecycleActions
                     name={operation.name}
                     status={operation.status}
-                    isAdmin={isAdmin}
                     onClose={() => onCloseOperation(operation.id)}
                     onReopen={() => onReopenOperation(operation.id)}
-                    onDelete={() => onDeleteOperation(operation.id)}
                   />
                 </Group>
               </Group>

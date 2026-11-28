@@ -139,11 +139,12 @@ describe("OperationsOverview", () => {
     expect(onCloseOperation).toHaveBeenCalledWith("a");
   });
 
-  it("offers a non-admin no deletion of a closed Einsatz", async () => {
+  it("offers no deletion of a closed Einsatz, not even to an admin", async () => {
     render(
       <OperationsOverview
         operations={[op({ status: "closed" })]}
         createAction={noop}
+        isAdmin
       />,
     );
     await userEvent.click(
@@ -153,28 +154,6 @@ describe("OperationsOverview", () => {
     expect(
       screen.queryByRole("menuitem", { name: /Einsatz löschen/ }),
     ).toBeNull();
-  });
-
-  it("lets an admin delete a closed Einsatz from its per-card menu after confirmation", async () => {
-    const onDeleteOperation = vi.fn(async () => ({}));
-    render(
-      <OperationsOverview
-        operations={[op({ id: "a", status: "closed" })]}
-        createAction={noop}
-        isAdmin
-        onDeleteOperation={onDeleteOperation}
-      />,
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: /Einsatz-Aktionen/ }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: /Einsatz löschen/ }),
-    );
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Endgültig löschen/ }),
-    );
-    expect(onDeleteOperation).toHaveBeenCalledWith("a");
   });
 
   it("routes each card menu to its own Einsatz", async () => {
@@ -199,30 +178,5 @@ describe("OperationsOverview", () => {
       await screen.findByRole("menuitem", { name: /Wieder öffnen/ }),
     );
     expect(onReopenOperation).toHaveBeenCalledWith("b");
-  });
-
-  it("names the Einsatz of the chosen card in the delete confirmation", async () => {
-    render(
-      <OperationsOverview
-        operations={[
-          op({ id: "a", name: "Hochwasser", status: "closed" }),
-          op({ id: "b", name: "Sturm", status: "closed" }),
-        ]}
-        createAction={noop}
-        isAdmin
-      />,
-    );
-    const sturmCard = screen
-      .getByText("Sturm")
-      .closest('[class*="Card"]') as HTMLElement;
-    await userEvent.click(
-      within(sturmCard).getByRole("button", { name: /Einsatz-Aktionen/ }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: /Einsatz löschen/ }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveAccessibleName(/Sturm/);
-    expect(dialog).not.toHaveAccessibleName(/Hochwasser/);
   });
 });

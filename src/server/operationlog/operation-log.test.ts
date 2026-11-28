@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { deleteOperation } from "@/server/operations/delete-operation";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
 import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { appendLogEntry, listLogEntries } from "./operation-log";
@@ -81,20 +79,13 @@ describe("operation log", () => {
     expect(await listLogEntries(db, op.id)).toEqual([entry]);
   });
 
-  it("goes away together with its Einsatz", async () => {
+  it("no longer cascades from its Einsatz", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
-    await appendLogEntry(db, {
-      operationId: op.id,
-      kind: "gerätelinks-eingeschaltet",
-      actor: null,
-      text: "Gerätelinks eingeschaltet",
-    });
-
-    await closeOperation(db, op.id);
-    expect(await deleteOperation(db, op.id)).toBe(true);
-    const { rows } = await db.query("SELECT id FROM operation_log");
-    expect(rows).toEqual([]);
+    const { rows } = await db.query<{ action: string }>(
+      `SELECT confdeltype AS action FROM pg_constraint
+        WHERE conrelid = 'operation_log'::regclass AND contype = 'f'`,
+    );
+    expect(rows).toEqual([{ action: "r" }]);
   });
 
   it("rejects an unknown kind", async () => {

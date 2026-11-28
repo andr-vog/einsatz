@@ -196,15 +196,3 @@ export async function deleteOverlayFiles(relPaths: string[]): Promise<void> {
     await rm(join(uploadsDir(), relPath), { force: true });
   }
 }
-
-/** Entfernt das Upload-Verzeichnis eines Einsatzes samt Inhalt (beim Löschen des Einsatzes). */
-export async function deleteOperationUploads(
-  operationId: string,
-): Promise<void> {
-  // Rekursives rm: eine Nicht-UUID wie ".." oder "" träfe Verzeichnisse oberhalb.
-  if (!isUuid(operationId))
-    throw new Error(
-      `Einsatz uploads not deleted, id is not a UUID: ${JSON.stringify(operationId)}`,
-    );
-  await rm(join(uploadsDir(), operationId), { recursive: true, force: true });
-}
