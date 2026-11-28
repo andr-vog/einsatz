@@ -3,6 +3,8 @@ import { register } from "./instrumentation";
 
 const traccar = vi.hoisted(() => ({ startTraccar: vi.fn() }));
 vi.mock("@/server/traccar/traccar", () => traccar);
+const pruning = vi.hoisted(() => ({ startLoginLogPruning: vi.fn() }));
+vi.mock("@/server/systemlog/login-log-pruning", () => pruning);
 
 let exit: ReturnType<typeof vi.spyOn>;
 
@@ -17,6 +19,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   traccar.startTraccar.mockClear();
+  pruning.startLoginLogPruning.mockClear();
 });
 
 describe("server start-up", () => {
@@ -30,6 +33,12 @@ describe("server start-up", () => {
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     await register();
     expect(traccar.startTraccar).toHaveBeenCalled();
+  });
+
+  it("starts the daily pruning of login entries in Node.js", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    await register();
+    expect(pruning.startLoginLogPruning).toHaveBeenCalled();
   });
 
   it("starts with half a Traccar configuration; Traccar itself stays off", async () => {

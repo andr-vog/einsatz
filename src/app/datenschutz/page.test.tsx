@@ -143,6 +143,7 @@ describe("DatenschutzPage", () => {
       paragraphsWith(
         /Bei Anmeldeversuchen speichert die Anwendung im Systemprotokoll den Nutzernamen \(nur bei existierenden Konten\), den Zeitpunkt, das Ergebnis und eine gekürzte IP-Adresse \(IPv4 ohne letzte Stelle, IPv6 auf die ersten 48 Bit gekürzt\)\./,
         /Das Systemprotokoll dient der Sicherheit der Anwendung und ist nur für Administratoren einsehbar\./,
+        /Anmeldeeinträge werden nach 90 Tagen automatisch gelöscht\./,
       ),
     ).not.toHaveLength(0);
     expect(

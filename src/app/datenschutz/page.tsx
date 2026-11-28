@@ -122,7 +122,8 @@ export default function DatenschutzPage() {
             existierenden Konten), den Zeitpunkt, das Ergebnis und eine gekürzte
             IP-Adresse (IPv4 ohne letzte Stelle, IPv6 auf die ersten 48 Bit
             gekürzt). Das Systemprotokoll dient der Sicherheit der Anwendung und
-            ist nur für Administratoren einsehbar. Rechtsgrundlage ist unser
+            ist nur für Administratoren einsehbar. Anmeldeeinträge werden nach
+            90 Tagen automatisch gelöscht. Rechtsgrundlage ist unser
             berechtigtes Interesse an der IT-Sicherheit (Art. 6 Abs. 1 lit. f
             DSGVO).
           </Text>

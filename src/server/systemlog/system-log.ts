@@ -128,3 +128,18 @@ export async function listSystemLogPage(
     hasMore: rows.length > limit,
   };
 }
+
+/**
+ * Löscht die Anmeldeeinträge, die älter sind als die Aufbewahrungsfrist
+ * (`system_log_login_retention()` in der Datenbank, 90 Tage); liefert, wie
+ * viele es waren. Alle anderen Einträge lässt die Datenbank nicht löschen.
+ */
+export async function pruneLoginEntries(db: Queryable): Promise<number> {
+  const { rows } = await db.query(
+    `DELETE FROM system_log
+      WHERE kind LIKE 'anmeldung-%'
+        AND occurred_at < now() - system_log_login_retention()
+      RETURNING id`,
+  );
+  return rows.length;
+}
