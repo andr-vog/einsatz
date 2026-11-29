@@ -15,7 +15,7 @@ import {
   Title,
 } from "@mantine/core";
 import Link from "next/link";
-import { useActionState } from "react";
+import { type ReactNode, useActionState } from "react";
 import QRCode from "react-qr-code";
 
 export interface EnrollmentState {
@@ -45,6 +45,31 @@ export interface EnrollmentFormProps {
   onContinue?: () => Promise<void>;
   /** Auf derselben Seite: was nach dem Notieren geschieht, statt eines Links. */
   onDone?: () => void;
+  /**
+   * In einem Bereich mit eigenem Rahmen und eigener Überschrift (Kontoseite):
+   * ohne Karte und ohne Überschrift „Zwei-Faktor-Anmeldung einrichten“.
+   */
+  embedded?: boolean;
+}
+
+/** Eine eigene Karte, oder eingebettet nur der Inhalt. */
+function Frame({
+  embedded,
+  children,
+  ...props
+}: {
+  embedded?: boolean;
+  children: ReactNode;
+  component?: "form";
+  action?: (formData: FormData) => void;
+}) {
+  return embedded ? (
+    <Box {...props}>{children}</Box>
+  ) : (
+    <Paper withBorder shadow="sm" p="lg" maw={420} mx="auto" mt="xl" {...props}>
+      {children}
+    </Paper>
+  );
 }
 
 /** Richtet TOTP ein: QR-Code scannen, Code bestätigen, Codes notieren. */
@@ -56,6 +81,7 @@ export function EnrollmentForm({
   intro = "Für dieses Konto ist ein zweiter Faktor Pflicht.",
   onContinue,
   onDone,
+  embedded,
 }: EnrollmentFormProps) {
   const [state, formAction, pending] = useActionState(action, {});
 
@@ -66,23 +92,15 @@ export function EnrollmentForm({
         next={next}
         onContinue={onContinue}
         onDone={onDone}
+        embedded={embedded}
       />
     );
   }
 
   return (
-    <Paper
-      component="form"
-      action={formAction}
-      withBorder
-      shadow="sm"
-      p="lg"
-      maw={420}
-      mx="auto"
-      mt="xl"
-    >
+    <Frame component="form" action={formAction} embedded={embedded}>
       <Stack>
-        <Title order={2}>Zwei-Faktor-Anmeldung einrichten</Title>
+        {!embedded && <Title order={2}>Zwei-Faktor-Anmeldung einrichten</Title>}
         {state.error && (
           <Alert color="red" role="alert">
             {state.error}
@@ -125,7 +143,7 @@ export function EnrollmentForm({
           </>
         )}
       </Stack>
-    </Paper>
+    </Frame>
   );
 }
 
@@ -135,16 +153,18 @@ export function RecoveryCodes({
   next,
   onContinue,
   onDone,
+  embedded,
 }: {
   codes: string[];
   next: string;
   onContinue?: () => Promise<void>;
   onDone?: () => void;
+  embedded?: boolean;
 }) {
   return (
-    <Paper withBorder shadow="sm" p="lg" maw={420} mx="auto" mt="xl">
+    <Frame embedded={embedded}>
       <Stack>
-        <Title order={2}>Wiederherstellungscodes</Title>
+        <Title order={embedded ? 5 : 2}>Wiederherstellungscodes</Title>
         <Alert color="yellow">
           Diese Codes jetzt notieren oder ausdrucken und sicher aufbewahren. Sie
           werden nur dieses eine Mal angezeigt. Jeder Code gilt einmal statt des
@@ -174,7 +194,7 @@ export function RecoveryCodes({
           </Button>
         )}
       </Stack>
-    </Paper>
+    </Frame>
   );
 }
 

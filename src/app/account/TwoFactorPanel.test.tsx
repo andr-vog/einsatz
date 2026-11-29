@@ -22,6 +22,25 @@ function setup(over: Partial<TwoFactorPanelProps> = {}) {
   return props;
 }
 
+function renderPanel(over: Partial<TwoFactorPanelProps>) {
+  return render(
+    <TwoFactorPanel
+      enabled
+      enabledAt={null}
+      recoveryCodesLeft={0}
+      required={false}
+      onStart={async () => ({
+        uri: "otpauth://totp/Einsatz:anna?secret=JBSWY3DPEHPK3PXP",
+        secret: "JBSWY3DPEHPK3PXP",
+      })}
+      setupAction={async () => ({})}
+      regenerateAction={async () => ({})}
+      disableAction={async () => ({})}
+      {...over}
+    />,
+  );
+}
+
 describe("TwoFactorPanel", () => {
   it("shows since when TOTP is on and how many recovery codes are left", () => {
     setup();
@@ -118,5 +137,31 @@ describe("TwoFactorPanel", () => {
     expect(await screen.findByTestId("totp-secret")).toHaveTextContent(
       "JBSWY3DPEHPK3PXP",
     );
+  });
+
+  it("sets up inside the panel, without a second frame or heading", async () => {
+    const { container } = renderPanel({
+      enabled: false,
+      enabledAt: null,
+      recoveryCodesLeft: 0,
+      setupAction: vi.fn(async () => ({ recoveryCodes: ["AAAA-BBBB-CC"] })),
+    });
+    const frames = () => container.querySelectorAll(".mantine-Paper-root");
+    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+    await screen.findByTestId("totp-secret");
+
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      "Zwei-Faktor-Anmeldung",
+    ]);
+    expect(frames()).toHaveLength(1);
+
+    await userEvent.type(screen.getByLabelText(/Code aus der App/), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+    await screen.findByTestId("recovery-codes");
+    expect(frames()).toHaveLength(1);
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      "Zwei-Faktor-Anmeldung",
+      "Wiederherstellungscodes",
+    ]);
   });
 });

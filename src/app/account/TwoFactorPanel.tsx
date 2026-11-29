@@ -74,6 +74,7 @@ function NotEnabled({ required, onStart, setupAction }: TwoFactorPanelProps) {
   if (enrollment) {
     return (
       <EnrollmentForm
+        embedded
         action={setupAction}
         uri={enrollment.uri}
         secret={enrollment.secret}
@@ -135,6 +136,7 @@ function Enabled({
   if (regenerated.recoveryCodes && regenerated.recoveryCodes !== noted) {
     return (
       <RecoveryCodes
+        embedded
         codes={regenerated.recoveryCodes}
         next="/account"
         onDone={() => {
