@@ -95,7 +95,7 @@ describe("recordStrengthReport", () => {
 
     expect((await listEntries(db, op.id)).at(-1)).toEqual(
       expect.objectContaining({
-        text: "Stärkemeldung UHSt 3: 0/1/6//7, +2 zusätzlich, 9 Personen – 2 einsatzbereite Streifen",
+        text: "Stärkemeldung UHSt 3: 0/1/6/7, +2 zusätzlich, 9 Personen – 2 einsatzbereite Streifen",
         type: "stärkemeldung",
         author: "bernd",
       }),
@@ -161,7 +161,7 @@ describe("recordStrengthReport", () => {
     );
 
     expect((await listEntries(db, op.id)).at(-1)?.text).toBe(
-      "Stärkemeldung UHSt 3 Nord: 0/1/6//7, +2 zusätzlich, 9 Personen",
+      "Stärkemeldung UHSt 3 Nord: 0/1/6/7, +2 zusätzlich, 9 Personen",
     );
   });
 
@@ -224,7 +224,7 @@ describe("correctStrengthReport", () => {
     const after = (await listEntries(db, op.id)).at(-1);
     expect(after).toEqual({
       ...before,
-      text: "Stärkemeldung UHSt 3: 0/1/5//6, +2 zusätzlich, 8 Personen",
+      text: "Stärkemeldung UHSt 3: 0/1/5/6, +2 zusätzlich, 8 Personen",
       author: "clara",
       editedAt: expect.any(Date),
       revisions: [
@@ -258,7 +258,7 @@ describe("correctStrengthReport", () => {
     expect(
       (await listEntries(db, op.id)).find((e) => e.number === report.number)
         ?.text,
-    ).toBe("Stärkemeldung UHSt 4 Süd: 0/1/5//6, +2 zusätzlich, 8 Personen");
+    ).toBe("Stärkemeldung UHSt 4 Süd: 0/1/5/6, +2 zusätzlich, 8 Personen");
   });
 
   it("rejects a Stelle of another Gesamteinsatz without writing anything", async () => {
@@ -361,10 +361,10 @@ describe("correctStrengthReport", () => {
     const entry = (await listEntries(db, op.id)).at(-1);
     const [corrected] = await listStrengthReports(db, op.id);
     expect(entry?.revisions.map((r) => r.text)).toEqual([
-      "Stärkemeldung UHSt 3: 0/1/6//7, +2 zusätzlich, 9 Personen – 2 einsatzbereite Streifen",
+      "Stärkemeldung UHSt 3: 0/1/6/7, +2 zusätzlich, 9 Personen – 2 einsatzbereite Streifen",
       corrected.crew === 4
-        ? "Stärkemeldung UHSt 3: 0/1/5//6, +2 zusätzlich, 8 Personen"
-        : "Stärkemeldung UHSt 3: 0/1/4//5, +2 zusätzlich, 7 Personen",
+        ? "Stärkemeldung UHSt 3: 0/1/5/6, +2 zusätzlich, 8 Personen"
+        : "Stärkemeldung UHSt 3: 0/1/4/5, +2 zusätzlich, 7 Personen",
     ]);
     expect(entry?.text).toBe(formatStrengthReportText("UHSt 3", corrected));
   });
@@ -379,7 +379,7 @@ describe("correctStrengthReport", () => {
     expect(
       (await listEntries(db, op.id)).find((e) => e.number === report.number)
         ?.text,
-    ).toBe("Stärkemeldung UHSt 3 Nord: 0/1/5//6, +2 zusätzlich, 8 Personen");
+    ).toBe("Stärkemeldung UHSt 3 Nord: 0/1/5/6, +2 zusätzlich, 8 Personen");
   });
 });
 

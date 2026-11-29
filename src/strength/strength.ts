@@ -19,9 +19,13 @@ export function totalPersonsOf(values: StrengthCounts): number {
   return sumOf(values) + values.additionalPersonnel;
 }
 
-/** Die Stärke F/UF/E/G als reiner Text, z. B. „0/1/6//7" (im ETB). */
+/**
+ * Die Stärke F/UF/E/G als reiner Text, z. B. „0/1/6/7" (ETB, Protokolle).
+ * In der Ansicht ist G unterstrichen (`StrengthFigures`); im reinen Text
+ * steht es ohne Kennzeichen.
+ */
 export function formatStrength(counts: StrengthCounts): string {
-  return `${counts.leaders}/${counts.subLeaders}/${counts.crew}//${sumOf(counts)}`;
+  return `${counts.leaders}/${counts.subLeaders}/${counts.crew}/${sumOf(counts)}`;
 }
 
 export function formatStrengthReportText(
