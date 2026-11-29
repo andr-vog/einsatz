@@ -278,6 +278,28 @@ describe("FrameOperationsOverview", () => {
     expect(onCloseFrameOperation).toHaveBeenCalledWith("a");
   });
 
+  it("names the open Einsätze in the confirmation of closing", async () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[op({ id: "a", openIncidents: ["E 1 Läufer"] })]}
+        createAction={noop}
+        canLead
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Abschließen/ }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Rahmeneinsatz „Hochwasser“ abschließen",
+    });
+    expect(within(dialog).getByRole("listitem")).toHaveTextContent(
+      "E 1 Läufer",
+    );
+  });
+
   it("offers no deletion of a closed Rahmeneinsatz, not even to an admin", async () => {
     render(
       <FrameOperationsOverview

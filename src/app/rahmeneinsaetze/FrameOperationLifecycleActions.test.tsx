@@ -53,6 +53,26 @@ describe("FrameOperationLifecycleActions", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("lists the open Einsätze that get closed with it", async () => {
+    setup({ openIncidents: ["E 1 Verletzter Läufer", "E 3 Kreislauf"] });
+    const dialog = await askToClose();
+
+    expect(dialog).toHaveTextContent(
+      "Diese offenen Einsätze werden mit abgeschlossen, ihre Fahrzeuge kehren in den Pool zurück:",
+    );
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["E 1 Verletzter Läufer", "E 3 Kreislauf"]);
+  });
+
+  it("names no Einsätze when none is open", async () => {
+    setup();
+    const dialog = await askToClose();
+    expect(dialog).not.toHaveTextContent("offenen Einsätze");
+  });
+
   it("does not close the Rahmeneinsatz when the confirmation is cancelled", async () => {
     const props = setup({ status: "active" });
 

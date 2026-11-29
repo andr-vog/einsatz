@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionIcon, Menu, Text } from "@mantine/core";
+import { ActionIcon, List, Menu, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
@@ -8,6 +8,8 @@ import { ConfirmationModal } from "@/app/ConfirmationModal";
 export interface FrameOperationLifecycleActionsProps {
   name: string;
   status: "active" | "closed";
+  /** Die offenen Einsätze („E 1 …“), die der Abschluss mit abschließt. */
+  openIncidents?: string[];
   onClose: () => Promise<ActionResult>;
   onReopen: () => Promise<ActionResult>;
 }
@@ -15,6 +17,7 @@ export interface FrameOperationLifecycleActionsProps {
 export function FrameOperationLifecycleActions({
   name,
   status,
+  openIncidents = [],
   onClose,
   onReopen,
 }: FrameOperationLifecycleActionsProps) {
@@ -52,6 +55,19 @@ export function FrameOperationLifecycleActions({
           Dabei werden alle Ansichtslinks dieses Rahmeneinsatzes gelöscht. Sie
           funktionieren auch nach „Wieder öffnen“ nicht mehr.
         </Text>
+        {openIncidents.length > 0 && (
+          <>
+            <Text mt="sm">
+              Diese offenen Einsätze werden mit abgeschlossen, ihre Fahrzeuge
+              kehren in den Pool zurück:
+            </Text>
+            <List size="sm">
+              {openIncidents.map((label) => (
+                <List.Item key={label}>{label}</List.Item>
+              ))}
+            </List>
+          </>
+        )}
       </ConfirmationModal>
     </>
   );
