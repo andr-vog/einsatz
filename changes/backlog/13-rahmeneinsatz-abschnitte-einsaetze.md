@@ -36,7 +36,8 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 ### Dokumentation
 - Das ETB des Rahmeneinsatzes erhält zu jedem Einsatz nur dessen Eröffnung und Abschluss.
 - Statuswechsel eines Fahrzeugs stehen im ETB des Einsatzes, dem es zugewiesen ist, und im technischen Protokoll des Rahmeneinsatzes. Ein Fahrzeug im Pool (keinem Einsatz zugewiesen) hat für Statuswechsel nur das technische Protokoll des Rahmeneinsatzes.
-- Zuweisen und Rückkehr in den Pool stehen im technischen Protokoll des Rahmeneinsatzes.
+- Zuweisen und Rückkehr in den Pool stehen nur im technischen Protokoll des Rahmeneinsatzes, nicht im ETB. Einsetzen in den Pool und Herauslösen daraus (`06`) stehen dagegen im ETB und im technischen Protokoll des Rahmeneinsatzes.
+- Wohin ein Statuswechsel im ETB geht, entscheidet seit `06` eine einzige Stelle (`statusJournalTarget`); mit diesem Feature liefert sie das ETB des zugewiesenen Einsatzes bzw. für ein Fahrzeug im Pool keines. Statuswechsel, die vorher im ETB des heutigen Einsatzes standen, bleiben dort.
 - Das technische Protokoll enthält keine einzelnen Positionsmeldungen, nur Ereignisse wie „Tracker veraltet“ und „wieder live“.
 
 ### Ansicht
