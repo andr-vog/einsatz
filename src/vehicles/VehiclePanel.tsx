@@ -61,6 +61,8 @@ export interface DeployableVehicleView {
   callSign: string;
   vehicleType: string;
   organizationalUnitName: string | null;
+  /** Andere offene Einsätze, in denen es schon eingesetzt ist. */
+  deployedIn: string[];
 }
 
 /** Ein Kartenzeichen des Einsatzes, zur Wahl für die Verknüpfung. */
@@ -354,7 +356,13 @@ function DeployForm({
         }
         data={deployable.map((v) => ({
           value: v.id,
-          label: [v.callSign, v.vehicleType, v.organizationalUnitName]
+          label: [
+            v.callSign,
+            v.vehicleType,
+            v.organizationalUnitName,
+            v.deployedIn.length > 0 &&
+              `eingesetzt in ${v.deployedIn.join(", ")}`,
+          ]
             .filter(Boolean)
             .join(" · "),
         }))}

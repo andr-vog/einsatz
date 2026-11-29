@@ -91,6 +91,8 @@ export interface DeployableVehicle {
   callSign: string;
   vehicleType: string;
   organizationalUnitName: string | null;
+  /** Andere offene Einsätze, in denen es eingesetzt ist; einsetzen geht trotzdem. */
+  deployedIn: string[];
 }
 
 /** Die aktiven Fahrzeuge, die in diesem Einsatz nicht eingesetzt sind. */
@@ -104,8 +106,14 @@ export async function listDeployableVehicles(
     call_sign: string;
     vehicle_type: string;
     unit_name: string | null;
+    deployed_in: string[];
   }>(
-    `SELECT v.id, v.call_sign, v.vehicle_type, u.name AS unit_name
+    `SELECT v.id, v.call_sign, v.vehicle_type, u.name AS unit_name,
+            ARRAY(SELECT o.name FROM operation_vehicles e
+                    JOIN operations o ON o.id = e.operation_id
+                   WHERE e.vehicle_id = v.id AND e.released_at IS NULL
+                     AND e.operation_id <> $1 AND o.status = 'active'
+                   ORDER BY o.name) AS deployed_in
        FROM vehicles v
        LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
       WHERE v.active
@@ -121,6 +129,7 @@ export async function listDeployableVehicles(
     callSign: row.call_sign,
     vehicleType: row.vehicle_type,
     organizationalUnitName: row.unit_name,
+    deployedIn: row.deployed_in,
   }));
 }
 
