@@ -13,17 +13,17 @@ export interface Station {
 
 interface StationRow {
   id: string;
-  operation_id: string;
+  frame_operation_id: string;
   name: string;
 }
 
 const toStation = (row: StationRow): Station => ({
   id: row.id,
-  operationId: row.operation_id,
+  operationId: row.frame_operation_id,
   name: row.name,
 });
 
-const COLUMNS = "id, operation_id, name";
+const COLUMNS = "id, frame_operation_id, name";
 
 // Der ETB-Eintrag wird vor der Stelle geschrieben: so sperrt appendEntry die
 // Einsatz-Zeile (FOR UPDATE), bevor der Fremdschlüssel sie per FOR KEY SHARE
@@ -44,7 +44,7 @@ export async function createStation(
     });
     const { rows } = await rejectingDuplicateName(() =>
       tx.query<StationRow>(
-        `INSERT INTO stations (id, operation_id, name)
+        `INSERT INTO stations (id, frame_operation_id, name)
          VALUES ($1, $2, $3)
          RETURNING ${COLUMNS}`,
         [randomUUID(), input.operationId, name],
@@ -93,7 +93,7 @@ export async function listStations(
   operationId: string,
 ): Promise<Station[]> {
   const { rows } = await db.query<StationRow>(
-    `SELECT ${COLUMNS} FROM stations WHERE operation_id = $1 ORDER BY created_at ASC`,
+    `SELECT ${COLUMNS} FROM stations WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
     [operationId],
   );
   return rows.map(toStation);

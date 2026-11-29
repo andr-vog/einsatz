@@ -341,7 +341,7 @@ describe("correctStrengthReport", () => {
     });
     const holding = db.transaction(async (tx) => {
       await tx.query(
-        "SELECT id FROM journal_entries WHERE number = $1 AND operation_id = $2 FOR UPDATE",
+        "SELECT id FROM journal_entries WHERE number = $1 AND frame_operation_id = $2 FOR UPDATE",
         [report.number, op.id],
       );
       entryHeld();

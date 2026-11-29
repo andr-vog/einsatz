@@ -67,12 +67,12 @@ async function loadStation(
   tx: Queryable,
   stationId: string,
 ): Promise<{ operationId: string; name: string }> {
-  const { rows } = await tx.query<{ operation_id: string; name: string }>(
-    "SELECT operation_id, name FROM stations WHERE id = $1",
+  const { rows } = await tx.query<{ frame_operation_id: string; name: string }>(
+    "SELECT frame_operation_id, name FROM stations WHERE id = $1",
     [stationId],
   );
   if (!rows[0]) throw new ValidationError("Stelle nicht gefunden.");
-  return { operationId: rows[0].operation_id, name: rows[0].name };
+  return { operationId: rows[0].frame_operation_id, name: rows[0].name };
 }
 
 /**
@@ -101,7 +101,7 @@ export async function correctStrengthReport(
     const {
       rows: [station],
     } = await tx.query<{ name: string }>(
-      "SELECT name FROM stations WHERE id = $1 AND operation_id = $2",
+      "SELECT name FROM stations WHERE id = $1 AND frame_operation_id = $2",
       [input.stationId, operationId],
     );
     if (!station) throw new ValidationError("Stelle nicht gefunden.");
@@ -152,10 +152,10 @@ async function loadReport(
   reportId: string,
 ): Promise<{ operationId: string; journalEntryId: string }> {
   const { rows } = await tx.query<{
-    operation_id: string;
+    frame_operation_id: string;
     journal_entry_id: string;
   }>(
-    `SELECT s.operation_id, r.journal_entry_id
+    `SELECT s.frame_operation_id, r.journal_entry_id
        FROM strength_reports r
        JOIN stations s ON s.id = r.station_id
       WHERE r.id = $1`,
@@ -163,7 +163,7 @@ async function loadReport(
   );
   if (!rows[0]) throw new ValidationError("Meldung nicht gefunden.");
   return {
-    operationId: rows[0].operation_id,
+    operationId: rows[0].frame_operation_id,
     journalEntryId: rows[0].journal_entry_id,
   };
 }
@@ -189,7 +189,7 @@ export async function listStrengthReports(
             r.additional_personnel, r.note, e.created_at, e.state, e.number
        FROM strength_reports r
        JOIN journal_entries e ON e.id = r.journal_entry_id
-      WHERE e.operation_id = $1
+      WHERE e.frame_operation_id = $1
       ORDER BY e.number ASC`,
     [operationId],
   );

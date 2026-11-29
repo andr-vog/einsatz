@@ -63,7 +63,7 @@ export interface MapSymbol {
 
 interface MapSymbolRow {
   id: string;
-  operation_id: string;
+  frame_operation_id: string;
   composition: SymbolComposition;
   lat: number;
   lng: number;
@@ -74,7 +74,7 @@ interface MapSymbolRow {
 
 const toMapSymbol = (row: MapSymbolRow): MapSymbol => ({
   id: row.id,
-  operationId: row.operation_id,
+  operationId: row.frame_operation_id,
   composition: row.composition,
   lat: row.lat,
   lng: row.lng,
@@ -84,7 +84,7 @@ const toMapSymbol = (row: MapSymbolRow): MapSymbol => ({
 });
 
 const COLUMNS =
-  "id, operation_id, composition, lat, lng, traccar_device_id, position_source, reported_at";
+  "id, frame_operation_id, composition, lat, lng, traccar_device_id, position_source, reported_at";
 
 export async function createMapSymbol(
   db: Queryable,
@@ -99,7 +99,7 @@ export async function createMapSymbol(
   assertLatLng(input.lat, input.lng);
   assertComposition(input.composition);
   const { rows } = await db.query<MapSymbolRow>(
-    `INSERT INTO map_symbols (id, operation_id, composition, lat, lng)
+    `INSERT INTO map_symbols (id, frame_operation_id, composition, lat, lng)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING ${COLUMNS}`,
     [
@@ -118,7 +118,7 @@ export async function listMapSymbols(
   operationId: string,
 ): Promise<MapSymbol[]> {
   const { rows } = await db.query<MapSymbolRow>(
-    `SELECT ${COLUMNS} FROM map_symbols WHERE operation_id = $1 ORDER BY created_at ASC`,
+    `SELECT ${COLUMNS} FROM map_symbols WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
     [operationId],
   );
   return rows.map(toMapSymbol);
@@ -137,7 +137,7 @@ export async function moveMapSymbol(
   // Manuelles Verschieben setzt die Positionsquelle zurück auf manuell;
   // eine spätere Live-Meldung überschreibt sie wieder.
   const { rows } = await db.query(
-    "UPDATE map_symbols SET lat = $3, lng = $4, position_source = 'manual' WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "UPDATE map_symbols SET lat = $3, lng = $4, position_source = 'manual' WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [operationId, id, lat, lng],
   );
   assertFound(rows);
@@ -153,7 +153,7 @@ export async function updateMapSymbolComposition(
   assertUuid(id);
   assertComposition(composition);
   const { rows } = await db.query(
-    "UPDATE map_symbols SET composition = $3 WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "UPDATE map_symbols SET composition = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [operationId, id, JSON.stringify(composition)],
   );
   assertFound(rows);
@@ -180,15 +180,15 @@ export async function deleteMapSymbol(
     // Ein verknüpftes Fahrzeug bleibt eingesetzt; nur die Verknüpfung fällt
     // weg (die Datenbank setzt sie auf NULL), und das Protokoll sagt es.
     const { rows: linked } = await tx.query<{ call_sign: string }>(
-      `SELECT call_sign FROM operation_vehicles
-        WHERE map_symbol_id = $1 AND operation_id = $2 AND released_at IS NULL`,
+      `SELECT call_sign FROM frame_operation_vehicles
+        WHERE map_symbol_id = $1 AND frame_operation_id = $2 AND released_at IS NULL`,
       [id, operationId],
     );
     const { rows } = await tx.query<{
       composition: SymbolComposition;
       traccar_device_id: number | null;
     }>(
-      `DELETE FROM map_symbols WHERE operation_id = $1 AND id = $2
+      `DELETE FROM map_symbols WHERE frame_operation_id = $1 AND id = $2
        RETURNING composition, traccar_device_id`,
       [operationId, id],
     );

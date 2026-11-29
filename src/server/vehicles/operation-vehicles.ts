@@ -44,7 +44,7 @@ export interface OperationVehicle {
 
 interface Row {
   id: string;
-  operation_id: string;
+  frame_operation_id: string;
   vehicle_id: string;
   call_sign: string;
   vehicle_type: string;
@@ -63,7 +63,7 @@ interface Row {
 
 const toOperationVehicle = (row: Row): OperationVehicle => ({
   id: row.id,
-  operationId: row.operation_id,
+  operationId: row.frame_operation_id,
   vehicleId: row.vehicle_id,
   callSign: row.call_sign,
   vehicleType: row.vehicle_type,
@@ -80,7 +80,7 @@ const toOperationVehicle = (row: Row): OperationVehicle => ({
   deployedAt: new Date(row.deployed_at),
 });
 
-const COLUMNS = `id, operation_id, vehicle_id, call_sign, vehicle_type,
+const COLUMNS = `id, frame_operation_id, vehicle_id, call_sign, vehicle_type,
   organizational_unit_name, composition, leaders, sub_leaders, crew, status,
   status_changed_at, speech_request, speech_requested_at, map_symbol_id,
   deployed_at`;
@@ -109,17 +109,17 @@ export async function listDeployableVehicles(
     deployed_in: string[];
   }>(
     `SELECT v.id, v.call_sign, v.vehicle_type, u.name AS unit_name,
-            ARRAY(SELECT o.name FROM operation_vehicles e
-                    JOIN operations o ON o.id = e.operation_id
+            ARRAY(SELECT o.name FROM frame_operation_vehicles e
+                    JOIN frame_operations o ON o.id = e.frame_operation_id
                    WHERE e.vehicle_id = v.id AND e.released_at IS NULL
-                     AND e.operation_id <> $1 AND o.status = 'active'
+                     AND e.frame_operation_id <> $1 AND o.status = 'active'
                    ORDER BY o.name) AS deployed_in
        FROM vehicles v
        LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
       WHERE v.active
         AND NOT EXISTS (
-          SELECT 1 FROM operation_vehicles d
-           WHERE d.vehicle_id = v.id AND d.operation_id = $1
+          SELECT 1 FROM frame_operation_vehicles d
+           WHERE d.vehicle_id = v.id AND d.frame_operation_id = $1
              AND d.released_at IS NULL)
       ORDER BY lower(v.call_sign), v.id`,
     [operationId],
@@ -139,8 +139,8 @@ export async function listOperationVehicles(
   operationId: string,
 ): Promise<OperationVehicle[]> {
   const { rows } = await db.query<Row>(
-    `SELECT ${COLUMNS} FROM operation_vehicles
-      WHERE operation_id = $1 AND released_at IS NULL
+    `SELECT ${COLUMNS} FROM frame_operation_vehicles
+      WHERE frame_operation_id = $1 AND released_at IS NULL
       ORDER BY lower(call_sign), id`,
     [operationId],
   );
@@ -160,8 +160,8 @@ export async function listSymbolVehicles(
     status: number;
     speech_request: number | null;
   }>(
-    `SELECT map_symbol_id, status, speech_request FROM operation_vehicles
-      WHERE operation_id = $1 AND released_at IS NULL
+    `SELECT map_symbol_id, status, speech_request FROM frame_operation_vehicles
+      WHERE frame_operation_id = $1 AND released_at IS NULL
         AND map_symbol_id IS NOT NULL`,
     [operationId],
   );
@@ -209,13 +209,13 @@ export async function deployVehicle(
         throw new ValidationError("Fahrzeug nicht gefunden oder deaktiviert.");
       }
       const { rows: taken } = await tx.query(
-        `SELECT 1 FROM operation_vehicles
-          WHERE operation_id = $1 AND vehicle_id = $2 AND released_at IS NULL`,
+        `SELECT 1 FROM frame_operation_vehicles
+          WHERE frame_operation_id = $1 AND vehicle_id = $2 AND released_at IS NULL`,
         [input.operationId, input.vehicleId],
       );
       if (taken[0]) throw alreadyDeployed(vehicle.call_sign);
       const { rows } = await tx.query<Row>(
-        `INSERT INTO operation_vehicles (id, operation_id, vehicle_id, call_sign,
+        `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id, call_sign,
            vehicle_type, organizational_unit_name, composition, leaders,
            sub_leaders, crew)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -279,7 +279,7 @@ export async function releaseVehicle(
   return db.transaction(async (tx) => {
     const vehicle = await lockDeployedVehicle(tx, input.id);
     await tx.query(
-      "UPDATE operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
+      "UPDATE frame_operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
       [vehicle.id],
     );
     await record(
@@ -327,7 +327,7 @@ export async function setVehicleStatus(
     const vehicle = await lockDeployedVehicle(tx, input.id);
     if (vehicle.status === status) return vehicle.operationId;
     await tx.query(
-      `UPDATE operation_vehicles
+      `UPDATE frame_operation_vehicles
           SET status = $2, status_changed_at = clock_timestamp()
         WHERE id = $1`,
       [vehicle.id, status],
@@ -376,7 +376,7 @@ export async function requestSpeech(
     }
     if (vehicle.speechRequest === request) return vehicle.operationId;
     await tx.query(
-      `UPDATE operation_vehicles
+      `UPDATE frame_operation_vehicles
           SET speech_request = $2, speech_requested_at = clock_timestamp()
         WHERE id = $1`,
       [vehicle.id, request],
@@ -408,7 +408,7 @@ export async function acknowledgeSpeechRequest(
       throw new ValidationError("Es gibt keinen offenen Sprechwunsch.");
     }
     await tx.query(
-      `UPDATE operation_vehicles
+      `UPDATE frame_operation_vehicles
           SET speech_request = NULL, speech_requested_at = NULL
         WHERE id = $1`,
       [vehicle.id],
@@ -449,7 +449,7 @@ export async function setVehicleCrew(
     const after = formatStrength(crew);
     if (before === after) return vehicle.operationId;
     await tx.query(
-      `UPDATE operation_vehicles SET leaders = $2, sub_leaders = $3, crew = $4
+      `UPDATE frame_operation_vehicles SET leaders = $2, sub_leaders = $3, crew = $4
         WHERE id = $1`,
       [vehicle.id, crew.leaders, crew.subLeaders, crew.crew],
     );
@@ -498,7 +498,7 @@ export async function linkVehicleSymbol(
         vehicle.mapSymbolId,
       );
       await tx.query(
-        "UPDATE operation_vehicles SET map_symbol_id = NULL WHERE id = $1",
+        "UPDATE frame_operation_vehicles SET map_symbol_id = NULL WHERE id = $1",
         [vehicle.id],
       );
       await appendLogEntry(tx, {
@@ -515,7 +515,7 @@ export async function linkVehicleSymbol(
     // nacheinander, die zweite findet die erste hier vor. Der eindeutige
     // Index ist nur der Rückhalt der Datenbank.
     const { rows: taken } = await tx.query<{ call_sign: string }>(
-      `SELECT call_sign FROM operation_vehicles
+      `SELECT call_sign FROM frame_operation_vehicles
         WHERE map_symbol_id = $1 AND released_at IS NULL AND id <> $2`,
       [input.mapSymbolId, vehicle.id],
     );
@@ -525,7 +525,7 @@ export async function linkVehicleSymbol(
       );
     }
     await tx.query(
-      "UPDATE operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
+      "UPDATE frame_operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
       [vehicle.id, input.mapSymbolId],
     );
     await appendLogEntry(tx, {
@@ -557,7 +557,7 @@ export async function createVehicleSymbol(
       lng: input.lng,
     });
     await tx.query(
-      "UPDATE operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
+      "UPDATE frame_operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
       [vehicle.id, symbol.id],
     );
     await appendLogEntry(tx, {
@@ -577,7 +577,7 @@ async function symbolOf(
   mapSymbolId: string | null,
 ): Promise<SymbolComposition> {
   const { rows } = await tx.query<{ composition: SymbolComposition }>(
-    "SELECT composition FROM map_symbols WHERE id = $1 AND operation_id = $2",
+    "SELECT composition FROM map_symbols WHERE id = $1 AND frame_operation_id = $2",
     [mapSymbolId, operationId],
   );
   if (!rows[0]) {
@@ -603,7 +603,7 @@ async function lockDeployedVehicle(
   if (!operationId) throw notDeployed();
   await lockOpenOperation(tx, operationId);
   const { rows } = await tx.query<Row>(
-    `SELECT ${COLUMNS} FROM operation_vehicles
+    `SELECT ${COLUMNS} FROM frame_operation_vehicles
       WHERE id = $1 AND released_at IS NULL FOR UPDATE`,
     [id],
   );
@@ -617,7 +617,7 @@ const notDeployed = () =>
 /** Sperrt den Einsatz für einen ETB-Eintrag; abgeschlossen ändert sich nichts. */
 async function lockOpenOperation(tx: Queryable, operationId: string) {
   const { rows } = await tx.query<{ status: string }>(
-    "SELECT status FROM operations WHERE id = $1 FOR UPDATE",
+    "SELECT status FROM frame_operations WHERE id = $1 FOR UPDATE",
     [operationId],
   );
   if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");

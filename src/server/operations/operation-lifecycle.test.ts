@@ -71,7 +71,7 @@ describe("closeOperation / reopenOperation", () => {
     const db = await freshDb();
     const op = await createOperation(db, { name: "Hochwasser" });
 
-    await raceBehindLock(db, "SELECT id FROM operations FOR UPDATE", [
+    await raceBehindLock(db, "SELECT id FROM frame_operations FOR UPDATE", [
       () => closeOperation(db, op.id),
       () => closeOperation(db, op.id),
     ]);

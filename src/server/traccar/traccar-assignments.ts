@@ -40,7 +40,7 @@ async function lockSymbol(
 ): Promise<AssignedRow> {
   const { rows } = await tx.query<AssignedRow>(
     `SELECT composition, traccar_device_id FROM map_symbols
-      WHERE operation_id = $1 AND id = $2 FOR UPDATE`,
+      WHERE frame_operation_id = $1 AND id = $2 FOR UPDATE`,
     [operationId, id],
   );
   assertFound(rows);
@@ -70,7 +70,7 @@ export async function assignTraccarDevice(
     if (symbol.traccar_device_id === device.id) return;
     const { rows: holders } = await tx.query<AssignedRow>(
       `SELECT composition, traccar_device_id FROM map_symbols
-        WHERE operation_id = $1 AND traccar_device_id = $2`,
+        WHERE frame_operation_id = $1 AND traccar_device_id = $2`,
       [operationId, device.id],
     );
     if (holders[0]) {
@@ -85,7 +85,7 @@ export async function assignTraccarDevice(
       `UPDATE map_symbols
           SET traccar_device_id = $3, position_source = 'manual', reported_at = NULL,
               tracker_stale = false
-        WHERE operation_id = $1 AND id = $2`,
+        WHERE frame_operation_id = $1 AND id = $2`,
       [operationId, id, device.id],
     );
     await appendLogEntry(tx, {
@@ -115,7 +115,7 @@ export async function unassignTraccarDevice(
     await tx.query(
       `UPDATE map_symbols
           SET traccar_device_id = NULL, position_source = 'manual', tracker_stale = false
-        WHERE operation_id = $1 AND id = $2`,
+        WHERE frame_operation_id = $1 AND id = $2`,
       [operationId, id],
     );
     await logReleased(tx, operationId, symbol, actor);
@@ -144,7 +144,7 @@ const berlinDateTime = (time: Date) =>
   }).format(time);
 
 interface TrackerRow {
-  operation_id: string;
+  frame_operation_id: string;
   composition: SymbolComposition;
   traccar_device_id: number;
   reported_at: string | Date;
@@ -166,24 +166,24 @@ export async function markStaleTrackers(
   return db.transaction(async (tx) => {
     const { rows } = await tx.query<TrackerRow>(
       `UPDATE map_symbols AS ms SET tracker_stale = true
-       FROM operations AS o
-      WHERE o.id = ms.operation_id AND o.status = 'active'
+       FROM frame_operations AS o
+      WHERE o.id = ms.frame_operation_id AND o.status = 'active'
         AND ms.traccar_device_id IS NOT NULL
         AND ms.position_source = 'traccar'
         AND NOT ms.tracker_stale
         AND ms.reported_at < $1
-      RETURNING ms.operation_id, ms.composition, ms.traccar_device_id, ms.reported_at`,
+      RETURNING ms.frame_operation_id, ms.composition, ms.traccar_device_id, ms.reported_at`,
       [new Date(now.getTime() - STALE_AFTER_MS).toISOString()],
     );
     for (const row of rows) {
       await appendLogEntry(tx, {
-        operationId: row.operation_id,
+        operationId: row.frame_operation_id,
         kind: "traccar-veraltet",
         actor: null,
         text: `${trackerName(row)} veraltet, letzte Position ${berlinDateTime(new Date(row.reported_at))}`,
       });
     }
-    return [...new Set(rows.map((r) => r.operation_id))];
+    return [...new Set(rows.map((r) => r.frame_operation_id))];
   });
 }
 
@@ -219,13 +219,13 @@ export async function applyTraccarPositions(
             tracker_stale = ms.tracker_stale AND p.fix_time < $5
        FROM unnest($1::int[], $2::float8[], $3::float8[], $4::timestamptz[])
               AS p (device_id, lat, lng, fix_time),
-            operations AS o,
+            frame_operations AS o,
             map_symbols AS before
       WHERE ms.traccar_device_id = p.device_id
-        AND o.id = ms.operation_id AND o.status = 'active'
+        AND o.id = ms.frame_operation_id AND o.status = 'active'
         AND before.id = ms.id
         AND (ms.reported_at IS NULL OR ms.reported_at < p.fix_time)
-      RETURNING ms.operation_id, ms.composition, ms.traccar_device_id, ms.reported_at,
+      RETURNING ms.frame_operation_id, ms.composition, ms.traccar_device_id, ms.reported_at,
                 before.tracker_stale AND NOT ms.tracker_stale AS live_again`,
       [
         latest.map((p) => p.deviceId),
@@ -237,12 +237,12 @@ export async function applyTraccarPositions(
     );
     for (const row of rows.filter((r) => r.live_again)) {
       await appendLogEntry(tx, {
-        operationId: row.operation_id,
+        operationId: row.frame_operation_id,
         kind: "traccar-live",
         actor: null,
         text: `${trackerName(row)} wieder live`,
       });
     }
-    return [...new Set(rows.map((r) => r.operation_id))];
+    return [...new Set(rows.map((r) => r.frame_operation_id))];
   });
 }

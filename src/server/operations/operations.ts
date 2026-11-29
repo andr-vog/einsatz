@@ -45,7 +45,7 @@ export async function insertOperation(
   input: { name: string; description: string | null },
 ): Promise<Operation> {
   const { rows } = await db.query<OperationRow>(
-    `INSERT INTO operations (id, name, description) VALUES ($1, $2, $3) RETURNING ${COLUMNS}`,
+    `INSERT INTO frame_operations (id, name, description) VALUES ($1, $2, $3) RETURNING ${COLUMNS}`,
     [randomUUID(), input.name, input.description],
   );
   return toOperation(rows[0]);
@@ -57,7 +57,7 @@ export async function getOperation(
 ): Promise<Operation | null> {
   if (!isUuid(id)) return null;
   const { rows } = await db.query<OperationRow>(
-    `SELECT ${COLUMNS} FROM operations WHERE id = $1`,
+    `SELECT ${COLUMNS} FROM frame_operations WHERE id = $1`,
     [id],
   );
   return rows[0] ? toOperation(rows[0]) : null;
@@ -80,7 +80,7 @@ export async function requireOperation(
 
 export async function listOperations(db: Queryable): Promise<Operation[]> {
   const { rows } = await db.query<OperationRow>(
-    `SELECT ${COLUMNS} FROM operations ORDER BY started_at DESC`,
+    `SELECT ${COLUMNS} FROM frame_operations ORDER BY started_at DESC`,
   );
   return rows.map(toOperation);
 }
@@ -111,10 +111,10 @@ export async function setDefaultView(
   assertUuid(id);
   assertMapView(view);
   const { lat, lng, zoom } = view;
-  await db.query("UPDATE operations SET default_view = $2 WHERE id = $1", [
-    id,
-    JSON.stringify({ lat, lng, zoom }),
-  ]);
+  await db.query(
+    "UPDATE frame_operations SET default_view = $2 WHERE id = $1",
+    [id, JSON.stringify({ lat, lng, zoom })],
+  );
 }
 
 /**
@@ -125,7 +125,7 @@ export async function setDefaultView(
  */
 export async function lockOperation(tx: Queryable, id: string): Promise<void> {
   const { rows } = await tx.query(
-    "SELECT id FROM operations WHERE id = $1 FOR UPDATE",
+    "SELECT id FROM frame_operations WHERE id = $1 FOR UPDATE",
     [id],
   );
   if (!rows[0]) throw new ValidationError("Der Einsatz existiert nicht mehr.");
@@ -136,7 +136,7 @@ export async function setOperationStatus(
   id: string,
   status: OperationStatus,
 ): Promise<void> {
-  await db.query("UPDATE operations SET status = $2 WHERE id = $1", [
+  await db.query("UPDATE frame_operations SET status = $2 WHERE id = $1", [
     id,
     status,
   ]);

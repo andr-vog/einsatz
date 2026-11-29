@@ -16,7 +16,7 @@ export async function isMember(
   userId: string,
 ): Promise<boolean> {
   const { rows } = await db.query(
-    "SELECT 1 FROM operation_members WHERE operation_id = $1 AND user_id = $2",
+    "SELECT 1 FROM frame_operation_members WHERE frame_operation_id = $1 AND user_id = $2",
     [operationId, userId],
   );
   return rows.length > 0;
@@ -28,9 +28,9 @@ export async function listMembers(
   operationId: string,
 ): Promise<Member[]> {
   const { rows } = await db.query<Member>(
-    `SELECT u.id, u.username FROM operation_members m
+    `SELECT u.id, u.username FROM frame_operation_members m
        JOIN users u ON u.id = m.user_id
-      WHERE m.operation_id = $1
+      WHERE m.frame_operation_id = $1
       ORDER BY lower(u.username)`,
     [operationId],
   );
@@ -51,11 +51,11 @@ export async function listOperationIdsOfMember(
   db: Queryable,
   userId: string,
 ): Promise<string[]> {
-  const { rows } = await db.query<{ operation_id: string }>(
-    "SELECT operation_id FROM operation_members WHERE user_id = $1",
+  const { rows } = await db.query<{ frame_operation_id: string }>(
+    "SELECT frame_operation_id FROM frame_operation_members WHERE user_id = $1",
     [userId],
   );
-  return rows.map((r) => r.operation_id);
+  return rows.map((r) => r.frame_operation_id);
 }
 
 /**
@@ -89,7 +89,7 @@ export async function assignMember(
       throw new ValidationError(NOT_ASSIGNABLE);
     }
     const inserted = await tx.query(
-      `INSERT INTO operation_members (operation_id, user_id) VALUES ($1, $2)
+      `INSERT INTO frame_operation_members (frame_operation_id, user_id) VALUES ($1, $2)
        ON CONFLICT DO NOTHING RETURNING user_id`,
       [operationId, userId],
     );
@@ -118,8 +118,8 @@ export async function unassignMember(
   await db.transaction(async (tx) => {
     await lockActiveOperation(tx, operationId);
     const { rows } = await tx.query<{ username: string }>(
-      `DELETE FROM operation_members m USING users u
-        WHERE m.operation_id = $1 AND m.user_id = $2 AND u.id = m.user_id
+      `DELETE FROM frame_operation_members m USING users u
+        WHERE m.frame_operation_id = $1 AND m.user_id = $2 AND u.id = m.user_id
         RETURNING u.username`,
       [operationId, userId],
     );
@@ -144,15 +144,18 @@ export async function endAssignmentsOf(
   actor: string,
   reason: string,
 ): Promise<void> {
-  const { rows } = await tx.query<{ operation_id: string; username: string }>(
-    `DELETE FROM operation_members m USING users u
+  const { rows } = await tx.query<{
+    frame_operation_id: string;
+    username: string;
+  }>(
+    `DELETE FROM frame_operation_members m USING users u
       WHERE m.user_id = $1 AND u.id = m.user_id
-      RETURNING m.operation_id, u.username`,
+      RETURNING m.frame_operation_id, u.username`,
     [userId],
   );
   for (const row of rows) {
     await appendLogEntry(tx, {
-      operationId: row.operation_id,
+      operationId: row.frame_operation_id,
       kind: "mitarbeit-entzogen",
       actor,
       text: `Zuweisung von Nutzer „${row.username}“ entzogen (${reason})`,
@@ -162,7 +165,7 @@ export async function endAssignmentsOf(
 
 async function lockActiveOperation(tx: Queryable, operationId: string) {
   const { rows } = await tx.query<{ status: string }>(
-    "SELECT status FROM operations WHERE id = $1 FOR SHARE",
+    "SELECT status FROM frame_operations WHERE id = $1 FOR SHARE",
     [operationId],
   );
   if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");

@@ -36,7 +36,7 @@ export interface JournalEntry extends EntryRoute {
 
 interface JournalRow {
   id: string;
-  operation_id: string;
+  frame_operation_id: string;
   number: number;
   created_at: string | Date;
   text: string;
@@ -54,7 +54,7 @@ const toEntry = (
   revisions: JournalRevision[] = [],
 ): JournalEntry => ({
   id: row.id,
-  operationId: row.operation_id,
+  operationId: row.frame_operation_id,
   number: row.number,
   createdAt: new Date(row.created_at),
   text: row.text,
@@ -89,7 +89,7 @@ const toRevision = (row: RevisionRow): JournalRevision => ({
 const REVISION_COLUMNS = "text, author, created_at, sender, recipient, channel";
 
 const COLUMNS =
-  "id, operation_id, number, created_at, text, type, state, author, edited_at, sender, recipient, channel";
+  "id, frame_operation_id, number, created_at, text, type, state, author, edited_at, sender, recipient, channel";
 
 const MAX_TEXT_LENGTH = 10_000;
 const MAX_ROUTE_LENGTH = 200;
@@ -122,7 +122,7 @@ function trimmedRouteValue(value: unknown, field: string): string | null {
  * Einsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
  *
  * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockOperation});
- * der `UNIQUE (operation_id, number)`-Constraint ist der Backstop der DB. Beides
+ * der `UNIQUE (frame_operation_id, number)`-Constraint ist der Backstop der DB. Beides
  * ist in `journal.test.ts` gepinnt. Die Uhrzeit wird erst unter dem Lock
  * genommen (`clock_timestamp()`, nicht der Transaktionsbeginn `now()`), damit
  * eine höhere Nummer nie eine frühere Uhrzeit trägt.
@@ -144,14 +144,14 @@ export async function appendEntry(
   });
   await lockOperation(tx, input.operationId);
   const { rows: numberRows } = await tx.query<{ next: number }>(
-    "SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries WHERE operation_id = $1",
+    "SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries WHERE frame_operation_id = $1",
     [input.operationId],
   );
   const number = numberRows[0].next;
 
   const { rows } = await tx.query<JournalRow>(
     `INSERT INTO journal_entries
-       (id, operation_id, number, text, type, author, sender, recipient, channel,
+       (id, frame_operation_id, number, text, type, author, sender, recipient, channel,
         created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())
      RETURNING ${COLUMNS}`,
@@ -175,7 +175,7 @@ export async function listEntries(
   operationId: string,
 ): Promise<JournalEntry[]> {
   const { rows } = await db.query<JournalRow>(
-    `SELECT ${COLUMNS} FROM journal_entries WHERE operation_id = $1 ORDER BY number ASC`,
+    `SELECT ${COLUMNS} FROM journal_entries WHERE frame_operation_id = $1 ORDER BY number ASC`,
     [operationId],
   );
 
@@ -184,7 +184,7 @@ export async function listEntries(
   >(
     `SELECT entry_id, ${REVISION_COLUMNS}
        FROM journal_entry_revisions
-      WHERE entry_id IN (SELECT id FROM journal_entries WHERE operation_id = $1)
+      WHERE entry_id IN (SELECT id FROM journal_entries WHERE frame_operation_id = $1)
       ORDER BY seq ASC`,
     [operationId],
   );

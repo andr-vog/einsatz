@@ -14,11 +14,11 @@ export async function listCorrespondents(
     `SELECT DISTINCT ON (lower(correspondent)) correspondent
        FROM (
          SELECT name AS correspondent, named_at AS used_at
-           FROM stations WHERE operation_id = $1
+           FROM stations WHERE frame_operation_id = $1
          UNION ALL
          SELECT party, COALESCE(edited_at, created_at)
            FROM journal_entries, unnest(ARRAY[sender, recipient]) AS party
-          WHERE operation_id = $1 AND state = 'gueltig' AND party IS NOT NULL
+          WHERE frame_operation_id = $1 AND state = 'gueltig' AND party IS NOT NULL
        ) AS uses
       ORDER BY lower(correspondent), used_at DESC`,
     [operationId],

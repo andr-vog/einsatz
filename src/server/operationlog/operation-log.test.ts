@@ -69,12 +69,12 @@ describe("operation log", () => {
     });
 
     await expect(
-      db.query("UPDATE operation_log SET text = 'anders' WHERE id = $1", [
+      db.query("UPDATE frame_operation_log SET text = 'anders' WHERE id = $1", [
         entry.id,
       ]),
     ).rejects.toThrow(/nicht änderbar/);
     await expect(
-      db.query("DELETE FROM operation_log WHERE id = $1", [entry.id]),
+      db.query("DELETE FROM frame_operation_log WHERE id = $1", [entry.id]),
     ).rejects.toThrow(/nicht änderbar/);
     expect(await listLogEntries(db, op.id)).toEqual([entry]);
   });
@@ -83,7 +83,7 @@ describe("operation log", () => {
     const db = await freshDb();
     const { rows } = await db.query<{ action: string }>(
       `SELECT confdeltype AS action FROM pg_constraint
-        WHERE conrelid = 'operation_log'::regclass AND contype = 'f'`,
+        WHERE conrelid = 'frame_operation_log'::regclass AND contype = 'f'`,
     );
     expect(rows).toEqual([{ action: "r" }]);
   });
