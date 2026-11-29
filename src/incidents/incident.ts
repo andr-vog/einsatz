@@ -67,17 +67,70 @@ export function forViewLink(
 }
 
 /**
- * Der Meldezeitpunkt aus einer Uhrzeit „HH:MM“ im Formular: heute, oder
- * gestern, wenn die Uhrzeit noch nicht erreicht ist (Meldung vor
- * Mitternacht); ohne Uhrzeit keiner (dann gilt die Anlagezeit).
+ * Der Meldezeitpunkt aus einer Uhrzeit „HH:MM“ im Formular, gelesen in
+ * Europe/Berlin wie jede angezeigte Uhrzeit: heute, oder gestern, wenn die
+ * Uhrzeit noch nicht erreicht ist (Meldung vor Mitternacht); ohne Uhrzeit
+ * keiner (dann gilt die Anlagezeit).
  */
 export function reportedAtFromTime(time: string, now: Date): string | null {
   const match = /^(\d{2}):(\d{2})$/.exec(time);
   if (!match) return null;
-  const at = new Date(now);
-  at.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  if (at.getTime() > now.getTime()) at.setDate(at.getDate() - 1);
-  return at.toISOString();
+  const today = berlinParts(now);
+  let at = berlinInstant(today.year, today.month, today.day, match);
+  if (at > now.getTime()) {
+    at = berlinInstant(today.year, today.month, today.day - 1, match);
+  }
+  return new Date(at).toISOString();
+}
+
+const BERLIN = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Europe/Berlin",
+  hourCycle: "h23",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+});
+
+/** Datum und Uhrzeit eines Zeitpunkts auf der Berliner Uhr. */
+function berlinParts(date: Date) {
+  const part = (type: string) =>
+    Number(BERLIN.formatToParts(date).find((p) => p.type === type)?.value);
+  return {
+    year: part("year"),
+    month: part("month"),
+    day: part("day"),
+    hour: part("hour"),
+    minute: part("minute"),
+  };
+}
+
+/**
+ * Der Zeitpunkt, an dem die Berliner Uhr Tag und Uhrzeit zeigt: erst als
+ * UTC angenommen, dann um den Abstand der Berliner Uhr berichtigt (zweimal,
+ * damit es auch an den Tagen der Zeitumstellung stimmt).
+ */
+function berlinInstant(
+  year: number,
+  month: number,
+  day: number,
+  [, hour, minute]: RegExpExecArray,
+): number {
+  const wanted = Date.UTC(year, month - 1, day, Number(hour), Number(minute));
+  let at = wanted;
+  for (let i = 0; i < 2; i++) {
+    const shown = berlinParts(new Date(at));
+    const shownUtc = Date.UTC(
+      shown.year,
+      shown.month - 1,
+      shown.day,
+      shown.hour,
+      shown.minute,
+    );
+    at += wanted - shownUtc;
+  }
+  return at;
 }
 
 /** Wo die Einsatzstelle liegt: neu an einer Position oder ein vorhandenes Kartenzeichen. */
