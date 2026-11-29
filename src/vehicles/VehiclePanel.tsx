@@ -15,7 +15,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { IconDots } from "@tabler/icons-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
@@ -111,7 +111,13 @@ export function VehiclePanel(props: VehiclePanelProps) {
       if (result && !result.error) done?.();
     });
 
-  const shown = filter
+  // Hat kein Fahrzeug mehr den gefilterten Status, gilt wieder „Alle“.
+  const filterApplies =
+    filter !== null && vehicles.some((v) => String(v.status) === filter);
+  useEffect(() => {
+    if (filter !== null && !filterApplies) setFilter(null);
+  }, [filter, filterApplies]);
+  const shown = filterApplies
     ? vehicles.filter((v) => String(v.status) === filter)
     : vehicles;
   const linkedSymbols = new Map(
@@ -148,7 +154,7 @@ export function VehiclePanel(props: VehiclePanelProps) {
               value: String(status),
               label: `${status} – ${fmsStatusText(status)}`,
             }))}
-            value={filter}
+            value={filterApplies ? filter : null}
             onChange={setFilter}
             comboboxProps={{ withinPortal: false }}
           />
@@ -449,16 +455,20 @@ function VehicleRow({
                   <Menu.Item onClick={() => onEdit("crew")}>
                     Besatzung ändern
                   </Menu.Item>
-                  <Menu.Item onClick={() => onEdit("symbol")}>
-                    Mit Kartenzeichen verknüpfen
-                  </Menu.Item>
-                  <Menu.Item onClick={onCreateSymbol}>
-                    Kartenzeichen anlegen
-                  </Menu.Item>
-                  {vehicle.mapSymbolId && (
+                  {/* Verknüpft: nur lösen, damit kein zweites Kartenzeichen entsteht. */}
+                  {vehicle.mapSymbolId ? (
                     <Menu.Item onClick={() => onLinkSymbol(null)}>
                       Verknüpfung lösen
                     </Menu.Item>
+                  ) : (
+                    <>
+                      <Menu.Item onClick={() => onEdit("symbol")}>
+                        Mit Kartenzeichen verknüpfen
+                      </Menu.Item>
+                      <Menu.Item onClick={onCreateSymbol}>
+                        Kartenzeichen anlegen
+                      </Menu.Item>
+                    </>
                   )}
                   {canLead && (
                     <Menu.Item color="red" onClick={onRelease}>
@@ -598,7 +608,10 @@ function CrewForm({
   onSave: (crew: Crew) => void;
   onCancel: () => void;
 }) {
-  const [values, setValues] = useState<Crew>(crew);
+  // Ein geleertes Feld bleibt leer und gilt als ungültig, statt still 0.
+  const [values, setValues] = useState<Record<keyof Crew, number | "">>(crew);
+  const [checked, setChecked] = useState(false);
+  const invalid = (key: keyof Crew) => checked && values[key] === "";
   const field = (key: keyof Crew, label: string) => (
     <NumberInput
       label={label}
@@ -610,18 +623,23 @@ function CrewForm({
       onChange={(value) =>
         setValues((v) => ({
           ...v,
-          [key]: typeof value === "number" ? value : 0,
+          [key]: typeof value === "number" ? value : "",
         }))
       }
+      error={invalid(key) || undefined}
       w={64}
     />
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSave(values);
+    setChecked(true);
+    const { leaders, subLeaders, crew: members } = values;
+    if (leaders === "" || subLeaders === "" || members === "") return;
+    onSave({ leaders, subLeaders, crew: members });
   };
+  const anyInvalid = (["leaders", "subLeaders", "crew"] as const).some(invalid);
   return (
-    <form aria-label={`Besatzung von ${callSign}`} onSubmit={submit}>
+    <form aria-label={`Besatzung von ${callSign}`} onSubmit={submit} noValidate>
       <Group align="flex-end" gap="xs">
         {field("leaders", "F")}
         {field("subLeaders", "UF")}
@@ -633,6 +651,11 @@ function CrewForm({
           Abbrechen
         </Button>
       </Group>
+      {anyInvalid && (
+        <Text size="xs" c="red" mt={4}>
+          Bitte eine Zahl von 0 bis 99.
+        </Text>
+      )}
     </form>
   );
 }
