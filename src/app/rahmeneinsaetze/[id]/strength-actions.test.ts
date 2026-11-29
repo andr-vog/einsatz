@@ -87,7 +87,7 @@ expectBadCallsRejected(
   actions,
   {
     createStationAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         createStationAction(NOT_A_UUID, "UHSt 2"),
       ),
       ...stationNameCalls((f, name) =>
@@ -125,7 +125,7 @@ expectBadCallsRejected(
       ),
     ],
     reportTotalStrengthAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         reportTotalStrengthAction(NOT_A_UUID),
       ),
     ],
@@ -136,12 +136,12 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    createStationAction: "takes only the Einsatz-ID",
-    reportTotalStrengthAction: "takes only the Einsatz-ID",
-    renameStationAction: "takes no Einsatz-ID",
-    recordStrengthReportAction: "takes no Einsatz-ID",
-    correctStrengthReportAction: "takes no Einsatz-ID",
-    annulStrengthReportAction: "takes no Einsatz-ID",
+    createStationAction: "takes only the Rahmeneinsatz-ID",
+    reportTotalStrengthAction: "takes only the Rahmeneinsatz-ID",
+    renameStationAction: "takes no Rahmeneinsatz-ID",
+    recordStrengthReportAction: "takes no Rahmeneinsatz-ID",
+    correctStrengthReportAction: "takes no Rahmeneinsatz-ID",
+    annulStrengthReportAction: "takes no Rahmeneinsatz-ID",
   },
   { db, actAs },
 );
@@ -440,7 +440,7 @@ function aFrameOperation() {
   return insertFrameOperation(db(), { name: "Cyclassics", description: null });
 }
 
-/** Ein Einsatz mit der Stelle „UHSt 3“, angelegt vom angemeldeten Nutzer. */
+/** Ein Rahmeneinsatz mit der Stelle „UHSt 3“, angelegt vom angemeldeten Nutzer. */
 async function aStation() {
   const op = await aFrameOperation();
   await createStationAction(op.id, "UHSt 3");

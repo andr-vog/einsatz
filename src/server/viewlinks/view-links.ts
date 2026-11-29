@@ -30,7 +30,7 @@ const COLUMNS = "id, frame_operation_id, token, label, created_at";
 
 const MAX_LABEL_LENGTH = 200;
 
-/** Erzeugt einen Ansichtslink mit geheimem Token für einen Einsatz. */
+/** Erzeugt einen Ansichtslink mit geheimem Token für einen Rahmeneinsatz. */
 export async function createViewLink(
   db: Queryable,
   input: { frameOperationId: string; label: string },
@@ -74,7 +74,7 @@ export async function deleteViewLink(
   }
 }
 
-/** Löscht alle Ansichtslinks eines Einsatzes (beim Abschließen). */
+/** Löscht alle Ansichtslinks eines Rahmeneinsatzes (beim Abschließen). */
 export async function deleteAllViewLinks(
   db: Queryable,
   frameOperationId: string,
@@ -85,8 +85,8 @@ export async function deleteAllViewLinks(
 }
 
 /**
- * Löst einen Ansichtslink-Token auf: liefert die Einsatz-Zugehörigkeit
- * (`frameOperationId`) nur, solange der Token gültig und der Einsatz `aktiv` ist –
+ * Löst einen Ansichtslink-Token auf: liefert die Rahmeneinsatz-Zugehörigkeit
+ * (`frameOperationId`) nur, solange der Token gültig und der Rahmeneinsatz `aktiv` ist –
  * sonst null („kein Zugang"). Gleiche Bindung wie {@link resolveDeviceAccess},
  * aber ohne Standortmeldung.
  */

@@ -45,7 +45,7 @@ describe("frame operation log", () => {
     expect(texts).toEqual(["erster", "zweiter", "dritter"]);
   });
 
-  it("keeps the entries of each Einsatz apart", async () => {
+  it("keeps the entries of each Rahmeneinsatz apart", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const other = await aFrameOperation(db);
@@ -53,7 +53,7 @@ describe("frame operation log", () => {
       frameOperationId: other.id,
       kind: "traccar-zugeordnet",
       actor: null,
-      text: "anderer Einsatz",
+      text: "anderer Rahmeneinsatz",
     });
     expect(await listLogEntries(db, op.id)).toEqual([]);
   });
@@ -79,7 +79,7 @@ describe("frame operation log", () => {
     expect(await listLogEntries(db, op.id)).toEqual([entry]);
   });
 
-  it("no longer cascades from its Einsatz", async () => {
+  it("no longer cascades from its Rahmeneinsatz", async () => {
     const db = await freshDb();
     const { rows } = await db.query<{ action: string }>(
       `SELECT confdeltype AS action FROM pg_constraint

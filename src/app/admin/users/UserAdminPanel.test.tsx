@@ -177,7 +177,7 @@ describe("UserAdminPanel", () => {
       });
       const dialog = await askToChange("carla", "Führung");
       expect(dialog).toHaveTextContent(
-        "Alle Zuweisungen von carla zu Einsätzen enden; kommt die Rolle Mitarbeit zurück, muss neu zugewiesen werden.",
+        "Alle Zuweisungen von carla zu Rahmeneinsätzen enden; kommt die Rolle Mitarbeit zurück, muss neu zugewiesen werden.",
       );
     });
 

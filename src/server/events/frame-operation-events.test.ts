@@ -86,8 +86,8 @@ describe("frame operation events bus", () => {
   });
 });
 
-describe("coalescing changes per Einsatz", () => {
-  it("notifies at once when an idle Einsatz changes", () => {
+describe("coalescing changes per Rahmeneinsatz", () => {
+  it("notifies at once when an idle Rahmeneinsatz changes", () => {
     const listener = vi.fn();
     subscribeFrameOperation("op-idle", listener);
 
@@ -116,7 +116,7 @@ describe("coalescing changes per Einsatz", () => {
     assertLastChangeArrivesWithinOneSecond(notified, publishTimes);
   });
 
-  it("does not hold back one Einsatz with a burst on another", () => {
+  it("does not hold back one Rahmeneinsatz with a burst on another", () => {
     const a = vi.fn();
     const b = vi.fn();
     subscribeFrameOperation("op-burst-a", a);

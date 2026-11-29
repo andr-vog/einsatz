@@ -118,8 +118,8 @@ function trimmedRouteValue(value: unknown, field: string): string | null {
 
 /**
  * Hängt einen Eintrag mit der nächsten lückenlosen Nummer an das ETB des
- * Einsatzes an. Muss innerhalb einer Transaktion laufen; sperrt die
- * Einsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
+ * Rahmeneinsatzes an. Muss innerhalb einer Transaktion laufen; sperrt die
+ * Rahmeneinsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
  *
  * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockFrameOperation});
  * der `UNIQUE (frame_operation_id, number)`-Constraint ist der Backstop der DB. Beides

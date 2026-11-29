@@ -9,7 +9,7 @@ import {
 import { listFrameOperations } from "./frame-operations";
 
 describe("createFrameOperation", () => {
-  it('creates an active frame operation with one automatic "Einsatz eröffnet" journal entry', async () => {
+  it('creates an active frame operation with one automatic "Rahmeneinsatz eröffnet" journal entry', async () => {
     const db = await freshDb();
     const op = await createFrameOperation(db, {
       name: "Hochwasser",

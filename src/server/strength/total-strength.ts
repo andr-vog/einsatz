@@ -13,7 +13,7 @@ export async function reportTotalStrength(
 ): Promise<void> {
   assertUuid(input.frameOperationId);
   await db.transaction(async (tx) => {
-    // Erst die Einsatz-Sperre, dann die Summe: eine Meldung, die vor diesem
+    // Erst die Rahmeneinsatz-Sperre, dann die Summe: eine Meldung, die vor diesem
     // Eintrag ins ETB kommt, ist so auch in ihm enthalten.
     await lockFrameOperation(tx, input.frameOperationId);
     const reports = await listStrengthReports(tx, input.frameOperationId);

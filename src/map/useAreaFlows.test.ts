@@ -286,18 +286,18 @@ describe("useAreaFlows", () => {
       const hook = renderAreaFlows({
         areas: [AREA],
         onUpdateAreaGeometry: vi.fn<Saving>(async () => ({
-          error: "Einsatz ist geschlossen.",
+          error: "Rahmeneinsatz ist geschlossen.",
         })),
       });
       startMoving(hook);
       await setCircleHere(hook);
-      await karteNotification("Einsatz ist geschlossen.");
+      await karteNotification("Rahmeneinsatz ist geschlossen.");
 
       hook.arrive([]);
 
       expect(hook.mode().movingCircleId).toBeNull();
       await act(async () => {});
-      await karteNotification("Einsatz ist geschlossen.");
+      await karteNotification("Rahmeneinsatz ist geschlossen.");
     });
   });
 

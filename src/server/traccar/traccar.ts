@@ -34,7 +34,7 @@ export function traccar(): TraccarRuntime | null {
 export const socketUrlOf = (url: string) =>
   `${url.replace(/^http/, "ws")}/api/socket`;
 
-/** Übernimmt Positionen und meldet jeden Einsatz, in dem sich etwas bewegt hat. */
+/** Übernimmt Positionen und meldet jeden Rahmeneinsatz, in dem sich etwas bewegt hat. */
 export async function publishTraccarPositions(
   db: Db,
   positions: TraccarPosition[],
@@ -44,7 +44,7 @@ export async function publishTraccarPositions(
   }
 }
 
-/** Hält veraltete Tracker fest und meldet jeden betroffenen Einsatz. */
+/** Hält veraltete Tracker fest und meldet jeden betroffenen Rahmeneinsatz. */
 export async function publishStaleTrackers(
   db: Db,
   now: Date = new Date(),

@@ -83,7 +83,7 @@ expectRouteRequiresLogin(
 );
 
 describe("GET /rahmeneinsaetze/[id]/events", () => {
-  it("answers 404 for an Einsatz that does not exist", async () => {
+  it("answers 404 for an Rahmeneinsatz that does not exist", async () => {
     const response = await openLiveEvents(
       "00000000-0000-4000-8000-000000000000",
     );
@@ -178,7 +178,7 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     expect(stream.ended()).toBe(true);
   });
 
-  it("stays open after its Einsatz was closed", async () => {
+  it("stays open after its Rahmeneinsatz was closed", async () => {
     const stream = await openLageansicht();
     await closeFrameOperation(db(), frameOperationId);
     await elapse(WITHIN_A_HEARTBEAT);

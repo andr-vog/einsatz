@@ -25,7 +25,7 @@ export interface StrengthReport extends StrengthValues {
 
 /**
  * Erfasst eine Stärkemeldung samt ETB-Eintrag; muss innerhalb einer
- * Transaktion laufen. Liefert die `frameOperationId` des Gesamteinsatzes der Stelle.
+ * Transaktion laufen. Liefert die `frameOperationId` des Rahmeneinsatzes der Stelle.
  */
 export async function recordStrengthReport(
   tx: Queryable,
@@ -34,7 +34,7 @@ export async function recordStrengthReport(
   assertUuid(input.stationId);
   const values = requireStrengthValues(input.values);
   const station = await loadStation(tx, input.stationId);
-  // Erst die Einsatz-Sperre, dann der Name: eine Umbenennung, die vor dieser
+  // Erst die Rahmeneinsatz-Sperre, dann der Name: eine Umbenennung, die vor dieser
   // Meldung ins ETB kommt, steht so auch in ihrem Text.
   await lockFrameOperation(tx, station.frameOperationId);
   const { name } = await loadStation(tx, input.stationId);
@@ -77,7 +77,7 @@ async function loadStation(
 
 /**
  * Korrigiert Stelle, Werte und Notiz einer Meldung; ihre Uhrzeit bleibt. Liefert
- * die `frameOperationId` ihres Gesamteinsatzes.
+ * die `frameOperationId` ihres Rahmeneinsatzes.
  */
 export async function correctStrengthReport(
   db: Db,
@@ -96,7 +96,7 @@ export async function correctStrengthReport(
       tx,
       input.reportId,
     );
-    // Wie bei der Erfassung: erst die Einsatz-Sperre, dann der Name der Stelle.
+    // Wie bei der Erfassung: erst die Rahmeneinsatz-Sperre, dann der Name der Stelle.
     await lockFrameOperation(tx, frameOperationId);
     const {
       rows: [station],
@@ -132,7 +132,7 @@ export async function correctStrengthReport(
 
 /**
  * Annulliert eine Meldung über ihren ETB-Eintrag. Liefert die `frameOperationId`
- * ihres Gesamteinsatzes.
+ * ihres Rahmeneinsatzes.
  */
 export async function annulStrengthReport(
   db: Db,
@@ -146,7 +146,7 @@ export async function annulStrengthReport(
   });
 }
 
-/** Der Gesamteinsatz und der ETB-Eintrag einer Meldung. */
+/** Der Rahmeneinsatz und der ETB-Eintrag einer Meldung. */
 async function loadReport(
   tx: Queryable,
   reportId: string,
@@ -168,7 +168,7 @@ async function loadReport(
   };
 }
 
-/** Alle Meldungen der Stellen eines Gesamteinsatzes, in ETB-Reihenfolge. */
+/** Alle Meldungen der Stellen eines Rahmeneinsatzes, in ETB-Reihenfolge. */
 export async function listStrengthReports(
   db: Queryable,
   frameOperationId: string,

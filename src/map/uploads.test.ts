@@ -56,7 +56,7 @@ const uploads = [
 ];
 
 describe("uploadKmlFile", () => {
-  it("posts the name and the KML as a file to the Einsatz's KML route", async () => {
+  it("posts the name and the KML as a file to the Rahmeneinsatz's KML route", async () => {
     answerJson(200, {});
 
     await uploadKmlFile("op-1", "Abschnitte", "<kml>ä</kml>");
@@ -69,7 +69,7 @@ describe("uploadKmlFile", () => {
 });
 
 describe("uploadImageOverlay", () => {
-  it("posts the file and the view as JSON to the Einsatz's overlay route", async () => {
+  it("posts the file and the view as JSON to the Rahmeneinsatz's overlay route", async () => {
     answerJson(200, {});
 
     await uploadImageOverlay("op-1", plan, view);

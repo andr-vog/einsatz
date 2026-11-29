@@ -19,7 +19,9 @@ function setup(over: Partial<FrameOperationLifecycleActionsProps> = {}) {
 }
 
 const openMenu = () =>
-  userEvent.click(screen.getByRole("button", { name: /Einsatz-Aktionen/ }));
+  userEvent.click(
+    screen.getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
+  );
 
 describe("FrameOperationLifecycleActions", () => {
   async function askToClose() {
@@ -31,17 +33,17 @@ describe("FrameOperationLifecycleActions", () => {
       await screen.findByRole("menuitem", { name: /Abschließen/ }),
     );
     return screen.findByRole("dialog", {
-      name: "Einsatz „Hochwasser“ abschließen",
+      name: "Rahmeneinsatz „Hochwasser“ abschließen",
     });
   }
 
-  it("closes an active Einsatz only after confirming that its links get deleted", async () => {
+  it("closes an active Rahmeneinsatz only after confirming that its links get deleted", async () => {
     const props = setup({ status: "active" });
 
     const dialog = await askToClose();
 
     expect(dialog).toHaveTextContent(
-      "Dabei werden alle Ansichtslinks dieses Einsatzes gelöscht.",
+      "Dabei werden alle Ansichtslinks dieses Rahmeneinsatzes gelöscht.",
     );
     expect(props.onClose).not.toHaveBeenCalled();
     await userEvent.click(
@@ -51,7 +53,7 @@ describe("FrameOperationLifecycleActions", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("does not close the Einsatz when the confirmation is cancelled", async () => {
+  it("does not close the Rahmeneinsatz when the confirmation is cancelled", async () => {
     const props = setup({ status: "active" });
 
     const dialog = await askToClose();
@@ -77,7 +79,7 @@ describe("FrameOperationLifecycleActions", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("reopens a closed Einsatz from the menu", async () => {
+  it("reopens a closed Rahmeneinsatz from the menu", async () => {
     const props = setup({ status: "closed" });
     await openMenu();
     expect(screen.queryByRole("menuitem", { name: /Abschließen/ })).toBeNull();
@@ -88,7 +90,7 @@ describe("FrameOperationLifecycleActions", () => {
   });
 
   it.each(["active", "closed"] as const)(
-    "offers no deletion for an Einsatz that is %s",
+    "offers no deletion for an Rahmeneinsatz that is %s",
     async (status) => {
       setup({ status });
       await openMenu();

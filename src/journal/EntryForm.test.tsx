@@ -416,16 +416,16 @@ describe("EntryForm", () => {
 
   describe("the error", () => {
     it("shows between the text field and the submit button", () => {
-      setup({ error: "Der Einsatz ist geschlossen." });
+      setup({ error: "Der Rahmeneinsatz ist geschlossen." });
 
       const alert = screen.getByRole("alert");
-      expect(alert).toHaveTextContent("Der Einsatz ist geschlossen.");
+      expect(alert).toHaveTextContent("Der Rahmeneinsatz ist geschlossen.");
       expect(isBefore(textField(), alert)).toBe(true);
       expect(isBefore(alert, submitButton())).toBe(true);
     });
 
     it("is dismissed on its ×", async () => {
-      const { props } = setup({ error: "Der Einsatz ist geschlossen." });
+      const { props } = setup({ error: "Der Rahmeneinsatz ist geschlossen." });
 
       await userEvent.click(
         screen.getByRole("button", { name: "Meldung schließen" }),

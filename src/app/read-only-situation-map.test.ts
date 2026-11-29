@@ -114,7 +114,7 @@ describe("loadReadOnlySituationMap", () => {
     expect(JSON.stringify(map)).not.toContain(hiddenImage.id);
   });
 
-  it("returns null when the Einsatz no longer exists", async () => {
+  it("returns null when the Rahmeneinsatz no longer exists", async () => {
     const db = await freshDb();
     expect(
       await loadReadOnlySituationMap(

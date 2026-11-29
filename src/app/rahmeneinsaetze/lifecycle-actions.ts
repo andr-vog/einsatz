@@ -21,7 +21,7 @@ export async function reopenFrameOperationAction(
   return changeStatus(frameOperationId, reopenFrameOperation);
 }
 
-// Wie jede Einsatz-Action, nur zeigt auch die Übersicht den neuen Status.
+// Wie jede Rahmeneinsatz-Action, nur zeigt auch die Übersicht den neuen Status.
 async function changeStatus(
   frameOperationId: string,
   change: (db: Db, frameOperationId: string) => Promise<void>,

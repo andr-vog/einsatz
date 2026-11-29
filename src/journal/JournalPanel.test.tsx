@@ -310,7 +310,7 @@ describe("JournalPanel – Annullieren", () => {
 describe("JournalPanel – Reihenfolge und Weg je Gerät", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("keeps its own order in each Gesamteinsatz", async () => {
+  it("keeps its own order in each Rahmeneinsatz", async () => {
     setup({ correspondents: CORRESPONDENTS });
     await add("benötigen RTW", { sender: "UHSt 2" });
 
@@ -373,7 +373,7 @@ describe("JournalPanel – Reihenfolge und Weg je Gerät", () => {
   it("changes neither order nor remembered Weg when adding fails", async () => {
     setup({
       correspondents: CORRESPONDENTS,
-      onAdd: rejecting("Der Einsatz ist geschlossen."),
+      onAdd: rejecting("Der Rahmeneinsatz ist geschlossen."),
     });
 
     await userEvent.selectOptions(channelSelect(), "Telefon");
@@ -392,8 +392,8 @@ describe("JournalPanel – Meldung, wenn das Speichern scheitert", () => {
     ["a thrown failure as Speichern fehlgeschlagen", failing, SAVE_ERROR],
     [
       "a returned error word for word",
-      () => rejecting("Der Einsatz ist geschlossen."),
-      "Der Einsatz ist geschlossen.",
+      () => rejecting("Der Rahmeneinsatz ist geschlossen."),
+      "Der Rahmeneinsatz ist geschlossen.",
     ],
   ] as const;
 

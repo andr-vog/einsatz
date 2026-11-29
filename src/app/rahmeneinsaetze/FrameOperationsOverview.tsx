@@ -47,7 +47,7 @@ export function FrameOperationsOverview({
   onReopenFrameOperation?: (frameOperationId: string) => Promise<ActionResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
-  /** Einsätze anlegen, abschließen, wieder öffnen und Stammdaten pflegen (Admin und Führung). */
+  /** Rahmeneinsätze anlegen, abschließen, wieder öffnen und Stammdaten pflegen (Admin und Führung). */
   canLead?: boolean;
   /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
   traccarProblem?: string | null;
@@ -57,7 +57,7 @@ export function FrameOperationsOverview({
   return (
     <Stack>
       <Group justify="space-between">
-        <Title order={1}>Einsätze</Title>
+        <Title order={1}>Rahmeneinsätze</Title>
         <Group gap="sm">
           {isAdmin && (
             <>
@@ -83,7 +83,7 @@ export function FrameOperationsOverview({
           <Button variant="subtle" size="sm" onClick={() => onLogout()}>
             Abmelden
           </Button>
-          {canLead && <Button onClick={open}>Neuer Einsatz</Button>}
+          {canLead && <Button onClick={open}>Neuer Rahmeneinsatz</Button>}
         </Group>
       </Group>
 
@@ -96,8 +96,8 @@ export function FrameOperationsOverview({
       {frameOperations.length === 0 ? (
         <Text c="dimmed">
           {canLead
-            ? "Noch kein Einsatz. Eröffne den ersten."
-            : "Du bist noch keinem Einsatz zugewiesen."}
+            ? "Noch kein Rahmeneinsatz. Eröffne den ersten."
+            : "Du bist noch keinem Rahmeneinsatz zugewiesen."}
         </Text>
       ) : (
         <Stack>
@@ -150,7 +150,11 @@ export function FrameOperationsOverview({
         </Stack>
       )}
 
-      <Modal opened={opened} onClose={close} title="Neuen Einsatz eröffnen">
+      <Modal
+        opened={opened}
+        onClose={close}
+        title="Neuen Rahmeneinsatz eröffnen"
+      >
         <NewFrameOperationForm action={createAction} />
       </Modal>
     </Stack>

@@ -170,7 +170,7 @@ async function getKmlOverlay(
 
 const NOT_FOUND = "KML-Overlay nicht gefunden.";
 
-/** Keine KML-Ebene dieser ID im genannten Einsatz – nie dort gewesen oder schon gelöscht. */
+/** Keine KML-Ebene dieser ID im genannten Rahmeneinsatz – nie dort gewesen oder schon gelöscht. */
 function assertFound(rows: unknown[]): void {
   if (rows.length === 0) throw new ValidationError(NOT_FOUND);
 }

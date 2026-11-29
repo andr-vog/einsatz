@@ -121,7 +121,7 @@ export function expectPageRequiresLoginChallenge<P>(
 
 /**
  * Registers a test that a token which is no valid link gets the closure page,
- * and with it no Einsatz data.
+ * and with it no Rahmeneinsatz data.
  */
 export function expectPageRequiresToken(
   page: (props: { params: Promise<{ token: string }> }) => unknown,

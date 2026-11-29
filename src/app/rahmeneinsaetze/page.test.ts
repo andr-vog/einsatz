@@ -42,7 +42,7 @@ beforeEach(async () => {
 
 expectPageRequiresLogin(FrameOperationsPage, { actAs });
 
-/** Die Einsätze, die die Übersicht zeigt, und ob sie das Führen anbietet. */
+/** Die Rahmeneinsätze, die die Übersicht zeigt, und ob sie das Führen anbietet. */
 async function overview() {
   const page = (await FrameOperationsPage()) as {
     props: {
@@ -56,7 +56,7 @@ async function overview() {
 }
 
 describe("FrameOperationsPage", () => {
-  it("shows Führung every Einsatz and offers to lead them", async () => {
+  it("shows Führung every Rahmeneinsatz and offers to lead them", async () => {
     await insertFrameOperation(db, { name: "A", description: null });
     await insertFrameOperation(db, { name: "B", description: null });
     await actAs("fuehrung");
@@ -66,7 +66,7 @@ describe("FrameOperationsPage", () => {
     });
   });
 
-  it("shows Mitarbeit only the Einsätze it is assigned to, without leading them", async () => {
+  it("shows Mitarbeit only the Rahmeneinsätze it is assigned to, without leading them", async () => {
     const a = await insertFrameOperation(db, { name: "A", description: null });
     await insertFrameOperation(db, { name: "B", description: null });
     await actAs("mitarbeit");

@@ -52,7 +52,7 @@ describe("overlayImageResponse", () => {
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("webp-bytes");
   });
 
-  it("answers 404 for an overlay of another Einsatz", async () => {
+  it("answers 404 for an overlay of another Rahmeneinsatz", async () => {
     const { db, overlayId } = await anOverlay();
     const res = await overlayImageResponse(
       db,

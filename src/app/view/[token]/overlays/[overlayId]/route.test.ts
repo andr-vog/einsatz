@@ -71,7 +71,7 @@ describe("view overlay route", () => {
     expect((await get(overlay.id)).status).toBe(404);
   });
 
-  it("answers 404 for an overlay of another Einsatz", async () => {
+  it("answers 404 for an overlay of another Rahmeneinsatz", async () => {
     const other = await aFrameOperation("Andere Lage");
     const overlay = await anImageOverlay(other.id, `${other.id}/karte.png`);
 

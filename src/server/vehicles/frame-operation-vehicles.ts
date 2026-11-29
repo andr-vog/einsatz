@@ -24,7 +24,7 @@ import {
 } from "@/vehicles/fms";
 import { vehicleSymbolComposition } from "@/vehicles/vehicle-symbol";
 
-/** Ein Fahrzeug der Stammdaten, eingesetzt in einen Einsatz (Backlog 06). */
+/** Ein Fahrzeug der Stammdaten, eingesetzt in einen Rahmeneinsatz (Backlog 06). */
 export interface FrameOperationVehicle {
   id: string;
   frameOperationId: string;
@@ -91,11 +91,11 @@ export interface DeployableVehicle {
   callSign: string;
   vehicleType: string;
   organizationalUnitName: string | null;
-  /** Andere offene Einsätze, in denen es eingesetzt ist; einsetzen geht trotzdem. */
+  /** Andere offene Rahmeneinsätze, in denen es eingesetzt ist; einsetzen geht trotzdem. */
   deployedIn: string[];
 }
 
-/** Die aktiven Fahrzeuge, die in diesem Einsatz nicht eingesetzt sind. */
+/** Die aktiven Fahrzeuge, die in diesem Rahmeneinsatz nicht eingesetzt sind. */
 export async function listDeployableVehicles(
   db: Queryable,
   frameOperationId: string,
@@ -133,7 +133,7 @@ export async function listDeployableVehicles(
   }));
 }
 
-/** Die eingesetzten Fahrzeuge eines Einsatzes, nach Funkrufname. */
+/** Die eingesetzten Fahrzeuge eines Rahmeneinsatzes, nach Funkrufname. */
 export async function listFrameOperationVehicles(
   db: Queryable,
   frameOperationId: string,
@@ -174,7 +174,7 @@ export async function listSymbolVehicles(
 }
 
 /**
- * Setzt ein aktives Fahrzeug der Stammdaten in einen offenen Einsatz ein:
+ * Setzt ein aktives Fahrzeug der Stammdaten in einen offenen Rahmeneinsatz ein:
  * Funkrufname, Typ, Gliederung und Zeichen werden übernommen, die Besatzung
  * mit der Standardbesatzung vorbelegt, der Status ist 2. Steht im ETB und im
  * technischen Einsatzprotokoll.
@@ -268,9 +268,9 @@ const alreadyDeployed = (callSign: string) =>
   new ValidationError(`Das Fahrzeug „${callSign}“ ist bereits eingesetzt.`);
 
 /**
- * Löst ein eingesetztes Fahrzeug aus seinem offenen Einsatz heraus; gelöscht
+ * Löst ein eingesetztes Fahrzeug aus seinem offenen Rahmeneinsatz heraus; gelöscht
  * wird nichts. Steht im ETB und im technischen Einsatzprotokoll. Liefert den
- * Einsatz.
+ * Rahmeneinsatz.
  */
 export async function releaseVehicle(
   db: Db,
@@ -301,8 +301,8 @@ export async function releaseVehicle(
 
 /**
  * In welches ETB ein Statuswechsel oder Sprechwunsch des Fahrzeugs gehört.
- * Bis Backlog 13 das ETB seines Einsatzes (des künftigen Rahmeneinsatzes).
- * Mit 13 das ETB des Einsatzes, dem es zugewiesen ist, und für ein Fahrzeug
+ * Bis zu den Einsätzen unter dem Rahmeneinsatz (Backlog 13) das ETB seines
+ * Rahmeneinsatzes. Danach das ETB des Einsatzes, dem es zugewiesen ist, und für ein Fahrzeug
  * im Pool keines (`null`); ins technische Protokoll des Rahmeneinsatzes geht
  * jeder Wechsel weiter.
  */
@@ -437,7 +437,7 @@ export async function acknowledgeSpeechRequest(
 
 /**
  * Ändert die Besatzung (F/UF/E, je 0 bis 99). Steht mit der bisherigen im
- * ETB des Einsatzes und im technischen Einsatzprotokoll; bleibt sie gleich,
+ * ETB des Rahmeneinsatzes und im technischen Einsatzprotokoll; bleibt sie gleich,
  * geschieht nichts.
  */
 export async function setVehicleCrew(
@@ -476,7 +476,7 @@ export async function setVehicleCrew(
 }
 
 /**
- * Verknüpft das Fahrzeug mit einem Kartenzeichen seines Einsatzes, oder löst
+ * Verknüpft das Fahrzeug mit einem Kartenzeichen seines Rahmeneinsatzes, oder löst
  * mit `null` die bestehende Verknüpfung. Ein Kartenzeichen gehört höchstens
  * einem eingesetzten Fahrzeug. Steht nur im technischen Einsatzprotokoll.
  */
@@ -516,8 +516,8 @@ export async function linkVehicleSymbol(
       vehicle.frameOperationId,
       input.mapSymbolId,
     );
-    // Atomar, weil lockDeployedVehicle den Einsatz sperrt und das Kartenzeichen
-    // zum selben Einsatz gehört: Gleichzeitige Verknüpfungen laufen
+    // Atomar, weil lockDeployedVehicle den Rahmeneinsatz sperrt und das Kartenzeichen
+    // zum selben Rahmeneinsatz gehört: Gleichzeitige Verknüpfungen laufen
     // nacheinander, die zweite findet die erste hier vor. Der eindeutige
     // Index ist nur der Rückhalt der Datenbank.
     const { rows: taken } = await tx.query<{ call_sign: string }>(
@@ -576,7 +576,7 @@ export async function createVehicleSymbol(
   });
 }
 
-/** Die Komposition eines Kartenzeichens im Einsatz, sonst wirft sie. */
+/** Die Komposition eines Kartenzeichens im Rahmeneinsatz, sonst wirft sie. */
 async function symbolOf(
   tx: Queryable,
   frameOperationId: string,
@@ -597,8 +597,8 @@ async function symbolOf(
 }
 
 /**
- * Sperrt ein eingesetztes Fahrzeug samt seinem Einsatz für eine Änderung:
- * erst den Einsatz (wie jeder ETB-Eintrag), dann das Fahrzeug, damit
+ * Sperrt ein eingesetztes Fahrzeug samt seinem Rahmeneinsatz für eine Änderung:
+ * erst den Rahmeneinsatz (wie jeder ETB-Eintrag), dann das Fahrzeug, damit
  * gleichzeitige Änderungen nacheinander laufen. Nur in einer Transaktion.
  */
 async function lockDeployedVehicle(
@@ -620,22 +620,22 @@ async function lockDeployedVehicle(
 const notDeployed = () =>
   new ValidationError("Das Fahrzeug ist nicht eingesetzt.");
 
-/** Sperrt den Einsatz für einen ETB-Eintrag; abgeschlossen ändert sich nichts. */
+/** Sperrt den Rahmeneinsatz für einen ETB-Eintrag; abgeschlossen ändert sich nichts. */
 async function lockOpenFrameOperation(tx: Queryable, frameOperationId: string) {
   const { rows } = await tx.query<{ status: string }>(
     "SELECT status FROM frame_operations WHERE id = $1 FOR UPDATE",
     [frameOperationId],
   );
-  if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");
+  if (!rows[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
   if (rows[0].status !== "active") {
-    throw new ValidationError("Der Einsatz ist abgeschlossen.");
+    throw new ValidationError("Der Rahmeneinsatz ist abgeschlossen.");
   }
 }
 
 /**
  * Ein Ereignis am Fahrzeug: fachlich ins ETB `journal` (ohne: keines),
- * technisch ins Protokoll seines Einsatzes. Einsetzen und Herauslösen gehen
- * ins ETB des Einsatzes selbst, Status und Sprechwunsch dorthin, wohin
+ * technisch ins Protokoll seines Rahmeneinsatzes. Einsetzen und Herauslösen gehen
+ * ins ETB des Rahmeneinsatzes selbst, Status und Sprechwunsch dorthin, wohin
  * {@link statusJournalTarget} sie schickt.
  */
 async function record(

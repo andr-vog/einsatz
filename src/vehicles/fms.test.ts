@@ -16,7 +16,7 @@ describe("FMS", () => {
     expect(FMS_STATES.map(fmsStatusText)).toEqual([
       "Einsatzbereit über Funk",
       "Einsatzbereit auf Wache",
-      "Einsatz übernommen",
+      "Rahmeneinsatz übernommen",
       "Am Einsatzort",
       "Nicht einsatzbereit",
       "Patient aufgenommen",

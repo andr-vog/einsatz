@@ -66,7 +66,7 @@ describe("mayWorkInFrameOperation", () => {
     return { db, op, user };
   }
 
-  it("lets Admin and Führung work in every Einsatz", async () => {
+  it("lets Admin and Führung work in every Rahmeneinsatz", async () => {
     const { db, op, user } = await setup();
     for (const role of ["admin", "fuehrung"] as const) {
       expect(await mayWorkInFrameOperation(db, await user(role), op.id)).toBe(
@@ -75,7 +75,7 @@ describe("mayWorkInFrameOperation", () => {
     }
   });
 
-  it("lets Mitarbeit work only in an Einsatz it is assigned to", async () => {
+  it("lets Mitarbeit work only in an Rahmeneinsatz it is assigned to", async () => {
     const { db, op, user } = await setup();
     const other = await insertFrameOperation(db, {
       name: "B",
@@ -90,7 +90,7 @@ describe("mayWorkInFrameOperation", () => {
     expect(await mayWorkInFrameOperation(db, helper, other.id)).toBe(false);
   });
 
-  it("refuses Einsatzleiter mobil and a malformed Einsatz-ID", async () => {
+  it("refuses Einsatzleiter mobil and a malformed Rahmeneinsatz-ID", async () => {
     const { db, op, user } = await setup();
     expect(
       await mayWorkInFrameOperation(

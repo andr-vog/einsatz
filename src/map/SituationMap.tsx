@@ -220,7 +220,7 @@ export function SituationMap({
     };
   }, [frameOperationId, factory]);
 
-  // Marker-Reconciliation aus dem geladenen Einsatz-Zustand (add/update/remove).
+  // Marker-Reconciliation aus dem geladenen Rahmeneinsatz-Zustand (add/update/remove).
   useEffect(() => {
     const adapter = adapterRef.current;
     if (!ready || !adapter) return;
@@ -257,7 +257,7 @@ export function SituationMap({
     adapter.setView({ ...view, zoom });
   }, [ready, focusTarget]);
 
-  // Bereichs-Reconciliation aus dem geladenen Einsatz-Zustand (add/update/remove).
+  // Bereichs-Reconciliation aus dem geladenen Rahmeneinsatz-Zustand (add/update/remove).
   // The circle being moved is not drawn at its saved centre; its preview stands
   // around the map centre instead.
   useEffect(() => {
@@ -373,7 +373,7 @@ export function SituationMap({
 }
 
 /**
- * Gleicht eine Kartenebene mit dem geladenen Einsatz-Zustand ab: entfernt, was
+ * Gleicht eine Kartenebene mit dem geladenen Rahmeneinsatz-Zustand ab: entfernt, was
  * nicht mehr vorkommt, setzt jedes Element (add/update) und merkt sich die ids.
  */
 function reconcile<T extends { id: string }>(

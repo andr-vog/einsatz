@@ -11,7 +11,7 @@ export interface FocusTarget extends MapView {
 
 /**
  * Steuert den Kartenausschnitt einer Kartenseite: das Springen zu einem Punkt
- * (`jumpTo`) und den Rücksprung zum Standard-Ausschnitt des Einsatzes
+ * (`jumpTo`) und den Rücksprung zum Standard-Ausschnitt des Rahmeneinsatzes
  * (`returnToDefaultView`). `focusTarget` wird an die Karte durchgereicht.
  */
 export function useMapFocus(frameOperationDefaultView: MapView | null) {

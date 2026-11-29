@@ -13,7 +13,7 @@ import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 
 const LIVE_CONNECTIONS_PER_USER = 10;
 
-/** SSE-Strom: signalisiert dem angemeldeten Client Änderungen an diesem Einsatz. */
+/** SSE-Strom: signalisiert dem angemeldeten Client Änderungen an diesem Rahmeneinsatz. */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -22,7 +22,7 @@ export async function GET(
   const user = await requireFrameOperationRight("einsätze-mitarbeiten", id);
   const token = await currentSessionToken();
   if (!(await getFrameOperation(getDb(), id))) {
-    return new NextResponse("Einsatz nicht gefunden", { status: 404 });
+    return new NextResponse("Rahmeneinsatz nicht gefunden", { status: 404 });
   }
   const release = openLiveConnection(
     `user:${user.id}`,

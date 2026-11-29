@@ -72,7 +72,7 @@ expectBadCallsRejected(
   actions,
   {
     addJournalEntryAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         addJournalEntryAction(NOT_A_UUID, ENTRY),
       ),
       ...entryContentCalls((f, content) =>
@@ -102,9 +102,9 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    addJournalEntryAction: "takes only the Einsatz-ID",
-    correctEntryAction: "takes no Einsatz-ID",
-    annulEntryAction: "takes no Einsatz-ID",
+    addJournalEntryAction: "takes only the Rahmeneinsatz-ID",
+    correctEntryAction: "takes no Rahmeneinsatz-ID",
+    annulEntryAction: "takes no Rahmeneinsatz-ID",
   },
   { db, actAs },
 );

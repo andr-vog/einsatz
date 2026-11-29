@@ -83,7 +83,7 @@ expectBadCallsRejected(
 
 expectForeignObjectsRejected(
   actions,
-  { geocodeAddressAction: "takes only the Einsatz-ID" },
+  { geocodeAddressAction: "takes only the Rahmeneinsatz-ID" },
   { db, actAs },
 );
 

@@ -211,7 +211,7 @@ describe.each<{
   },
   { name: "deleteKmlOverlay", change: deleteKmlOverlay },
 ])("$name", ({ change }) => {
-  it("refuses a KML-Ebene of another Einsatz and leaves it unchanged", async () => {
+  it("refuses a KML-Ebene of another Rahmeneinsatz and leaves it unchanged", async () => {
     const db = await freshDb();
     const { frameOperationId, overlayId } = await aUrlOverlayIn(db);
     const other = await aFrameOperation(db);
@@ -234,7 +234,7 @@ describe.each<{
   });
 });
 
-describe("reloading a KML-Ebene of another Einsatz", () => {
+describe("reloading a KML-Ebene of another Rahmeneinsatz", () => {
   it("does not fetch its address", async () => {
     const db = await freshDb();
     const { overlayId } = await aUrlOverlayIn(db);

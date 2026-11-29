@@ -168,7 +168,7 @@ describe("resolveKmlFile", () => {
 });
 
 describe("addKmlFile", () => {
-  it("refuses an Einsatz that no longer exists before fetching its links", async () => {
+  it("refuses an Rahmeneinsatz that no longer exists before fetching its links", async () => {
     const db = await freshDb();
     serve25Links();
 
@@ -178,12 +178,12 @@ describe("addKmlFile", () => {
         name: "Karte",
         content: kmlWithLinks(1),
       }),
-    ).rejects.toThrow("Der Einsatz existiert nicht mehr.");
+    ).rejects.toThrow("Der Rahmeneinsatz existiert nicht mehr.");
 
     expect(requested).toEqual([]);
   });
 
-  it("stores the file with its icons embedded as a KML-Ebene of the Einsatz", async () => {
+  it("stores the file with its icons embedded as a KML-Ebene of the Rahmeneinsatz", async () => {
     const db = await freshDb();
     const frameOperation = await insertFrameOperation(db, {
       name: "Hochwasser",

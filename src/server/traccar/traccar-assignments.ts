@@ -155,8 +155,8 @@ const trackerName = (row: TrackerRow) =>
 
 /**
  * Hält im technischen Einsatzprotokoll fest, wenn ein Kartenzeichen laufender
- * Einsätze seit mehr als 3 Minuten keine Position von seinem Traccar-Gerät
- * bekommen hat; je Wechsel einmal. Liefert die betroffenen Einsätze.
+ * Rahmeneinsätze seit mehr als 3 Minuten keine Position von seinem Traccar-Gerät
+ * bekommen hat; je Wechsel einmal. Liefert die betroffenen Rahmeneinsätze.
  */
 export async function markStaleTrackers(
   db: Db,
@@ -188,11 +188,11 @@ export async function markStaleTrackers(
 }
 
 /**
- * Übernimmt Positionen aus Traccar für alle Kartenzeichen laufender Einsätze,
+ * Übernimmt Positionen aus Traccar für alle Kartenzeichen laufender Rahmeneinsätze,
  * die dem jeweiligen Gerät folgen. Je Gerät zählt die jüngste Messung; eine,
  * die nicht jünger ist als die gespeicherte, ändert nichts. War ein Zeichen
  * veraltet und ist die neue Messung frisch, hält das technische
- * Einsatzprotokoll fest, dass es wieder live ist. Liefert die Einsätze, in
+ * Einsatzprotokoll fest, dass es wieder live ist. Liefert die Rahmeneinsätze, in
  * denen sich etwas bewegt hat.
  */
 export async function applyTraccarPositions(

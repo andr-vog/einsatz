@@ -1,9 +1,9 @@
 type Listener = () => void;
 
 /**
- * Prozessinterner Event-Bus je Einsatz. In v1 läuft eine Container-Instanz,
+ * Prozessinterner Event-Bus je Rahmeneinsatz. In v1 läuft eine Container-Instanz,
  * daher genügt ein In-Process-Pub/Sub ohne externen Broker. Signalisiert nur
- * „Einsatz X hat sich geändert"; der Client lädt daraufhin den vollen Zustand.
+ * „Rahmeneinsatz X hat sich geändert"; der Client lädt daraufhin den vollen Zustand.
  *
  * An globalThis gepinnt: im Next-Dev-Modus werden Server-Module teils mehrfach
  * evaluiert (getrennte Bundles je Route/Server-Action). Ohne gemeinsame Registry
@@ -28,7 +28,7 @@ const listenersByFrameOperation =
 const windowsByFrameOperation = globalForEvents.__einsatzFrameOperationWindows;
 
 /**
- * Mindestabstand zweier Benachrichtigungen desselben Einsatzes. Über 500 ms,
+ * Mindestabstand zweier Benachrichtigungen desselben Rahmeneinsatzes. Über 500 ms,
  * damit keine Sekunde drei davon enthält; unter 1 s, damit die letzte Änderung
  * samt Neuladen des Clients binnen einer Sekunde ankommt.
  */
@@ -54,7 +54,7 @@ export function subscribeFrameOperation(
 }
 
 /**
- * Meldet „Einsatz X hat sich geändert". Ein ruhender Einsatz benachrichtigt
+ * Meldet „Rahmeneinsatz X hat sich geändert". Ein ruhender Rahmeneinsatz benachrichtigt
  * sofort und öffnet ein Fenster von {@link COALESCE_MS}; Änderungen darin werden
  * gesammelt und zum Fensterende einmal gemeldet, das wieder ein Fenster öffnet.
  */

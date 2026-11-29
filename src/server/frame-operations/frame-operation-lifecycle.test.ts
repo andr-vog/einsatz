@@ -21,7 +21,7 @@ import {
 import { getFrameOperation } from "./frame-operations";
 
 describe("closeFrameOperation / reopenFrameOperation", () => {
-  it('closes an active frame operation and appends an automatic "Einsatz geschlossen" entry', async () => {
+  it('closes an active frame operation and appends an automatic "Rahmeneinsatz geschlossen" entry', async () => {
     const db = await freshDb();
     const op = await createFrameOperation(db, { name: "Hochwasser" });
     await closeFrameOperation(db, op.id);
@@ -37,7 +37,7 @@ describe("closeFrameOperation / reopenFrameOperation", () => {
     });
   });
 
-  it('reopens a closed frame operation and appends an automatic "Einsatz eröffnet" entry', async () => {
+  it('reopens a closed frame operation and appends an automatic "Rahmeneinsatz eröffnet" entry', async () => {
     const db = await freshDb();
     const op = await createFrameOperation(db, { name: "Hochwasser" });
     await closeFrameOperation(db, op.id);
@@ -163,10 +163,13 @@ describe("closing a frame operation deletes its Ansichtslinks", () => {
   it.each([
     ["closing", closeFrameOperation],
     ["reopening", reopenFrameOperation],
-  ])("rejects %s with an Einsatz-ID that is not a UUID", async (_, change) => {
-    const db = await freshDb();
-    await expect(change(db, "op-1")).rejects.toThrow(
-      new ValidationError("Ungültige ID."),
-    );
-  });
+  ])(
+    "rejects %s with an Rahmeneinsatz-ID that is not a UUID",
+    async (_, change) => {
+      const db = await freshDb();
+      await expect(change(db, "op-1")).rejects.toThrow(
+        new ValidationError("Ungültige ID."),
+      );
+    },
+  );
 });

@@ -26,7 +26,7 @@ const toStation = (row: StationRow): Station => ({
 const COLUMNS = "id, frame_operation_id, name";
 
 // Der ETB-Eintrag wird vor der Stelle geschrieben: so sperrt appendEntry die
-// Einsatz-Zeile (FOR UPDATE), bevor der Fremdschlüssel sie per FOR KEY SHARE
+// Rahmeneinsatz-Zeile (FOR UPDATE), bevor der Fremdschlüssel sie per FOR KEY SHARE
 // belegt – andersherum verklemmt sich paralleles Anlegen.
 
 export async function createStation(
@@ -54,7 +54,7 @@ export async function createStation(
   });
 }
 
-/** Benennt die Stelle um; liefert die `frameOperationId` ihres Gesamteinsatzes. */
+/** Benennt die Stelle um; liefert die `frameOperationId` ihres Rahmeneinsatzes. */
 export async function renameStation(
   db: Db,
   input: { stationId: string; name: string; author: string },
@@ -64,7 +64,7 @@ export async function renameStation(
   return db.transaction(async (tx) => {
     const { rows } = await tx.query<StationRow>(
       // NO KEY: eine parallele Stärkemeldung belegt die Stelle per FOR KEY
-      // SHARE (Fremdschlüssel), nachdem sie die Einsatz-Zeile gesperrt hat.
+      // SHARE (Fremdschlüssel), nachdem sie die Rahmeneinsatz-Zeile gesperrt hat.
       `SELECT ${COLUMNS} FROM stations WHERE id = $1 FOR NO KEY UPDATE`,
       [input.stationId],
     );

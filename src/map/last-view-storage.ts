@@ -13,7 +13,7 @@ function isMapView(value: unknown): value is MapView {
   );
 }
 
-/** Liest den lokal je Browser zuletzt genutzten Ausschnitt eines Einsatzes. */
+/** Liest den lokal je Browser zuletzt genutzten Ausschnitt eines Rahmeneinsatzes. */
 export function readLastView(frameOperationId: string): MapView | null {
   try {
     const raw = localStorage.getItem(storageKey(frameOperationId));
@@ -27,7 +27,7 @@ export function readLastView(frameOperationId: string): MapView | null {
   }
 }
 
-/** Merkt sich den zuletzt genutzten Ausschnitt eines Einsatzes lokal im Browser. */
+/** Merkt sich den zuletzt genutzten Ausschnitt eines Rahmeneinsatzes lokal im Browser. */
 export function writeLastView(frameOperationId: string, view: MapView): void {
   try {
     localStorage.setItem(storageKey(frameOperationId), JSON.stringify(view));

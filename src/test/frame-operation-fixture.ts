@@ -17,7 +17,7 @@ import {
 } from "@/server/strength/strength-reports";
 import { createViewLink } from "@/server/viewlinks/view-links";
 
-/** Je ein Objekt jeder Art in einem Einsatz, dazu ein weiteres Konto. */
+/** Je ein Objekt jeder Art in einem Rahmeneinsatz, dazu ein weiteres Konto. */
 export interface Fixture extends MapObjects, JournalAndStrength {
   userId: string;
 }
@@ -47,7 +47,7 @@ const VALUES = {
 export const PASSWORD = "a-very-good-password";
 
 /**
- * Je ein Objekt jeder Art in einem neuen Einsatz ({@link oneOfEachIn} und
+ * Je ein Objekt jeder Art in einem neuen Rahmeneinsatz ({@link oneOfEachIn} und
  * {@link journalAndStrengthIn}) und ein weiteres Konto.
  */
 export async function oneOfEach(db: Db): Promise<Fixture> {
@@ -65,7 +65,7 @@ export async function oneOfEach(db: Db): Promise<Fixture> {
   return { ...mapObjects, ...journalAndStrength, userId: user.id };
 }
 
-/** Ein Einsatz mit den Objekten, die {@link journalAndStrengthIn} anlegt. */
+/** Ein Rahmeneinsatz mit den Objekten, die {@link journalAndStrengthIn} anlegt. */
 export interface JournalAndStrength {
   frameOperationId: string;
   entryId: string;
@@ -73,7 +73,7 @@ export interface JournalAndStrength {
   reportId: string;
 }
 
-/** Ein neuer Einsatz mit {@link journalAndStrengthIn}, ohne Lagekarte. */
+/** Ein neuer Rahmeneinsatz mit {@link journalAndStrengthIn}, ohne Lagekarte. */
 export async function aJournalAndStrength(db: Db): Promise<JournalAndStrength> {
   const { id: frameOperationId } = await insertFrameOperation(db, {
     name: "Lage",
@@ -83,7 +83,7 @@ export async function aJournalAndStrength(db: Db): Promise<JournalAndStrength> {
 }
 
 /**
- * Im Einsatz `frameOperationId` ein manueller ETB-Eintrag ({@link ENTRY}) und eine
+ * Im Rahmeneinsatz `frameOperationId` ein manueller ETB-Eintrag ({@link ENTRY}) und eine
  * Stelle mit einer Stärkemeldung ({@link VALUES}).
  */
 export async function journalAndStrengthIn(
@@ -134,7 +134,7 @@ export interface MapObjects {
 }
 
 /**
- * Je ein Lagekarten-Objekt jeder Art im Einsatz `frameOperationId`: ein
+ * Je ein Lagekarten-Objekt jeder Art im Rahmeneinsatz `frameOperationId`: ein
  * Kartenzeichen, ein Bereich, eine KML-Ebene, ein Bild-Overlay
  * mit gespeicherter Datei unter `UPLOADS_DIR` und ein Ansichtslink.
  */
@@ -200,7 +200,7 @@ function aVehicle(db: Db) {
 }
 
 /**
- * Ein in den Einsatz eingesetztes Fahrzeug. Direkt angelegt statt über
+ * Ein in den Rahmeneinsatz eingesetztes Fahrzeug. Direkt angelegt statt über
  * `deployVehicle`, damit die ETB-Nummern der übrigen Objekte bleiben.
  */
 async function aDeployedVehicleIn(db: Db, frameOperationId: string) {

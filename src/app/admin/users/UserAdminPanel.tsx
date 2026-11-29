@@ -314,9 +314,9 @@ export function UserAdminPanel({
             </Text>
             {roleChange.account.role === "mitarbeit" && (
               <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                Alle Zuweisungen von {roleChange.account.username} zu Einsätzen
-                enden; kommt die Rolle Mitarbeit zurück, muss neu zugewiesen
-                werden.
+                Alle Zuweisungen von {roleChange.account.username} zu
+                Rahmeneinsätzen enden; kommt die Rolle Mitarbeit zurück, muss
+                neu zugewiesen werden.
               </Text>
             )}
             {roleChange.account.id === currentUserId && (

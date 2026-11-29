@@ -37,7 +37,7 @@ async function correspondentsOf(db: TestDb, frameOperationId: string) {
 }
 
 describe("listCorrespondents", () => {
-  it("has none in a new Gesamteinsatz", async () => {
+  it("has none in a new Rahmeneinsatz", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
 
@@ -131,7 +131,7 @@ describe("listCorrespondents", () => {
     expect(await listCorrespondents(db, op.id)).toEqual(["Eal"]);
   });
 
-  it("leaves out the Stellen and entries of another Gesamteinsatz", async () => {
+  it("leaves out the Stellen and entries of another Rahmeneinsatz", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const other = await aFrameOperation(db);

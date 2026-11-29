@@ -28,7 +28,7 @@ const aUser = (db: Db, username: string, role: Role = "mitarbeit") =>
   insertUser(db, { username, passwordHash: "x", role });
 
 describe("assignMember", () => {
-  it("assigns a Mitarbeit to the Einsatz and records it", async () => {
+  it("assigns a Mitarbeit to the Rahmeneinsatz and records it", async () => {
     const { db, op } = await setup();
     const carla = await aUser(db, "carla");
 
@@ -69,7 +69,7 @@ describe("assignMember", () => {
     );
   });
 
-  it("refuses a deactivated Nutzer, an unknown one and an unknown Einsatz", async () => {
+  it("refuses a deactivated Nutzer, an unknown one and an unknown Rahmeneinsatz", async () => {
     const { db, op } = await setup();
     const carla = await aUser(db, "carla");
     await db.query("UPDATE users SET deactivated_at = now() WHERE id = $1", [
@@ -84,10 +84,10 @@ describe("assignMember", () => {
     const ernst = await aUser(db, "ernst");
     await expect(
       assignMember(db, "00000000-0000-0000-0000-000000000099", ernst.id, "a"),
-    ).rejects.toThrow("Einsatz nicht gefunden.");
+    ).rejects.toThrow("Rahmeneinsatz nicht gefunden.");
   });
 
-  it("refuses a closed Einsatz", async () => {
+  it("refuses a closed Rahmeneinsatz", async () => {
     const { db, op } = await setup();
     await db.query(
       "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
@@ -95,7 +95,7 @@ describe("assignMember", () => {
     );
     const carla = await aUser(db, "carla");
     await expect(assignMember(db, op.id, carla.id, "anna")).rejects.toThrow(
-      "Der Einsatz ist abgeschlossen.",
+      "Der Rahmeneinsatz ist abgeschlossen.",
     );
   });
 });
@@ -117,7 +117,7 @@ describe("unassignMember", () => {
   });
 });
 
-describe("unassignMember in a closed Einsatz", () => {
+describe("unassignMember in a closed Rahmeneinsatz", () => {
   it("refuses and keeps the Zuweisung", async () => {
     const { db, op } = await setup();
     const carla = await aUser(db, "carla");
@@ -128,7 +128,7 @@ describe("unassignMember in a closed Einsatz", () => {
     );
 
     await expect(unassignMember(db, op.id, carla.id, "anna")).rejects.toThrow(
-      "Der Einsatz ist abgeschlossen.",
+      "Der Rahmeneinsatz ist abgeschlossen.",
     );
     expect(await isMember(db, op.id, carla.id)).toBe(true);
   });
@@ -152,7 +152,7 @@ describe("listAssignableUsers", () => {
 });
 
 describe("listFrameOperationIdsOfMember", () => {
-  it("names the Einsätze a Nutzer is assigned to", async () => {
+  it("names the Rahmeneinsätze a Nutzer is assigned to", async () => {
     const { db, op } = await setup();
     await insertFrameOperation(db, { name: "B", description: null });
     const carla = await aUser(db, "carla");
@@ -162,7 +162,7 @@ describe("listFrameOperationIdsOfMember", () => {
 });
 
 describe("endAssignmentsOf", () => {
-  it("ends every Zuweisung of a Nutzer and records it in each Einsatz", async () => {
+  it("ends every Zuweisung of a Nutzer and records it in each Rahmeneinsatz", async () => {
     const { db, op } = await setup();
     const other = await insertFrameOperation(db, {
       name: "B",

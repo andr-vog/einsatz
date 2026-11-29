@@ -84,7 +84,7 @@ describe("assignTraccarDevice", () => {
     );
   });
 
-  it("refuses a device that another Kartenzeichen of the Einsatz already has", async () => {
+  it("refuses a device that another Kartenzeichen of the Rahmeneinsatz already has", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
     const second = await createMapSymbol(db, {
@@ -105,7 +105,7 @@ describe("assignTraccarDevice", () => {
     expect(await listLogEntries(db, op.id)).toHaveLength(1);
   });
 
-  it("lets the same device serve a Kartenzeichen in another Einsatz", async () => {
+  it("lets the same device serve a Kartenzeichen in another Rahmeneinsatz", async () => {
     const db = await freshDb();
     const a = await aSymbolIn(db);
     const b = await aSymbolIn(db);
@@ -122,7 +122,7 @@ describe("assignTraccarDevice", () => {
     expect(await listLogEntries(db, op.id)).toHaveLength(1);
   });
 
-  it("refuses a Kartenzeichen of another Einsatz and leaves it unchanged", async () => {
+  it("refuses a Kartenzeichen of another Rahmeneinsatz and leaves it unchanged", async () => {
     const db = await freshDb();
     const { symbol } = await aSymbolIn(db);
     const other = await aSymbolIn(db);
@@ -175,7 +175,7 @@ describe("unassignTraccarDevice", () => {
     expect(await listLogEntries(db, op.id)).toEqual([]);
   });
 
-  it("refuses a Kartenzeichen of another Einsatz", async () => {
+  it("refuses a Kartenzeichen of another Rahmeneinsatz", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
     await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
@@ -188,7 +188,7 @@ describe("unassignTraccarDevice", () => {
 });
 
 describe("applyTraccarPositions", () => {
-  it("moves every Kartenzeichen of the device and names their Einsätze", async () => {
+  it("moves every Kartenzeichen of the device and names their Rahmeneinsätze", async () => {
     const db = await freshDb();
     const a = await aSymbolIn(db);
     const b = await aSymbolIn(db);
@@ -224,7 +224,7 @@ describe("applyTraccarPositions", () => {
     });
   });
 
-  it("leaves a closed Einsatz alone, but keeps its assignment", async () => {
+  it("leaves a closed Rahmeneinsatz alone, but keeps its assignment", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
     await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
@@ -320,7 +320,7 @@ describe("markStaleTrackers", () => {
     ]);
   });
 
-  it("leaves fresh trackers, manual Kartenzeichen and closed Einsätze alone", async () => {
+  it("leaves fresh trackers, manual Kartenzeichen and closed Rahmeneinsätze alone", async () => {
     const db = await freshDb();
     const fresh = await tracked(db);
     const manual = await aSymbolIn(db);

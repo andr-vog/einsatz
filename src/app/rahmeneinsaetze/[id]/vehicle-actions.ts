@@ -15,7 +15,7 @@ import {
 } from "@/server/vehicles/frame-operation-vehicles";
 import { frameOperationAction } from "./frame-operation-action";
 
-/** Setzt ein Fahrzeug der Stammdaten in den Einsatz ein (Führung, Admin). */
+/** Setzt ein Fahrzeug der Stammdaten in den Rahmeneinsatz ein (Führung, Admin). */
 export async function deployVehicleAction(
   frameOperationId: string,
   vehicleId: string,
@@ -123,7 +123,7 @@ export async function setVehicleCrewAction(
 
 /**
  * Verknüpft ein eingesetztes Fahrzeug mit einem Kartenzeichen seines
- * Einsatzes, `null` löst die Verknüpfung (Kartenarbeit, auch Mitarbeit).
+ * Rahmeneinsatzes, `null` löst die Verknüpfung (Kartenarbeit, auch Mitarbeit).
  */
 export async function linkVehicleSymbolAction(
   frameOperationVehicleId: string,

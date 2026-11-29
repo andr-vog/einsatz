@@ -13,7 +13,7 @@ import {
   frameOperationOfVehicle,
 } from "./frame-operation-of";
 
-describe("the Einsatz of an object", () => {
+describe("the Rahmeneinsatz of an object", () => {
   it("is found from an ETB-Eintrag, a Stelle and a Stärkemeldung", async () => {
     const db = await freshDb();
     const f = await aJournalAndStrength(db);

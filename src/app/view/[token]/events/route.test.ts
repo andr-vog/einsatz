@@ -60,7 +60,7 @@ describe("a Live-Verbindung of the Ansicht", () => {
     expect(otherStream.ended()).toBe(false);
   });
 
-  it("ends within 30 seconds after its Einsatz was closed", async () => {
+  it("ends within 30 seconds after its Rahmeneinsatz was closed", async () => {
     const stream = await openAnsicht((await newViewLink()).token);
     await closeFrameOperation(db(), frameOperationId);
     await elapse(WITHIN_A_HEARTBEAT);
@@ -79,7 +79,7 @@ describe("a Live-Verbindung of the Ansicht", () => {
     expectAccepted(await openLiveEvents(token));
   });
 
-  it("still lets another Ansichtslink of the same Einsatz in", async () => {
+  it("still lets another Ansichtslink of the same Rahmeneinsatz in", async () => {
     const { token } = await newViewLink();
     await Promise.all(Array.from({ length: 50 }, () => openAnsicht(token)));
     expectAccepted(await openLiveEvents((await newViewLink("Presse")).token));

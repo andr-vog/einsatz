@@ -27,7 +27,7 @@ export function FrameOperationLifecycleActions({
           <ActionIcon
             variant="subtle"
             color="gray"
-            aria-label="Einsatz-Aktionen"
+            aria-label="Rahmeneinsatz-Aktionen"
           >
             ⋯
           </ActionIcon>
@@ -44,12 +44,12 @@ export function FrameOperationLifecycleActions({
       <ConfirmationModal
         opened={closeConfirmOpen}
         onClose={closeConfirm.close}
-        title={`Einsatz „${name}“ abschließen`}
+        title={`Rahmeneinsatz „${name}“ abschließen`}
         confirmLabel="Abschließen"
         onConfirm={onClose}
       >
         <Text>
-          Dabei werden alle Ansichtslinks dieses Einsatzes gelöscht. Sie
+          Dabei werden alle Ansichtslinks dieses Rahmeneinsatzes gelöscht. Sie
           funktionieren auch nach „Wieder öffnen“ nicht mehr.
         </Text>
       </ConfirmationModal>

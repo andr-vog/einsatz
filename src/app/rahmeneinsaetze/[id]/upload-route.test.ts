@@ -126,7 +126,7 @@ describe("formJson", () => {
     expect(formJson(form, "view")).toBeUndefined();
   });
 
-  it("refuses with 403 whoever may not work in the Einsatz, before running anything", async () => {
+  it("refuses with 403 whoever may not work in the Rahmeneinsatz, before running anything", async () => {
     const db = state.db as Db;
     const op = await insertFrameOperation(db, {
       name: "Lage",
@@ -158,7 +158,7 @@ describe("formJson", () => {
     }
   });
 
-  it("accepts an upload from a Mitarbeit assigned to the Einsatz", async () => {
+  it("accepts an upload from a Mitarbeit assigned to the Rahmeneinsatz", async () => {
     const db = state.db as Db;
     const op = await insertFrameOperation(db, {
       name: "Lage",

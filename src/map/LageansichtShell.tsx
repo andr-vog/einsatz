@@ -130,7 +130,7 @@ export function LageansichtShell({
         </Menu.Item>
         <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
         <Menu.Item component={Link} href="/rahmeneinsaetze">
-          Zurück zu Einsätze
+          Zurück zu Rahmeneinsätze
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
@@ -265,7 +265,7 @@ export function LageansichtShell({
       >
         <Text>
           Der aktuelle Kartenausschnitt wird zum Standard-Ausschnitt dieses
-          Einsatzes.
+          Rahmeneinsatzes.
         </Text>
       </ConfirmationModal>
     </AppShell>

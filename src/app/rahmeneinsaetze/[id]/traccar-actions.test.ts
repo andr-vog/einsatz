@@ -109,7 +109,7 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    listTraccarDevicesAction: "takes no Einsatz-ID",
+    listTraccarDevicesAction: "takes no Rahmeneinsatz-ID",
     assignTraccarDeviceAction: {
       error: NOT_FOUND,
       call: (a, b) => assignTraccarDeviceAction(b, a.symbolId, 7),

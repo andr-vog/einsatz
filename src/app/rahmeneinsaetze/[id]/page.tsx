@@ -230,7 +230,7 @@ export default async function LageansichtPage({
     speechRequest: v.speechRequest,
     mapSymbolId: v.mapSymbolId,
   }));
-  // Einsetzen nur Admin und Führung, und nur in einem aktiven Einsatz.
+  // Einsetzen nur Admin und Führung, und nur in einem aktiven Rahmeneinsatz.
   const deployable =
     canLead && frameOperation.status === "active"
       ? await listDeployableVehicles(db, frameOperation.id)

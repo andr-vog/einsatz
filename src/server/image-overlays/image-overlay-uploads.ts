@@ -53,7 +53,7 @@ export async function addImageOverlay(
 }
 
 /**
- * Ersetzt die Datei eines Bild-Overlays des Einsatzes `frameOperationId`; die
+ * Ersetzt die Datei eines Bild-Overlays des Rahmeneinsatzes `frameOperationId`; die
  * Platzierung bleibt.
  */
 export async function replaceImageOverlayImage(
@@ -66,7 +66,7 @@ export async function replaceImageOverlayImage(
   const name = trimmedName(file.name, "Der Dateiname");
   const existing = await getImageOverlay(db, overlayId);
   if (existing?.frameOperationId !== frameOperationId) {
-    // Vor dem Aufbereiten abbrechen – keine Datei in einem fremden Einsatz.
+    // Vor dem Aufbereiten abbrechen – keine Datei in einem fremden Rahmeneinsatz.
     throw new ValidationError(IMAGE_OVERLAY_NOT_FOUND);
   }
   const { webp, width, height } = await prepareUpload(file);

@@ -14,10 +14,10 @@ import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { listSymbolVehicles } from "@/server/vehicles/frame-operation-vehicles";
 
 /**
- * Lädt die Lage eines Einsatzes für eine login-freie Kartenansicht (Geräte- und
+ * Lädt die Lage eines Rahmeneinsatzes für eine login-freie Kartenansicht (Geräte- und
  * Ansichtslink). Ausgeblendete KML-Ebenen und Bild-Overlays bekommt der Browser
  * dort gar nicht erst. Bild-Overlays werden über die token-gebundene Route
- * `${basePath}/${token}` ausgeliefert. Null, wenn es den Einsatz nicht (mehr) gibt.
+ * `${basePath}/${token}` ausgeliefert. Null, wenn es den Rahmeneinsatz nicht (mehr) gibt.
  */
 export async function loadReadOnlySituationMap(
   db: Db,

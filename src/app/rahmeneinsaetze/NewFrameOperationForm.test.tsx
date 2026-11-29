@@ -11,7 +11,7 @@ describe("NewFrameOperationForm", () => {
     render(<NewFrameOperationForm action={async () => ({})} />);
     expect(screen.getByLabelText(/Bezeichnung/)).toBeRequired();
     expect(
-      screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      screen.getByRole("button", { name: "Rahmeneinsatz eröffnen" }),
     ).toBeInTheDocument();
   });
 
@@ -26,7 +26,7 @@ describe("NewFrameOperationForm", () => {
       target: { value: "Deich Nord" },
     });
     await userEvent.click(
-      screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      screen.getByRole("button", { name: "Rahmeneinsatz eröffnen" }),
     );
 
     expect(action).toHaveBeenCalled();
@@ -45,7 +45,7 @@ describe("NewFrameOperationForm", () => {
       target: { value: "Hochwasser" },
     });
     await userEvent.click(
-      screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      screen.getByRole("button", { name: "Rahmeneinsatz eröffnen" }),
     );
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Die Bezeichnung darf nicht leer sein.");
@@ -68,7 +68,7 @@ describe("NewFrameOperationForm", () => {
       target: { value: "Deich Nord" },
     });
     await userEvent.click(
-      screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      screen.getByRole("button", { name: "Rahmeneinsatz eröffnen" }),
     );
 
     await screen.findByRole("alert");

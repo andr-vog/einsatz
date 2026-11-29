@@ -52,7 +52,7 @@ export interface CirclePreviewSpec {
  * Imperatives Karten-Adapter-Interface. Die App spricht ausschließlich hierüber
  * mit der Karte, nie direkt mit Leaflet – so bleibt ein späterer Anbieterwechsel
  * ein eng umgrenzter Umbau. Marker werden per id gesetzt/entfernt (add/update/
- * remove) passend zum Reconciliation-Muster aus dem geladenen Einsatz-Zustand.
+ * remove) passend zum Reconciliation-Muster aus dem geladenen Rahmeneinsatz-Zustand.
  */
 export interface MapAdapter {
   getView(): MapView;

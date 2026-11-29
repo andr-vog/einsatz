@@ -166,7 +166,7 @@ export async function requireRight(right: Right): Promise<AuthenticatedUser> {
 }
 
 /**
- * Der Einsatz, um den es geht: seine ID, oder wie sie sich aus dem Objekt
+ * Der Rahmeneinsatz, um den es geht: seine ID, oder wie sie sich aus dem Objekt
  * ergibt, das eine Action ändert (`null`, wenn es das Objekt nicht gibt).
  */
 export type FrameOperationRef =
@@ -174,8 +174,8 @@ export type FrameOperationRef =
   | ((db: Queryable) => Promise<string | null>);
 
 /**
- * Erzwingt ein Recht in einem bestimmten Einsatz: Mitarbeit kommt nur in
- * Einsätze, denen sie zugewiesen ist. Wer alle Einsätze sieht, braucht keine
+ * Erzwingt ein Recht in einem bestimmten Rahmeneinsatz: Mitarbeit kommt nur in
+ * Rahmeneinsätze, denen sie zugewiesen ist. Wer alle Rahmeneinsätze sieht, braucht keine
  * Nachschau; für alle anderen gilt ein unbekanntes Objekt als fremd.
  */
 export async function requireFrameOperationRight(

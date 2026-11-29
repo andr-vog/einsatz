@@ -3,7 +3,7 @@ import { isUuid } from "@/server/db/uuid";
 
 type FrameOperationOf = (db: Queryable) => Promise<string | null>;
 
-/** Der Einsatz eines Objekts über eine Abfrage, die zu `id` die Einsatz-ID liefert. */
+/** Der Rahmeneinsatz eines Objekts über eine Abfrage, die zu `id` die Rahmeneinsatz-ID liefert. */
 const lookup =
   (sql: string) =>
   (id: string): FrameOperationOf =>
@@ -27,7 +27,7 @@ export const frameOperationOfStrengthReport = lookup(
     WHERE r.id = $1`,
 );
 
-/** Nur ein eingesetztes Fahrzeug; ein herausgelöstes gehört zu keinem Einsatz mehr. */
+/** Nur ein eingesetztes Fahrzeug; ein herausgelöstes gehört zu keinem Rahmeneinsatz mehr. */
 export const frameOperationOfVehicle = lookup(
   "SELECT frame_operation_id FROM frame_operation_vehicles WHERE id = $1 AND released_at IS NULL",
 );

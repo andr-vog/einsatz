@@ -90,7 +90,7 @@ expectBadCallsRejected(
   actions,
   {
     addKmlUrlAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         addKmlUrlAction(NOT_A_UUID, "Pegel", URL),
       ),
       rejects("a name as a number", "Der Name muss Text sein.", (f) =>
@@ -131,7 +131,7 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    addKmlUrlAction: "takes only the Einsatz-ID",
+    addKmlUrlAction: "takes only the Rahmeneinsatz-ID",
     setKmlVisibilityAction: {
       error: NOT_FOUND,
       call: (a, b) => setKmlVisibilityAction(b, a.kmlId, false),
@@ -203,13 +203,20 @@ describe("addKmlUrlAction", () => {
   });
 
   it.each([
-    ["no longer exists", randomUUID(), "Der Einsatz existiert nicht mehr."],
+    [
+      "no longer exists",
+      randomUUID(),
+      "Der Rahmeneinsatz existiert nicht mehr.",
+    ],
     ["is no UUID", NOT_A_UUID, INVALID_ID],
-  ])("refuses an Einsatz that %s before fetching", async (_, id, error) => {
-    expect(await addKmlUrlAction(id, "Pegel", URL)).toEqual({ error });
+  ])(
+    "refuses an Rahmeneinsatz that %s before fetching",
+    async (_, id, error) => {
+      expect(await addKmlUrlAction(id, "Pegel", URL)).toEqual({ error });
 
-    expect(state.fetchedUrls).toEqual([]);
-  });
+      expect(state.fetchedUrls).toEqual([]);
+    },
+  );
 
   expectLoadingFailuresHandled((frameOperationId) =>
     addKmlUrlAction(frameOperationId, "Neu", URL),

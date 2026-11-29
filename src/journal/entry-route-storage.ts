@@ -5,7 +5,7 @@ import {
   trimRouteValue,
 } from "./entry-route";
 
-/** Was ein Gerät sich je Gesamteinsatz von seinen neuen ETB-Einträgen merkt. */
+/** Was ein Gerät sich je Rahmeneinsatz von seinen neuen ETB-Einträgen merkt. */
 export interface EntryRouteMemory {
   sender: LastUsed;
   recipient: LastUsed;
@@ -21,7 +21,7 @@ export const NOTHING_REMEMBERED: EntryRouteMemory = {
 const storageKey = (frameOperationId: string) =>
   `einsatz:entryRoute:${frameOperationId}`;
 
-/** Liest, was dieser Browser sich zu den neuen Einträgen eines Gesamteinsatzes gemerkt hat. */
+/** Liest, was dieser Browser sich zu den neuen Einträgen eines Rahmeneinsatzes gemerkt hat. */
 export function readEntryRouteMemory(
   frameOperationId: string,
 ): EntryRouteMemory {
