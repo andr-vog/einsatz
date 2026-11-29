@@ -6,17 +6,25 @@ import { Box } from "@mantine/core";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
-import type { IncidentFormValues } from "@/incidents/IncidentForm";
+import type {
+  IncidentFormValues,
+  LocateResult,
+} from "@/incidents/IncidentForm";
 import {
   IncidentPanel,
   type IncidentPanelProps,
   type IncidentView,
 } from "@/incidents/IncidentPanel";
-import { type IncidentSite, withClosedIncidents } from "@/incidents/incident";
+import {
+  type IncidentSite,
+  siteHitNear,
+  withClosedIncidents,
+} from "@/incidents/incident";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
+import type { GeoHit } from "@/server/geocoder/geocoder";
 import { type StationView, StrengthPanel } from "@/strength/StrengthPanel";
 import type { StrengthValues } from "@/strength/strength";
 import { totalOf } from "@/strength/total";
@@ -226,37 +234,27 @@ export function SituationWorkspace({
         FALLBACK_VIEW,
       mapProps.symbols,
     );
-  // Eine neue Einsatzstelle kommt an die Adresse des Einsatzes, wie die
-  // Adresssuche sie findet (der erste Treffer); ohne Adresse oder Treffer in
-  // die Kartenmitte wie ein neues Kartenzeichen eines Fahrzeugs, mit einem
-  // Hinweis, sie zu verschieben. Liegt dort schon ein Kartenzeichen, rückt
-  // sie daneben.
-  const newSitePosition = async (
-    address: string | null,
-  ): Promise<{ position: { lat: number; lng: number }; notice?: string }> => {
-    let hit: { lat: number; lng: number } | undefined;
-    if (address) {
-      try {
-        [hit] = await mapProps.onGeocode(address);
-      } catch {
-        hit = undefined;
-      }
+  // „Auf Karte suchen“ im Formular eines neuen Einsatzes: die Adresssuche
+  // bevorzugt Treffer nahe der Kartenmitte; einer weiter als 25 km von ihr
+  // gilt als nicht gefunden. Nur auf Knopfdruck, sonst wird nichts gesucht.
+  const locateSite = async (address: string): Promise<LocateResult> => {
+    const view =
+      mapRef.current?.getView() ??
+      mapProps.frameOperationDefaultView ??
+      FALLBACK_VIEW;
+    const centre = { lat: view.lat, lng: view.lng };
+    let hits: GeoHit[] = [];
+    try {
+      hits = await mapProps.onGeocode(address, centre);
+    } catch {
+      hits = [];
     }
-    if (hit) {
-      const zoom = (mapRef.current?.getView() ?? FALLBACK_VIEW).zoom;
-      return {
-        position: freePosition(
-          { lat: hit.lat, lng: hit.lng, zoom },
-          mapProps.symbols,
-        ),
-      };
-    }
-    return {
-      position: symbolPosition(),
-      notice: address
-        ? `Adresse „${address}“ nicht gefunden – Einsatzstelle in der Kartenmitte angelegt, bitte auf der Lagekarte verschieben.`
-        : "Keine Adresse angegeben – Einsatzstelle in der Kartenmitte angelegt, bitte auf der Lagekarte verschieben.",
-    };
+    const hit = siteHitNear(hits, centre);
+    return hit
+      ? { hit }
+      : {
+          error: `„${address}“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.`,
+        };
   };
   const saveDefaultView = async (): Promise<ActionResult> => {
     const view = mapRef.current?.getView();
@@ -424,22 +422,21 @@ export function SituationWorkspace({
             onShowClosedChange={setShowClosedIncidents}
             selectedId={selectedIncidentId}
             onSelect={setSelectedIncidentId}
-            onCreate={async ({ site, ...values }) => {
-              if (site !== "new") {
-                return incidents.onCreate({
-                  ...values,
-                  site: site === "none" ? null : site,
-                });
-              }
-              const { position, notice } = await newSitePosition(
-                values.address,
-              );
-              const result = await incidents.onCreate({
+            onLocate={locateSite}
+            onCreate={({ site, ...values }) =>
+              incidents.onCreate({
                 ...values,
-                site: position,
-              });
-              return result.error ? result : { ...result, notice };
-            }}
+                // Ohne Suche kommt eine neue Einsatzstelle wie ein neues
+                // Kartenzeichen eines Fahrzeugs in die Kartenmitte; ein
+                // Treffer der Suche wird unverändert übernommen.
+                site:
+                  site === "none"
+                    ? null
+                    : site === "new"
+                      ? symbolPosition()
+                      : site,
+              })
+            }
           />
         </Box>
 

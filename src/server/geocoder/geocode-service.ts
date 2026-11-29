@@ -1,4 +1,5 @@
 import { shouldGeocode } from "@/map/search";
+import { isValidLatLng } from "@/server/validation";
 import { type Geocoder, type GeoHit, RateGate } from "./geocoder";
 import { photonGeocoder } from "./photon";
 
@@ -24,18 +25,19 @@ export const tokenLinkGeocodeGate = globalForGate.tokenLinkGeocodeGate;
  * Adress-Suche mit Guard (Anfragen, die kein Text, zu kurz oder zu lang sind,
  * unterdrückt), Rate-Limit und Fehler-Degradierung (bei Geocoder-Fehler leere
  * Liste, damit die Objektsuche nutzbar bleibt). Der Geocoder ist für Tests
- * injizierbar.
+ * injizierbar; mit `near` bevorzugt er Treffer nahe diesem Punkt.
  */
 export async function geocodeQuery(
   query: unknown,
   geocoder: Geocoder = photonGeocoder,
+  near?: unknown,
 ): Promise<GeoHit[]> {
   if (typeof query !== "string") return [];
   const q = query.trim();
   if (!isWorthGeocoding(q)) return [];
   if (!geocodeGate.tryAcquire()) return [];
   try {
-    return await geocoder.geocode(q);
+    return await geocoder.geocode(q, validPoint(near));
   } catch {
     return [];
   }
@@ -53,6 +55,15 @@ export async function geocodeQueryForTokenLink(
   if (!isWorthGeocoding(query.trim())) return [];
   if (!tokenLinkGeocodeGate.tryAcquire()) return [];
   return geocodeQuery(query, geocoder);
+}
+
+/** Ein Punkt aus der Action-Grenze, nur wenn er gültig ist; sonst keiner. */
+function validPoint(value: unknown): { lat: number; lng: number } | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { lat, lng } = value as { lat?: unknown; lng?: unknown };
+  return isValidLatLng(lat, lng)
+    ? { lat: lat as number, lng: lng as number }
+    : undefined;
 }
 
 function isWorthGeocoding(trimmedQuery: string): boolean {

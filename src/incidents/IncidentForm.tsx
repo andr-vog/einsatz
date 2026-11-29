@@ -5,6 +5,7 @@ import {
   Group,
   Select,
   Stack,
+  Text,
   Textarea,
   TextInput,
 } from "@mantine/core";
@@ -23,8 +24,25 @@ export interface IncidentFormValues {
   reportedAt: string | null;
 }
 
-/** Wo die Einsatzstelle liegt: keine, neu in der Kartenmitte, ein Kartenzeichen. */
-export type SiteChoice = "none" | "new" | { mapSymbolId: string };
+/**
+ * Wo die Einsatzstelle liegt: keine, neu in der Kartenmitte, neu an einer
+ * gefundenen Adresse oder ein vorhandenes Kartenzeichen.
+ */
+export type SiteChoice =
+  | "none"
+  | "new"
+  | { lat: number; lng: number }
+  | { mapSymbolId: string };
+
+/** Ein Treffer der Adresssuche für die Einsatzstelle. */
+export interface SiteHit {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
+/** Was „Auf Karte suchen“ ergibt: ein Treffer oder ein Hinweis. */
+export type LocateResult = { hit: SiteHit } | { error: string };
 
 /** Ein Kartenzeichen zur Wahl als Einsatzstelle. */
 export interface SiteOption {
@@ -34,17 +52,20 @@ export interface SiteOption {
 
 const NONE = "none";
 const NEW = "new";
+const FOUND = "found";
 
 /**
  * Anlegen und Bearbeiten eines Einsatzes. Beim Anlegen gibt es dazu einen
  * Freitext (erster Eintrag im ETB des Einsatzes) und die Wahl einer neuen
- * Einsatzstelle in der Kartenmitte.
+ * Einsatzstelle: in der Kartenmitte oder, nur nach „Auf Karte suchen“, an
+ * der gefundenen Adresse. Ohne den Knopf wird nichts gesucht.
  */
 export function IncidentForm({
   initial,
   siteOptions,
   currentSiteId,
   submitLabel,
+  onLocate,
   onSubmit,
   onCancel,
 }: {
@@ -54,6 +75,8 @@ export function IncidentForm({
   /** Beim Bearbeiten die bisherige Einsatzstelle. */
   currentSiteId?: string | null;
   submitLabel: string;
+  /** Sucht die Adresse auf der Karte; ohne gibt es den Knopf nicht. */
+  onLocate?: (address: string) => Promise<LocateResult>;
   onSubmit: (
     values: IncidentFormValues & { site: SiteChoice; freeText: string | null },
   ) => Promise<ActionResult>;
@@ -69,6 +92,38 @@ export function IncidentForm({
     creating ? NONE : (currentSiteId ?? NONE),
   );
   const [freeText, setFreeText] = useState("");
+  const [found, setFound] = useState<SiteHit | null>(null);
+  const [locateHint, setLocateHint] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  const changeAddress = (value: string) => {
+    setAddress(value);
+    // Ein Treffer gilt nur für die Adresse, nach der gesucht wurde.
+    if (found) {
+      setFound(null);
+      if (site === FOUND) setSite(NEW);
+    }
+    setLocateHint(null);
+  };
+
+  const locate = async () => {
+    if (!onLocate || !address.trim()) return;
+    setLocating(true);
+    try {
+      const result = await onLocate(address.trim());
+      if ("hit" in result) {
+        setFound(result.hit);
+        setSite(FOUND);
+        setLocateHint(null);
+      } else {
+        setFound(null);
+        if (site === FOUND) setSite(NEW);
+        setLocateHint(result.error);
+      }
+    } finally {
+      setLocating(false);
+    }
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -87,7 +142,13 @@ export function IncidentForm({
             ? initial.reportedAt
             : reportedAtFromTime(reportedTime, new Date()),
         site:
-          site === NONE ? "none" : site === NEW ? "new" : { mapSymbolId: site },
+          site === NONE
+            ? "none"
+            : site === NEW
+              ? "new"
+              : site === FOUND && found
+                ? { lat: found.lat, lng: found.lng }
+                : { mapSymbolId: site },
         freeText: freeText || null,
       });
       setError(result.error ?? null);
@@ -113,23 +174,48 @@ export function IncidentForm({
           value={keyword}
           onChange={(e) => setKeyword(e.currentTarget.value)}
         />
-        <TextInput
-          label="Ort"
-          placeholder="Adresse oder Beschreibung"
-          value={address}
-          onChange={(e) => setAddress(e.currentTarget.value)}
-        />
+        <Group align="flex-end" gap="xs" wrap="nowrap">
+          <TextInput
+            label="Ort"
+            placeholder="Adresse oder Beschreibung"
+            value={address}
+            onChange={(e) => changeAddress(e.currentTarget.value)}
+            style={{ flex: 1 }}
+          />
+          {creating && onLocate && (
+            <Button
+              variant="default"
+              disabled={!address.trim()}
+              loading={locating}
+              onClick={locate}
+            >
+              Auf Karte suchen
+            </Button>
+          )}
+        </Group>
+        {found && (
+          <Text size="sm" role="status">
+            Gefunden: {found.label}
+          </Text>
+        )}
+        {locateHint && (
+          <Text size="sm" c="orange.8" role="status">
+            {locateHint}
+          </Text>
+        )}
         <Select
           label="Einsatzstelle auf der Karte"
           allowDeselect={false}
           data={[
             { value: NONE, label: "Keine" },
             ...(creating
+              ? [{ value: NEW, label: "Neues Zeichen in der Kartenmitte" }]
+              : []),
+            ...(found
               ? [
                   {
-                    value: NEW,
-                    label:
-                      "Neues Zeichen an der Adresse, sonst in der Kartenmitte",
+                    value: FOUND,
+                    label: "Neues Zeichen an der gefundenen Adresse",
                   },
                 ]
               : []),

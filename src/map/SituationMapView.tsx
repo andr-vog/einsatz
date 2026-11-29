@@ -82,7 +82,11 @@ export interface SituationMapViewProps {
   onDelete: (id: string) => Promise<ActionResult>;
   /** Die Traccar-Actions; ohne eingerichtetes Traccar `null`. */
   traccar: TraccarActions | null;
-  onGeocode: (query: string) => Promise<GeoHit[]>;
+  /** Adresssuche; mit `near` bevorzugt sie Treffer nahe diesem Punkt. */
+  onGeocode: (
+    query: string,
+    near?: { lat: number; lng: number },
+  ) => Promise<GeoHit[]>;
   geocoderAttribution: string;
   areas: RenderedArea[];
   onCreateArea: (

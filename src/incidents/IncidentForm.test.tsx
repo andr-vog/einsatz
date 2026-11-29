@@ -29,9 +29,7 @@ describe("IncidentForm", () => {
       screen.getByRole("combobox", { name: "Einsatzstelle auf der Karte" }),
     );
     await userEvent.click(
-      screen.getByRole("option", {
-        name: "Neues Zeichen an der Adresse, sonst in der Kartenmitte",
-      }),
+      screen.getByRole("option", { name: "Neues Zeichen in der Kartenmitte" }),
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Einsatz eröffnen" }),
@@ -118,7 +116,7 @@ describe("IncidentForm", () => {
     expect(screen.queryByLabelText("Freitext")).toBeNull();
     expect(
       screen.queryByRole("option", {
-        name: "Neues Zeichen an der Adresse, sonst in der Kartenmitte",
+        name: "Neues Zeichen in der Kartenmitte",
       }),
     ).toBeNull();
     await userEvent.clear(screen.getByLabelText(/Bezeichnung/));
@@ -129,6 +127,122 @@ describe("IncidentForm", () => {
       title: "Läufer km 24",
       reportedAt: "2026-11-28T22:50:00.000Z",
       site: { mapSymbolId: "s1" },
+    });
+  });
+
+  describe("„Auf Karte suchen“", () => {
+    const HIT = { label: "Hauptstraße 23, Hamburg", lat: 53.55, lng: 10.01 };
+
+    function renderSearching(
+      onLocate: (
+        address: string,
+      ) => Promise<{ hit: typeof HIT } | { error: string }>,
+    ) {
+      const onSubmit = vi.fn(async () => ({}));
+      render(
+        <IncidentForm
+          siteOptions={SITES}
+          submitLabel="Einsatz eröffnen"
+          onLocate={onLocate}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+        />,
+      );
+      return onSubmit;
+    }
+    const search = () =>
+      userEvent.click(screen.getByRole("button", { name: "Auf Karte suchen" }));
+    const siteSelect = () =>
+      screen.getByRole("combobox", { name: "Einsatzstelle auf der Karte" });
+
+    it("searches only on request and only with an address", async () => {
+      const onLocate = vi.fn(async () => ({ hit: HIT }));
+      renderSearching(onLocate);
+
+      expect(
+        screen.getByRole("button", { name: "Auf Karte suchen" }),
+      ).toBeDisabled();
+      await userEvent.type(screen.getByLabelText("Ort"), "Hauptstraße 23");
+      expect(onLocate).not.toHaveBeenCalled();
+
+      await search();
+      expect(onLocate).toHaveBeenCalledWith("Hauptstraße 23");
+    });
+
+    it("places the new Einsatzstelle exactly at the hit", async () => {
+      const onSubmit = renderSearching(async () => ({ hit: HIT }));
+      await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+      await userEvent.type(screen.getByLabelText("Ort"), "Hauptstraße 23");
+
+      await search();
+
+      expect(
+        await screen.findByText("Gefunden: Hauptstraße 23, Hamburg"),
+      ).toBeVisible();
+      expect(siteSelect()).toHaveValue(
+        "Neues Zeichen an der gefundenen Adresse",
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+      expect(submitted(onSubmit).site).toEqual({ lat: 53.55, lng: 10.01 });
+    });
+
+    it("says when nothing was found and keeps the choice", async () => {
+      const onSubmit = renderSearching(async () => ({
+        error:
+          "„Nirgendwo 1“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.",
+      }));
+      await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+      await userEvent.type(screen.getByLabelText("Ort"), "Nirgendwo 1");
+
+      await search();
+
+      expect(
+        await screen.findByText(
+          "„Nirgendwo 1“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.",
+        ),
+      ).toBeVisible();
+      expect(siteSelect()).toHaveValue("Keine");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+      expect(submitted(onSubmit).site).toBe("none");
+    });
+
+    it("forgets the hit when the address changes afterwards", async () => {
+      renderSearching(async () => ({ hit: HIT }));
+      await userEvent.type(screen.getByLabelText("Ort"), "Hauptstraße 23");
+      await search();
+      await screen.findByText("Gefunden: Hauptstraße 23, Hamburg");
+
+      await userEvent.type(screen.getByLabelText("Ort"), "a");
+
+      expect(screen.queryByText(/^Gefunden:/)).toBeNull();
+      expect(siteSelect()).toHaveValue("Neues Zeichen in der Kartenmitte");
+    });
+
+    it("is not offered when editing", () => {
+      render(
+        <IncidentForm
+          initial={{
+            title: "Läufer",
+            keyword: null,
+            address: "Hauptstraße 23",
+            reporter: null,
+            reportedAt: "2026-11-29T13:05:00.000Z",
+            reportedTime: "14:05",
+          }}
+          siteOptions={SITES}
+          submitLabel="Speichern"
+          onLocate={async () => ({ hit: HIT })}
+          onSubmit={async () => ({})}
+          onCancel={() => {}}
+        />,
+      );
+      expect(
+        screen.queryByRole("button", { name: "Auf Karte suchen" }),
+      ).toBeNull();
     });
   });
 });

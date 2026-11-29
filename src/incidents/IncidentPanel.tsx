@@ -2,7 +2,6 @@
 
 import {
   ActionIcon,
-  Alert,
   Badge,
   Box,
   Button,
@@ -33,6 +32,7 @@ import {
 import {
   IncidentForm,
   type IncidentFormValues,
+  type LocateResult,
   type SiteChoice,
   type SiteOption,
 } from "./IncidentForm";
@@ -75,10 +75,11 @@ export interface IncidentPanelProps {
   /** Der geöffnete Einsatz; die Lageansicht legt danach das Layout fest. */
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  /** Gelingt das Anlegen mit einem Hinweis (`notice`), zeigt die Liste ihn an. */
   onCreate: (
     values: IncidentFormValues & { site: SiteChoice; freeText: string | null },
-  ) => Promise<ActionResult & { notice?: string }>;
+  ) => Promise<ActionResult>;
+  /** „Auf Karte suchen“ im Formular eines neuen Einsatzes. */
+  onLocate?: (address: string) => Promise<LocateResult>;
   onUpdate: (
     id: string,
     values: IncidentFormValues & { mapSymbolId: string | null },
@@ -108,7 +109,6 @@ export interface IncidentPanelProps {
 export function IncidentPanel(props: IncidentPanelProps) {
   const { incidents, vehicles, readOnly, showClosed, selectedId } = props;
   const [creating, setCreating] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const shown = incidents.filter((i) => showClosed || !i.closed);
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
   const open = incidents.filter((i) => !i.closed);
@@ -116,17 +116,6 @@ export function IncidentPanel(props: IncidentPanelProps) {
   return (
     <Box className="incident-panel" data-detail={selected ? "" : undefined}>
       <Stack className="incident-list" gap="sm">
-        {notice && (
-          <Alert
-            role="status"
-            color="blue"
-            withCloseButton
-            closeButtonLabel="Hinweis schließen"
-            onClose={() => setNotice(null)}
-          >
-            {notice}
-          </Alert>
-        )}
         <Group justify="space-between" gap="xs">
           <Switch
             label="Abgeschlossene zeigen"
@@ -187,13 +176,11 @@ export function IncidentPanel(props: IncidentPanelProps) {
         <IncidentForm
           siteOptions={props.siteOptions}
           submitLabel="Einsatz eröffnen"
+          onLocate={props.onLocate}
           onCancel={() => setCreating(false)}
           onSubmit={async (values) => {
             const result = await props.onCreate(values);
-            if (!result.error) {
-              setCreating(false);
-              setNotice(result.notice ?? null);
-            }
+            if (!result.error) setCreating(false);
             return result;
           }}
         />
@@ -456,7 +443,10 @@ function IncidentDetail(
           onSubmit={async ({ site, freeText: _, ...values }) => {
             const result = await props.onUpdate(incident.id, {
               ...values,
-              mapSymbolId: typeof site === "object" ? site.mapSymbolId : null,
+              mapSymbolId:
+                typeof site === "object" && "mapSymbolId" in site
+                  ? site.mapSymbolId
+                  : null,
             });
             if (!result.error) setEditing(false);
             return result;

@@ -7,6 +7,7 @@ import {
   incidentSymbolLabel,
   reportedAtFromTime,
   type SymbolIncident,
+  siteHitNear,
   withClosedIncidents,
 } from "./incident";
 
@@ -123,5 +124,29 @@ describe("reportedAtFromTime", () => {
     expect(reportedAtFromTime("11:00", summer)).toBe(
       "2026-07-01T09:00:00.000Z",
     );
+  });
+});
+
+describe("siteHitNear", () => {
+  const centre = { lat: 53.55, lng: 10.0 };
+
+  it("takes the first hit within 25 km of the map centre, exactly", () => {
+    const far = { label: "Hauptstraße 23, Bremen", lat: 53.08, lng: 8.8 };
+    const near = { label: "Hauptstraße 23, Hamburg", lat: 53.6, lng: 10.1 };
+    expect(siteHitNear([far, near], centre)).toEqual(near);
+  });
+
+  it("finds nothing when every hit is farther than 25 km, or there is none", () => {
+    // ~27 km nördlich der Kartenmitte
+    expect(
+      siteHitNear([{ label: "Weit", lat: 53.8, lng: 10.0 }], centre),
+    ).toBeNull();
+    expect(siteHitNear([], centre)).toBeNull();
+  });
+
+  it("counts a hit at 24 km as found", () => {
+    expect(
+      siteHitNear([{ label: "Nah", lat: 53.766, lng: 10.0 }], centre),
+    ).not.toBeNull();
   });
 });

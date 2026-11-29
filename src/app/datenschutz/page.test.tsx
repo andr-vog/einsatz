@@ -176,6 +176,18 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
+  it("says what the search for an Einsatzstelle sends to Photon, and that it runs only on request", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /photon\.komoot\.io/,
+        /„Auf Karte suchen“/,
+        /Koordinaten der Kartenmitte/,
+        /nur auf Knopfdruck/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
   it("names no external hosts but MapTiler and Photon", () => {
     render(<DatenschutzPage />);
     expect(namedHosts()).toEqual(["api.maptiler.com", "photon.komoot.io"]);

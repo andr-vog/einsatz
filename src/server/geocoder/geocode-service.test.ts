@@ -23,6 +23,21 @@ describe("geocodeQuery", () => {
     ]);
   });
 
+  it("hands a valid point to prefer nearby hits on, and drops an invalid one", async () => {
+    const geocoder = hamburg();
+    await geocodeQuery("Hamburg", geocoder, { lat: 53.5, lng: 10 });
+    geocodeGate.reset();
+    await geocodeQuery("Hamburg", geocoder, { lat: 91, lng: 10 });
+    geocodeGate.reset();
+    await geocodeQuery("Hamburg", geocoder, "Mitte" as never);
+
+    expect(geocoder.geocode.mock.calls).toEqual([
+      ["Hamburg", { lat: 53.5, lng: 10 }],
+      ["Hamburg", undefined],
+      ["Hamburg", undefined],
+    ]);
+  });
+
   it("skips the geocoder for a too-short query", async () => {
     const geocoder: Geocoder = { geocode: vi.fn() };
     expect(await geocodeQuery("ab", geocoder)).toEqual([]);

@@ -671,8 +671,8 @@ describe("SituationWorkspace", () => {
       entries: [],
     };
 
-    /** Legt über das Formular einen Einsatz mit neuer Einsatzstelle an. */
-    async function openWithNewSite(address: string | null) {
+    /** Öffnet das Formular „Neuer Einsatz“ mit Bezeichnung und Ort. */
+    async function newIncidentForm(address: string) {
       await selectMainView("Einsätze");
       await userEvent.click(
         within(pane("incidents")).getByRole("button", {
@@ -686,9 +686,18 @@ describe("SituationWorkspace", () => {
         within(dialog).getByLabelText(/Bezeichnung/),
         "Läufer",
       );
-      if (address) {
-        await userEvent.type(within(dialog).getByLabelText("Ort"), address);
-      }
+      await userEvent.type(within(dialog).getByLabelText("Ort"), address);
+      return dialog;
+    }
+    const open = (dialog: HTMLElement) =>
+      userEvent.click(
+        within(dialog).getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+
+    it("puts a new Einsatzstelle in the middle of the map and searches nothing without „Auf Karte suchen“", async () => {
+      const { props } = buildProps();
+      render(<SituationWorkspace {...props} />);
+      const dialog = await newIncidentForm("Hauptstraße 23");
       await userEvent.click(
         within(dialog).getByRole("combobox", {
           name: "Einsatzstelle auf der Karte",
@@ -696,103 +705,78 @@ describe("SituationWorkspace", () => {
       );
       await userEvent.click(
         screen.getByRole("option", {
-          name: "Neues Zeichen an der Adresse, sonst in der Kartenmitte",
+          name: "Neues Zeichen in der Kartenmitte",
         }),
       );
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Einsatz eröffnen" }),
-      );
-    }
 
-    it("puts a new Einsatzstelle where the address search finds the address", async () => {
-      const { props } = buildProps({
-        onGeocode: vi.fn(async () => [
-          { label: "Hauptstraße 23, Hamburg", lat: 53.55, lng: 10.01 },
-          { label: "Hauptstraße 23, Bremen", lat: 53.08, lng: 8.8 },
-        ]),
-      });
-      render(<SituationWorkspace {...props} />);
-
-      await openWithNewSite("Hauptstraße 23");
-
-      expect(props.onGeocode).toHaveBeenCalledWith("Hauptstraße 23");
-      expect(props.incidents.onCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          address: "Hauptstraße 23",
-          site: { lat: 53.55, lng: 10.01 },
-        }),
-      );
-      await vi.waitFor(() =>
-        expect(
-          screen.queryByRole("dialog", { name: "Neuer Einsatz" }),
-        ).toBeNull(),
-      );
-      expect(within(pane("incidents")).queryByRole("status")).toBeNull();
-    });
-
-    it.each([
-      [
-        "finds nothing",
-        vi.fn(async () => []),
-        "Adresse „Nirgendwo 1“ nicht gefunden – Einsatzstelle in der Kartenmitte angelegt, bitte auf der Lagekarte verschieben.",
-      ],
-      [
-        "fails",
-        vi.fn(async () => {
-          throw new Error("Photon nicht erreichbar");
-        }),
-        "Adresse „Nirgendwo 1“ nicht gefunden – Einsatzstelle in der Kartenmitte angelegt, bitte auf der Lagekarte verschieben.",
-      ],
-    ])(
-      "puts a new Einsatzstelle in the middle of the map, with a hint, when the address search %s",
-      async (_, onGeocode, hint) => {
-        const { props } = buildProps({ onGeocode });
-        render(<SituationWorkspace {...props} />);
-
-        await openWithNewSite("Nirgendwo 1");
-
-        expect(props.incidents.onCreate).toHaveBeenCalledWith(
-          expect.objectContaining({ site: { lat: 0, lng: 0 } }),
-        );
-        expect(
-          await within(pane("incidents")).findByRole("status"),
-        ).toHaveTextContent(hint);
-      },
-    );
-
-    it("puts a new Einsatzstelle without an address in the middle of the map, with a hint", async () => {
-      const { props } = buildProps();
-      render(<SituationWorkspace {...props} />);
-
-      await openWithNewSite(null);
+      await open(dialog);
 
       expect(props.onGeocode).not.toHaveBeenCalled();
       expect(props.incidents.onCreate).toHaveBeenCalledWith(
         expect.objectContaining({ site: { lat: 0, lng: 0 } }),
       );
-      const hint = await within(pane("incidents")).findByRole("status");
-      expect(hint).toHaveTextContent(
-        "Keine Adresse angegeben – Einsatzstelle in der Kartenmitte angelegt, bitte auf der Lagekarte verschieben.",
-      );
-      await userEvent.click(
-        within(hint).getByRole("button", { name: "Hinweis schließen" }),
-      );
-      expect(within(pane("incidents")).queryByRole("status")).toBeNull();
     });
 
-    it("shows no hint when opening the Einsatz fails", async () => {
-      const { props } = buildProps();
-      props.incidents.onCreate = vi.fn(async () => ({
-        error: "Die Bezeichnung darf nicht leer sein.",
-      }));
+    it("searches near the map centre on request and takes the first hit within 25 km exactly, even on another Kartenzeichen", async () => {
+      const { props } = buildProps({
+        // Ein Kartenzeichen genau dort: kein Versatz zur Seite.
+        symbols: [aSymbol({ id: "da", lat: 0.05, lng: 0.05 })],
+        onGeocode: vi.fn(async () => [
+          { label: "Hauptstraße 23, weit weg", lat: 1, lng: 1 },
+          { label: "Hauptstraße 23, nah", lat: 0.05, lng: 0.05 },
+        ]),
+      });
       render(<SituationWorkspace {...props} />);
+      const dialog = await newIncidentForm("Hauptstraße 23");
 
-      await openWithNewSite(null);
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Auf Karte suchen" }),
+      );
+      expect(
+        await within(dialog).findByText("Gefunden: Hauptstraße 23, nah"),
+      ).toBeVisible();
+      await open(dialog);
+
+      expect(props.onGeocode).toHaveBeenCalledWith("Hauptstraße 23", {
+        lat: 0,
+        lng: 0,
+      });
+      expect(props.incidents.onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ site: { lat: 0.05, lng: 0.05 } }),
+      );
+    });
+
+    it.each([
+      [
+        "finds only hits farther than 25 km",
+        vi.fn(async () => [{ label: "Weit", lat: 1, lng: 1 }]),
+      ],
+      ["finds nothing", vi.fn(async () => [])],
+      [
+        "fails",
+        vi.fn(async () => {
+          throw new Error("Photon nicht erreichbar");
+        }),
+      ],
+    ])("says so in the form when the search %s", async (_, onGeocode) => {
+      const { props } = buildProps({ onGeocode });
+      render(<SituationWorkspace {...props} />);
+      const dialog = await newIncidentForm("Nirgendwo 1");
+
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Auf Karte suchen" }),
+      );
 
       expect(
-        await screen.findByText("Die Bezeichnung darf nicht leer sein."),
-      ).toBeInTheDocument();
-      expect(within(pane("incidents")).queryByRole("status")).toBeNull();
+        await within(dialog).findByText(
+          "„Nirgendwo 1“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.",
+        ),
+      ).toBeVisible();
+      expect(
+        within(dialog).getByRole("combobox", {
+          name: "Einsatzstelle auf der Karte",
+        }),
+      ).toHaveValue("Keine");
     });
 
     it("widens the sidebar for an opened Einsatz", async () => {

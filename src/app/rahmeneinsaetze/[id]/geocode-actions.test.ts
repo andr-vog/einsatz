@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   db: undefined as unknown,
   token: undefined as string | undefined,
   photonQueries: [] as string[],
+  photonNear: [] as unknown[],
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("next/headers", () => ({
@@ -22,8 +23,9 @@ vi.mock("next/navigation", async (original) => ({
 }));
 vi.mock("@/server/geocoder/photon", () => ({
   photonGeocoder: {
-    geocode: async (query: string) => {
+    geocode: async (query: string, near?: unknown) => {
       state.photonQueries.push(query);
+      state.photonNear.push(near);
       return [{ label: "Hamburg", lat: 53.55, lng: 9.99 }];
     },
   },
@@ -54,6 +56,7 @@ beforeEach(async () => {
   state.db = await freshDb();
   state.token = undefined;
   state.photonQueries = [];
+  state.photonNear = [];
   geocodeGate.reset();
 });
 
@@ -98,5 +101,17 @@ describe("geocodeAddressAction", () => {
     expect(await geocodeAddressAction(op.id, "Hamburg")).toEqual([
       { label: "Hamburg", lat: 53.55, lng: 9.99 },
     ]);
+  });
+
+  it("prefers hits near the map centre it is given", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+
+    await geocodeAddressAction(op.id, "Hauptstraße 23", { lat: 53.5, lng: 10 });
+
+    expect(state.photonNear).toEqual([{ lat: 53.5, lng: 10 }]);
   });
 });
