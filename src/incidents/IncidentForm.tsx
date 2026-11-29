@@ -125,7 +125,13 @@ export function IncidentForm({
           data={[
             { value: NONE, label: "Keine" },
             ...(creating
-              ? [{ value: NEW, label: "Neues Zeichen in der Kartenmitte" }]
+              ? [
+                  {
+                    value: NEW,
+                    label:
+                      "Neues Zeichen an der Adresse, sonst in der Kartenmitte",
+                  },
+                ]
               : []),
             ...siteOptions.map((o) => ({ value: o.id, label: o.label })),
           ]}

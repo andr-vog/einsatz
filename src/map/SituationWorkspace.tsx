@@ -226,6 +226,38 @@ export function SituationWorkspace({
         FALLBACK_VIEW,
       mapProps.symbols,
     );
+  // Eine neue Einsatzstelle kommt an die Adresse des Einsatzes, wie die
+  // Adresssuche sie findet (der erste Treffer); ohne Adresse oder Treffer in
+  // die Kartenmitte wie ein neues Kartenzeichen eines Fahrzeugs, mit einem
+  // Hinweis, sie zu verschieben. Liegt dort schon ein Kartenzeichen, rückt
+  // sie daneben.
+  const newSitePosition = async (
+    address: string | null,
+  ): Promise<{ position: { lat: number; lng: number }; notice?: string }> => {
+    let hit: { lat: number; lng: number } | undefined;
+    if (address) {
+      try {
+        [hit] = await mapProps.onGeocode(address);
+      } catch {
+        hit = undefined;
+      }
+    }
+    if (hit) {
+      const zoom = (mapRef.current?.getView() ?? FALLBACK_VIEW).zoom;
+      return {
+        position: freePosition(
+          { lat: hit.lat, lng: hit.lng, zoom },
+          mapProps.symbols,
+        ),
+      };
+    }
+    return {
+      position: symbolPosition(),
+      notice: address
+        ? `Adresse „${address}“ nicht gefunden – Einsatzstelle in der Kartenmitte angelegt, bitte auf der Lagekarte verschieben.`
+        : "Keine Adresse angegeben – Einsatzstelle in der Kartenmitte angelegt, bitte auf der Lagekarte verschieben.",
+    };
+  };
   const saveDefaultView = async (): Promise<ActionResult> => {
     const view = mapRef.current?.getView();
     if (!view) return { error: MAP_LOADING };
@@ -392,20 +424,22 @@ export function SituationWorkspace({
             onShowClosedChange={setShowClosedIncidents}
             selectedId={selectedIncidentId}
             onSelect={setSelectedIncidentId}
-            onCreate={({ site, ...values }) =>
-              incidents.onCreate({
+            onCreate={async ({ site, ...values }) => {
+              if (site !== "new") {
+                return incidents.onCreate({
+                  ...values,
+                  site: site === "none" ? null : site,
+                });
+              }
+              const { position, notice } = await newSitePosition(
+                values.address,
+              );
+              const result = await incidents.onCreate({
                 ...values,
-                // Eine neue Einsatzstelle kommt wie ein neues Kartenzeichen
-                // eines Fahrzeugs in die Kartenmitte; verschieben lässt sie
-                // sich danach auf der Lagekarte.
-                site:
-                  site === "none"
-                    ? null
-                    : site === "new"
-                      ? symbolPosition()
-                      : site,
-              })
-            }
+                site: position,
+              });
+              return result.error ? result : { ...result, notice };
+            }}
           />
         </Box>
 

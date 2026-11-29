@@ -29,7 +29,9 @@ describe("IncidentForm", () => {
       screen.getByRole("combobox", { name: "Einsatzstelle auf der Karte" }),
     );
     await userEvent.click(
-      screen.getByRole("option", { name: "Neues Zeichen in der Kartenmitte" }),
+      screen.getByRole("option", {
+        name: "Neues Zeichen an der Adresse, sonst in der Kartenmitte",
+      }),
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Einsatz eröffnen" }),
@@ -116,7 +118,7 @@ describe("IncidentForm", () => {
     expect(screen.queryByLabelText("Freitext")).toBeNull();
     expect(
       screen.queryByRole("option", {
-        name: "Neues Zeichen in der Kartenmitte",
+        name: "Neues Zeichen an der Adresse, sonst in der Kartenmitte",
       }),
     ).toBeNull();
     await userEvent.clear(screen.getByLabelText(/Bezeichnung/));
