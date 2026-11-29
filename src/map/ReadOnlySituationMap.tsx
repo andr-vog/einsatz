@@ -33,6 +33,8 @@ export interface ReadOnlySituationMapData {
   token: string;
   frameOperationId: string;
   frameOperationDefaultView: MapView | null;
+  /** Der Standardausschnitt der Organisation, falls der Rahmeneinsatz keinen hat. */
+  organizationDefaultView: MapView | null;
   tileUrl: string;
   attribution: string;
   symbols: StatefulSymbol[];
@@ -62,6 +64,7 @@ export function ReadOnlySituationMap({
   token,
   frameOperationId,
   frameOperationDefaultView,
+  organizationDefaultView,
   tileUrl,
   attribution,
   symbols,
@@ -116,6 +119,7 @@ export function ReadOnlySituationMap({
         readOnly
         frameOperationId={frameOperationId}
         frameOperationDefaultView={frameOperationDefaultView}
+        organizationDefaultView={organizationDefaultView}
         tileUrl={tileUrl}
         attribution={attribution}
         symbols={placed}

@@ -20,6 +20,7 @@ function renderMap(over: Props = {}) {
   const base = {
     frameOperationId: "op-x",
     frameOperationDefaultView: dflt,
+    organizationDefaultView: null,
     tileUrl: "https://tiles.example/{z}/{x}/{y}.png",
     attribution: "© OpenStreetMap-Mitwirkende",
     factory: fake.factory,
@@ -45,6 +46,16 @@ describe("SituationMap", () => {
     const { captured, ready } = renderMap();
     await ready();
     expect(captured.options?.initialView).toEqual(dflt);
+  });
+
+  it("initialises the map at the organisation's Standardausschnitt when the Rahmeneinsatz has none", async () => {
+    const organization: MapView = { lat: 48.9, lng: 9.3, zoom: 13 };
+    const { captured, ready } = renderMap({
+      frameOperationDefaultView: null,
+      organizationDefaultView: organization,
+    });
+    await ready();
+    expect(captured.options?.initialView).toEqual(organization);
   });
 
   it("prefers the browser-local last view over the frame operation default", async () => {

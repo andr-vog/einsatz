@@ -1,9 +1,12 @@
 import { Alert, Container, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
+import { mapTileConfig } from "@/map/tiles";
 import { requireRight } from "@/server/auth/current-user";
+import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { listOrganizationalUnits } from "@/server/masterdata/organizational-units";
 import { listVehicles } from "@/server/masterdata/vehicles";
+import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { traccar } from "@/server/traccar/traccar";
 import {
   createOrganizationalUnitAction,
@@ -13,6 +16,8 @@ import {
   updateOrganizationalUnitAction,
   updateVehicleAction,
 } from "./actions";
+import { DefaultViewPanel } from "./DefaultViewPanel";
+import { setOrganizationDefaultViewAction } from "./default-view-actions";
 import { OrganizationalUnitsPanel } from "./OrganizationalUnitsPanel";
 import type { DeviceOption } from "./VehicleForm";
 import { VehiclesPanel } from "./VehiclesPanel";
@@ -40,8 +45,12 @@ async function traccarDevices(): Promise<{
 }
 
 export default async function MasterDataPage() {
-  await requireRight("stammdaten-pflegen");
+  const user = await requireRight("stammdaten-pflegen");
   const db = getDb();
+  // Der Standardausschnitt der Organisation ist eine Einstellung: nur für Admins.
+  const defaultView = hasRight(user.role, "einstellungen-ändern")
+    ? { view: await readOrganizationDefaultView(db), ...mapTileConfig() }
+    : null;
   const units = await listOrganizationalUnits(db);
   const vehicles = await listVehicles(db);
   const { devices, unreachable } = await traccarDevices();
@@ -72,6 +81,14 @@ export default async function MasterDataPage() {
           onUpdate={updateOrganizationalUnitAction}
           onSetActive={setOrganizationalUnitActiveAction}
         />
+        {defaultView && (
+          <DefaultViewPanel
+            defaultView={defaultView.view}
+            tileUrl={defaultView.tileUrl}
+            attribution={defaultView.attribution}
+            onSave={setOrganizationDefaultViewAction}
+          />
+        )}
       </Stack>
     </Container>
   );

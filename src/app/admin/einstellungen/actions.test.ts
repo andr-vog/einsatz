@@ -67,8 +67,12 @@ describe("setTwoFactorForAllAction", () => {
   it("switches „2FA für alle“ on and off", async () => {
     await actAs("admin");
     expect(await setTwoFactorForAllAction(true)).toEqual({});
-    expect(await readAppSettings(db)).toEqual({ twoFactorForAll: true });
+    expect(await readAppSettings(db)).toMatchObject({
+      twoFactorForAll: true,
+    });
     expect(await setTwoFactorForAllAction(false)).toEqual({});
-    expect(await readAppSettings(db)).toEqual({ twoFactorForAll: false });
+    expect(await readAppSettings(db)).toMatchObject({
+      twoFactorForAll: false,
+    });
   });
 });

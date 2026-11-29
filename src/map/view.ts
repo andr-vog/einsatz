@@ -22,17 +22,28 @@ export interface ViewExtent extends LatLng {
  */
 export const MAX_TILE_ZOOM = 19;
 
-/** Fallback, wenn weder ein lokaler noch ein Rahmeneinsatz-Standardausschnitt existiert: Mitte Deutschlands. */
-export const FALLBACK_VIEW: MapView = { lat: 51.1633, lng: 10.4477, zoom: 6 };
+/**
+ * Fallback, wenn weder ein lokaler noch ein Standardausschnitt des
+ * Rahmeneinsatzes oder der Organisation existiert: der Raum Steinheim an der
+ * Murr/Großbottwar.
+ */
+export const FALLBACK_VIEW: MapView = { lat: 48.984, lng: 9.288, zoom: 12 };
 
 /**
  * Wählt den Startausschnitt beim Öffnen der Lagekarte: der lokal je Browser
  * zuletzt genutzte Ausschnitt hat Vorrang, sonst der Standardausschnitt des
- * Rahmeneinsatzes, sonst der Fallback.
+ * Rahmeneinsatzes, sonst der Standardausschnitt der Organisation, sonst der
+ * Fallback.
  */
 export function chooseInitialView(
   localLastView: MapView | null,
   frameOperationDefaultView: MapView | null,
+  organizationDefaultView: MapView | null,
 ): MapView {
-  return localLastView ?? frameOperationDefaultView ?? FALLBACK_VIEW;
+  return (
+    localLastView ??
+    frameOperationDefaultView ??
+    organizationDefaultView ??
+    FALLBACK_VIEW
+  );
 }

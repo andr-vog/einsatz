@@ -9,6 +9,7 @@ import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { createKmlOverlay, setKmlVisibility } from "@/server/kml/kml-overlays";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
+import { setOrganizationDefaultView } from "@/server/settings/app-settings";
 import {
   createVehicleSymbol,
   deployVehicle,
@@ -39,6 +40,28 @@ describe("loadReadOnlySituationMap", () => {
         aspect: 2,
       }),
     ]);
+  });
+
+  it("brings the organisation's Standardausschnitt for a Rahmeneinsatz without one", async () => {
+    const db = await freshDb();
+    await setOrganizationDefaultView(
+      db,
+      { lat: 49, lng: 9.3, zoom: 13 },
+      "chef",
+    );
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+
+    const map = await loadReadOnlySituationMap(db, op.id, "/view", "tok");
+
+    expect(map?.frameOperationDefaultView).toBeNull();
+    expect(map?.organizationDefaultView).toEqual({
+      lat: 49,
+      lng: 9.3,
+      zoom: 13,
+    });
   });
 
   it("shows the status of a linked vehicle on its Kartenzeichen", async () => {
