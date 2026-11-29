@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { incidentName } from "@/incidents/incident";
 import {
   COMPOSITION_AXES,
   MAX_COMPOSITION_FIELD_LENGTH,
@@ -184,6 +185,13 @@ export async function deleteMapSymbol(
         WHERE map_symbol_id = $1 AND frame_operation_id = $2 AND released_at IS NULL`,
       [id, frameOperationId],
     );
+    // Ebenso verliert ein Einsatz nur seine Einsatzstelle; auch das sagt das
+    // Protokoll.
+    const { rows: sites } = await tx.query<{ number: number }>(
+      `SELECT number FROM incidents
+        WHERE map_symbol_id = $1 AND frame_operation_id = $2 ORDER BY number`,
+      [id, frameOperationId],
+    );
     const { rows } = await tx.query<{
       composition: SymbolComposition;
       traccar_device_id: number | null;
@@ -194,6 +202,14 @@ export async function deleteMapSymbol(
     );
     assertFound(rows);
     const { composition, traccar_device_id } = rows[0];
+    for (const { number } of sites) {
+      await appendLogEntry(tx, {
+        frameOperationId,
+        kind: "einsatz-geändert",
+        actor,
+        text: `Einsatzstelle von ${incidentName(number)} gelöscht`,
+      });
+    }
     if (linked[0]) {
       await appendLogEntry(tx, {
         frameOperationId,
