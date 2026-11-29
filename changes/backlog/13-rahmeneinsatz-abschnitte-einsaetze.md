@@ -22,14 +22,16 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 ## Umsetzung in drei Schritten
 
 1. `feature/rahmeneinsatz-umbenennung`: Umbenennung ohne Verhaltensänderung (erledigt, siehe oben).
-2. `feature/einsaetze`: Einsätze unter einem Rahmeneinsatz mit den Regeln unten.
+2. `feature/einsaetze`: Einsätze unter einem Rahmeneinsatz mit den Regeln unten (erledigt):
+   - Migration 037: Tabelle `incidents` (laufende Nummer je Rahmeneinsatz, `owns_site` für eine selbst angelegte Einsatzstelle), `journal_entries.incident_id` (ETB je Einsatz, Nummern je ETB) und `frame_operation_vehicles.incident_id` (Zuweisung), beide über einen zusammengesetzten Fremdschlüssel an einen Einsatz desselben Rahmeneinsatzes gebunden. Die Meilensteine des Rahmeneinsatzes heißen seitdem `rahmeneinsatz-eröffnet`/`-geschlossen`.
+   - Oberfläche: Hauptbereich „Einsätze“ in der Lageansicht (Liste, Detailansicht, Formular); in der Fahrzeugübersicht „E 3“ am Fahrzeug und „Einsatz zuweisen …“.
 3. `feature/abschnitte`: optionale Abschnitte zwischen Rahmeneinsatz und Einsatz.
 
 ## Entscheidungen
 
 - **Anlegen:** Bezeichnung Pflicht; optional Stichwort (eigenes Freitextfeld), Ort, Melder, Freitext (wird erster Eintrag im ETB des Einsatzes) und ein abweichender Meldezeitpunkt (Nachtragung; Standard ist die Anlagezeit). Bezeichnung, Stichwort, Ort, Melder und Meldezeitpunkt bleiben änderbar; jede Änderung steht im technischen Protokoll des Rahmeneinsatzes.
 - **Nummerierung:** laufende Nummer je Rahmeneinsatz ab 1. Anzeige „E 3“ auf der Karte und in Listen, „Einsatz 3“ in Texten und im ETB.
-- **Einsatzort auf der Lagekarte:** Beim Anlegen mit Ort auf der Karte entsteht ein mit dem Einsatz verknüpftes Kartenzeichen „Einsatzstelle“ mit passendem DV-102-Zeichen (Vorschlag folgt mit Schritt 2). Alternativ ist ein vorhandenes Kartenzeichen wählbar. Nach dem Abschluss wird das Zeichen ausgeblendet, nicht gelöscht; ein Schalter „Abgeschlossene zeigen“ blendet es wieder ein.
+- **Einsatzort auf der Lagekarte:** Beim Anlegen mit Ort auf der Karte entsteht ein mit dem Einsatz verknüpftes Kartenzeichen „Einsatzstelle“ mit dem DV-102-Grundzeichen „Anlass, Ereignis“ (ohne Symbol, weil ein Einsatz nicht immer eine verletzte Person ist) und der Bezeichnung „E 3“; es entsteht in der Kartenmitte und lässt sich auf der Lagekarte verschieben. Alternativ ist ein vorhandenes Kartenzeichen wählbar. Nach dem Abschluss wird das Zeichen ausgeblendet, nicht gelöscht; ein Schalter „Abgeschlossene zeigen“ blendet es (ausgegraut) wieder ein. Ein nur gewähltes, vorhandenes Kartenzeichen bleibt sichtbar und verliert lediglich den Hinweis auf den abgeschlossenen Einsatz.
 - **Rechte:** Einsätze anlegen, Fahrzeuge zuweisen und Einsätze abschließen dürfen Admin, Führung und Mitarbeit (mit Zuweisung zum Rahmeneinsatz). Wieder öffnen nur Führung und Admin.
 - **Umdisponieren:** Ein Fahrzeug darf direkt von einem offenen Einsatz in einen anderen wechseln; im technischen Protokoll als Rückkehr in den Pool plus Zuweisung. Ein zugewiesenes Fahrzeug lässt sich nicht aus dem Pool herauslösen („erst zurück in den Pool“).
 - **Abschluss eines Einsatzes:** Seine Fahrzeuge kehren in derselben Transaktion in den Pool zurück, ihr FMS-Status bleibt. Ein abgeschlossener Einsatz nimmt keine Zuweisungen und keine ETB-Einträge mehr an.

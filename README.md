@@ -44,6 +44,14 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   stehen getrennt neben denen der Stärkemeldungen. Jede Änderung steht im ETB
   und im technischen Einsatzprotokoll. Ein Fahrzeug lässt sich mit einem
   Kartenzeichen verknüpfen, das dann seinen Status zeigt.
+- **Einsätze** unter dem Rahmeneinsatz (z. B. ein verletzter Läufer):
+  laufende Nummer („E 3“), Bezeichnung, Stichwort, Ort, Melder und
+  Meldezeitpunkt, optional eine Einsatzstelle auf der Lagekarte, ein eigenes
+  ETB. Fahrzeuge aus dem Pool werden zugewiesen (auch direkt aus einem
+  anderen Einsatz) und kehren mit dem Abschluss in den Pool zurück. Ihr
+  Status steht dann im ETB des Einsatzes, Zuweisungen nur im technischen
+  Protokoll; das ETB des Rahmeneinsatzes erhält nur Eröffnung und Abschluss.
+  Ansichtslinks zeigen eine Einsatzstelle nur als „E 3“.
 - **Live-Punkt** am Funkrufnamen jedes Kartenzeichens: grün bei einer
   Traccar-Position jünger als 3 Minuten, rot bei einer veralteten, grau ohne
   Tracker; auch auf der Karte der Ansichtslinks.
@@ -82,9 +90,7 @@ stehen an:
 - Passkeys – Voraussetzung, bevor die App im Netz erreichbar ist.
 - Fahrzeuge im Einsatz mit automatischer Übernahme des Traccar-Geräts aus den
   Stammdaten.
-- Abschnitte und Einsätze unter dem Rahmeneinsatz: Der Rahmeneinsatz führt
-  ETB, Lagekarte und Fahrzeugpool; Fahrzeuge werden einzelnen Einsätzen
-  zugewiesen und kehren danach in den Pool zurück.
+- Abschnitte als optionale Gruppierung der Einsätze eines Rahmeneinsatzes.
 - Einsatzabschluss mit ETB und technischem Protokoll als PDF/A und Versand per
   E-Mail.
 
@@ -199,6 +205,11 @@ es den Nutzer nicht gibt oder das Konto nicht gesperrt ist.
 Jedes Update führt beim Start die Migrationen aus. Hinweise zu einzelnen
 Updates:
 
+- **Einsätze (Migration `037_incidents.sql`):** legt die Einsätze unter dem
+  Rahmeneinsatz an und stellt die Typen der Meilensteine bestehender
+  ETB-Einträge auf `rahmeneinsatz-eröffnet`/`-geschlossen` um; die Texte
+  bleiben. Statuswechsel eines Fahrzeugs im Pool stehen ab jetzt nur noch im
+  technischen Protokoll, nicht mehr im ETB des Rahmeneinsatzes.
 - **Rahmeneinsatz (Migration `036_frame_operations.sql`):** Der bisherige
   Einsatz heißt jetzt Rahmeneinsatz. Die Migration benennt Tabellen und
   Spalten um (`operations` → `frame_operations`, `operation_id` →
