@@ -10,6 +10,8 @@ export type OperationLogKind =
   | "traccar-live"
   | "mitarbeit-zugewiesen"
   | "mitarbeit-entzogen"
+  | "fahrzeug-eingesetzt"
+  | "fahrzeug-herausgelöst"
   // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
   | "gerätelinks-eingeschaltet"
   | "gerätelinks-ausgeschaltet";

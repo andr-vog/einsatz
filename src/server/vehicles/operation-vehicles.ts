@@ -1,0 +1,304 @@
+import { randomUUID } from "node:crypto";
+import { NO_ROUTE } from "@/journal/entry-route";
+import type { JournalEntryType } from "@/journal/entry-type";
+import type { SymbolComposition } from "@/map/composition";
+import type { Crew } from "@/masterdata/master-data";
+import type { Db, Queryable } from "@/server/db/db";
+import { isUniqueViolation } from "@/server/db/db";
+import { appendEntry } from "@/server/journal/journal";
+import {
+  appendLogEntry,
+  type OperationLogKind,
+} from "@/server/operationlog/operation-log";
+import { operationOfVehicle } from "@/server/operations/operation-of";
+import { assertUuid, ValidationError } from "@/server/validation";
+import { formatStrength } from "@/strength/strength";
+
+/** Ein Fahrzeug der Stammdaten, eingesetzt in einen Einsatz (Backlog 06). */
+export interface OperationVehicle {
+  id: string;
+  operationId: string;
+  vehicleId: string;
+  callSign: string;
+  vehicleType: string;
+  organizationalUnitName: string | null;
+  composition: SymbolComposition | null;
+  crew: Crew;
+  status: number;
+  statusChangedAt: Date;
+  speechRequest: number | null;
+  speechRequestedAt: Date | null;
+  mapSymbolId: string | null;
+  deployedAt: Date;
+}
+
+interface Row {
+  id: string;
+  operation_id: string;
+  vehicle_id: string;
+  call_sign: string;
+  vehicle_type: string;
+  organizational_unit_name: string | null;
+  composition: SymbolComposition | null;
+  leaders: number;
+  sub_leaders: number;
+  crew: number;
+  status: number;
+  status_changed_at: string | Date;
+  speech_request: number | null;
+  speech_requested_at: string | Date | null;
+  map_symbol_id: string | null;
+  deployed_at: string | Date;
+}
+
+const toOperationVehicle = (row: Row): OperationVehicle => ({
+  id: row.id,
+  operationId: row.operation_id,
+  vehicleId: row.vehicle_id,
+  callSign: row.call_sign,
+  vehicleType: row.vehicle_type,
+  organizationalUnitName: row.organizational_unit_name,
+  composition: row.composition,
+  crew: { leaders: row.leaders, subLeaders: row.sub_leaders, crew: row.crew },
+  status: row.status,
+  statusChangedAt: new Date(row.status_changed_at),
+  speechRequest: row.speech_request,
+  speechRequestedAt: row.speech_requested_at
+    ? new Date(row.speech_requested_at)
+    : null,
+  mapSymbolId: row.map_symbol_id,
+  deployedAt: new Date(row.deployed_at),
+});
+
+const COLUMNS = `id, operation_id, vehicle_id, call_sign, vehicle_type,
+  organizational_unit_name, composition, leaders, sub_leaders, crew, status,
+  status_changed_at, speech_request, speech_requested_at, map_symbol_id,
+  deployed_at`;
+
+/** Ein aktives Fahrzeug der Stammdaten, das sich einsetzen lässt. */
+export interface DeployableVehicle {
+  id: string;
+  callSign: string;
+  vehicleType: string;
+  organizationalUnitName: string | null;
+}
+
+/** Die aktiven Fahrzeuge, die in diesem Einsatz nicht eingesetzt sind. */
+export async function listDeployableVehicles(
+  db: Queryable,
+  operationId: string,
+): Promise<DeployableVehicle[]> {
+  assertUuid(operationId);
+  const { rows } = await db.query<{
+    id: string;
+    call_sign: string;
+    vehicle_type: string;
+    unit_name: string | null;
+  }>(
+    `SELECT v.id, v.call_sign, v.vehicle_type, u.name AS unit_name
+       FROM vehicles v
+       LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
+      WHERE v.active
+        AND NOT EXISTS (
+          SELECT 1 FROM operation_vehicles d
+           WHERE d.vehicle_id = v.id AND d.operation_id = $1
+             AND d.released_at IS NULL)
+      ORDER BY lower(v.call_sign), v.id`,
+    [operationId],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    callSign: row.call_sign,
+    vehicleType: row.vehicle_type,
+    organizationalUnitName: row.unit_name,
+  }));
+}
+
+/** Die eingesetzten Fahrzeuge eines Einsatzes, nach Funkrufname. */
+export async function listOperationVehicles(
+  db: Queryable,
+  operationId: string,
+): Promise<OperationVehicle[]> {
+  const { rows } = await db.query<Row>(
+    `SELECT ${COLUMNS} FROM operation_vehicles
+      WHERE operation_id = $1 AND released_at IS NULL
+      ORDER BY lower(call_sign), id`,
+    [operationId],
+  );
+  return rows.map(toOperationVehicle);
+}
+
+/**
+ * Setzt ein aktives Fahrzeug der Stammdaten in einen offenen Einsatz ein:
+ * Funkrufname, Typ, Gliederung und Zeichen werden übernommen, die Besatzung
+ * mit der Standardbesatzung vorbelegt, der Status ist 2. Steht im ETB und im
+ * technischen Einsatzprotokoll.
+ */
+export async function deployVehicle(
+  db: Db,
+  input: { operationId: string; vehicleId: string; actor: string },
+): Promise<OperationVehicle> {
+  assertUuid(input.operationId);
+  assertUuid(input.vehicleId);
+  try {
+    return await db.transaction(async (tx) => {
+      await lockOpenOperation(tx, input.operationId);
+      const { rows: source } = await tx.query<{
+        call_sign: string;
+        vehicle_type: string;
+        unit_name: string | null;
+        composition: SymbolComposition | null;
+        default_leaders: number;
+        default_sub_leaders: number;
+        default_crew: number;
+      }>(
+        `SELECT v.call_sign, v.vehicle_type, u.name AS unit_name, v.composition,
+                v.default_leaders, v.default_sub_leaders, v.default_crew
+           FROM vehicles v
+           LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
+          WHERE v.id = $1 AND v.active`,
+        [input.vehicleId],
+      );
+      const vehicle = source[0];
+      if (!vehicle) {
+        throw new ValidationError("Fahrzeug nicht gefunden oder deaktiviert.");
+      }
+      const { rows: taken } = await tx.query(
+        `SELECT 1 FROM operation_vehicles
+          WHERE operation_id = $1 AND vehicle_id = $2 AND released_at IS NULL`,
+        [input.operationId, input.vehicleId],
+      );
+      if (taken[0]) throw alreadyDeployed(vehicle.call_sign);
+      const { rows } = await tx.query<Row>(
+        `INSERT INTO operation_vehicles (id, operation_id, vehicle_id, call_sign,
+           vehicle_type, organizational_unit_name, composition, leaders,
+           sub_leaders, crew)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING ${COLUMNS}`,
+        [
+          randomUUID(),
+          input.operationId,
+          input.vehicleId,
+          vehicle.call_sign,
+          vehicle.vehicle_type,
+          vehicle.unit_name,
+          vehicle.composition && JSON.stringify(vehicle.composition),
+          vehicle.default_leaders,
+          vehicle.default_sub_leaders,
+          vehicle.default_crew,
+        ],
+      );
+      const deployed = toOperationVehicle(rows[0]);
+      await record(tx, deployed, input.actor, {
+        journal: ["fahrzeug-eingesetzt", `${deployed.callSign} eingesetzt`],
+        log: [
+          "fahrzeug-eingesetzt",
+          `Fahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
+            `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
+        ],
+      });
+      return deployed;
+    });
+  } catch (error) {
+    // Hat ein gleichzeitiger Aufruf dasselbe Fahrzeug zuerst eingesetzt,
+    // greift der eindeutige Index.
+    if (isUniqueViolation(error)) {
+      const { rows } = await db.query<{ call_sign: string }>(
+        "SELECT call_sign FROM vehicles WHERE id = $1",
+        [input.vehicleId],
+      );
+      throw alreadyDeployed(rows[0]?.call_sign ?? "");
+    }
+    throw error;
+  }
+}
+
+const alreadyDeployed = (callSign: string) =>
+  new ValidationError(`Das Fahrzeug „${callSign}“ ist bereits eingesetzt.`);
+
+/**
+ * Löst ein eingesetztes Fahrzeug aus seinem offenen Einsatz heraus; gelöscht
+ * wird nichts. Steht im ETB und im technischen Einsatzprotokoll. Liefert den
+ * Einsatz.
+ */
+export async function releaseVehicle(
+  db: Db,
+  input: { id: string; actor: string },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    await tx.query(
+      "UPDATE operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
+      [vehicle.id],
+    );
+    await record(tx, vehicle, input.actor, {
+      journal: ["fahrzeug-herausgelöst", `${vehicle.callSign} herausgelöst`],
+      log: [
+        "fahrzeug-herausgelöst",
+        `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
+      ],
+    });
+    return vehicle.operationId;
+  });
+}
+
+/**
+ * Sperrt ein eingesetztes Fahrzeug samt seinem Einsatz für eine Änderung:
+ * erst den Einsatz (wie jeder ETB-Eintrag), dann das Fahrzeug, damit
+ * gleichzeitige Änderungen nacheinander laufen. Nur in einer Transaktion.
+ */
+async function lockDeployedVehicle(
+  tx: Queryable,
+  id: string,
+): Promise<OperationVehicle> {
+  const operationId = await operationOfVehicle(id)(tx);
+  if (!operationId) throw notDeployed();
+  await lockOpenOperation(tx, operationId);
+  const { rows } = await tx.query<Row>(
+    `SELECT ${COLUMNS} FROM operation_vehicles
+      WHERE id = $1 AND released_at IS NULL FOR UPDATE`,
+    [id],
+  );
+  if (!rows[0]) throw notDeployed();
+  return toOperationVehicle(rows[0]);
+}
+
+const notDeployed = () =>
+  new ValidationError("Das Fahrzeug ist nicht eingesetzt.");
+
+/** Sperrt den Einsatz für einen ETB-Eintrag; abgeschlossen ändert sich nichts. */
+async function lockOpenOperation(tx: Queryable, operationId: string) {
+  const { rows } = await tx.query<{ status: string }>(
+    "SELECT status FROM operations WHERE id = $1 FOR UPDATE",
+    [operationId],
+  );
+  if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");
+  if (rows[0].status !== "active") {
+    throw new ValidationError("Der Einsatz ist abgeschlossen.");
+  }
+}
+
+/** Ein Ereignis am Fahrzeug: fachlich ins ETB, technisch ins Protokoll. */
+async function record(
+  tx: Queryable,
+  vehicle: OperationVehicle,
+  actor: string,
+  entries: {
+    journal: [JournalEntryType, string];
+    log: [OperationLogKind, string];
+  },
+): Promise<void> {
+  await appendEntry(tx, {
+    operationId: vehicle.operationId,
+    type: entries.journal[0],
+    text: entries.journal[1],
+    author: actor,
+    route: NO_ROUTE,
+  });
+  await appendLogEntry(tx, {
+    operationId: vehicle.operationId,
+    kind: entries.log[0],
+    actor,
+    text: entries.log[1],
+  });
+}

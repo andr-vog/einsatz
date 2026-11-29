@@ -9,8 +9,14 @@ export interface StrengthValues extends StrengthCounts {
   note: string | null;
 }
 
+/** Führer, Unterführer und Einsatzkräfte: was G zusammenzählt. */
+export type StrengthFigureCounts = Pick<
+  StrengthCounts,
+  "leaders" | "subLeaders" | "crew"
+>;
+
 /** G (Gesamt): Führer + Unterführer + Einsatzkräfte. */
-export function sumOf(values: StrengthCounts): number {
+export function sumOf(values: StrengthFigureCounts): number {
   return values.leaders + values.subLeaders + values.crew;
 }
 
@@ -24,7 +30,7 @@ export function totalPersonsOf(values: StrengthCounts): number {
  * In der Ansicht ist G unterstrichen (`StrengthFigures`); im reinen Text
  * steht es ohne Kennzeichen.
  */
-export function formatStrength(counts: StrengthCounts): string {
+export function formatStrength(counts: StrengthFigureCounts): string {
   return `${counts.leaders}/${counts.subLeaders}/${counts.crew}/${sumOf(counts)}`;
 }
 
