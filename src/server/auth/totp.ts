@@ -125,13 +125,16 @@ const enrollmentExpired = () =>
 
 /**
  * Die Einrichtung des Eigentümers: das schon vorgemerkte Geheimnis, damit
- * eine neu geladene Seite denselben QR-Code zeigt, sonst ein neues. Jede
- * neue Vor-Anmeldung und jede neue Sitzung beginnt mit einem eigenen.
+ * eine neu geladene Seite denselben QR-Code zeigt, sonst ein neues aus
+ * `newSecret` (Standard: zufällig; ein festes nur für die Testkonten der
+ * Entwicklung, `npm run dev:seed`). Jede neue Vor-Anmeldung und jede neue
+ * Sitzung beginnt mit einem eigenen.
  */
 export async function pendingTotpEnrollment(
   db: Queryable,
   owner: EnrollmentOwner,
   now: Date = new Date(),
+  newSecret: () => string = generateSecret,
 ): Promise<{ secret: string; uri: string }> {
   const row = await pendingOf(db, owner, now);
   if (!row) throw enrollmentExpired();
@@ -142,7 +145,7 @@ export async function pendingTotpEnrollment(
       secretContext(pendingColumn(owner), row.user_id),
     );
   } else {
-    secret = generateSecret();
+    secret = newSecret();
     await storePending(
       db,
       owner,

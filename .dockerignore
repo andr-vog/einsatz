@@ -16,6 +16,7 @@ tsconfig.tsbuildinfo
 
 # Dev-/Doku-Dateien, die zum Bauen und Betreiben nicht gebraucht werden
 docs
+scripts/dev
 *.md
 biome.json
 vitest.config.mts

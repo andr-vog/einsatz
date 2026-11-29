@@ -42,7 +42,11 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["src/**/*.test.ts", "next.config.test.ts"],
+          include: [
+            "src/**/*.test.ts",
+            "scripts/**/*.test.ts",
+            "next.config.test.ts",
+          ],
           exclude: browserTestsInTs,
         },
       },
