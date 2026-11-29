@@ -286,6 +286,40 @@ describe("listDeployableVehicles", () => {
     expect(await listDeployableVehicles(db, op.id)).toEqual([]);
   });
 
+  it("names the other open Einsätze a vehicle is deployed in", async () => {
+    const db = await freshDb();
+    const { op, rtw, ktw } = await setUp(db);
+    const other = await insertOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    const closed = await insertOperation(db, {
+      name: "Alt",
+      description: null,
+    });
+    await deployVehicle(db, {
+      operationId: other.id,
+      vehicleId: rtw.id,
+      actor: "a",
+    });
+    await deployVehicle(db, {
+      operationId: closed.id,
+      vehicleId: ktw.id,
+      actor: "a",
+    });
+    await setOperationStatus(db, closed.id, "closed");
+
+    expect(
+      (await listDeployableVehicles(db, op.id)).map((v) => [
+        v.callSign,
+        v.deployedIn,
+      ]),
+    ).toEqual([
+      ["RK 83/1", ["Marathon"]],
+      ["RK 85/1", []],
+    ]);
+  });
+
   it("names type and Gliederung", async () => {
     const db = await freshDb();
     const { op } = await setUp(db);

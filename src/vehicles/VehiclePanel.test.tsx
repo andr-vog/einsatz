@@ -41,6 +41,14 @@ function setup(over: Partial<VehiclePanelProps> = {}) {
         callSign: "RK 86/1",
         vehicleType: "NEF",
         organizationalUnitName: null,
+        deployedIn: [],
+      },
+      {
+        id: "v10",
+        callSign: "RK 87/1",
+        vehicleType: "KTW",
+        organizationalUnitName: null,
+        deployedIn: ["Marathon"],
       },
     ],
     canLead: true,
@@ -243,6 +251,21 @@ describe("VehiclePanel", () => {
     await userEvent.click(screen.getByRole("option", { name: /RK 86\/1/ }));
     await userEvent.click(screen.getByRole("button", { name: "Einsetzen" }));
     expect(props.onDeploy).toHaveBeenCalledWith("v9");
+  });
+
+  it("marks a vehicle deployed in another open Einsatz, and still deploys it", async () => {
+    const props = setup();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Fahrzeug einsetzen" }),
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Fahrzeug" }));
+    await userEvent.click(
+      screen.getByRole("option", {
+        name: "RK 87/1 · KTW · eingesetzt in Marathon",
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Einsetzen" }));
+    expect(props.onDeploy).toHaveBeenCalledWith("v10");
   });
 
   it("releases a vehicle after asking", async () => {
