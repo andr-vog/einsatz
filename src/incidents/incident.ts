@@ -65,3 +65,22 @@ export function forViewLink(
   if (!incident || incident.closed) return null;
   return { ...incident, title: null, callSigns: [] };
 }
+
+/**
+ * Der Meldezeitpunkt aus einer Uhrzeit „HH:MM“ im Formular: heute, oder
+ * gestern, wenn die Uhrzeit noch nicht erreicht ist (Meldung vor
+ * Mitternacht); ohne Uhrzeit keiner (dann gilt die Anlagezeit).
+ */
+export function reportedAtFromTime(time: string, now: Date): string | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return null;
+  const at = new Date(now);
+  at.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  if (at.getTime() > now.getTime()) at.setDate(at.getDate() - 1);
+  return at.toISOString();
+}
+
+/** Wo die Einsatzstelle liegt: neu an einer Position oder ein vorhandenes Kartenzeichen. */
+export type IncidentSite =
+  | { lat: number; lng: number }
+  | { mapSymbolId: string };

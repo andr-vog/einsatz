@@ -6,7 +6,13 @@ import { Box } from "@mantine/core";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
-import { withClosedIncidents } from "@/incidents/incident";
+import type { IncidentFormValues } from "@/incidents/IncidentForm";
+import {
+  IncidentPanel,
+  type IncidentPanelProps,
+  type IncidentView,
+} from "@/incidents/IncidentPanel";
+import { type IncidentSite, withClosedIncidents } from "@/incidents/incident";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
@@ -87,12 +93,45 @@ export interface SituationWorkspaceProps
    */
   vehicles: Omit<
     VehiclePanelProps,
-    "readOnly" | "symbols" | "stationsTotal" | "onCreateSymbol"
+    | "readOnly"
+    | "symbols"
+    | "stationsTotal"
+    | "onCreateSymbol"
+    | "incidents"
+    | "onAssignIncident"
+    | "onReturnToPool"
   > & {
     onCreateSymbol: (
       id: string,
       lat: number,
       lng: number,
+    ) => Promise<ActionResult>;
+  };
+  /**
+   * Die Einsätze unter dem Rahmeneinsatz; Fahrzeuge, Kartenzeichen,
+   * Gesprächspartner und die Wahl einer neuen Einsatzstelle in der
+   * Kartenmitte ergänzt die Lageansicht.
+   */
+  incidents: Pick<
+    IncidentPanelProps,
+    | "canLead"
+    | "onUpdate"
+    | "onClose"
+    | "onReopen"
+    | "onAssign"
+    | "onReturnToPool"
+    | "onSetStatus"
+    | "onRequestSpeech"
+    | "onAddEntry"
+    | "onCorrectEntry"
+    | "onAnnulEntry"
+  > & {
+    incidents: IncidentView[];
+    onCreate: (
+      values: IncidentFormValues & {
+        site: IncidentSite | null;
+        freeText: string | null;
+      },
     ) => Promise<ActionResult>;
   };
   /** Für Tests injizierbar; sonst der echte SSE-Hook. */
@@ -124,6 +163,7 @@ export function SituationWorkspace({
   onCorrectStrengthReport,
   onAnnulStrengthReport,
   vehicles,
+  incidents,
   eventsHook = useFrameOperationEvents,
   ...mapProps
 }: SituationWorkspaceProps) {
@@ -150,7 +190,11 @@ export function SituationWorkspace({
   const now = useStalenessClock();
   // „Abgeschlossene zeigen“: ohne verschwinden die eigenen Einsatzstellen
   // abgeschlossener Einsätze von der Lagekarte.
-  const [showClosedIncidents] = useState(false);
+  const [showClosedIncidents, setShowClosedIncidents] = useState(false);
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
+    null,
+  );
+  const openIncidents = incidents.incidents.filter((i) => !i.closed);
   const symbols = useMemo(
     () => withClosedIncidents(mapProps.symbols, showClosedIncidents),
     [mapProps.symbols, showClosedIncidents],
@@ -198,6 +242,9 @@ export function SituationWorkspace({
     >
       <Box
         className="situation-workspace"
+        data-incident-detail={
+          mainView === "incidents" && selectedIncidentId ? "" : undefined
+        }
         data-layout={isDesktop === null ? "unknown" : undefined}
       >
         <SituationMapView
@@ -295,6 +342,57 @@ export function SituationWorkspace({
               const { lat, lng } = symbolPosition();
               return vehicles.onCreateSymbol(id, lat, lng);
             }}
+            incidents={openIncidents.map((i) => ({
+              id: i.id,
+              number: i.number,
+              title: i.title,
+            }))}
+            onAssignIncident={incidents.onAssign}
+            onReturnToPool={incidents.onReturnToPool}
+          />
+        </Box>
+
+        <Box
+          className="incidents-pane"
+          data-view="incidents"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflow: "auto",
+            display: mainView === "incidents" ? undefined : "none",
+          }}
+          py="sm"
+        >
+          <IncidentPanel
+            {...incidents}
+            vehicles={vehicles.vehicles.map((v) => ({
+              ...v,
+              incidentId: v.incidentId ?? null,
+            }))}
+            siteOptions={mapProps.symbols.map((s) => ({
+              id: s.id,
+              label: symbolChoiceLabel(s),
+            }))}
+            correspondents={correspondents}
+            readOnly={status !== "active"}
+            showClosed={showClosedIncidents}
+            onShowClosedChange={setShowClosedIncidents}
+            selectedId={selectedIncidentId}
+            onSelect={setSelectedIncidentId}
+            onCreate={({ site, ...values }) =>
+              incidents.onCreate({
+                ...values,
+                // Eine neue Einsatzstelle kommt wie ein neues Kartenzeichen
+                // eines Fahrzeugs in die Kartenmitte; verschieben lässt sie
+                // sich danach auf der Lagekarte.
+                site:
+                  site === "none"
+                    ? null
+                    : site === "new"
+                      ? symbolPosition()
+                      : site,
+              })
+            }
           />
         </Box>
 

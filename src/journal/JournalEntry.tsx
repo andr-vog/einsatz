@@ -44,8 +44,11 @@ export function JournalEntry({
   onOpenCorrection,
   onOpenAnnulConfirmation,
   correction,
+  readOnly = false,
 }: {
   entry: JournalEntryView;
+  /** Ohne Menü: das ETB eines abgeschlossenen Einsatzes. */
+  readOnly?: boolean;
   onOpenCorrection: () => void;
   onOpenAnnulConfirmation: () => void;
   /** Die offene Korrektur des Eintrags; solange sie offen ist, fehlt sein Menü. */
@@ -75,7 +78,7 @@ export function JournalEntry({
               {entry.author}
             </Text>
           )}
-          {canAnnul && !correction && (
+          {canAnnul && !correction && !readOnly && (
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>
                 <ActionIcon

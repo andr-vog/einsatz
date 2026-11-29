@@ -1,13 +1,13 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import type { IncidentSite } from "@/incidents/incident";
 import type { EntryContent } from "@/journal/entry-route";
 import { frameOperationOfIncident } from "@/server/frame-operations/frame-operation-of";
 import {
   addIncidentEntry,
   closeIncident,
   createIncident,
-  type IncidentSite,
   reopenIncident,
   updateIncident,
 } from "@/server/incidents/incidents";

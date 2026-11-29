@@ -26,6 +26,8 @@ export interface JournalPanelProps {
   newEntryRef?: Ref<HTMLTextAreaElement>;
   /** Wird das ETB sichtbar, zeigt es den letzten Eintrag. */
   visible: boolean;
+  /** Nur lesen (das ETB eines abgeschlossenen Einsatzes): kein neuer Eintrag, keine Korrektur. */
+  readOnly?: boolean;
 }
 
 const NEW_ENTRY: EntryContent = {
@@ -43,6 +45,7 @@ export function JournalPanel({
   onAnnul,
   newEntryRef,
   visible,
+  readOnly = false,
 }: JournalPanelProps) {
   const [hideAuto, setHideAuto] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -127,6 +130,7 @@ export function JournalPanel({
           <JournalEntry
             key={entry.id}
             entry={entry}
+            readOnly={readOnly}
             onOpenCorrection={() => openCorrection(entry.id)}
             onOpenAnnulConfirmation={() => openAnnulConfirmation(entry)}
             correction={
@@ -162,19 +166,21 @@ export function JournalPanel({
       </Stack>
 
       <div className="journal-new-entry" ref={scroll.newEntryRef}>
-        <EntryForm
-          label="Neuer Eintrag"
-          placeholder="Ereignis festhalten …"
-          textRef={newEntryRef}
-          initial={NEW_ENTRY}
-          correspondents={correspondents}
-          lastUsed={memory.remembered}
-          presetChannel={memory.remembered.channel}
-          submitLabel="Eintrag hinzufügen"
-          onSubmit={addEntry}
-          error={newEntryError}
-          onDismissError={() => setNewEntryError(null)}
-        />
+        {!readOnly && (
+          <EntryForm
+            label="Neuer Eintrag"
+            placeholder="Ereignis festhalten …"
+            textRef={newEntryRef}
+            initial={NEW_ENTRY}
+            correspondents={correspondents}
+            lastUsed={memory.remembered}
+            presetChannel={memory.remembered.channel}
+            submitLabel="Eintrag hinzufügen"
+            onSubmit={addEntry}
+            error={newEntryError}
+            onDismissError={() => setNewEntryError(null)}
+          />
+        )}
       </div>
 
       {annulTarget && (

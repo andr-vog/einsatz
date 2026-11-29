@@ -20,6 +20,7 @@ import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { useActionRunner } from "@/app/useActionRunner";
+import { incidentLabel } from "@/incidents/incident";
 import { LiveDot } from "@/map/LiveDot";
 import type { LiveState } from "@/map/live-state";
 import type { Crew } from "@/masterdata/master-data";
@@ -51,8 +52,17 @@ export interface VehicleView {
   statusChangedAt: string;
   speechRequest: number | null;
   mapSymbolId: string | null;
+  /** Der Einsatz, dem es zugewiesen ist; ohne ist es im Pool. */
+  incidentId?: string | null;
   /** Der Live-Punkt des verknüpften Kartenzeichens; ohne eines grau. */
   live?: LiveState;
+}
+
+/** Ein offener Einsatz, zur Wahl für die Zuweisung. */
+export interface IncidentChoice {
+  id: string;
+  number: number;
+  title: string;
 }
 
 /** Ein Fahrzeug der Stammdaten, das sich einsetzen lässt. */
@@ -93,9 +103,14 @@ export interface VehiclePanelProps {
     mapSymbolId: string | null,
   ) => Promise<ActionResult>;
   onCreateSymbol: (id: string) => Promise<ActionResult>;
+  /** Die offenen Einsätze des Rahmeneinsatzes. */
+  incidents: IncidentChoice[];
+  onAssignIncident: (id: string, incidentId: string) => Promise<ActionResult>;
+  onReturnToPool: (id: string) => Promise<ActionResult>;
 }
 
-type Editing = { id: string; what: "crew" | "symbol" } | null;
+type EditKind = "crew" | "symbol" | "incident";
+type Editing = { id: string; what: EditKind } | null;
 
 /**
  * Die Fahrzeug- und Kräfteübersicht eines Rahmeneinsatzes: Summen je Status neben
@@ -209,6 +224,16 @@ export function VehiclePanel(props: VehiclePanelProps) {
                 onCreateSymbol={() =>
                   run(() => props.onCreateSymbol(vehicle.id))
                 }
+                incidents={props.incidents}
+                onAssignIncident={(incidentId) =>
+                  run(
+                    () => props.onAssignIncident(vehicle.id, incidentId),
+                    () => setEditing(null),
+                  )
+                }
+                onReturnToPool={() =>
+                  run(() => props.onReturnToPool(vehicle.id))
+                }
                 onRelease={() => setReleasing(vehicle)}
               />
             ))}
@@ -309,7 +334,7 @@ const statusText = (status: number) =>
   isFmsStatus(status) ? fmsStatusText(status) : "Unbekannt";
 
 /** Die Status-Ziffer als farbiges Kästchen, ohne Text. */
-function StatusBadge({
+export function StatusBadge({
   status,
   size = "md",
 }: {
@@ -407,6 +432,9 @@ function VehicleRow({
   onSetCrew,
   onLinkSymbol,
   onCreateSymbol,
+  incidents,
+  onAssignIncident,
+  onReturnToPool,
   onRelease,
 }: {
   vehicle: VehicleView;
@@ -414,17 +442,21 @@ function VehicleRow({
   readOnly: boolean;
   busy: boolean;
   symbolLabel: string | null;
-  editing: "crew" | "symbol" | null;
+  editing: EditKind | null;
   freeSymbols: SymbolChoice[];
-  onEdit: (what: "crew" | "symbol" | null) => void;
+  onEdit: (what: EditKind | null) => void;
   onSetStatus: (status: number) => void;
   onRequestSpeech: (request: number) => void;
   onAcknowledgeSpeech: () => void;
   onSetCrew: (crew: Crew) => void;
   onLinkSymbol: (mapSymbolId: string | null) => void;
   onCreateSymbol: () => void;
+  incidents: IncidentChoice[];
+  onAssignIncident: (incidentId: string) => void;
+  onReturnToPool: () => void;
   onRelease: () => void;
 }) {
+  const incident = incidents.find((i) => i.id === vehicle.incidentId);
   const speech = isSpeechRequest(vehicle.speechRequest)
     ? vehicle.speechRequest
     : null;
@@ -436,6 +468,17 @@ function VehicleRow({
             <Text fw={600}>
               <LiveDot state={vehicle.live ?? "none"} />
               {vehicle.callSign}
+              {incident && (
+                <Badge
+                  component="span"
+                  ml={6}
+                  color="red"
+                  variant="filled"
+                  size="sm"
+                >
+                  {incidentLabel(incident.number)}
+                </Badge>
+              )}
             </Text>
             <Text size="xs" c="dimmed">
               {[vehicle.vehicleType, vehicle.organizationalUnitName]
@@ -462,6 +505,14 @@ function VehicleRow({
                   </ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
+                  <Menu.Item onClick={() => onEdit("incident")}>
+                    Einsatz zuweisen …
+                  </Menu.Item>
+                  {vehicle.incidentId && (
+                    <Menu.Item onClick={onReturnToPool}>
+                      Zurück in den Pool
+                    </Menu.Item>
+                  )}
                   <Menu.Item onClick={() => onEdit("crew")}>
                     Besatzung ändern
                   </Menu.Item>
@@ -534,6 +585,14 @@ function VehicleRow({
             onCancel={() => onEdit(null)}
           />
         )}
+        {editing === "incident" && (
+          <IncidentForm
+            incidents={incidents.filter((i) => i.id !== vehicle.incidentId)}
+            busy={busy}
+            onAssign={onAssignIncident}
+            onCancel={() => onEdit(null)}
+          />
+        )}
         {editing === "symbol" && (
           <SymbolForm
             symbols={freeSymbols}
@@ -548,7 +607,7 @@ function VehicleRow({
 }
 
 /** Der Status als farbiges Kästchen; per Klick ein anderer oder ein Sprechwunsch. */
-function StatusControl({
+export function StatusControl({
   status,
   readOnly,
   busy,
@@ -704,6 +763,49 @@ function SymbolForm({
         onClick={() => chosen && onLink(chosen)}
       >
         Verknüpfen
+      </Button>
+      <Button variant="subtle" onClick={onCancel}>
+        Abbrechen
+      </Button>
+    </Group>
+  );
+}
+
+/** Einen offenen Einsatz wählen, dem das Fahrzeug zugewiesen wird. */
+function IncidentForm({
+  incidents,
+  busy,
+  onAssign,
+  onCancel,
+}: {
+  incidents: IncidentChoice[];
+  busy: boolean;
+  onAssign: (incidentId: string) => void;
+  onCancel: () => void;
+}) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <Group align="flex-end" gap="xs">
+      <Select
+        label="Einsatz"
+        placeholder={
+          incidents.length === 0 ? "Kein offener Einsatz" : "Einsatz wählen"
+        }
+        data={incidents.map((i) => ({
+          value: i.id,
+          label: `${incidentLabel(i.number)} ${i.title}`,
+        }))}
+        value={chosen}
+        onChange={setChosen}
+        comboboxProps={{ withinPortal: false }}
+        disabled={incidents.length === 0}
+        style={{ flex: 1 }}
+      />
+      <Button
+        disabled={!chosen || busy}
+        onClick={() => chosen && onAssign(chosen)}
+      >
+        Zuweisen
       </Button>
       <Button variant="subtle" onClick={onCancel}>
         Abbrechen

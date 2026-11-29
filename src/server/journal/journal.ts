@@ -201,13 +201,27 @@ export async function listIncidentEntries(
   return listWhere(db, "incident_id = $1", incidentId);
 }
 
+/** Die ETBs aller Einsätze eines Rahmeneinsatzes, je Einsatz nach Nummer. */
+export async function listIncidentEntriesOf(
+  db: Queryable,
+  frameOperationId: string,
+): Promise<JournalEntry[]> {
+  return listWhere(
+    db,
+    "frame_operation_id = $1 AND incident_id IS NOT NULL",
+    frameOperationId,
+    "incident_id, number",
+  );
+}
+
 async function listWhere(
   db: Queryable,
   where: string,
   param: string,
+  order = "number",
 ): Promise<JournalEntry[]> {
   const { rows } = await db.query<JournalRow>(
-    `SELECT ${COLUMNS} FROM journal_entries WHERE ${where} ORDER BY number ASC`,
+    `SELECT ${COLUMNS} FROM journal_entries WHERE ${where} ORDER BY ${order}`,
     [param],
   );
 

@@ -8,6 +8,7 @@ import {
   appendEntry,
   listEntries,
   listIncidentEntries,
+  listIncidentEntriesOf,
   requireEntryContent,
 } from "./journal";
 
@@ -312,6 +313,31 @@ describe("journal of an Einsatz", () => {
     expect(
       (await listIncidentEntries(db, e1)).map((x) => [x.number, x.text]),
     ).toEqual([[1, "Im Einsatz"]]);
+  });
+
+  it("lists the entries of all Einsätze of a Rahmeneinsatz, by Einsatz and number", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const other = await aFrameOperation(db);
+    const e1 = await anIncident(db, op.id, 1);
+    const e2 = await anIncident(db, op.id, 2);
+    const foreign = await anIncident(db, other.id, 1);
+    await appendEntry(db, entry(op.id, e2, "Zwei"));
+    await appendEntry(db, entry(op.id, e1, "Eins"));
+    await appendEntry(db, entry(op.id, null, "Rahmen"));
+    await appendEntry(db, entry(other.id, foreign, "Fremd"));
+
+    expect(
+      (await listIncidentEntriesOf(db, op.id)).map((x) => [
+        x.incidentId,
+        x.text,
+      ]),
+    ).toEqual(
+      [
+        [e1, "Eins"],
+        [e2, "Zwei"],
+      ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    );
   });
 
   it("refuses an entry of an Einsatz under another Rahmeneinsatz", async () => {

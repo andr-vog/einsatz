@@ -5,6 +5,7 @@ import {
   incidentName,
   incidentSymbolDetail,
   incidentSymbolLabel,
+  reportedAtFromTime,
   type SymbolIncident,
   withClosedIncidents,
 } from "./incident";
@@ -97,5 +98,22 @@ describe("forViewLink", () => {
     });
     expect(forViewLink(incident({ closed: true }))).toBeNull();
     expect(forViewLink(undefined)).toBeNull();
+  });
+});
+
+describe("reportedAtFromTime", () => {
+  const now = new Date(2026, 10, 29, 14, 30);
+
+  it("is today at that time, or nothing without one", () => {
+    expect(reportedAtFromTime("14:05", now)).toBe(
+      new Date(2026, 10, 29, 14, 5).toISOString(),
+    );
+    expect(reportedAtFromTime("", now)).toBeNull();
+  });
+
+  it("is yesterday for a time later than now, as just after midnight", () => {
+    expect(reportedAtFromTime("23:50", now)).toBe(
+      new Date(2026, 10, 28, 23, 50).toISOString(),
+    );
   });
 });

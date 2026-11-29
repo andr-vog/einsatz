@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  type IncidentSite,
   incidentLabel,
   incidentName,
   type SymbolIncident,
@@ -105,11 +106,6 @@ export interface IncidentDetails {
   /** Abweichender Meldezeitpunkt (Nachtragung); ohne die Anlagezeit. */
   reportedAt?: Date | null;
 }
-
-/** Wo die Einsatzstelle liegt: neu an einer Position oder ein vorhandenes Kartenzeichen. */
-export type IncidentSite =
-  | { lat: number; lng: number }
-  | { mapSymbolId: string };
 
 interface Details {
   title: string;

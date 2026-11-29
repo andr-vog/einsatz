@@ -73,6 +73,12 @@ function setup(over: Partial<VehiclePanelProps> = {}) {
     onSetCrew: ok(),
     onLinkSymbol: ok(),
     onCreateSymbol: ok(),
+    incidents: [
+      { id: "i1", number: 1, title: "Verletzter Läufer" },
+      { id: "i2", number: 2, title: "Kreislauf" },
+    ],
+    onAssignIncident: ok(),
+    onReturnToPool: ok(),
     ...over,
   };
   const { rerender } = render(<VehiclePanel {...props} />);
@@ -341,6 +347,40 @@ describe("VehiclePanel", () => {
     expect(
       screen.getByRole("menuitem", { name: "Verknüpfung lösen" }),
     ).toBeVisible();
+  });
+
+  it("names the Einsatz of an assigned vehicle", () => {
+    setup({ vehicles: [{ ...RTW, incidentId: "i2" }, KTW] });
+    expect(within(row("RK 83/1")).getByText("E 2")).toBeInTheDocument();
+    expect(within(row("RK 85/1")).queryByText(/^E \d/)).toBeNull();
+  });
+
+  it("assigns a vehicle to an open Einsatz and returns it to the pool", async () => {
+    const props = setup({ vehicles: [RTW, { ...KTW, incidentId: "i1" }] });
+
+    await openActions("RK 83/1");
+    expect(
+      screen.queryByRole("menuitem", { name: "Zurück in den Pool" }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Einsatz zuweisen …" }),
+    );
+    await userEvent.click(
+      within(row("RK 83/1")).getByRole("combobox", { name: "Einsatz" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "E 2 Kreislauf" }),
+    );
+    await userEvent.click(
+      within(row("RK 83/1")).getByRole("button", { name: "Zuweisen" }),
+    );
+    expect(props.onAssignIncident).toHaveBeenCalledWith("ov1", "i2");
+
+    await openActions("RK 85/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Zurück in den Pool" }),
+    );
+    expect(props.onReturnToPool).toHaveBeenCalledWith("ov2");
   });
 
   it("filters by status", async () => {
