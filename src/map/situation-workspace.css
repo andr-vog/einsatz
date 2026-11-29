@@ -153,7 +153,8 @@
   }
 
   /* Ein geöffneter Einsatz steht rechts neben der Einsatzliste; dafür wird
-     die Seitenleiste doppelt so breit (die Karte passt sich an). */
+     die Seitenleiste doppelt so breit (die Karte passt sich an).
+     WIDE_SIDEBAR_WIDTH in src/map/lageansicht-sizes.ts */
   .situation-workspace[data-incident-detail] {
     grid-template-columns: minmax(0, 1fr) 720px;
   }

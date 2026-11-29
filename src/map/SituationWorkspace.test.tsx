@@ -729,6 +729,32 @@ describe("SituationWorkspace", () => {
       expect(workspace).toHaveAttribute("data-incident-detail");
     });
 
+    it("tells the notifications the wide sidebar, and forgets it when the Einsatz is closed or the view left", async () => {
+      const { props } = buildProps();
+      props.incidents.incidents = [anIncident];
+      const { unmount } = render(<SituationWorkspace {...props} />);
+      const width = () =>
+        document.documentElement.style.getPropertyValue(
+          "--lageansicht-sidebar-width",
+        );
+      await selectMainView("Einsätze");
+      expect(width()).toBe("");
+
+      await userEvent.click(
+        within(pane("incidents")).getByRole("button", {
+          name: "E 1 Verletzter Läufer",
+        }),
+      );
+      expect(width()).toBe("720px");
+
+      await selectMainView("ETB");
+      expect(width()).toBe("");
+      await selectMainView("Einsätze");
+      expect(width()).toBe("720px");
+      unmount();
+      expect(width()).toBe("");
+    });
+
     it("shows the own Einsatzstelle of a closed Einsatz again with „Abgeschlossene zeigen“", async () => {
       const { adapter, props } = buildProps({
         symbols: [
