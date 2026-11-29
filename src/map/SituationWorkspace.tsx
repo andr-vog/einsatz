@@ -268,6 +268,14 @@ export function SituationWorkspace({
           error: `„${address}“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.`,
         };
   };
+  // Ein Klick auf die Stecknadel einer Einsatzstelle öffnet den Einsatz in
+  // der Ansicht „Einsätze“ (am Desktop neben der Karte).
+  const openIncident = (number: number) => {
+    const incident = incidents.incidents.find((i) => i.number === number);
+    if (!incident) return;
+    setSelectedIncidentId(incident.id);
+    selectMainView("incidents");
+  };
   const saveDefaultView = async (): Promise<ActionResult> => {
     const view = mapRef.current?.getView();
     if (!view) return { error: MAP_LOADING };
@@ -316,6 +324,7 @@ export function SituationWorkspace({
           onCloseSheet={closeSheet}
           closeSheetOnPhone={closeSheetOnPhone}
           now={now}
+          onOpenIncident={openIncident}
         />
 
         <Box

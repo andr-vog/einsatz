@@ -7,6 +7,7 @@ import type { PositionSource } from "@/server/mapsymbols/map-symbols";
 import type { SymbolComposition } from "./composition";
 import { liveState } from "./live-state";
 import type { PlacedSymbol } from "./SituationMap";
+import { sitePinDataUrl, sitePinState } from "./site-pin";
 import { isStale } from "./staleness";
 import type { SymbolVehicle } from "./symbol-label";
 import { renderSymbolDataUrl } from "./tactical-symbol";
@@ -29,26 +30,31 @@ export interface StatefulSymbol {
 
 /**
  * Bildet Kartenzeichen auf darstellbare Marker ab: Icon aus der Komposition,
- * veraltete und abgeschlossene Einsatzstellen ausgegraut, mit Live-Punkt und
- * dem Status eines verknüpften Fahrzeugs am Label, an einer Einsatzstelle
- * mit dem Einsatz und darunter seinen Fahrzeugen.
+ * veraltete Kartenzeichen ausgegraut, mit Live-Punkt und dem Status eines
+ * verknüpften Fahrzeugs am Label, an einer Einsatzstelle mit dem Einsatz und
+ * darunter seinen Fahrzeugen. Eine selbst angelegte Einsatzstelle steht als
+ * Stecknadel in der Farbe ihres Einsatzes da (statt „Anlass, Ereignis“); ein
+ * gewähltes Kartenzeichen behält sein Zeichen und wird nach dem Abschluss
+ * seines Einsatzes ausgegraut.
  */
 export function toPlacedSymbols(
   symbols: StatefulSymbol[],
   now: number,
 ): PlacedSymbol[] {
-  return symbols.map((s) => ({
-    id: s.id,
-    lat: s.lat,
-    lng: s.lng,
-    iconUrl: renderSymbolDataUrl(s.composition),
-    label: incidentSymbolLabel(s.composition.text, s.incident),
-    detail: incidentSymbolDetail(s.incident),
-    opacity:
-      isStale(s.positionSource, s.reportedAt, now) || s.incident?.closed
-        ? STALE_OPACITY
-        : 1,
-    live: liveState(s.positionSource, s.reportedAt, now),
-    vehicle: s.vehicle ?? null,
-  }));
+  return symbols.map((s) => {
+    const pin = s.incident?.ownsSite ? sitePinState(s.incident) : null;
+    const stale = isStale(s.positionSource, s.reportedAt, now);
+    return {
+      id: s.id,
+      lat: s.lat,
+      lng: s.lng,
+      iconUrl: pin ? sitePinDataUrl(pin) : renderSymbolDataUrl(s.composition),
+      pin,
+      label: incidentSymbolLabel(s.composition.text, s.incident),
+      detail: incidentSymbolDetail(s.incident),
+      opacity: stale || (!pin && s.incident?.closed) ? STALE_OPACITY : 1,
+      live: liveState(s.positionSource, s.reportedAt, now),
+      vehicle: s.vehicle ?? null,
+    };
+  });
 }

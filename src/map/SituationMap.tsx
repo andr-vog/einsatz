@@ -15,6 +15,7 @@ import type { SymbolComposition } from "./composition";
 import type { ImagePlacement } from "./image-overlay";
 import { readLastView, writeLastView } from "./last-view-storage";
 import type { LiveState } from "./live-state";
+import type { SitePinState } from "./site-pin";
 import type { SymbolVehicle } from "./symbol-label";
 import type { FocusTarget } from "./useMapFocus";
 import {
@@ -31,6 +32,8 @@ export interface PlacedSymbol {
   lng: number;
   /** Das taktische Zeichen; ohne ist der Kasten mit der Bezeichnung der Marker. */
   iconUrl: string | null;
+  /** Eine selbst angelegte Einsatzstelle: `iconUrl` ist dann ihre Stecknadel. */
+  pin?: SitePinState | null;
   /** Bezeichnung, als Kasten mittig unter dem Marker (oder keine). */
   label?: string;
   /** 0–1; für ausgegraute (veraltete) Kartenzeichen. */
@@ -237,6 +240,7 @@ export function SituationMap({
         lat: symbol.lat,
         lng: symbol.lng,
         iconUrl: symbol.iconUrl,
+        pin: symbol.pin,
         label: symbol.label,
         opacity: symbol.opacity,
         live: symbol.live,

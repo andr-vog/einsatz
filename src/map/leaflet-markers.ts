@@ -1,6 +1,7 @@
 import L from "leaflet";
 import "./leaflet-markers.css";
 import type { MarkerSpec } from "./adapter";
+import { SITE_PIN_SIZE } from "./site-pin";
 import { symbolLabel } from "./symbol-label";
 
 /** Kantenlänge (px) eines Kartenzeichen-Markers. */
@@ -63,26 +64,43 @@ export function createMarkerLayers(map: L.Map) {
   };
 }
 
+/** Abstand (px) zwischen dem Kopf der Stecknadel und ihrem Kasten. */
+const PIN_LABEL_GAP = 2;
+
 const iconFor = (spec: MarkerSpec) =>
-  spec.iconUrl
-    ? L.icon({
+  spec.pin && spec.iconUrl
+    ? // Die Stecknadel einer selbst angelegten Einsatzstelle: feste Größe,
+      // die Spitze (unten mittig) genau auf der Position. Der Kasten
+      // (direction "right") setzt rechts neben der Mitte des Kopfes an.
+      L.icon({
         iconUrl: spec.iconUrl,
-        iconSize: [MARKER_SIZE, MARKER_SIZE],
-        iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
-        // Der Kasten mit der Bezeichnung (direction "bottom") setzt am Anker
-        // an; um die untere Symbolhälfte nach unten gerückt, steht er mittig
-        // unter dem Zeichen. 4 px weniger, weil das SVG unten etwas Rand lässt:
-        // Zeichen und Kasten sollen eine Einheit ergeben.
-        tooltipAnchor: [0, MARKER_SIZE / 2 - 4],
+        iconSize: [SITE_PIN_SIZE.width, SITE_PIN_SIZE.height],
+        iconAnchor: [SITE_PIN_SIZE.width / 2, SITE_PIN_SIZE.height],
+        tooltipAnchor: [
+          SITE_PIN_SIZE.width / 2 + PIN_LABEL_GAP,
+          SITE_PIN_SIZE.headY - SITE_PIN_SIZE.height,
+        ],
+        className: "einsatzstelle-pin",
       })
-    : // Ohne taktisches Zeichen ist der Kasten selbst der Marker: mittig auf
-      // der Position, verschiebbar und anklickbar wie ein Zeichen (siehe CSS).
-      L.divIcon({
-        html: labelOf(spec),
-        className: "kartenzeichen-box",
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
-      });
+    : spec.iconUrl
+      ? L.icon({
+          iconUrl: spec.iconUrl,
+          iconSize: [MARKER_SIZE, MARKER_SIZE],
+          iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
+          // Der Kasten mit der Bezeichnung (direction "bottom") setzt am Anker
+          // an; um die untere Symbolhälfte nach unten gerückt, steht er mittig
+          // unter dem Zeichen. 4 px weniger, weil das SVG unten etwas Rand lässt:
+          // Zeichen und Kasten sollen eine Einheit ergeben.
+          tooltipAnchor: [0, MARKER_SIZE / 2 - 4],
+        })
+      : // Ohne taktisches Zeichen ist der Kasten selbst der Marker: mittig auf
+        // der Position, verschiebbar und anklickbar wie ein Zeichen (siehe CSS).
+        L.divIcon({
+          html: labelOf(spec),
+          className: "kartenzeichen-box",
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
 
 /** Der Kasten: Live-Punkt, Bezeichnung, Status; ohne alles „Ohne Bezeichnung“. */
 const labelOf = (spec: MarkerSpec) =>
@@ -96,19 +114,20 @@ const labelOf = (spec: MarkerSpec) =>
   });
 
 // Mit taktischem Zeichen steht der Kasten als permanentes Tooltip mittig
-// unter dem Marker; ohne Zeichen trägt der Marker ihn selbst (iconFor).
+// unter dem Marker, an einer Stecknadel rechts neben ihrem Kopf; ohne Zeichen
+// trägt der Marker ihn selbst (iconFor).
 function applyLabel(marker: L.Marker, spec: MarkerSpec) {
   marker.unbindTooltip();
   if (spec.iconUrl && (spec.label || spec.vehicle || spec.detail))
     marker.bindTooltip(labelOf(spec), {
       permanent: true,
-      direction: "bottom",
+      direction: spec.pin ? "right" : "bottom",
       className: "kartenzeichen-label",
     });
 }
 
 /**
- * Icon, Deckkraft, Bezeichnung, Live-Punkt und Fahrzeugstatus eines
+ * Icon (auch Stecknadel oder nicht), Deckkraft, Bezeichnung, Live-Punkt und Fahrzeugstatus eines
  * Markers – was neu gesetzt werden
  * muss. Die Position wird separat (günstig) aktualisiert; Callbacks
  * (onClick/onDragEnd) wechseln bei jedem Render die Identität, ändern aber
@@ -117,6 +136,7 @@ function applyLabel(marker: L.Marker, spec: MarkerSpec) {
 export function markerVisualSignature(spec: MarkerSpec): string {
   return JSON.stringify({
     iconUrl: spec.iconUrl,
+    pin: spec.pin,
     label: spec.label,
     opacity: spec.opacity,
     live: spec.live,

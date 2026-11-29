@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { SymbolIncident } from "@/incidents/incident";
 import { type StatefulSymbol, toPlacedSymbols } from "./placed-symbols";
+import { sitePinDataUrl } from "./site-pin";
 import { aStatefulSymbol } from "./symbol.fixtures";
 
 const NOW = new Date("2026-07-04T12:00:00Z").getTime();
@@ -102,6 +104,7 @@ describe("toPlacedSymbols", () => {
             number: 3,
             title: "Verletzter Läufer",
             callSigns: ["RK 83/1"],
+            assigned: true,
             closed: false,
             ownsSite: true,
           },
@@ -116,7 +119,7 @@ describe("toPlacedSymbols", () => {
     });
   });
 
-  it("dims the Einsatzstelle of a closed Einsatz", () => {
+  it("dims a chosen Kartenzeichen whose Einsatz is closed and keeps its sign", () => {
     const [placed] = toPlacedSymbols(
       [
         symbol({
@@ -124,14 +127,71 @@ describe("toPlacedSymbols", () => {
             number: 3,
             title: "Verletzter Läufer",
             callSigns: [],
+            assigned: false,
             closed: true,
-            ownsSite: true,
+            ownsSite: false,
           },
         }),
       ],
       NOW,
     );
     expect(placed.opacity).toBe(0.4);
+    expect(placed.pin).toBeNull();
+    expect(placed.iconUrl).toBe(toPlacedSymbols([symbol()], NOW)[0].iconUrl);
+  });
+
+  const ownSite = (over: Partial<SymbolIncident> = {}) =>
+    symbol({
+      composition: { grundzeichen: "anlass", text: "E 3" },
+      incident: {
+        number: 3,
+        title: "Verletzter Läufer",
+        callSigns: [],
+        assigned: false,
+        closed: false,
+        ownsSite: true,
+        ...over,
+      },
+    });
+
+  it("shows an own Einsatzstelle as a pin instead of the sign „Anlass, Ereignis“", () => {
+    const [placed] = toPlacedSymbols([ownSite()], NOW);
+    expect(placed.pin).toBe("unerledigt");
+    expect(placed.iconUrl).toBe(sitePinDataUrl("unerledigt"));
+    expect(placed.label).toBe("E 3 Verletzter Läufer");
+  });
+
+  it("colours the pin by the state of the Einsatz", () => {
+    const [open, assigned, closed] = toPlacedSymbols(
+      [
+        ownSite(),
+        ownSite({ assigned: true, callSigns: ["RK 83/1"] }),
+        ownSite({ closed: true }),
+      ],
+      NOW,
+    );
+    expect(open.pin).toBe("unerledigt");
+    expect(assigned.pin).toBe("laufend");
+    expect(assigned.detail).toBe("RK 83/1");
+    expect(closed.pin).toBe("abgeschlossen");
+    expect(closed.iconUrl).toBe(sitePinDataUrl("abgeschlossen"));
+  });
+
+  it("shows the grey pin of a closed Einsatz at full opacity: the colour says it", () => {
+    const [placed] = toPlacedSymbols([ownSite({ closed: true })], NOW);
+    expect(placed.opacity).toBe(1);
+  });
+
+  it("labels the pin only „E 3“ on a Ansichtslink", () => {
+    const [placed] = toPlacedSymbols(
+      [ownSite({ title: null, assigned: true })],
+      NOW,
+    );
+    expect(placed).toMatchObject({ label: "E 3", pin: "laufend" });
+  });
+
+  it("gives other Kartenzeichen no pin", () => {
+    expect(toPlacedSymbols([symbol()], NOW)[0].pin).toBeNull();
   });
 
   it("gives a Kartenzeichen without tactical sign no icon, so its box is the marker", () => {

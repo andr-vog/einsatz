@@ -624,6 +624,7 @@ describe("SituationWorkspace", () => {
       number: 1,
       title: "Verletzter Läufer",
       callSigns: ["RK 83/1"],
+      assigned: true,
       closed: false,
       ownsSite: true,
     };
@@ -851,6 +852,45 @@ describe("SituationWorkspace", () => {
       expect(width()).toBe("");
     });
 
+    it("opens the Einsatz when its pin is clicked instead of the Kartenzeichen detail", async () => {
+      const { adapter, props } = buildProps({
+        symbols: [
+          aSymbol({
+            id: "site",
+            composition: { grundzeichen: "anlass", text: "E 1" },
+            incident: {
+              number: 1,
+              title: "Verletzter Läufer",
+              callSigns: [],
+              assigned: false,
+              closed: false,
+              ownsSite: true,
+            },
+          }),
+        ],
+      });
+      props.incidents.incidents = [anIncident];
+      const { container } = render(<SituationWorkspace {...props} />);
+      await vi.waitFor(() =>
+        expect(adapter.setMarker).toHaveBeenCalledWith(
+          "site",
+          expect.objectContaining({ pin: "unerledigt" }),
+        ),
+      );
+      const spec = adapter.setMarker.mock.calls
+        .filter((c) => c[0] === "site")
+        .at(-1)?.[1];
+
+      act(() => spec.onClick());
+
+      await vi.waitFor(() =>
+        expect(container.querySelector(".situation-workspace")).toHaveAttribute(
+          "data-incident-detail",
+        ),
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
     it("shows the own Einsatzstelle of a closed Einsatz again with „Abgeschlossene zeigen“", async () => {
       const { adapter, props } = buildProps({
         symbols: [
@@ -861,6 +901,7 @@ describe("SituationWorkspace", () => {
               number: 1,
               title: "Verletzter Läufer",
               callSigns: [],
+              assigned: false,
               closed: true,
               ownsSite: true,
             },
