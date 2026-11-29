@@ -18,12 +18,15 @@ export const NOTHING_REMEMBERED: EntryRouteMemory = {
   recipient: {},
 };
 
-const storageKey = (operationId: string) => `einsatz:entryRoute:${operationId}`;
+const storageKey = (frameOperationId: string) =>
+  `einsatz:entryRoute:${frameOperationId}`;
 
 /** Liest, was dieser Browser sich zu den neuen Einträgen eines Gesamteinsatzes gemerkt hat. */
-export function readEntryRouteMemory(operationId: string): EntryRouteMemory {
+export function readEntryRouteMemory(
+  frameOperationId: string,
+): EntryRouteMemory {
   try {
-    const raw = localStorage.getItem(storageKey(operationId));
+    const raw = localStorage.getItem(storageKey(frameOperationId));
     if (!raw) return NOTHING_REMEMBERED;
     const parsed: unknown = JSON.parse(raw);
     return isEntryRouteMemory(parsed) ? parsed : NOTHING_REMEMBERED;
@@ -37,17 +40,20 @@ export function readEntryRouteMemory(operationId: string): EntryRouteMemory {
  * Verwendung, getrimmt wie auf dem Server gespeichert.
  */
 export function rememberEntryRoute(
-  operationId: string,
+  frameOperationId: string,
   { sender, recipient, channel }: EntryRoute,
 ): void {
-  const memory = readEntryRouteMemory(operationId);
+  const memory = readEntryRouteMemory(frameOperationId);
   const remembered: EntryRouteMemory = {
     sender: withUse(memory.sender, trimRouteValue(sender)),
     recipient: withUse(memory.recipient, trimRouteValue(recipient)),
     channel: trimRouteValue(channel),
   };
   try {
-    localStorage.setItem(storageKey(operationId), JSON.stringify(remembered));
+    localStorage.setItem(
+      storageKey(frameOperationId),
+      JSON.stringify(remembered),
+    );
   } catch {
     // Speicher nicht verfügbar (z. B. privater Modus) – es bleibt alphabetisch und bei Funk.
   }

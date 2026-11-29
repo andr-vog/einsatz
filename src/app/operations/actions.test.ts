@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { listOperations } from "@/server/operations/operations";
+import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -41,7 +41,7 @@ import { freshDb } from "@/test/db";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./actions";
 
-const { createOperationAction } = actions;
+const { createFrameOperationAction } = actions;
 
 let db: Db;
 
@@ -57,29 +57,29 @@ beforeEach(async () => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["createOperationAction"],
+  leadOnly: ["createFrameOperationAction"],
 });
 
 expectBadCallsRejected(
   actions,
   {
-    createOperationAction: [
+    createFrameOperationAction: [
       rejects("no FormData", INVALID_FORM_DATA, () =>
-        createOperationAction({}, "name=x" as Bad),
+        createFrameOperationAction({}, "name=x" as Bad),
       ),
       rejects(
         "a Bezeichnung as a file",
         "Die Bezeichnung muss Text sein.",
-        () => createOperationAction({}, form({ name: aFile() })),
+        () => createFrameOperationAction({}, form({ name: aFile() })),
       ),
       rejects("a Bezeichnung of 201", tooLong("Die Bezeichnung", "200"), () =>
-        createOperationAction({}, form({ name: text(201) })),
+        createFrameOperationAction({}, form({ name: text(201) })),
       ),
       rejects(
         "a Beschreibung as a file",
         "Die Beschreibung muss Text sein.",
         () =>
-          createOperationAction(
+          createFrameOperationAction(
             {},
             form({ name: "Lage", description: aFile() }),
           ),
@@ -88,7 +88,7 @@ expectBadCallsRejected(
         "a Beschreibung of 2,001",
         tooLong("Die Beschreibung", "2.000"),
         () =>
-          createOperationAction(
+          createFrameOperationAction(
             {},
             form({ name: "Lage", description: text(2001) }),
           ),
@@ -98,18 +98,18 @@ expectBadCallsRejected(
   { db: () => db, actAs },
 );
 
-describe("createOperationAction", () => {
+describe("createFrameOperationAction", () => {
   it("stores a Bezeichnung of 200 and a Beschreibung of 2,000 characters, trimmed, and opens the Einsatz", async () => {
     const name = text(200);
     const description = text(2000);
 
-    const redirect = await createOperationAction(
+    const redirect = await createFrameOperationAction(
       {},
       form({ name: ` ${name} `, description: ` ${description}\n` }),
     ).catch((error: { redirectTo?: string }) => error.redirectTo);
 
-    const [operation] = await listOperations(db);
-    expect(operation).toMatchObject({ name, description });
-    expect(redirect).toBe(`/operations/${operation.id}`);
+    const [frameOperation] = await listFrameOperations(db);
+    expect(frameOperation).toMatchObject({ name, description });
+    expect(redirect).toBe(`/operations/${frameOperation.id}`);
   });
 });

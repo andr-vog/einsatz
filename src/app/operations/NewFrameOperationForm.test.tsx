@@ -1,11 +1,14 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, notificationArea, render, screen } from "@/test/render";
-import { NewOperationForm, type OperationFormAction } from "./NewOperationForm";
+import {
+  type FrameOperationFormAction,
+  NewFrameOperationForm,
+} from "./NewFrameOperationForm";
 
-describe("NewOperationForm", () => {
+describe("NewFrameOperationForm", () => {
   it("renders a required Bezeichnung field and a submit button", () => {
-    render(<NewOperationForm action={async () => ({})} />);
+    render(<NewFrameOperationForm action={async () => ({})} />);
     expect(screen.getByLabelText(/Bezeichnung/)).toBeRequired();
     expect(
       screen.getByRole("button", { name: "Einsatz eröffnen" }),
@@ -13,8 +16,8 @@ describe("NewOperationForm", () => {
   });
 
   it("submits the entered Bezeichnung and Beschreibung", async () => {
-    const action = vi.fn<OperationFormAction>(async () => ({}));
-    render(<NewOperationForm action={action} />);
+    const action = vi.fn<FrameOperationFormAction>(async () => ({}));
+    render(<NewFrameOperationForm action={action} />);
 
     fireEvent.change(screen.getByLabelText(/Bezeichnung/), {
       target: { value: "Hochwasser" },
@@ -33,10 +36,10 @@ describe("NewOperationForm", () => {
   });
 
   it("shows the validation error the action returns in the form", async () => {
-    const action = vi.fn<OperationFormAction>(async () => ({
+    const action = vi.fn<FrameOperationFormAction>(async () => ({
       error: "Die Bezeichnung darf nicht leer sein.",
     }));
-    render(<NewOperationForm action={action} />);
+    render(<NewFrameOperationForm action={action} />);
 
     fireEvent.change(screen.getByLabelText(/Bezeichnung/), {
       target: { value: "Hochwasser" },
@@ -51,7 +54,7 @@ describe("NewOperationForm", () => {
 
   it("keeps the entered Bezeichnung and Beschreibung when the action refuses them", async () => {
     render(
-      <NewOperationForm
+      <NewFrameOperationForm
         action={async () => ({
           error: "Die Beschreibung darf höchstens 2.000 Zeichen lang sein.",
         })}

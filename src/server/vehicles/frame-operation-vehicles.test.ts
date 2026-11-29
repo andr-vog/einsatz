@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import {
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import {
   createMapSymbol,
@@ -8,11 +13,6 @@ import {
 } from "@/server/mapsymbols/map-symbols";
 import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { createVehicle, setVehicleActive } from "@/server/masterdata/vehicles";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import {
-  insertOperation,
-  setOperationStatus,
-} from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -21,17 +21,20 @@ import {
   deployVehicle,
   linkVehicleSymbol,
   listDeployableVehicles,
-  listOperationVehicles,
+  listFrameOperationVehicles,
   listSymbolVehicles,
   releaseVehicle,
   requestSpeech,
   setVehicleCrew,
   setVehicleStatus,
   statusJournalTarget,
-} from "./operation-vehicles";
+} from "./frame-operation-vehicles";
 
 async function setUp(db: Db) {
-  const op = await insertOperation(db, { name: "Lage", description: null });
+  const op = await insertFrameOperation(db, {
+    name: "Lage",
+    description: null,
+  });
   const unit = await createOrganizationalUnit(
     db,
     { name: "OV Musterstadt", kind: "ortsverein" },
@@ -64,10 +67,18 @@ async function setUp(db: Db) {
   return { op, unit, rtw, ktw };
 }
 
-const journalTexts = async (db: Db, operationId: string) =>
-  (await listEntries(db, operationId)).map((e) => [e.type, e.text, e.author]);
-const logOf = async (db: Db, operationId: string) =>
-  (await listLogEntries(db, operationId)).map((e) => [e.kind, e.actor, e.text]);
+const journalTexts = async (db: Db, frameOperationId: string) =>
+  (await listEntries(db, frameOperationId)).map((e) => [
+    e.type,
+    e.text,
+    e.author,
+  ]);
+const logOf = async (db: Db, frameOperationId: string) =>
+  (await listLogEntries(db, frameOperationId)).map((e) => [
+    e.kind,
+    e.actor,
+    e.text,
+  ]);
 
 describe("deployVehicle", () => {
   it("takes the vehicle over from the Stammdaten, with status 2, and records it in ETB and log", async () => {
@@ -75,13 +86,13 @@ describe("deployVehicle", () => {
     const { op, rtw } = await setUp(db);
 
     const deployed = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "anna",
     });
 
     expect(deployed).toMatchObject({
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       callSign: "RK 83/1",
       vehicleType: "RTW",
@@ -92,7 +103,7 @@ describe("deployVehicle", () => {
       speechRequest: null,
       mapSymbolId: null,
     });
-    expect(await listOperationVehicles(db, op.id)).toEqual([deployed]);
+    expect(await listFrameOperationVehicles(db, op.id)).toEqual([deployed]);
     expect(await journalTexts(db, op.id)).toContainEqual([
       "fahrzeug-eingesetzt",
       "RK 83/1 eingesetzt",
@@ -111,12 +122,12 @@ describe("deployVehicle", () => {
     const db = await freshDb();
     const { op, ktw } = await setUp(db);
     await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: ktw.id,
       actor: "anna",
     });
     await setVehicleActive(db, ktw.id, false, "chef");
-    expect((await listOperationVehicles(db, op.id))[0]).toMatchObject({
+    expect((await listFrameOperationVehicles(db, op.id))[0]).toMatchObject({
       callSign: "RK 85/1",
     });
   });
@@ -124,16 +135,19 @@ describe("deployVehicle", () => {
   it("deploys a vehicle at most once per Einsatz, but in several Einsätze", async () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
-    const other = await insertOperation(db, { name: "B", description: null });
-    const deploy = (operationId: string) =>
-      deployVehicle(db, { operationId, vehicleId: rtw.id, actor: "anna" });
+    const other = await insertFrameOperation(db, {
+      name: "B",
+      description: null,
+    });
+    const deploy = (frameOperationId: string) =>
+      deployVehicle(db, { frameOperationId, vehicleId: rtw.id, actor: "anna" });
 
     await deploy(op.id);
     await expect(deploy(op.id)).rejects.toThrow(
       "Das Fahrzeug „RK 83/1“ ist bereits eingesetzt.",
     );
     await expect(deploy(other.id)).resolves.toMatchObject({
-      operationId: other.id,
+      frameOperationId: other.id,
     });
   });
 
@@ -141,19 +155,27 @@ describe("deployVehicle", () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
     const results = await Promise.allSettled([
-      deployVehicle(db, { operationId: op.id, vehicleId: rtw.id, actor: "a" }),
-      deployVehicle(db, { operationId: op.id, vehicleId: rtw.id, actor: "b" }),
+      deployVehicle(db, {
+        frameOperationId: op.id,
+        vehicleId: rtw.id,
+        actor: "a",
+      }),
+      deployVehicle(db, {
+        frameOperationId: op.id,
+        vehicleId: rtw.id,
+        actor: "b",
+      }),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(await listOperationVehicles(db, op.id)).toHaveLength(1);
+    expect(await listFrameOperationVehicles(db, op.id)).toHaveLength(1);
   });
 
   it("refuses a deactivated or unknown vehicle and a closed or unknown Einsatz", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     await setVehicleActive(db, ktw.id, false, "chef");
-    const deploy = (operationId: string, vehicleId: string) =>
-      deployVehicle(db, { operationId, vehicleId, actor: "anna" });
+    const deploy = (frameOperationId: string, vehicleId: string) =>
+      deployVehicle(db, { frameOperationId, vehicleId, actor: "anna" });
 
     await expect(deploy(op.id, ktw.id)).rejects.toThrow(
       "Fahrzeug nicht gefunden oder deaktiviert.",
@@ -164,18 +186,22 @@ describe("deployVehicle", () => {
     await expect(
       deploy("00000000-0000-0000-0000-000000000099", rtw.id),
     ).rejects.toThrow("Einsatz nicht gefunden.");
-    await setOperationStatus(db, op.id, "closed");
+    await setFrameOperationStatus(db, op.id, "closed");
     await expect(deploy(op.id, rtw.id)).rejects.toThrow(
       "Der Einsatz ist abgeschlossen.",
     );
-    expect(await listOperationVehicles(db, op.id)).toEqual([]);
+    expect(await listFrameOperationVehicles(db, op.id)).toEqual([]);
   });
 
   it("refuses a malformed ID", async () => {
     const db = await freshDb();
     const { op } = await setUp(db);
     await expect(
-      deployVehicle(db, { operationId: op.id, vehicleId: "x", actor: "a" }),
+      deployVehicle(db, {
+        frameOperationId: op.id,
+        vehicleId: "x",
+        actor: "a",
+      }),
     ).rejects.toThrow("Ungültige ID.");
   });
 });
@@ -185,7 +211,7 @@ describe("releaseVehicle", () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
     const deployed = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "anna",
     });
@@ -194,7 +220,7 @@ describe("releaseVehicle", () => {
       op.id,
     );
 
-    expect(await listOperationVehicles(db, op.id)).toEqual([]);
+    expect(await listFrameOperationVehicles(db, op.id)).toEqual([]);
     expect(
       (await listDeployableVehicles(db, op.id)).map((v) => v.callSign),
     ).toContain("RK 83/1");
@@ -210,7 +236,7 @@ describe("releaseVehicle", () => {
     ]);
     // Wieder einsetzbar; der frühere Eintrag bleibt in der Datenbank.
     await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "anna",
     });
@@ -222,12 +248,12 @@ describe("releaseVehicle", () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     const a = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "anna",
     });
     const b = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: ktw.id,
       actor: "anna",
     });
@@ -243,7 +269,7 @@ describe("releaseVehicle", () => {
         actor: "anna",
       }),
     ).rejects.toThrow(notDeployed);
-    await setOperationStatus(db, op.id, "closed");
+    await setFrameOperationStatus(db, op.id, "closed");
     await expect(
       releaseVehicle(db, { id: b.id, actor: "anna" }),
     ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
@@ -253,7 +279,7 @@ describe("releaseVehicle", () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
     const { id } = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "anna",
     });
@@ -278,7 +304,7 @@ describe("listDeployableVehicles", () => {
       (await listDeployableVehicles(db, op.id)).map((v) => v.callSign),
     ).toEqual(["RK 83/1", "RK 85/1"]);
     await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "anna",
     });
@@ -289,25 +315,25 @@ describe("listDeployableVehicles", () => {
   it("names the other open Einsätze a vehicle is deployed in", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
-    const other = await insertOperation(db, {
+    const other = await insertFrameOperation(db, {
       name: "Marathon",
       description: null,
     });
-    const closed = await insertOperation(db, {
+    const closed = await insertFrameOperation(db, {
       name: "Alt",
       description: null,
     });
     await deployVehicle(db, {
-      operationId: other.id,
+      frameOperationId: other.id,
       vehicleId: rtw.id,
       actor: "a",
     });
     await deployVehicle(db, {
-      operationId: closed.id,
+      frameOperationId: closed.id,
       vehicleId: ktw.id,
       actor: "a",
     });
-    await setOperationStatus(db, closed.id, "closed");
+    await setFrameOperationStatus(db, closed.id, "closed");
 
     expect(
       (await listDeployableVehicles(db, op.id)).map((v) => [
@@ -331,28 +357,31 @@ describe("listDeployableVehicles", () => {
   });
 });
 
-describe("listOperationVehicles", () => {
+describe("listFrameOperationVehicles", () => {
   it("lists only the deployed vehicles of the given Einsatz, by Funkrufname", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
-    const other = await insertOperation(db, { name: "B", description: null });
+    const other = await insertFrameOperation(db, {
+      name: "B",
+      description: null,
+    });
     await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: ktw.id,
       actor: "a",
     });
     await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "a",
     });
     await deployVehicle(db, {
-      operationId: other.id,
+      frameOperationId: other.id,
       vehicleId: rtw.id,
       actor: "a",
     });
     expect(
-      (await listOperationVehicles(db, op.id)).map((v) => v.callSign),
+      (await listFrameOperationVehicles(db, op.id)).map((v) => v.callSign),
     ).toEqual(["RK 83/1", "RK 85/1"]);
   });
 });
@@ -360,7 +389,7 @@ describe("listOperationVehicles", () => {
 async function deployedRtw(db: Db) {
   const { op, rtw } = await setUp(db);
   const vehicle = await deployVehicle(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     vehicleId: rtw.id,
     actor: "anna",
   });
@@ -374,7 +403,7 @@ describe("setVehicleStatus", () => {
 
     await setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" });
 
-    const [changed] = await listOperationVehicles(db, op.id);
+    const [changed] = await listFrameOperationVehicles(db, op.id);
     expect(changed.status).toBe(3);
     expect(changed.statusChangedAt.getTime()).toBeGreaterThan(
       vehicle.statusChangedAt.getTime(),
@@ -411,11 +440,11 @@ describe("setVehicleStatus", () => {
         }),
       ).rejects.toThrow("Ungültiger Fahrzeugstatus.");
     }
-    await setOperationStatus(db, op.id, "closed");
+    await setFrameOperationStatus(db, op.id, "closed");
     await expect(
       setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
     ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
-    await setOperationStatus(db, op.id, "active");
+    await setFrameOperationStatus(db, op.id, "active");
     await releaseVehicle(db, { id: vehicle.id, actor: "anna" });
     await expect(
       setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
@@ -456,12 +485,12 @@ describe("a Sprechwunsch", () => {
     const { op, vehicle } = await deployedRtw(db);
 
     await requestSpeech(db, { id: vehicle.id, request: 5, actor: "carla" });
-    const [asking] = await listOperationVehicles(db, op.id);
+    const [asking] = await listFrameOperationVehicles(db, op.id);
     expect(asking).toMatchObject({ status: 2, speechRequest: 5 });
     expect(asking.speechRequestedAt).toBeInstanceOf(Date);
 
     await acknowledgeSpeechRequest(db, { id: vehicle.id, actor: "anna" });
-    expect((await listOperationVehicles(db, op.id))[0]).toMatchObject({
+    expect((await listFrameOperationVehicles(db, op.id))[0]).toMatchObject({
       status: 2,
       speechRequest: null,
       speechRequestedAt: null,
@@ -486,7 +515,7 @@ describe("a Sprechwunsch", () => {
     const ask = (request: number) =>
       requestSpeech(db, { id: vehicle.id, request, actor: "carla" });
     const current = async () =>
-      (await listOperationVehicles(db, op.id))[0].speechRequest;
+      (await listFrameOperationVehicles(db, op.id))[0].speechRequest;
 
     await ask(5);
     await ask(0);
@@ -534,7 +563,7 @@ describe("setVehicleCrew", () => {
       actor: "carla",
     });
 
-    expect((await listOperationVehicles(db, op.id))[0].crew).toEqual({
+    expect((await listFrameOperationVehicles(db, op.id))[0].crew).toEqual({
       leaders: 1,
       subLeaders: 1,
       crew: 2,
@@ -584,7 +613,7 @@ describe("setVehicleCrew", () => {
         "Die Besatzung muss aus ganzen Zahlen von 0 bis 99 bestehen.",
       );
     }
-    await setOperationStatus(db, op.id, "closed");
+    await setFrameOperationStatus(db, op.id, "closed");
     await expect(
       setVehicleCrew(db, {
         id: vehicle.id,
@@ -596,9 +625,9 @@ describe("setVehicleCrew", () => {
 });
 
 describe("the Kartenzeichen of a vehicle", () => {
-  const symbolIn = (db: Db, operationId: string, text: string) =>
+  const symbolIn = (db: Db, frameOperationId: string, text: string) =>
     createMapSymbol(db, {
-      operationId,
+      frameOperationId,
       composition: { grundzeichen: "kraftfahrzeug-landgebunden", text },
       lat: 50,
       lng: 8,
@@ -615,7 +644,7 @@ describe("the Kartenzeichen of a vehicle", () => {
       mapSymbolId: symbol.id,
       actor: "carla",
     });
-    expect((await listOperationVehicles(db, op.id))[0].mapSymbolId).toBe(
+    expect((await listFrameOperationVehicles(db, op.id))[0].mapSymbolId).toBe(
       symbol.id,
     );
     await linkVehicleSymbol(db, {
@@ -623,7 +652,9 @@ describe("the Kartenzeichen of a vehicle", () => {
       mapSymbolId: null,
       actor: "carla",
     });
-    expect((await listOperationVehicles(db, op.id))[0].mapSymbolId).toBeNull();
+    expect(
+      (await listFrameOperationVehicles(db, op.id))[0].mapSymbolId,
+    ).toBeNull();
 
     expect(await journalTexts(db, op.id)).toEqual(journalBefore);
     expect((await logOf(db, op.id)).slice(-2)).toEqual([
@@ -643,14 +674,17 @@ describe("the Kartenzeichen of a vehicle", () => {
   it("refuses a Kartenzeichen of another Einsatz, one linked to another vehicle, and unlinking without a link", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
-    const other = await insertOperation(db, { name: "B", description: null });
+    const other = await insertFrameOperation(db, {
+      name: "B",
+      description: null,
+    });
     const a = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "a",
     });
     const b = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: ktw.id,
       actor: "a",
     });
@@ -682,12 +716,12 @@ describe("the Kartenzeichen of a vehicle", () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     const a = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "a",
     });
     const b = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: ktw.id,
       actor: "a",
     });
@@ -730,7 +764,7 @@ describe("the Kartenzeichen of a vehicle", () => {
       lng: 10,
       positionSource: "manual",
     });
-    expect((await listOperationVehicles(db, op.id))[0].mapSymbolId).toBe(
+    expect((await listFrameOperationVehicles(db, op.id))[0].mapSymbolId).toBe(
       symbol.id,
     );
     expect((await logOf(db, op.id)).at(-1)).toEqual([
@@ -755,7 +789,7 @@ describe("the Kartenzeichen of a vehicle", () => {
 
     await deleteMapSymbol(db, op.id, symbol.id, "carla", false);
 
-    expect((await listOperationVehicles(db, op.id))[0]).toMatchObject({
+    expect((await listFrameOperationVehicles(db, op.id))[0]).toMatchObject({
       id: vehicle.id,
       mapSymbolId: null,
     });
@@ -793,7 +827,7 @@ describe("the database", () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
     await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "a",
     });
@@ -809,13 +843,13 @@ describe("the database", () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
     const symbol = await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition: {},
       lat: 50,
       lng: 8,
     });
     const { id } = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: rtw.id,
       actor: "a",
     });
@@ -824,7 +858,7 @@ describe("the database", () => {
       [id, symbol.id],
     );
     await db.query("DELETE FROM map_symbols WHERE id = $1", [symbol.id]);
-    expect((await listOperationVehicles(db, op.id))[0]).toMatchObject({
+    expect((await listFrameOperationVehicles(db, op.id))[0]).toMatchObject({
       id,
       mapSymbolId: null,
     });

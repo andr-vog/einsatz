@@ -3,13 +3,13 @@ import { createArea } from "@/server/areas/areas";
 import { hashPassword } from "@/server/auth/password";
 import { insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createImageOverlay } from "@/server/image-overlays/image-overlays";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
 import { appendEntry } from "@/server/journal/journal";
 import { createKmlOverlay } from "@/server/kml/kml-overlays";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
-import { insertOperation } from "@/server/operations/operations";
 import { createStation } from "@/server/strength/stations";
 import {
   listStrengthReports,
@@ -51,12 +51,12 @@ export const PASSWORD = "a-very-good-password";
  * {@link journalAndStrengthIn}) und ein weiteres Konto.
  */
 export async function oneOfEach(db: Db): Promise<Fixture> {
-  const { id: operationId } = await insertOperation(db, {
+  const { id: frameOperationId } = await insertFrameOperation(db, {
     name: "Lage",
     description: null,
   });
-  const mapObjects = await oneOfEachIn(db, operationId);
-  const journalAndStrength = await journalAndStrengthIn(db, operationId);
+  const mapObjects = await oneOfEachIn(db, frameOperationId);
+  const journalAndStrength = await journalAndStrengthIn(db, frameOperationId);
   const user = await insertUser(db, {
     username: "berta",
     passwordHash: await hashPassword(PASSWORD),
@@ -67,7 +67,7 @@ export async function oneOfEach(db: Db): Promise<Fixture> {
 
 /** Ein Einsatz mit den Objekten, die {@link journalAndStrengthIn} anlegt. */
 export interface JournalAndStrength {
-  operationId: string;
+  frameOperationId: string;
   entryId: string;
   stationId: string;
   reportId: string;
@@ -75,24 +75,24 @@ export interface JournalAndStrength {
 
 /** Ein neuer Einsatz mit {@link journalAndStrengthIn}, ohne Lagekarte. */
 export async function aJournalAndStrength(db: Db): Promise<JournalAndStrength> {
-  const { id: operationId } = await insertOperation(db, {
+  const { id: frameOperationId } = await insertFrameOperation(db, {
     name: "Lage",
     description: null,
   });
-  return journalAndStrengthIn(db, operationId);
+  return journalAndStrengthIn(db, frameOperationId);
 }
 
 /**
- * Im Einsatz `operationId` ein manueller ETB-Eintrag ({@link ENTRY}) und eine
+ * Im Einsatz `frameOperationId` ein manueller ETB-Eintrag ({@link ENTRY}) und eine
  * Stelle mit einer Stärkemeldung ({@link VALUES}).
  */
 export async function journalAndStrengthIn(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<JournalAndStrength> {
   const entry = await db.transaction((tx) =>
     appendEntry(tx, {
-      operationId,
+      frameOperationId,
       text: ENTRY.text,
       type: "manuell",
       author: "anna",
@@ -100,7 +100,7 @@ export async function journalAndStrengthIn(
     }),
   );
   const station = await createStation(db, {
-    operationId,
+    frameOperationId,
     name: "UHSt 1",
     author: "anna",
   });
@@ -111,9 +111,9 @@ export async function journalAndStrengthIn(
       author: "anna",
     }),
   );
-  const [report] = await listStrengthReports(db, operationId);
+  const [report] = await listStrengthReports(db, frameOperationId);
   return {
-    operationId,
+    frameOperationId,
     entryId: entry.id,
     stationId: station.id,
     reportId: report.id,
@@ -130,46 +130,46 @@ export interface MapObjects {
   /** Ein Fahrzeug der Stammdaten, das noch nirgends eingesetzt ist. */
   vehicleId: string;
   /** Ein eingesetztes Fahrzeug, ohne ETB-Eintrag angelegt. */
-  operationVehicleId: string;
+  frameOperationVehicleId: string;
 }
 
 /**
- * Je ein Lagekarten-Objekt jeder Art im Einsatz `operationId`: ein
+ * Je ein Lagekarten-Objekt jeder Art im Einsatz `frameOperationId`: ein
  * Kartenzeichen, ein Bereich, eine KML-Ebene, ein Bild-Overlay
  * mit gespeicherter Datei unter `UPLOADS_DIR` und ein Ansichtslink.
  */
 export async function oneOfEachIn(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<MapObjects> {
   const symbol = await createMapSymbol(db, {
-    operationId,
+    frameOperationId,
     composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
     lat: 53.55,
     lng: 9.99,
   });
   const area = await createArea(db, {
-    operationId,
+    frameOperationId,
     geometry: { shape: "circle", center: { lat: 53.5, lng: 10 }, radius: 100 },
     ...STYLE,
   });
   const kml = await createKmlOverlay(db, {
-    operationId,
+    frameOperationId,
     sourceType: "url",
     sourceUrl: "https://example.org/pegel.kml",
     name: "Pegel",
     content: "<kml>alt</kml>",
   });
   const image = await createImageOverlay(db, {
-    operationId,
-    filePath: await storeOverlayImage(operationId, Buffer.from("alt")),
+    frameOperationId,
+    filePath: await storeOverlayImage(frameOperationId, Buffer.from("alt")),
     name: "Plan",
     widthPx: 1000,
     heightPx: 1000,
     placement: PLACEMENT,
   });
   const viewLink = await createViewLink(db, {
-    operationId,
+    frameOperationId,
     label: "Leitstelle",
   });
   return {
@@ -179,7 +179,7 @@ export async function oneOfEachIn(
     imageId: image.id,
     viewLinkId: viewLink.id,
     vehicleId: (await aVehicle(db)).id,
-    operationVehicleId: await aDeployedVehicleIn(db, operationId),
+    frameOperationVehicleId: await aDeployedVehicleIn(db, frameOperationId),
   };
 }
 
@@ -203,14 +203,14 @@ function aVehicle(db: Db) {
  * Ein in den Einsatz eingesetztes Fahrzeug. Direkt angelegt statt über
  * `deployVehicle`, damit die ETB-Nummern der übrigen Objekte bleiben.
  */
-async function aDeployedVehicleIn(db: Db, operationId: string) {
+async function aDeployedVehicleIn(db: Db, frameOperationId: string) {
   const vehicle = await aVehicle(db);
   const id = randomUUID();
   await db.query(
     `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id, call_sign,
        vehicle_type, leaders, sub_leaders, crew)
      VALUES ($1, $2, $3, $4, 'RTW', 0, 1, 2)`,
-    [id, operationId, vehicle.id, vehicle.callSign],
+    [id, frameOperationId, vehicle.id, vehicle.callSign],
   );
   return id;
 }

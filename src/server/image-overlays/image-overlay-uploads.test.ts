@@ -5,9 +5,9 @@ import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 import {
-  insertOperation,
+  insertFrameOperation,
   setDefaultView,
-} from "@/server/operations/operations";
+} from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import { snapshotDbAndUploads } from "@/test/db-snapshot";
@@ -40,11 +40,11 @@ const NAME_TOO_LONG = "Der Dateiname darf höchstens 200 Zeichen lang sein.";
 
 let db: Db;
 const uploadsDir = uploadsDirPerTest();
-let operationId: string;
+let frameOperationId: string;
 
 beforeEach(async () => {
   db = await freshDb();
-  operationId = (await anOperation("Lage")).id;
+  frameOperationId = (await aFrameOperation("Lage")).id;
 });
 
 afterEach(async () => {
@@ -52,15 +52,15 @@ afterEach(async () => {
 });
 
 describe("addImageOverlay", () => {
-  const add = (file: File, view: unknown, id = operationId) =>
-    addImageOverlay(db, { operationId: id, file, view });
+  const add = (file: File, view: unknown, id = frameOperationId) =>
+    addImageOverlay(db, { frameOperationId: id, file, view });
 
   it("places the image in the uploader's view, not the Einsatz's default view", async () => {
-    await setDefaultView(db, operationId, { lat: 48, lng: 11, zoom: 9 });
+    await setDefaultView(db, frameOperationId, { lat: 48, lng: 11, zoom: 9 });
 
     await add(await pngFile(600, 300), A_VIEW);
 
-    const [overlay] = await listImageOverlays(db, operationId);
+    const [overlay] = await listImageOverlays(db, frameOperationId);
     expect(overlay.placement).toMatchObject({
       centerLat: 53.55,
       centerLng: 9.99,
@@ -75,7 +75,7 @@ describe("addImageOverlay", () => {
 
     await add(pdf, A_VIEW);
 
-    const [overlay] = await listImageOverlays(db, operationId);
+    const [overlay] = await listImageOverlays(db, frameOperationId);
     expect(overlay).toMatchObject({
       name: "plan.pdf",
       widthPx: 1800,
@@ -107,7 +107,7 @@ describe("addImageOverlay", () => {
   it("accepts a view centred on the date line", async () => {
     await add(await pngFile(600, 300), { ...A_VIEW, lng: 180 });
 
-    expect(await listImageOverlays(db, operationId)).toHaveLength(1);
+    expect(await listImageOverlays(db, frameOperationId)).toHaveLength(1);
   });
 
   it("refuses a file name of 201 characters and stores nothing", async () => {
@@ -165,8 +165,8 @@ describe("replaceImageOverlayImage", () => {
 
   beforeEach(async () => {
     overlay = await createImageOverlay(db, {
-      operationId,
-      filePath: await storeOverlayImage(operationId, Buffer.from("alt")),
+      frameOperationId,
+      filePath: await storeOverlayImage(frameOperationId, Buffer.from("alt")),
       name: "Alt",
       widthPx: 1000,
       heightPx: 1000,
@@ -174,9 +174,9 @@ describe("replaceImageOverlayImage", () => {
     });
   });
 
-  const replace = (file: File, id = operationId) =>
+  const replace = (file: File, id = frameOperationId) =>
     replaceImageOverlayImage(db, {
-      operationId: id,
+      frameOperationId: id,
       overlayId: overlay.id,
       file,
     });
@@ -222,7 +222,7 @@ describe("replaceImageOverlayImage", () => {
   });
 
   it("refuses a Bild-Overlay of another Einsatz before preparing the file and changes nothing", async () => {
-    const other = await anOperation("B");
+    const other = await aFrameOperation("B");
     const before = await snapshotDbAndUploads(db, uploadsDir());
 
     await expect(replace(aBrokenPng(), other.id)).rejects.toThrow(
@@ -241,14 +241,14 @@ describe("replaceImageOverlayImage", () => {
 
     expect(await readdir(dirname(uploadsDir()))).toEqual(before);
     const files = await filesUnderUploads();
-    expect(files.every((file) => file.startsWith(`${operationId}${sep}`))).toBe(
-      true,
-    );
+    expect(
+      files.every((file) => file.startsWith(`${frameOperationId}${sep}`)),
+    ).toBe(true);
   });
 });
 
-function anOperation(name: string) {
-  return insertOperation(db, { name, description: null });
+function aFrameOperation(name: string) {
+  return insertFrameOperation(db, { name, description: null });
 }
 
 function pngFile(

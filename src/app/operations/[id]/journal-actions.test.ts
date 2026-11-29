@@ -25,8 +25,8 @@ vi.mock("next/navigation", async (original) => ({
 
 import type { ActionResult } from "@/app/action-result";
 import type { EntryContent } from "@/journal/entry-route";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
-import { insertOperation } from "@/server/operations/operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -43,13 +43,13 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { liveEventsFor } from "@/test/live-events";
 import {
   aJournalAndStrength,
   ENTRY,
   type Fixture,
   type JournalAndStrength,
-} from "@/test/operation-fixture";
+} from "@/test/frame-operation-fixture";
+import { liveEventsFor } from "@/test/live-events";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./journal-actions";
 
@@ -76,7 +76,7 @@ expectBadCallsRejected(
         addJournalEntryAction(NOT_A_UUID, ENTRY),
       ),
       ...entryContentCalls((f, content) =>
-        addJournalEntryAction(f.operationId, content),
+        addJournalEntryAction(f.frameOperationId, content),
       ),
     ],
     correctEntryAction: [
@@ -112,7 +112,7 @@ expectForeignObjectsRejected(
 describe("journal actions", () => {
   it("adds a manual entry with Von, An and Weg and tells the Führungsansichten once", async () => {
     state.token = await signInAs(db(), "anna");
-    const op = await anOperation();
+    const op = await aFrameOperation();
 
     const { events } = await liveEventsFor(op.id, async () => {
       expect(
@@ -140,7 +140,7 @@ describe("journal actions", () => {
 
   it("corrects Von, An and Weg of an entry and tells the Führungsansichten once", async () => {
     state.token = await signInAs(db(), "bernd");
-    const op = await anOperation();
+    const op = await aFrameOperation();
     await addJournalEntryAction(op.id, {
       text: "Deich hält",
       sender: "UHSt 2",
@@ -187,7 +187,7 @@ const writes: [
 ][] = [
   [
     "a new entry",
-    (o, content) => addJournalEntryAction(o.operationId, content),
+    (o, content) => addJournalEntryAction(o.frameOperationId, content),
   ],
   ["a correction", (o, content) => correctEntryAction(o.entryId, content)],
 ];
@@ -202,7 +202,7 @@ describe.each(writes)("%s with the longest texts allowed", (_, call) => {
     const result = await call(o, { ...CONTENT, text: `  ${longest}\n` });
 
     expect(result).toEqual({});
-    expect(await listEntries(db(), o.operationId)).toContainEqual(
+    expect(await listEntries(db(), o.frameOperationId)).toContainEqual(
       expect.objectContaining({ text: longest }),
     );
   });
@@ -219,7 +219,7 @@ describe.each(writes)("%s with the longest texts allowed", (_, call) => {
     });
 
     expect(result).toEqual({});
-    expect(await listEntries(db(), o.operationId)).toContainEqual(
+    expect(await listEntries(db(), o.frameOperationId)).toContainEqual(
       expect.objectContaining({
         sender: value,
         recipient: value,
@@ -266,6 +266,6 @@ function entryContentCalls(
   ];
 }
 
-function anOperation() {
-  return insertOperation(db(), { name: "Cyclassics", description: null });
+function aFrameOperation() {
+  return insertFrameOperation(db(), { name: "Cyclassics", description: null });
 }

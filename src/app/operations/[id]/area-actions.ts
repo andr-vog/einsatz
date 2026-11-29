@@ -8,7 +8,7 @@ import {
   updateAreaGeometry,
   updateAreaStyle,
 } from "@/server/areas/areas";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 const DEFAULT_AREA_STYLE: AreaStyle = {
   color: "#e2001a",
@@ -17,61 +17,61 @@ const DEFAULT_AREA_STYLE: AreaStyle = {
 };
 
 export async function createAreaAction(
-  operationId: string,
+  frameOperationId: string,
   geometry: AreaGeometry,
 ): Promise<ActionResult & { id?: string }> {
   let id: string | undefined;
-  const result = await operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  const result = await frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
       ({ id } = await createArea(db, {
-        operationId,
+        frameOperationId,
         geometry,
         ...DEFAULT_AREA_STYLE,
       }));
-      return operationId;
+      return frameOperationId;
     },
   );
   return { ...result, id };
 }
 
 export async function updateAreaStyleAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
   style: AreaStyle,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await updateAreaStyle(db, operationId, id, style);
-      return operationId;
+      await updateAreaStyle(db, frameOperationId, id, style);
+      return frameOperationId;
     },
   );
 }
 
 export async function updateAreaGeometryAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
   geometry: AreaGeometry,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await updateAreaGeometry(db, operationId, id, geometry);
-      return operationId;
+      await updateAreaGeometry(db, frameOperationId, id, geometry);
+      return frameOperationId;
     },
   );
 }
 
 export async function deleteAreaAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await deleteArea(db, operationId, id);
-      return operationId;
+      await deleteArea(db, frameOperationId, id);
+      return frameOperationId;
     },
   );
 }

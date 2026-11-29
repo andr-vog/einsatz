@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createViewLink, listViewLinks } from "@/server/viewlinks/view-links";
 import {
   type ActAs,
@@ -72,10 +72,10 @@ expectBadCallsRejected(
       rejects(
         "a Bezeichnung as a number",
         "Die Bezeichnung muss Text sein.",
-        (f) => createViewLinkAction(f.operationId, 7 as Bad),
+        (f) => createViewLinkAction(f.frameOperationId, 7 as Bad),
       ),
       rejects("a Bezeichnung of 201", tooLong("Die Bezeichnung", "200"), (f) =>
-        createViewLinkAction(f.operationId, text(201)),
+        createViewLinkAction(f.frameOperationId, text(201)),
       ),
     ],
     deleteViewLinkAction: idCalls("viewLinkId", deleteViewLinkAction),
@@ -95,15 +95,15 @@ expectForeignObjectsRejected(
   { db, actAs },
 );
 
-async function anOperation() {
-  return insertOperation(db(), { name: "Lage", description: null });
+async function aFrameOperation() {
+  return insertFrameOperation(db(), { name: "Lage", description: null });
 }
 
 describe("createViewLinkAction", () => {
   beforeEach(() => actAs("fuehrung"));
 
   it("creates a named view link and tells open clients", async () => {
-    const op = await anOperation();
+    const op = await aFrameOperation();
 
     const { result, events } = await liveEventsFor(op.id, () =>
       createViewLinkAction(op.id, "Leitstelle"),
@@ -116,7 +116,7 @@ describe("createViewLinkAction", () => {
   });
 
   it("stores a Bezeichnung of 200 characters", async () => {
-    const op = await anOperation();
+    const op = await aFrameOperation();
     const label = text(200);
 
     expect(await createViewLinkAction(op.id, label)).toEqual({});
@@ -130,9 +130,9 @@ describe("deleteViewLinkAction", () => {
   beforeEach(() => actAs("fuehrung"));
 
   it("deletes the view link and tells open clients", async () => {
-    const op = await anOperation();
+    const op = await aFrameOperation();
     const link = await createViewLink(db(), {
-      operationId: op.id,
+      frameOperationId: op.id,
       label: "Leitstelle",
     });
 

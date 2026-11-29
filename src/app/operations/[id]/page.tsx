@@ -9,13 +9,15 @@ import type {
 import { SituationWorkspace } from "@/map/SituationWorkspace";
 import { mapTileConfig } from "@/map/tiles";
 import { listAreas } from "@/server/areas/areas";
-import { requireOperationRight } from "@/server/auth/current-user";
+import { requireFrameOperationRight } from "@/server/auth/current-user";
 import {
   listAssignableUsers,
   listMembers,
-} from "@/server/auth/operation-members";
+} from "@/server/auth/frame-operation-members";
 import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
 import { overlayCacheToken } from "@/server/image-overlays/image-storage";
@@ -23,16 +25,14 @@ import { listCorrespondents } from "@/server/journal/correspondents";
 import { type JournalEntry, listEntries } from "@/server/journal/journal";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { getOperation } from "@/server/operations/operations";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { traccar } from "@/server/traccar/traccar";
 import {
   listDeployableVehicles,
-  listOperationVehicles,
+  listFrameOperationVehicles,
   listSymbolVehicles,
-} from "@/server/vehicles/operation-vehicles";
+} from "@/server/vehicles/frame-operation-vehicles";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
 import { setDefaultViewAction } from "./actions";
@@ -122,19 +122,19 @@ export default async function LageansichtPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const user = await requireOperationRight("einsätze-mitarbeiten", id);
+  const user = await requireFrameOperationRight("einsätze-mitarbeiten", id);
   const db = getDb();
-  const operation = await getOperation(db, id);
-  if (!operation) notFound();
+  const frameOperation = await getFrameOperation(db, id);
+  if (!frameOperation) notFound();
   // Ansichtslinks, Traccar und Zuweisung nur für Admin und Führung; Mitarbeit
   // bekommt deren Daten gar nicht erst.
   const canLead = hasRight(user.role, "einsätze-führen");
 
-  const entries = (await listEntries(db, operation.id)).map(toView);
-  const correspondents = await listCorrespondents(db, operation.id);
-  const symbolVehicles = await listSymbolVehicles(db, operation.id);
+  const entries = (await listEntries(db, frameOperation.id)).map(toView);
+  const correspondents = await listCorrespondents(db, frameOperation.id);
+  const symbolVehicles = await listSymbolVehicles(db, frameOperation.id);
   const symbols: WorkspaceSymbol[] = (
-    await listMapSymbols(db, operation.id)
+    await listMapSymbols(db, frameOperation.id)
   ).map((s) => ({
     id: s.id,
     lat: s.lat,
@@ -145,7 +145,7 @@ export default async function LageansichtPage({
     traccarDeviceId: s.traccarDeviceId,
     vehicle: symbolVehicles.get(s.id) ?? null,
   }));
-  const areas: RenderedArea[] = (await listAreas(db, operation.id)).map(
+  const areas: RenderedArea[] = (await listAreas(db, frameOperation.id)).map(
     (a) => ({
       id: a.id,
       geometry: a.geometry,
@@ -155,7 +155,7 @@ export default async function LageansichtPage({
     }),
   );
   const kmlOverlays: WorkspaceKmlOverlay[] = (
-    await listKmlOverlays(db, operation.id)
+    await listKmlOverlays(db, frameOperation.id)
   ).map((o) => ({
     id: o.id,
     name: o.name,
@@ -164,17 +164,17 @@ export default async function LageansichtPage({
     content: o.content,
   }));
   const imageOverlays: WorkspaceImageOverlay[] = (
-    await listImageOverlays(db, operation.id)
+    await listImageOverlays(db, frameOperation.id)
   ).map((o) => ({
     id: o.id,
     name: o.name,
-    imageUrl: `/operations/${operation.id}/overlays/${o.id}?v=${overlayCacheToken(o.filePath)}`,
+    imageUrl: `/operations/${frameOperation.id}/overlays/${o.id}?v=${overlayCacheToken(o.filePath)}`,
     placement: o.placement,
     aspect: o.widthPx / o.heightPx,
     visible: o.visible,
   }));
   const viewLinks = canLead
-    ? (await listViewLinks(db, operation.id)).map((l) => ({
+    ? (await listViewLinks(db, frameOperation.id)).map((l) => ({
         id: l.id,
         label: l.label,
         token: l.token,
@@ -182,40 +182,44 @@ export default async function LageansichtPage({
     : [];
   const members = canLead
     ? {
-        members: await listMembers(db, operation.id),
+        members: await listMembers(db, frameOperation.id),
         assignable: await listAssignableUsers(db),
-        onAssign: assignMemberAction.bind(null, operation.id),
-        onUnassign: unassignMemberAction.bind(null, operation.id),
-        readOnly: operation.status !== "active",
+        onAssign: assignMemberAction.bind(null, frameOperation.id),
+        onUnassign: unassignMemberAction.bind(null, frameOperation.id),
+        readOnly: frameOperation.status !== "active",
       }
     : null;
-  const operationLog = (await listLogEntries(db, operation.id)).map((e) => ({
-    id: e.id,
-    occurredAt: e.occurredAt.toISOString(),
-    actor: e.actor,
-    text: e.text,
-  }));
-  const reports = await listStrengthReports(db, operation.id);
-  const stations: StationView[] = (await listStations(db, operation.id)).map(
-    (s) => ({
-      id: s.id,
-      name: s.name,
-      reports: reports
-        .filter((r) => r.stationId === s.id)
-        .map((r) => ({
-          id: r.id,
-          leaders: r.leaders,
-          subLeaders: r.subLeaders,
-          crew: r.crew,
-          additionalPersonnel: r.additionalPersonnel,
-          note: r.note,
-          reportedAt: r.reportedAt.toISOString(),
-          state: r.state,
-          number: r.number,
-        })),
+  const frameOperationLog = (await listLogEntries(db, frameOperation.id)).map(
+    (e) => ({
+      id: e.id,
+      occurredAt: e.occurredAt.toISOString(),
+      actor: e.actor,
+      text: e.text,
     }),
   );
-  const vehicles = (await listOperationVehicles(db, operation.id)).map((v) => ({
+  const reports = await listStrengthReports(db, frameOperation.id);
+  const stations: StationView[] = (
+    await listStations(db, frameOperation.id)
+  ).map((s) => ({
+    id: s.id,
+    name: s.name,
+    reports: reports
+      .filter((r) => r.stationId === s.id)
+      .map((r) => ({
+        id: r.id,
+        leaders: r.leaders,
+        subLeaders: r.subLeaders,
+        crew: r.crew,
+        additionalPersonnel: r.additionalPersonnel,
+        note: r.note,
+        reportedAt: r.reportedAt.toISOString(),
+        state: r.state,
+        number: r.number,
+      })),
+  }));
+  const vehicles = (
+    await listFrameOperationVehicles(db, frameOperation.id)
+  ).map((v) => ({
     id: v.id,
     callSign: v.callSign,
     vehicleType: v.vehicleType,
@@ -228,80 +232,89 @@ export default async function LageansichtPage({
   }));
   // Einsetzen nur Admin und Führung, und nur in einem aktiven Einsatz.
   const deployable =
-    canLead && operation.status === "active"
-      ? await listDeployableVehicles(db, operation.id)
+    canLead && frameOperation.status === "active"
+      ? await listDeployableVehicles(db, frameOperation.id)
       : null;
   const { tileUrl, attribution } = mapTileConfig();
 
   return (
     <SituationWorkspace
-      operationId={operation.id}
-      operationName={operation.name}
-      status={operation.status}
+      frameOperationId={frameOperation.id}
+      frameOperationName={frameOperation.name}
+      status={frameOperation.status}
       currentUsername={user.username}
       viewLinks={viewLinks}
       canShare={canLead}
       members={members}
-      onCreateViewLink={createViewLinkAction.bind(null, operation.id)}
-      onDeleteViewLink={deleteViewLinkAction.bind(null, operation.id)}
-      operationLog={operationLog}
+      onCreateViewLink={createViewLinkAction.bind(null, frameOperation.id)}
+      onDeleteViewLink={deleteViewLinkAction.bind(null, frameOperation.id)}
+      frameOperationLog={frameOperationLog}
       traccar={
         canLead && traccar()
           ? {
               onListDevices: listTraccarDevicesAction,
-              onAssign: assignTraccarDeviceAction.bind(null, operation.id),
-              onUnassign: unassignTraccarDeviceAction.bind(null, operation.id),
+              onAssign: assignTraccarDeviceAction.bind(null, frameOperation.id),
+              onUnassign: unassignTraccarDeviceAction.bind(
+                null,
+                frameOperation.id,
+              ),
             }
           : null
       }
-      operationDefaultView={operation.defaultView}
+      frameOperationDefaultView={frameOperation.defaultView}
       tileUrl={tileUrl}
       attribution={attribution}
       symbols={symbols}
       journalEntries={entries}
       correspondents={correspondents}
-      onAddJournalEntry={addJournalEntryAction.bind(null, operation.id)}
+      onAddJournalEntry={addJournalEntryAction.bind(null, frameOperation.id)}
       onCorrectJournalEntry={correctEntryAction}
       onAnnulJournalEntry={annulEntryAction}
-      onSetDefaultView={setDefaultViewAction.bind(null, operation.id)}
-      onPlace={placeMapSymbolAction.bind(null, operation.id)}
-      onMove={moveMapSymbolAction.bind(null, operation.id)}
-      onUpdate={updateMapSymbolCompositionAction.bind(null, operation.id)}
-      onDelete={deleteMapSymbolAction.bind(null, operation.id)}
-      onGeocode={geocodeAddressAction.bind(null, operation.id)}
+      onSetDefaultView={setDefaultViewAction.bind(null, frameOperation.id)}
+      onPlace={placeMapSymbolAction.bind(null, frameOperation.id)}
+      onMove={moveMapSymbolAction.bind(null, frameOperation.id)}
+      onUpdate={updateMapSymbolCompositionAction.bind(null, frameOperation.id)}
+      onDelete={deleteMapSymbolAction.bind(null, frameOperation.id)}
+      onGeocode={geocodeAddressAction.bind(null, frameOperation.id)}
       geocoderAttribution={GEOCODER_ATTRIBUTION}
       areas={areas}
-      onCreateArea={createAreaAction.bind(null, operation.id)}
-      onUpdateAreaStyle={updateAreaStyleAction.bind(null, operation.id)}
-      onUpdateAreaGeometry={updateAreaGeometryAction.bind(null, operation.id)}
-      onDeleteArea={deleteAreaAction.bind(null, operation.id)}
+      onCreateArea={createAreaAction.bind(null, frameOperation.id)}
+      onUpdateAreaStyle={updateAreaStyleAction.bind(null, frameOperation.id)}
+      onUpdateAreaGeometry={updateAreaGeometryAction.bind(
+        null,
+        frameOperation.id,
+      )}
+      onDeleteArea={deleteAreaAction.bind(null, frameOperation.id)}
       kmlOverlays={kmlOverlays}
-      onAddKmlUrl={addKmlUrlAction.bind(null, operation.id)}
-      onSetKmlVisibility={setKmlVisibilityAction.bind(null, operation.id)}
-      onReloadKml={reloadKmlAction.bind(null, operation.id)}
-      onRemoveKml={removeKmlAction.bind(null, operation.id)}
+      onAddKmlUrl={addKmlUrlAction.bind(null, frameOperation.id)}
+      onSetKmlVisibility={setKmlVisibilityAction.bind(null, frameOperation.id)}
+      onReloadKml={reloadKmlAction.bind(null, frameOperation.id)}
+      onRemoveKml={removeKmlAction.bind(null, frameOperation.id)}
       imageOverlays={imageOverlays}
       onUpdateImagePlacement={updateImageOverlayPlacementAction.bind(
         null,
-        operation.id,
+        frameOperation.id,
       )}
       onSetImageVisibility={setImageOverlayVisibilityAction.bind(
         null,
-        operation.id,
+        frameOperation.id,
       )}
-      onDeleteImage={deleteImageOverlayAction.bind(null, operation.id)}
+      onDeleteImage={deleteImageOverlayAction.bind(null, frameOperation.id)}
       stations={stations}
-      onCreateStation={createStationAction.bind(null, operation.id)}
+      onCreateStation={createStationAction.bind(null, frameOperation.id)}
       onRenameStation={renameStationAction}
       onRecordStrengthReport={recordStrengthReportAction}
-      onReportTotalStrength={reportTotalStrengthAction.bind(null, operation.id)}
+      onReportTotalStrength={reportTotalStrengthAction.bind(
+        null,
+        frameOperation.id,
+      )}
       onCorrectStrengthReport={correctStrengthReportAction}
       onAnnulStrengthReport={annulStrengthReportAction}
       vehicles={{
         vehicles,
         deployable,
         canLead,
-        onDeploy: deployVehicleAction.bind(null, operation.id),
+        onDeploy: deployVehicleAction.bind(null, frameOperation.id),
         onRelease: releaseVehicleAction,
         onSetStatus: setVehicleStatusAction,
         onRequestSpeech: requestSpeechAction,

@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry, listEntries } from "@/server/journal/journal";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { insertOperation } from "@/server/operations/operations";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
 import { freshDb, raceBehindLock } from "@/test/db";
@@ -16,8 +16,8 @@ import {
   setAccountActive,
   setRole,
 } from "./account-admin";
+import { assignMember, isMember } from "./frame-operation-members";
 import { createChallenge } from "./login-challenges";
-import { assignMember, isMember } from "./operation-members";
 import { hashPassword, verifyPassword } from "./password";
 import { LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
 import { findUserBySessionToken, insertSession } from "./sessions";
@@ -517,12 +517,12 @@ describe("setAccountActive", () => {
     const db = await freshDb();
     await seedAdmin(db);
     const anna = await createAnna(db);
-    const op = await insertOperation(db, {
+    const op = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
     await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "Lage",
       type: "manuell",
       author: "anna",
@@ -539,7 +539,10 @@ describe("setAccountActive", () => {
 describe("the Zuweisungen of a Mitarbeit", () => {
   async function assignedCarla(db: Db) {
     await seedAdmin(db);
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const carla = await createAccount(db, {
       username: "carla",
       password: "a-good-password",
@@ -567,7 +570,10 @@ describe("the Zuweisungen of a Mitarbeit", () => {
   it("leave no Zuweisung behind when assigning and deactivating run at once", async () => {
     const db = await freshDb();
     await seedAdmin(db);
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const carla = await createAccount(db, {
       username: "carla",
       password: "a-good-password",

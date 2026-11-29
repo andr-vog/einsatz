@@ -9,14 +9,15 @@ const state = vi.hoisted(() => ({
   db: undefined as unknown,
   token: undefined as string | undefined,
   revalidatePath: vi.fn(),
-  publishOperationChanged: vi.fn(),
+  publishFrameOperationChanged: vi.fn(),
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("next/cache", () => ({
   revalidatePath: (p: string) => state.revalidatePath(p),
 }));
-vi.mock("@/server/events/operation-events", () => ({
-  publishOperationChanged: (id: string) => state.publishOperationChanged(id),
+vi.mock("@/server/events/frame-operation-events", () => ({
+  publishFrameOperationChanged: (id: string) =>
+    state.publishFrameOperationChanged(id),
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -26,9 +27,9 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import * as repo from "@/server/image-overlays/image-overlays";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
-import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { snapshotDbAndUploads } from "@/test/db-snapshot";
 import {
@@ -59,7 +60,7 @@ async function postImageOverlay(
   return response.json();
 }
 
-const send = (request: Request, id = operationId) =>
+const send = (request: Request, id = frameOperationId) =>
   POST(request, routeParams({ id }));
 
 function imageForm(file: File | string, view?: unknown): FormData {
@@ -88,16 +89,16 @@ function pngFile(width: number, height: number): Promise<File> {
 }
 
 const uploadsDir = uploadsDirPerTest();
-let operationId: string;
+let frameOperationId: string;
 
 beforeEach(async () => {
   state.db = await freshDb();
   state.token = await signIn(db());
-  operationId = (
-    await insertOperation(db(), { name: "Lage", description: null })
+  frameOperationId = (
+    await insertFrameOperation(db(), { name: "Lage", description: null })
   ).id;
   state.revalidatePath.mockReset();
-  state.publishOperationChanged.mockReset();
+  state.publishFrameOperationChanged.mockReset();
 });
 
 afterEach(async () => {
@@ -139,10 +140,12 @@ describe("POST /operations/[id]/overlays", () => {
     const result = await postImageOverlay(await pngFile(600, 300), A_VIEW);
 
     expect(result).toEqual({});
-    expect(await listImageOverlays(db(), operationId)).toMatchObject([
+    expect(await listImageOverlays(db(), frameOperationId)).toMatchObject([
       { name: "neu.png", widthPx: 600, heightPx: 300 },
     ]);
-    expect(state.publishOperationChanged).toHaveBeenCalledWith(operationId);
+    expect(state.publishFrameOperationChanged).toHaveBeenCalledWith(
+      frameOperationId,
+    );
   });
 
   it("rejects a view that is not JSON and creates nothing", async () => {
@@ -156,7 +159,7 @@ describe("POST /operations/[id]/overlays", () => {
     expect(await response.json()).toEqual({
       error: "Der Kartenausschnitt ist ungültig.",
     });
-    expect(await listImageOverlays(db(), operationId)).toEqual([]);
+    expect(await listImageOverlays(db(), frameOperationId)).toEqual([]);
   });
 
   it("shows the embed failure message and logs the error when the database insert fails", async () => {
@@ -187,6 +190,6 @@ describe("POST /operations/[id]/overlays", () => {
     const result = await postImageOverlay("keine-datei", A_VIEW);
 
     expect(result).toEqual({ error: "Keine Datei ausgewählt." });
-    expect(await listImageOverlays(db(), operationId)).toEqual([]);
+    expect(await listImageOverlays(db(), frameOperationId)).toEqual([]);
   });
 });

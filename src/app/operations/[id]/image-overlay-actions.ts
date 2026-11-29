@@ -8,34 +8,34 @@ import {
   updateImagePlacement,
 } from "@/server/image-overlays/image-overlays";
 import { deleteOverlayFiles } from "@/server/image-overlays/image-storage";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 const DELETE_FAILED = "Das Bild-Overlay konnte nicht gelöscht werden.";
 
 export async function updateImageOverlayPlacementAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
   placement: ImagePlacement,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await updateImagePlacement(db, operationId, id, placement);
-      return operationId;
+      await updateImagePlacement(db, frameOperationId, id, placement);
+      return frameOperationId;
     },
   );
 }
 
 export async function setImageOverlayVisibilityAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
   visible: boolean,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await setImageOverlayVisibility(db, operationId, id, visible);
-      return operationId;
+      await setImageOverlayVisibility(db, frameOperationId, id, visible);
+      return frameOperationId;
     },
   );
 }
@@ -45,15 +45,15 @@ export async function setImageOverlayVisibilityAction(
 // Nutzerfehler. Er darf `run` nicht verlassen, sonst würde nicht revalidiert
 // und das gelöschte Overlay bei allen Clients weiter gerendert.
 export async function deleteImageOverlayAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      const { filePath } = await deleteImageOverlay(db, operationId, id);
+      const { filePath } = await deleteImageOverlay(db, frameOperationId, id);
       await cleanUpOverlayFile(filePath);
-      return operationId;
+      return frameOperationId;
     },
     DELETE_FAILED,
   );

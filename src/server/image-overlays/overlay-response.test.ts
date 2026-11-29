@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 
@@ -24,24 +24,27 @@ uploadsDirPerTest();
 
 async function anOverlay() {
   const db = await freshDb();
-  const op = await insertOperation(db, { name: "Lage", description: null });
+  const op = await insertFrameOperation(db, {
+    name: "Lage",
+    description: null,
+  });
   const filePath = await storeOverlayImage(op.id, Buffer.from("webp-bytes"));
   const overlay = await createImageOverlay(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     filePath,
     name: "Plan",
     widthPx: 100,
     heightPx: 100,
     placement: A_PLACEMENT,
   });
-  return { db, operationId: op.id, overlayId: overlay.id };
+  return { db, frameOperationId: op.id, overlayId: overlay.id };
 }
 
 describe("overlayImageResponse", () => {
   it("serves the overlay's image uncached with its content type", async () => {
-    const { db, operationId, overlayId } = await anOverlay();
+    const { db, frameOperationId, overlayId } = await anOverlay();
 
-    const res = await overlayImageResponse(db, overlayId, operationId);
+    const res = await overlayImageResponse(db, overlayId, frameOperationId);
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("image/webp");
@@ -60,20 +63,20 @@ describe("overlayImageResponse", () => {
   });
 
   it("answers 404 for an unknown overlay", async () => {
-    const { db, operationId } = await anOverlay();
+    const { db, frameOperationId } = await anOverlay();
     const res = await overlayImageResponse(
       db,
       "00000000-0000-0000-0000-000000000000",
-      operationId,
+      frameOperationId,
     );
     expect(res.status).toBe(404);
   });
 
   it("answers 404 for a hidden overlay when only visible ones may be served", async () => {
-    const { db, operationId, overlayId } = await anOverlay();
-    await setImageOverlayVisibility(db, operationId, overlayId, false);
+    const { db, frameOperationId, overlayId } = await anOverlay();
+    await setImageOverlayVisibility(db, frameOperationId, overlayId, false);
 
-    const res = await overlayImageResponse(db, overlayId, operationId, {
+    const res = await overlayImageResponse(db, overlayId, frameOperationId, {
       visibleOnly: true,
     });
 
@@ -81,10 +84,10 @@ describe("overlayImageResponse", () => {
   });
 
   it("serves a hidden overlay when visibility is not required", async () => {
-    const { db, operationId, overlayId } = await anOverlay();
-    await setImageOverlayVisibility(db, operationId, overlayId, false);
+    const { db, frameOperationId, overlayId } = await anOverlay();
+    await setImageOverlayVisibility(db, frameOperationId, overlayId, false);
 
-    const res = await overlayImageResponse(db, overlayId, operationId);
+    const res = await overlayImageResponse(db, overlayId, frameOperationId);
 
     expect(res.status).toBe(200);
   });

@@ -4,20 +4,20 @@ import { overlayContentType, readOverlayFile } from "./image-storage";
 
 /**
  * Liefert das Bild eines Bild-Overlays aus dem Uploads-Volume – nur, wenn es zu
- * `operationId` gehört, sonst 404. Mit `visibleOnly` (Token-Ansichten) ist auch
+ * `frameOperationId` gehört, sonst 404. Mit `visibleOnly` (Token-Ansichten) ist auch
  * ein ausgeblendetes Overlay 404. Die Zugangsprüfung (Login bzw. Token) macht
  * die aufrufende Route vorher.
  */
 export async function overlayImageResponse(
   db: Queryable,
   overlayId: string,
-  operationId: string,
+  frameOperationId: string,
   { visibleOnly = false }: { visibleOnly?: boolean } = {},
 ): Promise<Response> {
   const overlay = await getImageOverlay(db, overlayId);
   if (
     !overlay ||
-    overlay.operationId !== operationId ||
+    overlay.frameOperationId !== frameOperationId ||
     (visibleOnly && !overlay.visible)
   )
     return new Response("Nicht gefunden", { status: 404 });

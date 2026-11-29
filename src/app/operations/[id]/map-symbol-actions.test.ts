@@ -22,11 +22,11 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/operation-members";
+import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserByUsername } from "@/server/auth/users";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { insertOperation } from "@/server/operations/operations";
 import { assignTraccarDevice } from "@/server/traccar/traccar-assignments";
 import {
   type ActAs,
@@ -79,31 +79,36 @@ expectBadCallsRejected(
         placeMapSymbolAction(NOT_A_UUID, { text: "A" }, 50, 8),
       ),
       rejects("a composition of null", INVALID_COMPOSITION, (f) =>
-        placeMapSymbolAction(f.operationId, null as Bad, 50, 8),
+        placeMapSymbolAction(f.frameOperationId, null as Bad, 50, 8),
       ),
       rejects("a composition as text", INVALID_COMPOSITION, (f) =>
-        placeMapSymbolAction(f.operationId, "A" as Bad, 50, 8),
+        placeMapSymbolAction(f.frameOperationId, "A" as Bad, 50, 8),
       ),
       rejects("lat as text", INVALID_COORDINATES, (f) =>
-        placeMapSymbolAction(f.operationId, { text: "A" }, "50" as Bad, 8),
+        placeMapSymbolAction(f.frameOperationId, { text: "A" }, "50" as Bad, 8),
       ),
       rejects("lng of null", INVALID_COORDINATES, (f) =>
-        placeMapSymbolAction(f.operationId, { text: "A" }, 50, null as Bad),
+        placeMapSymbolAction(
+          f.frameOperationId,
+          { text: "A" },
+          50,
+          null as Bad,
+        ),
       ),
       rejects("a Bezeichnung of 201", tooLong("Die Bezeichnung", "200"), (f) =>
-        placeMapSymbolAction(f.operationId, { text: text(201) }, 50, 8),
+        placeMapSymbolAction(f.frameOperationId, { text: text(201) }, 50, 8),
       ),
       rejects("an axis of 201", INVALID_COMPOSITION, (f) =>
-        placeMapSymbolAction(f.operationId, { einheit: text(201) }, 50, 8),
+        placeMapSymbolAction(f.frameOperationId, { einheit: text(201) }, 50, 8),
       ),
     ],
     moveMapSymbolAction: [
       ...idCalls("symbolId", (op, id) => moveMapSymbolAction(op, id, 50, 8)),
       rejects("lat of null", INVALID_COORDINATES, (f) =>
-        moveMapSymbolAction(f.operationId, f.symbolId, null as Bad, 8),
+        moveMapSymbolAction(f.frameOperationId, f.symbolId, null as Bad, 8),
       ),
       rejects("lng as text", INVALID_COORDINATES, (f) =>
-        moveMapSymbolAction(f.operationId, f.symbolId, 50, "8" as Bad),
+        moveMapSymbolAction(f.frameOperationId, f.symbolId, 50, "8" as Bad),
       ),
     ],
     updateMapSymbolCompositionAction: [
@@ -112,16 +117,20 @@ expectBadCallsRejected(
       ),
       rejects("a composition of null", INVALID_COMPOSITION, (f) =>
         updateMapSymbolCompositionAction(
-          f.operationId,
+          f.frameOperationId,
           f.symbolId,
           null as Bad,
         ),
       ),
       rejects("a composition as text", INVALID_COMPOSITION, (f) =>
-        updateMapSymbolCompositionAction(f.operationId, f.symbolId, "A" as Bad),
+        updateMapSymbolCompositionAction(
+          f.frameOperationId,
+          f.symbolId,
+          "A" as Bad,
+        ),
       ),
       rejects("a Bezeichnung of 201", tooLong("Die Bezeichnung", "200"), (f) =>
-        updateMapSymbolCompositionAction(f.operationId, f.symbolId, {
+        updateMapSymbolCompositionAction(f.frameOperationId, f.symbolId, {
           text: text(201),
         }),
       ),
@@ -155,7 +164,10 @@ expectForeignObjectsRejected(
 describe("deleteMapSymbolAction", () => {
   it("records who released a Traccar device by deleting its Kartenzeichen", async () => {
     state.token = await signInAs(db(), "anna");
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     const placed = await placeMapSymbolAction(op.id, { text: "RTW 1" }, 50, 8);
     expect(placed).toEqual({});
     const [symbol] = await listMapSymbols(db(), op.id);
@@ -174,7 +186,10 @@ describe("deleteMapSymbolAction", () => {
   });
 
   it("lets Mitarbeit delete a Kartenzeichen, but not one that follows a Traccar-Gerät", async () => {
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     state.token = await signInAs(db(), "dora", "mitarbeit");
     const dora = await findUserByUsername(db(), "dora");
     await assignMember(db(), op.id, dora!.id, "anna");

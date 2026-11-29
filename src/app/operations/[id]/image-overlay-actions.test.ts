@@ -6,14 +6,15 @@ const state = vi.hoisted(() => ({
   db: undefined as unknown,
   token: undefined as string | undefined,
   revalidatePath: vi.fn(),
-  publishOperationChanged: vi.fn(),
+  publishFrameOperationChanged: vi.fn(),
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("next/cache", () => ({
   revalidatePath: (p: string) => state.revalidatePath(p),
 }));
-vi.mock("@/server/events/operation-events", () => ({
-  publishOperationChanged: (id: string) => state.publishOperationChanged(id),
+vi.mock("@/server/events/frame-operation-events", () => ({
+  publishFrameOperationChanged: (id: string) =>
+    state.publishFrameOperationChanged(id),
 }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
@@ -30,6 +31,7 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import * as repo from "@/server/image-overlays/image-overlays";
 import {
   createImageOverlay,
@@ -37,7 +39,6 @@ import {
 } from "@/server/image-overlays/image-overlays";
 import * as storage from "@/server/image-overlays/image-storage";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
-import { insertOperation } from "@/server/operations/operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -46,7 +47,7 @@ import {
 } from "@/test/action-checks";
 import { type Bad, idCalls, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { PLACEMENT } from "@/test/operation-fixture";
+import { PLACEMENT } from "@/test/frame-operation-fixture";
 import { signIn } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import * as actions from "./image-overlay-actions";
@@ -81,7 +82,7 @@ beforeEach(async () => {
   state.db = await freshDb();
   state.token = undefined;
   state.revalidatePath.mockReset();
-  state.publishOperationChanged.mockReset();
+  state.publishFrameOperationChanged.mockReset();
 });
 
 afterEach(async () => {
@@ -99,25 +100,29 @@ expectBadCallsRejected(
       ),
       rejects("a placement of null", INVALID_PLACEMENT, (f) =>
         updateImageOverlayPlacementAction(
-          f.operationId,
+          f.frameOperationId,
           f.imageId,
           null as Bad,
         ),
       ),
       rejects("a placement as text", INVALID_PLACEMENT, (f) =>
-        updateImageOverlayPlacementAction(f.operationId, f.imageId, "x" as Bad),
+        updateImageOverlayPlacementAction(
+          f.frameOperationId,
+          f.imageId,
+          "x" as Bad,
+        ),
       ),
       rejects(
         "a scale as text",
         "Die Skalierung muss größer als 0 sein.",
         (f) =>
-          updateImageOverlayPlacementAction(f.operationId, f.imageId, {
+          updateImageOverlayPlacementAction(f.frameOperationId, f.imageId, {
             ...PLACEMENT,
             scaleM: "10" as Bad,
           }),
       ),
       rejects("a centre lat as text", "Ungültige Koordinaten.", (f) =>
-        updateImageOverlayPlacementAction(f.operationId, f.imageId, {
+        updateImageOverlayPlacementAction(f.frameOperationId, f.imageId, {
           ...PLACEMENT,
           centerLat: "50" as Bad,
         }),
@@ -126,7 +131,7 @@ expectBadCallsRejected(
         "a rotation of null",
         "Die Drehung muss eine endliche Zahl sein.",
         (f) =>
-          updateImageOverlayPlacementAction(f.operationId, f.imageId, {
+          updateImageOverlayPlacementAction(f.frameOperationId, f.imageId, {
             ...PLACEMENT,
             rotationDeg: null as Bad,
           }),
@@ -137,10 +142,18 @@ expectBadCallsRejected(
         setImageOverlayVisibilityAction(op, id, false),
       ),
       rejects("visible of null", INVALID_VISIBILITY, (f) =>
-        setImageOverlayVisibilityAction(f.operationId, f.imageId, null as Bad),
+        setImageOverlayVisibilityAction(
+          f.frameOperationId,
+          f.imageId,
+          null as Bad,
+        ),
       ),
       rejects('visible as "yes"', INVALID_VISIBILITY, (f) =>
-        setImageOverlayVisibilityAction(f.operationId, f.imageId, "yes" as Bad),
+        setImageOverlayVisibilityAction(
+          f.frameOperationId,
+          f.imageId,
+          "yes" as Bad,
+        ),
       ),
     ],
     deleteImageOverlayAction: idCalls("imageId", deleteImageOverlayAction),
@@ -184,7 +197,7 @@ describe("updateImageOverlayPlacementAction", () => {
       ...overlay,
       placement: PLACEMENT,
     });
-    expect(state.publishOperationChanged).toHaveBeenCalledWith(op.id);
+    expect(state.publishFrameOperationChanged).toHaveBeenCalledWith(op.id);
   });
 });
 
@@ -204,14 +217,14 @@ describe("setImageOverlayVisibilityAction", () => {
       ...overlay,
       visible: false,
     });
-    expect(state.publishOperationChanged).toHaveBeenCalledWith(op.id);
+    expect(state.publishFrameOperationChanged).toHaveBeenCalledWith(op.id);
   });
 
   it("shows a hidden Bild-Overlay again and tells open clients", async () => {
     await actAs("fuehrung");
     const { op, overlay } = await anOverlayWithStoredFile();
     await setImageOverlayVisibilityAction(op.id, overlay.id, false);
-    state.publishOperationChanged.mockClear();
+    state.publishFrameOperationChanged.mockClear();
 
     const result = await setImageOverlayVisibilityAction(
       op.id,
@@ -221,7 +234,7 @@ describe("setImageOverlayVisibilityAction", () => {
 
     expect(result).toEqual({});
     expect(await getImageOverlay(db(), overlay.id)).toEqual(overlay);
-    expect(state.publishOperationChanged).toHaveBeenCalledWith(op.id);
+    expect(state.publishFrameOperationChanged).toHaveBeenCalledWith(op.id);
   });
 });
 
@@ -253,7 +266,7 @@ describe("deleteImageOverlayAction", () => {
     );
     expect(await getImageOverlay(db(), overlay.id)).toBeNull();
     expect(state.revalidatePath).toHaveBeenCalledWith(`/operations/${op.id}`);
-    expect(state.publishOperationChanged).toHaveBeenCalledWith(op.id);
+    expect(state.publishFrameOperationChanged).toHaveBeenCalledWith(op.id);
     // Die verwaiste Datei bleibt über das Log im Volume auffindbar.
     expect(errorLog).toHaveBeenCalledWith(
       `Overlay-Datei konnte nicht aufgeräumt werden (${overlay.filePath}):`,
@@ -281,9 +294,12 @@ describe("deleteImageOverlayAction", () => {
 });
 
 async function anOverlayWithStoredFile() {
-  const op = await insertOperation(db(), { name: "Lage", description: null });
+  const op = await insertFrameOperation(db(), {
+    name: "Lage",
+    description: null,
+  });
   const overlay = await createImageOverlay(db(), {
-    operationId: op.id,
+    frameOperationId: op.id,
     filePath: await storeOverlayImage(op.id, Buffer.from("alt")),
     name: "Alt",
     widthPx: 1000,

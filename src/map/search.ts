@@ -26,7 +26,7 @@ export interface ObjectResult {
  * Durchsucht die geladenen Einsatzobjekte: Kartenzeichen über die Bezeichnung –
  * tolerant, case-insensitiv, Teilstring.
  */
-export function searchOperationObjects(
+export function searchFrameOperationObjects(
   query: string,
   symbols: SearchableSymbol[],
 ): ObjectResult[] {

@@ -2,7 +2,7 @@
 
 import { Table, Text } from "@mantine/core";
 
-export interface OperationLogItem {
+export interface FrameOperationLogItem {
   id: string;
   occurredAt: string;
   actor: string | null;
@@ -17,10 +17,10 @@ const berlinDateTime = (iso: string) =>
   }).format(new Date(iso));
 
 /** Das technische Einsatzprotokoll, nur lesend. */
-export function OperationLogPanel({
+export function FrameOperationLogPanel({
   entries,
 }: {
-  entries: OperationLogItem[];
+  entries: FrameOperationLogItem[];
 }) {
   if (entries.length === 0) {
     return (

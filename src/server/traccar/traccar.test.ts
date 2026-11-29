@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
-import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
 import {
@@ -149,9 +149,12 @@ describe("socketUrlOf", () => {
 describe("publishTraccarPositions", () => {
   it("tells the open views of every Einsatz that moved", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const symbol = await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
       lat: 1,
       lng: 2,
@@ -182,9 +185,12 @@ describe("publishTraccarPositions", () => {
 describe("publishStaleTrackers", () => {
   it("tells the open views of every Einsatz whose tracker went stale", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const symbol = await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition: { grundzeichen: "kraftfahrzeug-landgebunden" },
       lat: 1,
       lng: 2,

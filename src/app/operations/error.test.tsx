@@ -1,14 +1,14 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test/render";
-import OperationsError from "./error";
+import FrameOperationsError from "./error";
 
-describe("OperationsError", () => {
+describe("FrameOperationsError", () => {
   it("shows a generic load error and lets the user retry", async () => {
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
     const reset = vi.fn();
     const boom = new Error("boom");
-    render(<OperationsError error={boom} reset={reset} />);
+    render(<FrameOperationsError error={boom} reset={reset} />);
     expect(
       screen.getByText(/Seite konnte nicht geladen werden/i),
     ).toBeInTheDocument();

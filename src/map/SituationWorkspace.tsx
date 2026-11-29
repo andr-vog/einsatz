@@ -9,18 +9,18 @@ import type { ActionResult } from "@/app/action-result";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
-import type { OperationStatus } from "@/server/operations/operations";
+import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 import { type StationView, StrengthPanel } from "@/strength/StrengthPanel";
 import type { StrengthValues } from "@/strength/strength";
 import { totalOf } from "@/strength/total";
 import { VehiclePanel, type VehiclePanelProps } from "@/vehicles/VehiclePanel";
+import type { FrameOperationLogItem } from "./FrameOperationLogPanel";
 import { freePosition } from "./free-position";
 import { LageansichtShell } from "./LageansichtShell";
 import { liveState } from "./live-state";
 import { MainViewBar } from "./MainViewBar";
 import type { MemberPanelProps } from "./MemberPanel";
 import { closeLageansichtNotifications } from "./notification-sources";
-import type { OperationLogItem } from "./OperationLogPanel";
 import type { SituationMapHandle } from "./SituationMap";
 import {
   MAP_LOADING,
@@ -28,8 +28,11 @@ import {
   type SituationMapViewProps,
 } from "./SituationMapView";
 import { symbolChoiceLabel } from "./symbol-choice";
+import {
+  type LiveConnection,
+  useFrameOperationEvents,
+} from "./useFrameOperationEvents";
 import { useMainView } from "./useMainView";
-import { type LiveConnection, useOperationEvents } from "./useOperationEvents";
 import { useStalenessClock } from "./useStalenessClock";
 import { useUploads } from "./useUploads";
 import type { ViewLinkItem } from "./ViewLinkPanel";
@@ -40,14 +43,14 @@ type UploadProps = "onAddKmlFile" | "onAddImage" | "onReplaceImage";
 
 export interface SituationWorkspaceProps
   extends Omit<SituationMapViewProps, UploadProps> {
-  operationName: string;
-  status: OperationStatus;
+  frameOperationName: string;
+  status: FrameOperationStatus;
   /** Nutzername des angemeldeten Nutzers; eigene ETB-Einträge zählen nicht als neu. */
   currentUsername: string;
   viewLinks: ViewLinkItem[];
   onCreateViewLink: (label: string) => Promise<ActionResult>;
   onDeleteViewLink: (id: string) => Promise<ActionResult>;
-  operationLog: OperationLogItem[];
+  frameOperationLog: FrameOperationLogItem[];
   /** Ansichtslinks verwalten nur Admin und Führung. */
   canShare?: boolean;
   /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */
@@ -96,14 +99,14 @@ export interface SituationWorkspaceProps
 }
 
 export function SituationWorkspace({
-  operationId,
-  operationName,
+  frameOperationId,
+  frameOperationName,
   status,
   currentUsername,
   viewLinks,
   onCreateViewLink,
   onDeleteViewLink,
-  operationLog,
+  frameOperationLog,
   canShare,
   members,
   onSetDefaultView,
@@ -120,15 +123,16 @@ export function SituationWorkspace({
   onCorrectStrengthReport,
   onAnnulStrengthReport,
   vehicles,
-  eventsHook = useOperationEvents,
+  eventsHook = useFrameOperationEvents,
   ...mapProps
 }: SituationWorkspaceProps) {
   const router = useRouter();
-  const { connected } = eventsHook(`/operations/${operationId}/events`, () =>
-    router.refresh(),
+  const { connected } = eventsHook(
+    `/operations/${frameOperationId}/events`,
+    () => router.refresh(),
   );
   useEffect(() => closeLageansichtNotifications, []);
-  const uploads = useUploads(operationId);
+  const uploads = useUploads(frameOperationId);
   const {
     isDesktop,
     mainView,
@@ -151,7 +155,7 @@ export function SituationWorkspace({
   const symbolPosition = () =>
     freePosition(
       mapRef.current?.getView() ??
-        mapProps.operationDefaultView ??
+        mapProps.frameOperationDefaultView ??
         FALLBACK_VIEW,
       mapProps.symbols,
     );
@@ -171,12 +175,12 @@ export function SituationWorkspace({
 
   return (
     <LageansichtShell
-      operationName={operationName}
+      frameOperationName={frameOperationName}
       status={status}
       viewLinks={viewLinks}
       onCreateViewLink={onCreateViewLink}
       onDeleteViewLink={onDeleteViewLink}
-      operationLog={operationLog}
+      frameOperationLog={frameOperationLog}
       canShare={canShare}
       members={members}
       onSetDefaultView={saveDefaultView}
@@ -191,7 +195,7 @@ export function SituationWorkspace({
         <SituationMapView
           {...mapProps}
           {...uploads}
-          operationId={operationId}
+          frameOperationId={frameOperationId}
           mapRef={mapRef}
           isDesktop={isDesktop}
           mapShown={mapShown}
@@ -214,7 +218,7 @@ export function SituationWorkspace({
           py="sm"
         >
           <JournalPanel
-            operationId={operationId}
+            frameOperationId={frameOperationId}
             entries={journalEntries}
             correspondents={correspondents}
             onAdd={onAddJournalEntry}

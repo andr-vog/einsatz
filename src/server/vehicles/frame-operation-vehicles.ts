@@ -6,14 +6,14 @@ import type { SymbolVehicle } from "@/map/symbol-label";
 import type { Crew } from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { isUniqueViolation } from "@/server/db/db";
+import {
+  appendLogEntry,
+  type FrameOperationLogKind,
+} from "@/server/frame-operation-log/frame-operation-log";
+import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
 import { appendEntry } from "@/server/journal/journal";
 import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
 import { requireCrew } from "@/server/masterdata/vehicles";
-import {
-  appendLogEntry,
-  type OperationLogKind,
-} from "@/server/operationlog/operation-log";
-import { operationOfVehicle } from "@/server/operations/operation-of";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { formatStrength } from "@/strength/strength";
 import {
@@ -25,9 +25,9 @@ import {
 import { vehicleSymbolComposition } from "@/vehicles/vehicle-symbol";
 
 /** Ein Fahrzeug der Stammdaten, eingesetzt in einen Einsatz (Backlog 06). */
-export interface OperationVehicle {
+export interface FrameOperationVehicle {
   id: string;
-  operationId: string;
+  frameOperationId: string;
   vehicleId: string;
   callSign: string;
   vehicleType: string;
@@ -61,9 +61,9 @@ interface Row {
   deployed_at: string | Date;
 }
 
-const toOperationVehicle = (row: Row): OperationVehicle => ({
+const toFrameOperationVehicle = (row: Row): FrameOperationVehicle => ({
   id: row.id,
-  operationId: row.frame_operation_id,
+  frameOperationId: row.frame_operation_id,
   vehicleId: row.vehicle_id,
   callSign: row.call_sign,
   vehicleType: row.vehicle_type,
@@ -98,9 +98,9 @@ export interface DeployableVehicle {
 /** Die aktiven Fahrzeuge, die in diesem Einsatz nicht eingesetzt sind. */
 export async function listDeployableVehicles(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<DeployableVehicle[]> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   const { rows } = await db.query<{
     id: string;
     call_sign: string;
@@ -122,7 +122,7 @@ export async function listDeployableVehicles(
            WHERE d.vehicle_id = v.id AND d.frame_operation_id = $1
              AND d.released_at IS NULL)
       ORDER BY lower(v.call_sign), v.id`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map((row) => ({
     id: row.id,
@@ -134,17 +134,17 @@ export async function listDeployableVehicles(
 }
 
 /** Die eingesetzten Fahrzeuge eines Einsatzes, nach Funkrufname. */
-export async function listOperationVehicles(
+export async function listFrameOperationVehicles(
   db: Queryable,
-  operationId: string,
-): Promise<OperationVehicle[]> {
+  frameOperationId: string,
+): Promise<FrameOperationVehicle[]> {
   const { rows } = await db.query<Row>(
     `SELECT ${COLUMNS} FROM frame_operation_vehicles
       WHERE frame_operation_id = $1 AND released_at IS NULL
       ORDER BY lower(call_sign), id`,
-    [operationId],
+    [frameOperationId],
   );
-  return rows.map(toOperationVehicle);
+  return rows.map(toFrameOperationVehicle);
 }
 
 /**
@@ -153,7 +153,7 @@ export async function listOperationVehicles(
  */
 export async function listSymbolVehicles(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<Map<string, SymbolVehicle>> {
   const { rows } = await db.query<{
     map_symbol_id: string;
@@ -163,7 +163,7 @@ export async function listSymbolVehicles(
     `SELECT map_symbol_id, status, speech_request FROM frame_operation_vehicles
       WHERE frame_operation_id = $1 AND released_at IS NULL
         AND map_symbol_id IS NOT NULL`,
-    [operationId],
+    [frameOperationId],
   );
   return new Map(
     rows.map((r) => [
@@ -181,13 +181,13 @@ export async function listSymbolVehicles(
  */
 export async function deployVehicle(
   db: Db,
-  input: { operationId: string; vehicleId: string; actor: string },
-): Promise<OperationVehicle> {
-  assertUuid(input.operationId);
+  input: { frameOperationId: string; vehicleId: string; actor: string },
+): Promise<FrameOperationVehicle> {
+  assertUuid(input.frameOperationId);
   assertUuid(input.vehicleId);
   try {
     return await db.transaction(async (tx) => {
-      await lockOpenOperation(tx, input.operationId);
+      await lockOpenFrameOperation(tx, input.frameOperationId);
       const { rows: source } = await tx.query<{
         call_sign: string;
         vehicle_type: string;
@@ -211,7 +211,7 @@ export async function deployVehicle(
       const { rows: taken } = await tx.query(
         `SELECT 1 FROM frame_operation_vehicles
           WHERE frame_operation_id = $1 AND vehicle_id = $2 AND released_at IS NULL`,
-        [input.operationId, input.vehicleId],
+        [input.frameOperationId, input.vehicleId],
       );
       if (taken[0]) throw alreadyDeployed(vehicle.call_sign);
       const { rows } = await tx.query<Row>(
@@ -222,7 +222,7 @@ export async function deployVehicle(
          RETURNING ${COLUMNS}`,
         [
           randomUUID(),
-          input.operationId,
+          input.frameOperationId,
           input.vehicleId,
           vehicle.call_sign,
           vehicle.vehicle_type,
@@ -233,7 +233,7 @@ export async function deployVehicle(
           vehicle.default_crew,
         ],
       );
-      const deployed = toOperationVehicle(rows[0]);
+      const deployed = toFrameOperationVehicle(rows[0]);
       await record(
         tx,
         deployed,
@@ -246,7 +246,7 @@ export async function deployVehicle(
               `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
           ],
         },
-        deployed.operationId,
+        deployed.frameOperationId,
       );
       return deployed;
     });
@@ -293,9 +293,9 @@ export async function releaseVehicle(
           `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
         ],
       },
-      vehicle.operationId,
+      vehicle.frameOperationId,
     );
-    return vehicle.operationId;
+    return vehicle.frameOperationId;
   });
 }
 
@@ -306,8 +306,10 @@ export async function releaseVehicle(
  * im Pool keines (`null`); ins technische Protokoll des Rahmeneinsatzes geht
  * jeder Wechsel weiter.
  */
-export function statusJournalTarget(vehicle: OperationVehicle): string | null {
-  return vehicle.operationId;
+export function statusJournalTarget(
+  vehicle: FrameOperationVehicle,
+): string | null {
+  return vehicle.frameOperationId;
 }
 
 /**
@@ -325,7 +327,7 @@ export async function setVehicleStatus(
   const status = input.status;
   return db.transaction(async (tx) => {
     const vehicle = await lockDeployedVehicle(tx, input.id);
-    if (vehicle.status === status) return vehicle.operationId;
+    if (vehicle.status === status) return vehicle.frameOperationId;
     await tx.query(
       `UPDATE frame_operation_vehicles
           SET status = $2, status_changed_at = clock_timestamp()
@@ -349,7 +351,7 @@ export async function setVehicleStatus(
       },
       statusJournalTarget(vehicle),
     );
-    return vehicle.operationId;
+    return vehicle.frameOperationId;
   });
 }
 
@@ -374,7 +376,7 @@ export async function requestSpeech(
         `Für „${vehicle.callSign}“ ist bereits ein priorisierter Sprechwunsch offen.`,
       );
     }
-    if (vehicle.speechRequest === request) return vehicle.operationId;
+    if (vehicle.speechRequest === request) return vehicle.frameOperationId;
     await tx.query(
       `UPDATE frame_operation_vehicles
           SET speech_request = $2, speech_requested_at = clock_timestamp()
@@ -392,7 +394,7 @@ export async function requestSpeech(
       },
       statusJournalTarget(vehicle),
     );
-    return vehicle.operationId;
+    return vehicle.frameOperationId;
   });
 }
 
@@ -429,7 +431,7 @@ export async function acknowledgeSpeechRequest(
       },
       statusJournalTarget(vehicle),
     );
-    return vehicle.operationId;
+    return vehicle.frameOperationId;
   });
 }
 
@@ -447,7 +449,7 @@ export async function setVehicleCrew(
     const vehicle = await lockDeployedVehicle(tx, input.id);
     const before = formatStrength(vehicle.crew);
     const after = formatStrength(crew);
-    if (before === after) return vehicle.operationId;
+    if (before === after) return vehicle.frameOperationId;
     await tx.query(
       `UPDATE frame_operation_vehicles SET leaders = $2, sub_leaders = $3, crew = $4
         WHERE id = $1`,
@@ -467,9 +469,9 @@ export async function setVehicleCrew(
           `Fahrzeug „${vehicle.callSign}“: Besatzung ${before} → ${after}`,
         ],
       },
-      vehicle.operationId,
+      vehicle.frameOperationId,
     );
-    return vehicle.operationId;
+    return vehicle.frameOperationId;
   });
 }
 
@@ -489,12 +491,12 @@ export async function linkVehicleSymbol(
       input.mapSymbolId !== null &&
       input.mapSymbolId === vehicle.mapSymbolId
     ) {
-      return vehicle.operationId;
+      return vehicle.frameOperationId;
     }
     if (input.mapSymbolId === null) {
       const before = await symbolOf(
         tx,
-        vehicle.operationId,
+        vehicle.frameOperationId,
         vehicle.mapSymbolId,
       );
       await tx.query(
@@ -502,14 +504,18 @@ export async function linkVehicleSymbol(
         [vehicle.id],
       );
       await appendLogEntry(tx, {
-        operationId: vehicle.operationId,
+        frameOperationId: vehicle.frameOperationId,
         kind: "fahrzeug-verknüpfung-gelöst",
         actor: input.actor,
         text: `Verknüpfung von Fahrzeug „${vehicle.callSign}“ mit Kartenzeichen „${symbolName(before)}“ gelöst`,
       });
-      return vehicle.operationId;
+      return vehicle.frameOperationId;
     }
-    const symbol = await symbolOf(tx, vehicle.operationId, input.mapSymbolId);
+    const symbol = await symbolOf(
+      tx,
+      vehicle.frameOperationId,
+      input.mapSymbolId,
+    );
     // Atomar, weil lockDeployedVehicle den Einsatz sperrt und das Kartenzeichen
     // zum selben Einsatz gehört: Gleichzeitige Verknüpfungen laufen
     // nacheinander, die zweite findet die erste hier vor. Der eindeutige
@@ -529,12 +535,12 @@ export async function linkVehicleSymbol(
       [vehicle.id, input.mapSymbolId],
     );
     await appendLogEntry(tx, {
-      operationId: vehicle.operationId,
+      frameOperationId: vehicle.frameOperationId,
       kind: "fahrzeug-verknüpft",
       actor: input.actor,
       text: `Fahrzeug „${vehicle.callSign}“ mit Kartenzeichen „${symbolName(symbol)}“ verknüpft`,
     });
-    return vehicle.operationId;
+    return vehicle.frameOperationId;
   });
 }
 
@@ -551,7 +557,7 @@ export async function createVehicleSymbol(
   return db.transaction(async (tx) => {
     const vehicle = await lockDeployedVehicle(tx, input.id);
     const symbol = await createMapSymbol(tx, {
-      operationId: vehicle.operationId,
+      frameOperationId: vehicle.frameOperationId,
       composition: vehicleSymbolComposition(vehicle),
       lat: input.lat,
       lng: input.lng,
@@ -561,24 +567,24 @@ export async function createVehicleSymbol(
       [vehicle.id, symbol.id],
     );
     await appendLogEntry(tx, {
-      operationId: vehicle.operationId,
+      frameOperationId: vehicle.frameOperationId,
       kind: "fahrzeug-verknüpft",
       actor: input.actor,
       text: `Kartenzeichen „${symbolName(symbol.composition)}“ für Fahrzeug „${vehicle.callSign}“ angelegt und verknüpft`,
     });
-    return vehicle.operationId;
+    return vehicle.frameOperationId;
   });
 }
 
 /** Die Komposition eines Kartenzeichens im Einsatz, sonst wirft sie. */
 async function symbolOf(
   tx: Queryable,
-  operationId: string,
+  frameOperationId: string,
   mapSymbolId: string | null,
 ): Promise<SymbolComposition> {
   const { rows } = await tx.query<{ composition: SymbolComposition }>(
     "SELECT composition FROM map_symbols WHERE id = $1 AND frame_operation_id = $2",
-    [mapSymbolId, operationId],
+    [mapSymbolId, frameOperationId],
   );
   if (!rows[0]) {
     throw new ValidationError(
@@ -598,27 +604,27 @@ async function symbolOf(
 async function lockDeployedVehicle(
   tx: Queryable,
   id: string,
-): Promise<OperationVehicle> {
-  const operationId = await operationOfVehicle(id)(tx);
-  if (!operationId) throw notDeployed();
-  await lockOpenOperation(tx, operationId);
+): Promise<FrameOperationVehicle> {
+  const frameOperationId = await frameOperationOfVehicle(id)(tx);
+  if (!frameOperationId) throw notDeployed();
+  await lockOpenFrameOperation(tx, frameOperationId);
   const { rows } = await tx.query<Row>(
     `SELECT ${COLUMNS} FROM frame_operation_vehicles
       WHERE id = $1 AND released_at IS NULL FOR UPDATE`,
     [id],
   );
   if (!rows[0]) throw notDeployed();
-  return toOperationVehicle(rows[0]);
+  return toFrameOperationVehicle(rows[0]);
 }
 
 const notDeployed = () =>
   new ValidationError("Das Fahrzeug ist nicht eingesetzt.");
 
 /** Sperrt den Einsatz für einen ETB-Eintrag; abgeschlossen ändert sich nichts. */
-async function lockOpenOperation(tx: Queryable, operationId: string) {
+async function lockOpenFrameOperation(tx: Queryable, frameOperationId: string) {
   const { rows } = await tx.query<{ status: string }>(
     "SELECT status FROM frame_operations WHERE id = $1 FOR UPDATE",
-    [operationId],
+    [frameOperationId],
   );
   if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");
   if (rows[0].status !== "active") {
@@ -634,17 +640,17 @@ async function lockOpenOperation(tx: Queryable, operationId: string) {
  */
 async function record(
   tx: Queryable,
-  vehicle: OperationVehicle,
+  vehicle: FrameOperationVehicle,
   actor: string,
   entries: {
     journal: [JournalEntryType, string];
-    log: [OperationLogKind, string];
+    log: [FrameOperationLogKind, string];
   },
   journal: string | null,
 ): Promise<void> {
   if (journal) await appendJournal(tx, journal, actor, entries.journal);
   await appendLogEntry(tx, {
-    operationId: vehicle.operationId,
+    frameOperationId: vehicle.frameOperationId,
     kind: entries.log[0],
     actor,
     text: entries.log[1],
@@ -653,12 +659,12 @@ async function record(
 
 async function appendJournal(
   tx: Queryable,
-  operationId: string,
+  frameOperationId: string,
   actor: string,
   [type, text]: [JournalEntryType, string],
 ): Promise<void> {
   await appendEntry(tx, {
-    operationId,
+    frameOperationId,
     type,
     text,
     author: actor,

@@ -25,10 +25,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
-import { createOperation } from "@/server/operations/create-operation";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import { getOperation } from "@/server/operations/operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -46,7 +46,7 @@ import { signIn } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import * as actions from "./lifecycle-actions";
 
-const { closeOperationAction, reopenOperationAction } = actions;
+const { closeFrameOperationAction, reopenFrameOperationAction } = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -55,7 +55,7 @@ const actAs: ActAs = async (caller) => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["closeOperationAction", "reopenOperationAction"],
+  leadOnly: ["closeFrameOperationAction", "reopenFrameOperationAction"],
 });
 
 it("offers no way to delete an Einsatz", () => {
@@ -67,31 +67,31 @@ it("offers no way to delete an Einsatz", () => {
 expectBadCallsRejected(
   actions,
   {
-    closeOperationAction: [
+    closeFrameOperationAction: [
       rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
-        closeOperationAction(NOT_A_UUID),
+        closeFrameOperationAction(NOT_A_UUID),
       ),
       rejects("an Einsatz-ID as a number", INVALID_ID, () =>
-        closeOperationAction(7 as Bad),
+        closeFrameOperationAction(7 as Bad),
       ),
     ],
-    reopenOperationAction: [
+    reopenFrameOperationAction: [
       rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
-        reopenOperationAction(NOT_A_UUID),
+        reopenFrameOperationAction(NOT_A_UUID),
       ),
       rejects("an Einsatz-ID of null", INVALID_ID, () =>
-        reopenOperationAction(null as Bad),
+        reopenFrameOperationAction(null as Bad),
       ),
     ],
   },
   { db: () => state.db as Db, actAs },
 );
 
-async function operationWithUpload(status: "active" | "closed") {
+async function frameOperationWithUpload(status: "active" | "closed") {
   const db = state.db as Db;
-  const op = await createOperation(db, { name: "Hochwasser" });
+  const op = await createFrameOperation(db, { name: "Hochwasser" });
   await storeOverlayImage(op.id, Buffer.from("plan"));
-  if (status === "closed") await closeOperation(db, op.id);
+  if (status === "closed") await closeFrameOperation(db, op.id);
   return op;
 }
 
@@ -105,19 +105,24 @@ beforeEach(async () => {
 });
 
 describe.each([
-  ["closeOperationAction", closeOperationAction, "active", "closed"],
-  ["reopenOperationAction", reopenOperationAction, "closed", "active"],
+  ["closeFrameOperationAction", closeFrameOperationAction, "active", "closed"],
+  [
+    "reopenFrameOperationAction",
+    reopenFrameOperationAction,
+    "closed",
+    "active",
+  ],
 ] as const)("%s", (_, changeStatus, from, to) => {
   it("changes the status, refreshes the Einsatz and the overview, and notifies the Einsatz's clients", async () => {
     await actAs("fuehrung");
-    const op = await operationWithUpload(from);
+    const op = await frameOperationWithUpload(from);
     const { result, events } = await liveEventsFor(op.id, () =>
       changeStatus(op.id),
     );
 
     expect(result).toEqual({});
 
-    expect(await getOperation(state.db as Db, op.id)).toMatchObject({
+    expect(await getFrameOperation(state.db as Db, op.id)).toMatchObject({
       status: to,
     });
     expect(state.revalidatedPaths).toEqual(

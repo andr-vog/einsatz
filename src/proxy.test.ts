@@ -83,7 +83,7 @@ describe("proxy: Content-Security-Policy of a page", () => {
 });
 
 describe("proxy: which requests it runs for", () => {
-  const operationId = "6f1c2a4e-8b3d-4e5f-9a7b-0c1d2e3f4a5b";
+  const frameOperationId = "6f1c2a4e-8b3d-4e5f-9a7b-0c1d2e3f4a5b";
 
   function runsFor(url: string, headers: Record<string, string> = {}) {
     return unstable_doesMiddlewareMatch({
@@ -105,9 +105,9 @@ describe("proxy: which requests it runs for", () => {
   );
 
   it.each([
-    `/operations/${operationId}/kml`,
-    `/operations/${operationId}/overlays`,
-    `/operations/${operationId}/overlays/${operationId}`,
+    `/operations/${frameOperationId}/kml`,
+    `/operations/${frameOperationId}/overlays`,
+    `/operations/${frameOperationId}/overlays/${frameOperationId}`,
   ])("does not run for the upload %s, so it cannot truncate it", (url) => {
     expect(
       runsFor(url, { "content-type": "multipart/form-data; boundary=x" }),
@@ -125,7 +125,7 @@ describe("proxy: which requests it runs for", () => {
 
   it("does not run for a server action, so it cannot truncate an upload", () => {
     expect(
-      runsFor(`/operations/${operationId}`, { "next-action": "abc123" }),
+      runsFor(`/operations/${frameOperationId}`, { "next-action": "abc123" }),
     ).toBe(false);
   });
 

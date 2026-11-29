@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { EntryContent, EntryRoute } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { Queryable } from "@/server/db/db";
-import { lockOperation } from "@/server/operations/operations";
+import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   assertObject,
   assertUuid,
@@ -21,7 +21,7 @@ export interface JournalRevision extends EntryRoute {
 
 export interface JournalEntry extends EntryRoute {
   id: string;
-  operationId: string;
+  frameOperationId: string;
   number: number;
   createdAt: Date;
   text: string;
@@ -54,7 +54,7 @@ const toEntry = (
   revisions: JournalRevision[] = [],
 ): JournalEntry => ({
   id: row.id,
-  operationId: row.frame_operation_id,
+  frameOperationId: row.frame_operation_id,
   number: row.number,
   createdAt: new Date(row.created_at),
   text: row.text,
@@ -121,7 +121,7 @@ function trimmedRouteValue(value: unknown, field: string): string | null {
  * Einsatzes an. Muss innerhalb einer Transaktion laufen; sperrt die
  * Einsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
  *
- * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockOperation});
+ * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockFrameOperation});
  * der `UNIQUE (frame_operation_id, number)`-Constraint ist der Backstop der DB. Beides
  * ist in `journal.test.ts` gepinnt. Die Uhrzeit wird erst unter dem Lock
  * genommen (`clock_timestamp()`, nicht der Transaktionsbeginn `now()`), damit
@@ -130,22 +130,22 @@ function trimmedRouteValue(value: unknown, field: string): string | null {
 export async function appendEntry(
   tx: Queryable,
   input: {
-    operationId: string;
+    frameOperationId: string;
     text: string;
     type: JournalEntryType;
     author: string | null;
     route: EntryRoute;
   },
 ): Promise<JournalEntry> {
-  assertUuid(input.operationId);
+  assertUuid(input.frameOperationId);
   const { text, sender, recipient, channel } = requireEntryContent({
     text: input.text,
     ...input.route,
   });
-  await lockOperation(tx, input.operationId);
+  await lockFrameOperation(tx, input.frameOperationId);
   const { rows: numberRows } = await tx.query<{ next: number }>(
     "SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries WHERE frame_operation_id = $1",
-    [input.operationId],
+    [input.frameOperationId],
   );
   const number = numberRows[0].next;
 
@@ -157,7 +157,7 @@ export async function appendEntry(
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
-      input.operationId,
+      input.frameOperationId,
       number,
       text,
       input.type,
@@ -172,11 +172,11 @@ export async function appendEntry(
 
 export async function listEntries(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<JournalEntry[]> {
   const { rows } = await db.query<JournalRow>(
     `SELECT ${COLUMNS} FROM journal_entries WHERE frame_operation_id = $1 ORDER BY number ASC`,
-    [operationId],
+    [frameOperationId],
   );
 
   const { rows: revisionRows } = await db.query<
@@ -186,7 +186,7 @@ export async function listEntries(
        FROM journal_entry_revisions
       WHERE entry_id IN (SELECT id FROM journal_entries WHERE frame_operation_id = $1)
       ORDER BY seq ASC`,
-    [operationId],
+    [frameOperationId],
   );
 
   const revisionsByEntry = new Map<string, JournalRevision[]>();

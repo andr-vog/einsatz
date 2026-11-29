@@ -14,19 +14,19 @@ import {
  * Erst nach dem Mounten gelesen: Auf dem Server gibt es keinen Browser-Speicher,
  * und das erste Rendern muss dort wie im Browser alphabetisch und mit Funk sein.
  */
-export function useEntryRouteMemory(operationId: string) {
+export function useEntryRouteMemory(frameOperationId: string) {
   const [remembered, setRemembered] =
     useState<EntryRouteMemory>(NOTHING_REMEMBERED);
 
   useEffect(() => {
-    setRemembered(readEntryRouteMemory(operationId));
-  }, [operationId]);
+    setRemembered(readEntryRouteMemory(frameOperationId));
+  }, [frameOperationId]);
 
   return {
     remembered,
     remember: (route: EntryRoute) => {
-      rememberEntryRoute(operationId, route);
-      setRemembered(readEntryRouteMemory(operationId));
+      rememberEntryRoute(frameOperationId, route);
+      setRemembered(readEntryRouteMemory(frameOperationId));
     },
   };
 }

@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
 
 import type { AreaGeometry } from "@/map/area";
 import { createArea, listAreas } from "@/server/areas/areas";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -41,8 +41,8 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
+import { STYLE } from "@/test/frame-operation-fixture";
 import { liveEventsFor } from "@/test/live-events";
-import { STYLE } from "@/test/operation-fixture";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./area-actions";
 
@@ -82,19 +82,19 @@ expectBadCallsRejected(
         createAreaAction(NOT_A_UUID, CIRCLE),
       ),
       rejects("a geometry of null", INVALID_GEOMETRY, (f) =>
-        createAreaAction(f.operationId, null as Bad),
+        createAreaAction(f.frameOperationId, null as Bad),
       ),
       rejects('the shape "triangle"', "Unbekannte Bereichsform.", (f) =>
-        createAreaAction(f.operationId, {
+        createAreaAction(f.frameOperationId, {
           shape: "triangle",
           points: [],
         } as Bad),
       ),
       rejects("a polygon without points", INVALID_GEOMETRY, (f) =>
-        createAreaAction(f.operationId, { shape: "polygon" } as Bad),
+        createAreaAction(f.frameOperationId, { shape: "polygon" } as Bad),
       ),
       rejects("a polygon point that is no object", INVALID_COORDINATES, (f) =>
-        createAreaAction(f.operationId, {
+        createAreaAction(f.frameOperationId, {
           shape: "polygon",
           points: [A_POINT, A_POINT, null],
         } as Bad),
@@ -103,7 +103,7 @@ expectBadCallsRejected(
         "a polygon of 2 points",
         "Ein Polygon braucht mindestens 3 Punkte.",
         (f) =>
-          createAreaAction(f.operationId, {
+          createAreaAction(f.frameOperationId, {
             shape: "polygon",
             points: [A_POINT, A_POINT],
           }),
@@ -112,16 +112,25 @@ expectBadCallsRejected(
         "a line of 1 point",
         "Eine Linie braucht mindestens 2 Punkte.",
         (f) =>
-          createAreaAction(f.operationId, { shape: "line", points: [A_POINT] }),
+          createAreaAction(f.frameOperationId, {
+            shape: "line",
+            points: [A_POINT],
+          }),
       ),
       rejects("a circle without centre", INVALID_COORDINATES, (f) =>
-        createAreaAction(f.operationId, { shape: "circle", radius: 10 } as Bad),
+        createAreaAction(f.frameOperationId, {
+          shape: "circle",
+          radius: 10,
+        } as Bad),
       ),
       rejects("a radius as text", "Der Radius muss größer als 0 sein.", (f) =>
-        createAreaAction(f.operationId, { ...CIRCLE, radius: "10" } as Bad),
+        createAreaAction(f.frameOperationId, {
+          ...CIRCLE,
+          radius: "10",
+        } as Bad),
       ),
       rejects("a point at infinity", INVALID_COORDINATES, (f) =>
-        createAreaAction(f.operationId, {
+        createAreaAction(f.frameOperationId, {
           shape: "line",
           points: [A_POINT, { lat: Number.POSITIVE_INFINITY, lng: 8 }],
         }),
@@ -130,21 +139,24 @@ expectBadCallsRejected(
     updateAreaStyleAction: [
       ...idCalls("areaId", (op, id) => updateAreaStyleAction(op, id, STYLE)),
       rejects("a style of null", INVALID_STYLE, (f) =>
-        updateAreaStyleAction(f.operationId, f.areaId, null as Bad),
+        updateAreaStyleAction(f.frameOperationId, f.areaId, null as Bad),
       ),
       rejects("a style as text", INVALID_STYLE, (f) =>
-        updateAreaStyleAction(f.operationId, f.areaId, "rot" as Bad),
+        updateAreaStyleAction(f.frameOperationId, f.areaId, "rot" as Bad),
       ),
       ...["red", "#e2001", "#e2001aa", "#gg001a"].map((color) =>
         rejects(`the colour "${color}"`, HEX_COLOR, (f) =>
-          updateAreaStyleAction(f.operationId, f.areaId, { ...STYLE, color }),
+          updateAreaStyleAction(f.frameOperationId, f.areaId, {
+            ...STYLE,
+            color,
+          }),
         ),
       ),
       rejects(
         "an opacity as text",
         "Die Deckkraft muss zwischen 0 und 1 liegen.",
         (f) =>
-          updateAreaStyleAction(f.operationId, f.areaId, {
+          updateAreaStyleAction(f.frameOperationId, f.areaId, {
             ...STYLE,
             opacity: "1" as Bad,
           }),
@@ -153,7 +165,7 @@ expectBadCallsRejected(
         "a Beschriftung as a number",
         "Die Beschriftung muss Text sein.",
         (f) =>
-          updateAreaStyleAction(f.operationId, f.areaId, {
+          updateAreaStyleAction(f.frameOperationId, f.areaId, {
             ...STYLE,
             label: 7 as Bad,
           }),
@@ -162,7 +174,7 @@ expectBadCallsRejected(
         "a Beschriftung of 201",
         tooLong("Die Beschriftung", "200"),
         (f) =>
-          updateAreaStyleAction(f.operationId, f.areaId, {
+          updateAreaStyleAction(f.frameOperationId, f.areaId, {
             ...STYLE,
             label: text(201),
           }),
@@ -173,16 +185,16 @@ expectBadCallsRejected(
         updateAreaGeometryAction(op, id, CIRCLE),
       ),
       rejects("a geometry as text", INVALID_GEOMETRY, (f) =>
-        updateAreaGeometryAction(f.operationId, f.areaId, "circle" as Bad),
+        updateAreaGeometryAction(f.frameOperationId, f.areaId, "circle" as Bad),
       ),
       rejects("line points as text", INVALID_GEOMETRY, (f) =>
-        updateAreaGeometryAction(f.operationId, f.areaId, {
+        updateAreaGeometryAction(f.frameOperationId, f.areaId, {
           shape: "line",
           points: "1,2",
         } as Bad),
       ),
       rejects('the shape "point"', "Unbekannte Bereichsform.", (f) =>
-        updateAreaGeometryAction(f.operationId, f.areaId, {
+        updateAreaGeometryAction(f.frameOperationId, f.areaId, {
           shape: "point",
           center: A_POINT,
         } as Bad),
@@ -191,7 +203,7 @@ expectBadCallsRejected(
         "a line of 1 point",
         "Eine Linie braucht mindestens 2 Punkte.",
         (f) =>
-          updateAreaGeometryAction(f.operationId, f.areaId, {
+          updateAreaGeometryAction(f.frameOperationId, f.areaId, {
             shape: "line",
             points: [A_POINT],
           }),
@@ -227,14 +239,14 @@ expectForeignObjectsRejected(
   { db, actAs },
 );
 
-function anOperation() {
-  return insertOperation(db(), { name: "Lage", description: null });
+function aFrameOperation() {
+  return insertFrameOperation(db(), { name: "Lage", description: null });
 }
 
 describe("createAreaAction", () => {
   it("returns the id of the new Bereich, drawn in the default style, and tells open clients", async () => {
     await actAs("fuehrung");
-    const op = await anOperation();
+    const op = await aFrameOperation();
     const { result, events } = await liveEventsFor(op.id, () =>
       createAreaAction(op.id, CIRCLE),
     );
@@ -251,7 +263,7 @@ describe("createAreaAction", () => {
   });
   it("returns no id when the Bereich is refused", async () => {
     await actAs("fuehrung");
-    const op = await anOperation();
+    const op = await aFrameOperation();
 
     const result = await createAreaAction(op.id, { ...CIRCLE, radius: 0 });
 
@@ -263,9 +275,9 @@ describe("createAreaAction", () => {
 describe("updateAreaStyleAction", () => {
   it("stores a Beschriftung of 200 characters", async () => {
     await actAs("fuehrung");
-    const op = await anOperation();
+    const op = await aFrameOperation();
     const { id } = await createArea(db(), {
-      operationId: op.id,
+      frameOperationId: op.id,
       geometry: CIRCLE,
       ...STYLE,
     });

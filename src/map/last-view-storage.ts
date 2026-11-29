@@ -1,6 +1,7 @@
 import type { MapView } from "./view";
 
-const storageKey = (operationId: string) => `einsatz:lastView:${operationId}`;
+const storageKey = (frameOperationId: string) =>
+  `einsatz:lastView:${frameOperationId}`;
 
 function isMapView(value: unknown): value is MapView {
   return (
@@ -13,9 +14,9 @@ function isMapView(value: unknown): value is MapView {
 }
 
 /** Liest den lokal je Browser zuletzt genutzten Ausschnitt eines Einsatzes. */
-export function readLastView(operationId: string): MapView | null {
+export function readLastView(frameOperationId: string): MapView | null {
   try {
-    const raw = localStorage.getItem(storageKey(operationId));
+    const raw = localStorage.getItem(storageKey(frameOperationId));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     return isMapView(parsed)
@@ -27,9 +28,9 @@ export function readLastView(operationId: string): MapView | null {
 }
 
 /** Merkt sich den zuletzt genutzten Ausschnitt eines Einsatzes lokal im Browser. */
-export function writeLastView(operationId: string, view: MapView): void {
+export function writeLastView(frameOperationId: string, view: MapView): void {
   try {
-    localStorage.setItem(storageKey(operationId), JSON.stringify(view));
+    localStorage.setItem(storageKey(frameOperationId), JSON.stringify(view));
   } catch {
     // Speicher nicht verfügbar (z. B. privater Modus) – Ausschnitt geht nur lokal verloren.
   }

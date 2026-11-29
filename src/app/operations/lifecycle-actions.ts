@@ -4,33 +4,33 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import type { Db } from "@/server/db/db";
 import {
-  closeOperation,
-  reopenOperation,
-} from "@/server/operations/operation-lifecycle";
-import { operationAction } from "./[id]/operation-action";
+  closeFrameOperation,
+  reopenFrameOperation,
+} from "@/server/frame-operations/frame-operation-lifecycle";
+import { frameOperationAction } from "./[id]/frame-operation-action";
 
-export async function closeOperationAction(
-  operationId: string,
+export async function closeFrameOperationAction(
+  frameOperationId: string,
 ): Promise<ActionResult> {
-  return changeStatus(operationId, closeOperation);
+  return changeStatus(frameOperationId, closeFrameOperation);
 }
 
-export async function reopenOperationAction(
-  operationId: string,
+export async function reopenFrameOperationAction(
+  frameOperationId: string,
 ): Promise<ActionResult> {
-  return changeStatus(operationId, reopenOperation);
+  return changeStatus(frameOperationId, reopenFrameOperation);
 }
 
 // Wie jede Einsatz-Action, nur zeigt auch die Übersicht den neuen Status.
 async function changeStatus(
-  operationId: string,
-  change: (db: Db, operationId: string) => Promise<void>,
+  frameOperationId: string,
+  change: (db: Db, frameOperationId: string) => Promise<void>,
 ): Promise<ActionResult> {
-  const result = await operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  const result = await frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db) => {
-      await change(db, operationId);
-      return operationId;
+      await change(db, frameOperationId);
+      return frameOperationId;
     },
   );
   if (!result.error) revalidatePath("/operations");

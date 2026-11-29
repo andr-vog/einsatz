@@ -10,16 +10,20 @@ import {
 } from "@mantine/core";
 import { useActionState, useState } from "react";
 
-export interface OperationFormState {
+export interface FrameOperationFormState {
   error?: string;
 }
 
-export type OperationFormAction = (
-  prev: OperationFormState,
+export type FrameOperationFormAction = (
+  prev: FrameOperationFormState,
   formData: FormData,
-) => Promise<OperationFormState>;
+) => Promise<FrameOperationFormState>;
 
-export function NewOperationForm({ action }: { action: OperationFormAction }) {
+export function NewFrameOperationForm({
+  action,
+}: {
+  action: FrameOperationFormAction;
+}) {
   const [state, formAction, pending] = useActionState(action, {});
   // Gesteuert, damit eine abgelehnte Eingabe nach dem Absenden stehen bleibt.
   const [name, setName] = useState("");

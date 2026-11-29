@@ -10,7 +10,7 @@ const MAX_STREAM_MS = 60 * 60_000;
  * verbindet neu und prüft dabei den Zugang wie beim ersten Öffnen). `onClose`
  * läuft genau einmal, wie auch immer der Strom endet. Dünne Streaming-Grenze.
  */
-export function operationEventStream({
+export function frameOperationEventStream({
   subscribe,
   stillAllowed,
   onClose,

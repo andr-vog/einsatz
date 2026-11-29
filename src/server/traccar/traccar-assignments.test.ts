@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SymbolComposition } from "@/map/composition";
 import type { Db } from "@/server/db/db";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   createMapSymbol,
   listMapSymbols,
 } from "@/server/mapsymbols/map-symbols";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import { insertOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -27,9 +27,12 @@ const rtw: SymbolComposition = {
 const GPS_RTW = { id: 7, name: "GPS RTW" };
 
 async function aSymbolIn(db: Db, composition = rtw) {
-  const op = await insertOperation(db, { name: "Lage", description: null });
+  const op = await insertFrameOperation(db, {
+    name: "Lage",
+    description: null,
+  });
   const symbol = await createMapSymbol(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     composition,
     lat: 1,
     lng: 2,
@@ -44,8 +47,8 @@ const position = (deviceId: number, lat: number, at: string) => ({
   fixTime: new Date(at),
 });
 
-async function symbolOf(db: Db, operationId: string) {
-  const [symbol] = await listMapSymbols(db, operationId);
+async function symbolOf(db: Db, frameOperationId: string) {
+  const [symbol] = await listMapSymbols(db, frameOperationId);
   return symbol;
 }
 
@@ -85,7 +88,7 @@ describe("assignTraccarDevice", () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
     const second = await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition: { ...rtw, text: "RTW 2" },
       lat: 1,
       lng: 2,
@@ -126,7 +129,9 @@ describe("assignTraccarDevice", () => {
     await expect(
       assignTraccarDevice(db, other.op.id, symbol.id, GPS_RTW, "anna"),
     ).rejects.toThrow(new ValidationError("Kartenzeichen nicht gefunden."));
-    expect((await symbolOf(db, symbol.operationId)).traccarDeviceId).toBeNull();
+    expect(
+      (await symbolOf(db, symbol.frameOperationId)).traccarDeviceId,
+    ).toBeNull();
   });
 
   it("refuses an invalid device id", async () => {
@@ -223,7 +228,7 @@ describe("applyTraccarPositions", () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
     await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
-    await closeOperation(db, op.id);
+    await closeFrameOperation(db, op.id);
 
     expect(
       await applyTraccarPositions(db, [
@@ -292,8 +297,8 @@ describe("markStaleTrackers", () => {
     return { op, symbol };
   }
 
-  const technicalKinds = async (db: Db, operationId: string) =>
-    (await listLogEntries(db, operationId))
+  const technicalKinds = async (db: Db, frameOperationId: string) =>
+    (await listLogEntries(db, frameOperationId))
       .map((e) => e.kind)
       .filter((k) => k === "traccar-veraltet" || k === "traccar-live");
 
@@ -320,10 +325,10 @@ describe("markStaleTrackers", () => {
     const fresh = await tracked(db);
     const manual = await aSymbolIn(db);
     const closed = await tracked(db);
-    await closeOperation(db, closed.op.id);
+    await closeFrameOperation(db, closed.op.id);
 
     expect(await markStaleTrackers(db, minutesAfterFix(2))).toEqual([]);
-    await closeOperation(db, fresh.op.id);
+    await closeFrameOperation(db, fresh.op.id);
     expect(await markStaleTrackers(db, minutesAfterFix(60))).toEqual([]);
     expect(await technicalKinds(db, manual.op.id)).toEqual([]);
   });

@@ -6,7 +6,7 @@ import {
   addressResultKey,
   type ObjectResult,
   type SearchableSymbol,
-  searchOperationObjects,
+  searchFrameOperationObjects,
   shouldGeocode,
 } from "./search";
 import type { LatLng } from "./view";
@@ -58,7 +58,7 @@ export function useMapSearch(
     };
   }, [query, geocode]);
 
-  const objectResults = searchOperationObjects(query, symbols);
+  const objectResults = searchFrameOperationObjects(query, symbols);
 
   const setQuery = (next: string) => {
     setQueryState(next);

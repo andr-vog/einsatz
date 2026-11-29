@@ -16,7 +16,7 @@ import { SHOW_END, useScrollToEnd } from "@/journal/useScrollToEnd";
 const SAVE_ERROR = "Speichern fehlgeschlagen. Bitte erneut versuchen.";
 
 export interface JournalPanelProps {
-  operationId: string;
+  frameOperationId: string;
   entries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen Eintrags und einer Korrektur. */
   correspondents: string[];
@@ -35,7 +35,7 @@ const NEW_ENTRY: EntryContent = {
 };
 
 export function JournalPanel({
-  operationId,
+  frameOperationId,
   entries,
   correspondents,
   onAdd,
@@ -54,7 +54,7 @@ export function JournalPanel({
     entryId: string;
     message: string;
   } | null>(null);
-  const memory = useEntryRouteMemory(operationId);
+  const memory = useEntryRouteMemory(frameOperationId);
 
   const shown = hideAuto
     ? entries.filter((e) => !isAutomaticEntry(e.type))

@@ -28,6 +28,7 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import * as repo from "@/server/image-overlays/image-overlays";
 import {
   createImageOverlay,
@@ -37,7 +38,6 @@ import {
   setImageOverlayVisibility,
 } from "@/server/image-overlays/image-overlays";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
-import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { snapshotDbAndUploads } from "@/test/db-snapshot";
 import { liveEventsFor } from "@/test/live-events";
@@ -67,17 +67,17 @@ const A_PLACEMENT = {
 const db = () => state.db as Db;
 
 const uploadsDir = uploadsDirPerTest();
-let operationId: string;
+let frameOperationId: string;
 let overlay: ImageOverlay;
 
 beforeEach(async () => {
   state.db = await freshDb();
   state.token = await signIn(db());
   state.revalidatedPaths = [];
-  operationId = (await anOperation("Lage")).id;
+  frameOperationId = (await aFrameOperation("Lage")).id;
   overlay = await createImageOverlay(db(), {
-    operationId,
-    filePath: await storeOverlayImage(operationId, Buffer.from("alt")),
+    frameOperationId,
+    filePath: await storeOverlayImage(frameOperationId, Buffer.from("alt")),
     name: "Alt",
     widthPx: 1000,
     heightPx: 1000,
@@ -99,7 +99,7 @@ type Ids = { id?: string; overlayId?: string };
 
 /** Die Adresse des Overlays; `ids` ersetzt Einsatz- oder Overlay-ID. */
 const params = (ids: Ids) =>
-  routeParams({ id: operationId, overlayId: overlay.id, ...ids });
+  routeParams({ id: frameOperationId, overlayId: overlay.id, ...ids });
 
 const get = (ids: Ids = {}) =>
   GET(new Request("http://localhost/"), params(ids));
@@ -148,7 +148,7 @@ expectUploadRules(
 
 describe("GET /operations/[id]/overlays/[overlayId]", () => {
   it("serves a hidden Bild-Overlay to the Lageansicht", async () => {
-    await setImageOverlayVisibility(db(), operationId, overlay.id, false);
+    await setImageOverlayVisibility(db(), frameOperationId, overlay.id, false);
 
     const response = await get();
 
@@ -160,8 +160,9 @@ describe("GET /operations/[id]/overlays/[overlayId]", () => {
 
 describe("PUT /operations/[id]/overlays/[overlayId]", () => {
   it("replaces the file and refreshes the Einsatz", async () => {
-    const { result: response, events } = await liveEventsFor(operationId, () =>
-      putPng(),
+    const { result: response, events } = await liveEventsFor(
+      frameOperationId,
+      () => putPng(),
     );
 
     expect(response.status).toBe(200);
@@ -203,7 +204,7 @@ describe("PUT /operations/[id]/overlays/[overlayId]", () => {
 
 describe("PUT /operations/[id]/overlays/[overlayId] under another Einsatz", () => {
   it("refuses a file for a Bild-Overlay of another Einsatz before processing it and changes nothing", async () => {
-    const other = await anOperation("B");
+    const other = await aFrameOperation("B");
     const before = await snapshotDbAndUploads(db(), uploadsDir());
 
     const response = await put(
@@ -218,16 +219,16 @@ describe("PUT /operations/[id]/overlays/[overlayId] under another Einsatz", () =
   });
 
   it("refreshes no Einsatz", async () => {
-    const other = await anOperation("B");
+    const other = await aFrameOperation("B");
     const { result: eventsOfB, events: eventsOfA } = await liveEventsFor(
-      operationId,
+      frameOperationId,
       async () =>
         (await liveEventsFor(other.id, () => putPng({ id: other.id }))).events,
     );
 
     expect([eventsOfA, eventsOfB]).toEqual([0, 0]);
     expect(state.revalidatedPaths).toEqual([]);
-    expect(await listImageOverlays(db(), operationId)).toEqual([overlay]);
+    expect(await listImageOverlays(db(), frameOperationId)).toEqual([overlay]);
   });
 });
 
@@ -243,8 +244,8 @@ function fileForm(file: File | string): FormData {
   return form;
 }
 
-function anOperation(name: string) {
-  return insertOperation(db(), { name, description: null });
+function aFrameOperation(name: string) {
+  return insertFrameOperation(db(), { name, description: null });
 }
 
 function pngFile(width: number, height: number): Promise<File> {

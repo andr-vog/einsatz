@@ -15,10 +15,13 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import Link from "next/link";
 import type { ActionResult } from "@/app/action-result";
-import { NewOperationForm, type OperationFormAction } from "./NewOperationForm";
-import { OperationLifecycleActions } from "./OperationLifecycleActions";
+import { FrameOperationLifecycleActions } from "./FrameOperationLifecycleActions";
+import {
+  type FrameOperationFormAction,
+  NewFrameOperationForm,
+} from "./NewFrameOperationForm";
 
-export interface OperationSummary {
+export interface FrameOperationSummary {
   id: string;
   name: string;
   description: string | null;
@@ -28,20 +31,20 @@ export interface OperationSummary {
 const noop = async () => {};
 const succeed = async (): Promise<ActionResult> => ({});
 
-export function OperationsOverview({
-  operations,
+export function FrameOperationsOverview({
+  frameOperations,
   createAction,
-  onCloseOperation = succeed,
-  onReopenOperation = succeed,
+  onCloseFrameOperation = succeed,
+  onReopenFrameOperation = succeed,
   onLogout = noop,
   isAdmin = false,
   canLead = false,
   traccarProblem = null,
 }: {
-  operations: OperationSummary[];
-  createAction: OperationFormAction;
-  onCloseOperation?: (operationId: string) => Promise<ActionResult>;
-  onReopenOperation?: (operationId: string) => Promise<ActionResult>;
+  frameOperations: FrameOperationSummary[];
+  createAction: FrameOperationFormAction;
+  onCloseFrameOperation?: (frameOperationId: string) => Promise<ActionResult>;
+  onReopenFrameOperation?: (frameOperationId: string) => Promise<ActionResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
   /** Einsätze anlegen, abschließen, wieder öffnen und Stammdaten pflegen (Admin und Führung). */
@@ -90,7 +93,7 @@ export function OperationsOverview({
         </Alert>
       )}
 
-      {operations.length === 0 ? (
+      {frameOperations.length === 0 ? (
         <Text c="dimmed">
           {canLead
             ? "Noch kein Einsatz. Eröffne den ersten."
@@ -98,42 +101,46 @@ export function OperationsOverview({
         </Text>
       ) : (
         <Stack>
-          {operations.map((operation) => (
-            <Card key={operation.id} withBorder padding="md">
+          {frameOperations.map((frameOperation) => (
+            <Card key={frameOperation.id} withBorder padding="md">
               <Group justify="space-between" wrap="nowrap" align="flex-start">
                 <Anchor
                   component={Link}
-                  href={`/operations/${operation.id}`}
+                  href={`/operations/${frameOperation.id}`}
                   underline="never"
                   c="inherit"
                   style={{ flex: 1, minWidth: 0 }}
                 >
                   <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                    {operation.name}
+                    {frameOperation.name}
                   </Text>
-                  {operation.description && (
+                  {frameOperation.description && (
                     <Text
                       c="dimmed"
                       size="sm"
                       mt={2}
                       style={{ overflowWrap: "anywhere" }}
                     >
-                      {operation.description}
+                      {frameOperation.description}
                     </Text>
                   )}
                 </Anchor>
                 <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
                   <Badge
-                    color={operation.status === "active" ? "green" : "gray"}
+                    color={
+                      frameOperation.status === "active" ? "green" : "gray"
+                    }
                   >
-                    {operation.status === "active" ? "aktiv" : "abgeschlossen"}
+                    {frameOperation.status === "active"
+                      ? "aktiv"
+                      : "abgeschlossen"}
                   </Badge>
                   {canLead && (
-                    <OperationLifecycleActions
-                      name={operation.name}
-                      status={operation.status}
-                      onClose={() => onCloseOperation(operation.id)}
-                      onReopen={() => onReopenOperation(operation.id)}
+                    <FrameOperationLifecycleActions
+                      name={frameOperation.name}
+                      status={frameOperation.status}
+                      onClose={() => onCloseFrameOperation(frameOperation.id)}
+                      onReopen={() => onReopenFrameOperation(frameOperation.id)}
                     />
                   )}
                 </Group>
@@ -144,7 +151,7 @@ export function OperationsOverview({
       )}
 
       <Modal opened={opened} onClose={close} title="Neuen Einsatz eröffnen">
-        <NewOperationForm action={createAction} />
+        <NewFrameOperationForm action={createAction} />
       </Modal>
     </Stack>
   );

@@ -20,14 +20,14 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { describe, expect, it } from "vitest";
-import { assignMember } from "@/server/auth/operation-members";
+import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
 import { signIn } from "@/test/sign-in";
-import OperationsPage from "./page";
+import FrameOperationsPage from "./page";
 
 let db: Db;
 
@@ -40,23 +40,25 @@ beforeEach(async () => {
   state.db = db;
 });
 
-expectPageRequiresLogin(OperationsPage, { actAs });
+expectPageRequiresLogin(FrameOperationsPage, { actAs });
 
 /** Die Einsätze, die die Übersicht zeigt, und ob sie das Führen anbietet. */
 async function overview() {
-  const page = (await OperationsPage()) as {
+  const page = (await FrameOperationsPage()) as {
     props: {
-      children: { props: { operations: { name: string }[]; canLead: boolean } };
+      children: {
+        props: { frameOperations: { name: string }[]; canLead: boolean };
+      };
     };
   };
-  const { operations, canLead } = page.props.children.props;
-  return { names: operations.map((o) => o.name), canLead };
+  const { frameOperations, canLead } = page.props.children.props;
+  return { names: frameOperations.map((o) => o.name), canLead };
 }
 
-describe("OperationsPage", () => {
+describe("FrameOperationsPage", () => {
   it("shows Führung every Einsatz and offers to lead them", async () => {
-    await insertOperation(db, { name: "A", description: null });
-    await insertOperation(db, { name: "B", description: null });
+    await insertFrameOperation(db, { name: "A", description: null });
+    await insertFrameOperation(db, { name: "B", description: null });
     await actAs("fuehrung");
     expect(await overview()).toEqual({
       names: expect.arrayContaining(["A", "B"]),
@@ -65,8 +67,8 @@ describe("OperationsPage", () => {
   });
 
   it("shows Mitarbeit only the Einsätze it is assigned to, without leading them", async () => {
-    const a = await insertOperation(db, { name: "A", description: null });
-    await insertOperation(db, { name: "B", description: null });
+    const a = await insertFrameOperation(db, { name: "A", description: null });
+    await insertFrameOperation(db, { name: "B", description: null });
     await actAs("mitarbeit");
     const me = await findUserBySessionToken(db, state.token as string);
     await assignMember(db, a.id, me!.id, "anna");

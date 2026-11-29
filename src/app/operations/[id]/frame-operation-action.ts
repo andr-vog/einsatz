@@ -3,29 +3,29 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import type { ActionResult } from "@/app/action-result";
 import {
-  type OperationRef,
-  requireOperationRight,
+  type FrameOperationRef,
+  requireFrameOperationRight,
 } from "@/server/auth/current-user";
 import type { Right } from "@/server/auth/permissions";
 import type { AuthenticatedUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
-import { publishOperationChanged } from "@/server/events/operation-events";
+import { publishFrameOperationChanged } from "@/server/events/frame-operation-events";
 import { ValidationError } from "@/server/validation";
 
 /**
  * Der eine Ort für „dieser Einsatz hat sich geändert": revalidiert die
  * Einsatzseite und meldet die Änderung live (SSE) an alle Clients.
  */
-export function revalidateOperation(operationId: string): void {
-  revalidatePath(`/operations/${operationId}`);
-  publishOperationChanged(operationId);
+export function revalidateFrameOperation(frameOperationId: string): void {
+  revalidatePath(`/operations/${frameOperationId}`);
+  publishFrameOperationChanged(frameOperationId);
 }
 
 /** Welches Recht eine Einsatz-Action braucht, und in welchem Einsatz. */
-export interface OperationScope {
+export interface FrameOperationScope {
   right: Right;
-  operation: OperationRef;
+  frameOperation: FrameOperationRef;
 }
 
 /**
@@ -37,32 +37,35 @@ export interface OperationScope {
  * Business-{@link ValidationError} einheitlich in einen Formularfehler.
  * Unerwartete Fehler fliegen weiter, außer mit `fallback`: dann werden sie
  * protokolliert und als diese Meldung zurückgegeben (Next-Navigationsfehler
- * wie `redirect` fliegen trotzdem weiter). `run` liefert die `operationId`,
+ * wie `redirect` fliegen trotzdem weiter). `run` liefert die `frameOperationId`,
  * die anschließend revalidiert wird.
  */
-export async function operationAction(
-  scope: OperationScope,
+export async function frameOperationAction(
+  scope: FrameOperationScope,
   run: (db: Db, user: AuthenticatedUser) => Promise<string>,
   fallback?: string,
 ): Promise<ActionResult> {
-  const user = await requireOperationRight(scope.right, scope.operation);
+  const user = await requireFrameOperationRight(
+    scope.right,
+    scope.frameOperation,
+  );
   const db = getDb();
-  const { error } = await changeOperation(() => run(db, user), fallback);
+  const { error } = await changeFrameOperation(() => run(db, user), fallback);
   return error === undefined ? {} : { error };
 }
 
 /**
- * Der Teil von {@link operationAction} nach der Anmeldung, für Route Handler,
+ * Der Teil von {@link frameOperationAction} nach der Anmeldung, für Route Handler,
  * die die Sitzung selbst prüfen. `unexpected` unterscheidet einen
  * protokollierten unerwarteten Fehler von einer {@link ValidationError}.
  */
-export async function changeOperation(
+export async function changeFrameOperation(
   run: () => Promise<string>,
   fallback?: string,
 ): Promise<ActionResult & { unexpected?: true }> {
-  let operationId: string;
+  let frameOperationId: string;
   try {
-    operationId = await run();
+    frameOperationId = await run();
   } catch (err) {
     if (err instanceof ValidationError) return { error: err.message };
     if (fallback === undefined) throw err;
@@ -70,6 +73,6 @@ export async function changeOperation(
     console.error("Einsatz-Action fehlgeschlagen:", err);
     return { error: fallback, unexpected: true };
   }
-  revalidateOperation(operationId);
+  revalidateFrameOperation(frameOperationId);
   return {};
 }

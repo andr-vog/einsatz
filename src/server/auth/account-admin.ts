@@ -1,7 +1,7 @@
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
-import { endAssignmentsOf } from "./operation-members";
+import { endAssignmentsOf } from "./frame-operation-members";
 import { assertPasswordPolicy, hashPassword, verifyPassword } from "./password";
 import { isRole, roleLabel } from "./permissions";
 import { type LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";

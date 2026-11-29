@@ -22,10 +22,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { isMember } from "@/server/auth/operation-members";
+import { isMember } from "@/server/auth/frame-operation-members";
 import { insertUser } from "@/server/auth/users";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { insertOperation } from "@/server/operations/operations";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -69,7 +69,7 @@ expectBadCallsRejected(
       rejects(
         "a Nutzer who is no Mitarbeit",
         "Nur Nutzer mit der Rolle Mitarbeit lassen sich zuweisen.",
-        (f) => assignMemberAction(f.operationId, f.userId),
+        (f) => assignMemberAction(f.frameOperationId, f.userId),
       ),
       rejects("an unknown Einsatz", "Einsatz nicht gefunden.", (f) =>
         assignMemberAction("00000000-0000-0000-0000-000000000099", f.userId),
@@ -80,7 +80,7 @@ expectBadCallsRejected(
         unassignMemberAction(NOT_A_UUID, f.userId),
       ),
       rejects("a non-UUID Nutzer-ID", INVALID_ID, (f) =>
-        unassignMemberAction(f.operationId, NOT_A_UUID),
+        unassignMemberAction(f.frameOperationId, NOT_A_UUID),
       ),
     ],
   },
@@ -99,7 +99,10 @@ expectForeignObjectsRejected(
 describe("member actions", () => {
   it("assigns and unassigns a Mitarbeit, records both and tells the open views", async () => {
     state.token = await signInAs(db(), "anna", "fuehrung");
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     const carla = await insertUser(db(), {
       username: "carla",
       passwordHash: "x",

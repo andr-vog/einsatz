@@ -66,7 +66,7 @@ function assertAreaStyle(style: AreaStyle): void {
 
 export interface Area {
   id: string;
-  operationId: string;
+  frameOperationId: string;
   geometry: AreaGeometry;
   color: string;
   opacity: number;
@@ -84,7 +84,7 @@ interface AreaRow {
 
 const toArea = (row: AreaRow): Area => ({
   id: row.id,
-  operationId: row.frame_operation_id,
+  frameOperationId: row.frame_operation_id,
   geometry: row.geometry,
   color: row.color,
   opacity: row.opacity,
@@ -95,9 +95,9 @@ const COLUMNS = "id, frame_operation_id, geometry, color, opacity, label";
 
 export async function createArea(
   db: Queryable,
-  input: { operationId: string; geometry: AreaGeometry } & AreaStyle,
+  input: { frameOperationId: string; geometry: AreaGeometry } & AreaStyle,
 ): Promise<Area> {
-  assertUuid(input.operationId);
+  assertUuid(input.frameOperationId);
   assertAreaGeometry(input.geometry);
   assertAreaStyle(input);
   const { rows } = await db.query<AreaRow>(
@@ -106,7 +106,7 @@ export async function createArea(
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
-      input.operationId,
+      input.frameOperationId,
       JSON.stringify(input.geometry),
       input.color,
       input.opacity,
@@ -118,57 +118,57 @@ export async function createArea(
 
 export async function listAreas(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<Area[]> {
   const { rows } = await db.query<AreaRow>(
     `SELECT ${COLUMNS} FROM areas WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map(toArea);
 }
 
 export async function updateAreaStyle(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   style: AreaStyle,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   assertAreaStyle(style);
   const { rows } = await db.query(
     "UPDATE areas SET color = $3, opacity = $4, label = $5 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, style.color, style.opacity, style.label],
+    [frameOperationId, id, style.color, style.opacity, style.label],
   );
   assertFound(rows);
 }
 
 export async function updateAreaGeometry(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   geometry: AreaGeometry,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   assertAreaGeometry(geometry);
   const { rows } = await db.query(
     "UPDATE areas SET geometry = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, JSON.stringify(geometry)],
+    [frameOperationId, id, JSON.stringify(geometry)],
   );
   assertFound(rows);
 }
 
 export async function deleteArea(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   const { rows } = await db.query(
     "DELETE FROM areas WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id],
+    [frameOperationId, id],
   );
   assertFound(rows);
 }

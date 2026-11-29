@@ -2,26 +2,26 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@/test/render";
 import {
-  OperationLifecycleActions,
-  type OperationLifecycleActionsProps,
-} from "./OperationLifecycleActions";
+  FrameOperationLifecycleActions,
+  type FrameOperationLifecycleActionsProps,
+} from "./FrameOperationLifecycleActions";
 
-function setup(over: Partial<OperationLifecycleActionsProps> = {}) {
-  const props: OperationLifecycleActionsProps = {
+function setup(over: Partial<FrameOperationLifecycleActionsProps> = {}) {
+  const props: FrameOperationLifecycleActionsProps = {
     name: "Hochwasser",
     status: "active",
     onClose: vi.fn(async () => ({})),
     onReopen: vi.fn(async () => ({})),
     ...over,
   };
-  render(<OperationLifecycleActions {...props} />);
+  render(<FrameOperationLifecycleActions {...props} />);
   return props;
 }
 
 const openMenu = () =>
   userEvent.click(screen.getByRole("button", { name: /Einsatz-Aktionen/ }));
 
-describe("OperationLifecycleActions", () => {
+describe("FrameOperationLifecycleActions", () => {
   async function askToClose() {
     await openMenu();
     expect(

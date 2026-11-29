@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import { insertOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import type { StrengthValues } from "@/strength/strength";
 import { freshDb } from "@/test/db";
@@ -12,12 +12,12 @@ import { reportTotalStrength } from "./total-strength";
 
 type TestDb = Awaited<ReturnType<typeof freshDb>>;
 
-async function anOperation(db: TestDb) {
-  return insertOperation(db, { name: "Cyclassics", description: null });
+async function aFrameOperation(db: TestDb) {
+  return insertFrameOperation(db, { name: "Cyclassics", description: null });
 }
 
-async function aStation(db: TestDb, operationId: string, name: string) {
-  return createStation(db, { operationId, name, author: "anna" });
+async function aStation(db: TestDb, frameOperationId: string, name: string) {
+  return createStation(db, { frameOperationId, name, author: "anna" });
 }
 
 const counts = (
@@ -52,13 +52,13 @@ async function report(
   );
 }
 
-const lastEntry = async (db: TestDb, operationId: string) =>
-  (await listEntries(db, operationId)).at(-1);
+const lastEntry = async (db: TestDb, frameOperationId: string) =>
+  (await listEntries(db, frameOperationId)).at(-1);
 
 describe("reportTotalStrength", () => {
   it("records the sum over the Stellen in the ETB with its author", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const nord = await aStation(db, op.id, "UHSt Nord");
     const sued = await aStation(db, op.id, "UHSt Süd");
     await aStation(db, op.id, "UHSt West");
@@ -66,7 +66,7 @@ describe("reportTotalStrength", () => {
     await report(db, nord.id, counts(1, 2, 10, 4), "2026-09-26T08:30:00Z");
     await report(db, sued.id, counts(1, 4, 15, 2), "2026-09-26T08:10:00Z");
 
-    await reportTotalStrength(db, { operationId: op.id, author: "clara" });
+    await reportTotalStrength(db, { frameOperationId: op.id, author: "clara" });
 
     expect(await lastEntry(db, op.id)).toMatchObject({
       type: "gesamtstärke-gemeldet",
@@ -77,11 +77,11 @@ describe("reportTotalStrength", () => {
 
   it("reports 0 Stellen when every Stelle reports 0", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const nord = await aStation(db, op.id, "UHSt Nord");
     await report(db, nord.id, counts(0, 0, 0, 0));
 
-    await reportTotalStrength(db, { operationId: op.id, author: "clara" });
+    await reportTotalStrength(db, { frameOperationId: op.id, author: "clara" });
 
     expect((await lastEntry(db, op.id))?.text).toBe(
       "Gesamtstärke gemeldet: 0/0/0/0, +0 zusätzlich, 0 Personen (0 Stellen)",
@@ -90,7 +90,7 @@ describe("reportTotalStrength", () => {
 
   it("rejects a sum without any valid report, writing nothing", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const nord = await aStation(db, op.id, "UHSt Nord");
     await report(db, nord.id, counts(0, 1, 6, 2));
     const annulled = await db.query<{ id: string }>(
@@ -103,7 +103,7 @@ describe("reportTotalStrength", () => {
     const before = await listEntries(db, op.id);
 
     await expect(
-      reportTotalStrength(db, { operationId: op.id, author: "clara" }),
+      reportTotalStrength(db, { frameOperationId: op.id, author: "clara" }),
     ).rejects.toThrow(
       new ValidationError("Es gibt noch keine gültige Stärkemeldung."),
     );
@@ -114,25 +114,28 @@ describe("reportTotalStrength", () => {
     const db = await freshDb();
 
     await expect(
-      reportTotalStrength(db, { operationId: randomUUID(), author: "anna" }),
+      reportTotalStrength(db, {
+        frameOperationId: randomUUID(),
+        author: "anna",
+      }),
     ).rejects.toThrow(new ValidationError("Der Einsatz existiert nicht mehr."));
   });
 
   it("still reports once the Gesamteinsatz is closed", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const nord = await aStation(db, op.id, "UHSt Nord");
     await report(db, nord.id, counts(0, 1, 6, 2));
-    await closeOperation(db, op.id);
+    await closeFrameOperation(db, op.id);
 
-    await reportTotalStrength(db, { operationId: op.id, author: "clara" });
+    await reportTotalStrength(db, { frameOperationId: op.id, author: "clara" });
 
     expect((await lastEntry(db, op.id))?.type).toBe("gesamtstärke-gemeldet");
   });
 
   it("includes a report numbered before it that it had to wait for", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const nord = await aStation(db, op.id, "UHSt Nord");
     await report(db, nord.id, counts(0, 1, 6, 2));
     let recorded = () => {};
@@ -155,7 +158,7 @@ describe("reportTotalStrength", () => {
     await recordHolds;
 
     const reporting = reportTotalStrength(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       author: "clara",
     });
     await waitForALockWait(db);

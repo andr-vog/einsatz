@@ -6,16 +6,16 @@ const state = vi.hoisted(() => ({ db: undefined as unknown }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   createImageOverlay,
   setImageOverlayVisibility,
 } from "@/server/image-overlays/image-overlays";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
-import { insertOperation } from "@/server/operations/operations";
 import { createViewLink } from "@/server/viewlinks/view-links";
 import { freshDb } from "@/test/db";
 import { snapshotDb } from "@/test/db-snapshot";
-import { PLACEMENT } from "@/test/operation-fixture";
+import { PLACEMENT } from "@/test/frame-operation-fixture";
 import {
   expectNonUuidObjectIdRefused,
   expectRouteRequiresToken,
@@ -27,13 +27,13 @@ import { GET } from "./route";
 
 const db = () => state.db as Db;
 
-let operationId: string;
+let frameOperationId: string;
 let token: string;
 
 beforeEach(async () => {
   state.db = await freshDb();
-  operationId = (await anOperation("Lage")).id;
-  token = await aLinkTo(operationId);
+  frameOperationId = (await aFrameOperation("Lage")).id;
+  token = await aLinkTo(frameOperationId);
 });
 
 const get = (overlayId: string, linkToken = token) =>
@@ -59,20 +59,20 @@ describe("view overlay route", () => {
 
   it("serves a visible overlay's image, and answers 404 once it is hidden", async () => {
     const overlay = await anImageOverlay(
-      operationId,
-      await storeOverlayImage(operationId, Buffer.from("webp-bytes")),
+      frameOperationId,
+      await storeOverlayImage(frameOperationId, Buffer.from("webp-bytes")),
     );
 
     const visible = await get(overlay.id);
     expect(visible.status).toBe(200);
     expect(await visible.text()).toBe("webp-bytes");
 
-    await setImageOverlayVisibility(db(), operationId, overlay.id, false);
+    await setImageOverlayVisibility(db(), frameOperationId, overlay.id, false);
     expect((await get(overlay.id)).status).toBe(404);
   });
 
   it("answers 404 for an overlay of another Einsatz", async () => {
-    const other = await anOperation("Andere Lage");
+    const other = await aFrameOperation("Andere Lage");
     const overlay = await anImageOverlay(other.id, `${other.id}/karte.png`);
 
     const res = await get(overlay.id);
@@ -81,9 +81,9 @@ describe("view overlay route", () => {
   });
 });
 
-function anImageOverlay(operationId: string, filePath: string) {
+function anImageOverlay(frameOperationId: string, filePath: string) {
   return createImageOverlay(db(), {
-    operationId,
+    frameOperationId,
     filePath,
     name: "Karte",
     widthPx: 1000,
@@ -92,11 +92,11 @@ function anImageOverlay(operationId: string, filePath: string) {
   });
 }
 
-function anOperation(name: string) {
-  return insertOperation(db(), { name, description: null });
+function aFrameOperation(name: string) {
+  return insertFrameOperation(db(), { name, description: null });
 }
 
-async function aLinkTo(operationId: string) {
-  return (await createViewLink(db(), { operationId, label: "Leitstelle" }))
+async function aLinkTo(frameOperationId: string) {
+  return (await createViewLink(db(), { frameOperationId, label: "Leitstelle" }))
     .token;
 }

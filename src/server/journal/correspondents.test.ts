@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type EntryRoute, NO_ROUTE } from "@/journal/entry-route";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createStation, renameStation } from "@/server/strength/stations";
 import { freshDb } from "@/test/db";
 import { listCorrespondents } from "./correspondents";
@@ -9,13 +9,17 @@ import { annulEntry, correctEntry } from "./journal-history";
 
 type TestDb = Awaited<ReturnType<typeof freshDb>>;
 
-async function anOperation(db: TestDb) {
-  return insertOperation(db, { name: "Cyclassics", description: null });
+async function aFrameOperation(db: TestDb) {
+  return insertFrameOperation(db, { name: "Cyclassics", description: null });
 }
 
-function addEntry(db: TestDb, operationId: string, route: Partial<EntryRoute>) {
+function addEntry(
+  db: TestDb,
+  frameOperationId: string,
+  route: Partial<EntryRoute>,
+) {
   return appendEntry(db, {
-    operationId,
+    frameOperationId,
     text: "Deich hält",
     type: "manuell",
     author: "anna",
@@ -23,26 +27,26 @@ function addEntry(db: TestDb, operationId: string, route: Partial<EntryRoute>) {
   });
 }
 
-function addStation(db: TestDb, operationId: string, name: string) {
-  return createStation(db, { operationId, name, author: "anna" });
+function addStation(db: TestDb, frameOperationId: string, name: string) {
+  return createStation(db, { frameOperationId, name, author: "anna" });
 }
 
 /** Die Gesprächspartner ohne Rücksicht auf ihre Reihenfolge. */
-async function correspondentsOf(db: TestDb, operationId: string) {
-  return (await listCorrespondents(db, operationId)).sort();
+async function correspondentsOf(db: TestDb, frameOperationId: string) {
+  return (await listCorrespondents(db, frameOperationId)).sort();
 }
 
 describe("listCorrespondents", () => {
   it("has none in a new Gesamteinsatz", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
 
     expect(await listCorrespondents(db, op.id)).toEqual([]);
   });
 
   it("lists the Stellen and the Von and An of the entries once each", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await addStation(db, op.id, "UHSt 1");
     await addEntry(db, op.id, { sender: "UHSt 1", recipient: "EAL" });
     await addEntry(db, op.id, { sender: "Leitstelle", channel: "Telefon" });
@@ -57,7 +61,7 @@ describe("listCorrespondents", () => {
 
   it("does not list the Weg", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await addEntry(db, op.id, { channel: "Funk" });
 
     expect(await listCorrespondents(db, op.id)).toEqual([]);
@@ -65,7 +69,7 @@ describe("listCorrespondents", () => {
 
   it("merges values differing only in case into the most recently used spelling", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await addEntry(db, op.id, { sender: "Eal" });
     await addEntry(db, op.id, { recipient: "EAL" });
 
@@ -74,7 +78,7 @@ describe("listCorrespondents", () => {
 
   it("counts a Stelle as used when it is created or renamed", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const station = await addStation(db, op.id, "UHSt 2");
     await addEntry(db, op.id, { sender: "UHST 2" });
 
@@ -91,7 +95,7 @@ describe("listCorrespondents", () => {
 
   it("counts an entry as used again when it is corrected", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const older = await addEntry(db, op.id, { sender: "Eal" });
     await addEntry(db, op.id, { sender: "EAL" });
 
@@ -107,7 +111,7 @@ describe("listCorrespondents", () => {
 
   it("leaves out the Von and An of an annulled entry", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const annulled = await addEntry(db, op.id, {
       sender: "UHSt 4",
       recipient: "ELW 1",
@@ -119,7 +123,7 @@ describe("listCorrespondents", () => {
 
   it("leaves out the spelling of an annulled entry", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await addEntry(db, op.id, { sender: "Eal" });
     const annulled = await addEntry(db, op.id, { sender: "EAL" });
     await annulEntry(db, annulled.id);
@@ -129,8 +133,8 @@ describe("listCorrespondents", () => {
 
   it("leaves out the Stellen and entries of another Gesamteinsatz", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
-    const other = await anOperation(db);
+    const op = await aFrameOperation(db);
+    const other = await aFrameOperation(db);
     await addStation(db, other.id, "UHSt 1");
     await addEntry(db, other.id, { sender: "EAL", recipient: "Leitstelle" });
 

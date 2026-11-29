@@ -8,21 +8,21 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const { id: operationId } = await params;
+  const { id: frameOperationId } = await params;
   return handleUpload(
     request,
-    operationId,
+    frameOperationId,
     {
       tooLarge: KML_TOO_LARGE,
       failed: KML_LOAD_FAILED,
     },
     async (db, form) => {
       await addKmlFile(db, {
-        operationId,
+        frameOperationId,
         name: form.get("name") ?? "",
         content: await formFileText(form, "content"),
       });
-      return operationId;
+      return frameOperationId;
     },
   );
 }

@@ -14,7 +14,7 @@ export interface FocusTarget extends MapView {
  * (`jumpTo`) und den Rücksprung zum Standard-Ausschnitt des Einsatzes
  * (`returnToDefaultView`). `focusTarget` wird an die Karte durchgereicht.
  */
-export function useMapFocus(operationDefaultView: MapView | null) {
+export function useMapFocus(frameOperationDefaultView: MapView | null) {
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
 
   const jumpTo = (lat: number, lng: number) =>
@@ -23,7 +23,8 @@ export function useMapFocus(operationDefaultView: MapView | null) {
   // Immer ein frisches Objekt setzen, damit der Ausschnitt auch bei
   // wiederholtem Klick erneut auf den Standard springt.
   const returnToDefaultView = () => {
-    if (operationDefaultView) setFocusTarget({ ...operationDefaultView });
+    if (frameOperationDefaultView)
+      setFocusTarget({ ...frameOperationDefaultView });
   };
 
   return { focusTarget, jumpTo, returnToDefaultView };

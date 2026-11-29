@@ -18,12 +18,12 @@ type HeaderTestId = (typeof HEADER_TEST_IDS)[number];
 type ShellProps = Omit<ComponentProps<typeof LageansichtShell>, "children">;
 
 const baseProps = {
-  operationName: "Hochwasser",
+  frameOperationName: "Hochwasser",
   status: "active",
   viewLinks: [],
   onCreateViewLink: async (): Promise<ActionResult> => ({}),
   onDeleteViewLink: async (): Promise<ActionResult> => ({}),
-  operationLog: [],
+  frameOperationLog: [],
   onSetDefaultView: async (): Promise<ActionResult> => ({}),
   setDefaultViewDisabled: false,
   canShare: true,
@@ -58,7 +58,7 @@ const footerOffsetReleased = () =>
   );
 
 describe("LageansichtShell", () => {
-  it("shows the operation name and the map content", () => {
+  it("shows the frame operation name and the map content", () => {
     renderShell();
     expect(
       header("desktop-header").getByRole("heading", { name: "Hochwasser" }),
@@ -121,17 +121,17 @@ describe("LageansichtShell", () => {
     }
   });
 
-  it("exposes the operation name as a heading on the phone header too", () => {
+  it("exposes the frame operation name as a heading on the phone header too", () => {
     renderShell();
     expect(
       header("mobile-header").getByRole("heading", { name: "Hochwasser" }),
     ).toBeInTheDocument();
   });
 
-  it("shows the full operation name in a popover when the truncated name is tapped", async () => {
+  it("shows the full frame operation name in a popover when the truncated name is tapped", async () => {
     const longName =
       "Cyclassics 2026 – Einsatzabschnitt 4 Nord an der langen Chaussee";
-    renderShell({ operationName: longName });
+    renderShell({ frameOperationName: longName });
     expect(screen.queryByRole("dialog")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: longName }));
     const dialog = await screen.findByRole("dialog");
@@ -211,7 +211,7 @@ describe("LageansichtShell", () => {
 
     it("opens the technisches Einsatzprotokoll, read only", async () => {
       renderShell({
-        operationLog: [
+        frameOperationLog: [
           {
             id: "1",
             occurredAt: "2026-07-01T08:15:30Z",

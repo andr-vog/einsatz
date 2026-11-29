@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@/test/render";
-import { OperationLogPanel } from "./OperationLogPanel";
+import { FrameOperationLogPanel } from "./FrameOperationLogPanel";
 
-describe("OperationLogPanel", () => {
+describe("FrameOperationLogPanel", () => {
   it("says so when nothing has been recorded yet", () => {
-    render(<OperationLogPanel entries={[]} />);
+    render(<FrameOperationLogPanel entries={[]} />);
     expect(screen.getByText(/noch keine einträge/i)).toBeInTheDocument();
   });
 
   it("lists each entry with Berlin time, text and actor, oldest first", () => {
     render(
-      <OperationLogPanel
+      <FrameOperationLogPanel
         entries={[
           {
             id: "1",
@@ -38,7 +38,7 @@ describe("OperationLogPanel", () => {
 
   it("offers nothing to change or delete", () => {
     render(
-      <OperationLogPanel
+      <FrameOperationLogPanel
         entries={[
           {
             id: "1",

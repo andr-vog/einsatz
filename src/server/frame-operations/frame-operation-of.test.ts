@@ -3,32 +3,36 @@ import { createVehicle } from "@/server/masterdata/vehicles";
 import {
   deployVehicle,
   releaseVehicle,
-} from "@/server/vehicles/operation-vehicles";
+} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
-import { aJournalAndStrength } from "@/test/operation-fixture";
+import { aJournalAndStrength } from "@/test/frame-operation-fixture";
 import {
-  operationOfEntry,
-  operationOfStation,
-  operationOfStrengthReport,
-  operationOfVehicle,
-} from "./operation-of";
+  frameOperationOfEntry,
+  frameOperationOfStation,
+  frameOperationOfStrengthReport,
+  frameOperationOfVehicle,
+} from "./frame-operation-of";
 
 describe("the Einsatz of an object", () => {
   it("is found from an ETB-Eintrag, a Stelle and a Stärkemeldung", async () => {
     const db = await freshDb();
     const f = await aJournalAndStrength(db);
-    expect(await operationOfEntry(f.entryId)(db)).toBe(f.operationId);
-    expect(await operationOfStation(f.stationId)(db)).toBe(f.operationId);
-    expect(await operationOfStrengthReport(f.reportId)(db)).toBe(f.operationId);
+    expect(await frameOperationOfEntry(f.entryId)(db)).toBe(f.frameOperationId);
+    expect(await frameOperationOfStation(f.stationId)(db)).toBe(
+      f.frameOperationId,
+    );
+    expect(await frameOperationOfStrengthReport(f.reportId)(db)).toBe(
+      f.frameOperationId,
+    );
   });
 
   it("is null for an unknown or malformed ID", async () => {
     const db = await freshDb();
     for (const of of [
-      operationOfEntry,
-      operationOfStation,
-      operationOfStrengthReport,
-      operationOfVehicle,
+      frameOperationOfEntry,
+      frameOperationOfStation,
+      frameOperationOfStrengthReport,
+      frameOperationOfVehicle,
     ]) {
       expect(await of("00000000-0000-0000-0000-000000000099")(db)).toBeNull();
       expect(await of("kein-uuid")(db)).toBeNull();
@@ -52,12 +56,12 @@ describe("the Einsatz of an object", () => {
       "chef",
     );
     const { id } = await deployVehicle(db, {
-      operationId: f.operationId,
+      frameOperationId: f.frameOperationId,
       vehicleId: vehicle.id,
       actor: "anna",
     });
-    expect(await operationOfVehicle(id)(db)).toBe(f.operationId);
+    expect(await frameOperationOfVehicle(id)(db)).toBe(f.frameOperationId);
     await releaseVehicle(db, { id, actor: "anna" });
-    expect(await operationOfVehicle(id)(db)).toBeNull();
+    expect(await frameOperationOfVehicle(id)(db)).toBeNull();
   });
 });

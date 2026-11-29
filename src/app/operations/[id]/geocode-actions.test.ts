@@ -29,8 +29,8 @@ vi.mock("@/server/geocoder/photon", () => ({
   },
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { geocodeGate } from "@/server/geocoder/geocode-service";
-import { insertOperation } from "@/server/operations/operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -65,16 +65,16 @@ expectBadCallsRejected(
   {
     geocodeAddressAction: [
       noHits("a query as a number", (f) =>
-        geocodeAddressAction(f.operationId, 12345 as Bad),
+        geocodeAddressAction(f.frameOperationId, 12345 as Bad),
       ),
       noHits("a query of null", (f) =>
-        geocodeAddressAction(f.operationId, null as Bad),
+        geocodeAddressAction(f.frameOperationId, null as Bad),
       ),
       noHits("a query as an object", (f) =>
-        geocodeAddressAction(f.operationId, {} as Bad),
+        geocodeAddressAction(f.frameOperationId, {} as Bad),
       ),
       noHits("a query of 201", (f) =>
-        geocodeAddressAction(f.operationId, `Ha${text(199)}`),
+        geocodeAddressAction(f.frameOperationId, `Ha${text(199)}`),
       ),
     ],
   },
@@ -91,7 +91,10 @@ describe("geocodeAddressAction", () => {
   it("finds the address Photon finds", async () => {
     await actAs("fuehrung");
 
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     expect(await geocodeAddressAction(op.id, "Hamburg")).toEqual([
       { label: "Hamburg", lat: 53.55, lng: 9.99 },
     ]);

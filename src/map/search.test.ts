@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type SearchableSymbol,
-  searchOperationObjects,
+  searchFrameOperationObjects,
   shouldGeocode,
 } from "./search";
 
@@ -23,13 +23,13 @@ const symbols: SearchableSymbol[] = [
   { id: "s2", composition: {}, lat: 3, lng: 4 },
 ];
 
-describe("searchOperationObjects", () => {
+describe("searchFrameOperationObjects", () => {
   it("returns nothing for an empty query", () => {
-    expect(searchOperationObjects("  ", symbols)).toEqual([]);
+    expect(searchFrameOperationObjects("  ", symbols)).toEqual([]);
   });
 
   it("matches a Kartenzeichen by Bezeichnung, case-insensitive substring", () => {
-    const results = searchOperationObjects("musterstadt", symbols);
+    const results = searchFrameOperationObjects("musterstadt", symbols);
     expect(results).toContainEqual({
       id: "s1",
       label: "Rotkreuz Musterstadt 83/1",
@@ -40,7 +40,7 @@ describe("searchOperationObjects", () => {
 
   it("does not match a Kartenzeichen without a Bezeichnung", () => {
     expect(
-      searchOperationObjects("83", symbols).some((r) => r.id === "s2"),
+      searchFrameOperationObjects("83", symbols).some((r) => r.id === "s2"),
     ).toBe(false);
   });
 });

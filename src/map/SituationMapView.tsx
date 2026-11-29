@@ -64,8 +64,8 @@ export interface WorkspaceImageOverlay {
 
 /** Was die Lagekarte vom Arbeitsplatz bekommt: ihre Daten und Aktionen. */
 export interface SituationMapViewProps {
-  operationId: string;
-  operationDefaultView: MapView | null;
+  frameOperationId: string;
+  frameOperationDefaultView: MapView | null;
   tileUrl: string;
   attribution: string;
   symbols: WorkspaceSymbol[];
@@ -120,8 +120,8 @@ export interface SituationMapViewProps {
  * verschwindet sie, endet jeder Karten-Modus.
  */
 export function SituationMapView({
-  operationId,
-  operationDefaultView,
+  frameOperationId,
+  frameOperationDefaultView,
   tileUrl,
   attribution,
   symbols,
@@ -184,8 +184,9 @@ export function SituationMapView({
     onDeleteImage,
     restoreImagePlacement: (id) => mapRef.current?.restoreImagePlacement(id),
   });
-  const { focusTarget, jumpTo, returnToDefaultView } =
-    useMapFocus(operationDefaultView);
+  const { focusTarget, jumpTo, returnToDefaultView } = useMapFocus(
+    frameOperationDefaultView,
+  );
   const search = useMapSearch(symbols, onGeocode, jumpTo);
   const areaFlows = useAreaFlows({
     areas,
@@ -237,8 +238,8 @@ export function SituationMapView({
         <Box className="map-area">
           <SituationMap
             ref={mapRef}
-            operationId={operationId}
-            operationDefaultView={operationDefaultView}
+            frameOperationId={frameOperationId}
+            frameOperationDefaultView={frameOperationDefaultView}
             tileUrl={tileUrl}
             attribution={attribution}
             symbols={placed}
@@ -289,7 +290,7 @@ export function SituationMapView({
           </Box>
           <MapControls
             onReturnToDefault={returnToDefaultView}
-            canReturnToDefault={operationDefaultView !== null}
+            canReturnToDefault={frameOperationDefaultView !== null}
           />
         </Box>
 

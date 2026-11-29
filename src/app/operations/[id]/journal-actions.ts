@@ -2,31 +2,31 @@
 
 import type { ActionResult } from "@/app/action-result";
 import type { EntryContent } from "@/journal/entry-route";
+import { frameOperationOfEntry } from "@/server/frame-operations/frame-operation-of";
 import { appendEntry, requireEntryContent } from "@/server/journal/journal";
 import { annulEntry, correctEntry } from "@/server/journal/journal-history";
-import { operationOfEntry } from "@/server/operations/operation-of";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 export async function addJournalEntryAction(
-  operationId: string,
+  frameOperationId: string,
   content: EntryContent,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db, user) => {
       // Geprüft vor dem Aufteilen, damit `null` eine Meldung ergibt; appendEntry
       // prüft für alle übrigen Aufrufer noch einmal.
       const { text, ...route } = requireEntryContent(content);
       await db.transaction((tx) =>
         appendEntry(tx, {
-          operationId,
+          frameOperationId,
           text,
           type: "manuell",
           author: user.username,
           route,
         }),
       );
-      return operationId;
+      return frameOperationId;
     },
   );
 }
@@ -35,21 +35,27 @@ export async function correctEntryAction(
   entryId: string,
   content: EntryContent,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationOfEntry(entryId) },
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfEntry(entryId),
+    },
     async (db, user) => {
       const entry = await correctEntry(db, entryId, content, user.username);
-      return entry.operationId;
+      return entry.frameOperationId;
     },
   );
 }
 
 export async function annulEntryAction(entryId: string): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationOfEntry(entryId) },
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfEntry(entryId),
+    },
     async (db) => {
       const entry = await annulEntry(db, entryId);
-      return entry.operationId;
+      return entry.frameOperationId;
     },
   );
 }

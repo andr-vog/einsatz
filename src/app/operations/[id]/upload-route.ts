@@ -1,7 +1,7 @@
 import "server-only";
 import { MAX_KML_BYTES } from "@/kml/kmz";
 import { getCurrentUser } from "@/server/auth/current-user";
-import { mayWorkInOperation } from "@/server/auth/permissions";
+import { mayWorkInFrameOperation } from "@/server/auth/permissions";
 import type { Db } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { BodyTooLargeError, readBody } from "@/server/http/read-body";
@@ -10,7 +10,7 @@ import {
   UPLOAD_TOO_LARGE,
 } from "@/server/image-overlays/image-upload";
 import { ValidationError } from "@/server/validation";
-import { changeOperation } from "./operation-action";
+import { changeFrameOperation } from "./frame-operation-action";
 import { IMAGE_EMBED_FAILED } from "./upload-messages";
 
 /** Die größte Datei plus Luft für den Multipart-Rahmen und die übrigen Felder. */
@@ -28,7 +28,7 @@ const MAX_UPLOAD_REQUEST_BYTES =
  */
 export async function handleUpload(
   request: Request,
-  operationId: string,
+  frameOperationId: string,
   messages: { tooLarge: string; failed: string },
   run: (db: Db, form: FormData) => Promise<string>,
 ): Promise<Response> {
@@ -39,7 +39,7 @@ export async function handleUpload(
   if (!user) {
     return new Response(null, { status: 401 });
   }
-  if (!(await mayWorkInOperation(getDb(), user, operationId))) {
+  if (!(await mayWorkInFrameOperation(getDb(), user, frameOperationId))) {
     return new Response(null, { status: 403 });
   }
 
@@ -55,7 +55,7 @@ export async function handleUpload(
   }
 
   const db = getDb();
-  const { error, unexpected } = await changeOperation(
+  const { error, unexpected } = await changeFrameOperation(
     () => run(db, form),
     messages.failed,
   );

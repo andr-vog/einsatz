@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -13,8 +13,8 @@ import {
   updateImagePlacement,
 } from "./image-overlays";
 
-async function anOperation(db: Awaited<ReturnType<typeof freshDb>>) {
-  return insertOperation(db, { name: "Hochwasser", description: null });
+async function aFrameOperation(db: Awaited<ReturnType<typeof freshDb>>) {
+  return insertFrameOperation(db, { name: "Hochwasser", description: null });
 }
 
 const A_PLACEMENT = {
@@ -28,9 +28,9 @@ const A_PLACEMENT = {
 describe("image overlays repository", () => {
   it("creates an overlay and reads back its placement", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createImageOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: "op/x/plan.png",
       name: "Lageplan",
       widthPx: 1200,
@@ -60,9 +60,9 @@ describe("image overlays repository", () => {
 
   it("finds an overlay by its id in upper case", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createImageOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: "op/x/plan.png",
       name: "Lageplan",
       widthPx: 1200,
@@ -74,12 +74,12 @@ describe("image overlays repository", () => {
     });
   });
 
-  it("updates placement, toggles visibility, and deletes; scoped to the operation", async () => {
+  it("updates placement, toggles visibility, and deletes; scoped to the frame operation", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
-    const other = await anOperation(db);
+    const op = await aFrameOperation(db);
+    const other = await aFrameOperation(db);
     const overlay = await createImageOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: "op/x/plan.png",
       name: "Plan",
       widthPx: 100,
@@ -106,9 +106,9 @@ describe("image overlays repository", () => {
 
   it("replaces the file and dimensions but keeps placement and visibility", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createImageOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: "op/x/alt.webp",
       name: "Alt",
       widthPx: 1000,
@@ -136,9 +136,9 @@ describe("image overlays repository", () => {
 
   it("rejects invalid placements and writes nothing", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const base = {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: "op/x/plan.png",
       name: "Plan",
       widthPx: 100,
@@ -171,11 +171,11 @@ describe("image overlays repository", () => {
 
   it("scaleM<=0 is rejected with the scale message, not the radius message", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     let message = "";
     try {
       await createImageOverlay(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         filePath: "op/x/plan.png",
         name: "Plan",
         widthPx: 100,
@@ -191,9 +191,9 @@ describe("image overlays repository", () => {
 
   it("updateImagePlacement rejects invalid values and leaves the row unchanged", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createImageOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: "op/x/plan.png",
       name: "Plan",
       widthPx: 100,
@@ -233,9 +233,9 @@ describe("image overlays repository", () => {
 
   it("accepts a finite rotation outside 0–360 without normalizing it", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createImageOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: "op/x/plan.png",
       name: "Plan",
       widthPx: 100,
@@ -258,7 +258,7 @@ const NOT_FOUND = new ValidationError("Bild-Overlay nicht gefunden.");
 
 describe.each<{
   name: string;
-  change: (db: Db, operationId: string, id: string) => Promise<unknown>;
+  change: (db: Db, frameOperationId: string, id: string) => Promise<unknown>;
 }>([
   {
     name: "updateImagePlacement",
@@ -289,43 +289,45 @@ describe.each<{
 ])("$name", ({ change }) => {
   it("refuses a Bild-Overlay of another Einsatz and leaves it unchanged", async () => {
     const db = await freshDb();
-    const { operationId, overlayId } = await anOverlayIn(db);
-    const other = await anOperation(db);
-    const before = await listImageOverlays(db, operationId);
+    const { frameOperationId, overlayId } = await anOverlayIn(db);
+    const other = await aFrameOperation(db);
+    const before = await listImageOverlays(db, frameOperationId);
 
     await expect(change(db, other.id, overlayId)).rejects.toThrow(NOT_FOUND);
-    expect(await listImageOverlays(db, operationId)).toEqual(before);
+    expect(await listImageOverlays(db, frameOperationId)).toEqual(before);
   });
 
   it("reports a Bild-Overlay that no longer exists", async () => {
     const db = await freshDb();
-    const { operationId, overlayId } = await anOverlayIn(db);
-    await deleteImageOverlay(db, operationId, overlayId);
+    const { frameOperationId, overlayId } = await anOverlayIn(db);
+    await deleteImageOverlay(db, frameOperationId, overlayId);
 
-    await expect(change(db, operationId, overlayId)).rejects.toThrow(NOT_FOUND);
+    await expect(change(db, frameOperationId, overlayId)).rejects.toThrow(
+      NOT_FOUND,
+    );
   });
 });
 
 describe("deleteImageOverlay", () => {
   it("returns the file of the deleted Bild-Overlay", async () => {
     const db = await freshDb();
-    const { operationId, overlayId } = await anOverlayIn(db);
+    const { frameOperationId, overlayId } = await anOverlayIn(db);
 
-    expect(await deleteImageOverlay(db, operationId, overlayId)).toEqual({
+    expect(await deleteImageOverlay(db, frameOperationId, overlayId)).toEqual({
       filePath: "op/x/alt.webp",
     });
   });
 });
 
 async function anOverlayIn(db: Db) {
-  const op = await anOperation(db);
+  const op = await aFrameOperation(db);
   const overlay = await createImageOverlay(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     filePath: "op/x/alt.webp",
     name: "Alt",
     widthPx: 1000,
     heightPx: 1000,
     placement: A_PLACEMENT,
   });
-  return { operationId: op.id, overlayId: overlay.id };
+  return { frameOperationId: op.id, overlayId: overlay.id };
 }

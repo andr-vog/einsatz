@@ -1,8 +1,8 @@
 import type { SymbolComposition } from "@/map/composition";
 import { STALE_AFTER_MS } from "@/map/staleness";
 import type { Db, Queryable } from "@/server/db/db";
+import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { assertFound, symbolName } from "@/server/mapsymbols/map-symbols";
-import { appendLogEntry } from "@/server/operationlog/operation-log";
 import {
   assertText,
   assertUuid,
@@ -35,13 +35,13 @@ interface AssignedRow {
 
 async function lockSymbol(
   tx: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<AssignedRow> {
   const { rows } = await tx.query<AssignedRow>(
     `SELECT composition, traccar_device_id FROM map_symbols
       WHERE frame_operation_id = $1 AND id = $2 FOR UPDATE`,
-    [operationId, id],
+    [frameOperationId, id],
   );
   assertFound(rows);
   return rows[0];
@@ -54,24 +54,24 @@ async function lockSymbol(
  */
 export async function assignTraccarDevice(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   device: TraccarDeviceRef,
   actor: string,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   if (!isDeviceId(device.id)) {
     throw new ValidationError("Ungültiges Traccar-Gerät.");
   }
   assertText(device.name, "Der Gerätename", MAX_DEVICE_NAME_LENGTH);
   await db.transaction(async (tx) => {
-    const symbol = await lockSymbol(tx, operationId, id);
+    const symbol = await lockSymbol(tx, frameOperationId, id);
     if (symbol.traccar_device_id === device.id) return;
     const { rows: holders } = await tx.query<AssignedRow>(
       `SELECT composition, traccar_device_id FROM map_symbols
         WHERE frame_operation_id = $1 AND traccar_device_id = $2`,
-      [operationId, device.id],
+      [frameOperationId, device.id],
     );
     if (holders[0]) {
       throw new ValidationError(
@@ -79,17 +79,17 @@ export async function assignTraccarDevice(
       );
     }
     if (symbol.traccar_device_id !== null) {
-      await logReleased(tx, operationId, symbol, actor);
+      await logReleased(tx, frameOperationId, symbol, actor);
     }
     await tx.query(
       `UPDATE map_symbols
           SET traccar_device_id = $3, position_source = 'manual', reported_at = NULL,
               tracker_stale = false
         WHERE frame_operation_id = $1 AND id = $2`,
-      [operationId, id, device.id],
+      [frameOperationId, id, device.id],
     );
     await appendLogEntry(tx, {
-      operationId,
+      frameOperationId,
       kind: "traccar-zugeordnet",
       actor,
       text: `Traccar-Gerät „${device.name}“ (ID ${device.id}) dem Kartenzeichen „${symbolName(symbol.composition)}“ zugeordnet`,
@@ -103,33 +103,33 @@ export async function assignTraccarDevice(
  */
 export async function unassignTraccarDevice(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   actor: string,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   await db.transaction(async (tx) => {
-    const symbol = await lockSymbol(tx, operationId, id);
+    const symbol = await lockSymbol(tx, frameOperationId, id);
     if (symbol.traccar_device_id === null) return;
     await tx.query(
       `UPDATE map_symbols
           SET traccar_device_id = NULL, position_source = 'manual', tracker_stale = false
         WHERE frame_operation_id = $1 AND id = $2`,
-      [operationId, id],
+      [frameOperationId, id],
     );
-    await logReleased(tx, operationId, symbol, actor);
+    await logReleased(tx, frameOperationId, symbol, actor);
   });
 }
 
 function logReleased(
   tx: Queryable,
-  operationId: string,
+  frameOperationId: string,
   symbol: AssignedRow,
   actor: string,
 ) {
   return appendLogEntry(tx, {
-    operationId,
+    frameOperationId,
     kind: "traccar-gelöst",
     actor,
     text: `Traccar-Gerät (ID ${symbol.traccar_device_id}) vom Kartenzeichen „${symbolName(symbol.composition)}“ gelöst`,
@@ -177,7 +177,7 @@ export async function markStaleTrackers(
     );
     for (const row of rows) {
       await appendLogEntry(tx, {
-        operationId: row.frame_operation_id,
+        frameOperationId: row.frame_operation_id,
         kind: "traccar-veraltet",
         actor: null,
         text: `${trackerName(row)} veraltet, letzte Position ${berlinDateTime(new Date(row.reported_at))}`,
@@ -237,7 +237,7 @@ export async function applyTraccarPositions(
     );
     for (const row of rows.filter((r) => r.live_again)) {
       await appendLogEntry(tx, {
-        operationId: row.frame_operation_id,
+        frameOperationId: row.frame_operation_id,
         kind: "traccar-live",
         actor: null,
         text: `${trackerName(row)} wieder live`,

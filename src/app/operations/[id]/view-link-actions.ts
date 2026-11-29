@@ -2,30 +2,30 @@
 
 import type { ActionResult } from "@/app/action-result";
 import { createViewLink, deleteViewLink } from "@/server/viewlinks/view-links";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 export async function createViewLinkAction(
-  operationId: string,
+  frameOperationId: string,
   label: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db) => {
-      await createViewLink(db, { operationId, label });
-      return operationId;
+      await createViewLink(db, { frameOperationId, label });
+      return frameOperationId;
     },
   );
 }
 
 export async function deleteViewLinkAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db) => {
-      await deleteViewLink(db, operationId, id);
-      return operationId;
+      await deleteViewLink(db, frameOperationId, id);
+      return frameOperationId;
     },
   );
 }

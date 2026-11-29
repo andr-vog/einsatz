@@ -1,31 +1,34 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
-import { assignMember, unassignMember } from "@/server/auth/operation-members";
-import { operationAction } from "./operation-action";
+import {
+  assignMember,
+  unassignMember,
+} from "@/server/auth/frame-operation-members";
+import { frameOperationAction } from "./frame-operation-action";
 
 export async function assignMemberAction(
-  operationId: string,
+  frameOperationId: string,
   userId: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db, user) => {
-      await assignMember(db, operationId, userId, user.username);
-      return operationId;
+      await assignMember(db, frameOperationId, userId, user.username);
+      return frameOperationId;
     },
   );
 }
 
 export async function unassignMemberAction(
-  operationId: string,
+  frameOperationId: string,
   userId: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db, user) => {
-      await unassignMember(db, operationId, userId, user.username);
-      return operationId;
+      await unassignMember(db, frameOperationId, userId, user.username);
+      return frameOperationId;
     },
   );
 }

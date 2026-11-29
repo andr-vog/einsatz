@@ -154,15 +154,15 @@ async function pageSizeAt(
 
 /** Schreibt das WebP ins Volume und gibt die relative DB-Referenz zurück. */
 export async function storeOverlayImage(
-  operationId: string,
+  frameOperationId: string,
   webp: Buffer,
 ): Promise<string> {
   // Eine Nicht-UUID wie "../x" legte Verzeichnisse außerhalb der Uploads an.
-  if (!isUuid(operationId))
+  if (!isUuid(frameOperationId))
     throw new Error(
-      `Overlay image not stored, Einsatz id is not a UUID: ${JSON.stringify(operationId)}`,
+      `Overlay image not stored, Einsatz id is not a UUID: ${JSON.stringify(frameOperationId)}`,
     );
-  const relPath = join(operationId, `${randomUUID()}.webp`);
+  const relPath = join(frameOperationId, `${randomUUID()}.webp`);
   const absPath = join(uploadsDir(), relPath);
   await mkdir(dirname(absPath), { recursive: true });
   await writeFile(absPath, webp);

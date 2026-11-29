@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
-import { appendLogEntry, listLogEntries } from "./operation-log";
+import { appendLogEntry, listLogEntries } from "./frame-operation-log";
 
-async function anOperation(db: Awaited<ReturnType<typeof freshDb>>) {
-  return insertOperation(db, { name: "Hochwasser", description: null });
+async function aFrameOperation(db: Awaited<ReturnType<typeof freshDb>>) {
+  return insertFrameOperation(db, { name: "Hochwasser", description: null });
 }
 
-describe("operation log", () => {
+describe("frame operation log", () => {
   it("records an event with time, kind, actor and text", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const before = Date.now();
 
     const entry = await appendLogEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       kind: "traccar-zugeordnet",
       actor: "einsatzleitung",
       text: "Traccar-Gerät zugeordnet",
     });
 
     expect(entry).toMatchObject({
-      operationId: op.id,
+      frameOperationId: op.id,
       kind: "traccar-zugeordnet",
       actor: "einsatzleitung",
       text: "Traccar-Gerät zugeordnet",
@@ -32,10 +32,10 @@ describe("operation log", () => {
 
   it("lists entries oldest first", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     for (const text of ["erster", "zweiter", "dritter"]) {
       await appendLogEntry(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         kind: "traccar-zugeordnet",
         actor: null,
         text,
@@ -47,10 +47,10 @@ describe("operation log", () => {
 
   it("keeps the entries of each Einsatz apart", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
-    const other = await anOperation(db);
+    const op = await aFrameOperation(db);
+    const other = await aFrameOperation(db);
     await appendLogEntry(db, {
-      operationId: other.id,
+      frameOperationId: other.id,
       kind: "traccar-zugeordnet",
       actor: null,
       text: "anderer Einsatz",
@@ -60,9 +60,9 @@ describe("operation log", () => {
 
   it("refuses to change an entry, even directly in the database", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const entry = await appendLogEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       kind: "traccar-zugeordnet",
       actor: "einsatzleitung",
       text: "Traccar-Gerät zugeordnet",
@@ -90,10 +90,10 @@ describe("operation log", () => {
 
   it("rejects an unknown kind", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await expect(
       appendLogEntry(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         kind: "unbekannt" as never,
         actor: null,
         text: "x",

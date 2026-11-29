@@ -12,8 +12,8 @@ vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => state.revalidatedPaths.push(path),
 }));
-vi.mock("@/server/events/operation-events", () => ({
-  publishOperationChanged: (id: string) => state.published.push(id),
+vi.mock("@/server/events/frame-operation-events", () => ({
+  publishFrameOperationChanged: (id: string) => state.published.push(id),
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -23,9 +23,9 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import * as kmlOverlays from "@/server/kml/kml-overlays";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
-import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { snapshotDb } from "@/test/db-snapshot";
 import {
@@ -53,17 +53,18 @@ const kmlFileForm = (name: string, content: string): FormData => {
 };
 
 const db = () => state.db as Db;
-const stored = (operationId: string) => listKmlOverlays(db(), operationId);
+const stored = (frameOperationId: string) =>
+  listKmlOverlays(db(), frameOperationId);
 
-let operationId: string;
+let frameOperationId: string;
 
 beforeEach(async () => {
   state.db = await freshDb();
   state.token = await signIn(db());
   state.revalidatedPaths = [];
   state.published = [];
-  operationId = (
-    await insertOperation(db(), { name: "Lage", description: null })
+  frameOperationId = (
+    await insertFrameOperation(db(), { name: "Lage", description: null })
   ).id;
 });
 
@@ -71,7 +72,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const send = (request: Request, id = operationId) =>
+const send = (request: Request, id = frameOperationId) =>
   POST(request, routeParams({ id }));
 
 const post = async (form: FormData) => {
@@ -116,11 +117,11 @@ describe("POST /operations/[id]/kml", () => {
       body: {},
     });
 
-    expect(await stored(operationId)).toMatchObject([
+    expect(await stored(frameOperationId)).toMatchObject([
       { name: "Abschnitte", sourceType: "file", sourceUrl: null, content: KML },
     ]);
-    expect(state.revalidatedPaths).toEqual([`/operations/${operationId}`]);
-    expect(state.published).toEqual([operationId]);
+    expect(state.revalidatedPaths).toEqual([`/operations/${frameOperationId}`]);
+    expect(state.published).toEqual([frameOperationId]);
   });
 
   it("refuses a name sent as a file and adds nothing", async () => {
@@ -132,7 +133,7 @@ describe("POST /operations/[id]/kml", () => {
       status: 400,
       body: { error: "Der Dateiname muss Text sein." },
     });
-    expect(await stored(operationId)).toEqual([]);
+    expect(await stored(frameOperationId)).toEqual([]);
   });
 
   it("refuses an Einsatz-ID that is not a UUID and adds nothing", async () => {
@@ -153,7 +154,9 @@ describe("POST /operations/[id]/kml", () => {
 
     expect((await post(form)).status).toBe(200);
 
-    expect(await stored(operationId)).toMatchObject([{ name: "KML-Datei" }]);
+    expect(await stored(frameOperationId)).toMatchObject([
+      { name: "KML-Datei" },
+    ]);
   });
 
   it("refuses a form without content as no KML file", async () => {
@@ -175,7 +178,7 @@ describe("POST /operations/[id]/kml", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: LOAD_FAILED });
-    expect(await stored(operationId)).toEqual([]);
+    expect(await stored(frameOperationId)).toEqual([]);
   });
 
   it("answers 500 with the load failure message and logs an unexpected error", async () => {

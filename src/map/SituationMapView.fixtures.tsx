@@ -19,8 +19,8 @@ export type MapViewProps = ComponentProps<typeof SituationMapView>;
 export function renderMapView(over: Partial<MapViewProps> = {}) {
   const fake = fakeMapAdapterFactory();
   let props: MapViewProps = {
-    operationId: "op-x",
-    operationDefaultView: null,
+    frameOperationId: "op-x",
+    frameOperationDefaultView: null,
     tileUrl: "t",
     attribution: "© OpenStreetMap",
     symbols: [],

@@ -1,4 +1,4 @@
-import { requireOperationRight } from "@/server/auth/current-user";
+import { requireFrameOperationRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { replaceImageOverlayImage } from "@/server/image-overlays/image-overlay-uploads";
 import { overlayImageResponse } from "@/server/image-overlays/overlay-response";
@@ -14,7 +14,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string; overlayId: string }> },
 ) {
   const { id, overlayId } = await params;
-  await requireOperationRight("einsätze-mitarbeiten", id);
+  await requireFrameOperationRight("einsätze-mitarbeiten", id);
   return overlayImageResponse(getDb(), overlayId, id);
 }
 
@@ -26,7 +26,7 @@ export async function PUT(
   const { id, overlayId } = await params;
   return handleUpload(request, id, IMAGE_UPLOAD_MESSAGES, async (db, form) => {
     await replaceImageOverlayImage(db, {
-      operationId: id,
+      frameOperationId: id,
       overlayId,
       file: formFile(form),
     });

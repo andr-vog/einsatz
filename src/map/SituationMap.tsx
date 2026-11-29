@@ -78,8 +78,8 @@ export interface SituationMapHandle {
 
 export interface SituationMapProps {
   ref?: Ref<SituationMapHandle>;
-  operationId: string;
-  operationDefaultView: MapView | null;
+  frameOperationId: string;
+  frameOperationDefaultView: MapView | null;
   tileUrl: string;
   attribution: string;
   /** Read-only (Ansichtslink): keine Werkzeuge/Bearbeitung. */
@@ -119,8 +119,8 @@ const EMPTY_IMAGES: RenderedImageOverlay[] = [];
 
 export function SituationMap({
   ref,
-  operationId,
-  operationDefaultView,
+  frameOperationId,
+  frameOperationDefaultView,
   tileUrl,
   attribution,
   readOnly = false,
@@ -175,16 +175,16 @@ export function SituationMap({
   tileUrlRef.current = tileUrl;
   const attributionRef = useRef(attribution);
   attributionRef.current = attribution;
-  const operationDefaultViewRef = useRef(operationDefaultView);
-  operationDefaultViewRef.current = operationDefaultView;
+  const frameOperationDefaultViewRef = useRef(frameOperationDefaultView);
+  frameOperationDefaultViewRef.current = frameOperationDefaultView;
   const areasRef = useRef(areas);
   areasRef.current = areas;
 
   useEffect(() => {
     let disposed = false;
     const initialView = chooseInitialView(
-      readLastView(operationId),
-      operationDefaultViewRef.current,
+      readLastView(frameOperationId),
+      frameOperationDefaultViewRef.current,
     );
 
     const handleMapClick = (pos: LatLng) => {
@@ -201,7 +201,7 @@ export function SituationMap({
         initialView,
         tileUrl: tileUrlRef.current,
         attribution: attributionRef.current,
-        onViewChange: (view) => writeLastView(operationId, view),
+        onViewChange: (view) => writeLastView(frameOperationId, view),
         onMapClick: handleMapClick,
       });
       setReady(true);
@@ -218,7 +218,7 @@ export function SituationMap({
       knownImageIds.current = new Set();
       setReady(false);
     };
-  }, [operationId, factory]);
+  }, [frameOperationId, factory]);
 
   // Marker-Reconciliation aus dem geladenen Einsatz-Zustand (add/update/remove).
   useEffect(() => {

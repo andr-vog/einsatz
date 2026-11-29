@@ -314,7 +314,7 @@ describe("JournalPanel – Reihenfolge und Weg je Gerät", () => {
     setup({ correspondents: CORRESPONDENTS });
     await add("benötigen RTW", { sender: "UHSt 2" });
 
-    reload({ operationId: "op-2" });
+    reload({ frameOperationId: "op-2" });
 
     expect(chipNames("Von")).toEqual([
       "Deichwache",

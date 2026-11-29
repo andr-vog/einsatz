@@ -1,6 +1,6 @@
 import type { Queryable } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
-import { isMember } from "./operation-members";
+import { isMember } from "./frame-operation-members";
 import type { AuthenticatedUser, Role } from "./users";
 
 /** Alle Rollen, in der Reihenfolge, in der die Oberfläche sie anbietet. */
@@ -25,7 +25,7 @@ export const isRole = (value: unknown): value is Role =>
 
 /**
  * Was eine Rolle in der vollen Anwendung darf. „einsätze-mitarbeiten“ heißt
- * für Mitarbeit: nur in zugewiesenen Einsätzen ({@link mayWorkInOperation}).
+ * für Mitarbeit: nur in zugewiesenen Einsätzen ({@link mayWorkInFrameOperation}).
  * Einsatzleiter mobil hat hier kein Recht; seine Ansicht kommt mit Backlog 05.
  */
 const RIGHTS = {
@@ -46,19 +46,19 @@ export function hasRight(role: Role, right: Right): boolean {
 }
 
 /** Ob die Rolle jeden Einsatz sieht, statt nur zugewiesene. */
-export const seesAllOperations = (role: Role): boolean =>
+export const seesAllFrameOperations = (role: Role): boolean =>
   hasRight(role, "einsätze-führen");
 
 /**
  * Ob der Nutzer in diesem Einsatz mitarbeiten darf: Admin und Führung in
  * jedem, Mitarbeit nur in zugewiesenen, sonst niemand.
  */
-export async function mayWorkInOperation(
+export async function mayWorkInFrameOperation(
   db: Queryable,
   user: AuthenticatedUser,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<boolean> {
   if (!hasRight(user.role, "einsätze-mitarbeiten")) return false;
-  if (seesAllOperations(user.role)) return true;
-  return isUuid(operationId) && isMember(db, operationId, user.id);
+  if (seesAllFrameOperations(user.role)) return true;
+  return isUuid(frameOperationId) && isMember(db, frameOperationId, user.id);
 }

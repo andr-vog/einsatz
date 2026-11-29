@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -12,16 +12,16 @@ import {
   updateKmlContent,
 } from "./kml-overlays";
 
-async function anOperation(db: Awaited<ReturnType<typeof freshDb>>) {
-  return insertOperation(db, { name: "Hochwasser", description: null });
+async function aFrameOperation(db: Awaited<ReturnType<typeof freshDb>>) {
+  return insertFrameOperation(db, { name: "Hochwasser", description: null });
 }
 
 describe("kml overlays repository", () => {
   it("creates a URL overlay (visible by default) and reads it back", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createKmlOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       sourceType: "url",
       sourceUrl: "https://example.com/route.kml",
       name: "Laufstrecke",
@@ -37,12 +37,12 @@ describe("kml overlays repository", () => {
     expect(loaded.content).toBe("<kml/>");
   });
 
-  it("toggles visibility, reloads content, and deletes; scoped to the operation", async () => {
+  it("toggles visibility, reloads content, and deletes; scoped to the frame operation", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
-    const other = await anOperation(db);
+    const op = await aFrameOperation(db);
+    const other = await aFrameOperation(db);
     const overlay = await createKmlOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       sourceType: "file",
       sourceUrl: null,
       name: "f.kml",
@@ -61,9 +61,9 @@ describe("kml overlays repository", () => {
 
   it("reloads a URL overlay by re-fetching from its source URL", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createKmlOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       sourceType: "url",
       sourceUrl: "https://example.com/route.kml",
       name: "Laufstrecke",
@@ -79,9 +79,9 @@ describe("kml overlays repository", () => {
 
   it("keeps the content when re-fetching fails", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createKmlOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       sourceType: "url",
       sourceUrl: "https://example.com/route.kml",
       name: "Laufstrecke",
@@ -100,9 +100,9 @@ describe("kml overlays repository", () => {
 
   it("refuses to reload a file overlay", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const overlay = await createKmlOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       sourceType: "file",
       sourceUrl: null,
       name: "f.kml",
@@ -126,9 +126,9 @@ describe("the name of a new KML-Ebene", () => {
     },
   ) {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const created = createKmlOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       ...source,
       name,
       content: "<kml/>",
@@ -194,7 +194,7 @@ describe("the name of a new KML-Ebene", () => {
 
 describe.each<{
   name: string;
-  change: (db: Db, operationId: string, id: string) => Promise<void>;
+  change: (db: Db, frameOperationId: string, id: string) => Promise<void>;
 }>([
   {
     name: "setKmlVisibility",
@@ -213,22 +213,22 @@ describe.each<{
 ])("$name", ({ change }) => {
   it("refuses a KML-Ebene of another Einsatz and leaves it unchanged", async () => {
     const db = await freshDb();
-    const { operationId, overlayId } = await aUrlOverlayIn(db);
-    const other = await anOperation(db);
-    const before = await listKmlOverlays(db, operationId);
+    const { frameOperationId, overlayId } = await aUrlOverlayIn(db);
+    const other = await aFrameOperation(db);
+    const before = await listKmlOverlays(db, frameOperationId);
 
     await expect(change(db, other.id, overlayId)).rejects.toThrow(
       new ValidationError("KML-Overlay nicht gefunden."),
     );
-    expect(await listKmlOverlays(db, operationId)).toEqual(before);
+    expect(await listKmlOverlays(db, frameOperationId)).toEqual(before);
   });
 
   it("reports a KML-Ebene that no longer exists", async () => {
     const db = await freshDb();
-    const { operationId, overlayId } = await aUrlOverlayIn(db);
-    await deleteKmlOverlay(db, operationId, overlayId);
+    const { frameOperationId, overlayId } = await aUrlOverlayIn(db);
+    await deleteKmlOverlay(db, frameOperationId, overlayId);
 
-    await expect(change(db, operationId, overlayId)).rejects.toThrow(
+    await expect(change(db, frameOperationId, overlayId)).rejects.toThrow(
       new ValidationError("KML-Overlay nicht gefunden."),
     );
   });
@@ -238,7 +238,7 @@ describe("reloading a KML-Ebene of another Einsatz", () => {
   it("does not fetch its address", async () => {
     const db = await freshDb();
     const { overlayId } = await aUrlOverlayIn(db);
-    const other = await anOperation(db);
+    const other = await aFrameOperation(db);
     const fetched: string[] = [];
 
     await expect(
@@ -252,13 +252,13 @@ describe("reloading a KML-Ebene of another Einsatz", () => {
 });
 
 async function aUrlOverlayIn(db: Db) {
-  const op = await anOperation(db);
+  const op = await aFrameOperation(db);
   const overlay = await createKmlOverlay(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     sourceType: "url",
     sourceUrl: "https://example.com/route.kml",
     name: "Laufstrecke",
     content: "<kml>alt</kml>",
   });
-  return { operationId: op.id, overlayId: overlay.id };
+  return { frameOperationId: op.id, overlayId: overlay.id };
 }

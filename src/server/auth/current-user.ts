@@ -7,9 +7,9 @@ import { completeLogin, type LoginMethod } from "./login";
 import { CHALLENGE_TTL_MS, type ChallengePurpose } from "./login-challenges";
 import {
   hasRight,
-  mayWorkInOperation,
+  mayWorkInFrameOperation,
   type Right,
-  seesAllOperations,
+  seesAllFrameOperations,
 } from "./permissions";
 import {
   deleteSession,
@@ -169,25 +169,29 @@ export async function requireRight(right: Right): Promise<AuthenticatedUser> {
  * Der Einsatz, um den es geht: seine ID, oder wie sie sich aus dem Objekt
  * ergibt, das eine Action ändert (`null`, wenn es das Objekt nicht gibt).
  */
-export type OperationRef = string | ((db: Queryable) => Promise<string | null>);
+export type FrameOperationRef =
+  | string
+  | ((db: Queryable) => Promise<string | null>);
 
 /**
  * Erzwingt ein Recht in einem bestimmten Einsatz: Mitarbeit kommt nur in
  * Einsätze, denen sie zugewiesen ist. Wer alle Einsätze sieht, braucht keine
  * Nachschau; für alle anderen gilt ein unbekanntes Objekt als fremd.
  */
-export async function requireOperationRight(
+export async function requireFrameOperationRight(
   right: Right,
-  operation: OperationRef,
+  frameOperation: FrameOperationRef,
 ): Promise<AuthenticatedUser> {
   const user = await requireRight(right);
-  if (seesAllOperations(user.role)) return user;
+  if (seesAllFrameOperations(user.role)) return user;
   const db = getDb();
-  const operationId =
-    typeof operation === "function" ? await operation(db) : operation;
+  const frameOperationId =
+    typeof frameOperation === "function"
+      ? await frameOperation(db)
+      : frameOperation;
   if (
-    operationId === null ||
-    !(await mayWorkInOperation(db, user, operationId))
+    frameOperationId === null ||
+    !(await mayWorkInFrameOperation(db, user, frameOperationId))
   ) {
     redirect("/operations");
   }

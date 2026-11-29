@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { operationEventStream } from "./sse";
+import { frameOperationEventStream } from "./sse";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -8,10 +8,10 @@ afterEach(() => {
 const HEARTBEAT_MS = 25_000;
 const HOUR = 60 * 60_000;
 
-type StreamOptions = Parameters<typeof operationEventStream>[0];
+type StreamOptions = Parameters<typeof frameOperationEventStream>[0];
 
 function stream(options: Partial<StreamOptions> = {}): Response {
-  return operationEventStream({
+  return frameOperationEventStream({
     subscribe: () => () => {},
     stillAllowed: async () => true,
     onClose: () => {},
@@ -38,7 +38,7 @@ function watchEnd(res: Response): { endedAfter: () => number | undefined } {
   return { endedAfter: () => endedAfter };
 }
 
-describe("operationEventStream", () => {
+describe("frameOperationEventStream", () => {
   it("emits the connected preamble and subscribes to the bus", async () => {
     let notify: (() => void) | undefined;
     const res = stream({

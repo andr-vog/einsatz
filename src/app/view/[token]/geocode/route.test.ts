@@ -8,8 +8,8 @@ vi.mock("@/server/geocoder/geocode-service", () => ({
   geocodeQueryForTokenLink: vi.fn(),
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { geocodeQueryForTokenLink } from "@/server/geocoder/geocode-service";
-import { insertOperation } from "@/server/operations/operations";
 import { createViewLink } from "@/server/viewlinks/view-links";
 import { freshDb } from "@/test/db";
 import { expectRouteRequiresToken } from "@/test/route-checks";
@@ -29,9 +29,12 @@ expectRouteRequiresToken(route, { GET: { send: (token) => call(token) } });
 describe("view geocode route", () => {
   it("returns the geocoder hits for the query when the token has access", async () => {
     const db = state.db as Db;
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const link = await createViewLink(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       label: "Leitstelle",
     });
     vi.mocked(geocodeQueryForTokenLink).mockImplementation(async (q) => [

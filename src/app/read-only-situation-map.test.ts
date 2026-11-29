@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   createImageOverlay,
   setImageOverlayVisibility,
@@ -7,14 +8,13 @@ import {
 import { createKmlOverlay, setKmlVisibility } from "@/server/kml/kml-overlays";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
-import { insertOperation } from "@/server/operations/operations";
 import {
   createVehicleSymbol,
   deployVehicle,
   requestSpeech,
-} from "@/server/vehicles/operation-vehicles";
+} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
-import { PLACEMENT } from "@/test/operation-fixture";
+import { PLACEMENT } from "@/test/frame-operation-fixture";
 
 vi.mock("pdf-to-png-converter", () => ({ pdfToPng: vi.fn() }));
 
@@ -23,7 +23,10 @@ import { loadReadOnlySituationMap } from "./read-only-situation-map";
 describe("loadReadOnlySituationMap", () => {
   it("serves image overlays through the token route under the base path", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const overlay = await anImageOverlay(db, op.id, "plan.webp");
 
     const map = await loadReadOnlySituationMap(db, op.id, "/view", "tok");
@@ -39,7 +42,10 @@ describe("loadReadOnlySituationMap", () => {
 
   it("shows the status of a linked vehicle on its Kartenzeichen", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const vehicle = await createVehicle(
       db,
       {
@@ -53,7 +59,7 @@ describe("loadReadOnlySituationMap", () => {
       "chef",
     );
     const deployed = await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: vehicle.id,
       actor: "anna",
     });
@@ -64,7 +70,7 @@ describe("loadReadOnlySituationMap", () => {
       actor: "anna",
     });
     await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition: {},
       lat: 50,
       lng: 8,
@@ -81,10 +87,13 @@ describe("loadReadOnlySituationMap", () => {
 
   it("leaves hidden KML-Ebenen and Bild-Overlays out", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const kml = (name: string) =>
       createKmlOverlay(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         sourceType: "file",
         sourceUrl: null,
         name,
@@ -118,10 +127,10 @@ describe("loadReadOnlySituationMap", () => {
   });
 });
 
-function anImageOverlay(db: Db, operationId: string, fileName: string) {
+function anImageOverlay(db: Db, frameOperationId: string, fileName: string) {
   return createImageOverlay(db, {
-    operationId,
-    filePath: `${operationId}/${fileName}`,
+    frameOperationId,
+    filePath: `${frameOperationId}/${fileName}`,
     name: fileName,
     widthPx: 200,
     heightPx: 100,

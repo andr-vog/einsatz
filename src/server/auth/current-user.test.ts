@@ -30,19 +30,19 @@ vi.mock("next/headers", () => ({
 }));
 
 import type { Db } from "@/server/db/db";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
 import {
   clearLoginChallengeCookie,
   getCurrentUser,
   loginChallengeToken,
-  requireOperationRight,
+  requireFrameOperationRight,
   requireRight,
   requireUser,
   setLoginChallengeCookie,
   setSessionCookie,
 } from "./current-user";
-import { assignMember } from "./operation-members";
+import { assignMember } from "./frame-operation-members";
 import { insertSession } from "./sessions";
 import { insertUser, type Role } from "./users";
 
@@ -220,19 +220,22 @@ describe("role checks", () => {
   });
 
   it("lets Mitarbeit into an assigned Einsatz only", async () => {
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     const helper = await signInAs("mitarbeit");
     await expect(
-      requireOperationRight("einsätze-mitarbeiten", op.id),
+      requireFrameOperationRight("einsätze-mitarbeiten", op.id),
     ).rejects.toMatchObject({ redirectTo: "/operations" });
 
     await assignMember(db(), op.id, helper.id, "anna");
 
     await expect(
-      requireOperationRight("einsätze-mitarbeiten", op.id),
+      requireFrameOperationRight("einsätze-mitarbeiten", op.id),
     ).resolves.toMatchObject({ id: helper.id });
     await expect(
-      requireOperationRight("einsätze-führen", op.id),
+      requireFrameOperationRight("einsätze-führen", op.id),
     ).rejects.toMatchObject({ redirectTo: "/operations" });
   });
 
