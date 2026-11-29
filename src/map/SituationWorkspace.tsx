@@ -27,6 +27,7 @@ import {
   SituationMapView,
   type SituationMapViewProps,
 } from "./SituationMapView";
+import { symbolChoiceLabel } from "./symbol-choice";
 import { useMainView } from "./useMainView";
 import { type LiveConnection, useOperationEvents } from "./useOperationEvents";
 import { useStalenessClock } from "./useStalenessClock";
@@ -274,7 +275,7 @@ export function SituationWorkspace({
             readOnly={status !== "active"}
             symbols={mapProps.symbols.map((s) => ({
               id: s.id,
-              label: s.composition.text?.trim() || "Ohne Bezeichnung",
+              label: symbolChoiceLabel(s),
             }))}
             stationsTotal={totalOf(stations.map((s) => s.reports))}
             onCreateSymbol={(id) => {

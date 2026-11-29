@@ -501,6 +501,10 @@ export async function linkVehicleSymbol(
       return vehicle.operationId;
     }
     const symbol = await symbolOf(tx, vehicle.operationId, input.mapSymbolId);
+    // Atomar, weil lockDeployedVehicle den Einsatz sperrt und das Kartenzeichen
+    // zum selben Einsatz gehört: Gleichzeitige Verknüpfungen laufen
+    // nacheinander, die zweite findet die erste hier vor. Der eindeutige
+    // Index ist nur der Rückhalt der Datenbank.
     const { rows: taken } = await tx.query<{ call_sign: string }>(
       `SELECT call_sign FROM operation_vehicles
         WHERE map_symbol_id = $1 AND released_at IS NULL AND id <> $2`,
@@ -508,7 +512,7 @@ export async function linkVehicleSymbol(
     );
     if (taken[0]) {
       throw new ValidationError(
-        `Das Kartenzeichen ist schon mit dem Fahrzeug „${taken[0].call_sign}“ verknüpft.`,
+        `Dieses Kartenzeichen ist bereits mit „${taken[0].call_sign}“ verknüpft.`,
       );
     }
     await tx.query(

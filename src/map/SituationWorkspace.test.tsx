@@ -264,6 +264,50 @@ describe("SituationWorkspace", () => {
       expect(lng).toBeCloseTo(10, 6);
     });
 
+    it("offers unlabelled Kartenzeichen for linking told apart by sign and position", async () => {
+      const { props } = buildProps({
+        symbols: [
+          aSymbol({
+            id: "a",
+            lat: 48.9,
+            lng: 9.19,
+            composition: { grundzeichen: "taktische-formation" },
+          }),
+          aSymbol({ id: "b", lat: 48.91, lng: 9.2, composition: {} }),
+        ],
+      });
+      props.vehicles.vehicles = [
+        {
+          id: "ov1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          crew: { leaders: 0, subLeaders: 1, crew: 2 },
+          status: 2,
+          statusChangedAt: "2026-11-29T09:15:00Z",
+          speechRequest: null,
+          mapSymbolId: null,
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+      await selectMainView("Fahrzeuge");
+      await userEvent.click(
+        within(pane("vehicles")).getByRole("button", {
+          name: "Aktionen für RK 83/1",
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Mit Kartenzeichen verknüpfen" }),
+      );
+      await userEvent.click(
+        screen.getByRole("combobox", { name: "Kartenzeichen" }),
+      );
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+        "Ohne Bezeichnung · Taktische Formation · 48.9000, 9.1900",
+        "Ohne Bezeichnung · ohne taktisches Zeichen · 48.9100, 9.2000",
+      ]);
+    });
+
     it("shows the ETB and leaves the Lagekarte to CSS in the server-rendered markup", () => {
       const container = document.createElement("div");
       container.innerHTML = renderToString(
