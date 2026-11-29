@@ -149,7 +149,7 @@ describe("the Vor-Anmeldung cookie", () => {
     vi.stubEnv("NODE_ENV", "production");
     state.cookieJar.clear();
 
-    await setLoginChallengeCookie("vor");
+    await setLoginChallengeCookie("vor", "zweiter-faktor");
 
     expect([...state.cookieJar.keys()]).toEqual(["__Secure-einsatz_login"]);
     expect(state.cookieJar.get("__Secure-einsatz_login")?.options).toEqual({
@@ -167,11 +167,13 @@ describe("the Vor-Anmeldung cookie", () => {
   it("is einsatz_login, without Secure, outside production", async () => {
     state.cookieJar.clear();
 
-    await setLoginChallengeCookie("vor");
+    await setLoginChallengeCookie("vor", "einrichtung");
 
     expect([...state.cookieJar.keys()]).toEqual(["einsatz_login"]);
     expect(state.cookieJar.get("einsatz_login")?.options).toMatchObject({
       secure: false,
+      // Die Pflicht-Einrichtung gilt 15 Minuten, das Cookie ebenso lange.
+      maxAge: 900,
     });
     expect(await loginChallengeToken()).toBe("vor");
   });

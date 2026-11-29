@@ -65,12 +65,14 @@ export async function loginAction(
   if (await hasTotp(db, user.id)) {
     await setLoginChallengeCookie(
       await createChallenge(db, user.id, "zweiter-faktor"),
+      "zweiter-faktor",
     );
     redirect("/login/zweiter-faktor");
   }
   if (await twoFactorRequired(db, user.role)) {
     await setLoginChallengeCookie(
       await createChallenge(db, user.id, "einrichtung"),
+      "einrichtung",
     );
     redirect("/login/2fa-einrichten");
   }

@@ -6,7 +6,11 @@ import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import { enableTotp } from "@/test/totp";
-import { createChallenge, findConfirmedEnrollment } from "./login-challenges";
+import {
+  CHALLENGE_TTL_MS,
+  createChallenge,
+  findConfirmedEnrollment,
+} from "./login-challenges";
 import { countRecoveryCodes } from "./recovery-codes";
 import { insertSession } from "./sessions";
 import {
@@ -126,7 +130,7 @@ describe("TOTP enrollment", () => {
     const db = await freshDb();
     const user = await anna(db);
     const login = await atLogin(db, user.id);
-    const later = new Date(NOW.getTime() + 5 * 60_000);
+    const later = new Date(NOW.getTime() + CHALLENGE_TTL_MS.einrichtung);
     const expired =
       "Die Einrichtung ist abgelaufen. Bitte die Seite neu laden und neu beginnen.";
     await expect(pendingTotpEnrollment(db, login, later)).rejects.toThrow(

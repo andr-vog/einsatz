@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { completeLogin, type LoginMethod } from "./login";
+import { CHALLENGE_TTL_MS, type ChallengePurpose } from "./login-challenges";
 import {
   hasRight,
   mayWorkInOperation,
@@ -53,9 +54,16 @@ function loginChallengeCookie() {
   };
 }
 
-export async function setLoginChallengeCookie(token: string): Promise<void> {
+/** Setzt das Cookie, so lange gültig wie die Vor-Anmeldung zu diesem Zweck. */
+export async function setLoginChallengeCookie(
+  token: string,
+  purpose: ChallengePurpose,
+): Promise<void> {
   const { name, attributes } = loginChallengeCookie();
-  (await cookies()).set(name, token, { ...attributes, maxAge: 5 * 60 });
+  (await cookies()).set(name, token, {
+    ...attributes,
+    maxAge: CHALLENGE_TTL_MS[purpose] / 1000,
+  });
 }
 
 export async function loginChallengeToken(): Promise<string | undefined> {
