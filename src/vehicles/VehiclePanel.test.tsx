@@ -142,8 +142,27 @@ describe("VehiclePanel", () => {
     const sums = screen.getByRole("region", { name: "Summen" });
     expect(sums).toHaveTextContent(/Fahrzeuge: 2 \(0\/1\/4\/5\)/);
     expect(within(sums).getByText("5", { selector: "u" })).toBeVisible();
-    expect(sums).toHaveTextContent(/Stellen: 2 \(1\/2\/6\/9\)/);
+    expect(sums).toHaveTextContent(
+      /Stellen: 2 \(1\/2\/6\/9, \+0 zusätzlich, 9 Personen\)/,
+    );
     expect(sums).not.toHaveTextContent("0/1/2/3");
+  });
+
+  it("counts the additional personnel of the Stellen as the Stärke view does", () => {
+    setup({
+      stationsTotal: {
+        leaders: 1,
+        subLeaders: 2,
+        crew: 6,
+        additionalPersonnel: 2,
+        stationCount: 2,
+        oldestReportedAt: null,
+      },
+    });
+    const sums = screen.getByRole("region", { name: "Summen" });
+    expect(sums).toHaveTextContent(
+      /Stellen: 2 \(1\/2\/6\/9, \+2 zusätzlich, 11 Personen\)/,
+    );
   });
 
   it("leaves the Stellen out while none reports anyone", () => {
