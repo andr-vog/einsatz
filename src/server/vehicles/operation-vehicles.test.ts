@@ -13,6 +13,7 @@ import {
   insertOperation,
   setOperationStatus,
 } from "@/server/operations/operations";
+import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
   acknowledgeSpeechRequest,
@@ -633,7 +634,7 @@ describe("the Kartenzeichen of a vehicle", () => {
     await expect(
       linkVehicleSymbol(db, { id: b.id, mapSymbolId: shared.id, actor: "a" }),
     ).rejects.toThrow(
-      "Das Kartenzeichen ist schon mit dem Fahrzeug „RK 83/1“ verknüpft.",
+      "Dieses Kartenzeichen ist bereits mit „RK 83/1“ verknüpft.",
     );
     await expect(
       linkVehicleSymbol(db, { id: b.id, mapSymbolId: null, actor: "a" }),
@@ -641,6 +642,37 @@ describe("the Kartenzeichen of a vehicle", () => {
     await expect(
       linkVehicleSymbol(db, { id: a.id, mapSymbolId: "x", actor: "a" }),
     ).rejects.toThrow("Ungültige ID.");
+  });
+
+  it("links a Kartenzeichen to only one of two vehicles linking it at the same time, and tells the other why", async () => {
+    const db = await freshDb();
+    const { op, rtw, ktw } = await setUp(db);
+    const a = await deployVehicle(db, {
+      operationId: op.id,
+      vehicleId: rtw.id,
+      actor: "a",
+    });
+    const b = await deployVehicle(db, {
+      operationId: op.id,
+      vehicleId: ktw.id,
+      actor: "a",
+    });
+    const shared = await symbolIn(db, op.id, "geteilt");
+
+    const results = await Promise.allSettled(
+      [a, b].map((v) =>
+        linkVehicleSymbol(db, { id: v.id, mapSymbolId: shared.id, actor: "a" }),
+      ),
+    );
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const [refused] = results.filter((r) => r.status === "rejected");
+    expect((refused as PromiseRejectedResult).reason).toBeInstanceOf(
+      ValidationError,
+    );
+    expect((refused as PromiseRejectedResult).reason.message).toMatch(
+      /^Dieses Kartenzeichen ist bereits mit „RK 8[35]\/1“ verknüpft\.$/,
+    );
   });
 
   it("creates a new one with the vehicle's sign and Funkrufname and links it", async () => {
