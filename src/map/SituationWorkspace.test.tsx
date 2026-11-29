@@ -15,6 +15,7 @@ import {
   within,
 } from "@/test/render";
 import type { MarkerSpec } from "./adapter";
+import { fakeMapAdapterFactory } from "./adapter.fixtures";
 import { aKmlUrlOverlay, anImageOverlay, SYMBOL } from "./map-objects.fixtures";
 import {
   SituationWorkspace,
@@ -225,6 +226,42 @@ describe("SituationWorkspace", () => {
         expect.any(Number),
         expect.any(Number),
       );
+    });
+
+    it("puts a new Kartenzeichen of a vehicle beside one already in the middle, not on top of it", async () => {
+      const view = { lat: 53.5, lng: 10, zoom: 14 };
+      const { props } = buildProps({
+        factory: fakeMapAdapterFactory(view).factory,
+        operationDefaultView: view,
+        symbols: [aSymbol({ id: "s0", lat: 53.5, lng: 10 })],
+      });
+      props.vehicles.vehicles = [
+        {
+          id: "ov1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          crew: { leaders: 0, subLeaders: 1, crew: 2 },
+          status: 2,
+          statusChangedAt: "2026-11-29T09:15:00Z",
+          speechRequest: null,
+          mapSymbolId: null,
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+      await selectMainView("Fahrzeuge");
+      await userEvent.click(
+        within(pane("vehicles")).getByRole("button", {
+          name: "Aktionen für RK 83/1",
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Kartenzeichen anlegen" }),
+      );
+      const [, lat, lng] = vi.mocked(props.vehicles.onCreateSymbol).mock
+        .calls[0];
+      expect(lat).toBeLessThan(53.5);
+      expect(lng).toBeCloseTo(10, 6);
     });
 
     it("shows the ETB and leaves the Lagekarte to CSS in the server-rendered markup", () => {
