@@ -102,18 +102,26 @@ describe("forViewLink", () => {
 });
 
 describe("reportedAtFromTime", () => {
-  const now = new Date(2026, 10, 29, 14, 30);
+  // 14:30 in Berlin (MEZ), gleich in welcher Zeitzone der Rechner läuft.
+  const now = new Date("2026-11-29T13:30:00Z");
 
-  it("is today at that time, or nothing without one", () => {
-    expect(reportedAtFromTime("14:05", now)).toBe(
-      new Date(2026, 10, 29, 14, 5).toISOString(),
-    );
+  it("reads the time in Europe/Berlin: today at that time, or nothing without one", () => {
+    expect(reportedAtFromTime("14:05", now)).toBe("2026-11-29T13:05:00.000Z");
     expect(reportedAtFromTime("", now)).toBeNull();
   });
 
   it("is yesterday for a time later than now, as just after midnight", () => {
-    expect(reportedAtFromTime("23:50", now)).toBe(
-      new Date(2026, 10, 28, 23, 50).toISOString(),
+    expect(reportedAtFromTime("23:50", now)).toBe("2026-11-28T22:50:00.000Z");
+    const afterMidnight = new Date("2026-11-29T23:10:00Z"); // 00:10 in Berlin
+    expect(reportedAtFromTime("23:55", afterMidnight)).toBe(
+      "2026-11-29T22:55:00.000Z",
+    );
+  });
+
+  it("follows summer time", () => {
+    const summer = new Date("2026-07-01T10:00:00Z"); // 12:00 MESZ
+    expect(reportedAtFromTime("11:00", summer)).toBe(
+      "2026-07-01T09:00:00.000Z",
     );
   });
 });
