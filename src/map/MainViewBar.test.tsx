@@ -22,17 +22,28 @@ describe("MainViewBar", () => {
     expect(onSelect).toHaveBeenCalledWith("map");
   });
 
+  it("offers „Fahrzeuge“ as the fourth view, after Stärke", async () => {
+    const onSelect = vi.fn();
+    render(
+      <MainViewBar activeView="map" onSelect={onSelect} newEtbEntries={0} />,
+    );
+    expect(screen.getAllByRole("button").at(-1)).toHaveTextContent("Fahrzeuge");
+    await userEvent.click(screen.getByRole("button", { name: "Fahrzeuge" }));
+    expect(onSelect).toHaveBeenCalledWith("vehicles");
+  });
+
   it("offers „Stärke“ as the third view, after Lagekarte and ETB", async () => {
     const onSelect = vi.fn();
     render(
       <MainViewBar activeView="map" onSelect={onSelect} newEtbEntries={0} />,
     );
 
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Lagekarte",
-      "ETB",
-      "Stärke",
-    ]);
+    expect(
+      screen
+        .getAllByRole("button")
+        .slice(0, 3)
+        .map((b) => b.textContent),
+    ).toEqual(["Lagekarte", "ETB", "Stärke"]);
 
     await userEvent.click(screen.getByRole("button", { name: "Stärke" }));
     expect(onSelect).toHaveBeenCalledWith("strength");

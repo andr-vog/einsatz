@@ -60,6 +60,19 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
     onReportTotalStrength: vi.fn(succeed),
     onCorrectStrengthReport: vi.fn(succeed),
     onAnnulStrengthReport: vi.fn(succeed),
+    vehicles: {
+      vehicles: [],
+      deployable: [],
+      canLead: true,
+      onDeploy: vi.fn(succeed),
+      onRelease: vi.fn(succeed),
+      onSetStatus: vi.fn(succeed),
+      onRequestSpeech: vi.fn(succeed),
+      onAcknowledgeSpeech: vi.fn(succeed),
+      onSetCrew: vi.fn(succeed),
+      onLinkSymbol: vi.fn(succeed),
+      onCreateSymbol: vi.fn(succeed),
+    },
     factory: fake.factory,
     ...over,
   };
@@ -80,10 +93,11 @@ export const PANEL_CONTENT = {
   viewLinks: [{ id: "1", label: "Leitstelle", token: "tok-a" }],
 } satisfies Partial<SituationWorkspaceProps>;
 
-export const selectMainView = (name: "Lagekarte" | "ETB" | "Stärke") =>
-  userEvent.click(screen.getAllByText(name)[0]);
+export const selectMainView = (
+  name: "Lagekarte" | "ETB" | "Stärke" | "Fahrzeuge",
+) => userEvent.click(screen.getAllByText(name)[0]);
 
-export const pane = (view: "etb" | "map" | "strength") =>
+export const pane = (view: "etb" | "map" | "strength" | "vehicles") =>
   document.querySelector(`[data-view="${view}"]`) as HTMLElement;
 
 export const returnButton = () =>

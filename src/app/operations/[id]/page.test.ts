@@ -25,7 +25,9 @@ vi.mock("next/navigation", () => ({
 
 import { assignMember } from "@/server/auth/operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { createVehicle } from "@/server/masterdata/vehicles";
 import { insertOperation } from "@/server/operations/operations";
+import { deployVehicle } from "@/server/vehicles/operation-vehicles";
 import { createViewLink } from "@/server/viewlinks/view-links";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
@@ -102,6 +104,74 @@ describe("Lageansicht page", () => {
       members: null,
       traccar: null,
     });
+  });
+});
+
+describe("the vehicles on the Lageansicht page", () => {
+  async function withVehicles() {
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    const deployed = await createVehicle(db, vehicle("RK 83/1"), "chef");
+    await createVehicle(db, vehicle("RK 85/1"), "chef");
+    await deployVehicle(db, {
+      operationId: op.id,
+      vehicleId: deployed.id,
+      actor: "anna",
+    });
+    return op;
+  }
+  const vehicle = (callSign: string) => ({
+    callSign,
+    vehicleType: "RTW" as const,
+    organizationalUnitId: null,
+    defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+    composition: null,
+    traccarDevice: null,
+  });
+  const vehiclesOf = (props: Record<string, unknown>) =>
+    props.vehicles as {
+      vehicles: { callSign: string; status: number }[];
+      deployable: { callSign: string }[] | null;
+      canLead: boolean;
+    };
+
+  it("shows Führung the deployed vehicles and the ones still to deploy", async () => {
+    const op = await withVehicles();
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(vehiclesOf(props)).toMatchObject({
+      vehicles: [{ callSign: "RK 83/1", status: 2 }],
+      deployable: [{ callSign: "RK 85/1" }],
+      canLead: true,
+    });
+  });
+
+  it("shows Mitarbeit the deployed vehicles, but nothing to deploy", async () => {
+    const op = await withVehicles();
+    await actAs("mitarbeit");
+    const me = await findUserBySessionToken(db, state.token as string);
+    await assignMember(db, op.id, me!.id, "anna");
+
+    const { props } = await visit(op.id);
+
+    expect(vehiclesOf(props)).toMatchObject({
+      vehicles: [{ callSign: "RK 83/1" }],
+      deployable: null,
+      canLead: false,
+    });
+  });
+
+  it("offers nothing to deploy in a closed Einsatz", async () => {
+    const op = await withVehicles();
+    await db.query("UPDATE operations SET status = 'closed' WHERE id = $1", [
+      op.id,
+    ]);
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(vehiclesOf(props).deployable).toBeNull();
   });
 });
 

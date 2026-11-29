@@ -143,6 +143,83 @@ describe("SituationWorkspace", () => {
       expect(pane("map").style.display).toBe("none");
     });
 
+    it("shows the vehicles of the Einsatz under „Fahrzeuge“, with the Stellen beside them", async () => {
+      const { props } = buildProps({
+        stations: PANEL_CONTENT.stations,
+        symbols: [
+          {
+            id: "s1",
+            lat: 50,
+            lng: 8,
+            composition: { text: "85-1" },
+            positionSource: "manual",
+            reportedAt: null,
+            traccarDeviceId: null,
+          },
+        ],
+      });
+      props.vehicles.vehicles = [
+        {
+          id: "ov1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          crew: { leaders: 0, subLeaders: 1, crew: 2 },
+          status: 3,
+          statusChangedAt: "2026-11-29T09:15:00Z",
+          speechRequest: null,
+          mapSymbolId: "s1",
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+      expect(pane("vehicles").style.display).toBe("none");
+
+      await selectMainView("Fahrzeuge");
+
+      expect(pane("vehicles").style.display).toBe("");
+      const vehicles = within(pane("vehicles"));
+      expect(
+        vehicles.getByRole("listitem", { name: "RK 83/1" }),
+      ).toHaveTextContent("Kartenzeichen „85-1“");
+      expect(
+        vehicles.getByRole("region", { name: "Summen" }),
+      ).toHaveTextContent(/Stellen \(Stärkemeldungen\).*1 Stelle/);
+    });
+
+    it("creates a vehicle's Kartenzeichen in the middle of the Einsatz's standard view", async () => {
+      const { props } = buildProps({
+        operationDefaultView: { lat: 53.5, lng: 10, zoom: 14 },
+      });
+      props.vehicles.vehicles = [
+        {
+          id: "ov1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          crew: { leaders: 0, subLeaders: 1, crew: 2 },
+          status: 2,
+          statusChangedAt: "2026-11-29T09:15:00Z",
+          speechRequest: null,
+          mapSymbolId: null,
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+      await selectMainView("Fahrzeuge");
+      await userEvent.click(
+        within(pane("vehicles")).getByRole("button", {
+          name: "Aktionen für RK 83/1",
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Kartenzeichen anlegen" }),
+      );
+      expect(props.vehicles.onCreateSymbol).toHaveBeenCalledWith(
+        "ov1",
+        expect.any(Number),
+        expect.any(Number),
+      );
+    });
+
     it("shows the ETB and leaves the Lagekarte to CSS in the server-rendered markup", () => {
       const container = document.createElement("div");
       container.innerHTML = renderToString(

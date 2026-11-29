@@ -1,0 +1,654 @@
+"use client";
+
+import {
+  ActionIcon,
+  Badge,
+  Box,
+  Button,
+  Group,
+  Menu,
+  NumberInput,
+  Paper,
+  Select,
+  Stack,
+  Text,
+} from "@mantine/core";
+import { IconDots } from "@tabler/icons-react";
+import { type FormEvent, useState } from "react";
+import type { ActionResult } from "@/app/action-result";
+import { ConfirmationModal } from "@/app/ConfirmationModal";
+import { ErrorAlert } from "@/app/ErrorAlert";
+import { useActionRunner } from "@/app/useActionRunner";
+import type { Crew } from "@/masterdata/master-data";
+import { StrengthFigures } from "@/strength/StrengthFigures";
+import { berlinTimeOfDay } from "@/strength/strength";
+import type { Total } from "@/strength/total";
+import {
+  FMS_STATES,
+  type FmsStatus,
+  fmsStatusColor,
+  fmsStatusText,
+  isFmsStatus,
+  isSpeechRequest,
+  SPEECH_REQUESTS,
+  speechRequestColor,
+  speechRequestText,
+} from "./fms";
+import { vehicleTotals } from "./totals";
+
+/** Ein eingesetztes Fahrzeug, wie die Übersicht es zeigt. */
+export interface VehicleView {
+  id: string;
+  callSign: string;
+  vehicleType: string;
+  organizationalUnitName: string | null;
+  crew: Crew;
+  status: number;
+  /** ISO-Zeitpunkt der letzten Statusänderung. */
+  statusChangedAt: string;
+  speechRequest: number | null;
+  mapSymbolId: string | null;
+}
+
+/** Ein Fahrzeug der Stammdaten, das sich einsetzen lässt. */
+export interface DeployableVehicleView {
+  id: string;
+  callSign: string;
+  vehicleType: string;
+  organizationalUnitName: string | null;
+}
+
+/** Ein Kartenzeichen des Einsatzes, zur Wahl für die Verknüpfung. */
+export interface SymbolChoice {
+  id: string;
+  label: string;
+}
+
+export interface VehiclePanelProps {
+  vehicles: VehicleView[];
+  /** Einsetzbare Fahrzeuge; `null`, wer nicht einsetzen darf. */
+  deployable: DeployableVehicleView[] | null;
+  /** Einsetzen und Herauslösen nur Führung und Admin. */
+  canLead: boolean;
+  /** Ein abgeschlossener Einsatz ändert sich nicht mehr. */
+  readOnly: boolean;
+  symbols: SymbolChoice[];
+  /** Die Summe der Stärkemeldungen, getrennt neben der der Fahrzeuge. */
+  stationsTotal: Total;
+  onDeploy: (vehicleId: string) => Promise<ActionResult>;
+  onRelease: (id: string) => Promise<ActionResult>;
+  onSetStatus: (id: string, status: number) => Promise<ActionResult>;
+  onRequestSpeech: (id: string, request: number) => Promise<ActionResult>;
+  onAcknowledgeSpeech: (id: string) => Promise<ActionResult>;
+  onSetCrew: (id: string, crew: Crew) => Promise<ActionResult>;
+  onLinkSymbol: (
+    id: string,
+    mapSymbolId: string | null,
+  ) => Promise<ActionResult>;
+  onCreateSymbol: (id: string) => Promise<ActionResult>;
+}
+
+type Editing = { id: string; what: "crew" | "symbol" } | null;
+
+/**
+ * Die Fahrzeug- und Kräfteübersicht eines Einsatzes: Summen je Status neben
+ * der Summe der Stärkemeldungen, darunter die eingesetzten Fahrzeuge mit
+ * Status, Sprechwunsch, Besatzung und Kartenzeichen.
+ */
+export function VehiclePanel(props: VehiclePanelProps) {
+  const { vehicles, canLead, readOnly } = props;
+  const action = useActionRunner();
+  const [filter, setFilter] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [releasing, setReleasing] = useState<VehicleView | null>(null);
+  const run = (call: () => Promise<ActionResult>, done?: () => void) =>
+    action.run(call).then((result) => {
+      if (result && !result.error) done?.();
+    });
+
+  const shown = filter
+    ? vehicles.filter((v) => String(v.status) === filter)
+    : vehicles;
+  const linkedSymbols = new Map(
+    vehicles.flatMap((v) => (v.mapSymbolId ? [[v.mapSymbolId, v.id]] : [])),
+  );
+
+  return (
+    // Lange Wörter umbrechen statt waagerecht zu scrollen (360 px).
+    <Stack style={{ overflowWrap: "break-word" }}>
+      <ErrorAlert error={action.error} onClose={() => action.setError(null)} />
+      <Sums vehicles={vehicles} stationsTotal={props.stationsTotal} />
+
+      {canLead && !readOnly && props.deployable && (
+        <DeployForm
+          deployable={props.deployable}
+          busy={action.busy}
+          onDeploy={(vehicleId, done) =>
+            run(() => props.onDeploy(vehicleId), done)
+          }
+        />
+      )}
+
+      {vehicles.length === 0 ? (
+        <Text c="dimmed" size="sm">
+          Noch kein Fahrzeug eingesetzt.
+        </Text>
+      ) : (
+        <>
+          <Select
+            label="Status filtern"
+            placeholder="Alle"
+            clearable
+            data={presentStates(vehicles).map((status) => ({
+              value: String(status),
+              label: `${status} – ${fmsStatusText(status)}`,
+            }))}
+            value={filter}
+            onChange={setFilter}
+            comboboxProps={{ withinPortal: false }}
+          />
+          <Stack
+            gap="xs"
+            component="ul"
+            p={0}
+            m={0}
+            style={{ listStyle: "none" }}
+          >
+            {shown.map((vehicle) => (
+              <VehicleRow
+                key={vehicle.id}
+                vehicle={vehicle}
+                canLead={canLead}
+                readOnly={readOnly}
+                busy={action.busy}
+                symbolLabel={
+                  props.symbols.find((s) => s.id === vehicle.mapSymbolId)
+                    ?.label ?? null
+                }
+                editing={editing?.id === vehicle.id ? editing.what : null}
+                freeSymbols={props.symbols.filter(
+                  (s) => !linkedSymbols.has(s.id),
+                )}
+                onEdit={(what) =>
+                  setEditing(what ? { id: vehicle.id, what } : null)
+                }
+                onSetStatus={(status) =>
+                  run(() => props.onSetStatus(vehicle.id, status))
+                }
+                onRequestSpeech={(request) =>
+                  run(() => props.onRequestSpeech(vehicle.id, request))
+                }
+                onAcknowledgeSpeech={() =>
+                  run(() => props.onAcknowledgeSpeech(vehicle.id))
+                }
+                onSetCrew={(crew) =>
+                  run(
+                    () => props.onSetCrew(vehicle.id, crew),
+                    () => setEditing(null),
+                  )
+                }
+                onLinkSymbol={(mapSymbolId) =>
+                  run(
+                    () => props.onLinkSymbol(vehicle.id, mapSymbolId),
+                    () => setEditing(null),
+                  )
+                }
+                onCreateSymbol={() =>
+                  run(() => props.onCreateSymbol(vehicle.id))
+                }
+                onRelease={() => setReleasing(vehicle)}
+              />
+            ))}
+          </Stack>
+        </>
+      )}
+
+      <ConfirmationModal
+        opened={releasing !== null}
+        onClose={() => setReleasing(null)}
+        title="Fahrzeug herauslösen"
+        confirmLabel="Herauslösen"
+        onConfirm={async () => (releasing ? props.onRelease(releasing.id) : {})}
+      >
+        <Text size="sm">
+          „{releasing?.callSign}“ aus dem Einsatz herauslösen? Es steht danach
+          wieder zum Einsetzen bereit; ETB und technisches Protokoll halten es
+          fest.
+        </Text>
+      </ConfirmationModal>
+    </Stack>
+  );
+}
+
+const presentStates = (vehicles: VehicleView[]): FmsStatus[] =>
+  FMS_STATES.filter((status) => vehicles.some((v) => v.status === status));
+
+/** Fahrzeuge je Status und gesamt, daneben die Stellen. */
+function Sums({
+  vehicles,
+  stationsTotal,
+}: {
+  vehicles: VehicleView[];
+  stationsTotal: Total;
+}) {
+  const totals = vehicleTotals(vehicles);
+  return (
+    <Paper withBorder p="sm" component="section" aria-label="Summen">
+      <Stack gap={4}>
+        {totals.byStatus.map((row) => (
+          <SumLine
+            key={row.status}
+            label={`${row.status} ${isFmsStatus(row.status) ? fmsStatusText(row.status) : ""}`}
+            count={row.vehicles}
+            crew={row.crew}
+          />
+        ))}
+        <SumLine
+          label="Fahrzeuge gesamt"
+          count={totals.total.vehicles}
+          crew={totals.total.crew}
+          strong
+        />
+        <Group justify="space-between" wrap="nowrap" mt={4}>
+          <Text size="sm" fw={600}>
+            Stellen (Stärkemeldungen)
+          </Text>
+          <Text size="sm" fw={600}>
+            <StrengthFigures counts={stationsTotal} /> ·{" "}
+            {stationsTotal.stationCount === 1
+              ? "1 Stelle"
+              : `${stationsTotal.stationCount} Stellen`}
+          </Text>
+        </Group>
+      </Stack>
+    </Paper>
+  );
+}
+
+function SumLine({
+  label,
+  count,
+  crew,
+  strong,
+}: {
+  label: string;
+  count: number;
+  crew: Crew;
+  strong?: boolean;
+}) {
+  return (
+    <Group justify="space-between" wrap="nowrap">
+      <Text size="sm" fw={strong ? 600 : undefined}>
+        {label}
+      </Text>
+      <Text
+        size="sm"
+        fw={strong ? 600 : undefined}
+        style={{ whiteSpace: "nowrap" }}
+      >
+        {count} Fzg · <StrengthFigures counts={crew} />
+      </Text>
+    </Group>
+  );
+}
+
+function DeployForm({
+  deployable,
+  busy,
+  onDeploy,
+}: {
+  deployable: DeployableVehicleView[];
+  busy: boolean;
+  onDeploy: (vehicleId: string, done: () => void) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  if (!open) {
+    return (
+      <Button variant="light" onClick={() => setOpen(true)}>
+        Fahrzeug einsetzen
+      </Button>
+    );
+  }
+  return (
+    <Group align="flex-end" gap="xs" wrap="nowrap">
+      <Select
+        label="Fahrzeug"
+        placeholder={
+          deployable.length === 0
+            ? "Kein Fahrzeug mehr verfügbar"
+            : "Fahrzeug wählen"
+        }
+        data={deployable.map((v) => ({
+          value: v.id,
+          label: [v.callSign, v.vehicleType, v.organizationalUnitName]
+            .filter(Boolean)
+            .join(" · "),
+        }))}
+        value={chosen}
+        onChange={setChosen}
+        searchable
+        nothingFoundMessage="Kein Fahrzeug gefunden"
+        comboboxProps={{ withinPortal: false }}
+        disabled={deployable.length === 0}
+        style={{ flex: 1 }}
+      />
+      <Button
+        disabled={!chosen || busy}
+        onClick={() =>
+          chosen &&
+          onDeploy(chosen, () => {
+            setChosen(null);
+            setOpen(false);
+          })
+        }
+      >
+        Einsetzen
+      </Button>
+    </Group>
+  );
+}
+
+function VehicleRow({
+  vehicle,
+  canLead,
+  readOnly,
+  busy,
+  symbolLabel,
+  editing,
+  freeSymbols,
+  onEdit,
+  onSetStatus,
+  onRequestSpeech,
+  onAcknowledgeSpeech,
+  onSetCrew,
+  onLinkSymbol,
+  onCreateSymbol,
+  onRelease,
+}: {
+  vehicle: VehicleView;
+  canLead: boolean;
+  readOnly: boolean;
+  busy: boolean;
+  symbolLabel: string | null;
+  editing: "crew" | "symbol" | null;
+  freeSymbols: SymbolChoice[];
+  onEdit: (what: "crew" | "symbol" | null) => void;
+  onSetStatus: (status: number) => void;
+  onRequestSpeech: (request: number) => void;
+  onAcknowledgeSpeech: () => void;
+  onSetCrew: (crew: Crew) => void;
+  onLinkSymbol: (mapSymbolId: string | null) => void;
+  onCreateSymbol: () => void;
+  onRelease: () => void;
+}) {
+  const speech = isSpeechRequest(vehicle.speechRequest)
+    ? vehicle.speechRequest
+    : null;
+  return (
+    <Paper withBorder p="xs" component="li" aria-label={vehicle.callSign}>
+      <Stack gap={4}>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <Box style={{ minWidth: 0 }}>
+            <Text fw={600}>{vehicle.callSign}</Text>
+            <Text size="xs" c="dimmed">
+              {[vehicle.vehicleType, vehicle.organizationalUnitName]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          </Box>
+          <Group gap={4} wrap="nowrap">
+            <StatusControl
+              status={vehicle.status}
+              readOnly={readOnly}
+              busy={busy}
+              onSetStatus={onSetStatus}
+              onRequestSpeech={onRequestSpeech}
+            />
+            {!readOnly && (
+              <Menu position="bottom-end" withinPortal={false}>
+                <Menu.Target>
+                  <ActionIcon
+                    variant="subtle"
+                    aria-label={`Aktionen für ${vehicle.callSign}`}
+                  >
+                    <IconDots size={18} />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item onClick={() => onEdit("crew")}>
+                    Besatzung ändern
+                  </Menu.Item>
+                  <Menu.Item onClick={() => onEdit("symbol")}>
+                    Mit Kartenzeichen verknüpfen
+                  </Menu.Item>
+                  <Menu.Item onClick={onCreateSymbol}>
+                    Kartenzeichen anlegen
+                  </Menu.Item>
+                  {vehicle.mapSymbolId && (
+                    <Menu.Item onClick={() => onLinkSymbol(null)}>
+                      Verknüpfung lösen
+                    </Menu.Item>
+                  )}
+                  {canLead && (
+                    <Menu.Item color="red" onClick={onRelease}>
+                      Herauslösen …
+                    </Menu.Item>
+                  )}
+                </Menu.Dropdown>
+              </Menu>
+            )}
+          </Group>
+        </Group>
+
+        {speech !== null && (
+          <Group gap="xs" wrap="nowrap">
+            <Badge color={speechRequestColor(speech)} variant="filled">
+              {speech}
+            </Badge>
+            <Text size="sm">{speechRequestText(speech)}</Text>
+            {!readOnly && (
+              <Button
+                size="compact-xs"
+                variant="light"
+                disabled={busy}
+                aria-label={`Sprechwunsch von ${vehicle.callSign} quittieren`}
+                onClick={onAcknowledgeSpeech}
+              >
+                Quittieren
+              </Button>
+            )}
+          </Group>
+        )}
+
+        <Group gap="xs" justify="space-between">
+          <Text size="sm">
+            Besatzung <StrengthFigures counts={vehicle.crew} />
+          </Text>
+          <Text size="xs" c="dimmed">
+            seit {berlinTimeOfDay(vehicle.statusChangedAt)}
+          </Text>
+        </Group>
+        <Text size="xs" c="dimmed">
+          {symbolLabel
+            ? `Kartenzeichen „${symbolLabel}“`
+            : "Kein Kartenzeichen"}
+        </Text>
+
+        {editing === "crew" && (
+          <CrewForm
+            callSign={vehicle.callSign}
+            crew={vehicle.crew}
+            busy={busy}
+            onSave={onSetCrew}
+            onCancel={() => onEdit(null)}
+          />
+        )}
+        {editing === "symbol" && (
+          <SymbolForm
+            symbols={freeSymbols}
+            busy={busy}
+            onLink={onLinkSymbol}
+            onCancel={() => onEdit(null)}
+          />
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/** Der Status als farbiges Kästchen; per Klick ein anderer oder ein Sprechwunsch. */
+function StatusControl({
+  status,
+  readOnly,
+  busy,
+  onSetStatus,
+  onRequestSpeech,
+}: {
+  status: number;
+  readOnly: boolean;
+  busy: boolean;
+  onSetStatus: (status: number) => void;
+  onRequestSpeech: (request: number) => void;
+}) {
+  const known = isFmsStatus(status) ? status : null;
+  const text = known ? fmsStatusText(known) : "Unbekannt";
+  const badge = (
+    <Badge
+      size="lg"
+      color={known ? fmsStatusColor(known) : "gray"}
+      variant="filled"
+      title={text}
+    >
+      {status}
+    </Badge>
+  );
+  if (readOnly) return badge;
+  return (
+    <Menu position="bottom-end" withinPortal={false}>
+      <Menu.Target>
+        <ActionIcon
+          variant="transparent"
+          w="auto"
+          disabled={busy}
+          aria-label={`Status ${status} – ${text}, ändern`}
+        >
+          {badge}
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>Status</Menu.Label>
+        {FMS_STATES.map((s) => (
+          <Menu.Item
+            key={s}
+            disabled={s === status}
+            onClick={() => onSetStatus(s)}
+          >
+            {s} – {fmsStatusText(s)}
+          </Menu.Item>
+        ))}
+        <Menu.Divider />
+        <Menu.Label>Hinweis</Menu.Label>
+        {SPEECH_REQUESTS.map((r) => (
+          <Menu.Item key={r} onClick={() => onRequestSpeech(r)}>
+            {r} – {speechRequestText(r)}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
+function CrewForm({
+  callSign,
+  crew,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  callSign: string;
+  crew: Crew;
+  busy: boolean;
+  onSave: (crew: Crew) => void;
+  onCancel: () => void;
+}) {
+  const [values, setValues] = useState<Crew>(crew);
+  const field = (key: keyof Crew, label: string) => (
+    <NumberInput
+      label={label}
+      min={0}
+      max={99}
+      allowDecimal={false}
+      allowNegative={false}
+      value={values[key]}
+      onChange={(value) =>
+        setValues((v) => ({
+          ...v,
+          [key]: typeof value === "number" ? value : 0,
+        }))
+      }
+      w={64}
+    />
+  );
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    onSave(values);
+  };
+  return (
+    <form aria-label={`Besatzung von ${callSign}`} onSubmit={submit}>
+      <Group align="flex-end" gap="xs">
+        {field("leaders", "F")}
+        {field("subLeaders", "UF")}
+        {field("crew", "E")}
+        <Button type="submit" disabled={busy}>
+          Speichern
+        </Button>
+        <Button variant="subtle" onClick={onCancel}>
+          Abbrechen
+        </Button>
+      </Group>
+    </form>
+  );
+}
+
+function SymbolForm({
+  symbols,
+  busy,
+  onLink,
+  onCancel,
+}: {
+  symbols: SymbolChoice[];
+  busy: boolean;
+  onLink: (mapSymbolId: string) => void;
+  onCancel: () => void;
+}) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <Group align="flex-end" gap="xs">
+      <Select
+        label="Kartenzeichen"
+        placeholder={
+          symbols.length === 0
+            ? "Kein freies Kartenzeichen"
+            : "Kartenzeichen wählen"
+        }
+        data={symbols.map((s) => ({ value: s.id, label: s.label }))}
+        value={chosen}
+        onChange={setChosen}
+        searchable
+        comboboxProps={{ withinPortal: false }}
+        disabled={symbols.length === 0}
+        style={{ flex: 1 }}
+      />
+      <Button
+        disabled={!chosen || busy}
+        onClick={() => chosen && onLink(chosen)}
+      >
+        Verknüpfen
+      </Button>
+      <Button variant="subtle" onClick={onCancel}>
+        Abbrechen
+      </Button>
+    </Group>
+  );
+}

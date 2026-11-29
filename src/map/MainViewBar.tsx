@@ -1,15 +1,21 @@
 "use client";
 
 import { UnstyledButton } from "@mantine/core";
-import { IconMap, IconNotebook, IconUsersGroup } from "@tabler/icons-react";
+import {
+  IconAmbulance,
+  IconMap,
+  IconNotebook,
+  IconUsersGroup,
+} from "@tabler/icons-react";
 import "./main-view-bar.css";
 
-export type MainView = "map" | "etb" | "strength";
+export type MainView = "map" | "etb" | "strength" | "vehicles";
 
 const ITEMS: { view: MainView; label: string; Icon: typeof IconMap }[] = [
   { view: "map", label: "Lagekarte", Icon: IconMap },
   { view: "etb", label: "ETB", Icon: IconNotebook },
   { view: "strength", label: "Stärke", Icon: IconUsersGroup },
+  { view: "vehicles", label: "Fahrzeuge", Icon: IconAmbulance },
 ];
 
 export function MainViewBar({

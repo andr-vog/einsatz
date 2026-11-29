@@ -1,0 +1,288 @@
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { ActionResult } from "@/app/action-result";
+import { render, screen, within } from "@/test/render";
+import {
+  VehiclePanel,
+  type VehiclePanelProps,
+  type VehicleView,
+} from "./VehiclePanel";
+
+const RTW: VehicleView = {
+  id: "ov1",
+  callSign: "RK 83/1",
+  vehicleType: "RTW",
+  organizationalUnitName: "OV Musterstadt",
+  crew: { leaders: 0, subLeaders: 1, crew: 2 },
+  status: 2,
+  statusChangedAt: "2026-11-29T09:15:00Z",
+  speechRequest: null,
+  mapSymbolId: null,
+};
+const KTW: VehicleView = {
+  ...RTW,
+  id: "ov2",
+  callSign: "RK 85/1",
+  vehicleType: "KTW",
+  organizationalUnitName: null,
+  crew: { leaders: 0, subLeaders: 0, crew: 2 },
+  status: 3,
+  mapSymbolId: "s1",
+};
+
+const ok = () => vi.fn(async (): Promise<ActionResult> => ({}));
+
+function setup(over: Partial<VehiclePanelProps> = {}) {
+  const props: VehiclePanelProps = {
+    vehicles: [RTW, KTW],
+    deployable: [
+      {
+        id: "v9",
+        callSign: "RK 86/1",
+        vehicleType: "NEF",
+        organizationalUnitName: null,
+      },
+    ],
+    canLead: true,
+    readOnly: false,
+    symbols: [
+      { id: "s1", label: "85-1" },
+      { id: "s2", label: "Zugtrupp" },
+    ],
+    stationsTotal: {
+      leaders: 1,
+      subLeaders: 2,
+      crew: 6,
+      additionalPersonnel: 0,
+      stationCount: 2,
+      oldestReportedAt: null,
+    },
+    onDeploy: ok(),
+    onRelease: ok(),
+    onSetStatus: ok(),
+    onRequestSpeech: ok(),
+    onAcknowledgeSpeech: ok(),
+    onSetCrew: ok(),
+    onLinkSymbol: ok(),
+    onCreateSymbol: ok(),
+    ...over,
+  };
+  render(<VehiclePanel {...props} />);
+  return props;
+}
+
+const row = (callSign: string) =>
+  screen.getByRole("listitem", { name: callSign });
+const openActions = (callSign: string) =>
+  userEvent.click(
+    within(row(callSign)).getByRole("button", {
+      name: `Aktionen für ${callSign}`,
+    }),
+  );
+
+describe("VehiclePanel", () => {
+  it("lists every vehicle with type, Gliederung, status, Besatzung and the time of its status", () => {
+    setup();
+    expect(row("RK 83/1")).toHaveTextContent(
+      /RK 83\/1.*RTW.*OV Musterstadt.*2.*0\/1\/2\/3.*seit 10:15/,
+    );
+    expect(
+      within(row("RK 83/1")).getByRole("button", {
+        name: "Status 2 – Einsatzbereit auf Wache, ändern",
+      }),
+    ).toBeVisible();
+    expect(
+      within(row("RK 85/1")).getByText("Kartenzeichen „85-1“"),
+    ).toBeVisible();
+  });
+
+  it("adds up the vehicles per status beside the Stellen, never into one sum", () => {
+    setup();
+    const sums = screen.getByRole("region", { name: "Summen" });
+    expect(sums).toHaveTextContent(
+      /2 Einsatzbereit auf Wache.*1 Fzg.*0\/1\/2\/3/,
+    );
+    expect(sums).toHaveTextContent(/3 Einsatz übernommen.*1 Fzg.*0\/0\/2\/2/);
+    expect(sums).toHaveTextContent(/Fahrzeuge gesamt.*2 Fzg.*0\/1\/4\/5/);
+    expect(sums).toHaveTextContent(
+      /Stellen \(Stärkemeldungen\).*1\/2\/6\/9.*2 Stellen/,
+    );
+  });
+
+  it("changes the status with a click", async () => {
+    const props = setup();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Status 2 – Einsatzbereit auf Wache, ändern",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "4 – Am Einsatzort" }),
+    );
+    expect(props.onSetStatus).toHaveBeenCalledWith("ov1", 4);
+  });
+
+  it("notes a Sprechwunsch beside the status and acknowledges it", async () => {
+    const props = setup({
+      vehicles: [{ ...RTW, speechRequest: 0 }, KTW],
+    });
+    expect(
+      within(row("RK 83/1")).getByText("Priorisierter Sprechwunsch"),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Sprechwunsch von RK 83/1 quittieren",
+      }),
+    );
+    expect(props.onAcknowledgeSpeech).toHaveBeenCalledWith("ov1");
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Status 3 – Einsatz übernommen, ändern",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "5 – Sprechwunsch" }),
+    );
+    expect(props.onRequestSpeech).toHaveBeenCalledWith("ov2", 5);
+  });
+
+  it("changes the Besatzung", async () => {
+    const props = setup();
+    await openActions("RK 83/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Besatzung ändern" }),
+    );
+    const form = screen.getByRole("form", { name: "Besatzung von RK 83/1" });
+    const leaders = within(form).getByLabelText("F");
+    await userEvent.clear(leaders);
+    await userEvent.type(leaders, "1");
+    await userEvent.click(
+      within(form).getByRole("button", { name: "Speichern" }),
+    );
+    expect(props.onSetCrew).toHaveBeenCalledWith("ov1", {
+      leaders: 1,
+      subLeaders: 1,
+      crew: 2,
+    });
+  });
+
+  it("deploys a vehicle of the Stammdaten", async () => {
+    const props = setup();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Fahrzeug einsetzen" }),
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Fahrzeug" }));
+    await userEvent.click(screen.getByRole("option", { name: /RK 86\/1/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Einsetzen" }));
+    expect(props.onDeploy).toHaveBeenCalledWith("v9");
+  });
+
+  it("releases a vehicle after asking", async () => {
+    const props = setup();
+    await openActions("RK 83/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Herauslösen …" }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Herauslösen",
+      }),
+    );
+    expect(props.onRelease).toHaveBeenCalledWith("ov1");
+  });
+
+  it("links a Kartenzeichen, creates one, and unlinks one", async () => {
+    const props = setup();
+    await openActions("RK 83/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Mit Kartenzeichen verknüpfen" }),
+    );
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Kartenzeichen" }),
+    );
+    // Das schon mit RK 85/1 verknüpfte steht nicht zur Wahl.
+    expect(screen.queryByRole("option", { name: "85-1" })).toBeNull();
+    await userEvent.click(screen.getByRole("option", { name: "Zugtrupp" }));
+    await userEvent.click(screen.getByRole("button", { name: "Verknüpfen" }));
+    expect(props.onLinkSymbol).toHaveBeenCalledWith("ov1", "s2");
+
+    await openActions("RK 83/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Kartenzeichen anlegen" }),
+    );
+    expect(props.onCreateSymbol).toHaveBeenCalledWith("ov1");
+
+    await openActions("RK 85/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Verknüpfung lösen" }),
+    );
+    expect(props.onLinkSymbol).toHaveBeenCalledWith("ov2", null);
+  });
+
+  it("filters by status", async () => {
+    setup();
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Status filtern" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "3 – Einsatz übernommen" }),
+    );
+    expect(screen.queryByRole("listitem", { name: "RK 83/1" })).toBeNull();
+    expect(row("RK 85/1")).toBeVisible();
+  });
+
+  it("offers deploying and releasing only to Führung and Admin", async () => {
+    setup({ canLead: false, deployable: null });
+    expect(
+      screen.queryByRole("button", { name: "Fahrzeug einsetzen" }),
+    ).toBeNull();
+    await openActions("RK 83/1");
+    expect(
+      screen.queryByRole("menuitem", { name: "Herauslösen …" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: "Besatzung ändern" }),
+    ).toBeVisible();
+  });
+
+  it("changes nothing in a closed Einsatz", () => {
+    setup({ readOnly: true });
+    expect(
+      screen.queryByRole("button", { name: "Fahrzeug einsetzen" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: /Status 2 – Einsatzbereit auf Wache, ändern/,
+      }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Aktionen für RK 83/1" }),
+    ).toBeNull();
+    expect(within(row("RK 83/1")).getByText("2")).toBeVisible();
+  });
+
+  it("shows the error of a failed action", async () => {
+    setup({
+      onSetStatus: vi.fn(async () => ({
+        error: "Der Einsatz ist abgeschlossen.",
+      })),
+    });
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Status 2 – Einsatzbereit auf Wache, ändern",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "1 – Einsatzbereit über Funk" }),
+    );
+    expect(
+      await screen.findByText("Der Einsatz ist abgeschlossen."),
+    ).toBeVisible();
+  });
+
+  it("says so when no vehicle is deployed yet", () => {
+    setup({ vehicles: [] });
+    expect(screen.getByText("Noch kein Fahrzeug eingesetzt.")).toBeVisible();
+  });
+});

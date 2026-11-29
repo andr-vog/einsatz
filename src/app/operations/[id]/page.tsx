@@ -28,6 +28,10 @@ import { getOperation } from "@/server/operations/operations";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { traccar } from "@/server/traccar/traccar";
+import {
+  listDeployableVehicles,
+  listOperationVehicles,
+} from "@/server/vehicles/operation-vehicles";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
 import { setDefaultViewAction } from "./actions";
@@ -74,6 +78,16 @@ import {
   listTraccarDevicesAction,
   unassignTraccarDeviceAction,
 } from "./traccar-actions";
+import {
+  acknowledgeSpeechRequestAction,
+  createVehicleSymbolAction,
+  deployVehicleAction,
+  linkVehicleSymbolAction,
+  releaseVehicleAction,
+  requestSpeechAction,
+  setVehicleCrewAction,
+  setVehicleStatusAction,
+} from "./vehicle-actions";
 import {
   createViewLinkAction,
   deleteViewLinkAction,
@@ -198,6 +212,22 @@ export default async function LageansichtPage({
         })),
     }),
   );
+  const vehicles = (await listOperationVehicles(db, operation.id)).map((v) => ({
+    id: v.id,
+    callSign: v.callSign,
+    vehicleType: v.vehicleType,
+    organizationalUnitName: v.organizationalUnitName,
+    crew: v.crew,
+    status: v.status,
+    statusChangedAt: v.statusChangedAt.toISOString(),
+    speechRequest: v.speechRequest,
+    mapSymbolId: v.mapSymbolId,
+  }));
+  // Einsetzen nur Admin und Führung, und nur in einem aktiven Einsatz.
+  const deployable =
+    canLead && operation.status === "active"
+      ? await listDeployableVehicles(db, operation.id)
+      : null;
   const { tileUrl, attribution } = mapTileConfig();
 
   return (
@@ -264,6 +294,19 @@ export default async function LageansichtPage({
       onReportTotalStrength={reportTotalStrengthAction.bind(null, operation.id)}
       onCorrectStrengthReport={correctStrengthReportAction}
       onAnnulStrengthReport={annulStrengthReportAction}
+      vehicles={{
+        vehicles,
+        deployable,
+        canLead,
+        onDeploy: deployVehicleAction.bind(null, operation.id),
+        onRelease: releaseVehicleAction,
+        onSetStatus: setVehicleStatusAction,
+        onRequestSpeech: requestSpeechAction,
+        onAcknowledgeSpeech: acknowledgeSpeechRequestAction,
+        onSetCrew: setVehicleCrewAction,
+        onLinkSymbol: linkVehicleSymbolAction,
+        onCreateSymbol: createVehicleSymbolAction,
+      }}
     />
   );
 }
