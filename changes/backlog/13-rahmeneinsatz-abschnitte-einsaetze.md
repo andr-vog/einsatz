@@ -8,7 +8,7 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 
 ## Vor der Umsetzung
 
-- Der frühere „Einsatz“ ist bereits zum Rahmeneinsatz umbenannt (Schritt 1, siehe unten); Einsätze und Abschnitte folgen.
+- Der frühere „Einsatz“ ist bereits zum Rahmeneinsatz umbenannt (Schritt 1, siehe unten); Einsätze (Schritt 2) und Abschnitte (Schritt 3) sind umgesetzt.
 - Stammdaten (Fahrzeugliste) und `12` lesen: Der Fahrzeugpool eines Rahmeneinsatzes besteht aus eingesetzten Fahrzeugen der Fahrzeugliste.
 - `06` lesen: Status nach FMS und Übersicht bauen auf diesem Feature auf.
 
@@ -25,7 +25,10 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 2. `feature/einsaetze`: Einsätze unter einem Rahmeneinsatz mit den Regeln unten (erledigt):
    - Migration 037: Tabelle `incidents` (laufende Nummer je Rahmeneinsatz, `owns_site` für eine selbst angelegte Einsatzstelle), `journal_entries.incident_id` (ETB je Einsatz, Nummern je ETB) und `frame_operation_vehicles.incident_id` (Zuweisung), beide über einen zusammengesetzten Fremdschlüssel an einen Einsatz desselben Rahmeneinsatzes gebunden. Die Meilensteine des Rahmeneinsatzes heißen seitdem `rahmeneinsatz-eröffnet`/`-geschlossen`.
    - Oberfläche: Hauptbereich „Einsätze“ in der Lageansicht (Liste, Detailansicht, Formular); in der Fahrzeugübersicht „E 3“ am Fahrzeug und „Einsatz zuweisen …“.
-3. `feature/abschnitte`: optionale Abschnitte zwischen Rahmeneinsatz und Einsatz.
+3. `feature/abschnitte`: optionale Abschnitte zwischen Rahmeneinsatz und Einsatz (erledigt):
+   - Migration 038: Tabelle `sections` (Name je Rahmeneinsatz eindeutig ohne Rücksicht auf Groß- und Kleinschreibung, nicht löschbar) und `incidents.section_id`, über einen zusammengesetzten Fremdschlüssel an einen Abschnitt desselben Rahmeneinsatzes gebunden.
+   - Abschnitte anlegen und umbenennen dürfen Admin, Führung und Mitarbeit (mit Zuweisung); einem Abschnitt zuordnen oder daraus lösen darf, wer den Einsatz bearbeiten darf. Anlegen, Umbenennen und Zuordnen stehen im technischen Protokoll, nicht im ETB; die Eröffnung eines Einsatzes nennt seinen Abschnitt.
+   - Oberfläche: „Abschnitte …“ in der Einsatzliste, Feld „Abschnitt“ im Formular, Liste nach Abschnitt filterbar und gruppierbar („Ohne Abschnitt“ für den Rest); in der Fahrzeugübersicht „E 3 · Nord“. Die Lagekarte zeigt keine Abschnitte.
 
 ## Entscheidungen
 
