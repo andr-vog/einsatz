@@ -37,7 +37,7 @@ export async function createFrameOperation(
     await appendEntry(tx, {
       frameOperationId: frameOperation.id,
       text: OPERATION_OPENED_ENTRY_TEXT,
-      type: "einsatz-eröffnet",
+      type: "rahmeneinsatz-eröffnet",
       author: null,
       route: NO_ROUTE,
     });

@@ -26,7 +26,7 @@ describe("createFrameOperation", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       number: 1,
-      type: "einsatz-eröffnet",
+      type: "rahmeneinsatz-eröffnet",
       text: OPERATION_OPENED_ENTRY_TEXT,
       state: "gueltig",
       author: null,

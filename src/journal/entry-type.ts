@@ -1,8 +1,8 @@
 /** Was einen ETB-Eintrag geschrieben hat: ein Mensch oder ein Anlass. */
 export type JournalEntryType =
   | "manuell"
-  | "einsatz-eröffnet"
-  | "einsatz-geschlossen"
+  | "rahmeneinsatz-eröffnet"
+  | "rahmeneinsatz-geschlossen"
   | "stelle-angelegt"
   | "stelle-umbenannt"
   | "stärkemeldung"
@@ -17,8 +17,8 @@ export type JournalEntryType =
 /** Automatische Einträge lassen sich im ETB ausblenden. */
 export function isAutomaticEntry(type: JournalEntryType): boolean {
   return (
-    type === "einsatz-eröffnet" ||
-    type === "einsatz-geschlossen" ||
+    type === "rahmeneinsatz-eröffnet" ||
+    type === "rahmeneinsatz-geschlossen" ||
     type === "stelle-angelegt"
   );
 }

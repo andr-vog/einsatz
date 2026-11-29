@@ -145,7 +145,7 @@ describe("correctEntry", () => {
     const db = await freshDb();
     const op = await createFrameOperation(db, { name: "Sturm" });
     const [auto] = await listEntries(db, op.id);
-    expect(auto.type).toBe("einsatz-eröffnet");
+    expect(auto.type).toBe("rahmeneinsatz-eröffnet");
     await expect(
       correctEntry(db, auto.id, { text: "manipuliert", ...NO_ROUTE }, "anna"),
     ).rejects.toBeInstanceOf(ValidationError);

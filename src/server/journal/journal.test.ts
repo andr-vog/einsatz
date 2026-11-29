@@ -4,7 +4,12 @@ import { NO_ROUTE } from "@/journal/entry-route";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
-import { appendEntry, listEntries, requireEntryContent } from "./journal";
+import {
+  appendEntry,
+  listEntries,
+  listIncidentEntries,
+  requireEntryContent,
+} from "./journal";
 
 async function aFrameOperation(db: Awaited<ReturnType<typeof freshDb>>) {
   return insertFrameOperation(db, { name: "Hochwasser", description: null });
@@ -233,7 +238,7 @@ describe("journal", () => {
     await appendEntry(db, {
       frameOperationId: op.id,
       text: "Rahmeneinsatz eröffnet",
-      type: "einsatz-eröffnet",
+      type: "rahmeneinsatz-eröffnet",
       author: null,
       route: NO_ROUTE,
     });
@@ -241,6 +246,84 @@ describe("journal", () => {
     expect(await listEntries(db, op.id)).toEqual([
       expect.objectContaining({ sender: null, recipient: null, channel: null }),
     ]);
+  });
+});
+
+/** Ein Einsatz unter dem Rahmeneinsatz, direkt in der Tabelle angelegt. */
+async function anIncident(
+  db: Awaited<ReturnType<typeof freshDb>>,
+  frameOperationId: string,
+  number: number,
+): Promise<string> {
+  const id = randomUUID();
+  await db.query(
+    `INSERT INTO incidents (id, frame_operation_id, number, title, reported_at)
+     VALUES ($1, $2, $3, 'Verletzter Läufer', now())`,
+    [id, frameOperationId, number],
+  );
+  return id;
+}
+
+describe("journal of an Einsatz", () => {
+  const entry = (
+    frameOperationId: string,
+    incidentId: string | null,
+    text: string,
+  ) => ({
+    frameOperationId,
+    incidentId,
+    text,
+    type: "manuell" as const,
+    author: "anna",
+    route: NO_ROUTE,
+  });
+
+  it("numbers each ETB on its own: the Rahmeneinsatz and every Einsatz from 1", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const e1 = await anIncident(db, op.id, 1);
+    const e2 = await anIncident(db, op.id, 2);
+
+    const a = await appendEntry(db, entry(op.id, null, "Rahmen 1"));
+    const b = await appendEntry(db, entry(op.id, e1, "Einsatz 1, Eintrag 1"));
+    const c = await appendEntry(db, entry(op.id, e1, "Einsatz 1, Eintrag 2"));
+    const d = await appendEntry(db, entry(op.id, e2, "Einsatz 2, Eintrag 1"));
+    const e = await appendEntry(db, entry(op.id, null, "Rahmen 2"));
+
+    expect([a, b, c, d, e].map((x) => [x.number, x.incidentId])).toEqual([
+      [1, null],
+      [1, e1],
+      [2, e1],
+      [1, e2],
+      [2, null],
+    ]);
+  });
+
+  it("keeps the ETB of the Rahmeneinsatz free of the entries of its Einsätze", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const e1 = await anIncident(db, op.id, 1);
+    await appendEntry(db, entry(op.id, null, "Rahmen"));
+    await appendEntry(db, entry(op.id, e1, "Im Einsatz"));
+
+    expect((await listEntries(db, op.id)).map((x) => x.text)).toEqual([
+      "Rahmen",
+    ]);
+    expect(
+      (await listIncidentEntries(db, e1)).map((x) => [x.number, x.text]),
+    ).toEqual([[1, "Im Einsatz"]]);
+  });
+
+  it("refuses an entry of an Einsatz under another Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const other = await aFrameOperation(db);
+    const foreign = await anIncident(db, other.id, 1);
+
+    await expect(
+      appendEntry(db, entry(op.id, foreign, "Falsch")),
+    ).rejects.toThrow();
+    expect(await listIncidentEntries(db, foreign)).toEqual([]);
   });
 });
 

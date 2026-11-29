@@ -31,7 +31,7 @@ describe("closeFrameOperation / reopenFrameOperation", () => {
     expect(entries).toHaveLength(2);
     expect(entries[1]).toMatchObject({
       number: 2,
-      type: "einsatz-geschlossen",
+      type: "rahmeneinsatz-geschlossen",
       text: OPERATION_CLOSED_ENTRY_TEXT,
       author: null,
     });
@@ -46,9 +46,9 @@ describe("closeFrameOperation / reopenFrameOperation", () => {
     expect((await getFrameOperation(db, op.id))?.status).toBe("active");
     const entries = await listEntries(db, op.id);
     expect(entries.map((e) => e.type)).toEqual([
-      "einsatz-eröffnet",
-      "einsatz-geschlossen",
-      "einsatz-eröffnet",
+      "rahmeneinsatz-eröffnet",
+      "rahmeneinsatz-geschlossen",
+      "rahmeneinsatz-eröffnet",
     ]);
     expect(entries.map((e) => e.number)).toEqual([1, 2, 3]);
     expect(entries[2].text).toBe(OPERATION_OPENED_ENTRY_TEXT);
@@ -62,7 +62,7 @@ describe("closeFrameOperation / reopenFrameOperation", () => {
 
     expect(
       (await listEntries(db, op.id)).filter(
-        (e) => e.type === "einsatz-geschlossen",
+        (e) => e.type === "rahmeneinsatz-geschlossen",
       ),
     ).toHaveLength(1);
   });
@@ -78,7 +78,7 @@ describe("closeFrameOperation / reopenFrameOperation", () => {
 
     expect(
       (await listEntries(db, op.id)).filter(
-        (e) => e.type === "einsatz-geschlossen",
+        (e) => e.type === "rahmeneinsatz-geschlossen",
       ),
     ).toHaveLength(1);
   });
