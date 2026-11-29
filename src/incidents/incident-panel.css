@@ -25,7 +25,10 @@
     align-items: start;
   }
 
+  /* Die Liste bleibt stehen, während das Detail (mit seinem ETB) scrollt. */
   .incident-panel[data-detail] .incident-list {
     display: flex;
+    position: sticky;
+    top: 0;
   }
 }

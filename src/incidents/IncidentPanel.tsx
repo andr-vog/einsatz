@@ -113,14 +113,18 @@ export function IncidentPanel(props: IncidentPanelProps) {
   return (
     <Box className="incident-panel" data-detail={selected ? "" : undefined}>
       <Stack className="incident-list" gap="sm">
-        <Group justify="space-between" wrap="nowrap">
+        <Group justify="space-between" gap="xs">
           <Switch
             label="Abgeschlossene zeigen"
             checked={showClosed}
             onChange={(e) => props.onShowClosedChange(e.currentTarget.checked)}
           />
           {!readOnly && (
-            <Button size="compact-sm" onClick={() => setCreating(true)}>
+            <Button
+              size="compact-sm"
+              style={{ flexShrink: 0 }}
+              onClick={() => setCreating(true)}
+            >
               Neuer Einsatz
             </Button>
           )}
