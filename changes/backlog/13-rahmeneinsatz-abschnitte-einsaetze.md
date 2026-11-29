@@ -8,7 +8,7 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 
 ## Vor der Umsetzung
 
-- Bis zur Umsetzung entspricht der heutige „Einsatz“ im Code (`operations`, `/operations/[id]`) dem künftigen Rahmeneinsatz.
+- Der frühere „Einsatz“ ist bereits zum Rahmeneinsatz umbenannt (Schritt 1, siehe unten); Einsätze und Abschnitte folgen.
 - Stammdaten (Fahrzeugliste) und `12` lesen: Der Fahrzeugpool eines Rahmeneinsatzes besteht aus eingesetzten Fahrzeugen der Fahrzeugliste.
 - `06` lesen: Status nach FMS und Übersicht bauen auf diesem Feature auf.
 
@@ -16,7 +16,30 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 
 - Der heutige Einsatz wird zum **Rahmeneinsatz** umbenannt: Tabellen, Routen, Bezeichner, Oberflächentexte und `UBIQUITOUS_LANGUAGE.md`. Alle bestehenden Daten (ETB, Lagekarte, Stärke, technisches Protokoll, Ansichtslinks) gehören danach zum Rahmeneinsatz; die Migration verliert nichts.
 - Darunter entsteht die neue Ebene **Einsatz** mit eigener Tabelle. Bestehende Lagen haben nach der Migration keine Einsätze.
-- Vor der Umsetzung im Plan festlegen, wie Tabellen, Routen und Bezeichner heißen und ob alte Routen (`/operations/[id]`) weiterleiten.
+- Umgesetzt (Schritt 1, `feature/rahmeneinsatz-umbenennung`): Tabellen `frame_operations`, `frame_operation_log`, `frame_operation_members`, `frame_operation_vehicles` und Spalten `frame_operation_id` (Migration 036, ohne Datenverlust), Bezeichner `FrameOperation`/`frameOperationId`, Routen `/rahmeneinsaetze` und `/rahmeneinsaetze/[id]`. Die alten Routen `/operations/…` leiten dauerhaft weiter (308); die Ansichtslinks `/view/[token]` bleiben unverändert gültig.
+- Namen der neuen Ebenen: Einsatz = `incidents`/`Incident`, Route `/rahmeneinsaetze/[id]/einsaetze/[nummer]`; Abschnitt = `sections`/`Section` (bewusst nicht `Area`, um Verwechslung mit dem Bereich zu vermeiden).
+
+## Umsetzung in drei Schritten
+
+1. `feature/rahmeneinsatz-umbenennung`: Umbenennung ohne Verhaltensänderung (erledigt, siehe oben).
+2. `feature/einsaetze`: Einsätze unter einem Rahmeneinsatz mit den Regeln unten.
+3. `feature/abschnitte`: optionale Abschnitte zwischen Rahmeneinsatz und Einsatz.
+
+## Entscheidungen
+
+- **Anlegen:** Bezeichnung Pflicht; optional Stichwort (eigenes Freitextfeld), Ort, Melder, Freitext (wird erster Eintrag im ETB des Einsatzes) und ein abweichender Meldezeitpunkt (Nachtragung; Standard ist die Anlagezeit). Bezeichnung, Stichwort, Ort, Melder und Meldezeitpunkt bleiben änderbar; jede Änderung steht im technischen Protokoll des Rahmeneinsatzes.
+- **Nummerierung:** laufende Nummer je Rahmeneinsatz ab 1. Anzeige „E 3“ auf der Karte und in Listen, „Einsatz 3“ in Texten und im ETB.
+- **Einsatzort auf der Lagekarte:** Beim Anlegen mit Ort auf der Karte entsteht ein mit dem Einsatz verknüpftes Kartenzeichen „Einsatzstelle“ mit passendem DV-102-Zeichen (Vorschlag folgt mit Schritt 2). Alternativ ist ein vorhandenes Kartenzeichen wählbar. Nach dem Abschluss wird das Zeichen ausgeblendet, nicht gelöscht; ein Schalter „Abgeschlossene zeigen“ blendet es wieder ein.
+- **Rechte:** Einsätze anlegen, Fahrzeuge zuweisen und Einsätze abschließen dürfen Admin, Führung und Mitarbeit (mit Zuweisung zum Rahmeneinsatz). Wieder öffnen nur Führung und Admin.
+- **Umdisponieren:** Ein Fahrzeug darf direkt von einem offenen Einsatz in einen anderen wechseln; im technischen Protokoll als Rückkehr in den Pool plus Zuweisung. Ein zugewiesenes Fahrzeug lässt sich nicht aus dem Pool herauslösen („erst zurück in den Pool“).
+- **Abschluss eines Einsatzes:** Seine Fahrzeuge kehren in derselben Transaktion in den Pool zurück, ihr FMS-Status bleibt. Ein abgeschlossener Einsatz nimmt keine Zuweisungen und keine ETB-Einträge mehr an.
+- **Wieder öffnen eines Einsatzes:** nur Führung und Admin, mit „Einsatz 3 wieder geöffnet“ im Rahmen-ETB und im technischen Protokoll. Fahrzeuge kehren dabei nicht automatisch zurück.
+- **Abschluss des Rahmeneinsatzes:** Offene Einsätze werden automatisch mit abgeschlossen (je mit Abschluss-Eintrag im Rahmen-ETB und Rückkehr der Fahrzeuge in den Pool); der Bestätigungsdialog listet sie auf. Nach „Wieder öffnen“ des Rahmeneinsatzes bleiben seine Einsätze abgeschlossen.
+- **ETB eines Einsatzes:** vollwertig mit demselben Formular (Von/An/Weg, Korrigieren, Annullieren). Technisch Einträge in `journal_entries` mit `incident_id`, Nummernfolge je ETB.
+- **Ansichtslinks:** Auf der nur lesenden Karte erscheint die Einsatzstelle nur als „E 3“, ohne Bezeichnung und ohne zugewiesene Fahrzeuge; Liste, Details und ETB eines Einsatzes zeigen sie nicht.
+- **PDF/A (`11`):** Die ETBs der Einsätze gehen als eigener Teil je Einsatz nach dem Rahmen-ETB ein.
+- **Abschnitte:** vorerst nur eine Gruppierung, ohne Leitung und ohne Bereich auf der Karte.
+- **Detailansicht:** innerhalb der Lageansicht neben der Einsatzliste (neuer Hauptbereich „Einsätze“), auf dem Handy als Vollbild.
 
 ## Anforderungen
 
@@ -46,13 +69,12 @@ Eine Lage wird in drei Ebenen geführt: Der **Rahmeneinsatz** (z. B. ein Maratho
 
 ## Sicherheit
 
-- Einsätze anlegen, Fahrzeuge zuweisen und Einsätze abschließen nur mit Bearbeitungsrecht im Rahmeneinsatz (`02`).
+- Einsätze anlegen, Fahrzeuge zuweisen und Einsätze abschließen nur mit Bearbeitungsrecht im Rahmeneinsatz (`02`): Admin, Führung und zugewiesene Mitarbeit; wieder öffnen nur Führung und Admin.
 - Isolation: Kein Einsatz, kein Fahrzeug und kein Eintrag ist aus einem anderen Rahmeneinsatz erreichbar.
 
 ## Offene Fragen
 
-- Haben Abschnitte eigene Eigenschaften (Leitung, Bereich auf der Karte) oder sind sie nur eine Gruppierung?
-- Gehen Freitext-Einträge eines Einsatzes in den PDF/A-Abschluss (`11`) des Rahmeneinsatzes ein?
+- Keine; die bisherigen Fragen (Eigenschaften der Abschnitte, Einsatz-ETB im PDF/A) sind unter „Entscheidungen“ beantwortet.
 
 ## Akzeptanzkriterien
 

@@ -9,7 +9,7 @@ Ein Fahrzeug aus der Fahrzeugliste (Stammdaten) lässt sich in einen Einsatz ein
 ## Vor der Umsetzung
 
 - Stammdaten (`src/server/masterdata/`), Traccar-Zuordnung am Kartenzeichen (`src/server/traccar/traccar-assignments.ts`) und `vorbereitete-einheiten.md` lesen; dieses Feature löst das dort beschriebene Problem für Fahrzeuge.
-- Abgrenzen gegen `06`: Status nach FMS, Besatzung und Übersicht gehören dorthin. Mit `06` sind bereits umgesetzt: Einsetzen und Herauslösen eines Fahrzeugs (Tabelle `operation_vehicles`, ETB und technisches Protokoll) und die Verknüpfung mit einem vorhandenen oder neu angelegten Kartenzeichen. Offen bleibt hier vor allem die automatische Übernahme des Traccar-Geräts aus den Stammdaten.
+- Abgrenzen gegen `06`: Status nach FMS, Besatzung und Übersicht gehören dorthin. Mit `06` sind bereits umgesetzt: Einsetzen und Herauslösen eines Fahrzeugs (Tabelle `frame_operation_vehicles`, früher `operation_vehicles`, ETB und technisches Protokoll) und die Verknüpfung mit einem vorhandenen oder neu angelegten Kartenzeichen. Offen bleibt hier vor allem die automatische Übernahme des Traccar-Geräts aus den Stammdaten.
 
 ## Anforderungen
 
