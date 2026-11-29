@@ -19,6 +19,7 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 11 | Einsatzabschluss mit PDF/A-Archiv und Versand | 02 |
 | 12 | Fahrzeuge aus den Stammdaten im Einsatz | 01, Stammdaten |
 | 13 | Rahmeneinsatz, Abschnitte und Einsätze | 12 |
+| 14 | Koordinaten und What3Words | 13 |
 
 ## Zielarchitektur
 
@@ -49,6 +50,7 @@ Aus „Geparkt“ übernommen: Der **Live-Status-Punkt am Funkrufnamen** (grün 
 Ideen ohne Spezifikation und ohne Termin; bei Bedarf als eigene Spezifikation aufnehmen.
 
 - **Fahrzeugbewegungen speichern**: eigene Speicherung der Positionen je Fahrzeug, mit optionaler Positionsübersicht und Karte pro Fahrzeug im Einsatzbericht. Das technische Protokoll bleibt davon frei von einzelnen Positionsmeldungen.
+- **Adresssuche bevorzugt Treffer mit Hausnummer**: Enthält die Suche eine Hausnummer, rücken Treffer mit genau dieser Hausnummer vor Straßen, Geschäfte und andere Orte in derselben Straße (beobachtet bei „Auf Karte suchen“: Photon lieferte für „Mönckebergstraße 7“ zuerst ein Geschäft in der Straße).
 - **Helfer-Smartphones erweitern**: weitere Funktionen für Helfer auf dem Smartphone, aufbauend auf `04`, sobald dieses wieder aufgenommen wird.
 
 ## Stil
