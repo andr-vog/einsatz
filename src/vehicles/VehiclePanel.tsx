@@ -24,7 +24,7 @@ import { LiveDot } from "@/map/LiveDot";
 import type { LiveState } from "@/map/live-state";
 import type { Crew } from "@/masterdata/master-data";
 import { StrengthFigures } from "@/strength/StrengthFigures";
-import { berlinTimeOfDay } from "@/strength/strength";
+import { berlinTimeOfDay, totalPersonsOf } from "@/strength/strength";
 import type { Total } from "@/strength/total";
 import {
   FMS_STATES,
@@ -274,7 +274,9 @@ function Sums({
           {stationsTotal.stationCount > 0 && (
             <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
               Stellen: {stationsTotal.stationCount} (
-              <StrengthFigures counts={stationsTotal} />)
+              <StrengthFigures counts={stationsTotal} />, +
+              {stationsTotal.additionalPersonnel} zusätzlich,{" "}
+              {totalPersonsOf(stationsTotal)} Personen)
             </Text>
           )}
         </Group>
