@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import {
   deployVehicle,
@@ -8,10 +9,12 @@ import { freshDb } from "@/test/db";
 import { aJournalAndStrength } from "@/test/frame-operation-fixture";
 import {
   frameOperationOfEntry,
+  frameOperationOfIncident,
   frameOperationOfStation,
   frameOperationOfStrengthReport,
   frameOperationOfVehicle,
 } from "./frame-operation-of";
+import { insertFrameOperation } from "./frame-operations";
 
 describe("the Rahmeneinsatz of an object", () => {
   it("is found from an ETB-Eintrag, a Stelle and a Stärkemeldung", async () => {
@@ -30,6 +33,7 @@ describe("the Rahmeneinsatz of an object", () => {
     const db = await freshDb();
     for (const of of [
       frameOperationOfEntry,
+      frameOperationOfIncident,
       frameOperationOfStation,
       frameOperationOfStrengthReport,
       frameOperationOfVehicle,
@@ -63,5 +67,23 @@ describe("the Rahmeneinsatz of an object", () => {
     expect(await frameOperationOfVehicle(id)(db)).toBe(f.frameOperationId);
     await releaseVehicle(db, { id, actor: "anna" });
     expect(await frameOperationOfVehicle(id)(db)).toBeNull();
+  });
+});
+
+describe("the Rahmeneinsatz of an Einsatz", () => {
+  it("is found from the Einsatz, open or closed", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer",
+      actor: "anna",
+    });
+    expect(await frameOperationOfIncident(incident.id)(db)).toBe(op.id);
+    await closeIncident(db, { id: incident.id, actor: "anna" });
+    expect(await frameOperationOfIncident(incident.id)(db)).toBe(op.id);
   });
 });

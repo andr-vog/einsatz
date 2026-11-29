@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { incidentName } from "@/incidents/incident";
 import type { EntryContent } from "@/journal/entry-route";
 import {
   canAnnulEntry,
@@ -54,6 +55,7 @@ export async function reviseEntry(
   const { text, sender, recipient, channel } = requireEntryContent(content);
   const entry = await loadEntry(tx, entryId, true);
   assertValid(entry);
+  await assertIncidentOpen(tx, entry);
   // Ohne Änderung keine neue Fassung: sie trüge nur einen anderen Urheber.
   if (
     entry.text === text &&
@@ -127,6 +129,7 @@ export async function markEntryAnnulled(
 ): Promise<JournalEntry> {
   const entry = await loadEntry(tx, entryId, true);
   assertValid(entry);
+  await assertIncidentOpen(tx, entry);
   await tx.query(
     "UPDATE journal_entries SET state = 'annulliert' WHERE id = $1",
     [entryId],
@@ -144,6 +147,23 @@ function assertValid(
   if (entry.state !== "gueltig") {
     throw new ValidationError(
       "Annullierte Einträge können nicht geändert werden.",
+    );
+  }
+}
+
+/** Das ETB eines abgeschlossenen Einsatzes ändert sich nicht mehr. */
+async function assertIncidentOpen(
+  tx: Queryable,
+  entry: JournalEntry,
+): Promise<void> {
+  if (!entry.incidentId) return;
+  const { rows } = await tx.query<{ number: number; closed_at: Date | null }>(
+    "SELECT number, closed_at FROM incidents WHERE id = $1",
+    [entry.incidentId],
+  );
+  if (rows[0]?.closed_at) {
+    throw new ValidationError(
+      `${incidentName(rows[0].number)} ist abgeschlossen.`,
     );
   }
 }

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
-import { appendEntry, listEntries } from "./journal";
+import { appendEntry, listEntries, listIncidentEntries } from "./journal";
 import { annulEntry, correctEntry } from "./journal-history";
 
 async function manualEntry(db: Awaited<ReturnType<typeof freshDb>>) {
@@ -291,5 +292,42 @@ describe("annulEntry", () => {
     await expect(
       correctEntry(db, entry.id, { text: "neu", ...NO_ROUTE }, "bernd"),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe("entries of a closed Einsatz", () => {
+  it("can be neither corrected nor annulled; those of an open one can", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer",
+      freeText: "Gestürzt",
+      actor: "anna",
+    });
+    const [entry] = await listIncidentEntries(db, incident.id);
+    const content = {
+      text: "Gestürzt, ansprechbar",
+      sender: null,
+      recipient: null,
+      channel: null,
+    };
+
+    await correctEntry(db, entry.id, content, "anna");
+    await closeIncident(db, { id: incident.id, actor: "anna" });
+
+    await expect(
+      correctEntry(db, entry.id, { ...content, text: "Neu" }, "anna"),
+    ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
+    await expect(annulEntry(db, entry.id)).rejects.toThrow(
+      "Einsatz 1 ist abgeschlossen.",
+    );
+    expect((await listIncidentEntries(db, incident.id))[0]).toMatchObject({
+      text: "Gestürzt, ansprechbar",
+      state: "gueltig",
+    });
   });
 });

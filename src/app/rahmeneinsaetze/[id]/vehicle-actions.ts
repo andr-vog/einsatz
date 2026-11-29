@@ -5,11 +5,13 @@ import type { Crew } from "@/masterdata/master-data";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
 import {
   acknowledgeSpeechRequest,
+  assignVehicle,
   createVehicleSymbol,
   deployVehicle,
   linkVehicleSymbol,
   releaseVehicle,
   requestSpeech,
+  returnVehicleToPool,
   setVehicleCrew,
   setVehicleStatus,
 } from "@/server/vehicles/frame-operation-vehicles";
@@ -159,6 +161,47 @@ export async function createVehicleSymbolAction(
         id: frameOperationVehicleId,
         lat,
         lng,
+        actor: user.username,
+      }),
+  );
+}
+
+/**
+ * Weist ein eingesetztes Fahrzeug einem offenen Einsatz seines Rahmeneinsatzes
+ * zu, auch direkt aus einem anderen (auch Mitarbeit).
+ */
+export async function assignVehicleAction(
+  frameOperationVehicleId: string,
+  incidentId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
+    },
+    async (db, user) => {
+      const vehicle = await assignVehicle(db, {
+        id: frameOperationVehicleId,
+        incidentId,
+        actor: user.username,
+      });
+      return vehicle.frameOperationId;
+    },
+  );
+}
+
+/** Holt ein zugewiesenes Fahrzeug in den Pool zurück (auch Mitarbeit). */
+export async function returnVehicleToPoolAction(
+  frameOperationVehicleId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
+    },
+    (db, user) =>
+      returnVehicleToPool(db, {
+        id: frameOperationVehicleId,
         actor: user.username,
       }),
   );

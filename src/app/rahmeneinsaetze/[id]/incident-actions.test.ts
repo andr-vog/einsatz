@@ -1,0 +1,295 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "@/server/db/db";
+
+// IO-/Trust-Grenzen faken, damit die echte Action-Logik unverändert läuft.
+const state = vi.hoisted(() => ({
+  db: undefined as unknown,
+  token: undefined as string | undefined,
+}));
+vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({
+    get: () => (state.token ? { value: state.token } : undefined),
+    set: () => {},
+    delete: () => {},
+  }),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
+  },
+}));
+
+import { assignMember } from "@/server/auth/frame-operation-members";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  closeIncident,
+  createIncident,
+  getIncident,
+  listIncidents,
+} from "@/server/incidents/incidents";
+import { listEntries, listIncidentEntries } from "@/server/journal/journal";
+import {
+  type ActAs,
+  expectBadCallsRejected,
+  expectEveryActionRequiresLogin,
+  expectForeignObjectsRejected,
+} from "@/test/action-checks";
+import { NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
+import { freshDb } from "@/test/db";
+import { liveEventsFor } from "@/test/live-events";
+import { signIn, signInAs } from "@/test/sign-in";
+import * as actions from "./incident-actions";
+
+const {
+  addIncidentEntryAction,
+  closeIncidentAction,
+  createIncidentAction,
+  reopenIncidentAction,
+  updateIncidentAction,
+} = actions;
+
+const actAs: ActAs = async (caller) => {
+  state.token =
+    caller === "anonymous" ? undefined : await signIn(state.db as Db, caller);
+};
+const db = () => state.db as Db;
+
+beforeEach(async () => {
+  state.db = await freshDb();
+  state.token = undefined;
+});
+
+const INPUT = {
+  title: "Verletzter Läufer km 23",
+  keyword: null,
+  address: null,
+  reporter: null,
+  reportedAt: null,
+};
+const ENTRY = {
+  text: "RTW vor Ort",
+  sender: null,
+  recipient: null,
+  channel: null,
+};
+const UNKNOWN = "00000000-0000-0000-0000-000000000099";
+
+expectEveryActionRequiresLogin(actions, {
+  actAs,
+  leadOnly: ["reopenIncidentAction"],
+});
+
+expectBadCallsRejected(
+  actions,
+  {
+    createIncidentAction: [
+      rejects("a blank title", "Die Bezeichnung darf nicht leer sein.", (f) =>
+        createIncidentAction(f.frameOperationId, {
+          ...INPUT,
+          title: " ",
+          site: null,
+          freeText: null,
+        }),
+      ),
+      rejects(
+        "a reporting time in the future",
+        "Der Meldezeitpunkt liegt in der Zukunft.",
+        (f) =>
+          createIncidentAction(f.frameOperationId, {
+            ...INPUT,
+            reportedAt: new Date(Date.now() + 3_600_000).toISOString(),
+            site: null,
+            freeText: null,
+          }),
+      ),
+      rejects(
+        "an unknown Kartenzeichen",
+        "Kartenzeichen nicht gefunden.",
+        (f) =>
+          createIncidentAction(f.frameOperationId, {
+            ...INPUT,
+            site: { mapSymbolId: UNKNOWN },
+            freeText: null,
+          }),
+      ),
+      rejects("a latitude of 91", "Ungültige Koordinaten.", (f) =>
+        createIncidentAction(f.frameOperationId, {
+          ...INPUT,
+          site: { lat: 91, lng: 8 },
+          freeText: null,
+        }),
+      ),
+      rejects("no details", "Ungültige Angaben zum Einsatz.", (f) =>
+        createIncidentAction(f.frameOperationId, null as never),
+      ),
+    ],
+    updateIncidentAction: [
+      rejects("an unknown Einsatz", "Einsatz nicht gefunden.", () =>
+        updateIncidentAction(UNKNOWN, INPUT),
+      ),
+      rejects("a blank title", "Die Bezeichnung darf nicht leer sein.", (f) =>
+        updateIncidentAction(f.incidentId, { ...INPUT, title: "" }),
+      ),
+      rejects(
+        "an unknown Kartenzeichen",
+        "Kartenzeichen nicht gefunden.",
+        (f) =>
+          updateIncidentAction(f.incidentId, {
+            ...INPUT,
+            mapSymbolId: UNKNOWN,
+          }),
+      ),
+    ],
+    closeIncidentAction: [
+      rejects("a non-UUID ID", "Einsatz nicht gefunden.", () =>
+        closeIncidentAction(NOT_A_UUID),
+      ),
+    ],
+    reopenIncidentAction: [
+      rejects("an open Einsatz", "Einsatz 1 ist nicht abgeschlossen.", (f) =>
+        reopenIncidentAction(f.incidentId),
+      ),
+    ],
+    addIncidentEntryAction: [
+      rejects("a blank text", "Der Text darf nicht leer sein.", (f) =>
+        addIncidentEntryAction(f.incidentId, { ...ENTRY, text: " " }),
+      ),
+      rejects("an unknown Einsatz", "Einsatz nicht gefunden.", () =>
+        addIncidentEntryAction(UNKNOWN, ENTRY),
+      ),
+    ],
+  },
+  { db, actAs },
+);
+
+expectForeignObjectsRejected(
+  actions,
+  {
+    createIncidentAction: {
+      error: "Kartenzeichen nicht gefunden.",
+      call: (a, b) =>
+        createIncidentAction(b, {
+          ...INPUT,
+          site: { mapSymbolId: a.symbolId },
+          freeText: null,
+        }),
+    },
+    updateIncidentAction: "takes no Rahmeneinsatz-ID",
+    closeIncidentAction: "takes no Rahmeneinsatz-ID",
+    reopenIncidentAction: "takes no Rahmeneinsatz-ID",
+    addIncidentEntryAction: "takes no Rahmeneinsatz-ID",
+  },
+  { db, actAs },
+);
+
+describe("incident actions", () => {
+  it("open, change, write to and close an Einsatz in the name of the user, telling the open views", async () => {
+    state.token = await signInAs(db(), "carla", "mitarbeit");
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    const [carla] = (
+      await db().query<{ id: string }>(
+        "SELECT id FROM users WHERE username = 'carla'",
+      )
+    ).rows;
+    await assignMember(db(), op.id, carla.id, "anna");
+
+    const { result, events } = await liveEventsFor(op.id, () =>
+      createIncidentAction(op.id, {
+        ...INPUT,
+        keyword: "RD 1",
+        site: { lat: 53.55, lng: 10 },
+        freeText: "Gestürzt",
+      }),
+    );
+    expect(result).toEqual({});
+    expect(events).toBe(1);
+    const [incident] = await listIncidents(db(), op.id);
+    expect(incident).toMatchObject({
+      number: 1,
+      keyword: "RD 1",
+      openedBy: "carla",
+    });
+    expect(incident.mapSymbolId).not.toBeNull();
+
+    expect(
+      await updateIncidentAction(incident.id, { ...INPUT, keyword: "RD 2" }),
+    ).toEqual({});
+    expect(await addIncidentEntryAction(incident.id, ENTRY)).toEqual({});
+    expect(
+      (await listIncidentEntries(db(), incident.id)).map((e) => [
+        e.text,
+        e.author,
+      ]),
+    ).toEqual([
+      ["Gestürzt", "carla"],
+      ["RTW vor Ort", "carla"],
+    ]);
+    expect(await closeIncidentAction(incident.id)).toEqual({});
+    expect(await getIncident(db(), incident.id)).toMatchObject({
+      keyword: "RD 2",
+      status: "closed",
+      closedBy: "carla",
+    });
+  });
+
+  it("lets only Führung and Admin reopen an Einsatz", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer",
+      actor: "anna",
+    });
+    await closeIncident(db(), { id: incident.id, actor: "anna" });
+
+    state.token = await signInAs(db(), "carla", "mitarbeit");
+    const [carla] = (
+      await db().query<{ id: string }>(
+        "SELECT id FROM users WHERE username = 'carla'",
+      )
+    ).rows;
+    await assignMember(db(), op.id, carla.id, "anna");
+    await expect(reopenIncidentAction(incident.id)).rejects.toMatchObject({
+      redirectTo: "/rahmeneinsaetze",
+    });
+
+    state.token = await signInAs(db(), "chef", "fuehrung");
+    expect(await reopenIncidentAction(incident.id)).toEqual({});
+    expect((await listEntries(db(), op.id)).at(-1)).toMatchObject({
+      text: "Einsatz 1 wieder geöffnet: Läufer",
+      author: "chef",
+    });
+  });
+
+  it("refuses Mitarbeit an Einsatz of a Rahmeneinsatz it is not assigned to", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer",
+      actor: "anna",
+    });
+    await actAs("mitarbeit");
+
+    for (const call of [
+      () => updateIncidentAction(incident.id, INPUT),
+      () => addIncidentEntryAction(incident.id, ENTRY),
+      () => closeIncidentAction(incident.id),
+    ]) {
+      await expect(call()).rejects.toMatchObject({
+        redirectTo: "/rahmeneinsaetze",
+      });
+    }
+    expect((await getIncident(db(), incident.id))?.status).toBe("open");
+  });
+});

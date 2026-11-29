@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { incidentLabel, incidentName } from "@/incidents/incident";
-import { NO_ROUTE } from "@/journal/entry-route";
+import { type EntryContent, NO_ROUTE } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { SymbolComposition } from "@/map/composition";
 import type { Db, Queryable } from "@/server/db/db";
@@ -11,7 +11,7 @@ import {
   type FrameOperationLogKind,
 } from "@/server/frame-operation-log/frame-operation-log";
 import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
-import { appendEntry } from "@/server/journal/journal";
+import { appendEntry, requireEntryContent } from "@/server/journal/journal";
 import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
 import {
   assertLatLng,
@@ -436,6 +436,29 @@ export async function reopenIncident(
       text: `${incidentName(reopened.number)} wieder geöffnet: ${reopened.title}`,
     });
     return reopened;
+  });
+}
+
+/**
+ * Hängt einen manuellen Eintrag (mit Von, An und Weg) an das ETB eines
+ * offenen Einsatzes an.
+ */
+export async function addIncidentEntry(
+  db: Db,
+  input: { incidentId: string; content: EntryContent; actor: string },
+): Promise<void> {
+  const { text, ...route } = requireEntryContent(input.content);
+  await db.transaction(async (tx) => {
+    const incident = await lockIncident(tx, input.incidentId);
+    requireOpen(incident);
+    await appendEntry(tx, {
+      frameOperationId: incident.frameOperationId,
+      incidentId: incident.id,
+      text,
+      type: "manuell",
+      author: input.actor,
+      route,
+    });
   });
 }
 
