@@ -14,6 +14,11 @@ export interface SymbolIncident {
   title: string | null;
   /** Funkrufnamen der zugewiesenen Fahrzeuge; leer auf Ansichtslinks. */
   callSigns: string[];
+  /**
+   * Ob ihm ein Fahrzeug zugewiesen ist (Farbe der Stecknadel); bleibt auch
+   * auf Ansichtslinks, die keine Funkrufnamen bekommen.
+   */
+  assigned: boolean;
   closed: boolean;
   /** Ob der Einsatz das Kartenzeichen als Einsatzstelle selbst angelegt hat. */
   ownsSite: boolean;

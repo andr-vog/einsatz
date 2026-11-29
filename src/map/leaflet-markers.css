@@ -29,6 +29,20 @@
   display: none;
 }
 
+/* An der Stecknadel einer selbst angelegten Einsatzstelle steht der Kasten
+   rechts neben dem Kopf, ebenfalls ohne Pfeilchen und Abstand. */
+.leaflet-tooltip-right.kartenzeichen-label {
+  margin-left: 0;
+}
+.leaflet-tooltip-right.kartenzeichen-label::before {
+  display: none;
+}
+
+/* Die Stecknadel hebt sich mit einem leichten Schatten von der Karte ab. */
+.leaflet-marker-icon.einsatzstelle-pin {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+
 /* Ohne Zeichen: Der Marker hat keine eigene Größe, der Kasten steht mittig
    auf der Position. */
 .leaflet-marker-icon.kartenzeichen-box {

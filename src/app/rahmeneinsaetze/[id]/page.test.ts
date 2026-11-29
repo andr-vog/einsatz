@@ -220,6 +220,7 @@ describe("the vehicles on the Lageansicht page", () => {
           number: 1,
           title: "Verletzter Läufer",
           callSigns: [],
+          assigned: false,
           closed: false,
           ownsSite: true,
         },

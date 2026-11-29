@@ -118,6 +118,22 @@ describe("SituationMap", () => {
     );
   });
 
+  it("hands the pin of an own Einsatzstelle to the marker, draggable like any Kartenzeichen", async () => {
+    const onMove = vi.fn();
+    const { adapter } = renderMap({
+      symbols: [
+        { ...symbol, iconUrl: "data:pin", pin: "laufend", label: "E 3" },
+      ],
+      onMove,
+    });
+    await waitFor(() => expect(adapter.setMarker).toHaveBeenCalled());
+    const spec = lastMarker(adapter);
+    expect(spec).toMatchObject({ iconUrl: "data:pin", pin: "laufend" });
+    expect(spec.draggable).toBe(true);
+    act(() => spec.onDragEnd!({ lat: 10, lng: 20 }));
+    expect(onMove).toHaveBeenCalledWith("s1", 10, 20);
+  });
+
   it("places the armed composition where the map is clicked", async () => {
     const onPlace = vi.fn();
     const { captured, ready } = renderMap({

@@ -917,6 +917,7 @@ describe("listSymbolIncidents", () => {
       number: 1,
       title: "Verletzter Läufer km 23",
       callSigns: ["RK 83/1", "RK 85/1"],
+      assigned: true,
       closed: false,
       ownsSite: true,
     });
@@ -924,6 +925,7 @@ describe("listSymbolIncidents", () => {
       number: 2,
       title: "Kreislauf",
       callSigns: [],
+      assigned: false,
       closed: false,
       ownsSite: false,
     });

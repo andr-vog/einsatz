@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MarkerSpec } from "./adapter";
 import { mountLeafletMap } from "./leaflet-map.fixtures";
 import { markerVisualSignature } from "./leaflet-markers";
+import { SITE_PIN_SIZE, sitePinDataUrl } from "./site-pin";
 
 describe("markerVisualSignature", () => {
   const marker = (over: Partial<MarkerSpec> = {}): MarkerSpec => ({
@@ -27,6 +28,12 @@ describe("markerVisualSignature", () => {
     );
     expect(markerVisualSignature(marker())).not.toBe(
       markerVisualSignature(marker({ label: "83/1" })),
+    );
+  });
+
+  it("changes when the marker turns into a pin or back", () => {
+    expect(markerVisualSignature(marker())).not.toBe(
+      markerVisualSignature(marker({ pin: "unerledigt" })),
     );
   });
 
@@ -171,6 +178,76 @@ describe("leaflet marker label", () => {
       container.querySelector(".leaflet-tooltip-bottom .fms-badge")
         ?.textContent,
     ).toBe("6");
+  });
+});
+
+describe("leaflet site pin", () => {
+  const pin = {
+    lat: 53.55,
+    lng: 9.99,
+    iconUrl: sitePinDataUrl("unerledigt"),
+    pin: "unerledigt" as const,
+    label: "E 3 Verletzter Läufer",
+  };
+  const px = (v: string) => Number.parseFloat(v) || 0;
+
+  it("stands with its tip on the position at a fixed size", () => {
+    const { adapter, container } = mountLeafletMap();
+    adapter.setMarker("s1", pin);
+    const icon = container.querySelector<HTMLElement>(".leaflet-marker-icon");
+    expect(icon?.style.width).toBe(`${SITE_PIN_SIZE.width}px`);
+    expect(icon?.style.height).toBe(`${SITE_PIN_SIZE.height}px`);
+    // Leaflet rückt das Icon um den Anker zurück: die Spitze unten mittig.
+    expect(px(icon!.style.marginLeft)).toBe(-SITE_PIN_SIZE.width / 2);
+    expect(px(icon!.style.marginTop)).toBe(-SITE_PIN_SIZE.height);
+  });
+
+  it("puts the box beside the pin's head, not below it", () => {
+    const { adapter, container } = mountLeafletMap();
+    adapter.setMarker("s1", pin);
+    const tooltip = container.querySelector<HTMLElement>(
+      ".leaflet-tooltip-right.kartenzeichen-label",
+    );
+    expect(tooltip?.textContent).toBe("E 3 Verletzter Läufer");
+    expect(container.querySelector(".leaflet-tooltip-bottom")).toBeNull();
+  });
+
+  it("changes its colour when the Einsatz moves on", () => {
+    const { adapter, container } = mountLeafletMap();
+    adapter.setMarker("s1", pin);
+    adapter.setMarker("s1", {
+      ...pin,
+      iconUrl: sitePinDataUrl("laufend"),
+      pin: "laufend",
+    });
+    const icon = container.querySelector<HTMLImageElement>(
+      ".leaflet-marker-icon",
+    );
+    expect(icon?.src).toBe(sitePinDataUrl("laufend"));
+    expect(container.querySelectorAll(".leaflet-marker-icon")).toHaveLength(1);
+  });
+
+  it("is clickable and draggable like any Kartenzeichen", () => {
+    const { adapter, container } = mountLeafletMap();
+    const onClick = vi.fn();
+    adapter.setMarker("s1", { ...pin, draggable: true, onClick });
+    const icon = container.querySelector<HTMLElement>(".leaflet-marker-icon");
+    expect(icon?.classList.contains("leaflet-marker-draggable")).toBe(true);
+    icon?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(onClick).toHaveBeenCalled();
+  });
+
+  it("becomes a symbol with the box below again when it is no longer a pin", () => {
+    const { adapter, container } = mountLeafletMap();
+    adapter.setMarker("s1", pin);
+    adapter.setMarker("s1", {
+      ...pin,
+      iconUrl: "data:image/svg+xml,A",
+      pin: null,
+    });
+    const icon = container.querySelector<HTMLElement>(".leaflet-marker-icon");
+    expect(icon?.style.width).toBe("40px");
+    expect(container.querySelector(".leaflet-tooltip-bottom")).not.toBeNull();
   });
 });
 

@@ -6,6 +6,7 @@ import { render, screen, within } from "@/test/render";
 import { toPlacedSymbols } from "./placed-symbols";
 import { QUICK_SELECT } from "./quick-select";
 import { SymbolsPanel } from "./SymbolsPanel";
+import { sitePinDataUrl } from "./site-pin";
 import { aSymbol } from "./symbol.fixtures";
 
 const PUMP = aSymbol({
@@ -203,5 +204,71 @@ describe("SymbolsPanel", () => {
       screen.getByRole("button", { name: "Ohne Bezeichnung kopieren" }),
     );
     expect(onCopy).toHaveBeenLastCalledWith(unnamed.composition);
+  });
+
+  describe("own Einsatzstellen", () => {
+    const site = (
+      id: string,
+      number: number,
+      over: { assigned?: boolean; closed?: boolean } = {},
+    ) =>
+      aSymbol({
+        id,
+        composition: { grundzeichen: "anlass", text: `E ${number}` },
+        incident: {
+          number,
+          title: "Verletzter Läufer",
+          callSigns: over.assigned ? ["RK 83/1"] : [],
+          assigned: over.assigned ?? false,
+          closed: over.closed ?? false,
+          ownsSite: true,
+        },
+      });
+    const row = (name: string) =>
+      screen.getByText(name).closest("button") as HTMLElement;
+
+    it("lists a pin with its Einsatz, its state and the pin as icon", () => {
+      renderPanel({
+        symbols: [
+          site("a", 1),
+          site("b", 2, { assigned: true }),
+          site("c", 3, { closed: true }),
+        ],
+      });
+      expect(row("E 1 Verletzter Läufer")).toHaveTextContent("unerledigt");
+      expect(row("E 2 Verletzter Läufer")).toHaveTextContent("laufend");
+      expect(row("E 3 Verletzter Läufer")).toHaveTextContent("abgeschlossen");
+      expect(row("E 3 Verletzter Läufer")).not.toHaveTextContent("veraltet");
+      expect(
+        row("E 1 Verletzter Läufer").querySelector("img")?.getAttribute("src"),
+      ).toBe(sitePinDataUrl("unerledigt"));
+    });
+
+    it("offers no copy of a pin, it belongs to its Einsatz", () => {
+      renderPanel({ symbols: [site("a", 1)] });
+      expect(
+        screen.getByRole("button", {
+          name: "E 1 Verletzter Läufer bearbeiten",
+        }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /kopieren$/ })).toBeNull();
+    });
+
+    it("explains the pin colours in a legend, only when there are pins", () => {
+      renderPanel({ symbols: [PUMP] });
+      expect(
+        screen.queryByRole("list", { name: "Legende Einsatzstellen" }),
+      ).toBeNull();
+
+      renderPanel({ symbols: [site("a", 1)] });
+      const legend = screen.getByRole("list", {
+        name: "Legende Einsatzstellen",
+      });
+      expect(
+        within(legend)
+          .getAllByRole("listitem")
+          .map((i) => i.textContent),
+      ).toEqual(["unerledigt", "laufend", "abgeschlossen"]);
+    });
   });
 });

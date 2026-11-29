@@ -166,6 +166,7 @@ export function SituationMapView({
   onCloseSheet,
   closeSheetOnPhone,
   now,
+  onOpenIncident,
 }: SituationMapViewProps & {
   mapRef: RefObject<SituationMapHandle | null>;
   isDesktop: boolean | null;
@@ -176,6 +177,8 @@ export function SituationMapView({
   onCloseSheet: () => void;
   closeSheetOnPhone: () => void;
   now: number;
+  /** Öffnet einen Einsatz – ein Klick auf die Stecknadel seiner Einsatzstelle. */
+  onOpenIncident?: (number: number) => void;
 }) {
   const { run: runMapAction, closeError: closeMapError } =
     useNotifyingActionRunner(SITUATION_MAP);
@@ -256,7 +259,16 @@ export function SituationMapView({
             onMove={(id, lat, lng) =>
               void runMapAction(() => onMove(id, lat, lng))
             }
-            onSelect={setSelectedId}
+            onSelect={(id) => {
+              // Die Stecknadel einer selbst angelegten Einsatzstelle öffnet
+              // ihren Einsatz; bearbeiten lässt sie sich über die Liste.
+              const incident = symbols.find((s) => s.id === id)?.incident;
+              if (incident?.ownsSite && onOpenIncident) {
+                onOpenIncident(incident.number);
+              } else {
+                setSelectedId(id);
+              }
+            }}
             focusTarget={focusTarget}
             areas={areas}
             drawShape={drawShape}

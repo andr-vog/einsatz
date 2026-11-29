@@ -27,6 +27,7 @@ const incident = (over: Partial<SymbolIncident> = {}): SymbolIncident => ({
   number: 3,
   title: "Verletzter Läufer km 23",
   callSigns: ["RK 83/1", "RK 85/1"],
+  assigned: true,
   closed: false,
   ownsSite: true,
   ...over,
@@ -89,11 +90,12 @@ describe("withClosedIncidents", () => {
 });
 
 describe("forViewLink", () => {
-  it("shows an open Einsatz only as its number and hides closed ones", () => {
+  it("shows an open Einsatz only as its number and whether a vehicle is assigned, and hides closed ones", () => {
     expect(forViewLink(incident())).toEqual({
       number: 3,
       title: null,
       callSigns: [],
+      assigned: true,
       closed: false,
       ownsSite: true,
     });

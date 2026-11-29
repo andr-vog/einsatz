@@ -138,6 +138,7 @@ describe("loadReadOnlySituationMap", () => {
           number: 1,
           title: null,
           callSigns: [],
+          assigned: false,
           closed: false,
           ownsSite: true,
         },

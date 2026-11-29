@@ -1,6 +1,7 @@
 import type { AreaGeometry, AreaShape } from "./area";
 import type { ImagePlacement } from "./image-overlay";
 import type { LiveState } from "./live-state";
+import type { SitePinState } from "./site-pin";
 import type { SymbolVehicle } from "./symbol-label";
 import type { LatLng, MapView, ViewExtent } from "./view";
 
@@ -10,6 +11,11 @@ export interface MarkerSpec {
   lng: number;
   /** SVG-data:-URI des taktischen Zeichens; ohne Zeichen ist der Kasten der Marker. */
   iconUrl: string | null;
+  /**
+   * Eine Stecknadel (selbst angelegte Einsatzstelle) statt eines Zeichens:
+   * Spitze auf der Position, der Kasten rechts neben dem Kopf.
+   */
+  pin?: SitePinState | null;
   /** Bezeichnung, permanent als Kasten mittig unter dem Marker. */
   label?: string;
   /** Der Live-Punkt vor der Bezeichnung. */

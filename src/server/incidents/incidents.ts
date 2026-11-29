@@ -98,9 +98,12 @@ const COLUMNS = `id, frame_operation_id, number, title, keyword, address,
   closed_by`;
 
 /**
- * Das Zeichen einer neuen Einsatzstelle: DV-102-Grundzeichen „Anlass,
- * Ereignis“ ohne Symbol – ein Einsatz ist nicht immer eine verletzte Person.
- * Die Bezeichnung ist die Kurzform „E 3“.
+ * Die gespeicherte Komposition einer neuen Einsatzstelle: DV-102-Grundzeichen
+ * „Anlass, Ereignis“ ohne Symbol, Bezeichnung „E 3“. Auf der Lagekarte steht
+ * eine selbst angelegte Einsatzstelle als Stecknadel da (`owns_site`, siehe
+ * `site-pin.ts`); das Zeichen bleibt fachlich der Rückfall, sobald sie nicht
+ * mehr die eigene ist – etwa wenn ein späterer Einsatz die Einsatzstelle
+ * eines abgeschlossenen übernimmt.
  */
 export const INCIDENT_SITE_COMPOSITION: SymbolComposition = {
   grundzeichen: "anlass",
@@ -693,6 +696,7 @@ export async function listSymbolIncidents(
         number: r.number,
         title: r.title,
         callSigns: r.call_signs,
+        assigned: r.call_signs.length > 0,
         closed: r.closed,
         ownsSite: r.owns_site,
       },
