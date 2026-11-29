@@ -75,7 +75,7 @@ export interface Area {
 
 interface AreaRow {
   id: string;
-  operation_id: string;
+  frame_operation_id: string;
   geometry: AreaGeometry;
   color: string;
   opacity: number;
@@ -84,14 +84,14 @@ interface AreaRow {
 
 const toArea = (row: AreaRow): Area => ({
   id: row.id,
-  operationId: row.operation_id,
+  operationId: row.frame_operation_id,
   geometry: row.geometry,
   color: row.color,
   opacity: row.opacity,
   label: row.label,
 });
 
-const COLUMNS = "id, operation_id, geometry, color, opacity, label";
+const COLUMNS = "id, frame_operation_id, geometry, color, opacity, label";
 
 export async function createArea(
   db: Queryable,
@@ -101,7 +101,7 @@ export async function createArea(
   assertAreaGeometry(input.geometry);
   assertAreaStyle(input);
   const { rows } = await db.query<AreaRow>(
-    `INSERT INTO areas (id, operation_id, geometry, color, opacity, label)
+    `INSERT INTO areas (id, frame_operation_id, geometry, color, opacity, label)
      VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING ${COLUMNS}`,
     [
@@ -121,7 +121,7 @@ export async function listAreas(
   operationId: string,
 ): Promise<Area[]> {
   const { rows } = await db.query<AreaRow>(
-    `SELECT ${COLUMNS} FROM areas WHERE operation_id = $1 ORDER BY created_at ASC`,
+    `SELECT ${COLUMNS} FROM areas WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
     [operationId],
   );
   return rows.map(toArea);
@@ -137,7 +137,7 @@ export async function updateAreaStyle(
   assertUuid(id);
   assertAreaStyle(style);
   const { rows } = await db.query(
-    "UPDATE areas SET color = $3, opacity = $4, label = $5 WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "UPDATE areas SET color = $3, opacity = $4, label = $5 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [operationId, id, style.color, style.opacity, style.label],
   );
   assertFound(rows);
@@ -153,7 +153,7 @@ export async function updateAreaGeometry(
   assertUuid(id);
   assertAreaGeometry(geometry);
   const { rows } = await db.query(
-    "UPDATE areas SET geometry = $3 WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "UPDATE areas SET geometry = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [operationId, id, JSON.stringify(geometry)],
   );
   assertFound(rows);
@@ -167,7 +167,7 @@ export async function deleteArea(
   assertUuid(operationId);
   assertUuid(id);
   const { rows } = await db.query(
-    "DELETE FROM areas WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "DELETE FROM areas WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [operationId, id],
   );
   assertFound(rows);

@@ -214,7 +214,7 @@ describe("releaseVehicle", () => {
       vehicleId: rtw.id,
       actor: "anna",
     });
-    const { rows } = await db.query("SELECT 1 FROM operation_vehicles");
+    const { rows } = await db.query("SELECT 1 FROM frame_operation_vehicles");
     expect(rows).toHaveLength(2);
   });
 
@@ -797,10 +797,10 @@ describe("the database", () => {
       vehicleId: rtw.id,
       actor: "a",
     });
-    await expect(db.query("DELETE FROM operation_vehicles")).rejects.toThrow(
-      "Eingesetzte Fahrzeuge lassen sich nicht löschen",
-    );
-    await expect(db.query("TRUNCATE operation_vehicles")).rejects.toThrow(
+    await expect(
+      db.query("DELETE FROM frame_operation_vehicles"),
+    ).rejects.toThrow("Eingesetzte Fahrzeuge lassen sich nicht löschen");
+    await expect(db.query("TRUNCATE frame_operation_vehicles")).rejects.toThrow(
       "Eingesetzte Fahrzeuge lassen sich nicht löschen",
     );
   });
@@ -820,7 +820,7 @@ describe("the database", () => {
       actor: "a",
     });
     await db.query(
-      "UPDATE operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
+      "UPDATE frame_operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
       [id, symbol.id],
     );
     await db.query("DELETE FROM map_symbols WHERE id = $1", [symbol.id]);

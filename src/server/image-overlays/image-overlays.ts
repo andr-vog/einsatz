@@ -27,7 +27,7 @@ export interface ImageOverlay {
 
 interface ImageRow {
   id: string;
-  operation_id: string;
+  frame_operation_id: string;
   file_path: string;
   name: string;
   width_px: number;
@@ -42,7 +42,7 @@ interface ImageRow {
 
 const toOverlay = (row: ImageRow): ImageOverlay => ({
   id: row.id,
-  operationId: row.operation_id,
+  operationId: row.frame_operation_id,
   filePath: row.file_path,
   name: row.name,
   widthPx: row.width_px,
@@ -58,7 +58,7 @@ const toOverlay = (row: ImageRow): ImageOverlay => ({
 });
 
 const COLUMNS =
-  "id, operation_id, file_path, name, width_px, height_px, center_lat, center_lng, scale_m, rotation_deg, opacity, visible";
+  "id, frame_operation_id, file_path, name, width_px, height_px, center_lat, center_lng, scale_m, rotation_deg, opacity, visible";
 
 /**
  * Prüft eine Overlay-Platzierung wie ihre Geschwister (createArea/createMapSymbol):
@@ -90,7 +90,7 @@ export async function createImageOverlay(
   assertPlacement(p);
   const { rows } = await db.query<ImageRow>(
     `INSERT INTO image_overlays
-       (id, operation_id, file_path, name, width_px, height_px, center_lat, center_lng, scale_m, rotation_deg, opacity)
+       (id, frame_operation_id, file_path, name, width_px, height_px, center_lat, center_lng, scale_m, rotation_deg, opacity)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING ${COLUMNS}`,
     [
@@ -115,7 +115,7 @@ export async function listImageOverlays(
   operationId: string,
 ): Promise<ImageOverlay[]> {
   const { rows } = await db.query<ImageRow>(
-    `SELECT ${COLUMNS} FROM image_overlays WHERE operation_id = $1 ORDER BY created_at ASC`,
+    `SELECT ${COLUMNS} FROM image_overlays WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
     [operationId],
   );
   return rows.map(toOverlay);
@@ -143,7 +143,7 @@ export async function updateImagePlacement(
   assertUuid(id);
   assertPlacement(placement);
   const { rows } = await db.query(
-    "UPDATE image_overlays SET center_lat = $3, center_lng = $4, scale_m = $5, rotation_deg = $6, opacity = $7 WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "UPDATE image_overlays SET center_lat = $3, center_lng = $4, scale_m = $5, rotation_deg = $6, opacity = $7 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [
       operationId,
       id,
@@ -170,7 +170,7 @@ export async function replaceImageOverlayFile(
   assertUuid(operationId);
   assertUuid(id);
   const { rows } = await db.query(
-    "UPDATE image_overlays SET file_path = $3, name = $4, width_px = $5, height_px = $6 WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "UPDATE image_overlays SET file_path = $3, name = $4, width_px = $5, height_px = $6 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [operationId, id, file.filePath, file.name, file.widthPx, file.heightPx],
   );
   assertFound(rows);
@@ -186,7 +186,7 @@ export async function setImageOverlayVisibility(
   assertUuid(id);
   assertBoolean(visible, "Die Sichtbarkeit");
   const { rows } = await db.query(
-    "UPDATE image_overlays SET visible = $3 WHERE operation_id = $1 AND id = $2 RETURNING id",
+    "UPDATE image_overlays SET visible = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [operationId, id, visible],
   );
   assertFound(rows);
@@ -201,7 +201,7 @@ export async function deleteImageOverlay(
   assertUuid(operationId);
   assertUuid(id);
   const { rows } = await db.query<{ file_path: string }>(
-    "DELETE FROM image_overlays WHERE operation_id = $1 AND id = $2 RETURNING file_path",
+    "DELETE FROM image_overlays WHERE frame_operation_id = $1 AND id = $2 RETURNING file_path",
     [operationId, id],
   );
   assertFound(rows);

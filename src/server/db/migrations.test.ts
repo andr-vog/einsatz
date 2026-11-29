@@ -16,7 +16,7 @@ describe("migrate", () => {
       expect.arrayContaining([
         "users",
         "sessions",
-        "operations",
+        "frame_operations",
         "journal_entries",
       ]),
     );
@@ -289,5 +289,111 @@ describe("migrate", () => {
     await expect(
       db.query("UPDATE map_symbols SET position_source = 'device'"),
     ).rejects.toThrow(/position_source_check/);
+  });
+
+  it("renames the Einsatz to Rahmeneinsatz without losing any data", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "036_frame_operations.sql"),
+    );
+    const op = "00000000-0000-0000-0000-00000000000a";
+    const symbol = "00000000-0000-0000-0000-0000000000b1";
+    const user = "00000000-0000-0000-0000-0000000000c1";
+    const vehicle = "00000000-0000-0000-0000-0000000000d1";
+    await db.exec(`
+      INSERT INTO operations (id, name) VALUES ('${op}', 'Marathon');
+      INSERT INTO journal_entries (id, operation_id, number, text, type)
+        VALUES (gen_random_uuid(), '${op}', 1, 'Lage eröffnet', 'Notiz');
+      INSERT INTO map_symbols (id, operation_id, composition, lat, lng)
+        VALUES ('${symbol}', '${op}', '{}', 53.6, 10.1);
+      INSERT INTO areas (id, operation_id, geometry, color, opacity)
+        VALUES (gen_random_uuid(), '${op}', '{}', '#f00', 0.3);
+      INSERT INTO kml_overlays (id, operation_id, source_type, content)
+        VALUES (gen_random_uuid(), '${op}', 'file', '<kml/>');
+      INSERT INTO image_overlays (id, operation_id, file_path, width_px, height_px,
+          center_lat, center_lng, scale_m)
+        VALUES (gen_random_uuid(), '${op}', 'a.webp', 10, 10, 53.6, 10.1, 100);
+      INSERT INTO view_links (id, operation_id, token)
+        VALUES (gen_random_uuid(), '${op}', 'geheimer-token');
+      INSERT INTO stations (id, operation_id, name)
+        VALUES (gen_random_uuid(), '${op}', 'UHSt 3');
+      INSERT INTO operation_log (id, operation_id, kind, text)
+        VALUES (gen_random_uuid(), '${op}', 'traccar-zugeordnet', 'Gerät zugeordnet');
+      INSERT INTO users (id, username, password_hash, role)
+        VALUES ('${user}', 'mia', 'x', 'mitarbeit');
+      INSERT INTO operation_members (operation_id, user_id) VALUES ('${op}', '${user}');
+      INSERT INTO vehicles (id, call_sign, vehicle_type, default_leaders,
+          default_sub_leaders, default_crew)
+        VALUES ('${vehicle}', 'RK 83/1', 'RTW', 0, 1, 1);
+      INSERT INTO operation_vehicles (id, operation_id, vehicle_id, call_sign,
+          vehicle_type, leaders, sub_leaders, crew, map_symbol_id)
+        VALUES (gen_random_uuid(), '${op}', '${vehicle}', 'RK 83/1', 'RTW', 0, 1, 1, '${symbol}');
+    `);
+
+    await migrate(db);
+
+    const { rows: frame } = await db.query(
+      "SELECT id, name FROM frame_operations",
+    );
+    expect(frame).toEqual([{ id: op, name: "Marathon" }]);
+    for (const table of [
+      "journal_entries",
+      "map_symbols",
+      "areas",
+      "kml_overlays",
+      "image_overlays",
+      "view_links",
+      "stations",
+      "frame_operation_log",
+      "frame_operation_members",
+      "frame_operation_vehicles",
+    ]) {
+      const { rows } = await db.query<{ id: string }>(
+        `SELECT frame_operation_id AS id FROM ${table}`,
+      );
+      expect(rows, table).toEqual([{ id: op }]);
+    }
+    const { rows: links } = await db.query(
+      "SELECT token FROM view_links WHERE frame_operation_id = $1",
+      [op],
+    );
+    expect(links).toEqual([{ token: "geheimer-token" }]);
+    const { rows: vehicles } = await db.query(
+      "SELECT call_sign, map_symbol_id FROM frame_operation_vehicles",
+    );
+    expect(vehicles).toEqual([{ call_sign: "RK 83/1", map_symbol_id: symbol }]);
+
+    // Kein Tabellen-, Spalten-, Index-, Constraint-, Funktions- oder
+    // Triggername spricht mehr vom alten Einsatz.
+    const { rows: leftovers } = await db.query<{ name: string }>(
+      `SELECT name FROM (
+         SELECT relname::text AS name FROM pg_class
+           WHERE relnamespace = 'public'::regnamespace
+         UNION ALL SELECT column_name::text FROM information_schema.columns
+           WHERE table_schema = 'public'
+         UNION ALL SELECT conname::text FROM pg_constraint
+           WHERE connamespace = 'public'::regnamespace
+         UNION ALL SELECT proname::text FROM pg_proc
+           WHERE pronamespace = 'public'::regnamespace
+         UNION ALL SELECT tgname::text FROM pg_trigger WHERE NOT tgisinternal
+       ) names
+       WHERE name LIKE '%operation%' AND name NOT LIKE '%frame_operation%'`,
+    );
+    expect(leftovers).toEqual([]);
+
+    // Die Schutz-Trigger greifen unter den neuen Namen weiter.
+    await expect(db.query("DELETE FROM frame_operations")).rejects.toThrow(
+      /nicht löschen/,
+    );
+    await expect(db.query("TRUNCATE frame_operations CASCADE")).rejects.toThrow(
+      /nicht löschen/,
+    );
+    await expect(db.query("DELETE FROM frame_operation_log")).rejects.toThrow(
+      /nicht änderbar/,
+    );
+    await expect(
+      db.query("DELETE FROM frame_operation_vehicles"),
+    ).rejects.toThrow();
   });
 });

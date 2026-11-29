@@ -207,7 +207,7 @@ async function aDeployedVehicleIn(db: Db, operationId: string) {
   const vehicle = await aVehicle(db);
   const id = randomUUID();
   await db.query(
-    `INSERT INTO operation_vehicles (id, operation_id, vehicle_id, call_sign,
+    `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id, call_sign,
        vehicle_type, leaders, sub_leaders, crew)
      VALUES ($1, $2, $3, $4, 'RTW', 0, 1, 2)`,
     [id, operationId, vehicle.id, vehicle.callSign],

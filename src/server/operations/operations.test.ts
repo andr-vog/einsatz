@@ -143,8 +143,8 @@ describe("an Einsatz in the database", () => {
 
     for (const op of [running, closed]) {
       await expect(
-        db.query("DELETE FROM operations WHERE id = $1", [op.id]),
-      ).rejects.toThrow(/Einsätze lassen sich nicht löschen/);
+        db.query("DELETE FROM frame_operations WHERE id = $1", [op.id]),
+      ).rejects.toThrow(/Rahmeneinsätze lassen sich nicht löschen/);
       expect(await getOperation(db, op.id)).not.toBeNull();
     }
   });
@@ -152,8 +152,8 @@ describe("an Einsatz in the database", () => {
   it("cannot be emptied with TRUNCATE either", async () => {
     const db = await freshDb();
     const op = await insertOperation(db, { name: "Lage", description: null });
-    await expect(db.query("TRUNCATE operations CASCADE")).rejects.toThrow(
-      /Einsätze lassen sich nicht löschen/,
+    await expect(db.query("TRUNCATE frame_operations CASCADE")).rejects.toThrow(
+      /Rahmeneinsätze lassen sich nicht löschen/,
     );
     expect(await getOperation(db, op.id)).not.toBeNull();
   });

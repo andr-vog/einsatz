@@ -86,9 +86,10 @@ describe("assignMember", () => {
 
   it("refuses a closed Einsatz", async () => {
     const { db, op } = await setup();
-    await db.query("UPDATE operations SET status = 'closed' WHERE id = $1", [
-      op.id,
-    ]);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
     const carla = await aUser(db, "carla");
     await expect(assignMember(db, op.id, carla.id, "anna")).rejects.toThrow(
       "Der Einsatz ist abgeschlossen.",
@@ -118,9 +119,10 @@ describe("unassignMember in a closed Einsatz", () => {
     const { db, op } = await setup();
     const carla = await aUser(db, "carla");
     await assignMember(db, op.id, carla.id, "anna");
-    await db.query("UPDATE operations SET status = 'closed' WHERE id = $1", [
-      op.id,
-    ]);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
 
     await expect(unassignMember(db, op.id, carla.id, "anna")).rejects.toThrow(
       "Der Einsatz ist abgeschlossen.",

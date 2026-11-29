@@ -129,14 +129,14 @@ describe("journal", () => {
     );
   });
 
-  it("rejects a duplicate (operation_id, number) via the UNIQUE constraint", async () => {
+  it("rejects a duplicate (frame_operation_id, number) via the UNIQUE constraint", async () => {
     // Backstop hinter der Lock-basierten Nummerierung: selbst wenn zwei parallele
     // Anhänge dieselbe Nummer berechnen würden, weist die DB den zweiten ab.
     const db = await freshDb();
     const op = await anOperation(db);
     const insertRaw = (number: number) =>
       db.query(
-        `INSERT INTO journal_entries (id, operation_id, number, text, type)
+        `INSERT INTO journal_entries (id, frame_operation_id, number, text, type)
          VALUES ($1, $2, $3, $4, $5)`,
         [randomUUID(), op.id, number, "X", "manuell"],
       );

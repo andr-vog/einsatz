@@ -83,9 +83,10 @@ describe("Lageansicht page", () => {
 
   it("shows the Zuweisungen of a closed Einsatz read only", async () => {
     const op = await insertOperation(db, { name: "Lage", description: null });
-    await db.query("UPDATE operations SET status = 'closed' WHERE id = $1", [
-      op.id,
-    ]);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
     await actAs("fuehrung");
 
     const { props } = await visit(op.id);
@@ -186,9 +187,10 @@ describe("the vehicles on the Lageansicht page", () => {
 
   it("offers nothing to deploy in a closed Einsatz", async () => {
     const op = await withVehicles();
-    await db.query("UPDATE operations SET status = 'closed' WHERE id = $1", [
-      op.id,
-    ]);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
     await actAs("fuehrung");
 
     const { props } = await visit(op.id);

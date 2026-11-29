@@ -34,7 +34,7 @@ export interface OperationLogEntry {
 
 interface OperationLogRow {
   id: string;
-  operation_id: string;
+  frame_operation_id: string;
   occurred_at: string | Date;
   kind: OperationLogKind;
   actor: string | null;
@@ -43,14 +43,14 @@ interface OperationLogRow {
 
 const toEntry = (row: OperationLogRow): OperationLogEntry => ({
   id: row.id,
-  operationId: row.operation_id,
+  operationId: row.frame_operation_id,
   occurredAt: new Date(row.occurred_at),
   kind: row.kind,
   actor: row.actor,
   text: row.text,
 });
 
-const COLUMNS = "id, operation_id, occurred_at, kind, actor, text";
+const COLUMNS = "id, frame_operation_id, occurred_at, kind, actor, text";
 
 /** Hängt einen Eintrag an; ändern oder löschen lässt er sich danach nicht mehr. */
 export async function appendLogEntry(
@@ -64,7 +64,7 @@ export async function appendLogEntry(
 ): Promise<OperationLogEntry> {
   assertUuid(input.operationId);
   const { rows } = await db.query<OperationLogRow>(
-    `INSERT INTO operation_log (id, operation_id, kind, actor, text)
+    `INSERT INTO frame_operation_log (id, frame_operation_id, kind, actor, text)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING ${COLUMNS}`,
     [randomUUID(), input.operationId, input.kind, input.actor, input.text],
@@ -77,7 +77,7 @@ export async function listLogEntries(
   operationId: string,
 ): Promise<OperationLogEntry[]> {
   const { rows } = await db.query<OperationLogRow>(
-    `SELECT ${COLUMNS} FROM operation_log WHERE operation_id = $1 ORDER BY occurred_at ASC, id ASC`,
+    `SELECT ${COLUMNS} FROM frame_operation_log WHERE frame_operation_id = $1 ORDER BY occurred_at ASC, id ASC`,
     [operationId],
   );
   return rows.map(toEntry);
