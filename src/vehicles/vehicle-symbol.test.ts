@@ -6,7 +6,6 @@ describe("vehicleSymbolComposition", () => {
     expect(
       vehicleSymbolComposition({
         callSign: "RK 83/1",
-        vehicleType: "RTW",
         composition: {
           grundzeichen: "kraftfahrzeug-landgebunden",
           text: "alt",
@@ -15,28 +14,9 @@ describe("vehicleSymbolComposition", () => {
     ).toEqual({ grundzeichen: "kraftfahrzeug-landgebunden", text: "RK 83/1" });
   });
 
-  it("falls back to a sign by type", () => {
-    const of = (vehicleType: string) =>
-      vehicleSymbolComposition({
-        callSign: "X",
-        vehicleType,
-        composition: null,
-      });
-    expect(of("KTW")).toMatchObject({ symbol: "transport", text: "X" });
-    expect(of("RTW")).toEqual({
-      grundzeichen: "kraftfahrzeug-landgebunden",
-      fachaufgabe: "rettungswesen",
-      organisation: "hilfsorganisation",
-      text: "X",
-    });
-    expect(of("NEF")).toMatchObject({ fachaufgabe: "aerztliche-versorgung" });
-    expect(of("GW-San")).toMatchObject({ einheit: "gruppe" });
-    for (const type of ["ELW", "MTW", "sonstiges"]) {
-      expect(of(type)).toEqual({
-        grundzeichen: "kraftfahrzeug-landgebunden",
-        organisation: "hilfsorganisation",
-        text: "X",
-      });
-    }
+  it("gives a vehicle without sign in the Stammdaten a Kartenzeichen without sign", () => {
+    expect(
+      vehicleSymbolComposition({ callSign: "RK 85/1", composition: null }),
+    ).toEqual({ text: "RK 85/1" });
   });
 });

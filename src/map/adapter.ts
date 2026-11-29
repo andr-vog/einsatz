@@ -8,9 +8,9 @@ import type { LatLng, MapView, ViewExtent } from "./view";
 export interface MarkerSpec {
   lat: number;
   lng: number;
-  /** SVG-data:-URI des taktischen Zeichens. */
-  iconUrl: string;
-  /** Bezeichnung, permanent als Label rechts neben dem Marker. */
+  /** SVG-data:-URI des taktischen Zeichens; ohne Zeichen ist der Kasten der Marker. */
+  iconUrl: string | null;
+  /** Bezeichnung, permanent als Kasten mittig unter dem Marker. */
   label?: string;
   /** Der Live-Punkt vor der Bezeichnung. */
   live?: LiveState;

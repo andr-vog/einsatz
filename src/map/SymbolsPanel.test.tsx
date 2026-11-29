@@ -125,6 +125,14 @@ describe("SymbolsPanel", () => {
     ).toBeNull();
   });
 
+  it("marks a Kartenzeichen without tactical sign in its row", () => {
+    renderPanel({ symbols: [aSymbol({ composition: { text: "Zugtrupp" } })] });
+    const row = screen.getByText("Zugtrupp").closest("button") as HTMLElement;
+    expect(
+      within(row).getByLabelText("Ohne taktisches Zeichen"),
+    ).toBeInTheDocument();
+  });
+
   it("badges a stale Traccar symbol with the time of its last fix", () => {
     const comp = {
       grundzeichen: "kraftfahrzeug-landgebunden" as const,

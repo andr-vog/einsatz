@@ -1,4 +1,5 @@
 import { Badge, Button, Group, Image, Stack, Text } from "@mantine/core";
+import { IconTag } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { berlinTimeOfDay } from "@/strength/strength";
 import type { SymbolComposition } from "./composition";
@@ -40,7 +41,8 @@ export function SymbolsPanel({
       QUICK_SELECT.map((i) => ({
         id: i.id,
         label: i.label,
-        iconUrl: renderSymbolDataUrl(i.composition),
+        // Jede Schnellauswahl hat ein taktisches Zeichen.
+        iconUrl: renderSymbolDataUrl(i.composition) ?? "",
       })),
     [],
   );
@@ -51,7 +53,7 @@ export function SymbolsPanel({
       return {
         id: s.id,
         composition: s.composition,
-        iconUrl: marker?.iconUrl ?? renderSymbolDataUrl(s.composition),
+        iconUrl: marker ? marker.iconUrl : renderSymbolDataUrl(s.composition),
         name: s.composition.text?.trim() || "Ohne Bezeichnung",
         labelled: Boolean(s.composition.text?.trim()),
         liveState: marker?.live ?? "none",
@@ -90,7 +92,17 @@ export function SymbolsPanel({
               onJump={() => onJump(row.lat, row.lng)}
               onEdit={() => onEdit(row.id)}
               onCopy={() => onCopy(row.composition)}
-              icon={<Image src={row.iconUrl} alt="" w={22} h={22} />}
+              icon={
+                row.iconUrl ? (
+                  <Image src={row.iconUrl} alt="" w={22} h={22} />
+                ) : (
+                  <IconTag
+                    size={22}
+                    stroke={1.5}
+                    aria-label="Ohne taktisches Zeichen"
+                  />
+                )
+              }
               meta={
                 row.stale ? (
                   <Badge size="xs" color="orange">

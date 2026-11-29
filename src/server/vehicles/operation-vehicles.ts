@@ -522,8 +522,9 @@ export async function linkVehicleSymbol(
 }
 
 /**
- * Legt für das Fahrzeug ein Kartenzeichen an (sein Zeichen, sonst eines nach
- * Typ, mit dem Funkrufnamen als Bezeichnung), manuell verortet an `lat`/`lng`,
+ * Legt für das Fahrzeug ein Kartenzeichen an (sein Zeichen aus den Stammdaten,
+ * ohne eines keines, mit dem Funkrufnamen als Bezeichnung), manuell verortet
+ * an `lat`/`lng`,
  * und verknüpft es; eine bisherige Verknüpfung wird ersetzt.
  */
 export async function createVehicleSymbol(

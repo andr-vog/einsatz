@@ -1,29 +1,44 @@
 /*
- * Beschriftung eines Kartenzeichens: kein weißer Kasten, sondern reiner Text mit
- * weißem Halo, damit er über der Karte gut lesbar bleibt, ohne viel Fläche zu
- * verdecken. Etwas größere, fette Schrift. Gilt nur für Marker-Labels
- * (className "kartenzeichen-label"), nicht für Bereichs-Tooltips.
+ * Der Kasten eines Kartenzeichens: kompakter weißer Kasten mit dünnem Rand
+ * und etwas Schatten, kleine Schrift; darin Live-Punkt, Bezeichnung und der
+ * Status eines verknüpften Fahrzeugs. Mit taktischem Zeichen steht er mittig
+ * darunter (Tooltip, className "kartenzeichen-label"), ohne Zeichen ist er
+ * selbst der Marker (divIcon, className "kartenzeichen-box"). Gilt nur für
+ * Kartenzeichen, nicht für Bereichs-Tooltips.
  */
-.leaflet-tooltip.kartenzeichen-label {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0;
+.leaflet-tooltip.kartenzeichen-label,
+.kartenzeichen-box .symbol-label {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  padding: 1px 4px;
   color: #1a1a1a;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
   white-space: nowrap;
-  /* Weißer Rand um die Schrift (Halo) für Kontrast auf beliebigem Kartengrund. */
-  text-shadow:
-    -1px -1px 0 #fff,
-    1px -1px 0 #fff,
-    -1px 1px 0 #fff,
-    1px 1px 0 #fff,
-    0 0 3px #fff;
 }
 
-/* Das Tooltip-Pfeilchen entfällt ohne Kasten. */
-.leaflet-tooltip-right.kartenzeichen-label::before,
-.leaflet-tooltip-left.kartenzeichen-label::before {
+/* Das Tooltip-Pfeilchen und sein Abstand entfallen; der Kasten sitzt direkt
+   unter dem Zeichen. */
+.leaflet-tooltip-bottom.kartenzeichen-label {
+  margin-top: 0;
+}
+.leaflet-tooltip-bottom.kartenzeichen-label::before {
   display: none;
+}
+
+/* Ohne Zeichen: Der Marker hat keine eigene Größe, der Kasten steht mittig
+   auf der Position. */
+.leaflet-marker-icon.kartenzeichen-box {
+  background: none;
+  border: none;
+}
+.kartenzeichen-box .symbol-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
 }

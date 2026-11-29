@@ -109,4 +109,35 @@ describe("AdvancedSymbolForm", () => {
       expect.stringMatching(/^data:image\/svg/),
     );
   });
+
+  it("places a Kartenzeichen without tactical sign, only with its Bezeichnung", async () => {
+    const onSubmit = vi.fn();
+    render(<AdvancedSymbolForm submitLabel="Platzieren" onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("Bezeichnung"), {
+      target: { value: "Zugtrupp" },
+    });
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Ohne taktisches Zeichen" }),
+    );
+
+    expect(screen.queryByAltText("Vorschau")).toBeNull();
+    expect(
+      screen.getByRole("combobox", { name: "Grundzeichen" }),
+    ).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Platzieren" }));
+    expect(onSubmit).toHaveBeenCalledWith({ text: "Zugtrupp" });
+  });
+
+  it("keeps a Kartenzeichen without tactical sign so when editing it", () => {
+    render(
+      <AdvancedSymbolForm
+        initial={{ text: "Zugtrupp" }}
+        submitLabel="Speichern"
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("switch", { name: "Ohne taktisches Zeichen" }),
+    ).toBeChecked();
+  });
 });

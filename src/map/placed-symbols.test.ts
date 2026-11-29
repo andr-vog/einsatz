@@ -92,4 +92,13 @@ describe("toPlacedSymbols", () => {
     expect(placed.vehicle).toEqual({ status: 3, speechRequest: 5 });
     expect(toPlacedSymbols([symbol()], NOW)[0].vehicle).toBeNull();
   });
+
+  it("gives a Kartenzeichen without tactical sign no icon, so its box is the marker", () => {
+    const [placed] = toPlacedSymbols(
+      [symbol({ composition: { text: "Zugtrupp" } })],
+      NOW,
+    );
+    expect(placed.iconUrl).toBeNull();
+    expect(placed.label).toBe("Zugtrupp");
+  });
 });
