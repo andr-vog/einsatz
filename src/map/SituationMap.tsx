@@ -29,8 +29,9 @@ export interface PlacedSymbol {
   id: string;
   lat: number;
   lng: number;
-  iconUrl: string;
-  /** Bezeichnung, als Label rechts neben dem Marker (oder keine). */
+  /** Das taktische Zeichen; ohne ist der Kasten mit der Bezeichnung der Marker. */
+  iconUrl: string | null;
+  /** Bezeichnung, als Kasten mittig unter dem Marker (oder keine). */
   label?: string;
   /** 0–1; für ausgegraute (veraltete) Kartenzeichen. */
   opacity?: number;

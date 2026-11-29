@@ -64,35 +64,46 @@ export function createMarkerLayers(map: L.Map) {
 }
 
 const iconFor = (spec: MarkerSpec) =>
-  L.icon({
-    iconUrl: spec.iconUrl,
-    iconSize: [MARKER_SIZE, MARKER_SIZE],
-    iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
-    // Das Bezeichnungs-Tooltip (direction "right") setzt am Anker an. Ohne
-    // Versatz läge es über dem Symbol; um die rechte Symbolhälfte plus 6 px
-    // für den Tooltip-Pfeil nach rechts rücken, damit die Beschriftung
-    // vollständig neben dem Zeichen steht.
-    tooltipAnchor: [MARKER_SIZE / 2 + 6, 0],
+  spec.iconUrl
+    ? L.icon({
+        iconUrl: spec.iconUrl,
+        iconSize: [MARKER_SIZE, MARKER_SIZE],
+        iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
+        // Der Kasten mit der Bezeichnung (direction "bottom") setzt am Anker
+        // an; um die untere Symbolhälfte nach unten gerückt, steht er mittig
+        // unter dem Zeichen. 4 px weniger, weil das SVG unten etwas Rand lässt:
+        // Zeichen und Kasten sollen eine Einheit ergeben.
+        tooltipAnchor: [0, MARKER_SIZE / 2 - 4],
+      })
+    : // Ohne taktisches Zeichen ist der Kasten selbst der Marker: mittig auf
+      // der Position, verschiebbar und anklickbar wie ein Zeichen (siehe CSS).
+      L.divIcon({
+        html: labelOf(spec),
+        className: "kartenzeichen-box",
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      });
+
+/** Der Kasten: Live-Punkt, Bezeichnung, Status; ohne alles „Ohne Bezeichnung“. */
+const labelOf = (spec: MarkerSpec) =>
+  symbolLabel({
+    label:
+      spec.label ||
+      (spec.iconUrl || spec.vehicle ? undefined : "Ohne Bezeichnung"),
+    live: spec.live ?? "none",
+    vehicle: spec.vehicle,
   });
 
-// Bezeichnung als permanentes Label rechts neben dem Marker (statt im Symbol),
-// mit Live-Punkt davor und dem Status eines verknüpften Fahrzeugs dahinter.
-// Eigene Klasse: kastenlos mit weißem Halo statt weißem Kasten (siehe CSS).
+// Mit taktischem Zeichen steht der Kasten als permanentes Tooltip mittig
+// unter dem Marker; ohne Zeichen trägt der Marker ihn selbst (iconFor).
 function applyLabel(marker: L.Marker, spec: MarkerSpec) {
   marker.unbindTooltip();
-  if (spec.label || spec.vehicle)
-    marker.bindTooltip(
-      symbolLabel({
-        label: spec.label,
-        live: spec.live ?? "none",
-        vehicle: spec.vehicle,
-      }),
-      {
-        permanent: true,
-        direction: "right",
-        className: "kartenzeichen-label",
-      },
-    );
+  if (spec.iconUrl && (spec.label || spec.vehicle))
+    marker.bindTooltip(labelOf(spec), {
+      permanent: true,
+      direction: "bottom",
+      className: "kartenzeichen-label",
+    });
 }
 
 /**

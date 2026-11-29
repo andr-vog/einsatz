@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MarkerSpec } from "./adapter";
 import { mountLeafletMap } from "./leaflet-map.fixtures";
 import { markerVisualSignature } from "./leaflet-markers";
@@ -47,39 +47,75 @@ describe("markerVisualSignature", () => {
 describe("leaflet marker label", () => {
   const spec = { lat: 53.55, lng: 9.99, iconUrl: "data:image/svg+xml,A" };
 
-  it("places the Bezeichnung tooltip to the right of the symbol icon", () => {
+  it("places the label as a box centred below the symbol icon", () => {
     const { adapter, container } = mountLeafletMap();
     adapter.setMarker("s1", { ...spec, label: "83/1" });
 
     const tooltip = container.querySelector<HTMLElement>(
-      ".leaflet-tooltip-right",
+      ".leaflet-tooltip-bottom",
     );
     const icon = container.querySelector<HTMLElement>(".leaflet-marker-icon");
     expect(tooltip).not.toBeNull();
     expect(icon).not.toBeNull();
     expect(tooltip?.textContent).toBe("83/1");
-    // Eigene Klasse als CSS-Haken (kastenlos, Halo, größere Schrift).
+    // Eigene Klasse als CSS-Haken (weißer Kasten, kleine Schrift).
     expect(tooltip?.classList.contains("kartenzeichen-label")).toBe(true);
 
-    // Linke Kante eines Leaflet-Elements: entweder translate3d(X…) oder (in jsdom
-    // ohne 3D-Transform) das inline-left, jeweils plus margin-left (der Anker).
+    // Obere Kante eines Leaflet-Elements: translate3d(…, Y) oder (in jsdom
+    // ohne 3D-Transform) das inline-top, jeweils plus margin-top (der Anker).
     const px = (v: string) => Number.parseFloat(v) || 0;
-    const leftEdge = (el: HTMLElement) => {
-      const t = /translate3d\((-?\d+(?:\.\d+)?)px/.exec(el.style.transform);
-      const base = t ? Number(t[1]) : px(el.style.left);
-      return base + px(el.style.marginLeft);
+    const topEdge = (el: HTMLElement) => {
+      const t = /translate3d\([^,]+,\s*(-?\d+(?:\.\d+)?)px/.exec(
+        el.style.transform,
+      );
+      const base = t ? Number(t[1]) : px(el.style.top);
+      return base + px(el.style.marginTop);
     };
-    const iconRight = leftEdge(icon!) + px(icon!.style.width); // iconSize.x = 40
-    const tooltipLeft = leftEdge(tooltip!);
+    const iconBottom = topEdge(icon!) + px(icon!.style.height); // iconSize.y = 40
 
-    // Die Beschriftung beginnt rechts der rechten Symbolkante – keine Überlappung.
-    expect(tooltipLeft).toBeGreaterThanOrEqual(iconRight);
+    // Der Kasten schließt dicht an das Zeichen an: Er beginnt knapp über der
+    // unteren Kante des Icons, deren letzte Pixel das SVG leer lässt.
+    const gap = topEdge(tooltip!) - iconBottom;
+    expect(gap).toBeGreaterThanOrEqual(-6);
+    expect(gap).toBeLessThanOrEqual(0);
+  });
+
+  it("draws a Kartenzeichen without tactical sign as the box itself, clickable and draggable", () => {
+    const { adapter, container } = mountLeafletMap();
+    const onClick = vi.fn();
+    adapter.setMarker("s1", {
+      lat: 53.55,
+      lng: 9.99,
+      iconUrl: null,
+      label: "Zugtrupp",
+      live: "none",
+      draggable: true,
+      onClick,
+    });
+
+    const marker = container.querySelector<HTMLElement>(
+      ".leaflet-marker-icon.kartenzeichen-box",
+    );
+    expect(marker).not.toBeNull();
+    expect(marker?.textContent).toBe("Zugtrupp");
+    expect(marker?.querySelector("img")).toBeNull();
+    expect(container.querySelector(".leaflet-tooltip")).toBeNull();
+    expect(marker?.classList.contains("leaflet-marker-draggable")).toBe(true);
+    marker?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(onClick).toHaveBeenCalled();
+
+    // Bekommt es ein Zeichen, wird wieder das Zeichen mit Kasten darunter daraus.
+    adapter.setMarker("s1", { ...spec, label: "Zugtrupp" });
+    expect(container.querySelector(".kartenzeichen-box")).toBeNull();
+    expect(
+      container.querySelector(".leaflet-tooltip-bottom")?.textContent,
+    ).toBe("Zugtrupp");
   });
 
   it("shows a Bezeichnung containing HTML as text, also after it changes", () => {
     const { adapter, container } = mountLeafletMap();
     const tooltip = () =>
-      container.querySelector<HTMLElement>(".leaflet-tooltip-right");
+      container.querySelector<HTMLElement>(".leaflet-tooltip-bottom");
 
     adapter.setMarker("s1", { ...spec, label: "<img src=x onerror=alert(1)>" });
     expect(tooltip()?.textContent).toBe("<img src=x onerror=alert(1)>");
@@ -93,7 +129,7 @@ describe("leaflet marker label", () => {
   it("puts the Live-Punkt before the Bezeichnung and the vehicle's status after it, and updates both", () => {
     const { adapter, container } = mountLeafletMap();
     const tooltip = () =>
-      container.querySelector<HTMLElement>(".leaflet-tooltip-right");
+      container.querySelector<HTMLElement>(".leaflet-tooltip-bottom");
 
     adapter.setMarker("s1", {
       ...spec,
@@ -125,7 +161,8 @@ describe("leaflet marker label", () => {
       vehicle: { status: 6, speechRequest: null },
     });
     expect(
-      container.querySelector(".leaflet-tooltip-right .fms-badge")?.textContent,
+      container.querySelector(".leaflet-tooltip-bottom .fms-badge")
+        ?.textContent,
     ).toBe("6");
   });
 });

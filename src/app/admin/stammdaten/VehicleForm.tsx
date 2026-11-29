@@ -17,7 +17,7 @@ import { ErrorAlert } from "@/app/ErrorAlert";
 import { useActionRunner } from "@/app/useActionRunner";
 import { AdvancedSymbolForm } from "@/map/AdvancedSymbolForm";
 import type { SymbolComposition } from "@/map/composition";
-import { renderSymbolDataUrl } from "@/map/tactical-symbol";
+import { hasTacticalSign, renderSymbolDataUrl } from "@/map/tactical-symbol";
 import {
   type Crew,
   VEHICLE_TYPES,
@@ -156,7 +156,7 @@ export function VehicleForm({
         {composition && (
           <Image
             alt="Taktisches Zeichen"
-            src={renderSymbolDataUrl(composition)}
+            src={renderSymbolDataUrl(composition) ?? undefined}
             w={40}
             h={40}
           />
@@ -209,7 +209,8 @@ export function VehicleForm({
           initial={composition ?? undefined}
           submitLabel="Übernehmen"
           onSubmit={(value) => {
-            setComposition(value);
+            // Ohne taktisches Zeichen hat das Fahrzeug eben keines.
+            setComposition(hasTacticalSign(value) ? value : null);
             setComposing(false);
           }}
         />

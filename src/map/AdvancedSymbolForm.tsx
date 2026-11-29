@@ -1,6 +1,15 @@
 "use client";
 
-import { Button, Group, Image, Select, Stack, TextInput } from "@mantine/core";
+import {
+  Button,
+  Group,
+  Image,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+} from "@mantine/core";
 import {
   einheiten,
   fachaufgaben,
@@ -15,7 +24,7 @@ import {
   MAX_COMPOSITION_FIELD_LENGTH,
   type SymbolComposition,
 } from "./composition";
-import { renderSymbolDataUrl } from "./tactical-symbol";
+import { hasTacticalSign, renderSymbolDataUrl } from "./tactical-symbol";
 
 export interface AdvancedSymbolFormProps {
   initial?: SymbolComposition;
@@ -49,19 +58,32 @@ export function AdvancedSymbolForm({
     initial ?? DEFAULTS,
   );
 
+  // Ohne taktisches Zeichen steht nur die Bezeichnung als Kasten auf der
+  // Karte; die Achsen bleiben gemerkt, falls es sich jemand anders überlegt.
+  const [withoutSign, setWithoutSign] = useState(
+    initial !== undefined && !hasTacticalSign(initial),
+  );
+  const submitted: SymbolComposition = withoutSign
+    ? composition.text
+      ? { text: composition.text }
+      : {}
+    : composition;
+  const preview = withoutSign ? null : renderSymbolDataUrl(composition);
+
   const setAxis = (key: keyof SymbolComposition) => (value: string | null) =>
     setComposition((c) => ({ ...c, [key]: value ?? undefined }));
 
   return (
     <Stack>
-      <Group justify="center">
-        <Image
-          alt="Vorschau"
-          src={renderSymbolDataUrl(composition)}
-          w={64}
-          h={64}
-          fit="contain"
-        />
+      <Group justify="center" mih={64}>
+        {preview ? (
+          <Image alt="Vorschau" src={preview} w={64} h={64} fit="contain" />
+        ) : (
+          <Text size="sm" c="dimmed">
+            Ohne taktisches Zeichen: Die Bezeichnung steht als Kasten auf der
+            Karte.
+          </Text>
+        )}
       </Group>
       <TextInput
         label="Bezeichnung"
@@ -72,7 +94,13 @@ export function AdvancedSymbolForm({
           setComposition((c) => ({ ...c, text: value || undefined }));
         }}
       />
+      <Switch
+        label="Ohne taktisches Zeichen"
+        checked={withoutSign}
+        onChange={(e) => setWithoutSign(e.currentTarget.checked)}
+      />
       <Select
+        disabled={withoutSign}
         comboboxProps={comboboxProps}
         label="Organisation"
         data={options(organisationen)}
@@ -80,6 +108,7 @@ export function AdvancedSymbolForm({
         onChange={setAxis("organisation")}
       />
       <Select
+        disabled={withoutSign}
         comboboxProps={comboboxProps}
         label="Grundzeichen"
         data={options(grundzeichen)}
@@ -88,6 +117,7 @@ export function AdvancedSymbolForm({
         searchable
       />
       <Select
+        disabled={withoutSign}
         comboboxProps={comboboxProps}
         label="Fachaufgabe"
         data={options(fachaufgaben)}
@@ -97,6 +127,7 @@ export function AdvancedSymbolForm({
         searchable
       />
       <Select
+        disabled={withoutSign}
         comboboxProps={comboboxProps}
         label="Größenordnung"
         data={options(einheiten)}
@@ -105,6 +136,7 @@ export function AdvancedSymbolForm({
         clearable
       />
       <Select
+        disabled={withoutSign}
         comboboxProps={comboboxProps}
         label="Verwaltungsstufe"
         data={options(verwaltungsstufen)}
@@ -113,6 +145,7 @@ export function AdvancedSymbolForm({
         clearable
       />
       <Select
+        disabled={withoutSign}
         comboboxProps={comboboxProps}
         label="Funktion"
         data={options(funktionen)}
@@ -121,6 +154,7 @@ export function AdvancedSymbolForm({
         clearable
       />
       <Select
+        disabled={withoutSign}
         comboboxProps={comboboxProps}
         label="Symbol"
         data={options(symbole)}
@@ -131,7 +165,7 @@ export function AdvancedSymbolForm({
       />
       <Group justify="flex-end">
         <Button
-          onClick={() => onSubmit(composition)}
+          onClick={() => onSubmit(submitted)}
           loading={busy}
           disabled={busy}
         >

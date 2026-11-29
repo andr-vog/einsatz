@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderSymbolDataUrl } from "./tactical-symbol";
+import { hasTacticalSign, renderSymbolDataUrl } from "./tactical-symbol";
 
 describe("renderSymbolDataUrl", () => {
   it("renders a composition to an SVG data URI", () => {
@@ -9,11 +9,20 @@ describe("renderSymbolDataUrl", () => {
       organisation: "hilfsorganisation",
     });
     expect(url).toMatch(/^data:image\/svg\+xml/);
-    expect(url.length).toBeGreaterThan(20);
+    expect(url?.length).toBeGreaterThan(20);
   });
 
-  it("renders a composition lacking grundzeichen/symbol without throwing", () => {
-    expect(renderSymbolDataUrl({ organisation: "hilfsorganisation" })).toMatch(
+  it("renders nothing for a Kartenzeichen without tactical sign", () => {
+    for (const composition of [
+      {},
+      { text: "Zugtrupp" },
+      { organisation: "hilfsorganisation", fachaufgabe: "rettungswesen" },
+    ]) {
+      expect(hasTacticalSign(composition)).toBe(false);
+      expect(renderSymbolDataUrl(composition)).toBeNull();
+    }
+    expect(hasTacticalSign({ symbol: "transport" })).toBe(true);
+    expect(renderSymbolDataUrl({ symbol: "transport" })).toMatch(
       /^data:image\/svg\+xml/,
     );
   });

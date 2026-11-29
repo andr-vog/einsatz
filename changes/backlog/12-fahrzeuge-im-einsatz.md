@@ -14,7 +14,7 @@ Ein Fahrzeug aus der Fahrzeugliste (Stammdaten) lässt sich in einen Einsatz ein
 ## Anforderungen
 
 ### Einsetzen
-- In der Lageansicht eine Liste der aktiven Fahrzeuge, die im Einsatz noch nicht eingesetzt sind. Einsetzen platziert ein Kartenzeichen mit dem Funkrufnamen als Bezeichnung und dem taktischen Zeichen des Fahrzeugs (sonst ein Standardzeichen nach Typ).
+- In der Lageansicht eine Liste der aktiven Fahrzeuge, die im Einsatz noch nicht eingesetzt sind. Einsetzen platziert ein Kartenzeichen mit dem Funkrufnamen als Bezeichnung und dem taktischen Zeichen des Fahrzeugs (ohne Zeichen in den Stammdaten ein Kartenzeichen ohne taktisches Zeichen, bei dem der Funkrufname als Kasten selbst auf der Position steht).
 - Beim Einsetzen wird die Traccar-Verknüpfung des Fahrzeugs an das Kartenzeichen übernommen (bestehende Zuordnung am Kartenzeichen, `traccar-zugeordnet` im technischen Einsatzprotokoll). Eine bekannte Position bewegt das Kartenzeichen sofort dorthin, sonst wird es an der gewählten Stelle platziert.
 - Ein Fahrzeug ist je Einsatz höchstens einmal eingesetzt; ein eingesetztes Fahrzeug verschwindet aus der Liste der noch nicht eingesetzten.
 - Das Kartenzeichen merkt sich, aus welchem Fahrzeug es entstand (Verweis auf die Stammdaten), damit Übersicht und Statistik später darauf aufbauen können.
