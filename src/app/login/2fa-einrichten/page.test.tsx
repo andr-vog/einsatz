@@ -174,7 +174,7 @@ describe("EnrollmentPage", () => {
   it("sends a signed-in user to the overview", async () => {
     await actAs("fuehrung");
     await expect(EnrollmentPage()).rejects.toMatchObject({
-      redirectTo: "/operations",
+      redirectTo: "/rahmeneinsaetze",
     });
   });
 });

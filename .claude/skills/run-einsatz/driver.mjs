@@ -108,7 +108,7 @@ const commands = {
       .locator("input[name=password]")
       .fill(process.env.ADMIN_PASSWORD ?? "");
     await page.getByRole("button", { name: "Anmelden" }).click();
-    await page.waitForURL("**/operations", { timeout: 30_000 });
+    await page.waitForURL("**/rahmeneinsaetze", { timeout: 30_000 });
     return page.url();
   },
   async click(sel) {

@@ -26,7 +26,7 @@ export default async function AccountPage() {
     <Container size="sm" py="lg">
       <Stack>
         <Group justify="space-between">
-          <BackLink href="/operations" label="Einsätze" />
+          <BackLink href="/rahmeneinsaetze" label="Einsätze" />
           <form action={logoutAction}>
             <Button type="submit" variant="subtle" size="sm">
               Abmelden

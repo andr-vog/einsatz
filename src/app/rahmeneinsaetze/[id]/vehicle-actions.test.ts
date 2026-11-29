@@ -312,7 +312,9 @@ describe("vehicle actions", () => {
           crew: 2,
         }),
     ]) {
-      await expect(call()).rejects.toMatchObject({ redirectTo: "/operations" });
+      await expect(call()).rejects.toMatchObject({
+        redirectTo: "/rahmeneinsaetze",
+      });
     }
     expect((await listFrameOperationVehicles(db(), other.id))[0].status).toBe(
       2,

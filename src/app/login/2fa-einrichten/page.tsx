@@ -18,7 +18,7 @@ import { EnrollmentDone, EnrollmentForm } from "./EnrollmentForm";
  * „2FA für alle“); ohne gültige Vor-Anmeldung zurück zur Anmeldung.
  */
 export default async function EnrollmentPage() {
-  if (await getCurrentUser()) redirect("/operations");
+  if (await getCurrentUser()) redirect("/rahmeneinsaetze");
   const db = getDb();
   const token = await loginChallengeToken();
   if (!token) redirect("/login");

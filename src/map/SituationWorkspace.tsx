@@ -128,7 +128,7 @@ export function SituationWorkspace({
 }: SituationWorkspaceProps) {
   const router = useRouter();
   const { connected } = eventsHook(
-    `/operations/${frameOperationId}/events`,
+    `/rahmeneinsaetze/${frameOperationId}/events`,
     () => router.refresh(),
   );
   useEffect(() => closeLageansichtNotifications, []);

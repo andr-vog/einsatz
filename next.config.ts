@@ -16,6 +16,18 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "1mb",
   },
   poweredByHeader: false,
+  // Der Einsatz heißt seit Spezifikation 13 Rahmeneinsatz. Alte Lesezeichen
+  // und offene Tabs führen dauerhaft (308, Methode bleibt) auf die neuen
+  // Routen, samt Unterpfaden und Query. Ansichtslinks (/view) sind unberührt.
+  async redirects() {
+    return [
+      {
+        source: "/operations/:path*",
+        destination: "/rahmeneinsaetze/:path*",
+        permanent: true,
+      },
+    ];
+  },
   // Die Content-Security-Policy setzt src/proxy.ts je Seite (Nonce).
   async headers() {
     return [

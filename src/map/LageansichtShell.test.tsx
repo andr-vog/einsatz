@@ -234,7 +234,7 @@ describe("LageansichtShell", () => {
       await openMenu(testId);
       expect(
         await screen.findByRole("menuitem", { name: "Zurück zu Einsätze" }),
-      ).toHaveAttribute("href", "/operations");
+      ).toHaveAttribute("href", "/rahmeneinsaetze");
     });
 
     it.each([

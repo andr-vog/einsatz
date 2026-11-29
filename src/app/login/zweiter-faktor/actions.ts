@@ -58,5 +58,5 @@ export async function secondFactorAction(
     ip,
     result.method,
   );
-  redirect("/operations");
+  redirect("/rahmeneinsaetze");
 }

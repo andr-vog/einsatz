@@ -33,19 +33,19 @@ describe("useUploads", () => {
       "a KML file",
       (uploads: ReturnType<typeof useUploads>) =>
         uploads.onAddKmlFile("abschnitte.kml", "<kml/>"),
-      ["/operations/op-x/kml", "POST"],
+      ["/rahmeneinsaetze/op-x/kml", "POST"],
     ],
     [
       "a Bild-Overlay",
       (uploads: ReturnType<typeof useUploads>) =>
         uploads.onAddImage(plan, view),
-      ["/operations/op-x/overlays", "POST"],
+      ["/rahmeneinsaetze/op-x/overlays", "POST"],
     ],
     [
       "a Bild-Overlay's new file",
       (uploads: ReturnType<typeof useUploads>) =>
         uploads.onReplaceImage("i1", plan),
-      ["/operations/op-x/overlays/i1", "PUT"],
+      ["/rahmeneinsaetze/op-x/overlays/i1", "PUT"],
     ],
   ])(
     "sends %s to the Einsatz's route, then refreshes the page",

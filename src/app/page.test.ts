@@ -14,7 +14,7 @@ expectPublicPage(Home);
 describe("start page", () => {
   it("sends every caller to the overview", () => {
     expect(() => Home()).toThrow(
-      expect.objectContaining({ redirectTo: "/operations" }),
+      expect.objectContaining({ redirectTo: "/rahmeneinsaetze" }),
     );
   });
 });

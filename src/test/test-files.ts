@@ -177,7 +177,7 @@ function actionChecks(source: string): RequiredChecks {
     ["expectEveryActionRequiresLogin"],
     ["expectBadCallsRejected"],
   ];
-  if (source.startsWith("src/app/operations/[id]/")) {
+  if (source.startsWith("src/app/rahmeneinsaetze/[id]/")) {
     helpers.push(["expectForeignObjectsRejected"]);
   }
   return { definedIn: "src/test/action-checks.ts", helpers };
@@ -192,7 +192,10 @@ function routeChecks(source: string, content: string): RequiredChecks {
     ],
   ];
   if (hasObjectIdInPath(source)) helpers.push(["expectNonUuidObjectIdRefused"]);
-  if (source.startsWith("src/app/operations/") && acceptsUploads(content)) {
+  if (
+    source.startsWith("src/app/rahmeneinsaetze/") &&
+    acceptsUploads(content)
+  ) {
     helpers.push(["expectUploadRules"]);
   }
   return { definedIn: "src/test/route-checks.ts", helpers };

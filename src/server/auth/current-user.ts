@@ -161,7 +161,7 @@ export async function requireUser(): Promise<AuthenticatedUser> {
 /** Erzwingt ein Recht; wem es fehlt, der landet auf der Einsatzübersicht. */
 export async function requireRight(right: Right): Promise<AuthenticatedUser> {
   const user = await requireUser();
-  if (!hasRight(user.role, right)) redirect("/operations");
+  if (!hasRight(user.role, right)) redirect("/rahmeneinsaetze");
   return user;
 }
 
@@ -193,7 +193,7 @@ export async function requireFrameOperationRight(
     frameOperationId === null ||
     !(await mayWorkInFrameOperation(db, user, frameOperationId))
   ) {
-    redirect("/operations");
+    redirect("/rahmeneinsaetze");
   }
   return user;
 }

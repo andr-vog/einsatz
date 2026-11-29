@@ -31,5 +31,5 @@ export async function createFrameOperationAction(
     throw error;
   }
 
-  redirect(`/operations/${frameOperationId}`);
+  redirect(`/rahmeneinsaetze/${frameOperationId}`);
 }

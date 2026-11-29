@@ -82,7 +82,7 @@ expectRouteRequiresLogin(
   { sendAs },
 );
 
-describe("GET /operations/[id]/events", () => {
+describe("GET /rahmeneinsaetze/[id]/events", () => {
   it("answers 404 for an Einsatz that does not exist", async () => {
     const response = await openLiveEvents(
       "00000000-0000-4000-8000-000000000000",
@@ -167,7 +167,7 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     const { token } = await createSession(db(), carla.id);
     state.token = token;
     await expect(openLiveEvents(frameOperationId)).rejects.toMatchObject({
-      redirectTo: "/operations",
+      redirectTo: "/rahmeneinsaetze",
     });
 
     await assignMember(db(), frameOperationId, carla.id, "anna");

@@ -143,15 +143,15 @@ describe("checkTestFiles: server action modules", () => {
     ]);
   });
 
-  it("requires the check of foreign objects under operations/[id]/", () => {
+  it("requires the check of foreign objects under rahmeneinsaetze/[id]/", () => {
     expect(
       check({
-        "src/app/operations/[id]/actions.ts": USE_SERVER,
-        "src/app/operations/[id]/actions.test.ts":
+        "src/app/rahmeneinsaetze/[id]/actions.ts": USE_SERVER,
+        "src/app/rahmeneinsaetze/[id]/actions.test.ts":
           "expectEveryActionRequiresLogin(a);\nexpectBadCallsRejected(a);",
       }),
     ).toEqual([
-      `src/app/operations/[id]/actions.ts: its test file src/app/operations/[id]/actions.test.ts does not call expectForeignObjectsRejected (${ACTION_CHECKS})`,
+      `src/app/rahmeneinsaetze/[id]/actions.ts: its test file src/app/rahmeneinsaetze/[id]/actions.test.ts does not call expectForeignObjectsRejected (${ACTION_CHECKS})`,
     ]);
   });
 
@@ -207,25 +207,28 @@ describe("checkTestFiles: route handlers", () => {
     ]);
   });
 
-  it("requires the upload rules for POST and PUT under operations/", () => {
+  it("requires the upload rules for POST and PUT under rahmeneinsaetze/", () => {
     expect(
       check({
-        "src/app/operations/[id]/kml/route.ts":
+        "src/app/rahmeneinsaetze/[id]/kml/route.ts":
           "export async function POST() {}",
-        "src/app/operations/[id]/kml/route.test.ts":
+        "src/app/rahmeneinsaetze/[id]/kml/route.test.ts":
           "expectRouteRequiresLogin(route, {});",
-        "src/app/operations/[id]/up/route.ts": "export const PUT = handle;",
-        "src/app/operations/[id]/up/route.test.ts":
+        "src/app/rahmeneinsaetze/[id]/up/route.ts":
+          "export const PUT = handle;",
+        "src/app/rahmeneinsaetze/[id]/up/route.test.ts":
           "expectRouteRequiresLogin(route, {});",
-        "src/app/operations/[id]/sync/route.ts": "export function POST() {}",
-        "src/app/operations/[id]/sync/route.test.ts":
+        "src/app/rahmeneinsaetze/[id]/sync/route.ts":
+          "export function POST() {}",
+        "src/app/rahmeneinsaetze/[id]/sync/route.test.ts":
           "expectRouteRequiresLogin(route, {});",
-        "src/app/operations/[id]/alias/route.ts": "export { handle as PUT };",
-        "src/app/operations/[id]/alias/route.test.ts":
+        "src/app/rahmeneinsaetze/[id]/alias/route.ts":
+          "export { handle as PUT };",
+        "src/app/rahmeneinsaetze/[id]/alias/route.test.ts":
           "expectRouteRequiresLogin(route, {});",
-        "src/app/operations/[id]/events/route.ts":
+        "src/app/rahmeneinsaetze/[id]/events/route.ts":
           "export async function GET() {}",
-        "src/app/operations/[id]/events/route.test.ts":
+        "src/app/rahmeneinsaetze/[id]/events/route.test.ts":
           "expectRouteRequiresLogin(route, {});",
         "src/app/view/[token]/feedback/route.ts":
           "export async function POST() {}",
@@ -233,10 +236,10 @@ describe("checkTestFiles: route handlers", () => {
           "expectRouteRequiresToken(route, {});",
       }),
     ).toEqual([
-      `src/app/operations/[id]/kml/route.ts: its test file src/app/operations/[id]/kml/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
-      `src/app/operations/[id]/up/route.ts: its test file src/app/operations/[id]/up/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
-      `src/app/operations/[id]/sync/route.ts: its test file src/app/operations/[id]/sync/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
-      `src/app/operations/[id]/alias/route.ts: its test file src/app/operations/[id]/alias/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
+      `src/app/rahmeneinsaetze/[id]/kml/route.ts: its test file src/app/rahmeneinsaetze/[id]/kml/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
+      `src/app/rahmeneinsaetze/[id]/up/route.ts: its test file src/app/rahmeneinsaetze/[id]/up/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
+      `src/app/rahmeneinsaetze/[id]/sync/route.ts: its test file src/app/rahmeneinsaetze/[id]/sync/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
+      `src/app/rahmeneinsaetze/[id]/alias/route.ts: its test file src/app/rahmeneinsaetze/[id]/alias/route.test.ts does not call expectUploadRules (${ROUTE_CHECKS})`,
     ]);
   });
 });

@@ -45,7 +45,7 @@ describe("frameOperationAction", () => {
       "op-1",
     );
     expect(run).toHaveBeenCalledWith({ tag: "db" }, A_USER);
-    expect(revalidatePath).toHaveBeenCalledWith("/operations/op-1");
+    expect(revalidatePath).toHaveBeenCalledWith("/rahmeneinsaetze/op-1");
     expect(publishFrameOperationChanged).toHaveBeenCalledWith("op-1");
   });
 

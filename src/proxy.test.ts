@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 function pageResponse() {
-  return proxy(new NextRequest("http://localhost/operations"));
+  return proxy(new NextRequest("http://localhost/rahmeneinsaetze"));
 }
 
 function directives(csp: string | null): Map<string, string[]> {
@@ -105,9 +105,9 @@ describe("proxy: which requests it runs for", () => {
   );
 
   it.each([
-    `/operations/${frameOperationId}/kml`,
-    `/operations/${frameOperationId}/overlays`,
-    `/operations/${frameOperationId}/overlays/${frameOperationId}`,
+    `/rahmeneinsaetze/${frameOperationId}/kml`,
+    `/rahmeneinsaetze/${frameOperationId}/overlays`,
+    `/rahmeneinsaetze/${frameOperationId}/overlays/${frameOperationId}`,
   ])("does not run for the upload %s, so it cannot truncate it", (url) => {
     expect(
       runsFor(url, { "content-type": "multipart/form-data; boundary=x" }),
@@ -125,7 +125,9 @@ describe("proxy: which requests it runs for", () => {
 
   it("does not run for a server action, so it cannot truncate an upload", () => {
     expect(
-      runsFor(`/operations/${frameOperationId}`, { "next-action": "abc123" }),
+      runsFor(`/rahmeneinsaetze/${frameOperationId}`, {
+        "next-action": "abc123",
+      }),
     ).toBe(false);
   });
 
@@ -133,7 +135,7 @@ describe("proxy: which requests it runs for", () => {
     { "next-router-prefetch": "1" },
     { purpose: "prefetch" },
   ])("does not run for a prefetch (%o)", (headers) => {
-    expect(runsFor("/operations", headers)).toBe(false);
+    expect(runsFor("/rahmeneinsaetze", headers)).toBe(false);
   });
 });
 

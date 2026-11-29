@@ -4,7 +4,7 @@ import nextConfig from "./next.config";
 
 describe("security headers from next.config.ts", () => {
   it.each([
-    ["a page", "/operations"],
+    ["a page", "/rahmeneinsaetze"],
     ["a route handler", "/device/x/position"],
     ["a static asset", "/_next/static/x.js"],
   ])("are on every response, here %s", async (_kind, path) => {
@@ -32,5 +32,34 @@ describe("request body limits from next.config.ts", () => {
       nextConfig.experimental?.serverActions?.bodySizeLimit,
     ).toBeUndefined();
     expect(nextConfig.experimental?.proxyClientMaxBodySize).toBe("1mb");
+  });
+});
+
+describe("redirects from next.config.ts", () => {
+  it.each([
+    ["/operations", "/rahmeneinsaetze"],
+    ["/operations/abc", "/rahmeneinsaetze/abc"],
+    ["/operations/abc/events", "/rahmeneinsaetze/abc/events"],
+    [
+      "/operations/abc/overlays/def?v=1",
+      "/rahmeneinsaetze/abc/overlays/def?v=1",
+    ],
+  ])("send %s permanently to %s, keeping the method", async (from, to) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: `http://localhost${from}`,
+      nextConfig,
+    });
+    expect(response.status).toBe(308);
+    expect(
+      new URL(response.headers.get("location") ?? "", "http://localhost"),
+    ).toMatchObject(new URL(to, "http://localhost"));
+  });
+
+  it("leaves the read-only view links alone", async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: "http://localhost/view/token",
+      nextConfig,
+    });
+    expect(response.headers.get("location")).toBeNull();
   });
 });

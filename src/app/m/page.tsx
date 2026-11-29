@@ -10,7 +10,7 @@ import { logoutAction } from "../account/actions";
 export default async function MobilePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "einsatzleiter_mobil") redirect("/operations");
+  if (user.role !== "einsatzleiter_mobil") redirect("/rahmeneinsaetze");
   return (
     <Container size="xs" py="xl">
       <Stack>

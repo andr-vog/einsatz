@@ -106,7 +106,7 @@ export function FrameOperationsOverview({
               <Group justify="space-between" wrap="nowrap" align="flex-start">
                 <Anchor
                   component={Link}
-                  href={`/operations/${frameOperation.id}`}
+                  href={`/rahmeneinsaetze/${frameOperation.id}`}
                   underline="never"
                   c="inherit"
                   style={{ flex: 1, minWidth: 0 }}

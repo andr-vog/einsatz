@@ -18,7 +18,7 @@ import { ValidationError } from "@/server/validation";
  * Einsatzseite und meldet die Änderung live (SSE) an alle Clients.
  */
 export function revalidateFrameOperation(frameOperationId: string): void {
-  revalidatePath(`/operations/${frameOperationId}`);
+  revalidatePath(`/rahmeneinsaetze/${frameOperationId}`);
   publishFrameOperationChanged(frameOperationId);
 }
 

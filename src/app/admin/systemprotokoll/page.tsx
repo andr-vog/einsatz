@@ -11,7 +11,7 @@ export default async function SystemLogPage() {
   return (
     <Container size="lg" py="lg">
       <Stack>
-        <BackLink href="/operations" label="Einsätze" />
+        <BackLink href="/rahmeneinsaetze" label="Einsätze" />
         <Title order={2}>Systemprotokoll</Title>
         <SystemLogPanel
           initialPage={page ?? { entries: [], hasMore: false }}

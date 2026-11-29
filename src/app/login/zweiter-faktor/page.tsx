@@ -11,7 +11,7 @@ import { SecondFactorForm } from "./SecondFactorForm";
 
 /** Zweiter Schritt der Anmeldung; ohne gültige Vor-Anmeldung zurück zum ersten. */
 export default async function SecondFactorPage() {
-  if (await getCurrentUser()) redirect("/operations");
+  if (await getCurrentUser()) redirect("/rahmeneinsaetze");
   const token = await loginChallengeToken();
   if (!token || !(await findChallenge(getDb(), token, "zweiter-faktor"))) {
     redirect("/login");

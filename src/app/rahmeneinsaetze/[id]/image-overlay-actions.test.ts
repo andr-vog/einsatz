@@ -265,7 +265,9 @@ describe("deleteImageOverlayAction", () => {
       {},
     );
     expect(await getImageOverlay(db(), overlay.id)).toBeNull();
-    expect(state.revalidatePath).toHaveBeenCalledWith(`/operations/${op.id}`);
+    expect(state.revalidatePath).toHaveBeenCalledWith(
+      `/rahmeneinsaetze/${op.id}`,
+    );
     expect(state.publishFrameOperationChanged).toHaveBeenCalledWith(op.id);
     // Die verwaiste Datei bleibt über das Log im Volume auffindbar.
     expect(errorLog).toHaveBeenCalledWith(

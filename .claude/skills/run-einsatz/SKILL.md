@@ -99,7 +99,7 @@ login
 click role=button[name="Neuer Einsatz"]
 fill label=Bezeichnung Smoke-Test
 click role=button[name="Einsatz eröffnen"]
-wait-url **/operations/*
+wait-url **/rahmeneinsaetze/*
 wait-tiles
 ss lagekarte
 click role=button[name="ETB"]
@@ -112,7 +112,7 @@ viewport 390x844
 ss etb-mobile
 errors
 viewport 1280x800
-nav /operations
+nav /rahmeneinsaetze
 click '.mantine-Card-root:has-text("Smoke-Test") [aria-label="Einsatz-Aktionen"]'
 click role=menuitem[name="Abschließen"]
 click role=dialog >> role=button[name="Abschließen"]
@@ -124,7 +124,7 @@ timeout 300 node --env-file=.env .claude/skills/run-einsatz/driver.mjs < "${TMPD
 
 | command | what it does |
 |---|---|
-| `login` | logs in as `ADMIN_USERNAME`/`ADMIN_PASSWORD` and waits for `/operations` |
+| `login` | logs in as `ADMIN_USERNAME`/`ADMIN_PASSWORD` and waits for `/rahmeneinsaetze` |
 | `nav <path>` | goes to the path, relative to `BASE_URL` |
 | `click <sel>` / `wait-for <sel>` | acts on or waits for the first match (30 s timeout) |
 | `fill <sel> <text>` | fills an input. Quote the selector as `'…'` if it contains spaces |
@@ -201,13 +201,13 @@ npm run check                                      # tsc + biome + vitest (~2.5 
   `networkidle` never settles. Use `wait-tiles`, otherwise the map is grey
   or only partly drawn.
 - **Clicks right after page load hit un-hydrated HTML and do nothing.**
-  The Mantine menu never opened after `nav /operations` while `nav` waited
+  The Mantine menu never opened after `nav /rahmeneinsaetze` while `nav` waited
   only for `domcontentloaded`. `nav` now waits for `load`. If a click
   "succeeds" but nothing happens, wait for something client-rendered first.
 - **`text=ETB` misses the main-view bar** (Lagekarte | ETB). Use
   `role=button[name="ETB"]`. It matches a substring, so it also works when
   the label reads "ETB 2 neue Einträge".
-- **Each card on `/operations` has its own `Einsatz-Aktionen` button.** Scope
+- **Each card on `/rahmeneinsaetze` has its own `Einsatz-Aktionen` button.** Scope
   it with `.mantine-Card-root:has-text("<name>")`. `text=Abschließen`
   didn't reliably hit the menu item, but `role=menuitem[name=…]` does.
 - **No Einsatz can be deleted,** not even by an Admin and not in the database.

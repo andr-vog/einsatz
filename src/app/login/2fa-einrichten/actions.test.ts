@@ -128,7 +128,7 @@ describe("confirmEnrollmentAction", () => {
     );
 
     await expect(finishEnrollmentAction()).rejects.toMatchObject({
-      redirectTo: "/operations",
+      redirectTo: "/rahmeneinsaetze",
     });
 
     expect(state.cookieJar.get("einsatz_login")).toBeUndefined();

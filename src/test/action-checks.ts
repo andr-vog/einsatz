@@ -4,12 +4,12 @@ import * as settingsActions from "@/app/admin/einstellungen/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
-import * as memberActions from "@/app/operations/[id]/member-actions";
-import * as traccarActions from "@/app/operations/[id]/traccar-actions";
-import * as vehicleActions from "@/app/operations/[id]/vehicle-actions";
-import * as viewLinkActions from "@/app/operations/[id]/view-link-actions";
-import * as createActions from "@/app/operations/actions";
-import * as lifecycleActions from "@/app/operations/lifecycle-actions";
+import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
+import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
+import * as vehicleActions from "@/app/rahmeneinsaetze/[id]/vehicle-actions";
+import * as viewLinkActions from "@/app/rahmeneinsaetze/[id]/view-link-actions";
+import * as createActions from "@/app/rahmeneinsaetze/actions";
+import * as lifecycleActions from "@/app/rahmeneinsaetze/lifecycle-actions";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import type { Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
@@ -136,7 +136,7 @@ export function expectEveryActionRequiresLogin(
           it(`sends ${role} to the overview`, async () => {
             await actAs(role);
             await expect(action()).rejects.toMatchObject({
-              redirectTo: "/operations",
+              redirectTo: "/rahmeneinsaetze",
             });
           });
         }
@@ -302,14 +302,14 @@ export function expectForeignObjectsRejected(
         const before = await snapshotDbAndUploads(db(), uploadsDir());
 
         await expect(entry.call(objects, a.id)).rejects.toMatchObject({
-          redirectTo: "/operations",
+          redirectTo: "/rahmeneinsaetze",
         });
         expect(await snapshotDbAndUploads(db(), uploadsDir())).toEqual(before);
 
         await assignMember(db(), a.id, await newestMitarbeit(db()), "lead");
         if (leadOnly) {
           await expect(entry.call(objects, a.id)).rejects.toMatchObject({
-            redirectTo: "/operations",
+            redirectTo: "/rahmeneinsaetze",
           });
         } else {
           expect(await entry.call(objects, a.id)).not.toHaveProperty("error");
