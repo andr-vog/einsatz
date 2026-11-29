@@ -71,7 +71,7 @@ describe("reportTotalStrength", () => {
     expect(await lastEntry(db, op.id)).toMatchObject({
       type: "gesamtstärke-gemeldet",
       author: "clara",
-      text: "Gesamtstärke gemeldet: 2/6/25//33, +6 zusätzlich, 39 Personen (2 Stellen, älteste Meldung 10:10)",
+      text: "Gesamtstärke gemeldet: 2/6/25/33, +6 zusätzlich, 39 Personen (2 Stellen, älteste Meldung 10:10)",
     });
   });
 
@@ -84,7 +84,7 @@ describe("reportTotalStrength", () => {
     await reportTotalStrength(db, { operationId: op.id, author: "clara" });
 
     expect((await lastEntry(db, op.id))?.text).toBe(
-      "Gesamtstärke gemeldet: 0/0/0//0, +0 zusätzlich, 0 Personen (0 Stellen)",
+      "Gesamtstärke gemeldet: 0/0/0/0, +0 zusätzlich, 0 Personen (0 Stellen)",
     );
   });
 
@@ -166,7 +166,7 @@ describe("reportTotalStrength", () => {
     expect(reportEntry.type).toBe("stärkemeldung");
     expect(totalEntry.type).toBe("gesamtstärke-gemeldet");
     expect(totalEntry.text).toMatch(
-      /^Gesamtstärke gemeldet: 1\/1\/1\/\/3, \+1 zusätzlich, 4 Personen/,
+      /^Gesamtstärke gemeldet: 1\/1\/1\/3, \+1 zusätzlich, 4 Personen/,
     );
   });
 });

@@ -220,7 +220,7 @@ describe("a gesamtstärke-gemeldet entry", () => {
     });
     return appendEntry(db, {
       operationId: op.id,
-      text: "Gesamtstärke gemeldet: 0/0/0//0, +0 zusätzlich, 0 Personen (0 Stellen)",
+      text: "Gesamtstärke gemeldet: 0/0/0/0, +0 zusätzlich, 0 Personen (0 Stellen)",
       type: "gesamtstärke-gemeldet",
       author: "anna",
       route: NO_ROUTE,

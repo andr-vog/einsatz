@@ -209,7 +209,7 @@ describe("strength actions", () => {
       expect.objectContaining(SOME_VALUES),
     ]);
     expect((await listEntries(db(), operationId)).at(-1)).toMatchObject({
-      text: "Stärkemeldung UHSt 3: 0/1/6//7, +2 zusätzlich, 9 Personen",
+      text: "Stärkemeldung UHSt 3: 0/1/6/7, +2 zusätzlich, 9 Personen",
       author: "bernd",
     });
   });
@@ -237,7 +237,7 @@ describe("strength actions", () => {
     expect((await listEntries(db(), operationId)).at(-1)).toMatchObject({
       type: "gesamtstärke-gemeldet",
       text: expect.stringMatching(
-        /^Gesamtstärke gemeldet: 0\/1\/6\/\/7, \+2 zusätzlich, 9 Personen \(1 Stelle, älteste Meldung \d\d:\d\d\)$/,
+        /^Gesamtstärke gemeldet: 0\/1\/6\/7, \+2 zusätzlich, 9 Personen \(1 Stelle, älteste Meldung \d\d:\d\d\)$/,
       ),
       author: "clara",
     });
@@ -265,7 +265,7 @@ describe("strength actions", () => {
 
     expect((await listStrengthReports(db(), operationId))[0].crew).toBe(5);
     expect((await listEntries(db(), operationId)).at(-1)).toMatchObject({
-      text: "Stärkemeldung UHSt 3: 0/1/5//6, +2 zusätzlich, 8 Personen",
+      text: "Stärkemeldung UHSt 3: 0/1/5/6, +2 zusätzlich, 8 Personen",
       author: "clara",
     });
   });

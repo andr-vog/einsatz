@@ -272,7 +272,7 @@ describe("formatTotalStrengthText", () => {
     expect(
       formatTotalStrengthText(total(4, new Date("2026-09-26T08:10:00Z"))),
     ).toBe(
-      "Gesamtstärke gemeldet: 2/6/25//33, +6 zusätzlich, 39 Personen (4 Stellen, älteste Meldung 10:10)",
+      "Gesamtstärke gemeldet: 2/6/25/33, +6 zusätzlich, 39 Personen (4 Stellen, älteste Meldung 10:10)",
     );
   });
 
@@ -280,7 +280,7 @@ describe("formatTotalStrengthText", () => {
     expect(
       formatTotalStrengthText(total(1, new Date("2026-01-15T08:10:00Z"))),
     ).toBe(
-      "Gesamtstärke gemeldet: 2/6/25//33, +6 zusätzlich, 39 Personen (1 Stelle, älteste Meldung 09:10)",
+      "Gesamtstärke gemeldet: 2/6/25/33, +6 zusätzlich, 39 Personen (1 Stelle, älteste Meldung 09:10)",
     );
   });
 
@@ -295,7 +295,7 @@ describe("formatTotalStrengthText", () => {
         oldestReportedAt: null,
       }),
     ).toBe(
-      "Gesamtstärke gemeldet: 0/0/0//0, +0 zusätzlich, 0 Personen (0 Stellen)",
+      "Gesamtstärke gemeldet: 0/0/0/0, +0 zusätzlich, 0 Personen (0 Stellen)",
     );
   });
 });
@@ -308,7 +308,7 @@ describe("the Cyclassics dataset: 4 Stellen, 13 hourly reports each", () => {
     const total = totalOf(cyclassicsReportsByStation);
 
     expect(formatTotalStrengthText(total)).toBe(
-      "Gesamtstärke gemeldet: 4/10/60//74, +6 zusätzlich, 80 Personen (4 Stellen, älteste Meldung 20:00)",
+      "Gesamtstärke gemeldet: 4/10/60/74, +6 zusätzlich, 80 Personen (4 Stellen, älteste Meldung 20:00)",
     );
     expect(total.oldestReportedAt?.toISOString()).toBe(
       cyclassicsReportsByStation[0][12].reportedAt,
@@ -376,16 +376,16 @@ describe("the Cyclassics dataset: 4 Stellen, 13 hourly reports each", () => {
 
     it("sums only the first Stelle at the first report", () => {
       expect(describeRow(6)).toBe(
-        "Gesamtstärke gemeldet: 1/1/0//2, +0 zusätzlich, 2 Personen (1 Stelle, älteste Meldung 08:00)",
+        "Gesamtstärke gemeldet: 1/1/0/2, +0 zusätzlich, 2 Personen (1 Stelle, älteste Meldung 08:00)",
       );
     });
 
     it("adds each Stelle as its first report comes in", () => {
       expect(describeRow(7)).toBe(
-        "Gesamtstärke gemeldet: 2/3/2//7, +1 zusätzlich, 8 Personen (2 Stellen, älteste Meldung 08:00)",
+        "Gesamtstärke gemeldet: 2/3/2/7, +1 zusätzlich, 8 Personen (2 Stellen, älteste Meldung 08:00)",
       );
       expect(describeRow(9)).toBe(
-        "Gesamtstärke gemeldet: 4/10/12//26, +6 zusätzlich, 32 Personen (4 Stellen, älteste Meldung 08:00)",
+        "Gesamtstärke gemeldet: 4/10/12/26, +6 zusätzlich, 32 Personen (4 Stellen, älteste Meldung 08:00)",
       );
     });
 
@@ -393,7 +393,7 @@ describe("the Cyclassics dataset: 4 Stellen, 13 hourly reports each", () => {
       const row = rowOf(32);
       expect(row && berlinTimeOfDay(row.reportedAt)).toBe("14:00");
       expect(describeRow(32)).toBe(
-        "Gesamtstärke gemeldet: 4/10/35//49, +6 zusätzlich, 55 Personen (4 Stellen, älteste Meldung 13:00)",
+        "Gesamtstärke gemeldet: 4/10/35/49, +6 zusätzlich, 55 Personen (4 Stellen, älteste Meldung 13:00)",
       );
     });
 
