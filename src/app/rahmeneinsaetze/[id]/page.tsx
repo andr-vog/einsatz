@@ -34,6 +34,7 @@ import {
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { listSections } from "@/server/sections/sections";
+import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { traccar } from "@/server/traccar/traccar";
@@ -300,6 +301,7 @@ export default async function LageansichtPage({
           : null
       }
       frameOperationDefaultView={frameOperation.defaultView}
+      organizationDefaultView={await readOrganizationDefaultView(db)}
       tileUrl={tileUrl}
       attribution={attribution}
       symbols={symbols}

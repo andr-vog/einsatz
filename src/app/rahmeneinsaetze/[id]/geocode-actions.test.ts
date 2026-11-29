@@ -33,6 +33,7 @@ vi.mock("@/server/geocoder/photon", () => ({
 
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { geocodeGate } from "@/server/geocoder/geocode-service";
+import { setOrganizationDefaultView } from "@/server/settings/app-settings";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -113,5 +114,34 @@ describe("geocodeAddressAction", () => {
     await geocodeAddressAction(op.id, "Hauptstraße 23", { lat: 53.5, lng: 10 });
 
     expect(state.photonNear).toEqual([{ lat: 53.5, lng: 10 }]);
+  });
+
+  it("prefers hits near the organisation's Standardausschnitt without a map centre", async () => {
+    await actAs("fuehrung");
+    await setOrganizationDefaultView(
+      db(),
+      { lat: 48.984, lng: 9.288, zoom: 12 },
+      "chef",
+    );
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+
+    await geocodeAddressAction(op.id, "Hauptstraße 23");
+
+    expect(state.photonNear).toEqual([{ lat: 48.984, lng: 9.288 }]);
+  });
+
+  it("asks without a point when neither a map centre nor a Standardausschnitt is known", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+
+    await geocodeAddressAction(op.id, "Hauptstraße 23");
+
+    expect(state.photonNear).toEqual([undefined]);
   });
 });

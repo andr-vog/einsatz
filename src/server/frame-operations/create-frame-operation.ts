@@ -1,6 +1,7 @@
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { appendEntry } from "@/server/journal/journal";
+import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { trimmedText, ValidationError } from "@/server/validation";
 import { type FrameOperation, insertFrameOperation } from "./frame-operations";
 
@@ -12,7 +13,8 @@ const MAX_DESCRIPTION_LENGTH = 2000;
 
 /**
  * Eröffnet einen Rahmeneinsatz: validiert die Bezeichnung, legt den Rahmeneinsatz an und
- * schreibt atomar den automatischen ETB-Eröffnungseintrag.
+ * schreibt atomar den automatischen ETB-Eröffnungseintrag. Der Standardausschnitt
+ * der Organisation wird sein Standardausschnitt.
  */
 export async function createFrameOperation(
   db: Db,
@@ -33,6 +35,7 @@ export async function createFrameOperation(
     const frameOperation = await insertFrameOperation(tx, {
       name,
       description,
+      defaultView: await readOrganizationDefaultView(tx),
     });
     await appendEntry(tx, {
       frameOperationId: frameOperation.id,

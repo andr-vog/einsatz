@@ -21,6 +21,7 @@ export function renderMapView(over: Partial<MapViewProps> = {}) {
   let props: MapViewProps = {
     frameOperationId: "op-x",
     frameOperationDefaultView: null,
+    organizationDefaultView: null,
     tileUrl: "t",
     attribution: "© OpenStreetMap",
     symbols: [],

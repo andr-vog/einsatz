@@ -11,6 +11,7 @@ function renderView(over: Partial<ViewLinkViewProps> = {}) {
     token: "tok",
     frameOperationId: "op-x",
     frameOperationDefaultView: { lat: 5, lng: 6, zoom: 12 },
+    organizationDefaultView: null,
     tileUrl: "t",
     attribution: "© OpenStreetMap",
     symbols: [],

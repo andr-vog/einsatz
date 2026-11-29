@@ -66,6 +66,8 @@ export interface WorkspaceImageOverlay {
 export interface SituationMapViewProps {
   frameOperationId: string;
   frameOperationDefaultView: MapView | null;
+  /** Der Standardausschnitt der Organisation, falls der Rahmeneinsatz keinen hat. */
+  organizationDefaultView: MapView | null;
   tileUrl: string;
   attribution: string;
   symbols: WorkspaceSymbol[];
@@ -126,6 +128,7 @@ export interface SituationMapViewProps {
 export function SituationMapView({
   frameOperationId,
   frameOperationDefaultView,
+  organizationDefaultView,
   tileUrl,
   attribution,
   symbols,
@@ -244,6 +247,7 @@ export function SituationMapView({
             ref={mapRef}
             frameOperationId={frameOperationId}
             frameOperationDefaultView={frameOperationDefaultView}
+            organizationDefaultView={organizationDefaultView}
             tileUrl={tileUrl}
             attribution={attribution}
             symbols={placed}

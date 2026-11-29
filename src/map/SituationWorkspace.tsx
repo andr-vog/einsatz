@@ -55,7 +55,7 @@ import { useMainView } from "./useMainView";
 import { useStalenessClock } from "./useStalenessClock";
 import { useUploads } from "./useUploads";
 import type { ViewLinkItem } from "./ViewLinkPanel";
-import { FALLBACK_VIEW, type MapView } from "./view";
+import { chooseInitialView, type MapView } from "./view";
 
 /** Die Uploads baut die Lageansicht selbst; sie laufen über Route Handler. */
 type UploadProps = "onAddKmlFile" | "onAddImage" | "onReplaceImage";
@@ -234,18 +234,26 @@ export function SituationWorkspace({
   const symbolPosition = () =>
     freePosition(
       mapRef.current?.getView() ??
-        mapProps.frameOperationDefaultView ??
-        FALLBACK_VIEW,
+        chooseInitialView(
+          null,
+          mapProps.frameOperationDefaultView,
+          mapProps.organizationDefaultView,
+        ),
       mapProps.symbols,
     );
   // „Auf Karte suchen“ im Formular eines neuen Einsatzes: die Adresssuche
   // bevorzugt Treffer nahe der Kartenmitte; einer weiter als 25 km von ihr
-  // gilt als nicht gefunden. Nur auf Knopfdruck, sonst wird nichts gesucht.
+  // gilt als nicht gefunden. Ist keine Kartenmitte bekannt, gilt der
+  // Standardausschnitt (des Rahmeneinsatzes, sonst der Organisation). Nur auf
+  // Knopfdruck, sonst wird nichts gesucht.
   const locateSite = async (address: string): Promise<LocateResult> => {
     const view =
       mapRef.current?.getView() ??
-      mapProps.frameOperationDefaultView ??
-      FALLBACK_VIEW;
+      chooseInitialView(
+        null,
+        mapProps.frameOperationDefaultView,
+        mapProps.organizationDefaultView,
+      );
     const centre = { lat: view.lat, lng: view.lng };
     let hits: GeoHit[] = [];
     try {

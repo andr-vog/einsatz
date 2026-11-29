@@ -13,6 +13,7 @@ import { overlayCacheToken } from "@/server/image-overlays/image-storage";
 import { listSymbolIncidents } from "@/server/incidents/incidents";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { listSymbolVehicles } from "@/server/vehicles/frame-operation-vehicles";
 
 /**
@@ -76,6 +77,7 @@ export async function loadReadOnlySituationMap(
     token,
     frameOperationId: frameOperation.id,
     frameOperationDefaultView: frameOperation.defaultView,
+    organizationDefaultView: await readOrganizationDefaultView(db),
     tileUrl,
     attribution,
     symbols,

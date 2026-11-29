@@ -82,6 +82,8 @@ export interface SituationMapProps {
   ref?: Ref<SituationMapHandle>;
   frameOperationId: string;
   frameOperationDefaultView: MapView | null;
+  /** Der Standardausschnitt der Organisation, falls der Rahmeneinsatz keinen hat. */
+  organizationDefaultView: MapView | null;
   tileUrl: string;
   attribution: string;
   /** Read-only (Ansichtslink): keine Werkzeuge/Bearbeitung. */
@@ -123,6 +125,7 @@ export function SituationMap({
   ref,
   frameOperationId,
   frameOperationDefaultView,
+  organizationDefaultView,
   tileUrl,
   attribution,
   readOnly = false,
@@ -179,6 +182,8 @@ export function SituationMap({
   attributionRef.current = attribution;
   const frameOperationDefaultViewRef = useRef(frameOperationDefaultView);
   frameOperationDefaultViewRef.current = frameOperationDefaultView;
+  const organizationDefaultViewRef = useRef(organizationDefaultView);
+  organizationDefaultViewRef.current = organizationDefaultView;
   const areasRef = useRef(areas);
   areasRef.current = areas;
 
@@ -187,6 +192,7 @@ export function SituationMap({
     const initialView = chooseInitialView(
       readLastView(frameOperationId),
       frameOperationDefaultViewRef.current,
+      organizationDefaultViewRef.current,
     );
 
     const handleMapClick = (pos: LatLng) => {

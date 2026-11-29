@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listEntries } from "@/server/journal/journal";
+import { setOrganizationDefaultView } from "@/server/settings/app-settings";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -31,6 +32,23 @@ describe("createFrameOperation", () => {
       state: "gueltig",
       author: null,
     });
+  });
+
+  it("takes the organisation's Standardausschnitt as its own", async () => {
+    const db = await freshDb();
+    await setOrganizationDefaultView(
+      db,
+      { lat: 49, lng: 9.3, zoom: 13 },
+      "chef",
+    );
+    const op = await createFrameOperation(db, { name: "Hochwasser" });
+    expect(op.defaultView).toEqual({ lat: 49, lng: 9.3, zoom: 13 });
+  });
+
+  it("has no Standardausschnitt while the organisation has none", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Hochwasser" });
+    expect(op.defaultView).toBeNull();
   });
 
   it("trims the Bezeichnung", async () => {

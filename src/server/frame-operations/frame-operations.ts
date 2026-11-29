@@ -42,11 +42,21 @@ const COLUMNS = "id, name, description, status, started_at, default_view";
 
 export async function insertFrameOperation(
   db: Queryable,
-  input: { name: string; description: string | null },
+  input: {
+    name: string;
+    description: string | null;
+    defaultView?: MapView | null;
+  },
 ): Promise<FrameOperation> {
   const { rows } = await db.query<FrameOperationRow>(
-    `INSERT INTO frame_operations (id, name, description) VALUES ($1, $2, $3) RETURNING ${COLUMNS}`,
-    [randomUUID(), input.name, input.description],
+    `INSERT INTO frame_operations (id, name, description, default_view)
+     VALUES ($1, $2, $3, $4) RETURNING ${COLUMNS}`,
+    [
+      randomUUID(),
+      input.name,
+      input.description,
+      input.defaultView ? JSON.stringify(input.defaultView) : null,
+    ],
   );
   return toFrameOperation(rows[0]);
 }
