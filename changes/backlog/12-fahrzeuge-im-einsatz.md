@@ -9,7 +9,7 @@ Ein Fahrzeug aus der Fahrzeugliste (Stammdaten) lässt sich in einen Einsatz ein
 ## Vor der Umsetzung
 
 - Stammdaten (`src/server/masterdata/`), Traccar-Zuordnung am Kartenzeichen (`src/server/traccar/traccar-assignments.ts`) und `vorbereitete-einheiten.md` lesen; dieses Feature löst das dort beschriebene Problem für Fahrzeuge.
-- Abgrenzen gegen `06`: Status nach FMS, Besatzung und Übersicht gehören dorthin und bauen auf diesem Feature auf.
+- Abgrenzen gegen `06`: Status nach FMS, Besatzung und Übersicht gehören dorthin. Mit `06` sind bereits umgesetzt: Einsetzen und Herauslösen eines Fahrzeugs (Tabelle `operation_vehicles`, ETB und technisches Protokoll) und die Verknüpfung mit einem vorhandenen oder neu angelegten Kartenzeichen. Offen bleibt hier vor allem die automatische Übernahme des Traccar-Geräts aus den Stammdaten.
 
 ## Anforderungen
 
@@ -18,7 +18,7 @@ Ein Fahrzeug aus der Fahrzeugliste (Stammdaten) lässt sich in einen Einsatz ein
 - Beim Einsetzen wird die Traccar-Verknüpfung des Fahrzeugs an das Kartenzeichen übernommen (bestehende Zuordnung am Kartenzeichen, `traccar-zugeordnet` im technischen Einsatzprotokoll). Eine bekannte Position bewegt das Kartenzeichen sofort dorthin, sonst wird es an der gewählten Stelle platziert.
 - Ein Fahrzeug ist je Einsatz höchstens einmal eingesetzt; ein eingesetztes Fahrzeug verschwindet aus der Liste der noch nicht eingesetzten.
 - Das Kartenzeichen merkt sich, aus welchem Fahrzeug es entstand (Verweis auf die Stammdaten), damit Übersicht und Statistik später darauf aufbauen können.
-- Herauslösen eines Fahrzeugs aus dem Einsatz (z. B. Kartenzeichen löschen) gibt es wieder für die Liste frei; das steht im technischen Einsatzprotokoll.
+- Herauslösen eines Fahrzeugs aus dem Einsatz gibt es wieder für die Liste frei; das steht im ETB und im technischen Einsatzprotokoll. Löschen des Kartenzeichens löst nur die Verknüpfung zwischen Fahrzeug und Kartenzeichen; das Fahrzeug bleibt eingesetzt.
 
 ### Änderungen wirken nur auf künftige Einsätze
 - Was beim Einsetzen übernommen wurde (Bezeichnung, Zeichen, Traccar-Gerät), bleibt im laufenden Einsatz, auch wenn die Fahrzeugliste danach geändert oder das Fahrzeug deaktiviert wird.

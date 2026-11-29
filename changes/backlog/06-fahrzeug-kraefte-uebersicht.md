@@ -28,6 +28,23 @@ Pro Einsatz ist jederzeit sichtbar, welche Fahrzeuge mit welcher Besatzung und w
 - Live-Updates für alle Betrachter.
 - Fahrzeugstatus auch am Kartensymbol erkennbar.
 
+## Umsetzung vor `13`
+
+Entscheidungen für die erste Umsetzung (Branch `feature/fahrzeuguebersicht`), solange der heutige Einsatz dem künftigen Rahmeneinsatz entspricht:
+
+- **Einsetzen:** Führung und Admin setzen aktive Fahrzeuge der Stammdaten in den Einsatz ein (Tabelle `operation_vehicles`); Funkrufname, Typ und Gliederung werden als Momentaufnahme übernommen, die Besatzung mit der Standardbesatzung vorbelegt. Ein Fahrzeug ist je Einsatz höchstens einmal eingesetzt. Herauslösen beendet den Eintrag, gelöscht wird nichts. Einsetzen und Herauslösen stehen im ETB („RK 83/1 eingesetzt“ bzw. „herausgelöst“) und im technischen Protokoll. Die automatische Übernahme des Traccar-Geräts aus den Stammdaten gehört zu `12` und folgt später.
+- **Kartenzeichen:** Ein eingesetztes Fahrzeug lässt sich mit einem vorhandenen Kartenzeichen verknüpfen, oder es wird eines mit Funkrufname und Zeichen aus den Stammdaten angelegt. Löschen des Kartenzeichens löst nur die Verknüpfung; das Fahrzeug bleibt eingesetzt.
+- **Status:** FMS-Zustände 1, 2, 3, 4, 6, 7 und 8, per Klick änderbar; beim Einsetzen startet ein Fahrzeug mit 2. Status 5 (Sprechwunsch) und 0 (priorisierter Sprechwunsch) sind nur ein Hinweis am Fahrzeug, der den Zustand nicht ersetzt und sich quittieren lässt. Buchstaben-Status gibt es vorerst nicht. Statuswechsel, Sprechwunsch und Quittung stehen im ETB des Einsatzes und im technischen Protokoll; Status ändern darf auch Mitarbeit.
+- **Besatzung:** Stärke F/UF/E/G (geschrieben „0/1/3/4“, in der Oberfläche mit unterstrichener Gesamtstärke). Ändern darf auch Mitarbeit; jede Änderung steht im ETB und im technischen Protokoll. Namen der Besatzung folgen später.
+- **Summen:** Fahrzeuge je Status und Besatzung je Status als F/UF/E/G. Die Summen der Fahrzeuge und die der Stärkemeldungen (Stellen) stehen getrennt nebeneinander; eine gemeinsame Gesamtsumme gibt es nicht, damit niemand doppelt zählt. „Gesamtstärke melden“ bleibt bei den Stellen.
+- **Am Kartenzeichen:** Der Live-Punkt am Funkrufnamen (grün: Traccar-Position jünger als 3 Minuten, rot: veraltet, grau: kein Tracker bzw. manuell verortet) gilt für alle Kartenzeichen mit Bezeichnung; ein verknüpftes Fahrzeug zeigt zusätzlich seinen Status. Beides auch auf der nur lesenden Karte (Ansichtslinks).
+
+### Nach `13`
+
+- Der Pool des Rahmeneinsatzes sind seine eingesetzten Fahrzeuge; der Status liegt am Pool-Eintrag und bleibt im Rahmeneinsatz sichtbar, auch während das Fahrzeug einem Einsatz zugewiesen ist. Die Zuweisung an einen Einsatz kommt als eigene Spalte hinzu.
+- Wohin ein Statuswechsel im ETB geht, entscheidet eine einzige Stelle im Code (`statusJournalTarget`): heute das ETB des (Rahmen-)Einsatzes, nach `13` das ETB des Einsatzes, dem das Fahrzeug zugewiesen ist, für ein Fahrzeug im Pool kein ETB. Ins technische Protokoll des Rahmeneinsatzes geht jeder Statuswechsel. Einträge, die vorher im heutigen ETB standen, bleiben dort.
+- Einsetzen und Herauslösen in den bzw. aus dem Pool bleiben im ETB und im technischen Protokoll des Rahmeneinsatzes; die Zuweisung an einen Einsatz und die Rückkehr in den Pool sind rein technisch (`13`).
+
 ## Akzeptanzkriterien
 
 - Statusänderungen sind sofort bei allen Betrachtern sichtbar und im ETB des Einsatzes bzw. im technischen Protokoll des Rahmeneinsatzes nachvollziehbar.

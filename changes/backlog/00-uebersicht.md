@@ -42,11 +42,12 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 - `npm run check` muss fehlerfrei durchlaufen, bevor ein Feature als fertig gilt.
 - Neue Abhängigkeiten nur, wenn nötig; aktiv gepflegte Pakete bevorzugen.
 
+Aus „Geparkt“ übernommen: Der **Live-Status-Punkt am Funkrufnamen** (grün = Position jünger als 3 Minuten, rot = veraltet, grau = kein Tracker bzw. manuell verortet) kommt mit `06`.
+
 ## Geparkt
 
 Ideen ohne Spezifikation und ohne Termin; bei Bedarf als eigene Spezifikation aufnehmen.
 
-- **Live-Status-Punkt am Funkrufnamen**: grün = Position jünger als 3 Minuten, rot = veraltet, grau = kein Tracker bzw. manuell verortet.
 - **Fahrzeugbewegungen speichern**: eigene Speicherung der Positionen je Fahrzeug, mit optionaler Positionsübersicht und Karte pro Fahrzeug im Einsatzbericht. Das technische Protokoll bleibt davon frei von einzelnen Positionsmeldungen.
 - **Helfer-Smartphones erweitern**: weitere Funktionen für Helfer auf dem Smartphone, aufbauend auf `04`, sobald dieses wieder aufgenommen wird.
 
