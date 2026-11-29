@@ -1,7 +1,7 @@
 import L from "leaflet";
 import "./leaflet-markers.css";
 import type { MarkerSpec } from "./adapter";
-import { tooltipText } from "./tooltip-text";
+import { symbolLabel } from "./symbol-label";
 
 /** Kantenlänge (px) eines Kartenzeichen-Markers. */
 const MARKER_SIZE = 40;
@@ -25,7 +25,7 @@ export function createMarkerLayers(map: L.Map) {
           // Nur bei geändertem Icon/Deckkraft/Label neu setzen (setIcon allokiert).
           existing.setIcon(iconFor(spec));
           existing.setOpacity(spec.opacity ?? 1);
-          applyLabel(existing, spec.label);
+          applyLabel(existing, spec);
           markerSigs.set(id, sig);
         }
         return;
@@ -35,7 +35,7 @@ export function createMarkerLayers(map: L.Map) {
         draggable: spec.draggable ?? false,
         opacity: spec.opacity ?? 1,
       }).addTo(map);
-      applyLabel(marker, spec.label);
+      applyLabel(marker, spec);
       marker.on("dragstart", () => dragged.add(id));
       marker.on("dragend", () => dragged.delete(id));
       const { onDragEnd, onClick } = spec;
@@ -75,20 +75,29 @@ const iconFor = (spec: MarkerSpec) =>
     tooltipAnchor: [MARKER_SIZE / 2 + 6, 0],
   });
 
-// Bezeichnung als permanentes Label rechts neben dem Marker (statt im Symbol).
+// Bezeichnung als permanentes Label rechts neben dem Marker (statt im Symbol),
+// mit Live-Punkt davor und dem Status eines verknüpften Fahrzeugs dahinter.
 // Eigene Klasse: kastenlos mit weißem Halo statt weißem Kasten (siehe CSS).
-function applyLabel(marker: L.Marker, label: string | undefined) {
+function applyLabel(marker: L.Marker, spec: MarkerSpec) {
   marker.unbindTooltip();
-  if (label)
-    marker.bindTooltip(tooltipText(label), {
-      permanent: true,
-      direction: "right",
-      className: "kartenzeichen-label",
-    });
+  if (spec.label || spec.vehicle)
+    marker.bindTooltip(
+      symbolLabel({
+        label: spec.label,
+        live: spec.live ?? "none",
+        vehicle: spec.vehicle,
+      }),
+      {
+        permanent: true,
+        direction: "right",
+        className: "kartenzeichen-label",
+      },
+    );
 }
 
 /**
- * Icon, Deckkraft und Bezeichnung eines Markers – was neu gesetzt werden
+ * Icon, Deckkraft, Bezeichnung, Live-Punkt und Fahrzeugstatus eines
+ * Markers – was neu gesetzt werden
  * muss. Die Position wird separat (günstig) aktualisiert; Callbacks
  * (onClick/onDragEnd) wechseln bei jedem Render die Identität, ändern aber
  * nichts am Erscheinungsbild.
@@ -98,5 +107,7 @@ export function markerVisualSignature(spec: MarkerSpec): string {
     iconUrl: spec.iconUrl,
     label: spec.label,
     opacity: spec.opacity,
+    live: spec.live,
+    vehicle: spec.vehicle,
   });
 }

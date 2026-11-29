@@ -1,7 +1,9 @@
 import type { PositionSource } from "@/server/mapsymbols/map-symbols";
 import type { SymbolComposition } from "./composition";
+import { liveState } from "./live-state";
 import type { PlacedSymbol } from "./SituationMap";
 import { isStale } from "./staleness";
+import type { SymbolVehicle } from "./symbol-label";
 import { renderSymbolDataUrl } from "./tactical-symbol";
 
 const STALE_OPACITY = 0.4;
@@ -14,9 +16,15 @@ export interface StatefulSymbol {
   composition: SymbolComposition;
   positionSource: PositionSource;
   reportedAt: Date | null;
+  /** Ein mit dem Kartenzeichen verknüpftes eingesetztes Fahrzeug. */
+  vehicle?: SymbolVehicle | null;
 }
 
-/** Bildet Kartenzeichen auf darstellbare Marker ab: Icon aus der Komposition, veraltete ausgegraut. */
+/**
+ * Bildet Kartenzeichen auf darstellbare Marker ab: Icon aus der Komposition,
+ * veraltete ausgegraut, mit Live-Punkt und dem Status eines verknüpften
+ * Fahrzeugs am Label.
+ */
 export function toPlacedSymbols(
   symbols: StatefulSymbol[],
   now: number,
@@ -28,5 +36,7 @@ export function toPlacedSymbols(
     iconUrl: renderSymbolDataUrl(s.composition),
     label: s.composition.text,
     opacity: isStale(s.positionSource, s.reportedAt, now) ? STALE_OPACITY : 1,
+    live: liveState(s.positionSource, s.reportedAt, now),
+    vehicle: s.vehicle ?? null,
   }));
 }

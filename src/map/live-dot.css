@@ -1,0 +1,60 @@
+/* Live-Punkt am Funkrufnamen und FMS-Kästchen, auf der Karte wie in den
+   Listen: grün = Position jünger als 3 Minuten, rot = veraltet, grau = ohne
+   Tracker bzw. manuell verortet. */
+.live-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1.5px #fff;
+  flex-shrink: 0;
+}
+.live-dot--live {
+  background: var(--mantine-color-green-6, #40c057);
+}
+.live-dot--stale {
+  background: var(--mantine-color-red-6, #fa5252);
+}
+.live-dot--none {
+  background: var(--mantine-color-gray-5, #adb5bd);
+}
+
+.symbol-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.fms-badge {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  text-shadow: none;
+}
+.fms-badge--green {
+  background: var(--mantine-color-green-filled, #40c057);
+}
+.fms-badge--orange {
+  background: var(--mantine-color-orange-filled, #fd7e14);
+}
+.fms-badge--blue {
+  background: var(--mantine-color-blue-filled, #228be6);
+}
+.fms-badge--gray {
+  background: var(--mantine-color-gray-filled, #868e96);
+}
+.fms-badge--yellow {
+  background: var(--mantine-color-yellow-filled, #fab005);
+  color: #1a1a1a;
+}
+.fms-badge--red {
+  background: var(--mantine-color-red-filled, #fa5252);
+}

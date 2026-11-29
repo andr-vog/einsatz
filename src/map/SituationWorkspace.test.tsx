@@ -184,6 +184,13 @@ describe("SituationWorkspace", () => {
       expect(
         vehicles.getByRole("region", { name: "Summen" }),
       ).toHaveTextContent(/Stellen \(Stärkemeldungen\).*1 Stelle/);
+      // Manuell verortet: der Live-Punkt ist grau.
+      expect(
+        within(vehicles.getByRole("listitem", { name: "RK 83/1" })).getByRole(
+          "img",
+          { name: "ohne Ortung" },
+        ),
+      ).toBeVisible();
     });
 
     it("creates a vehicle's Kartenzeichen in the middle of the Einsatz's standard view", async () => {

@@ -21,6 +21,7 @@ import {
   linkVehicleSymbol,
   listDeployableVehicles,
   listOperationVehicles,
+  listSymbolVehicles,
   releaseVehicle,
   requestSpeech,
   setVehicleCrew,
@@ -695,6 +696,27 @@ describe("the Kartenzeichen of a vehicle", () => {
       "carla",
       "Kartenzeichen „83-1“ gelöscht, Verknüpfung mit Fahrzeug „RK 83/1“ gelöst",
     ]);
+  });
+});
+
+describe("listSymbolVehicles", () => {
+  it("names status and Sprechwunsch of every linked deployed vehicle by its Kartenzeichen", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    await createVehicleSymbol(db, {
+      id: vehicle.id,
+      lat: 50,
+      lng: 8,
+      actor: "a",
+    });
+    await setVehicleStatus(db, { id: vehicle.id, status: 4, actor: "a" });
+    const [symbol] = await listMapSymbols(db, op.id);
+
+    expect(await listSymbolVehicles(db, op.id)).toEqual(
+      new Map([[symbol.id, { status: 4, speechRequest: null }]]),
+    );
+    await releaseVehicle(db, { id: vehicle.id, actor: "a" });
+    expect(await listSymbolVehicles(db, op.id)).toEqual(new Map());
   });
 });
 

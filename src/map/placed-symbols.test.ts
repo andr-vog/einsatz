@@ -59,4 +59,37 @@ describe("toPlacedSymbols", () => {
     expect(placedStale.opacity).toBe(0.4);
     expect(placedFresh.opacity).toBe(1);
   });
+
+  it("gives a labelled symbol its Live-Punkt", () => {
+    const [manual, live, stale] = toPlacedSymbols(
+      [
+        symbol({ composition: { text: "A" } }),
+        symbol({
+          composition: { text: "B" },
+          positionSource: "traccar",
+          reportedAt: new Date(NOW - 30 * 1000),
+        }),
+        symbol({
+          composition: { text: "C" },
+          positionSource: "traccar",
+          reportedAt: new Date(NOW - 10 * 60 * 1000),
+        }),
+      ],
+      NOW,
+    );
+    expect([manual.live, live.live, stale.live]).toEqual([
+      "none",
+      "live",
+      "stale",
+    ]);
+  });
+
+  it("passes on the status of a linked vehicle", () => {
+    const [placed] = toPlacedSymbols(
+      [symbol({ vehicle: { status: 3, speechRequest: 5 } })],
+      NOW,
+    );
+    expect(placed.vehicle).toEqual({ status: 3, speechRequest: 5 });
+    expect(toPlacedSymbols([symbol()], NOW)[0].vehicle).toBeNull();
+  });
 });

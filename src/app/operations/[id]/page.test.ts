@@ -27,7 +27,11 @@ import { assignMember } from "@/server/auth/operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { insertOperation } from "@/server/operations/operations";
-import { deployVehicle } from "@/server/vehicles/operation-vehicles";
+import {
+  createVehicleSymbol,
+  deployVehicle,
+  listOperationVehicles,
+} from "@/server/vehicles/operation-vehicles";
 import { createViewLink } from "@/server/viewlinks/view-links";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
@@ -160,6 +164,24 @@ describe("the vehicles on the Lageansicht page", () => {
       deployable: null,
       canLead: false,
     });
+  });
+
+  it("puts a linked vehicle's status on its Kartenzeichen", async () => {
+    const op = await withVehicles();
+    const [deployed] = await listOperationVehicles(db, op.id);
+    await createVehicleSymbol(db, {
+      id: deployed.id,
+      lat: 50,
+      lng: 8,
+      actor: "a",
+    });
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props.symbols).toEqual([
+      expect.objectContaining({ vehicle: { status: 2, speechRequest: null } }),
+    ]);
   });
 
   it("offers nothing to deploy in a closed Einsatz", async () => {

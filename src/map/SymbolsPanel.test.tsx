@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { berlinTimeOfDay } from "@/strength/strength";
-import { render, screen } from "@/test/render";
+import { render, screen, within } from "@/test/render";
 import { toPlacedSymbols } from "./placed-symbols";
 import { QUICK_SELECT } from "./quick-select";
 import { SymbolsPanel } from "./SymbolsPanel";
@@ -99,6 +99,30 @@ describe("SymbolsPanel", () => {
     expect(row("THW 1")).toHaveTextContent("veraltet");
     expect(row("THW 1")).not.toHaveTextContent("live");
     expect(row("Rotkreuz 83/1")).toHaveTextContent(/^Rotkreuz 83\/1$/);
+  });
+
+  it("puts the Live-Punkt before the Funkrufname of a labelled Kartenzeichen", () => {
+    renderPanel({
+      symbols: [
+        aSymbol({
+          id: "stale",
+          composition: { text: "THW 1" },
+          positionSource: "traccar",
+          reportedAt: new Date(Date.now() - 4 * 60 * 1000),
+        }),
+        aSymbol({ id: "plain", composition: {} }),
+      ],
+    });
+    const row = (name: string) =>
+      screen.getByText(name).closest("button") as HTMLElement;
+    expect(
+      within(row("THW 1")).getByRole("img", { name: "Position veraltet" }),
+    ).toBeVisible();
+    expect(
+      within(row("Ohne Bezeichnung")).queryByRole("img", {
+        name: /Position|Ortung/,
+      }),
+    ).toBeNull();
   });
 
   it("badges a stale Traccar symbol with the time of its last fix", () => {

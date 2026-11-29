@@ -19,6 +19,8 @@ import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { useActionRunner } from "@/app/useActionRunner";
+import { LiveDot } from "@/map/LiveDot";
+import type { LiveState } from "@/map/live-state";
 import type { Crew } from "@/masterdata/master-data";
 import { StrengthFigures } from "@/strength/StrengthFigures";
 import { berlinTimeOfDay } from "@/strength/strength";
@@ -48,6 +50,8 @@ export interface VehicleView {
   statusChangedAt: string;
   speechRequest: number | null;
   mapSymbolId: string | null;
+  /** Der Live-Punkt des verknüpften Kartenzeichens; ohne eines grau. */
+  live?: LiveState;
 }
 
 /** Ein Fahrzeug der Stammdaten, das sich einsetzen lässt. */
@@ -390,7 +394,10 @@ function VehicleRow({
       <Stack gap={4}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Box style={{ minWidth: 0 }}>
-            <Text fw={600}>{vehicle.callSign}</Text>
+            <Text fw={600}>
+              <LiveDot state={vehicle.live ?? "none"} />
+              {vehicle.callSign}
+            </Text>
             <Text size="xs" c="dimmed">
               {[vehicle.vehicleType, vehicle.organizationalUnitName]
                 .filter(Boolean)

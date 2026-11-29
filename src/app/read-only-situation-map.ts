@@ -11,6 +11,7 @@ import { overlayCacheToken } from "@/server/image-overlays/image-storage";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { getOperation } from "@/server/operations/operations";
+import { listSymbolVehicles } from "@/server/vehicles/operation-vehicles";
 
 /**
  * Lädt die Lage eines Einsatzes für eine login-freie Kartenansicht (Geräte- und
@@ -27,6 +28,7 @@ export async function loadReadOnlySituationMap(
   const operation = await getOperation(db, operationId);
   if (!operation) return null;
 
+  const vehicles = await listSymbolVehicles(db, operation.id);
   const symbols = (await listMapSymbols(db, operation.id)).map((s) => ({
     id: s.id,
     lat: s.lat,
@@ -34,6 +36,7 @@ export async function loadReadOnlySituationMap(
     composition: s.composition,
     positionSource: s.positionSource,
     reportedAt: s.reportedAt,
+    vehicle: vehicles.get(s.id) ?? null,
   }));
   const areas = (await listAreas(db, operation.id)).map((a) => ({
     id: a.id,

@@ -2,6 +2,7 @@ import { Badge, Button, Group, Image, Stack, Text } from "@mantine/core";
 import { useMemo } from "react";
 import { berlinTimeOfDay } from "@/strength/strength";
 import type { SymbolComposition } from "./composition";
+import { LiveDot } from "./LiveDot";
 import { PanelRow } from "./PanelRow";
 import { QuickSelectToolbar } from "./QuickSelectToolbar";
 import { QUICK_SELECT } from "./quick-select";
@@ -52,6 +53,8 @@ export function SymbolsPanel({
         composition: s.composition,
         iconUrl: marker?.iconUrl ?? renderSymbolDataUrl(s.composition),
         name: s.composition.text?.trim() || "Ohne Bezeichnung",
+        labelled: Boolean(s.composition.text?.trim()),
+        liveState: marker?.live ?? "none",
         stale: (marker?.opacity ?? 1) < 1,
         live: s.positionSource !== "manual",
         reportedAt: s.reportedAt,
@@ -83,6 +86,7 @@ export function SymbolsPanel({
             <PanelRow
               key={row.id}
               name={row.name}
+              beforeName={row.labelled && <LiveDot state={row.liveState} />}
               onJump={() => onJump(row.lat, row.lng)}
               onEdit={() => onEdit(row.id)}
               onCopy={() => onCopy(row.composition)}
