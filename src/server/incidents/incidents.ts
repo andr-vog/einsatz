@@ -342,8 +342,9 @@ const change = (field: string, before: string | null, after: string | null) =>
   before === after ? null : `${field} „${before ?? "–"}“ → „${after ?? "–"}“`;
 
 /**
- * Schließt einen offenen Einsatz ab; ins ETB des Rahmeneinsatzes und ins
- * technische Protokoll geht der Abschluss.
+ * Schließt einen offenen Einsatz ab; seine Fahrzeuge kehren in den Pool
+ * zurück. Ins ETB des Rahmeneinsatzes und ins technische Protokoll geht der
+ * Abschluss, die Rückkehr nur ins Protokoll.
  */
 export async function closeIncident(
   db: Db,
@@ -365,6 +366,22 @@ export async function closeLocked(
   actor: string | null,
 ): Promise<Incident> {
   requireOpen(incident);
+  // Seine Fahrzeuge kehren in den Pool zurück, ihr Status bleibt.
+  const { rows: returned } = await tx.query<{ call_sign: string }>(
+    `WITH r AS (
+       UPDATE frame_operation_vehicles SET incident_id = NULL
+        WHERE incident_id = $1 RETURNING call_sign)
+     SELECT call_sign FROM r ORDER BY lower(call_sign)`,
+    [incident.id],
+  );
+  for (const { call_sign } of returned) {
+    await appendLogEntry(tx, {
+      frameOperationId: incident.frameOperationId,
+      kind: "fahrzeug-zurück-im-pool",
+      actor,
+      text: `Fahrzeug „${call_sign}“ aus ${incidentName(incident.number)} zurück im Pool`,
+    });
+  }
   const { rows } = await tx.query<Row>(
     `UPDATE incidents SET closed_at = clock_timestamp(), closed_by = $2
       WHERE id = $1

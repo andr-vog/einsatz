@@ -29,6 +29,7 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
+import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -42,7 +43,7 @@ import {
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
-import { signIn } from "@/test/sign-in";
+import { signIn, signInAs } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import * as actions from "./lifecycle-actions";
 
@@ -129,5 +130,24 @@ describe.each([
       expect.arrayContaining([`/rahmeneinsaetze/${op.id}`, "/rahmeneinsaetze"]),
     );
     expect(events).toBe(1);
+  });
+});
+
+describe("closeFrameOperationAction with an open Einsatz", () => {
+  it("closes the Einsatz too, in the name of the acting user", async () => {
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const op = await frameOperationWithUpload("active");
+    await createIncident(state.db as Db, {
+      frameOperationId: op.id,
+      title: "Läufer",
+      actor: "anna",
+    });
+
+    expect(await closeFrameOperationAction(op.id)).toEqual({});
+
+    expect((await listIncidents(state.db as Db, op.id))[0]).toMatchObject({
+      status: "closed",
+      closedBy: "chefin",
+    });
   });
 });

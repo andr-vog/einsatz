@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { incidentName } from "@/incidents/incident";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { SymbolComposition } from "@/map/composition";
@@ -40,6 +41,8 @@ export interface FrameOperationVehicle {
   speechRequest: number | null;
   speechRequestedAt: Date | null;
   mapSymbolId: string | null;
+  /** Der offene Einsatz, dem es zugewiesen ist; ohne ist es im Pool. */
+  incidentId: string | null;
   deployedAt: Date;
 }
 
@@ -59,6 +62,7 @@ interface Row {
   speech_request: number | null;
   speech_requested_at: string | Date | null;
   map_symbol_id: string | null;
+  incident_id: string | null;
   deployed_at: string | Date;
 }
 
@@ -78,13 +82,14 @@ const toFrameOperationVehicle = (row: Row): FrameOperationVehicle => ({
     ? new Date(row.speech_requested_at)
     : null,
   mapSymbolId: row.map_symbol_id,
+  incidentId: row.incident_id,
   deployedAt: new Date(row.deployed_at),
 });
 
 const COLUMNS = `id, frame_operation_id, vehicle_id, call_sign, vehicle_type,
   organizational_unit_name, composition, leaders, sub_leaders, crew, status,
   status_changed_at, speech_request, speech_requested_at, map_symbol_id,
-  deployed_at`;
+  incident_id, deployed_at`;
 
 /** Ein aktives Fahrzeug der Stammdaten, das sich einsetzen lässt. */
 export interface DeployableVehicle {
@@ -247,7 +252,7 @@ export async function deployVehicle(
               `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
           ],
         },
-        deployed.frameOperationId,
+        rahmenEtb(deployed),
       );
       return deployed;
     });
@@ -279,6 +284,12 @@ export async function releaseVehicle(
 ): Promise<string> {
   return db.transaction(async (tx) => {
     const vehicle = await lockDeployedVehicle(tx, input.id);
+    if (vehicle.incidentId) {
+      const number = await incidentNumber(tx, vehicle.incidentId);
+      throw new ValidationError(
+        `„${vehicle.callSign}“ ist ${incidentName(number)} zugewiesen – erst zurück in den Pool.`,
+      );
+    }
     await tx.query(
       "UPDATE frame_operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
       [vehicle.id],
@@ -294,23 +305,127 @@ export async function releaseVehicle(
           `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
         ],
       },
-      vehicle.frameOperationId,
+      rahmenEtb(vehicle),
     );
     return vehicle.frameOperationId;
   });
 }
 
+/** Ein ETB: das des Rahmeneinsatzes (`incidentId` null) oder das eines Einsatzes. */
+export interface JournalTarget {
+  frameOperationId: string;
+  incidentId: string | null;
+}
+
+const rahmenEtb = (vehicle: FrameOperationVehicle): JournalTarget => ({
+  frameOperationId: vehicle.frameOperationId,
+  incidentId: null,
+});
+
 /**
- * In welches ETB ein Statuswechsel oder Sprechwunsch des Fahrzeugs gehört.
- * Bis zu den Einsätzen unter dem Rahmeneinsatz (Backlog 13) das ETB seines
- * Rahmeneinsatzes. Danach das ETB des Einsatzes, dem es zugewiesen ist, und für ein Fahrzeug
- * im Pool keines (`null`); ins technische Protokoll des Rahmeneinsatzes geht
- * jeder Wechsel weiter.
+ * In welches ETB ein Statuswechsel oder Sprechwunsch des Fahrzeugs gehört:
+ * das des Einsatzes, dem es zugewiesen ist, für ein Fahrzeug im Pool keines
+ * (`null`). Ins technische Protokoll des Rahmeneinsatzes geht jeder Wechsel.
+ * Statuswechsel aus der Zeit vor den Einsätzen bleiben im ETB des
+ * Rahmeneinsatzes stehen.
  */
 export function statusJournalTarget(
   vehicle: FrameOperationVehicle,
-): string | null {
-  return vehicle.frameOperationId;
+): JournalTarget | null {
+  return vehicle.incidentId
+    ? {
+        frameOperationId: vehicle.frameOperationId,
+        incidentId: vehicle.incidentId,
+      }
+    : null;
+}
+
+/**
+ * Weist ein eingesetztes Fahrzeug aus dem Pool einem offenen Einsatz seines
+ * Rahmeneinsatzes zu. Ist es schon einem anderen offenen Einsatz
+ * zugewiesen, wechselt es direkt (Umdisponieren: Rückkehr in den Pool plus
+ * Zuweisung). Beides steht nur im technischen Protokoll, nicht im ETB.
+ */
+export async function assignVehicle(
+  db: Db,
+  input: { id: string; incidentId: string; actor: string },
+): Promise<FrameOperationVehicle> {
+  assertUuid(input.incidentId);
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    const { rows: incidents } = await tx.query<{
+      number: number;
+      closed_at: Date | null;
+    }>(
+      `SELECT number, closed_at FROM incidents
+        WHERE id = $1 AND frame_operation_id = $2 FOR UPDATE`,
+      [input.incidentId, vehicle.frameOperationId],
+    );
+    const incident = incidents[0];
+    if (!incident) throw new ValidationError("Einsatz nicht gefunden.");
+    if (incident.closed_at) {
+      throw new ValidationError(
+        `${incidentName(incident.number)} ist abgeschlossen.`,
+      );
+    }
+    if (vehicle.incidentId === input.incidentId) return vehicle;
+    if (vehicle.incidentId) {
+      await logReturn(tx, vehicle, input.actor);
+    }
+    const { rows } = await tx.query<Row>(
+      `UPDATE frame_operation_vehicles SET incident_id = $2 WHERE id = $1
+       RETURNING ${COLUMNS}`,
+      [vehicle.id, input.incidentId],
+    );
+    await appendLogEntry(tx, {
+      frameOperationId: vehicle.frameOperationId,
+      kind: "fahrzeug-zugewiesen",
+      actor: input.actor,
+      text: `Fahrzeug „${vehicle.callSign}“ ${incidentName(incident.number)} zugewiesen`,
+    });
+    return toFrameOperationVehicle(rows[0]);
+  });
+}
+
+/** Holt ein zugewiesenes Fahrzeug in den Pool zurück; nur im technischen Protokoll. */
+export async function returnVehicleToPool(
+  db: Db,
+  input: { id: string; actor: string },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    if (!vehicle.incidentId) {
+      throw new ValidationError("Das Fahrzeug ist keinem Einsatz zugewiesen.");
+    }
+    await logReturn(tx, vehicle, input.actor);
+    await tx.query(
+      "UPDATE frame_operation_vehicles SET incident_id = NULL WHERE id = $1",
+      [vehicle.id],
+    );
+    return vehicle.frameOperationId;
+  });
+}
+
+async function logReturn(
+  tx: Queryable,
+  vehicle: FrameOperationVehicle,
+  actor: string,
+): Promise<void> {
+  const number = await incidentNumber(tx, vehicle.incidentId as string);
+  await appendLogEntry(tx, {
+    frameOperationId: vehicle.frameOperationId,
+    kind: "fahrzeug-zurück-im-pool",
+    actor,
+    text: `Fahrzeug „${vehicle.callSign}“ aus ${incidentName(number)} zurück im Pool`,
+  });
+}
+
+async function incidentNumber(tx: Queryable, incidentId: string) {
+  const { rows } = await tx.query<{ number: number }>(
+    "SELECT number FROM incidents WHERE id = $1",
+    [incidentId],
+  );
+  return rows[0].number;
 }
 
 /**
@@ -470,7 +585,7 @@ export async function setVehicleCrew(
           `Fahrzeug „${vehicle.callSign}“: Besatzung ${before} → ${after}`,
         ],
       },
-      vehicle.frameOperationId,
+      rahmenEtb(vehicle),
     );
     return vehicle.frameOperationId;
   });
@@ -635,7 +750,7 @@ async function record(
     journal: [JournalEntryType, string];
     log: [FrameOperationLogKind, string];
   },
-  journal: string | null,
+  journal: JournalTarget | null,
 ): Promise<void> {
   if (journal) await appendJournal(tx, journal, actor, entries.journal);
   await appendLogEntry(tx, {
@@ -648,12 +763,13 @@ async function record(
 
 async function appendJournal(
   tx: Queryable,
-  frameOperationId: string,
+  target: JournalTarget,
   actor: string,
   [type, text]: [JournalEntryType, string],
 ): Promise<void> {
   await appendEntry(tx, {
-    frameOperationId,
+    frameOperationId: target.frameOperationId,
+    incidentId: target.incidentId,
     type,
     text,
     author: actor,

@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { assignMember } from "@/server/auth/frame-operation-members";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
@@ -331,10 +332,17 @@ describe("vehicle actions", () => {
         crew: 2,
       }),
     ).toEqual({});
+    // Status und Sprechwunsch eines Fahrzeugs im Pool stehen nur im
+    // technischen Protokoll, die Besatzung auch im ETB.
     expect(
       (await listEntries(db(), other.id))
         .filter((e) => e.author === "carla")
         .map((e) => e.type),
+    ).toEqual(["besatzung-geändert"]);
+    expect(
+      (await listLogEntries(db(), other.id))
+        .filter((e) => e.actor === "carla")
+        .map((e) => e.kind),
     ).toEqual([
       "fahrzeugstatus",
       "sprechwunsch",

@@ -19,10 +19,7 @@ describe("symbolLabel", () => {
     const badges = [...el.querySelectorAll(".fms-badge")];
     expect(badges.map((b) => b.textContent)).toEqual(["3", "0"]);
     expect(badges[0]).toHaveClass("fms-badge--orange");
-    expect(badges[0]).toHaveAttribute(
-      "title",
-      "Status 3 – Rahmeneinsatz übernommen",
-    );
+    expect(badges[0]).toHaveAttribute("title", "Status 3 – Einsatz übernommen");
     expect(badges[1]).toHaveClass("fms-badge--red");
     expect(badges[1]).toHaveAttribute("title", "Priorisierter Sprechwunsch");
   });
