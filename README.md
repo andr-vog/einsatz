@@ -23,8 +23,8 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 
 ## Funktionen
 
-- **Einsätze** mit eigener Lagekarte und eigenem ETB. Einsätze lassen sich nicht
-  löschen, auch nicht in der Datenbank; versehentlich angelegte werden leer
+- **Rahmeneinsätze** mit eigener Lagekarte und eigenem ETB (früher „Einsätze“,
+  Route `/rahmeneinsaetze`). Rahmeneinsätze lassen sich nicht löschen, auch nicht in der Datenbank; versehentlich angelegte werden leer
   abgeschlossen.
 - **Lagekarte** auf OpenStreetMap mit taktischen Zeichen nach DV 102,
   gezeichneten Flächen (Polygone, Linien, Kreise), KML-Ebenen und Lageplänen
@@ -38,7 +38,7 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 - **Stärkemeldungen** je Station mit Summen und Verlauf, geschrieben als
   F/UF/E/G („0/1/3/4“, in der Oberfläche mit unterstrichener Gesamtstärke).
 - **Fahrzeug- und Kräfteübersicht**: Führung und Admin setzen Fahrzeuge der
-  Stammdaten in einen Einsatz ein und lösen sie wieder heraus. Je Fahrzeug
+  Stammdaten in einen Rahmeneinsatz ein und lösen sie wieder heraus. Je Fahrzeug
   FMS-Status per Klick (1–4, 6–8), Sprechwunsch (5, 0) als quittierbarer
   Hinweis und Besatzung; das dürfen auch Mitarbeiter. Summen je Status
   stehen getrennt neben denen der Stärkemeldungen. Jede Änderung steht im ETB
@@ -51,8 +51,8 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   [Traccar](https://www.traccar.org/)-Server**: Ein Kartenzeichen folgt einem
   Traccar-Gerät; Smartphones melden bei Bedarf über die Traccar-Client-App.
 - **Rollen**: Admin (Nutzerverwaltung, Systemprotokoll und alles Übrige),
-  Führung (alle Einsätze, Stammdaten), Mitarbeit (ETB, Stärke, Lagekarte und
-  Fahrzeugstatus, nur in zugewiesenen Einsätzen) und Einsatzleiter mobil (vorbereitet für die
+  Führung (alle Rahmeneinsätze, Stammdaten), Mitarbeit (ETB, Stärke, Lagekarte und
+  Fahrzeugstatus, nur in zugewiesenen Rahmeneinsätzen) und Einsatzleiter mobil (vorbereitet für die
   künftige Mobilansicht). Jede Server Action, Seite und Route prüft die Rolle.
   Nutzer werden nie gelöscht, nur deaktiviert.
 - **Stammdaten** für Admins und Führung: Fahrzeuge mit Funkrufname, Typ,
@@ -82,9 +82,9 @@ stehen an:
 - Passkeys – Voraussetzung, bevor die App im Netz erreichbar ist.
 - Fahrzeuge im Einsatz mit automatischer Übernahme des Traccar-Geräts aus den
   Stammdaten.
-- Rahmeneinsatz, Abschnitte und Einsätze: Der Rahmeneinsatz führt ETB,
-  Lagekarte und Fahrzeugpool; Fahrzeuge werden einzelnen Einsätzen zugewiesen
-  und kehren danach in den Pool zurück.
+- Abschnitte und Einsätze unter dem Rahmeneinsatz: Der Rahmeneinsatz führt
+  ETB, Lagekarte und Fahrzeugpool; Fahrzeuge werden einzelnen Einsätzen
+  zugewiesen und kehren danach in den Pool zurück.
 - Einsatzabschluss mit ETB und technischem Protokoll als PDF/A und Versand per
   E-Mail.
 
@@ -199,6 +199,13 @@ es den Nutzer nicht gibt oder das Konto nicht gesperrt ist.
 Jedes Update führt beim Start die Migrationen aus. Hinweise zu einzelnen
 Updates:
 
+- **Rahmeneinsatz (Migration `036_frame_operations.sql`):** Der bisherige
+  Einsatz heißt jetzt Rahmeneinsatz. Die Migration benennt Tabellen und
+  Spalten um (`operations` → `frame_operations`, `operation_id` →
+  `frame_operation_id` usw.), Daten gehen nicht verloren. Alte Adressen unter
+  `/operations/…` leiten dauerhaft auf `/rahmeneinsaetze/…` weiter;
+  verteilte Ansichtslinks gelten unverändert. Eigene SQL-Abfragen oder
+  Auswertungen direkt auf der Datenbank müssen die neuen Namen verwenden.
 - **Zwei-Faktor-Anmeldung (Migration `033_login_challenges.sql`):** Das
   Update beendet alle Sitzungen von Admin und Führung, weil für sie ab jetzt
   ein zweiter Faktor Pflicht ist; bei der nächsten Anmeldung richten sie ihn

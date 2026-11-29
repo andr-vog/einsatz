@@ -55,12 +55,12 @@ Weitere Kommandos:
 ## Konventionen
 
 - Domänensprache Deutsch – siehe `UBIQUITOUS_LANGUAGE.md`; diese Begriffe in
-  Code, Tests und Commits verwenden (Einsatz, Kartenzeichen, Einsatztagebuch/ETB,
+  Code, Tests und Commits verwenden (Rahmeneinsatz, Einsatz, Kartenzeichen, Einsatztagebuch/ETB,
   Bereich, Gerätelink …).
 - DB-Zugriff läuft über den `Db`-Adapter (`src/server/db/db.ts`): zur Laufzeit
   `getDb()` (Postgres-Pool, `DATABASE_URL`), im Test `freshDb()` (eigene Datenbank je Test).
-- Live-Aktualisierung über einen prozessweiten SSE-Event-Bus je Einsatz
-  (`src/server/events/operation-events.ts`, an `globalThis` gepinnt).
+- Live-Aktualisierung über einen prozessweiten SSE-Event-Bus je Rahmeneinsatz
+  (`src/server/events/frame-operation-events.ts`, an `globalThis` gepinnt).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

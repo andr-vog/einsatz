@@ -18,7 +18,7 @@ ein Einsatz offen ist. Ob es zusätzlich einen KML-Import gibt, ist Sache der
 Lösung.
 
 Heute gehört jedes Kartenobjekt zu genau einem Einsatz: KML-Ebenen
-(`kml_overlays.operation_id … ON DELETE CASCADE` in
+(`kml_overlays.frame_operation_id … ON DELETE CASCADE` in
 `src/server/db/migrations/006_kml_overlays.sql`), Bild-Overlays (`007`) und
 Kartenzeichen (`src/server/mapsymbols/`). Wer heute Feuerwehrstandorte auf der
 Karte haben will, muss sie in jedem Einsatz neu anlegen oder importieren. Ein

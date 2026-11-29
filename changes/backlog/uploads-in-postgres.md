@@ -35,9 +35,9 @@ Im Code:
 - Das Ablegen steckt in `src/server/image-overlays/image-storage.ts`:
   `storeOverlayImage`, `readOverlayFile`, `deleteOverlayFiles`. Die Bilder
   sind dort schon als WebP neu kodiert.
-- `image_overlays.operation_id` löscht mit `ON DELETE CASCADE`; das eigene
+- `image_overlays.frame_operation_id` löscht mit `ON DELETE CASCADE`; das eigene
   Aufräumen der Dateien in `image-overlay-uploads.ts`, in
-  `src/app/operations/[id]/image-overlay-actions.ts` gibt es nur wegen des
+  `src/app/rahmeneinsaetze/[id]/image-overlay-actions.ts` gibt es nur wegen des
   Volumes. Einsätze selbst sind nicht mehr löschbar.
 - Die Tests richten mit `uploadsDirPerTest` ein eigenes Verzeichnis ein.
 - Die vorhandenen Dateien müssen einmal in die Datenbank übernommen werden.

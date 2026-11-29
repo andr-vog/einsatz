@@ -9,7 +9,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 ## Vor der Umsetzung
 
 - `etb-exportieren.md` lesen: Es beschreibt dasselbe Problem (ETB in die Akte) und wird von diesem Feature mit erledigt.
-- Abschließen und „Wieder öffnen“ analysieren (`src/server/operations/operation-lifecycle.ts`, `src/app/operations/lifecycle-actions.ts`, `OperationLifecycleActions.tsx`). Heute ist ein abgeschlossener Einsatz wieder zu öffnen; das widerspricht „nicht mehr bearbeitbar“ und muss entschieden werden (siehe Offene Fragen).
+- Abschließen und „Wieder öffnen“ analysieren (`src/server/frame-operations/frame-operation-lifecycle.ts`, `src/app/rahmeneinsaetze/lifecycle-actions.ts`, `FrameOperationLifecycleActions.tsx`). Heute ist ein abgeschlossener Einsatz wieder zu öffnen; das widerspricht „nicht mehr bearbeitbar“ und muss entschieden werden (siehe Offene Fragen).
 - Prüfen, welche Aktionen heute auf abgeschlossenen Einsätzen noch schreiben (z. B. `appendEntry` nach Abschluss, Kartenobjekte, Stärkemeldungen).
 
 ## Anforderungen
@@ -18,6 +18,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 - Abschließen erzeugt in derselben Transaktion bzw. unmittelbar danach ein PDF/A-Dokument (PDF/A-2b oder -3b) mit:
   - Kopf: Einsatzname, Beschreibung, Beginn, Abschluss, abschließender Nutzer.
   - ETB vollständig in Nummernfolge, mit Zeitstempel, Typ, Urheber, Von/An/Weg; Korrekturen und Annullierungen als sichtbare Historie (durchgestrichene Fassungen mit Urheber und Zeitstempel).
+  - Nach `13`: nach dem ETB des Rahmeneinsatzes je Einsatz ein eigener Teil mit seinem Kopf (Nummer, Bezeichnung, Stichwort, Ort, Melder, Melde-, Eröffnungs- und Abschlusszeit, Abschnitt) und seinem ETB in derselben Form (Entscheidung aus `13`).
   - Technisches Einsatzprotokoll vollständig, mit Zeit, Ereignis und Nutzer.
   - Optional: Stärkemeldungen und Summenverlauf, ein Kartenausschnitt der Lagekarte zum Abschlusszeitpunkt.
 - Schriften eingebettet, Zeitzone Europe/Berlin, Seitenzahlen und Erzeugungszeitpunkt auf jeder Seite.
