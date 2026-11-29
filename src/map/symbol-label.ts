@@ -30,16 +30,20 @@ export function symbolLabel(spec: {
 }): HTMLElement {
   const root = document.createElement("span");
   root.className = "symbol-label";
+  // Punkt, Bezeichnung und Status stehen in einer Zeile, die Zweite darunter.
+  const row = document.createElement("span");
+  row.className = "symbol-label-row";
+  root.append(row);
   if (spec.label) {
-    root.append(liveDot(spec.live));
+    row.append(liveDot(spec.live));
     const text = document.createElement("span");
     text.textContent = spec.label;
-    root.append(text);
+    row.append(text);
   }
   const { vehicle } = spec;
   if (vehicle) {
     const status = vehicle.status;
-    root.append(
+    row.append(
       badge(
         String(status),
         isFmsStatus(status) ? fmsStatusColor(status) : "gray",
@@ -48,7 +52,7 @@ export function symbolLabel(spec: {
     );
     if (isSpeechRequest(vehicle.speechRequest)) {
       const request = vehicle.speechRequest;
-      root.append(
+      row.append(
         badge(
           String(request),
           speechRequestColor(request),

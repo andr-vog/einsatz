@@ -48,6 +48,11 @@ describe("symbolLabel", () => {
     });
     const detail = el.querySelector(".symbol-label-detail");
     expect(detail).toHaveTextContent("RK 83/1, RK 85/1");
+    // Punkt und Bezeichnung bleiben in ihrer eigenen Zeile, nur die Fahrzeuge darunter.
+    const row = el.querySelector(".symbol-label-row");
+    expect(row?.querySelector(".live-dot")).not.toBeNull();
+    expect(row).toHaveTextContent("E 3 Verletzter Läufer");
+    expect(row?.contains(detail)).toBe(false);
     expect(el.textContent).toBe("E 3 Verletzter LäuferRK 83/1, RK 85/1");
   });
 });

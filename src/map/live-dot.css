@@ -23,14 +23,18 @@
 
 .symbol-label {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.symbol-label-row {
+  display: inline-flex;
   align-items: center;
   gap: 2px;
 }
 
 /* Die zweite Zeile, etwa die Fahrzeuge eines Einsatzes. */
 .symbol-label-detail {
-  flex-basis: 100%;
   font-weight: 400;
 }
 
