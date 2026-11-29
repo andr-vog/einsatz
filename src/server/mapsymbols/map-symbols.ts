@@ -177,7 +177,23 @@ export async function deleteMapSymbol(
 ): Promise<void> {
   assertUuid(frameOperationId);
   assertUuid(id);
-  await db.transaction(async (tx) => {
+  await db.transaction((tx) =>
+    removeMapSymbol(tx, frameOperationId, id, actor, mayReleaseTracker),
+  );
+}
+
+/**
+ * Der Kern von {@link deleteMapSymbol} in einer schon laufenden Transaktion,
+ * etwa wenn ein Einsatz seine selbst angelegte Einsatzstelle abgibt.
+ */
+export async function removeMapSymbol(
+  tx: Queryable,
+  frameOperationId: string,
+  id: string,
+  actor: string,
+  mayReleaseTracker: boolean,
+): Promise<void> {
+  {
     // Ein verknüpftes Fahrzeug bleibt eingesetzt; nur die Verknüpfung fällt
     // weg (die Datenbank setzt sie auf NULL), und das Protokoll sagt es.
     const { rows: linked } = await tx.query<{ call_sign: string }>(
@@ -230,7 +246,7 @@ export async function deleteMapSymbol(
       actor,
       text: `Traccar-Gerät (ID ${traccar_device_id}) gelöst, Kartenzeichen „${symbolName(composition)}“ gelöscht`,
     });
-  });
+  }
 }
 
 /** Kein Kartenzeichen dieser ID im genannten Rahmeneinsatz – nie dort gewesen oder schon gelöscht. */

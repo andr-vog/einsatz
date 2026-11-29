@@ -364,10 +364,117 @@ describe("updateIncident", () => {
     const dropped = await updateIncident(db, { ...details, mapSymbolId: null });
     expect(dropped.mapSymbolId).toBeNull();
 
-    expect((await logTexts(db, op)).slice(-2).map((l) => l[1])).toEqual([
+    expect((await logTexts(db, op)).slice(-3).map((l) => l[1])).toEqual([
       "Einsatz 1 geändert: Einsatzstelle „E 1“ → „UHSt 3“",
+      "Selbst angelegte Einsatzstelle „E 1“ von Einsatz 1 entfernt",
       "Einsatz 1 geändert: Einsatzstelle „UHSt 3“ → „–“",
     ]);
+  });
+
+  describe("its own Einsatzstelle", () => {
+    async function withOwnSite(db: Db) {
+      const op = await setUp(db);
+      const incident = await create(db, op, { site: { lat: 1, lng: 2 } });
+      const uhst = await createMapSymbol(db, {
+        frameOperationId: op,
+        composition: { text: "UHSt 3" },
+        lat: 3,
+        lng: 4,
+      });
+      const details = {
+        id: incident.id,
+        title: incident.title,
+        actor: "bernd",
+      };
+      return { op, incident, uhst, details };
+    }
+
+    it.each([
+      ["another Kartenzeichen", true],
+      ["none", false],
+    ])(
+      "is removed from the map when the site becomes %s, and logged",
+      async (_, toOther) => {
+        const db = await freshDb();
+        const { op, incident, uhst, details } = await withOwnSite(db);
+
+        await updateIncident(db, {
+          ...details,
+          mapSymbolId: toOther ? uhst.id : null,
+        });
+
+        expect((await listMapSymbols(db, op)).map((s) => s.id)).toEqual([
+          uhst.id,
+        ]);
+        expect((await logTexts(db, op)).at(-1)).toEqual([
+          "einsatz-geändert",
+          "Selbst angelegte Einsatzstelle „E 1“ von Einsatz 1 entfernt",
+          "bernd",
+        ]);
+        expect(
+          (await listMapSymbols(db, op)).some(
+            (s) => s.id === incident.mapSymbolId,
+          ),
+        ).toBe(false);
+      },
+    );
+
+    it("stays when only the details change", async () => {
+      const db = await freshDb();
+      const { op, details } = await withOwnSite(db);
+
+      await updateIncident(db, { ...details, keyword: "RD 2" });
+
+      expect(await listMapSymbols(db, op)).toHaveLength(2);
+    });
+
+    it("is no Kartenzeichen of someone else: a chosen one stays when the site changes", async () => {
+      const db = await freshDb();
+      const op = await setUp(db);
+      const uhst = await createMapSymbol(db, {
+        frameOperationId: op,
+        composition: { text: "UHSt 3" },
+        lat: 3,
+        lng: 4,
+      });
+      const incident = await create(db, op, { site: { mapSymbolId: uhst.id } });
+
+      await updateIncident(db, {
+        id: incident.id,
+        title: incident.title,
+        mapSymbolId: null,
+        actor: "bernd",
+      });
+
+      expect((await listMapSymbols(db, op)).map((s) => s.id)).toEqual([
+        uhst.id,
+      ]);
+    });
+
+    it("following a Traccar device may only be removed by Führung and Admin", async () => {
+      const db = await freshDb();
+      const { op, incident, details } = await withOwnSite(db);
+      await db.query(
+        "UPDATE map_symbols SET traccar_device_id = 7 WHERE id = $1",
+        [incident.mapSymbolId],
+      );
+
+      await expect(
+        updateIncident(db, { ...details, mapSymbolId: null }),
+      ).rejects.toThrow(
+        "Ein Kartenzeichen mit Traccar-Gerät dürfen nur Führung und Admin löschen.",
+      );
+      expect((await getIncident(db, incident.id))?.mapSymbolId).toBe(
+        incident.mapSymbolId,
+      );
+
+      await updateIncident(db, {
+        ...details,
+        mapSymbolId: null,
+        mayReleaseTracker: true,
+      });
+      expect(await listMapSymbols(db, op)).toHaveLength(1);
+    });
   });
 
   it("logs nothing when nothing changes", async () => {
