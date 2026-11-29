@@ -17,6 +17,17 @@ const STATUS_TEXT: Record<FmsStatus, string> = {
 
 export const fmsStatusText = (status: FmsStatus): string => STATUS_TEXT[status];
 
+/**
+ * Farbe eines Zustands nach Gruppe: einsatzbereit grün, im Einsatz orange,
+ * mit Patient bzw. am Transportziel blau, nicht einsatzbereit grau.
+ */
+export function fmsStatusColor(status: FmsStatus): string {
+  if (status === 1 || status === 2) return "green";
+  if (status === 3 || status === 4) return "orange";
+  if (status === 7 || status === 8) return "blue";
+  return "gray";
+}
+
 export const isFmsStatus = (value: unknown): value is FmsStatus =>
   (FMS_STATES as readonly unknown[]).includes(value);
 
@@ -37,3 +48,7 @@ export const speechRequestText = (request: SpeechRequest): string =>
 
 export const isSpeechRequest = (value: unknown): value is SpeechRequest =>
   (SPEECH_REQUESTS as readonly unknown[]).includes(value);
+
+/** Ein priorisierter Sprechwunsch fällt rot auf, ein einfacher gelb. */
+export const speechRequestColor = (request: SpeechRequest): string =>
+  request === 0 ? "red" : "yellow";

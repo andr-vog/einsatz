@@ -12,6 +12,8 @@ import { JournalPanel } from "@/journal/JournalPanel";
 import type { OperationStatus } from "@/server/operations/operations";
 import { type StationView, StrengthPanel } from "@/strength/StrengthPanel";
 import type { StrengthValues } from "@/strength/strength";
+import { totalOf } from "@/strength/total";
+import { VehiclePanel, type VehiclePanelProps } from "@/vehicles/VehiclePanel";
 import { LageansichtShell } from "./LageansichtShell";
 import { MainViewBar } from "./MainViewBar";
 import type { MemberPanelProps } from "./MemberPanel";
@@ -28,7 +30,7 @@ import { type LiveConnection, useOperationEvents } from "./useOperationEvents";
 import { useStalenessClock } from "./useStalenessClock";
 import { useUploads } from "./useUploads";
 import type { ViewLinkItem } from "./ViewLinkPanel";
-import type { MapView } from "./view";
+import { FALLBACK_VIEW, type MapView } from "./view";
 
 /** Die Uploads baut die Lageansicht selbst; sie laufen über Route Handler. */
 type UploadProps = "onAddKmlFile" | "onAddImage" | "onReplaceImage";
@@ -71,6 +73,21 @@ export interface SituationWorkspaceProps
     values: StrengthValues,
   ) => Promise<ActionResult>;
   onAnnulStrengthReport: (reportId: string) => Promise<ActionResult>;
+  /**
+   * Die Fahrzeug- und Kräfteübersicht; die Summe der Stellen und die Wahl
+   * der Kartenzeichen ergänzt die Lageansicht, ein neues Kartenzeichen legt
+   * sie in die Mitte des Kartenausschnitts.
+   */
+  vehicles: Omit<
+    VehiclePanelProps,
+    "readOnly" | "symbols" | "stationsTotal" | "onCreateSymbol"
+  > & {
+    onCreateSymbol: (
+      id: string,
+      lat: number,
+      lng: number,
+    ) => Promise<ActionResult>;
+  };
   /** Für Tests injizierbar; sonst der echte SSE-Hook. */
   eventsHook?: (url: string, onChanged: () => void) => LiveConnection;
 }
@@ -99,6 +116,7 @@ export function SituationWorkspace({
   onReportTotalStrength,
   onCorrectStrengthReport,
   onAnnulStrengthReport,
+  vehicles,
   eventsHook = useOperationEvents,
   ...mapProps
 }: SituationWorkspaceProps) {
@@ -123,6 +141,11 @@ export function SituationWorkspace({
   } = useMainView({ journalEntries, currentUsername });
   const now = useStalenessClock();
   const mapRef = useRef<SituationMapHandle>(null);
+  // Wohin ein neues Kartenzeichen eines Fahrzeugs kommt: in die Mitte des
+  // Kartenausschnitts, sonst des Standardausschnitts; verschieben lässt es
+  // sich danach auf der Lagekarte.
+  const symbolPosition = () =>
+    mapRef.current?.getView() ?? mapProps.operationDefaultView ?? FALLBACK_VIEW;
   const saveDefaultView = async (): Promise<ActionResult> => {
     const view = mapRef.current?.getView();
     if (!view) return { error: MAP_LOADING };
@@ -213,6 +236,32 @@ export function SituationWorkspace({
             onCorrectStrengthReport={onCorrectStrengthReport}
             onAnnulStrengthReport={onAnnulStrengthReport}
             now={now}
+          />
+        </Box>
+
+        <Box
+          className="vehicles-pane"
+          data-view="vehicles"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflow: "auto",
+            display: mainView === "vehicles" ? undefined : "none",
+          }}
+          py="sm"
+        >
+          <VehiclePanel
+            {...vehicles}
+            readOnly={status !== "active"}
+            symbols={mapProps.symbols.map((s) => ({
+              id: s.id,
+              label: s.composition.text?.trim() || "Ohne Bezeichnung",
+            }))}
+            stationsTotal={totalOf(stations.map((s) => s.reports))}
+            onCreateSymbol={(id) => {
+              const { lat, lng } = symbolPosition();
+              return vehicles.onCreateSymbol(id, lat, lng);
+            }}
           />
         </Box>
 

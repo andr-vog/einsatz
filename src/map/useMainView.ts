@@ -9,7 +9,8 @@ import { useIsDesktop } from "./useIsDesktop";
 import { useKeyboardOpen } from "./useKeyboardOpen";
 
 /**
- * Was die Lageansicht zeigt: die Hauptansicht (ETB, Lagekarte, Stärke), das
+ * Was die Lageansicht zeigt: die Hauptansicht (ETB, Lagekarte, Stärke,
+ * Fahrzeuge), das
  * Kartenpanel, ob die Karte und die Kartenpanel-Reihe zu sehen sind – am Handy
  * und am Desktop nach eigenen Regeln. Dazu die Zahl neuer ETB-Einträge an der
  * Leiste und der Cursor im ETB.
@@ -36,9 +37,9 @@ export function useMainView({
   // Vorhandene als gesehen. Lebt nur in dieser Seite.
   const [seenUpTo, setSeenUpTo] = useState(latestEntryNumber);
   const newEtbEntries =
-    mainView === "map" || mainView === "strength"
-      ? countUnseenEntries(journalEntries, seenUpTo, currentUsername)
-      : 0;
+    mainView === "etb"
+      ? 0
+      : countUnseenEntries(journalEntries, seenUpTo, currentUsername);
 
   // Am Desktop steht unter „Lagekarte" in der Seitenleiste immer ein Panel;
   // am Handy ist das Panel ein Blatt über der Karte, das auch zu sein kann.

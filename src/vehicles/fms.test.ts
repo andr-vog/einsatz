@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   FMS_STATES,
+  fmsStatusColor,
   fmsStatusText,
   isFmsStatus,
   isSpeechRequest,
   SPEECH_REQUESTS,
+  speechRequestColor,
   speechRequestText,
 } from "./fms";
 
@@ -40,5 +42,19 @@ describe("FMS", () => {
       expect(isSpeechRequest(value)).toBe(false);
     }
     expect(isFmsStatus(3)).toBe(true);
+  });
+
+  it("colours the states by group, and a Sprechwunsch by urgency", () => {
+    expect(FMS_STATES.map(fmsStatusColor)).toEqual([
+      "green",
+      "green",
+      "orange",
+      "orange",
+      "gray",
+      "blue",
+      "blue",
+    ]);
+    expect(speechRequestColor(5)).toBe("yellow");
+    expect(speechRequestColor(0)).toBe("red");
   });
 });

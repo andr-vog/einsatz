@@ -9,7 +9,7 @@
 /* Die Lageführungsseite. Am Handy steht jeweils eine Hauptansicht allein, die
    Leiste unten gehört zur AppShell (LageansichtShell). Am Desktop füllt die
    Karte die Fläche links; rechts steht eine 360 px breite Seitenleiste mit der
-   gewählten Ansicht (Kartenpanel, ETB oder Stärke) über der eigenen Leiste.
+   gewählten Ansicht (Kartenpanel, ETB, Stärke oder Fahrzeuge) über der eigenen Leiste.
    Dieselbe 48-em-Schwelle wie useIsDesktop und die AppShell-Leiste. */
 .situation-workspace {
   --map-panel-switch-height: 44px;
@@ -37,7 +37,8 @@
 /* ETB und Stärke: überall 16 px Rand, damit der Text nicht an der Trennlinie
    klebt. */
 .etb-pane,
-.strength-pane {
+.strength-pane,
+.vehicles-pane {
   padding-inline: 16px;
 }
 
@@ -142,7 +143,8 @@
 
   .map-panel,
   .etb-pane,
-  .strength-pane {
+  .strength-pane,
+  .vehicles-pane {
     grid-column: 2;
     grid-row: 1;
   }
