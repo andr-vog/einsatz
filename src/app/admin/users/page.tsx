@@ -27,7 +27,7 @@ export default async function UsersAdminPage() {
   return (
     <Container size="sm" py="lg">
       <Stack>
-        <BackLink href="/operations" label="Einsätze" />
+        <BackLink href="/rahmeneinsaetze" label="Einsätze" />
         <Title order={2}>Nutzerverwaltung</Title>
         <UserAdminPanel
           accounts={accounts}

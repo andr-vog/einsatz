@@ -31,7 +31,9 @@ export function expectPageRequiresLogin<P>(
     for (const role of refuses) {
       it(`sends ${role} to the overview`, async () => {
         await actAs(role);
-        expect(await visit(page, props)).toEqual({ redirectTo: "/operations" });
+        expect(await visit(page, props)).toEqual({
+          redirectTo: "/rahmeneinsaetze",
+        });
       });
     }
   });
@@ -72,7 +74,9 @@ export function expectPageForEinsatzleiterMobil<P>(
     for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
       it(`sends ${role} to the overview`, async () => {
         await actAs(role);
-        expect(await visit(page, props)).toEqual({ redirectTo: "/operations" });
+        expect(await visit(page, props)).toEqual({
+          redirectTo: "/rahmeneinsaetze",
+        });
       });
     }
 
@@ -108,7 +112,9 @@ export function expectPageRequiresLoginChallenge<P>(
 
     it("sends a signed-in caller to the overview", async () => {
       await actAs("fuehrung");
-      expect(await visit(page, props)).toEqual({ redirectTo: "/operations" });
+      expect(await visit(page, props)).toEqual({
+        redirectTo: "/rahmeneinsaetze",
+      });
     });
   });
 }

@@ -120,7 +120,7 @@ describe("secondFactorAction", () => {
       await submit(
         generateSync({ secret, epoch: Math.floor(Date.now() / 1000) }),
       ),
-    ).toMatchObject({ redirectTo: "/operations" });
+    ).toMatchObject({ redirectTo: "/rahmeneinsaetze" });
 
     expect(state.cookieJar.get("einsatz_login")).toBeUndefined();
     const token = state.cookieJar.get("einsatz_session")?.value ?? "";

@@ -126,7 +126,7 @@ describe.each([
       status: to,
     });
     expect(state.revalidatedPaths).toEqual(
-      expect.arrayContaining([`/operations/${op.id}`, "/operations"]),
+      expect.arrayContaining([`/rahmeneinsaetze/${op.id}`, "/rahmeneinsaetze"]),
     );
     expect(events).toBe(1);
   });

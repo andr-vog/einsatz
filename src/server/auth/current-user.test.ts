@@ -215,7 +215,7 @@ describe("role checks", () => {
       role: "fuehrung",
     });
     await expect(requireRight("nutzer-verwalten")).rejects.toMatchObject({
-      redirectTo: "/operations",
+      redirectTo: "/rahmeneinsaetze",
     });
   });
 
@@ -227,7 +227,7 @@ describe("role checks", () => {
     const helper = await signInAs("mitarbeit");
     await expect(
       requireFrameOperationRight("einsätze-mitarbeiten", op.id),
-    ).rejects.toMatchObject({ redirectTo: "/operations" });
+    ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
 
     await assignMember(db(), op.id, helper.id, "anna");
 
@@ -236,7 +236,7 @@ describe("role checks", () => {
     ).resolves.toMatchObject({ id: helper.id });
     await expect(
       requireFrameOperationRight("einsätze-führen", op.id),
-    ).rejects.toMatchObject({ redirectTo: "/operations" });
+    ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
   });
 
   it("sends an anonymous caller to the login", async () => {

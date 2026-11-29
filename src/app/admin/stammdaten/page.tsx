@@ -50,7 +50,7 @@ export default async function MasterDataPage() {
     <Container size="lg" py="lg">
       <Stack gap="xl">
         <Stack gap="xs">
-          <BackLink href="/operations" label="Einsätze" />
+          <BackLink href="/rahmeneinsaetze" label="Einsätze" />
           <Title order={2}>Stammdaten</Title>
         </Stack>
         {unreachable && (

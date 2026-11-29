@@ -168,7 +168,7 @@ export default async function LageansichtPage({
   ).map((o) => ({
     id: o.id,
     name: o.name,
-    imageUrl: `/operations/${frameOperation.id}/overlays/${o.id}?v=${overlayCacheToken(o.filePath)}`,
+    imageUrl: `/rahmeneinsaetze/${frameOperation.id}/overlays/${o.id}?v=${overlayCacheToken(o.filePath)}`,
     placement: o.placement,
     aspect: o.widthPx / o.heightPx,
     visible: o.visible,

@@ -146,7 +146,7 @@ expectUploadRules(
   { sendAs },
 );
 
-describe("GET /operations/[id]/overlays/[overlayId]", () => {
+describe("GET /rahmeneinsaetze/[id]/overlays/[overlayId]", () => {
   it("serves a hidden Bild-Overlay to the Lageansicht", async () => {
     await setImageOverlayVisibility(db(), frameOperationId, overlay.id, false);
 
@@ -158,7 +158,7 @@ describe("GET /operations/[id]/overlays/[overlayId]", () => {
   });
 });
 
-describe("PUT /operations/[id]/overlays/[overlayId]", () => {
+describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId]", () => {
   it("replaces the file and refreshes the Einsatz", async () => {
     const { result: response, events } = await liveEventsFor(
       frameOperationId,
@@ -202,7 +202,7 @@ describe("PUT /operations/[id]/overlays/[overlayId]", () => {
   });
 });
 
-describe("PUT /operations/[id]/overlays/[overlayId] under another Einsatz", () => {
+describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId] under another Einsatz", () => {
   it("refuses a file for a Bild-Overlay of another Einsatz before processing it and changes nothing", async () => {
     const other = await aFrameOperation("B");
     const before = await snapshotDbAndUploads(db(), uploadsDir());

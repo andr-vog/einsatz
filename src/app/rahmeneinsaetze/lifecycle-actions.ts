@@ -33,6 +33,6 @@ async function changeStatus(
       return frameOperationId;
     },
   );
-  if (!result.error) revalidatePath("/operations");
+  if (!result.error) revalidatePath("/rahmeneinsaetze");
   return result;
 }

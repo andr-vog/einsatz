@@ -129,7 +129,7 @@ export function LageansichtShell({
           Standard-Ausschnitt festlegen
         </Menu.Item>
         <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
-        <Menu.Item component={Link} href="/operations">
+        <Menu.Item component={Link} href="/rahmeneinsaetze">
           Zurück zu Einsätze
         </Menu.Item>
       </Menu.Dropdown>

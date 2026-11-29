@@ -43,6 +43,6 @@ describe("EnrollmentForm", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Codes notiert, weiter" }),
-    ).toHaveAttribute("href", "/operations");
+    ).toHaveAttribute("href", "/rahmeneinsaetze");
   });
 });

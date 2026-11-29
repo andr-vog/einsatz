@@ -229,11 +229,11 @@ describe("FrameOperationsOverview", () => {
     );
     expect(screen.getByRole("link", { name: /Hochwasser/ })).toHaveAttribute(
       "href",
-      "/operations/a",
+      "/rahmeneinsaetze/a",
     );
     expect(screen.getByRole("link", { name: /Sturm/ })).toHaveAttribute(
       "href",
-      "/operations/b",
+      "/rahmeneinsaetze/b",
     );
   });
 

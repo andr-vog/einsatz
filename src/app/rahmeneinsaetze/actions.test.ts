@@ -110,6 +110,6 @@ describe("createFrameOperationAction", () => {
 
     const [frameOperation] = await listFrameOperations(db);
     expect(frameOperation).toMatchObject({ name, description });
-    expect(redirect).toBe(`/operations/${frameOperation.id}`);
+    expect(redirect).toBe(`/rahmeneinsaetze/${frameOperation.id}`);
   });
 });

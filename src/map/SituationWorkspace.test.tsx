@@ -83,7 +83,7 @@ describe("SituationWorkspace", () => {
     expect(await screen.findByText("Leitstelle")).toBeInTheDocument();
 
     expect(eventsHook).toHaveBeenCalledWith(
-      "/operations/op-x/events",
+      "/rahmeneinsaetze/op-x/events",
       expect.any(Function),
     );
     routerRefresh.mockClear();
@@ -536,7 +536,7 @@ describe("SituationWorkspace", () => {
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
-        "/operations/op-x/kml",
+        "/rahmeneinsaetze/op-x/kml",
         expect.objectContaining({ method: "POST" }),
       ),
     );

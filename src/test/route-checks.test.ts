@@ -6,6 +6,8 @@ describe("expectRouteRequiresLogin", () => {
     expectTypeOf<{ redirectTo: "/login" }>().toExtend<LoginRefusal>();
     expectTypeOf<{ status: 401 }>().toExtend<LoginRefusal>();
     expectTypeOf<{ status: 200 }>().not.toExtend<LoginRefusal>();
-    expectTypeOf<{ redirectTo: "/operations" }>().not.toExtend<LoginRefusal>();
+    expectTypeOf<{
+      redirectTo: "/rahmeneinsaetze";
+    }>().not.toExtend<LoginRefusal>();
   });
 });

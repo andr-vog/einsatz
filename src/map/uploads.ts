@@ -2,7 +2,7 @@ import type { ActionResult } from "@/app/action-result";
 import {
   IMAGE_EMBED_FAILED,
   KML_LOAD_FAILED,
-} from "@/app/operations/[id]/upload-messages";
+} from "@/app/rahmeneinsaetze/[id]/upload-messages";
 import type { ViewExtent } from "./view";
 
 // Uploads laufen über Route Handler statt Server Actions: Diese prüfen die
@@ -18,7 +18,7 @@ export function uploadKmlFile(
   form.append("name", name);
   form.append("content", new Blob([content]), "karte.kml");
   return upload(
-    `/operations/${frameOperationId}/kml`,
+    `/rahmeneinsaetze/${frameOperationId}/kml`,
     "POST",
     form,
     KML_LOAD_FAILED,
@@ -35,7 +35,7 @@ export function uploadImageOverlay(
   form.append("file", file);
   form.append("view", JSON.stringify(view));
   return upload(
-    `/operations/${frameOperationId}/overlays`,
+    `/rahmeneinsaetze/${frameOperationId}/overlays`,
     "POST",
     form,
     IMAGE_EMBED_FAILED,
@@ -51,7 +51,7 @@ export function uploadReplacementImage(
   const form = new FormData();
   form.append("file", file);
   return upload(
-    `/operations/${frameOperationId}/overlays/${overlayId}`,
+    `/rahmeneinsaetze/${frameOperationId}/overlays/${overlayId}`,
     "PUT",
     form,
     IMAGE_EMBED_FAILED,

@@ -2,7 +2,7 @@ import { Alert, Button, Modal, Stack } from "@mantine/core";
 import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
-import type { TraccarDeviceItem } from "@/app/operations/[id]/traccar-actions";
+import type { TraccarDeviceItem } from "@/app/rahmeneinsaetze/[id]/traccar-actions";
 import { AdvancedSymbolForm } from "./AdvancedSymbolForm";
 import type { SymbolComposition } from "./composition";
 import type { WorkspaceSymbol } from "./SituationMapView";

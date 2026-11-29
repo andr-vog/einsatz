@@ -62,7 +62,7 @@ describe("uploadKmlFile", () => {
     await uploadKmlFile("op-1", "Abschnitte", "<kml>ä</kml>");
 
     const { url, method, form } = sent();
-    expect([url, method]).toEqual(["/operations/op-1/kml", "POST"]);
+    expect([url, method]).toEqual(["/rahmeneinsaetze/op-1/kml", "POST"]);
     expect(form.get("name")).toBe("Abschnitte");
     expect(await (form.get("content") as File).text()).toBe("<kml>ä</kml>");
   });
@@ -75,7 +75,7 @@ describe("uploadImageOverlay", () => {
     await uploadImageOverlay("op-1", plan, view);
 
     const { url, method, form } = sent();
-    expect([url, method]).toEqual(["/operations/op-1/overlays", "POST"]);
+    expect([url, method]).toEqual(["/rahmeneinsaetze/op-1/overlays", "POST"]);
     expect((form.get("file") as File).name).toBe("plan.png");
     expect(JSON.parse(form.get("view") as string)).toEqual(view);
   });
@@ -88,7 +88,10 @@ describe("uploadReplacementImage", () => {
     await uploadReplacementImage("op-1", "ov-1", plan);
 
     const { url, method, form } = sent();
-    expect([url, method]).toEqual(["/operations/op-1/overlays/ov-1", "PUT"]);
+    expect([url, method]).toEqual([
+      "/rahmeneinsaetze/op-1/overlays/ov-1",
+      "PUT",
+    ]);
     expect((form.get("file") as File).name).toBe("plan.png");
   });
 });

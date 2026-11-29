@@ -135,7 +135,7 @@ expectUploadRules(
   { sendAs },
 );
 
-describe("POST /operations/[id]/overlays", () => {
+describe("POST /rahmeneinsaetze/[id]/overlays", () => {
   it("embeds the image as a new overlay of the Einsatz", async () => {
     const result = await postImageOverlay(await pngFile(600, 300), A_VIEW);
 

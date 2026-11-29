@@ -9,13 +9,13 @@ vi.mock("next/navigation", () => ({
 
 describe("isFullscreenMapPath", () => {
   it("erkennt Lageansicht und Ansichtslink", () => {
-    expect(isFullscreenMapPath("/operations/abc")).toBe(true);
+    expect(isFullscreenMapPath("/rahmeneinsaetze/abc")).toBe(true);
     expect(isFullscreenMapPath("/device/tok123")).toBe(false);
     expect(isFullscreenMapPath("/view/tok123")).toBe(true);
   });
 
   it("lässt Nicht-Kartenseiten unberührt", () => {
-    expect(isFullscreenMapPath("/operations")).toBe(false);
+    expect(isFullscreenMapPath("/rahmeneinsaetze")).toBe(false);
     expect(isFullscreenMapPath("/account")).toBe(false);
     expect(isFullscreenMapPath("/login")).toBe(false);
     expect(isFullscreenMapPath(null)).toBe(false);
@@ -24,7 +24,7 @@ describe("isFullscreenMapPath", () => {
 
 describe("AppFooter", () => {
   it("verlinkt Impressum und Datenschutzerklärung auf Nicht-Kartenseiten", () => {
-    usePathname.mockReturnValue("/operations");
+    usePathname.mockReturnValue("/rahmeneinsaetze");
     render(<AppFooter />);
     expect(screen.getByRole("link", { name: "Impressum" })).toHaveAttribute(
       "href",
@@ -36,7 +36,7 @@ describe("AppFooter", () => {
   });
 
   it("wird auf der Vollbild-Karte nicht gerendert", () => {
-    usePathname.mockReturnValue("/operations/abc");
+    usePathname.mockReturnValue("/rahmeneinsaetze/abc");
     render(<AppFooter />);
     expect(screen.queryByRole("link", { name: "Impressum" })).toBeNull();
   });

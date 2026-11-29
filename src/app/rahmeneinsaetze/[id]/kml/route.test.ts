@@ -110,7 +110,7 @@ expectUploadRules(
   { sendAs },
 );
 
-describe("POST /operations/[id]/kml", () => {
+describe("POST /rahmeneinsaetze/[id]/kml", () => {
   it("adds a file whose content is KML, then refreshes the Einsatz", async () => {
     expect(await post(kmlFileForm("Abschnitte", KML))).toEqual({
       status: 200,
@@ -120,7 +120,9 @@ describe("POST /operations/[id]/kml", () => {
     expect(await stored(frameOperationId)).toMatchObject([
       { name: "Abschnitte", sourceType: "file", sourceUrl: null, content: KML },
     ]);
-    expect(state.revalidatedPaths).toEqual([`/operations/${frameOperationId}`]);
+    expect(state.revalidatedPaths).toEqual([
+      `/rahmeneinsaetze/${frameOperationId}`,
+    ]);
     expect(state.published).toEqual([frameOperationId]);
   });
 

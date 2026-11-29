@@ -4,7 +4,7 @@ import { Button, Select, Stack, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
-import type { TraccarDeviceItem } from "@/app/operations/[id]/traccar-actions";
+import type { TraccarDeviceItem } from "@/app/rahmeneinsaetze/[id]/traccar-actions";
 import { useActionRunner } from "@/app/useActionRunner";
 import type { PositionSource } from "@/server/mapsymbols/map-symbols";
 
