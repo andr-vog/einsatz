@@ -396,4 +396,35 @@ describe("migrate", () => {
       db.query("DELETE FROM frame_operation_vehicles"),
     ).rejects.toThrow();
   });
+
+  it("names the milestones of the Rahmeneinsatz rahmeneinsatz-… and adds the Einsatz", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "037_incidents.sql"),
+    );
+    const op = "00000000-0000-0000-0000-00000000000a";
+    await db.exec(`
+      INSERT INTO frame_operations (id, name) VALUES ('${op}', 'Marathon');
+      INSERT INTO journal_entries (id, frame_operation_id, number, text, type) VALUES
+        (gen_random_uuid(), '${op}', 1, 'Rahmeneinsatz eröffnet', 'einsatz-eröffnet'),
+        (gen_random_uuid(), '${op}', 2, 'Rahmeneinsatz geschlossen', 'einsatz-geschlossen'),
+        (gen_random_uuid(), '${op}', 3, 'Lage', 'manuell');
+    `);
+
+    await migrate(db);
+
+    const { rows } = await db.query<{ type: string }>(
+      "SELECT type FROM journal_entries ORDER BY number",
+    );
+    expect(rows.map((r) => r.type)).toEqual([
+      "rahmeneinsatz-eröffnet",
+      "rahmeneinsatz-geschlossen",
+      "manuell",
+    ]);
+    const { rows: tables } = await db.query(
+      "SELECT to_regclass('incidents') IS NOT NULL AS exists",
+    );
+    expect(tables).toEqual([{ exists: true }]);
+  });
 });

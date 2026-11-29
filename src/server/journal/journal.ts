@@ -22,6 +22,8 @@ export interface JournalRevision extends EntryRoute {
 export interface JournalEntry extends EntryRoute {
   id: string;
   frameOperationId: string;
+  /** Der Einsatz, in dessen ETB der Eintrag steht; ohne das ETB des Rahmeneinsatzes. */
+  incidentId: string | null;
   number: number;
   createdAt: Date;
   text: string;
@@ -37,6 +39,7 @@ export interface JournalEntry extends EntryRoute {
 interface JournalRow {
   id: string;
   frame_operation_id: string;
+  incident_id: string | null;
   number: number;
   created_at: string | Date;
   text: string;
@@ -55,6 +58,7 @@ const toEntry = (
 ): JournalEntry => ({
   id: row.id,
   frameOperationId: row.frame_operation_id,
+  incidentId: row.incident_id,
   number: row.number,
   createdAt: new Date(row.created_at),
   text: row.text,
@@ -89,7 +93,7 @@ const toRevision = (row: RevisionRow): JournalRevision => ({
 const REVISION_COLUMNS = "text, author, created_at, sender, recipient, channel";
 
 const COLUMNS =
-  "id, frame_operation_id, number, created_at, text, type, state, author, edited_at, sender, recipient, channel";
+  "id, frame_operation_id, incident_id, number, created_at, text, type, state, author, edited_at, sender, recipient, channel";
 
 const MAX_TEXT_LENGTH = 10_000;
 const MAX_ROUTE_LENGTH = 200;
@@ -117,9 +121,10 @@ function trimmedRouteValue(value: unknown, field: string): string | null {
 }
 
 /**
- * Hängt einen Eintrag mit der nächsten lückenlosen Nummer an das ETB des
- * Rahmeneinsatzes an. Muss innerhalb einer Transaktion laufen; sperrt die
- * Rahmeneinsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
+ * Hängt einen Eintrag mit der nächsten lückenlosen Nummer an ein ETB an: das
+ * des Rahmeneinsatzes oder, mit `incidentId`, das eines seiner Einsätze; die
+ * Nummern laufen je ETB ab 1. Muss innerhalb einer Transaktion laufen; sperrt
+ * die Rahmeneinsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
  *
  * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockFrameOperation});
  * der `UNIQUE (frame_operation_id, number)`-Constraint ist der Backstop der DB. Beides
@@ -131,6 +136,7 @@ export async function appendEntry(
   tx: Queryable,
   input: {
     frameOperationId: string;
+    incidentId?: string | null;
     text: string;
     type: JournalEntryType;
     author: string | null;
@@ -138,26 +144,30 @@ export async function appendEntry(
   },
 ): Promise<JournalEntry> {
   assertUuid(input.frameOperationId);
+  const incidentId = input.incidentId ?? null;
+  if (incidentId !== null) assertUuid(incidentId);
   const { text, sender, recipient, channel } = requireEntryContent({
     text: input.text,
     ...input.route,
   });
   await lockFrameOperation(tx, input.frameOperationId);
   const { rows: numberRows } = await tx.query<{ next: number }>(
-    "SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries WHERE frame_operation_id = $1",
-    [input.frameOperationId],
+    `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries
+      WHERE frame_operation_id = $1 AND incident_id IS NOT DISTINCT FROM $2`,
+    [input.frameOperationId, incidentId],
   );
   const number = numberRows[0].next;
 
   const { rows } = await tx.query<JournalRow>(
     `INSERT INTO journal_entries
-       (id, frame_operation_id, number, text, type, author, sender, recipient, channel,
-        created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())
+       (id, frame_operation_id, incident_id, number, text, type, author, sender,
+        recipient, channel, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp())
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
       input.frameOperationId,
+      incidentId,
       number,
       text,
       input.type,
@@ -170,13 +180,35 @@ export async function appendEntry(
   return toEntry(rows[0]);
 }
 
+/** Das ETB des Rahmeneinsatzes, ohne die ETBs seiner Einsätze, nach Nummer. */
 export async function listEntries(
   db: Queryable,
   frameOperationId: string,
 ): Promise<JournalEntry[]> {
+  return listWhere(
+    db,
+    "frame_operation_id = $1 AND incident_id IS NULL",
+    frameOperationId,
+  );
+}
+
+/** Das ETB eines Einsatzes, nach Nummer. */
+export async function listIncidentEntries(
+  db: Queryable,
+  incidentId: string,
+): Promise<JournalEntry[]> {
+  assertUuid(incidentId);
+  return listWhere(db, "incident_id = $1", incidentId);
+}
+
+async function listWhere(
+  db: Queryable,
+  where: string,
+  param: string,
+): Promise<JournalEntry[]> {
   const { rows } = await db.query<JournalRow>(
-    `SELECT ${COLUMNS} FROM journal_entries WHERE frame_operation_id = $1 ORDER BY number ASC`,
-    [frameOperationId],
+    `SELECT ${COLUMNS} FROM journal_entries WHERE ${where} ORDER BY number ASC`,
+    [param],
   );
 
   const { rows: revisionRows } = await db.query<
@@ -184,9 +216,9 @@ export async function listEntries(
   >(
     `SELECT entry_id, ${REVISION_COLUMNS}
        FROM journal_entry_revisions
-      WHERE entry_id IN (SELECT id FROM journal_entries WHERE frame_operation_id = $1)
+      WHERE entry_id IN (SELECT id FROM journal_entries WHERE ${where})
       ORDER BY seq ASC`,
-    [frameOperationId],
+    [param],
   );
 
   const revisionsByEntry = new Map<string, JournalRevision[]>();

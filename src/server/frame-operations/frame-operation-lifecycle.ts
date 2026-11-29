@@ -18,7 +18,7 @@ export async function closeFrameOperation(db: Db, id: string): Promise<void> {
     from: "active",
     to: "closed",
     text: OPERATION_CLOSED_ENTRY_TEXT,
-    type: "einsatz-geschlossen",
+    type: "rahmeneinsatz-geschlossen",
   });
 }
 
@@ -27,7 +27,7 @@ export async function reopenFrameOperation(db: Db, id: string): Promise<void> {
     from: "closed",
     to: "active",
     text: OPERATION_OPENED_ENTRY_TEXT,
-    type: "einsatz-eröffnet",
+    type: "rahmeneinsatz-eröffnet",
   });
 }
 
@@ -38,7 +38,7 @@ async function transition(
     from: "active" | "closed";
     to: "active" | "closed";
     text: string;
-    type: "einsatz-geschlossen" | "einsatz-eröffnet";
+    type: "rahmeneinsatz-geschlossen" | "rahmeneinsatz-eröffnet";
   },
 ): Promise<void> {
   assertUuid(id);

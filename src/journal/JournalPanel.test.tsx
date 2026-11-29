@@ -108,8 +108,8 @@ describe("JournalPanel", () => {
   it("hides the automatic entries when the filter is enabled, keeping the others", async () => {
     const types: JournalEntryType[] = [
       "manuell",
-      "einsatz-eröffnet",
-      "einsatz-geschlossen",
+      "rahmeneinsatz-eröffnet",
+      "rahmeneinsatz-geschlossen",
       "stelle-angelegt",
       "stelle-umbenannt",
       "stärkemeldung",

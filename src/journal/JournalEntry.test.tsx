@@ -60,8 +60,8 @@ describe("JournalEntry", () => {
 
   it.each<[JournalEntryType, boolean, string[]]>([
     ["manuell", false, ["Korrigieren", "Annullieren …"]],
-    ["einsatz-eröffnet", true, []],
-    ["einsatz-geschlossen", true, []],
+    ["rahmeneinsatz-eröffnet", true, []],
+    ["rahmeneinsatz-geschlossen", true, []],
     ["stelle-angelegt", true, []],
     ["stelle-umbenannt", false, []],
     ["stärkemeldung", false, []],
