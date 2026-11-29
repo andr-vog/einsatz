@@ -479,7 +479,14 @@ function VehicleRow({
                   size="sm"
                 >
                   {incidentLabel(incident.number)}
-                  {incident.sectionName && ` · ${incident.sectionName}`}
+                  {incident.sectionName && (
+                    <>
+                      {" · "}
+                      <span style={{ textTransform: "none" }}>
+                        {incident.sectionName}
+                      </span>
+                    </>
+                  )}
                 </Badge>
               )}
             </Text>

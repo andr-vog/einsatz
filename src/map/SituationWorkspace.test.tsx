@@ -804,8 +804,8 @@ describe("SituationWorkspace", () => {
       expect(
         within(
           within(pane("vehicles")).getByRole("listitem", { name: "RK 83/1" }),
-        ).getByText("E 1 · Nord"),
-      ).toBeInTheDocument();
+        ).getByText(/^E 1 ·/),
+      ).toHaveTextContent("E 1 · Nord");
     });
 
     it("widens the sidebar for an opened Einsatz", async () => {

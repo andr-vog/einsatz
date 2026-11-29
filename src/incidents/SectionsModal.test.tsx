@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test/render";
+import { act, render, screen } from "@/test/render";
 import { SectionsModal } from "./SectionsModal";
 
 const SECTIONS = [
@@ -31,6 +31,27 @@ describe("SectionsModal", () => {
 
     expect(props.onCreate).toHaveBeenCalledWith("West");
     expect(screen.getByLabelText("Neuer Abschnitt")).toHaveValue("");
+  });
+
+  it("sends nothing more while an Abschnitt is being created, and keeps a name typed meanwhile", async () => {
+    let finish: (result: object) => void = () => {};
+    const props = renderModal({
+      onCreate: vi.fn(
+        () =>
+          new Promise<object>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    });
+    const field = () => screen.getByLabelText("Neuer Abschnitt");
+
+    await userEvent.type(field(), "West{Enter}");
+    await userEvent.clear(field());
+    await userEvent.type(field(), "Ost{Enter}");
+    expect(props.onCreate).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish({}));
+    expect(field()).toHaveValue("Ost");
   });
 
   it("renames an Abschnitt only when its name changed", async () => {

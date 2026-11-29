@@ -29,8 +29,12 @@ export function SectionsModal({
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
-    const result = await action.run(() => onCreate(name));
-    if (result && !result.error) setName("");
+    // Enter im Feld sendet auch, während der Knopf noch lädt.
+    if (action.busy) return;
+    const sent = name;
+    const result = await action.run(() => onCreate(sent));
+    // Ein inzwischen weitergetippter Name bleibt stehen.
+    if (result && !result.error) setName((now) => (now === sent ? "" : now));
   };
 
   return (
