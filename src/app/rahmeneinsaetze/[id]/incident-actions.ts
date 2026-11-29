@@ -33,6 +33,7 @@ export async function createIncidentAction(
   frameOperationId: string,
   input: IncidentInput & {
     site: IncidentSite | null;
+    sectionId?: string | null;
     freeText: string | null;
   },
 ): Promise<ActionResult> {
@@ -44,6 +45,7 @@ export async function createIncidentAction(
         frameOperationId,
         ...details(input),
         site: input.site,
+        sectionId: input.sectionId,
         freeText: input.freeText,
         actor: user.username,
       });
@@ -54,11 +56,15 @@ export async function createIncidentAction(
 
 /**
  * Ändert Bezeichnung, Stichwort, Ort, Melder, Meldezeitpunkt und, wenn
- * angegeben, die Einsatzstelle eines offenen Einsatzes (auch Mitarbeit).
+ * angegeben, Einsatzstelle und Abschnitt eines offenen Einsatzes (auch
+ * Mitarbeit).
  */
 export async function updateIncidentAction(
   incidentId: string,
-  input: IncidentInput & { mapSymbolId?: string | null },
+  input: IncidentInput & {
+    mapSymbolId?: string | null;
+    sectionId?: string | null;
+  },
 ): Promise<ActionResult> {
   return frameOperationAction(
     {
@@ -71,6 +77,7 @@ export async function updateIncidentAction(
         id: incidentId,
         ...details(input),
         mapSymbolId: input.mapSymbolId,
+        sectionId: input.sectionId,
         // Eine wegfallende eigene Einsatzstelle mit Traccar-Gerät darf, wie
         // beim Löschen eines Kartenzeichens, nur Führung und Admin entfernen.
         mayReleaseTracker: hasRight(user.role, "einsätze-führen"),

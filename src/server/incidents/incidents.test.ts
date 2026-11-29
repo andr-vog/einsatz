@@ -10,6 +10,7 @@ import {
   createMapSymbol,
   listMapSymbols,
 } from "@/server/mapsymbols/map-symbols";
+import { createSection } from "@/server/sections/sections";
 import { ValidationError } from "@/server/validation";
 import { berlinTimeOfDay } from "@/strength/strength";
 import { freshDb } from "@/test/db";
@@ -285,6 +286,43 @@ describe("createIncident", () => {
     expect(await listIncidents(db, op)).toEqual([]);
   });
 
+  it("puts the Einsatz into an Abschnitt of the Rahmeneinsatz and names it in the opening", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const nord = await createSection(db, {
+      frameOperationId: op,
+      name: "Nord",
+      actor: "anna",
+    });
+
+    const incident = await create(db, op, { sectionId: nord.id });
+
+    expect(incident.sectionId).toBe(nord.id);
+    expect((await listEntries(db, op)).at(-1)?.text).toBe(
+      "Einsatz 1 eröffnet: Verletzter Läufer km 23 – Abschnitt Nord",
+    );
+    expect((await create(db, op)).sectionId).toBeNull();
+  });
+
+  it("refuses an Abschnitt of another Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const other = await setUp(db);
+    const foreign = await createSection(db, {
+      frameOperationId: other,
+      name: "Nord",
+      actor: "anna",
+    });
+
+    await expect(create(db, op, { sectionId: foreign.id })).rejects.toThrow(
+      new ValidationError("Abschnitt nicht gefunden."),
+    );
+    await expect(create(db, op, { sectionId: "kein-uuid" })).rejects.toThrow(
+      ValidationError,
+    );
+    expect(await listIncidents(db, op)).toEqual([]);
+  });
+
   it("refuses a closed Rahmeneinsatz", async () => {
     const db = await freshDb();
     const op = await setUp(db);
@@ -475,6 +513,72 @@ describe("updateIncident", () => {
       });
       expect(await listMapSymbols(db, op)).toHaveLength(1);
     });
+  });
+
+  it("assigns, moves and releases the Abschnitt with an entry in the log", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const [nord, sued] = [
+      await createSection(db, {
+        frameOperationId: op,
+        name: "Nord",
+        actor: "a",
+      }),
+      await createSection(db, {
+        frameOperationId: op,
+        name: "Süd",
+        actor: "a",
+      }),
+    ];
+    const incident = await create(db, op);
+    const details = {
+      id: incident.id,
+      title: incident.title,
+      reportedAt: incident.reportedAt,
+      actor: "bernd",
+    };
+
+    const assigned = await updateIncident(db, {
+      ...details,
+      sectionId: nord.id,
+    });
+    await updateIncident(db, { ...details, sectionId: sued.id });
+    // Ohne Angabe bleibt der Abschnitt.
+    expect((await updateIncident(db, details)).sectionId).toBe(sued.id);
+    const released = await updateIncident(db, { ...details, sectionId: null });
+
+    expect(assigned.sectionId).toBe(nord.id);
+    expect(released.sectionId).toBeNull();
+    expect(
+      (await logTexts(db, op))
+        .filter(([kind]) => kind === "einsatz-geändert")
+        .map(([, text]) => text),
+    ).toEqual([
+      "Einsatz 1 geändert: Abschnitt „–“ → „Nord“",
+      "Einsatz 1 geändert: Abschnitt „Nord“ → „Süd“",
+      "Einsatz 1 geändert: Abschnitt „Süd“ → „–“",
+    ]);
+  });
+
+  it("refuses an Abschnitt of another Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const other = await setUp(db);
+    const foreign = await createSection(db, {
+      frameOperationId: other,
+      name: "Nord",
+      actor: "anna",
+    });
+    const incident = await create(db, op);
+
+    await expect(
+      updateIncident(db, {
+        id: incident.id,
+        title: incident.title,
+        sectionId: foreign.id,
+        actor: "bernd",
+      }),
+    ).rejects.toThrow(new ValidationError("Abschnitt nicht gefunden."));
   });
 
   it("logs nothing when nothing changes", async () => {
@@ -775,6 +879,25 @@ describe("listSymbolIncidents", () => {
 });
 
 describe("the incidents table", () => {
+  it("refuses an Abschnitt of another Rahmeneinsatz even in the database", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const other = await setUp(db);
+    const foreign = await createSection(db, {
+      frameOperationId: other,
+      name: "Nord",
+      actor: "anna",
+    });
+    const incident = await create(db, op);
+
+    await expect(
+      db.query("UPDATE incidents SET section_id = $2 WHERE id = $1", [
+        incident.id,
+        foreign.id,
+      ]),
+    ).rejects.toThrow(/incidents_section_fkey/);
+  });
+
   it("cannot be deleted from", async () => {
     const db = await freshDb();
     const op = await setUp(db);
