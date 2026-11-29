@@ -3,8 +3,11 @@
 import type { ActionResult } from "@/app/action-result";
 import { operationOfVehicle } from "@/server/operations/operation-of";
 import {
+  acknowledgeSpeechRequest,
   deployVehicle,
   releaseVehicle,
+  requestSpeech,
+  setVehicleStatus,
 } from "@/server/vehicles/operation-vehicles";
 import { operationAction } from "./operation-action";
 
@@ -37,5 +40,60 @@ export async function releaseVehicleAction(
     },
     (db, user) =>
       releaseVehicle(db, { id: operationVehicleId, actor: user.username }),
+  );
+}
+
+/** Ändert den FMS-Zustand eines eingesetzten Fahrzeugs (auch Mitarbeit). */
+export async function setVehicleStatusAction(
+  operationVehicleId: string,
+  status: number,
+): Promise<ActionResult> {
+  return operationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      operation: operationOfVehicle(operationVehicleId),
+    },
+    (db, user) =>
+      setVehicleStatus(db, {
+        id: operationVehicleId,
+        status,
+        actor: user.username,
+      }),
+  );
+}
+
+/** Hält einen Sprechwunsch (5) oder priorisierten (0) fest (auch Mitarbeit). */
+export async function requestSpeechAction(
+  operationVehicleId: string,
+  request: number,
+): Promise<ActionResult> {
+  return operationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      operation: operationOfVehicle(operationVehicleId),
+    },
+    (db, user) =>
+      requestSpeech(db, {
+        id: operationVehicleId,
+        request,
+        actor: user.username,
+      }),
+  );
+}
+
+/** Quittiert den offenen Sprechwunsch (auch Mitarbeit). */
+export async function acknowledgeSpeechRequestAction(
+  operationVehicleId: string,
+): Promise<ActionResult> {
+  return operationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      operation: operationOfVehicle(operationVehicleId),
+    },
+    (db, user) =>
+      acknowledgeSpeechRequest(db, {
+        id: operationVehicleId,
+        actor: user.username,
+      }),
   );
 }

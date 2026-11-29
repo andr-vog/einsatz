@@ -12,6 +12,9 @@ export type OperationLogKind =
   | "mitarbeit-entzogen"
   | "fahrzeug-eingesetzt"
   | "fahrzeug-herausgelöst"
+  | "fahrzeugstatus"
+  | "sprechwunsch"
+  | "sprechwunsch-quittiert"
   // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
   | "gerätelinks-eingeschaltet"
   | "gerätelinks-ausgeschaltet";

@@ -8,7 +8,10 @@ export type JournalEntryType =
   | "stärkemeldung"
   | "gesamtstärke-gemeldet"
   | "fahrzeug-eingesetzt"
-  | "fahrzeug-herausgelöst";
+  | "fahrzeug-herausgelöst"
+  | "fahrzeugstatus"
+  | "sprechwunsch"
+  | "sprechwunsch-quittiert";
 
 /** Automatische Einträge lassen sich im ETB ausblenden. */
 export function isAutomaticEntry(type: JournalEntryType): boolean {
