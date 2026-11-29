@@ -13,12 +13,35 @@ All paths are relative to `einsatz/`.
 docker compose up -d db              # dev Postgres on 127.0.0.1:5436
 npm install
 npm run db:migrate                   # "Migrationen angewandt."
-npm run db:seed                      # "Admin-Konto sichergestellt." (ADMIN_* from .env)
+npm run dev:seed                     # test accounts + Rahmeneinsatz „Übung Dev“ (idempotent)
 npm install --prefix .claude/skills/run-einsatz   # playwright-core 1.63.0 for the driver
 ```
 
-`.env` (copy from `.env.example`) must hold `DATABASE_URL`, `ADMIN_USERNAME`,
-`ADMIN_PASSWORD`. The driver's `login` uses those credentials.
+`.env` (copy from `.env.example`) must hold `DATABASE_URL` (pointing at
+localhost, 127.0.0.1 or ::1, otherwise `dev:seed` refuses). `DEV_SEED_PASSWORD`
+and `DEV_SEED_TOTP_SECRET` are optional; the driver and the scripts share the
+same defaults.
+
+## Test accounts
+
+`npm run dev:seed` creates (or resets to role, password, active, unlocked):
+
+| account | role | second factor |
+|---|---|---|
+| `admin@dev.local` | Admin | TOTP |
+| `fuehrung@dev.local` | Führung | TOTP |
+| `mitarbeit@dev.local` | Mitarbeit, assigned to „Übung Dev“ | – |
+
+plus the Rahmeneinsatz „Übung Dev“ with 3 deployed vehicles and one Einsatz
+each unerledigt (E 1), laufend (E 2, one vehicle assigned) and abgeschlossen
+(E 3). An open „Übung Dev“ is left as it is; close it and rerun `dev:seed` for
+fresh data. `npm run -s dev:totp [admin|fuehrung]` prints only the TOTP code the
+login accepts right now (it waits if the current and next codes are used up).
+
+**Always sign in through the login page with these accounts** (the driver's
+`login` does that). Never insert sessions, users or TOTP secrets directly into
+the database and never work around the second factor: the Systemprotokoll
+should read as in real use.
 playwright-core 1.63.0 expects Chromium revision 1243 in `~/.cache/ms-playwright`,
 which is already installed on this machine.
 
@@ -49,7 +72,8 @@ defaults to `http://localhost:3000`). Always open the PNGs and check them.
 `TOUCH=1 node --env-file=.env …driver.mjs` starts a phone context instead
 (390×844, touch events, mobile behaviour); the touch commands need it.
 Everything below writes to the dev DB. A Rahmeneinsatz cannot be deleted, so close
-every Rahmeneinsatz you create.
+every Rahmeneinsatz you create. For looking at existing data, prefer
+„Übung Dev“ over creating a new one; `login mitarbeit` checks the Mitarbeit view.
 
 ### Step by step: `--serve` plus a blocking `curl`
 
@@ -124,7 +148,7 @@ timeout 300 node --env-file=.env .claude/skills/run-einsatz/driver.mjs < "${TMPD
 
 | command | what it does |
 |---|---|
-| `login` | logs in as `ADMIN_USERNAME`/`ADMIN_PASSWORD` and waits for `/rahmeneinsaetze` |
+| `login [admin\|fuehrung\|mitarbeit]` | drops cookies, logs in as `<account>@dev.local` (default `admin`), enters the TOTP code from `npm run -s dev:totp` when asked, waits for `/rahmeneinsaetze` |
 | `nav <path>` | goes to the path, relative to `BASE_URL` |
 | `click <sel>` / `wait-for <sel>` | acts on or waits for the first match (30 s timeout) |
 | `fill <sel> <text>` | fills an input. Quote the selector as `'…'` if it contains spaces |
@@ -228,4 +252,9 @@ npm run check                                      # tsc + biome + vitest (~2.5 
 - **`ERR login: locator.fill: Timeout`**: the password field's label is
   "Passwort *" plus a visibility toggle, so it doesn't match a label lookup.
   The driver fills `input[name=password]` instead. If login still fails,
-  check `.env` and run `npm run db:seed`.
+  check `.env` and run `npm run dev:seed`.
+- **`ERR login` on `/login/zweiter-faktor`**: `npm run -s dev:totp <account>`
+  failed or its code did not match. Run it by hand; „kein TOTP eingerichtet“
+  means `npm run dev:seed` is missing. If `dev:seed` says the second factor
+  does not match `DEV_SEED_TOTP_SECRET`, reset the account's
+  Zwei-Faktor-Anmeldung in the Nutzerverwaltung (as another admin) and rerun.

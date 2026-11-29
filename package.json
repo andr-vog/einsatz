@@ -15,7 +15,9 @@
     "test:coverage": "vitest run --coverage --testTimeout=30000",
     "db:migrate": "node --env-file-if-exists=.env --import tsx src/server/db/migrate-cli.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx src/server/auth/seed-cli.ts",
-    "user:unlock": "node --env-file-if-exists=.env --import tsx src/server/auth/unlock-cli.ts"
+    "user:unlock": "node --env-file-if-exists=.env --import tsx src/server/auth/unlock-cli.ts",
+    "dev:seed": "node --env-file-if-exists=.env --import tsx scripts/dev/dev-seed-cli.ts",
+    "dev:totp": "node --env-file-if-exists=.env --import tsx scripts/dev/dev-totp-cli.ts"
   },
   "dependencies": {
     "@geoman-io/leaflet-geoman-free": "2.20.2",

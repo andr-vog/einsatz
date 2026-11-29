@@ -176,6 +176,39 @@ Jeder Test bekommt eine eigene Datenbank, geklont aus einer migrierten Vorlage;
 die Entwicklungsdatenbank bleibt unberührt. Mit `TEST_DATABASE_URL` lässt sich
 ein anderer Server nutzen. Tests ohne Datenbank laufen auch ohne den Container.
 
+### Testkonten und Testdaten
+
+Für Browser-Checks legt `npm run dev:seed` reproduzierbare Testkonten und einen
+Rahmeneinsatz an, idempotent, also beliebig oft aufrufbar:
+
+| Konto                 | Rolle     | Zweiter Faktor |
+| --------------------- | --------- | -------------- |
+| `admin@dev.local`     | Admin     | TOTP           |
+| `fuehrung@dev.local`  | Führung   | TOTP           |
+| `mitarbeit@dev.local` | Mitarbeit | –              |
+
+Das Passwort kommt aus `DEV_SEED_PASSWORD`, das TOTP-Geheimnis (Base32) aus
+`DEV_SEED_TOTP_SECRET`; ohne sie gelten feste Werte, die nur lokal taugen.
+Den Code für die Anmeldung gibt `npm run dev:totp [admin|fuehrung]` aus
+(Standard `admin`); ist der aktuelle schon verbraucht, wartet er auf den
+nächsten. Der zweite Faktor wird nicht umgangen: Das Script meldet jedes Konto
+über die normalen Server-Funktionen an und richtet dabei TOTP ein wie die
+Login-Seite, nur mit festem Geheimnis, verschlüsselt wie sonst auch. System-
+und technisches Protokoll füllen sich wie im echten Betrieb.
+
+Dazu entsteht der Rahmeneinsatz „Übung Dev“ mit drei eingesetzten Fahrzeugen
+aus den Stammdaten (fehlen welche, legt das Script „Dev RTW 1“ usw. an) und je
+einem Einsatz mit Einsatzstelle unerledigt, laufend und abgeschlossen;
+`mitarbeit@dev.local` ist ihm zugewiesen. Ein offener „Übung Dev“ bleibt bei
+weiteren Aufrufen unverändert; wer frische Testdaten will, schließt ihn ab und
+ruft das Script erneut auf. Vorhandene Testkonten bringt jeder Aufruf zurück
+auf Rolle und Passwort, aktiviert und entsperrt sie.
+
+Beide Scripts brechen mit einer Meldung ab, wenn `NODE_ENV=production` gesetzt
+ist oder `DATABASE_URL` nicht auf `localhost`, `127.0.0.1` oder `::1` zeigt.
+Sie liegen unter `scripts/dev/` und gehören weder zum Produktions-Image noch zum
+Start des Containers.
+
 ## Betrieb
 
 Das [Dockerfile](Dockerfile) baut ein Produktions-Image. Beim Start führt der

@@ -4,6 +4,7 @@
 //   node --env-file=.env .claude/skills/run-einsatz/driver.mjs --serve
 // --serve listens on 127.0.0.1:$DRIVER_PORT (9223); POST command lines, the
 // response holds their results (HTTP 422 if any failed).
+import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
@@ -99,16 +100,31 @@ const commands = {
     await page.goto(new URL(path || "/", BASE).href, { waitUntil: "load" });
     return page.url();
   },
-  async login() {
+  // `login [admin|fuehrung|mitarbeit]` (default admin): signs in with a test
+  // account from `npm run dev:seed`, the second factor via `npm run dev:totp`.
+  async login(rest) {
+    const account = rest.trim() || "admin";
+    if (!["admin", "fuehrung", "mitarbeit"].includes(account))
+      throw new Error(`unknown test account ${account}`);
+    await context.clearCookies(); // a signed-in browser skips /login
     await commands.nav("/login");
-    await page
-      .locator("input[name=username]")
-      .fill(process.env.ADMIN_USERNAME ?? "admin");
+    await page.locator("input[name=username]").fill(`${account}@dev.local`);
     await page
       .locator("input[name=password]")
-      .fill(process.env.ADMIN_PASSWORD ?? "");
+      .fill(process.env.DEV_SEED_PASSWORD || "dev-seed-passwort");
     await page.getByRole("button", { name: "Anmelden" }).click();
-    await page.waitForURL("**/rahmeneinsaetze", { timeout: 30_000 });
+    await page.waitForURL(/\/(rahmeneinsaetze|login\/zweiter-faktor)$/, {
+      timeout: 30_000,
+    });
+    if (page.url().endsWith("/login/zweiter-faktor")) {
+      const code = execFileSync("npm", ["run", "-s", "dev:totp", account], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+      await page.locator("input[name=code]").fill(code);
+      await page.getByRole("button", { name: "Bestätigen" }).click();
+      await page.waitForURL("**/rahmeneinsaetze", { timeout: 30_000 });
+    }
     return page.url();
   },
   async click(sel) {

@@ -110,6 +110,22 @@ describe("TOTP enrollment", () => {
     expect(await pendingTotpEnrollment(db, konto, NOW)).toEqual(onKonto);
   });
 
+  it("offers a secret from the given source instead of a random one, but keeps an already offered one", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    const login = await atLogin(db, user.id);
+    const fixed = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+
+    const { secret } = await pendingTotpEnrollment(db, login, NOW, () => fixed);
+    expect(secret).toBe(fixed);
+    expect(
+      (await pendingTotpEnrollment(db, login, NOW, () => "ANDERES")).secret,
+    ).toBe(fixed);
+    expect(
+      await confirmTotpEnrollment(db, login, codeAt(fixed, NOW), NOW),
+    ).toMatchObject({ status: "ok" });
+  });
+
   it("forgets the secret begun on the Konto page after 15 minutes", async () => {
     const db = await freshDb();
     const user = await anna(db);
