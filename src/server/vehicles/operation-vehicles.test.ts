@@ -445,7 +445,7 @@ describe("a Sprechwunsch", () => {
     ]);
   });
 
-  it("becomes priorisiert with 0, but a plain one does not lower a priorisierter", async () => {
+  it("becomes priorisiert with 0, but a plain one does not lower a priorisierter and says so", async () => {
     const db = await freshDb();
     const { op, vehicle } = await deployedRtw(db);
     const ask = (request: number) =>
@@ -457,7 +457,9 @@ describe("a Sprechwunsch", () => {
     await ask(0);
     expect(await current()).toBe(0);
     const before = await journalTexts(db, op.id);
-    await ask(5);
+    await expect(ask(5)).rejects.toThrow(
+      "Für „RK 83/1“ ist bereits ein priorisierter Sprechwunsch offen.",
+    );
     await ask(0);
     expect(await current()).toBe(0);
     expect(await journalTexts(db, op.id)).toEqual(before);
