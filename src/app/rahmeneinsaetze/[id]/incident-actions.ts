@@ -55,13 +55,13 @@ export async function createIncidentAction(
 }
 
 /**
- * Ändert Bezeichnung, Stichwort, Ort, Melder, Meldezeitpunkt und, wenn
- * angegeben, Einsatzstelle und Abschnitt eines offenen Einsatzes (auch
- * Mitarbeit).
+ * Ändert die angegebenen Angaben eines offenen Einsatzes – Bezeichnung,
+ * Stichwort, Ort, Melder, Meldezeitpunkt, Einsatzstelle, Abschnitt –; was
+ * fehlt, bleibt (auch Mitarbeit).
  */
 export async function updateIncidentAction(
   incidentId: string,
-  input: IncidentInput & {
+  input: Partial<IncidentInput> & {
     mapSymbolId?: string | null;
     sectionId?: string | null;
   },
@@ -145,10 +145,13 @@ export async function addIncidentEntryAction(
   );
 }
 
-const details = (input: IncidentInput) => ({
-  title: input.title,
+const details = <T extends Partial<IncidentInput>>(input: T) => ({
+  title: input.title as T["title"],
   keyword: input.keyword,
   address: input.address,
   reporter: input.reporter,
-  reportedAt: input.reportedAt === null ? null : new Date(input.reportedAt),
+  reportedAt:
+    input.reportedAt === null || input.reportedAt === undefined
+      ? input.reportedAt
+      : new Date(input.reportedAt),
 });
