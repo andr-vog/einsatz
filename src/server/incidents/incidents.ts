@@ -1,0 +1,542 @@
+import { randomUUID } from "node:crypto";
+import { incidentLabel, incidentName } from "@/incidents/incident";
+import { NO_ROUTE } from "@/journal/entry-route";
+import type { JournalEntryType } from "@/journal/entry-type";
+import type { SymbolComposition } from "@/map/composition";
+import type { Db, Queryable } from "@/server/db/db";
+import { isUniqueViolation } from "@/server/db/db";
+import { isUuid } from "@/server/db/uuid";
+import {
+  appendLogEntry,
+  type FrameOperationLogKind,
+} from "@/server/frame-operation-log/frame-operation-log";
+import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
+import { appendEntry } from "@/server/journal/journal";
+import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
+import {
+  assertLatLng,
+  assertUuid,
+  trimmedText,
+  ValidationError,
+} from "@/server/validation";
+import { berlinTimeOfDay } from "@/strength/strength";
+
+export type IncidentStatus = "open" | "closed";
+
+/** Ein Einsatz unter einem Rahmeneinsatz (Backlog 13), z. B. ein verletzter Läufer. */
+export interface Incident {
+  id: string;
+  frameOperationId: string;
+  /** Laufende Nummer je Rahmeneinsatz, ab 1 („E 3“, „Einsatz 3“). */
+  number: number;
+  title: string;
+  keyword: string | null;
+  address: string | null;
+  /** Die Einsatzstelle auf der Lagekarte, falls es eine gibt. */
+  mapSymbolId: string | null;
+  reporter: string | null;
+  reportedAt: Date;
+  openedAt: Date;
+  openedBy: string | null;
+  closedAt: Date | null;
+  closedBy: string | null;
+  status: IncidentStatus;
+}
+
+interface Row {
+  id: string;
+  frame_operation_id: string;
+  number: number;
+  title: string;
+  keyword: string | null;
+  address: string | null;
+  map_symbol_id: string | null;
+  reporter: string | null;
+  reported_at: string | Date;
+  opened_at: string | Date;
+  opened_by: string | null;
+  closed_at: string | Date | null;
+  closed_by: string | null;
+}
+
+const toIncident = (row: Row): Incident => ({
+  id: row.id,
+  frameOperationId: row.frame_operation_id,
+  number: row.number,
+  title: row.title,
+  keyword: row.keyword,
+  address: row.address,
+  mapSymbolId: row.map_symbol_id,
+  reporter: row.reporter,
+  reportedAt: new Date(row.reported_at),
+  openedAt: new Date(row.opened_at),
+  openedBy: row.opened_by,
+  closedAt: row.closed_at ? new Date(row.closed_at) : null,
+  closedBy: row.closed_by,
+  status: row.closed_at ? "closed" : "open",
+});
+
+const COLUMNS = `id, frame_operation_id, number, title, keyword, address,
+  map_symbol_id, reporter, reported_at, opened_at, opened_by, closed_at,
+  closed_by`;
+
+/**
+ * Das Zeichen einer neuen Einsatzstelle: DV-102-Grundzeichen „Anlass,
+ * Ereignis“ ohne Symbol – ein Einsatz ist nicht immer eine verletzte Person.
+ * Die Bezeichnung ist die Kurzform „E 3“.
+ */
+export const INCIDENT_SITE_COMPOSITION: SymbolComposition = {
+  grundzeichen: "anlass",
+};
+
+/** Wie ein Rahmeneinsatz höchstens 5 Minuten Uhrenabweichung hinnimmt. */
+const FUTURE_TOLERANCE_MS = 5 * 60_000;
+
+/** Die Angaben eines Einsatzes, die sich nach dem Anlegen noch ändern lassen. */
+export interface IncidentDetails {
+  title: string;
+  keyword?: string | null;
+  address?: string | null;
+  reporter?: string | null;
+  /** Abweichender Meldezeitpunkt (Nachtragung); ohne die Anlagezeit. */
+  reportedAt?: Date | null;
+}
+
+/** Wo die Einsatzstelle liegt: neu an einer Position oder ein vorhandenes Kartenzeichen. */
+export type IncidentSite =
+  | { lat: number; lng: number }
+  | { mapSymbolId: string };
+
+interface Details {
+  title: string;
+  keyword: string | null;
+  address: string | null;
+  reporter: string | null;
+  reportedAt: Date | null;
+}
+
+function requireDetails(input: IncidentDetails): Details {
+  const title = trimmedText(input.title, "Die Bezeichnung", 200);
+  if (!title)
+    throw new ValidationError("Die Bezeichnung darf nicht leer sein.");
+  return {
+    title,
+    keyword: optional(input.keyword, "Das Stichwort", 100),
+    address: optional(input.address, "Der Ort", 300),
+    reporter: optional(input.reporter, "Der Melder", 200),
+    reportedAt: requireReportedAt(input.reportedAt),
+  };
+}
+
+function optional(value: unknown, field: string, max: number): string | null {
+  if (value === null || value === undefined) return null;
+  return trimmedText(value, field, max) || null;
+}
+
+function requireReportedAt(value: unknown): Date | null {
+  if (value === null || value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (Number.isNaN(date.getTime())) {
+    throw new ValidationError("Ungültiger Meldezeitpunkt.");
+  }
+  if (date.getTime() > Date.now() + FUTURE_TOLERANCE_MS) {
+    throw new ValidationError("Der Meldezeitpunkt liegt in der Zukunft.");
+  }
+  return date;
+}
+
+/**
+ * Legt einen Einsatz unter einem offenen Rahmeneinsatz an: nächste laufende
+ * Nummer, optional eine Einsatzstelle (neu an einer Position oder ein
+ * vorhandenes Kartenzeichen) und ein Freitext als erster Eintrag seines ETB.
+ * Ins ETB des Rahmeneinsatzes geht nur die Eröffnung, dazu das technische
+ * Protokoll.
+ */
+export async function createIncident(
+  db: Db,
+  input: IncidentDetails & {
+    frameOperationId: string;
+    site?: IncidentSite | null;
+    freeText?: string | null;
+    actor: string;
+  },
+): Promise<Incident> {
+  assertUuid(input.frameOperationId);
+  const details = requireDetails(input);
+  const site = input.site ?? null;
+  if (site && "mapSymbolId" in site) assertUuid(site.mapSymbolId);
+  if (site && "lat" in site) assertLatLng(site.lat, site.lng);
+  const freeText = input.freeText?.trim() || null;
+
+  return db.transaction(async (tx) => {
+    await lockOpenFrameOperation(tx, input.frameOperationId);
+    const { rows: next } = await tx.query<{ next: number }>(
+      `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM incidents
+        WHERE frame_operation_id = $1`,
+      [input.frameOperationId],
+    );
+    const number = next[0].next;
+
+    let mapSymbolId: string | null = null;
+    if (site && "mapSymbolId" in site) {
+      await requireFreeSite(tx, input.frameOperationId, site.mapSymbolId, null);
+      mapSymbolId = site.mapSymbolId;
+    } else if (site) {
+      const symbol = await createMapSymbol(tx, {
+        frameOperationId: input.frameOperationId,
+        composition: {
+          ...INCIDENT_SITE_COMPOSITION,
+          text: incidentLabel(number),
+        },
+        lat: site.lat,
+        lng: site.lng,
+      });
+      mapSymbolId = symbol.id;
+    }
+
+    // Ohne abweichenden Meldezeitpunkt gilt die Eröffnung als Meldung.
+    const { rows } = await tx.query<Row>(
+      `INSERT INTO incidents (id, frame_operation_id, number, title, keyword,
+         address, map_symbol_id, reporter, reported_at, opened_at, opened_by)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, t), t, $10
+         FROM (SELECT clock_timestamp() AS t) AS now
+       RETURNING ${COLUMNS}`,
+      [
+        randomUUID(),
+        input.frameOperationId,
+        number,
+        details.title,
+        details.keyword,
+        details.address,
+        mapSymbolId,
+        details.reporter,
+        details.reportedAt,
+        input.actor,
+      ],
+    );
+    const incident = toIncident(rows[0]);
+
+    await milestone(tx, incident, input.actor, {
+      type: "einsatz-eröffnet",
+      kind: "einsatz-eröffnet",
+      text: openingText(incident, details.reportedAt !== null),
+    });
+    if (freeText) {
+      await appendEntry(tx, {
+        frameOperationId: incident.frameOperationId,
+        incidentId: incident.id,
+        text: freeText,
+        type: "manuell",
+        author: input.actor,
+        route: NO_ROUTE,
+      });
+    }
+    return incident;
+  });
+}
+
+/** „Einsatz 3 eröffnet: Bezeichnung – Stichwort … – Ort: … – Melder: … – gemeldet 14:05“. */
+function openingText(incident: Incident, reportedLater: boolean): string {
+  const parts = [
+    `${incidentName(incident.number)} eröffnet: ${incident.title}`,
+  ];
+  if (incident.keyword) parts.push(`Stichwort ${incident.keyword}`);
+  if (incident.address) parts.push(`Ort: ${incident.address}`);
+  if (incident.reporter) parts.push(`Melder: ${incident.reporter}`);
+  if (reportedLater)
+    parts.push(`gemeldet ${berlinTimeOfDay(incident.reportedAt)}`);
+  return parts.join(" – ");
+}
+
+/**
+ * Ändert Bezeichnung, Stichwort, Ort, Melder und Meldezeitpunkt eines
+ * offenen Einsatzes. Jede Änderung steht im technischen Protokoll des
+ * Rahmeneinsatzes, nicht im ETB; ändert sich nichts, geschieht nichts.
+ */
+export async function updateIncident(
+  db: Db,
+  input: IncidentDetails & {
+    id: string;
+    /** Neue Einsatzstelle (Kartenzeichen), `null` ohne; fehlt sie, bleibt sie. */
+    mapSymbolId?: string | null;
+    actor: string;
+  },
+): Promise<Incident> {
+  const details = requireDetails(input);
+  if (input.mapSymbolId) assertUuid(input.mapSymbolId);
+  return db.transaction(async (tx) => {
+    const incident = await lockIncident(tx, input.id);
+    requireOpen(incident);
+    const reportedAt = details.reportedAt ?? incident.reportedAt;
+    const mapSymbolId =
+      input.mapSymbolId === undefined
+        ? incident.mapSymbolId
+        : input.mapSymbolId;
+    let siteChange: string | null = null;
+    if (mapSymbolId !== incident.mapSymbolId) {
+      if (mapSymbolId) {
+        await requireFreeSite(
+          tx,
+          incident.frameOperationId,
+          mapSymbolId,
+          incident.id,
+        );
+      }
+      siteChange = change(
+        "Einsatzstelle",
+        await siteName(tx, incident.mapSymbolId),
+        await siteName(tx, mapSymbolId),
+      );
+    }
+    const changes = [
+      change("Bezeichnung", incident.title, details.title),
+      change("Stichwort", incident.keyword, details.keyword),
+      change("Ort", incident.address, details.address),
+      change("Melder", incident.reporter, details.reporter),
+      reportedAt.getTime() === incident.reportedAt.getTime()
+        ? null
+        : `Meldezeitpunkt ${berlinTimeOfDay(incident.reportedAt)} → ${berlinTimeOfDay(reportedAt)}`,
+      siteChange,
+    ].filter((c): c is string => c !== null);
+    if (changes.length === 0) return incident;
+    const { rows } = await tx.query<Row>(
+      `UPDATE incidents
+          SET title = $2, keyword = $3, address = $4, reporter = $5,
+              reported_at = $6, map_symbol_id = $7
+        WHERE id = $1
+        RETURNING ${COLUMNS}`,
+      [
+        incident.id,
+        details.title,
+        details.keyword,
+        details.address,
+        details.reporter,
+        reportedAt,
+        mapSymbolId,
+      ],
+    );
+    await appendLogEntry(tx, {
+      frameOperationId: incident.frameOperationId,
+      kind: "einsatz-geändert",
+      actor: input.actor,
+      text: `${incidentName(incident.number)} geändert: ${changes.join("; ")}`,
+    });
+    return toIncident(rows[0]);
+  });
+}
+
+/** Die Bezeichnung eines Kartenzeichens fürs Protokoll; ohne eines „–“ (null). */
+async function siteName(
+  tx: Queryable,
+  mapSymbolId: string | null,
+): Promise<string | null> {
+  if (!mapSymbolId) return null;
+  const { rows } = await tx.query<{ composition: SymbolComposition }>(
+    "SELECT composition FROM map_symbols WHERE id = $1",
+    [mapSymbolId],
+  );
+  return rows[0] ? symbolName(rows[0].composition) : null;
+}
+
+const change = (field: string, before: string | null, after: string | null) =>
+  before === after ? null : `${field} „${before ?? "–"}“ → „${after ?? "–"}“`;
+
+/**
+ * Schließt einen offenen Einsatz ab; ins ETB des Rahmeneinsatzes und ins
+ * technische Protokoll geht der Abschluss.
+ */
+export async function closeIncident(
+  db: Db,
+  input: { id: string; actor: string },
+): Promise<Incident> {
+  return db.transaction(async (tx) => {
+    const incident = await lockIncident(tx, input.id);
+    return closeLocked(tx, incident, input.actor);
+  });
+}
+
+/**
+ * Schließt einen schon gesperrten, offenen Einsatz ab. Für den Abschluss
+ * des Rahmeneinsatzes, der seine offenen Einsätze mitnimmt.
+ */
+export async function closeLocked(
+  tx: Queryable,
+  incident: Incident,
+  actor: string | null,
+): Promise<Incident> {
+  requireOpen(incident);
+  const { rows } = await tx.query<Row>(
+    `UPDATE incidents SET closed_at = clock_timestamp(), closed_by = $2
+      WHERE id = $1
+      RETURNING ${COLUMNS}`,
+    [incident.id, actor],
+  );
+  const closed = toIncident(rows[0]);
+  await milestone(tx, closed, actor, {
+    type: "einsatz-abgeschlossen",
+    kind: "einsatz-abgeschlossen",
+    text: `${incidentName(closed.number)} abgeschlossen: ${closed.title}`,
+  });
+  return closed;
+}
+
+/**
+ * Öffnet einen abgeschlossenen Einsatz wieder; Fahrzeuge kehren dabei nicht
+ * zurück. Steht im ETB des Rahmeneinsatzes und im technischen Protokoll.
+ */
+export async function reopenIncident(
+  db: Db,
+  input: { id: string; actor: string },
+): Promise<Incident> {
+  return db.transaction(async (tx) => {
+    const incident = await lockIncident(tx, input.id);
+    if (incident.status !== "closed") {
+      throw new ValidationError(
+        `${incidentName(incident.number)} ist nicht abgeschlossen.`,
+      );
+    }
+    let rows: Row[];
+    try {
+      ({ rows } = await tx.query<Row>(
+        `UPDATE incidents SET closed_at = NULL, closed_by = NULL
+          WHERE id = $1
+          RETURNING ${COLUMNS}`,
+        [incident.id],
+      ));
+    } catch (error) {
+      // Seine Einsatzstelle ist inzwischen die eines anderen offenen Einsatzes.
+      if (isUniqueViolation(error)) {
+        throw new ValidationError(
+          "Die Einsatzstelle gehört inzwischen zu einem anderen offenen Einsatz.",
+        );
+      }
+      throw error;
+    }
+    const reopened = toIncident(rows[0]);
+    await milestone(tx, reopened, input.actor, {
+      type: "einsatz-wieder-geöffnet",
+      kind: "einsatz-wieder-geöffnet",
+      text: `${incidentName(reopened.number)} wieder geöffnet: ${reopened.title}`,
+    });
+    return reopened;
+  });
+}
+
+/** Die Einsätze eines Rahmeneinsatzes, nach Nummer. */
+export async function listIncidents(
+  db: Queryable,
+  frameOperationId: string,
+): Promise<Incident[]> {
+  assertUuid(frameOperationId);
+  const { rows } = await db.query<Row>(
+    `SELECT ${COLUMNS} FROM incidents WHERE frame_operation_id = $1
+      ORDER BY number`,
+    [frameOperationId],
+  );
+  return rows.map(toIncident);
+}
+
+export async function getIncident(
+  db: Queryable,
+  id: string,
+): Promise<Incident | null> {
+  if (!isUuid(id)) return null;
+  const { rows } = await db.query<Row>(
+    `SELECT ${COLUMNS} FROM incidents WHERE id = $1`,
+    [id],
+  );
+  return rows[0] ? toIncident(rows[0]) : null;
+}
+
+/** Die offenen Einsätze eines Rahmeneinsatzes, gesperrt, nach Nummer. */
+export async function lockOpenIncidents(
+  tx: Queryable,
+  frameOperationId: string,
+): Promise<Incident[]> {
+  const { rows } = await tx.query<Row>(
+    `SELECT ${COLUMNS} FROM incidents
+      WHERE frame_operation_id = $1 AND closed_at IS NULL
+      ORDER BY number FOR UPDATE`,
+    [frameOperationId],
+  );
+  return rows.map(toIncident);
+}
+
+/**
+ * Sperrt einen Einsatz samt seinem Rahmeneinsatz für eine Änderung: erst
+ * den Rahmeneinsatz (er muss offen sein), dann den Einsatz. Nur in einer
+ * Transaktion.
+ */
+export async function lockIncident(
+  tx: Queryable,
+  id: string,
+): Promise<Incident> {
+  const incident = await getIncident(tx, id);
+  if (!incident) throw new ValidationError("Einsatz nicht gefunden.");
+  await lockOpenFrameOperation(tx, incident.frameOperationId);
+  const { rows } = await tx.query<Row>(
+    `SELECT ${COLUMNS} FROM incidents WHERE id = $1 FOR UPDATE`,
+    [id],
+  );
+  return toIncident(rows[0]);
+}
+
+/** Weist einen abgeschlossenen Einsatz ab. */
+export function requireOpen(incident: Incident): void {
+  if (incident.status !== "open") {
+    throw new ValidationError(
+      `${incidentName(incident.number)} ist abgeschlossen.`,
+    );
+  }
+}
+
+/**
+ * Prüft, dass das Kartenzeichen zum Rahmeneinsatz gehört und nicht schon
+ * die Einsatzstelle eines anderen offenen Einsatzes ist. Läuft unter der
+ * Sperre des Rahmeneinsatzes; der eindeutige Index ist der Rückhalt.
+ */
+async function requireFreeSite(
+  tx: Queryable,
+  frameOperationId: string,
+  mapSymbolId: string,
+  exceptIncidentId: string | null,
+): Promise<void> {
+  const { rows: symbol } = await tx.query(
+    "SELECT 1 FROM map_symbols WHERE id = $1 AND frame_operation_id = $2",
+    [mapSymbolId, frameOperationId],
+  );
+  if (!symbol[0]) throw new ValidationError("Kartenzeichen nicht gefunden.");
+  const { rows: taken } = await tx.query<{ number: number }>(
+    `SELECT number FROM incidents
+      WHERE map_symbol_id = $1 AND closed_at IS NULL
+        AND id IS DISTINCT FROM $2`,
+    [mapSymbolId, exceptIncidentId],
+  );
+  if (taken[0]) {
+    throw new ValidationError(
+      `Dieses Kartenzeichen ist schon die Einsatzstelle von ${incidentName(taken[0].number)}.`,
+    );
+  }
+}
+
+/** Eröffnung, Abschluss, Wiedereröffnung: ins Rahmen-ETB und ins Protokoll. */
+async function milestone(
+  tx: Queryable,
+  incident: Incident,
+  actor: string | null,
+  entry: { type: JournalEntryType; kind: FrameOperationLogKind; text: string },
+): Promise<void> {
+  await appendEntry(tx, {
+    frameOperationId: incident.frameOperationId,
+    text: entry.text,
+    type: entry.type,
+    author: actor,
+    route: NO_ROUTE,
+  });
+  await appendLogEntry(tx, {
+    frameOperationId: incident.frameOperationId,
+    kind: entry.kind,
+    actor,
+    text: entry.text,
+  });
+}

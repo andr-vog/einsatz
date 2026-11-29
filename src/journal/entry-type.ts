@@ -3,6 +3,9 @@ export type JournalEntryType =
   | "manuell"
   | "rahmeneinsatz-eröffnet"
   | "rahmeneinsatz-geschlossen"
+  | "einsatz-eröffnet"
+  | "einsatz-abgeschlossen"
+  | "einsatz-wieder-geöffnet"
   | "stelle-angelegt"
   | "stelle-umbenannt"
   | "stärkemeldung"
@@ -14,7 +17,11 @@ export type JournalEntryType =
   | "sprechwunsch-quittiert"
   | "besatzung-geändert";
 
-/** Automatische Einträge lassen sich im ETB ausblenden. */
+/**
+ * Automatische Einträge lassen sich im ETB ausblenden. Eröffnung, Abschluss
+ * und Wiedereröffnung eines Einsatzes zählen nicht dazu: Sie sind seine
+ * einzige Spur im ETB des Rahmeneinsatzes.
+ */
 export function isAutomaticEntry(type: JournalEntryType): boolean {
   return (
     type === "rahmeneinsatz-eröffnet" ||

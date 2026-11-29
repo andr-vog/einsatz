@@ -11,6 +11,7 @@ import {
   type FrameOperationLogKind,
 } from "@/server/frame-operation-log/frame-operation-log";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
+import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
 import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
 import { requireCrew } from "@/server/masterdata/vehicles";
@@ -619,18 +620,6 @@ async function lockDeployedVehicle(
 
 const notDeployed = () =>
   new ValidationError("Das Fahrzeug ist nicht eingesetzt.");
-
-/** Sperrt den Rahmeneinsatz für einen ETB-Eintrag; abgeschlossen ändert sich nichts. */
-async function lockOpenFrameOperation(tx: Queryable, frameOperationId: string) {
-  const { rows } = await tx.query<{ status: string }>(
-    "SELECT status FROM frame_operations WHERE id = $1 FOR UPDATE",
-    [frameOperationId],
-  );
-  if (!rows[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
-  if (rows[0].status !== "active") {
-    throw new ValidationError("Der Rahmeneinsatz ist abgeschlossen.");
-  }
-}
 
 /**
  * Ein Ereignis am Fahrzeug: fachlich ins ETB `journal` (ohne: keines),

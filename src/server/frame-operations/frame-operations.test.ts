@@ -6,6 +6,7 @@ import {
   getFrameOperation,
   insertFrameOperation,
   listFrameOperations,
+  lockOpenFrameOperation,
   setDefaultView,
   setFrameOperationStatus,
 } from "./frame-operations";
@@ -161,5 +162,28 @@ describe("an Rahmeneinsatz in the database", () => {
       /Rahmeneinsätze lassen sich nicht löschen/,
     );
     expect(await getFrameOperation(db, op.id)).not.toBeNull();
+  });
+});
+
+describe("lockOpenFrameOperation", () => {
+  it("locks an active Rahmeneinsatz and refuses a closed or unknown one", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+
+    await expect(
+      db.transaction((tx) => lockOpenFrameOperation(tx, op.id)),
+    ).resolves.toBeUndefined();
+    await setFrameOperationStatus(db, op.id, "closed");
+    await expect(
+      db.transaction((tx) => lockOpenFrameOperation(tx, op.id)),
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
+    await expect(
+      db.transaction((tx) =>
+        lockOpenFrameOperation(tx, "00000000-0000-4000-8000-000000000000"),
+      ),
+    ).rejects.toThrow("Rahmeneinsatz nicht gefunden.");
   });
 });

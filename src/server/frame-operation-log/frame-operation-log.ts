@@ -18,6 +18,12 @@ export type FrameOperationLogKind =
   | "besatzung-geändert"
   | "fahrzeug-verknüpft"
   | "fahrzeug-verknüpfung-gelöst"
+  | "einsatz-eröffnet"
+  | "einsatz-geändert"
+  | "einsatz-abgeschlossen"
+  | "einsatz-wieder-geöffnet"
+  | "fahrzeug-zugewiesen"
+  | "fahrzeug-zurück-im-pool"
   // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
   | "gerätelinks-eingeschaltet"
   | "gerätelinks-ausgeschaltet";
