@@ -11,7 +11,8 @@ export type JournalEntryType =
   | "fahrzeug-herausgelöst"
   | "fahrzeugstatus"
   | "sprechwunsch"
-  | "sprechwunsch-quittiert";
+  | "sprechwunsch-quittiert"
+  | "besatzung-geändert";
 
 /** Automatische Einträge lassen sich im ETB ausblenden. */
 export function isAutomaticEntry(type: JournalEntryType): boolean {

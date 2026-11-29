@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { SymbolComposition } from "@/map/composition";
 import {
   type Crew,
-  formatCrew,
   VEHICLE_TYPES,
   type VehicleType,
 } from "@/masterdata/master-data";
@@ -15,6 +14,7 @@ import {
   trimmedName,
   ValidationError,
 } from "@/server/validation";
+import { formatStrength } from "@/strength/strength";
 
 export interface VehicleInput {
   callSign: string;
@@ -78,6 +78,16 @@ const MAX_DEVICE_NAME_LENGTH = 200;
 const isCount = (n: unknown): n is number =>
   typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= MAX_CREW;
 
+/** Eine Besatzung F/UF/E aus ganzen Zahlen von 0 bis 99, sonst wirft sie. */
+export function requireCrew(value: unknown): Crew {
+  assertObject(value, INVALID_CREW);
+  const { leaders, subLeaders, crew } = value;
+  if (!isCount(leaders) || !isCount(subLeaders) || !isCount(crew)) {
+    throw new ValidationError(INVALID_CREW);
+  }
+  return { leaders, subLeaders, crew };
+}
+
 function requireInput(input: unknown): VehicleInput {
   assertObject(input, "Ungültiges Fahrzeug.");
   const callSign = trimmedName(input.callSign, "Der Funkrufname");
@@ -90,11 +100,7 @@ function requireInput(input: unknown): VehicleInput {
   if (input.organizationalUnitId !== null) {
     assertUuid(input.organizationalUnitId);
   }
-  assertObject(input.defaultCrew, INVALID_CREW);
-  const { leaders, subLeaders, crew } = input.defaultCrew;
-  if (!isCount(leaders) || !isCount(subLeaders) || !isCount(crew)) {
-    throw new ValidationError(INVALID_CREW);
-  }
+  const defaultCrew = requireCrew(input.defaultCrew);
   if (input.composition !== null) {
     assertComposition(input.composition as SymbolComposition);
   }
@@ -102,7 +108,7 @@ function requireInput(input: unknown): VehicleInput {
     callSign,
     vehicleType: input.vehicleType as VehicleType,
     organizationalUnitId: input.organizationalUnitId as string | null,
-    defaultCrew: { leaders, subLeaders, crew },
+    defaultCrew,
     composition: input.composition as SymbolComposition | null,
     traccarDevice: requireDevice(input.traccarDevice),
   };
@@ -220,7 +226,7 @@ export async function createVehicle(
     );
     const details = [
       unitName && `Gliederung „${unitName}“`,
-      `Besatzung ${formatCrew(input.defaultCrew)}`,
+      `Besatzung ${formatStrength(input.defaultCrew)}`,
       input.traccarDevice &&
         `Traccar-Gerät ${formatDevice(input.traccarDevice)}`,
     ].filter(Boolean);
@@ -324,8 +330,10 @@ function describeChanges(
   if (before.organizationalUnitId !== input.organizationalUnitId) {
     changes.push(unitName ? `Gliederung „${unitName}“` : "Gliederung keine");
   }
-  if (formatCrew(before.defaultCrew) !== formatCrew(input.defaultCrew)) {
-    changes.push(`Besatzung ${formatCrew(input.defaultCrew)}`);
+  if (
+    formatStrength(before.defaultCrew) !== formatStrength(input.defaultCrew)
+  ) {
+    changes.push(`Besatzung ${formatStrength(input.defaultCrew)}`);
   }
   if (
     JSON.stringify(before.composition) !== JSON.stringify(input.composition)

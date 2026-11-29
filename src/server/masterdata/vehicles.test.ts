@@ -64,7 +64,7 @@ describe("createVehicle", () => {
     expect(await lastLog(db)).toMatchObject({
       kind: "fahrzeug-angelegt",
       actor: "admin",
-      text: "Fahrzeug „Rotkreuz Musterstadt 83/1“ (RTW) angelegt, Gliederung „OV Musterstadt“, Besatzung 0/1/1, Traccar-Gerät „GPS RTW“ (ID 7)",
+      text: "Fahrzeug „Rotkreuz Musterstadt 83/1“ (RTW) angelegt, Gliederung „OV Musterstadt“, Besatzung 0/1/1/2, Traccar-Gerät „GPS RTW“ (ID 7)",
     });
   });
 
@@ -203,7 +203,7 @@ describe("updateVehicle", () => {
     expect(await lastLog(db)).toMatchObject({
       kind: "fahrzeug-geändert",
       actor: "bert",
-      text: "Fahrzeug „Rotkreuz Musterstadt 83/1“ geändert: Funkrufname „Rotkreuz Musterstadt 85/1“, Typ KTW, Gliederung „OV Musterstadt“, Besatzung 0/0/2, taktisches Zeichen, Traccar-Gerät keins",
+      text: "Fahrzeug „Rotkreuz Musterstadt 83/1“ geändert: Funkrufname „Rotkreuz Musterstadt 85/1“, Typ KTW, Gliederung „OV Musterstadt“, Besatzung 0/0/2/2, taktisches Zeichen, Traccar-Gerät keins",
     });
   });
 

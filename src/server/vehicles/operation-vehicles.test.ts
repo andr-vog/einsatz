@@ -17,6 +17,7 @@ import {
   listOperationVehicles,
   releaseVehicle,
   requestSpeech,
+  setVehicleCrew,
   setVehicleStatus,
   statusJournalTarget,
 } from "./operation-vehicles";
@@ -475,6 +476,78 @@ describe("a Sprechwunsch", () => {
     await expect(
       acknowledgeSpeechRequest(db, { id: vehicle.id, actor: "anna" }),
     ).rejects.toThrow("Es gibt keinen offenen Sprechwunsch.");
+  });
+});
+
+describe("setVehicleCrew", () => {
+  it("changes the Besatzung and records it in ETB and log, with the one before", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+
+    await setVehicleCrew(db, {
+      id: vehicle.id,
+      crew: { leaders: 1, subLeaders: 1, crew: 2 },
+      actor: "carla",
+    });
+
+    expect((await listOperationVehicles(db, op.id))[0].crew).toEqual({
+      leaders: 1,
+      subLeaders: 1,
+      crew: 2,
+    });
+    expect((await journalTexts(db, op.id)).at(-1)).toEqual([
+      "besatzung-geändert",
+      "Besatzung RK 83/1: 1/1/2/4 (vorher 0/1/2/3)",
+      "carla",
+    ]);
+    expect((await logOf(db, op.id)).at(-1)).toEqual([
+      "besatzung-geändert",
+      "carla",
+      "Fahrzeug „RK 83/1“: Besatzung 0/1/2/3 → 1/1/2/4",
+    ]);
+  });
+
+  it("writes nothing when the Besatzung stays the same", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const before = await journalTexts(db, op.id);
+    await setVehicleCrew(db, {
+      id: vehicle.id,
+      crew: { leaders: 0, subLeaders: 1, crew: 2 },
+      actor: "carla",
+    });
+    expect(await journalTexts(db, op.id)).toEqual(before);
+  });
+
+  it("refuses counts outside 0 to 99 and anything that is no Besatzung", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    for (const crew of [
+      { leaders: -1, subLeaders: 0, crew: 0 },
+      { leaders: 0, subLeaders: 100, crew: 0 },
+      { leaders: 0, subLeaders: 0, crew: 1.5 },
+      { leaders: "1", subLeaders: 0, crew: 0 },
+      null,
+      "1/1/2",
+    ]) {
+      await expect(
+        setVehicleCrew(db, {
+          id: vehicle.id,
+          crew: crew as never,
+          actor: "carla",
+        }),
+      ).rejects.toThrow(
+        "Die Besatzung muss aus ganzen Zahlen von 0 bis 99 bestehen.",
+      );
+    }
+    await setOperationStatus(db, op.id, "closed");
+    await expect(
+      setVehicleCrew(db, {
+        id: vehicle.id,
+        crew: { leaders: 1, subLeaders: 1, crew: 2 },
+        actor: "carla",
+      }),
+    ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
   });
 });
 
