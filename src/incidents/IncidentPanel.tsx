@@ -89,7 +89,8 @@ export interface IncidentPanelProps {
   onLocate?: (address: string) => Promise<LocateResult>;
   onUpdate: (
     id: string,
-    values: IncidentFormValues & { mapSymbolId: string | null },
+    /** Nur die geänderten Angaben; was fehlt, bleibt. */
+    values: IncidentChanges,
   ) => Promise<ActionResult>;
   onClose: (id: string) => Promise<ActionResult>;
   onReopen: (id: string) => Promise<ActionResult>;
@@ -281,6 +282,27 @@ export function IncidentPanel(props: IncidentPanelProps) {
   );
 }
 
+/** Die Angaben eines Einsatzes, wie das Bearbeiten-Formular sie ändert. */
+type IncidentChanges = Partial<
+  IncidentFormValues & { mapSymbolId: string | null }
+>;
+
+/**
+ * Nur die Angaben, die im Formular von `before` (dem Stand beim Öffnen)
+ * abweichen; so überschreibt Speichern keine gleichzeitige Änderung eines
+ * anderen an einer anderen Angabe.
+ */
+function changedDetails(
+  before: IncidentView,
+  after: Required<IncidentChanges>,
+): IncidentChanges {
+  const changes: Record<string, unknown> = {};
+  for (const key of Object.keys(after) as (keyof IncidentChanges)[]) {
+    if (after[key] !== before[key]) changes[key] = after[key];
+  }
+  return changes as IncidentChanges;
+}
+
 /** Filterwerte neben den IDs der Abschnitte. */
 const ALL_SECTIONS = "all";
 const NO_SECTION = "none";
@@ -357,7 +379,8 @@ function IncidentDetail(
 ) {
   const { incident, vehicles, readOnly, canLead } = props;
   const action = useActionRunner();
-  const [editing, setEditing] = useState(false);
+  // Der Stand beim Öffnen des Formulars: nur was davon abweicht, wird gesendet.
+  const [editing, setEditing] = useState<IncidentView | null>(null);
   const [closing, setClosing] = useState(false);
   const assigned = vehicles.filter((v) => v.incidentId === incident.id);
   const changeable = !readOnly && !incident.closed;
@@ -431,7 +454,7 @@ function IncidentDetail(
               <Button
                 size="compact-sm"
                 variant="default"
-                onClick={() => setEditing(true)}
+                onClick={() => setEditing(incident)}
               >
                 Bearbeiten
               </Button>
@@ -525,37 +548,43 @@ function IncidentDetail(
       </Stack>
 
       <Modal
-        opened={editing}
-        onClose={() => setEditing(false)}
+        opened={editing !== null}
+        onClose={() => setEditing(null)}
         title={`${label} bearbeiten`}
       >
-        <IncidentForm
-          initial={{
-            title: incident.title,
-            keyword: incident.keyword,
-            address: incident.address,
-            reporter: incident.reporter,
-            reportedAt: incident.reportedAt,
-            reportedTime: berlinTimeOfDay(incident.reportedAt),
-            sectionId: incident.sectionId,
-          }}
-          siteOptions={props.siteOptions}
-          sections={props.sections}
-          currentSiteId={incident.mapSymbolId}
-          submitLabel="Speichern"
-          onCancel={() => setEditing(false)}
-          onSubmit={async ({ site, freeText: _, ...values }) => {
-            const result = await props.onUpdate(incident.id, {
-              ...values,
-              mapSymbolId:
-                typeof site === "object" && "mapSymbolId" in site
-                  ? site.mapSymbolId
-                  : null,
-            });
-            if (!result.error) setEditing(false);
-            return result;
-          }}
-        />
+        {editing && (
+          <IncidentForm
+            initial={{
+              title: editing.title,
+              keyword: editing.keyword,
+              address: editing.address,
+              reporter: editing.reporter,
+              reportedAt: editing.reportedAt,
+              reportedTime: berlinTimeOfDay(editing.reportedAt),
+              sectionId: editing.sectionId,
+            }}
+            siteOptions={props.siteOptions}
+            sections={props.sections}
+            currentSiteId={editing.mapSymbolId}
+            submitLabel="Speichern"
+            onCancel={() => setEditing(null)}
+            onSubmit={async ({ site, freeText: _, ...values }) => {
+              const changes = changedDetails(editing, {
+                ...values,
+                mapSymbolId:
+                  typeof site === "object" && "mapSymbolId" in site
+                    ? site.mapSymbolId
+                    : null,
+              });
+              const result =
+                Object.keys(changes).length === 0
+                  ? {}
+                  : await props.onUpdate(incident.id, changes);
+              if (!result.error) setEditing(null);
+              return result;
+            }}
+          />
+        )}
       </Modal>
 
       <ConfirmationModal

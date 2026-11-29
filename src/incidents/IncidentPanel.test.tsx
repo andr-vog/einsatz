@@ -272,9 +272,94 @@ describe("IncidentPanel", () => {
       within(dialog).getByRole("button", { name: "Speichern" }),
     );
 
-    expect(p.onUpdate).toHaveBeenCalledWith(
-      "i1",
-      expect.objectContaining({ keyword: "RD 2", mapSymbolId: "s1" }),
+    expect(p.onUpdate).toHaveBeenCalledWith("i1", { keyword: "RD 2" });
+  });
+
+  it("sends only what was changed in the form, keeping what others changed meanwhile", async () => {
+    const sections = [{ id: "a1", name: "Nord" }];
+    const p = props({ selectedId: "i1", sections });
+    const { rerender } = render(<IncidentPanel {...p} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 bearbeiten",
+    });
+    // Ein anderer ändert inzwischen Bezeichnung, Abschnitt und Einsatzstelle.
+    rerender(
+      <IncidentPanel
+        {...p}
+        incidents={[
+          incident({
+            title: "Läufer km 24",
+            sectionId: "a1",
+            mapSymbolId: null,
+          }),
+        ]}
+      />,
+    );
+    await userEvent.type(within(dialog).getByLabelText("Ort"), " Ecke Weg");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Speichern" }),
+    );
+
+    expect(p.onUpdate).toHaveBeenCalledWith("i1", {
+      address: "Hauptstraße 23 Ecke Weg",
+    });
+  });
+
+  it("sends the changed reporting time, Abschnitt and Einsatzstelle", async () => {
+    const p = props({
+      selectedId: "i1",
+      sections: [{ id: "a1", name: "Nord" }],
+    });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 bearbeiten",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("combobox", { name: "Abschnitt" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Nord" }));
+    await userEvent.click(
+      within(dialog).getByRole("combobox", {
+        name: "Einsatzstelle auf der Karte",
+      }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Keine" }));
+    await userEvent.clear(within(dialog).getByLabelText(/Gemeldet um/));
+    await userEvent.type(within(dialog).getByLabelText(/Gemeldet um/), "00:01");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Speichern" }),
+    );
+
+    const [, values] = vi.mocked(p.onUpdate).mock.calls[0];
+    expect(Object.keys(values).sort()).toEqual([
+      "mapSymbolId",
+      "reportedAt",
+      "sectionId",
+    ]);
+    expect(values).toMatchObject({ sectionId: "a1", mapSymbolId: null });
+  });
+
+  it("sends nothing when nothing was changed and closes the form", async () => {
+    const p = props({ selectedId: "i1" });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 bearbeiten",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Speichern" }),
+    );
+
+    expect(p.onUpdate).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "E 1 bearbeiten" }),
+      ).toBeNull(),
     );
   });
 
