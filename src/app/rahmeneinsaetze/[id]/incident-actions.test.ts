@@ -309,4 +309,38 @@ describe("incident actions", () => {
     }
     expect((await getIncident(db(), incident.id))?.status).toBe("open");
   });
+
+  it("lets only Führung drop an own Einsatzstelle that follows a Traccar device", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer",
+      site: { lat: 50, lng: 8 },
+      actor: "anna",
+    });
+    await db().query(
+      "UPDATE map_symbols SET traccar_device_id = 7 WHERE id = $1",
+      [incident.mapSymbolId],
+    );
+    const input = { ...INPUT, title: "Läufer", mapSymbolId: null };
+
+    state.token = await signInAs(db(), "carla", "mitarbeit");
+    const [carla] = (
+      await db().query<{ id: string }>(
+        "SELECT id FROM users WHERE username = 'carla'",
+      )
+    ).rows;
+    await assignMember(db(), op.id, carla.id, "anna");
+    expect(await updateIncidentAction(incident.id, input)).toEqual({
+      error:
+        "Ein Kartenzeichen mit Traccar-Gerät dürfen nur Führung und Admin löschen.",
+    });
+
+    state.token = await signInAs(db(), "chef", "fuehrung");
+    expect(await updateIncidentAction(incident.id, input)).toEqual({});
+    expect((await getIncident(db(), incident.id))?.mapSymbolId).toBeNull();
+  });
 });

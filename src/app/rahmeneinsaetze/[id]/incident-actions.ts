@@ -3,6 +3,7 @@
 import type { ActionResult } from "@/app/action-result";
 import type { IncidentSite } from "@/incidents/incident";
 import type { EntryContent } from "@/journal/entry-route";
+import { hasRight } from "@/server/auth/permissions";
 import { frameOperationOfIncident } from "@/server/frame-operations/frame-operation-of";
 import {
   addIncidentEntry,
@@ -70,6 +71,9 @@ export async function updateIncidentAction(
         id: incidentId,
         ...details(input),
         mapSymbolId: input.mapSymbolId,
+        // Eine wegfallende eigene Einsatzstelle mit Traccar-Gerät darf, wie
+        // beim Löschen eines Kartenzeichens, nur Führung und Admin entfernen.
+        mayReleaseTracker: hasRight(user.role, "einsätze-führen"),
         actor: user.username,
       });
       return incident.frameOperationId;

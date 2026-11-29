@@ -17,7 +17,11 @@ import {
 } from "@/server/frame-operation-log/frame-operation-log";
 import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry, requireEntryContent } from "@/server/journal/journal";
-import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
+import {
+  createMapSymbol,
+  removeMapSymbol,
+  symbolName,
+} from "@/server/mapsymbols/map-symbols";
 import {
   assertLatLng,
   assertUuid,
@@ -39,6 +43,8 @@ export interface Incident {
   address: string | null;
   /** Die Einsatzstelle auf der Lagekarte, falls es eine gibt. */
   mapSymbolId: string | null;
+  /** Ob der Einsatz diese Einsatzstelle selbst angelegt hat. */
+  ownsSite: boolean;
   reporter: string | null;
   reportedAt: Date;
   openedAt: Date;
@@ -56,6 +62,7 @@ interface Row {
   keyword: string | null;
   address: string | null;
   map_symbol_id: string | null;
+  owns_site: boolean;
   reporter: string | null;
   reported_at: string | Date;
   opened_at: string | Date;
@@ -72,6 +79,7 @@ const toIncident = (row: Row): Incident => ({
   keyword: row.keyword,
   address: row.address,
   mapSymbolId: row.map_symbol_id,
+  ownsSite: row.owns_site,
   reporter: row.reporter,
   reportedAt: new Date(row.reported_at),
   openedAt: new Date(row.opened_at),
@@ -82,7 +90,7 @@ const toIncident = (row: Row): Incident => ({
 });
 
 const COLUMNS = `id, frame_operation_id, number, title, keyword, address,
-  map_symbol_id, reporter, reported_at, opened_at, opened_by, closed_at,
+  map_symbol_id, owns_site, reporter, reported_at, opened_at, opened_by, closed_at,
   closed_by`;
 
 /**
@@ -293,6 +301,8 @@ export async function updateIncident(
     id: string;
     /** Neue Einsatzstelle (Kartenzeichen), `null` ohne; fehlt sie, bleibt sie. */
     mapSymbolId?: string | null;
+    /** Ob ein Kartenzeichen mit Traccar-Gerät wegfallen darf (Führung, Admin). */
+    mayReleaseTracker?: boolean;
     actor: string;
   },
 ): Promise<Incident> {
@@ -356,6 +366,23 @@ export async function updateIncident(
       actor: input.actor,
       text: `${incidentName(incident.number)} geändert: ${changes.join("; ")}`,
     });
+    // Eine selbst angelegte Einsatzstelle, die nicht mehr gebraucht wird,
+    // verschwindet von der Lagekarte.
+    if (incident.ownsSite && incident.mapSymbolId && siteChange) {
+      await appendLogEntry(tx, {
+        frameOperationId: incident.frameOperationId,
+        kind: "einsatz-geändert",
+        actor: input.actor,
+        text: `Selbst angelegte Einsatzstelle „${await siteName(tx, incident.mapSymbolId)}“ von ${incidentName(incident.number)} entfernt`,
+      });
+      await removeMapSymbol(
+        tx,
+        incident.frameOperationId,
+        incident.mapSymbolId,
+        input.actor,
+        input.mayReleaseTracker ?? false,
+      );
+    }
     return toIncident(rows[0]);
   });
 }
