@@ -86,6 +86,8 @@ describe("VehiclePanel", () => {
     expect(row("RK 83/1")).toHaveTextContent(
       /RK 83\/1.*RTW.*OV Musterstadt.*2.*0\/1\/2\/3.*seit 10:15/,
     );
+    // Der Status als Ziffer, sein Text nur im Tooltip.
+    expect(row("RK 83/1")).not.toHaveTextContent("Einsatzbereit");
     expect(
       within(row("RK 83/1")).getByRole("button", {
         name: "Status 2 – Einsatzbereit auf Wache, ändern",
@@ -111,17 +113,42 @@ describe("VehiclePanel", () => {
     ).toBeVisible();
   });
 
-  it("adds up the vehicles per status beside the Stellen, never into one sum", () => {
+  it("counts the vehicles per status as compact tiles, leaving out empty states", () => {
+    setup({ vehicles: [RTW, KTW, { ...KTW, id: "ov3", callSign: "RK 86/1" }] });
+    const sums = screen.getByRole("region", { name: "Summen" });
+    const tiles = within(sums).getAllByRole("listitem");
+    expect(tiles.map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Status 2 – Einsatzbereit auf Wache: 1 Fahrzeug",
+      "Status 3 – Einsatz übernommen: 2 Fahrzeuge",
+    ]);
+    expect(tiles.map((t) => t.textContent)).toEqual(["21", "32"]);
+    // Der Statustext steht nur im Tooltip und im Auswahlmenü.
+    expect(sums).not.toHaveTextContent("Einsatzbereit");
+  });
+
+  it("shows the Gesamtstärke of all vehicles once, beside the Stellen, never into one sum", () => {
     setup();
     const sums = screen.getByRole("region", { name: "Summen" });
-    expect(sums).toHaveTextContent(
-      /2 Einsatzbereit auf Wache.*1 Fzg.*0\/1\/2\/3/,
-    );
-    expect(sums).toHaveTextContent(/3 Einsatz übernommen.*1 Fzg.*0\/0\/2\/2/);
-    expect(sums).toHaveTextContent(/Fahrzeuge gesamt.*2 Fzg.*0\/1\/4\/5/);
-    expect(sums).toHaveTextContent(
-      /Stellen \(Stärkemeldungen\).*1\/2\/6\/9.*2 Stellen/,
-    );
+    expect(sums).toHaveTextContent(/Fahrzeuge: 2 \(0\/1\/4\/5\)/);
+    expect(within(sums).getByText("5", { selector: "u" })).toBeVisible();
+    expect(sums).toHaveTextContent(/Stellen: 2 \(1\/2\/6\/9\)/);
+    expect(sums).not.toHaveTextContent("0/1/2/3");
+  });
+
+  it("leaves the Stellen out while none reports anyone", () => {
+    setup({
+      stationsTotal: {
+        leaders: 0,
+        subLeaders: 0,
+        crew: 0,
+        additionalPersonnel: 0,
+        stationCount: 0,
+        oldestReportedAt: null,
+      },
+    });
+    const sums = screen.getByRole("region", { name: "Summen" });
+    expect(sums).toHaveTextContent(/Fahrzeuge: 2/);
+    expect(sums).not.toHaveTextContent("Stellen");
   });
 
   it("changes the status with a click", async () => {

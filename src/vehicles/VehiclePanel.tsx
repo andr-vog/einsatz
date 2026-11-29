@@ -12,6 +12,7 @@ import {
   Select,
   Stack,
   Text,
+  Tooltip,
 } from "@mantine/core";
 import { IconDots } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
@@ -237,62 +238,84 @@ function Sums({
 }) {
   const totals = vehicleTotals(vehicles);
   return (
-    <Paper withBorder p="sm" component="section" aria-label="Summen">
-      <Stack gap={4}>
-        {totals.byStatus.map((row) => (
-          <SumLine
-            key={row.status}
-            label={`${row.status} ${isFmsStatus(row.status) ? fmsStatusText(row.status) : ""}`}
-            count={row.vehicles}
-            crew={row.crew}
-          />
-        ))}
-        <SumLine
-          label="Fahrzeuge gesamt"
-          count={totals.total.vehicles}
-          crew={totals.total.crew}
-          strong
-        />
-        <Group justify="space-between" wrap="nowrap" mt={4}>
-          <Text size="sm" fw={600}>
-            Stellen (Stärkemeldungen)
+    <Paper withBorder p="xs" component="section" aria-label="Summen">
+      <Stack gap={6}>
+        {totals.byStatus.length > 0 && (
+          <Group
+            gap="xs"
+            component="ul"
+            p={0}
+            m={0}
+            style={{ listStyle: "none" }}
+          >
+            {totals.byStatus.map((row) => (
+              <StatusTile
+                key={row.status}
+                status={row.status}
+                count={row.vehicles}
+              />
+            ))}
+          </Group>
+        )}
+        <Group gap="md" wrap="wrap">
+          <Text size="sm" fw={600} style={{ whiteSpace: "nowrap" }}>
+            Fahrzeuge: {totals.total.vehicles} (
+            <StrengthFigures counts={totals.total.crew} />)
           </Text>
-          <Text size="sm" fw={600}>
-            <StrengthFigures counts={stationsTotal} /> ·{" "}
-            {stationsTotal.stationCount === 1
-              ? "1 Stelle"
-              : `${stationsTotal.stationCount} Stellen`}
-          </Text>
+          {/* Die Stellen nur, wenn welche gemeldet sind; getrennt, nie addiert. */}
+          {stationsTotal.stationCount > 0 && (
+            <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+              Stellen: {stationsTotal.stationCount} (
+              <StrengthFigures counts={stationsTotal} />)
+            </Text>
+          )}
         </Group>
       </Stack>
     </Paper>
   );
 }
 
-function SumLine({
-  label,
-  count,
-  crew,
-  strong,
+/** Eine Kachel: farbige Status-Ziffer und die Zahl der Fahrzeuge. */
+function StatusTile({ status, count }: { status: number; count: number }) {
+  const text = statusText(status);
+  return (
+    <Tooltip label={`${status} – ${text}`}>
+      <Group
+        component="li"
+        gap={4}
+        wrap="nowrap"
+        aria-label={`Status ${status} – ${text}: ${count === 1 ? "1 Fahrzeug" : `${count} Fahrzeuge`}`}
+      >
+        <StatusBadge status={status} />
+        <Text size="sm" fw={600}>
+          {count}
+        </Text>
+      </Group>
+    </Tooltip>
+  );
+}
+
+const statusText = (status: number) =>
+  isFmsStatus(status) ? fmsStatusText(status) : "Unbekannt";
+
+/** Die Status-Ziffer als farbiges Kästchen, ohne Text. */
+function StatusBadge({
+  status,
+  size = "md",
 }: {
-  label: string;
-  count: number;
-  crew: Crew;
-  strong?: boolean;
+  status: number;
+  size?: "md" | "lg";
 }) {
   return (
-    <Group justify="space-between" wrap="nowrap">
-      <Text size="sm" fw={strong ? 600 : undefined}>
-        {label}
-      </Text>
-      <Text
-        size="sm"
-        fw={strong ? 600 : undefined}
-        style={{ whiteSpace: "nowrap" }}
-      >
-        {count} Fzg · <StrengthFigures counts={crew} />
-      </Text>
-    </Group>
+    <Badge
+      size={size}
+      radius="sm"
+      color={isFmsStatus(status) ? fmsStatusColor(status) : "gray"}
+      variant="filled"
+      px={6}
+    >
+      {status}
+    </Badge>
   );
 }
 
@@ -518,17 +541,13 @@ function StatusControl({
   onSetStatus: (status: number) => void;
   onRequestSpeech: (request: number) => void;
 }) {
-  const known = isFmsStatus(status) ? status : null;
-  const text = known ? fmsStatusText(known) : "Unbekannt";
+  const text = statusText(status);
   const badge = (
-    <Badge
-      size="lg"
-      color={known ? fmsStatusColor(known) : "gray"}
-      variant="filled"
-      title={text}
-    >
-      {status}
-    </Badge>
+    <Tooltip label={`${status} – ${text}`}>
+      <span>
+        <StatusBadge status={status} size="lg" />
+      </span>
+    </Tooltip>
   );
   if (readOnly) return badge;
   return (
