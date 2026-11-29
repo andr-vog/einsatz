@@ -1,6 +1,6 @@
 ---
 name: run-einsatz
-description: Run, start, drive and screenshot the einsatz Lageführung web app (Next.js). Use when asked to launch einsatz, log in, open an Einsatz, look at the Lagekarte or ETB, check a UI change in the real browser (desktop or mobile viewport), or run its tests.
+description: Run, start, drive and screenshot the einsatz Lageführung web app (Next.js). Use when asked to launch einsatz, log in, open a Rahmeneinsatz, look at the Lagekarte or ETB, check a UI change in the real browser (desktop or mobile viewport), or run its tests.
 ---
 
 Start (or reuse) the Next dev server on :3000, then drive it with the
@@ -48,8 +48,8 @@ Each command prints `ok <cmd> → result` or `ERR <cmd>: …`. Screenshots go to
 defaults to `http://localhost:3000`). Always open the PNGs and check them.
 `TOUCH=1 node --env-file=.env …driver.mjs` starts a phone context instead
 (390×844, touch events, mobile behaviour); the touch commands need it.
-Everything below writes to the dev DB. An Einsatz cannot be deleted, so close
-every Einsatz you create.
+Everything below writes to the dev DB. A Rahmeneinsatz cannot be deleted, so close
+every Rahmeneinsatz you create.
 
 ### Step by step: `--serve` plus a blocking `curl`
 
@@ -67,7 +67,7 @@ Then send commands in the **foreground**, one or more lines per call:
 curl -sS --fail-with-body --retry 60 --retry-delay 1 --retry-connrefused \
   --data-binary @- localhost:9223 <<'CMDS'
 login
-click role=button[name="Neuer Einsatz"]
+click role=button[name="Neuer Rahmeneinsatz"]
 CMDS
 ```
 
@@ -90,15 +90,15 @@ and the background task ends by itself with exit 0. If the driver hangs, stop
 ### Whole script: stdin
 
 In stdin mode the driver reads one command per line. Write the script to a
-file and redirect it in. This verified flow creates an Einsatz, checks the
+file and redirect it in. This verified flow creates a Rahmeneinsatz, checks the
 Lagekarte and the ETB (desktop and mobile), then closes it again:
 
 ```bash
 cat > "${TMPDIR:-/tmp}/einsatz-cmds.txt" <<'EOF'
 login
-click role=button[name="Neuer Einsatz"]
+click role=button[name="Neuer Rahmeneinsatz"]
 fill label=Bezeichnung Smoke-Test
-click role=button[name="Einsatz eröffnen"]
+click role=button[name="Rahmeneinsatz eröffnen"]
 wait-url **/rahmeneinsaetze/*
 wait-tiles
 ss lagekarte
@@ -113,7 +113,7 @@ ss etb-mobile
 errors
 viewport 1280x800
 nav /rahmeneinsaetze
-click '.mantine-Card-root:has-text("Smoke-Test") [aria-label="Einsatz-Aktionen"]'
+click '.mantine-Card-root:has-text("Smoke-Test") [aria-label="Rahmeneinsatz-Aktionen"]'
 click role=menuitem[name="Abschließen"]
 click role=dialog >> role=button[name="Abschließen"]
 wait-fn !document.querySelector('[role=dialog]')
@@ -170,7 +170,7 @@ CSS with `:has-text()`), plus `label=<label substring>` for Mantine form fields.
 - **On a phone viewport the Lagekarte opens on the ETB tab;** click
   `role=button[name="Lagekarte"] >> nth=0` before the map controls.
 - Overlay files live under `data/uploads/<operation id>/`; deleting the
-  Einsatz removes only files still in the DB.
+  Rahmeneinsatz removes only files still in the DB.
 
 ## Test
 
@@ -207,10 +207,10 @@ npm run check                                      # tsc + biome + vitest (~2.5 
 - **`text=ETB` misses the main-view bar** (Lagekarte | ETB). Use
   `role=button[name="ETB"]`. It matches a substring, so it also works when
   the label reads "ETB 2 neue Einträge".
-- **Each card on `/rahmeneinsaetze` has its own `Einsatz-Aktionen` button.** Scope
+- **Each card on `/rahmeneinsaetze` has its own `Rahmeneinsatz-Aktionen` button.** Scope
   it with `.mantine-Card-root:has-text("<name>")`. `text=Abschließen`
   didn't reliably hit the menu item, but `role=menuitem[name=…]` does.
-- **No Einsatz can be deleted,** not even by an Admin and not in the database.
+- **No Rahmeneinsatz can be deleted,** not even by an Admin and not in the database.
   Test Einsätze pile up in the dev DB; give them a name that says so.
 - **Screenshots right after a resize can catch the AppShell mid-transition**
   (header and footer animate across the 48 em switch). `viewport` waits 500 ms
