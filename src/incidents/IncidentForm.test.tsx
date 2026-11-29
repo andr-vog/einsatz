@@ -42,7 +42,83 @@ describe("IncidentForm", () => {
       reporter: "Posten 5",
       reportedAt: null,
       site: "new",
+      sectionId: null,
       freeText: "Gestürzt",
+    });
+  });
+
+  describe("Abschnitt", () => {
+    const SECTIONS = [
+      { id: "a1", name: "Nord" },
+      { id: "a2", name: "Süd" },
+    ];
+    const sectionSelect = () =>
+      screen.getByRole("combobox", { name: "Abschnitt" });
+
+    it("puts a new Einsatz into an Abschnitt", async () => {
+      const onSubmit = vi.fn(async () => ({}));
+      render(
+        <IncidentForm
+          siteOptions={[]}
+          sections={SECTIONS}
+          submitLabel="Einsatz eröffnen"
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+        />,
+      );
+      expect(sectionSelect()).toHaveValue("Kein Abschnitt");
+      await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+      await userEvent.click(sectionSelect());
+      await userEvent.click(screen.getByRole("option", { name: "Süd" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+
+      expect(submitted(onSubmit).sectionId).toBe("a2");
+    });
+
+    it("keeps or releases the Abschnitt when editing", async () => {
+      const onSubmit = vi.fn(async () => ({}));
+      render(
+        <IncidentForm
+          initial={{
+            title: "Läufer",
+            keyword: null,
+            address: null,
+            reporter: null,
+            reportedAt: "2026-11-29T13:05:00.000Z",
+            reportedTime: "14:05",
+            sectionId: "a1",
+          }}
+          siteOptions={[]}
+          sections={SECTIONS}
+          submitLabel="Speichern"
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+        />,
+      );
+      expect(sectionSelect()).toHaveValue("Nord");
+      await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+      expect(submitted(onSubmit).sectionId).toBe("a1");
+
+      await userEvent.click(sectionSelect());
+      await userEvent.click(
+        screen.getByRole("option", { name: "Kein Abschnitt" }),
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+      expect(submitted(onSubmit).sectionId).toBeNull();
+    });
+
+    it("is not offered without Abschnitte", () => {
+      render(
+        <IncidentForm
+          siteOptions={[]}
+          submitLabel="Einsatz eröffnen"
+          onSubmit={async () => ({})}
+          onCancel={() => {}}
+        />,
+      );
+      expect(screen.queryByRole("combobox", { name: "Abschnitt" })).toBeNull();
     });
   });
 

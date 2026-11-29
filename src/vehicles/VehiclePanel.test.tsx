@@ -355,6 +355,16 @@ describe("VehiclePanel", () => {
     expect(within(row("RK 85/1")).queryByText(/^E \d/)).toBeNull();
   });
 
+  it("names the Abschnitt beside the Einsatz", () => {
+    setup({
+      vehicles: [{ ...RTW, incidentId: "i1" }],
+      incidents: [
+        { id: "i1", number: 3, title: "Läufer", sectionName: "Nord" },
+      ],
+    });
+    expect(within(row("RK 83/1")).getByText("E 3 · Nord")).toBeInTheDocument();
+  });
+
   it("assigns a vehicle to an open Einsatz and returns it to the pool", async () => {
     const props = setup({ vehicles: [RTW, { ...KTW, incidentId: "i1" }] });
 

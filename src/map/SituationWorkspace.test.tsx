@@ -663,6 +663,7 @@ describe("SituationWorkspace", () => {
       keyword: null,
       address: null,
       mapSymbolId: null,
+      sectionId: null,
       reporter: null,
       reportedAt: "2026-11-29T13:05:00.000Z",
       openedAt: "2026-11-29T13:05:00.000Z",
@@ -777,6 +778,34 @@ describe("SituationWorkspace", () => {
           name: "Einsatzstelle auf der Karte",
         }),
       ).toHaveValue("Keine");
+    });
+
+    it("names the Abschnitt beside the Einsatz in the vehicle overview", async () => {
+      const { props } = buildProps();
+      props.incidents.sections = [{ id: "a1", name: "Nord" }];
+      props.incidents.incidents = [{ ...anIncident, sectionId: "a1" }];
+      props.vehicles.vehicles = [
+        {
+          id: "ov1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          crew: { leaders: 0, subLeaders: 1, crew: 2 },
+          status: 3,
+          statusChangedAt: "2026-11-29T09:15:00Z",
+          speechRequest: null,
+          mapSymbolId: null,
+          incidentId: "i1",
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+      await selectMainView("Fahrzeuge");
+
+      expect(
+        within(
+          within(pane("vehicles")).getByRole("listitem", { name: "RK 83/1" }),
+        ).getByText("E 1 · Nord"),
+      ).toBeInTheDocument();
     });
 
     it("widens the sidebar for an opened Einsatz", async () => {

@@ -127,6 +127,9 @@ export interface SituationWorkspaceProps
   incidents: Pick<
     IncidentPanelProps,
     | "canLead"
+    | "sections"
+    | "onCreateSection"
+    | "onRenameSection"
     | "onUpdate"
     | "onClose"
     | "onReopen"
@@ -142,6 +145,7 @@ export interface SituationWorkspaceProps
     onCreate: (
       values: IncidentFormValues & {
         site: IncidentSite | null;
+        sectionId: string | null;
         freeText: string | null;
       },
     ) => Promise<ActionResult>;
@@ -389,6 +393,9 @@ export function SituationWorkspace({
               id: i.id,
               number: i.number,
               title: i.title,
+              sectionName:
+                incidents.sections.find((s) => s.id === i.sectionId)?.name ??
+                null,
             }))}
             onAssignIncident={incidents.onAssign}
             onReturnToPool={incidents.onReturnToPool}

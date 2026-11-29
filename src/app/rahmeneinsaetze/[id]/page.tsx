@@ -33,6 +33,7 @@ import {
 } from "@/server/journal/journal";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { listSections } from "@/server/sections/sections";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { traccar } from "@/server/traccar/traccar";
@@ -81,6 +82,7 @@ import {
   updateMapSymbolCompositionAction,
 } from "./map-symbol-actions";
 import { assignMemberAction, unassignMemberAction } from "./member-actions";
+import { createSectionAction, renameSectionAction } from "./section-actions";
 import {
   annulStrengthReportAction,
   correctStrengthReportAction,
@@ -258,6 +260,7 @@ export default async function LageansichtPage({
     keyword: i.keyword,
     address: i.address,
     mapSymbolId: i.mapSymbolId,
+    sectionId: i.sectionId,
     reporter: i.reporter,
     reportedAt: i.reportedAt.toISOString(),
     openedAt: i.openedAt.toISOString(),
@@ -360,7 +363,13 @@ export default async function LageansichtPage({
       }}
       incidents={{
         incidents,
+        sections: (await listSections(db, frameOperation.id)).map((s) => ({
+          id: s.id,
+          name: s.name,
+        })),
         canLead,
+        onCreateSection: createSectionAction.bind(null, frameOperation.id),
+        onRenameSection: renameSectionAction,
         onCreate: createIncidentAction.bind(null, frameOperation.id),
         onUpdate: updateIncidentAction,
         onClose: closeIncidentAction,

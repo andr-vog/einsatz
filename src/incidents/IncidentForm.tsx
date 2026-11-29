@@ -22,6 +22,8 @@ export interface IncidentFormValues {
   reporter: string | null;
   /** Abweichender Meldezeitpunkt (ISO); ohne gilt die Anlagezeit. */
   reportedAt: string | null;
+  /** Der Abschnitt, falls einer. */
+  sectionId: string | null;
 }
 
 /**
@@ -44,6 +46,12 @@ export interface SiteHit {
 /** Was „Auf Karte suchen“ ergibt: ein Treffer oder ein Hinweis. */
 export type LocateResult = { hit: SiteHit } | { error: string };
 
+/** Ein Abschnitt zur Wahl. */
+export interface SectionOption {
+  id: string;
+  name: string;
+}
+
 /** Ein Kartenzeichen zur Wahl als Einsatzstelle. */
 export interface SiteOption {
   id: string;
@@ -53,6 +61,7 @@ export interface SiteOption {
 const NONE = "none";
 const NEW = "new";
 const FOUND = "found";
+const NO_SECTION = "";
 
 /**
  * Anlegen und Bearbeiten eines Einsatzes. Beim Anlegen gibt es dazu einen
@@ -63,6 +72,7 @@ const FOUND = "found";
 export function IncidentForm({
   initial,
   siteOptions,
+  sections = [],
   currentSiteId,
   submitLabel,
   onLocate,
@@ -70,8 +80,13 @@ export function IncidentForm({
   onCancel,
 }: {
   /** Beim Bearbeiten die bisherigen Angaben; beim Anlegen keine. */
-  initial?: IncidentFormValues & { reportedTime: string };
+  initial?: Omit<IncidentFormValues, "sectionId"> & {
+    reportedTime: string;
+    sectionId?: string | null;
+  };
   siteOptions: SiteOption[];
+  /** Die Abschnitte des Rahmeneinsatzes; ohne gibt es das Feld nicht. */
+  sections?: SectionOption[];
   /** Beim Bearbeiten die bisherige Einsatzstelle. */
   currentSiteId?: string | null;
   submitLabel: string;
@@ -92,6 +107,7 @@ export function IncidentForm({
     creating ? NONE : (currentSiteId ?? NONE),
   );
   const [freeText, setFreeText] = useState("");
+  const [sectionId, setSectionId] = useState(initial?.sectionId ?? NO_SECTION);
   const [found, setFound] = useState<SiteHit | null>(null);
   const [locateHint, setLocateHint] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
@@ -149,6 +165,7 @@ export function IncidentForm({
               : site === FOUND && found
                 ? { lat: found.lat, lng: found.lng }
                 : { mapSymbolId: site },
+        sectionId: sectionId || null,
         freeText: freeText || null,
       });
       setError(result.error ?? null);
@@ -169,6 +186,19 @@ export function IncidentForm({
           value={title}
           onChange={(e) => setTitle(e.currentTarget.value)}
         />
+        {sections.length > 0 && (
+          <Select
+            label="Abschnitt"
+            allowDeselect={false}
+            data={[
+              { value: NO_SECTION, label: "Kein Abschnitt" },
+              ...sections.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+            value={sectionId}
+            onChange={(value) => setSectionId(value ?? NO_SECTION)}
+            comboboxProps={{ withinPortal: false }}
+          />
+        )}
         <TextInput
           label="Stichwort"
           value={keyword}
