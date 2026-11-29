@@ -6,7 +6,11 @@ export interface GeoHit {
 
 /** Austauschbarer Geocoder (v1: Photon), getrennt vom Karten-Adapter. */
 export interface Geocoder {
-  geocode(query: string): Promise<GeoHit[]>;
+  /** `near`: ein Punkt, nahe dem Treffer bevorzugt werden (etwa die Kartenmitte). */
+  geocode(
+    query: string,
+    near?: { lat: number; lng: number },
+  ): Promise<GeoHit[]>;
 }
 
 /**

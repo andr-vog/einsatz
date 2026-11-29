@@ -137,3 +137,35 @@ function berlinInstant(
 export type IncidentSite =
   | { lat: number; lng: number }
   | { mapSymbolId: string };
+
+/** Wie weit ein Treffer der Adresssuche höchstens von der Kartenmitte liegt. */
+export const SITE_SEARCH_RADIUS_M = 25_000;
+
+/**
+ * Der Treffer der Adresssuche, an dem die Einsatzstelle entsteht: der erste
+ * höchstens {@link SITE_SEARCH_RADIUS_M} von der Kartenmitte entfernt,
+ * unverändert übernommen; weiter entfernte gelten als nicht gefunden.
+ */
+export function siteHitNear<T extends { lat: number; lng: number }>(
+  hits: T[],
+  centre: { lat: number; lng: number },
+): T | null {
+  return (
+    hits.find((hit) => distanceMeters(hit, centre) <= SITE_SEARCH_RADIUS_M) ??
+    null
+  );
+}
+
+/** Abstand zweier Punkte auf der Erdkugel (Haversine), in Metern. */
+function distanceMeters(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}

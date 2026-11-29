@@ -240,7 +240,11 @@ export default function DatenschutzPage() {
             „photon.komoot.io") genutzt. Die Suchanfrage wird serverseitig durch
             die Anwendung an den Dienst weitergeleitet, sodass hierbei nicht
             Ihre Browser-IP-Adresse, sondern die des Servers übermittelt wird.
-            Übertragen werden die von Ihnen eingegebenen Suchbegriffe.
+            Übertragen werden die von Ihnen eingegebenen Suchbegriffe. Beim
+            Anlegen eines Einsatzes wird dessen Ort nur auf Knopfdruck („Auf
+            Karte suchen“) an „photon.komoot.io“ übermittelt, zusammen mit den
+            Koordinaten der Kartenmitte, damit nahe Treffer bevorzugt werden;
+            ohne diesen Knopf verlässt der Ort die Anwendung nicht.
             Rechtsgrundlage ist unser berechtigtes Interesse an einer
             funktionsfähigen Ortssuche (Art. 6 Abs. 1 lit. f DSGVO).
           </Text>

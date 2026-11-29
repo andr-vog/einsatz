@@ -34,11 +34,22 @@ const PHOTON_URL = "https://photon.komoot.io/api";
 const USER_AGENT = "einsatz-lagefuehrung (DRK Katastrophenschutz)";
 const FETCH_TIMEOUT_MS = 10_000;
 
+/**
+ * Die Such-URL: fünf deutsche Treffer, mit `near` bevorzugt die in der Nähe
+ * dieses Punkts (Photons Ortsbezug `lat`/`lon`).
+ */
+export function photonSearchUrl(
+  query: string,
+  near?: { lat: number; lng: number },
+): string {
+  const url = `${PHOTON_URL}?q=${encodeURIComponent(query)}&limit=5&lang=de`;
+  return near ? `${url}&lat=${near.lat}&lon=${near.lng}` : url;
+}
+
 /** Photon-Geocoder – die dünne, ungetestete HTTP-Grenze. */
 export const photonGeocoder: Geocoder = {
-  async geocode(query: string): Promise<GeoHit[]> {
-    const url = `${PHOTON_URL}?q=${encodeURIComponent(query)}&limit=5&lang=de`;
-    const response = await fetch(url, {
+  async geocode(query, near): Promise<GeoHit[]> {
+    const response = await fetch(photonSearchUrl(query, near), {
       headers: { "User-Agent": USER_AGENT },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
