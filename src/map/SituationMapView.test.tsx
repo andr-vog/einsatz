@@ -281,15 +281,15 @@ describe("SituationMapView", () => {
     );
   });
 
-  it("returns to the operation's default view, also zooming out, and offers no return without one", async () => {
+  it("returns to the frame operation's default view, also zooming out, and offers no return without one", async () => {
     const DEFAULT = { lat: 52.5, lng: 13.4, zoom: 12 };
-    const view = renderMapView({ operationDefaultView: DEFAULT });
+    const view = renderMapView({ frameOperationDefaultView: DEFAULT });
     view.adapter.getView = () => ({ lat: 0, lng: 0, zoom: 18 });
 
     await click("Zum Standard-Ausschnitt zurück");
 
     await jumpsTo(view, DEFAULT);
-    view.rerender({ operationDefaultView: null });
+    view.rerender({ frameOperationDefaultView: null });
     expect(button("Zum Standard-Ausschnitt zurück")).toBeDisabled();
   });
 

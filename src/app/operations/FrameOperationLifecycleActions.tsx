@@ -5,19 +5,19 @@ import { useDisclosure } from "@mantine/hooks";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 
-export interface OperationLifecycleActionsProps {
+export interface FrameOperationLifecycleActionsProps {
   name: string;
   status: "active" | "closed";
   onClose: () => Promise<ActionResult>;
   onReopen: () => Promise<ActionResult>;
 }
 
-export function OperationLifecycleActions({
+export function FrameOperationLifecycleActions({
   name,
   status,
   onClose,
   onReopen,
-}: OperationLifecycleActionsProps) {
+}: FrameOperationLifecycleActionsProps) {
   const [closeConfirmOpen, closeConfirm] = useDisclosure(false);
 
   return (

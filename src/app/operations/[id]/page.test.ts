@@ -23,15 +23,15 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/operation-members";
+import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createVehicle } from "@/server/masterdata/vehicles";
-import { insertOperation } from "@/server/operations/operations";
 import {
   createVehicleSymbol,
   deployVehicle,
-  listOperationVehicles,
-} from "@/server/vehicles/operation-vehicles";
+  listFrameOperationVehicles,
+} from "@/server/vehicles/frame-operation-vehicles";
 import { createViewLink } from "@/server/viewlinks/view-links";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
@@ -66,8 +66,11 @@ describe("Lageansicht page", () => {
   });
 
   it("shows Führung the Ansichtslinks and the Zuweisung", async () => {
-    const op = await insertOperation(db, { name: "Lage", description: null });
-    await createViewLink(db, { operationId: op.id, label: "Leitstelle" });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    await createViewLink(db, { frameOperationId: op.id, label: "Leitstelle" });
     await actAs("fuehrung");
 
     const { props } = await visit(op.id);
@@ -82,7 +85,10 @@ describe("Lageansicht page", () => {
   });
 
   it("shows the Zuweisungen of a closed Einsatz read only", async () => {
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     await db.query(
       "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
       [op.id],
@@ -95,8 +101,11 @@ describe("Lageansicht page", () => {
   });
 
   it("lets an assigned Mitarbeit in, without Ansichtslinks, Traccar or Zuweisung", async () => {
-    const op = await insertOperation(db, { name: "Lage", description: null });
-    await createViewLink(db, { operationId: op.id, label: "Leitstelle" });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    await createViewLink(db, { frameOperationId: op.id, label: "Leitstelle" });
     await actAs("mitarbeit");
     const me = await findUserBySessionToken(db, state.token as string);
     await assignMember(db, op.id, me!.id, "anna");
@@ -114,11 +123,14 @@ describe("Lageansicht page", () => {
 
 describe("the vehicles on the Lageansicht page", () => {
   async function withVehicles() {
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const deployed = await createVehicle(db, vehicle("RK 83/1"), "chef");
     await createVehicle(db, vehicle("RK 85/1"), "chef");
     await deployVehicle(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: deployed.id,
       actor: "anna",
     });
@@ -169,7 +181,7 @@ describe("the vehicles on the Lageansicht page", () => {
 
   it("puts a linked vehicle's status on its Kartenzeichen", async () => {
     const op = await withVehicles();
-    const [deployed] = await listOperationVehicles(db, op.id);
+    const [deployed] = await listFrameOperationVehicles(db, op.id);
     await createVehicleSymbol(db, {
       id: deployed.id,
       lat: 50,

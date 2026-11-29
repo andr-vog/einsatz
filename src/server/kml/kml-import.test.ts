@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_KML_BYTES } from "@/kml/kmz";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
 import {
   type FetchStub,
@@ -174,7 +174,7 @@ describe("addKmlFile", () => {
 
     await expect(
       addKmlFile(db, {
-        operationId: randomUUID(),
+        frameOperationId: randomUUID(),
         name: "Karte",
         content: kmlWithLinks(1),
       }),
@@ -185,19 +185,19 @@ describe("addKmlFile", () => {
 
   it("stores the file with its icons embedded as a KML-Ebene of the Einsatz", async () => {
     const db = await freshDb();
-    const operation = await insertOperation(db, {
+    const frameOperation = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
     serve(() => png);
 
     await addKmlFile(db, {
-      operationId: operation.id,
+      frameOperationId: frameOperation.id,
       name: " Karte ",
       content: kmlWithIcon(PIN),
     });
 
-    expect(await listKmlOverlays(db, operation.id)).toMatchObject([
+    expect(await listKmlOverlays(db, frameOperation.id)).toMatchObject([
       {
         name: "Karte",
         sourceType: "file",
@@ -214,34 +214,38 @@ describe("addKmlFile", () => {
     "refuses %s as no KML or KMZ file and adds nothing",
     async (_, content) => {
       const db = await freshDb();
-      const operation = await insertOperation(db, {
+      const frameOperation = await insertFrameOperation(db, {
         name: "Hochwasser",
         description: null,
       });
 
       await expect(
-        addKmlFile(db, { operationId: operation.id, name: "Karte", content }),
+        addKmlFile(db, {
+          frameOperationId: frameOperation.id,
+          name: "Karte",
+          content,
+        }),
       ).rejects.toThrow("Die Datei ist keine KML- oder KMZ-Datei.");
 
-      expect(await listKmlOverlays(db, operation.id)).toEqual([]);
+      expect(await listKmlOverlays(db, frameOperation.id)).toEqual([]);
     },
   );
 
   it("refuses a file name of 201 characters and adds nothing", async () => {
     const db = await freshDb();
-    const operation = await insertOperation(db, {
+    const frameOperation = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
 
     await expect(
       addKmlFile(db, {
-        operationId: operation.id,
+        frameOperationId: frameOperation.id,
         name: "x".repeat(201),
         content: kmlWith(),
       }),
     ).rejects.toThrow("Der Dateiname darf höchstens 200 Zeichen lang sein.");
 
-    expect(await listKmlOverlays(db, operation.id)).toEqual([]);
+    expect(await listKmlOverlays(db, frameOperation.id)).toEqual([]);
   });
 });

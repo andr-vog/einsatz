@@ -3,7 +3,7 @@
 import { Alert, Button, Container, Stack } from "@mantine/core";
 import { useEffect } from "react";
 
-export default function OperationsError({
+export default function FrameOperationsError({
   error,
   reset,
 }: {

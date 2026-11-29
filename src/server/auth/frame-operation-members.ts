@@ -1,5 +1,5 @@
 import type { Db, Queryable } from "@/server/db/db";
-import { appendLogEntry } from "@/server/operationlog/operation-log";
+import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { assertUuid, ValidationError } from "@/server/validation";
 
 export interface Member {
@@ -12,12 +12,12 @@ const NOT_ASSIGNABLE =
 
 export async function isMember(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   userId: string,
 ): Promise<boolean> {
   const { rows } = await db.query(
     "SELECT 1 FROM frame_operation_members WHERE frame_operation_id = $1 AND user_id = $2",
-    [operationId, userId],
+    [frameOperationId, userId],
   );
   return rows.length > 0;
 }
@@ -25,14 +25,14 @@ export async function isMember(
 /** Die zugewiesenen Nutzer eines Einsatzes, nach Name. */
 export async function listMembers(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<Member[]> {
   const { rows } = await db.query<Member>(
     `SELECT u.id, u.username FROM frame_operation_members m
        JOIN users u ON u.id = m.user_id
       WHERE m.frame_operation_id = $1
       ORDER BY lower(u.username)`,
-    [operationId],
+    [frameOperationId],
   );
   return rows;
 }
@@ -47,7 +47,7 @@ export async function listAssignableUsers(db: Queryable): Promise<Member[]> {
   return rows;
 }
 
-export async function listOperationIdsOfMember(
+export async function listFrameOperationIdsOfMember(
   db: Queryable,
   userId: string,
 ): Promise<string[]> {
@@ -64,14 +64,14 @@ export async function listOperationIdsOfMember(
  */
 export async function assignMember(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
   userId: string,
   actor: string,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(userId);
   await db.transaction(async (tx) => {
-    await lockActiveOperation(tx, operationId);
+    await lockActiveFrameOperation(tx, frameOperationId);
     const { rows } = await tx.query<{
       username: string;
       role: string;
@@ -91,11 +91,11 @@ export async function assignMember(
     const inserted = await tx.query(
       `INSERT INTO frame_operation_members (frame_operation_id, user_id) VALUES ($1, $2)
        ON CONFLICT DO NOTHING RETURNING user_id`,
-      [operationId, userId],
+      [frameOperationId, userId],
     );
     if (inserted.rows.length === 0) return;
     await appendLogEntry(tx, {
-      operationId,
+      frameOperationId,
       kind: "mitarbeit-zugewiesen",
       actor,
       text: `Nutzer „${user.username}“ als Mitarbeit zugewiesen`,
@@ -109,23 +109,23 @@ export async function assignMember(
  */
 export async function unassignMember(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
   userId: string,
   actor: string,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(userId);
   await db.transaction(async (tx) => {
-    await lockActiveOperation(tx, operationId);
+    await lockActiveFrameOperation(tx, frameOperationId);
     const { rows } = await tx.query<{ username: string }>(
       `DELETE FROM frame_operation_members m USING users u
         WHERE m.frame_operation_id = $1 AND m.user_id = $2 AND u.id = m.user_id
         RETURNING u.username`,
-      [operationId, userId],
+      [frameOperationId, userId],
     );
     if (!rows[0]) return;
     await appendLogEntry(tx, {
-      operationId,
+      frameOperationId,
       kind: "mitarbeit-entzogen",
       actor,
       text: `Zuweisung von Nutzer „${rows[0].username}“ entzogen`,
@@ -155,7 +155,7 @@ export async function endAssignmentsOf(
   );
   for (const row of rows) {
     await appendLogEntry(tx, {
-      operationId: row.frame_operation_id,
+      frameOperationId: row.frame_operation_id,
       kind: "mitarbeit-entzogen",
       actor,
       text: `Zuweisung von Nutzer „${row.username}“ entzogen (${reason})`,
@@ -163,10 +163,13 @@ export async function endAssignmentsOf(
   }
 }
 
-async function lockActiveOperation(tx: Queryable, operationId: string) {
+async function lockActiveFrameOperation(
+  tx: Queryable,
+  frameOperationId: string,
+) {
   const { rows } = await tx.query<{ status: string }>(
     "SELECT status FROM frame_operations WHERE id = $1 FOR SHARE",
-    [operationId],
+    [frameOperationId],
   );
   if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");
   if (rows[0].status !== "active") {

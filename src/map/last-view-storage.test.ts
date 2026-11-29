@@ -7,7 +7,7 @@ const view: MapView = { lat: 53.55, lng: 9.99, zoom: 13 };
 describe("last-view storage", () => {
   beforeEach(() => localStorage.clear());
 
-  it("round-trips a view for an operation", () => {
+  it("round-trips a view for a frame operation", () => {
     writeLastView("op-1", view);
     expect(readLastView("op-1")).toEqual(view);
   });
@@ -16,7 +16,7 @@ describe("last-view storage", () => {
     expect(readLastView("op-1")).toBeNull();
   });
 
-  it("keeps views separate per operation", () => {
+  it("keeps views separate per frame operation", () => {
     writeLastView("op-1", view);
     expect(readLastView("op-2")).toBeNull();
   });

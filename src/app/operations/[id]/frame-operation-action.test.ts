@@ -1,61 +1,66 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const requireOperationRight = vi.fn();
+const requireFrameOperationRight = vi.fn();
 const revalidatePath = vi.fn();
-const publishOperationChanged = vi.fn();
+const publishFrameOperationChanged = vi.fn();
 
 vi.mock("@/server/auth/current-user", () => ({
-  requireOperationRight: (...args: unknown[]) => requireOperationRight(...args),
+  requireFrameOperationRight: (...args: unknown[]) =>
+    requireFrameOperationRight(...args),
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => ({ tag: "db" }) }));
 vi.mock("next/cache", () => ({
   revalidatePath: (p: string) => revalidatePath(p),
 }));
-vi.mock("@/server/events/operation-events", () => ({
-  publishOperationChanged: (id: string) => publishOperationChanged(id),
+vi.mock("@/server/events/frame-operation-events", () => ({
+  publishFrameOperationChanged: (id: string) =>
+    publishFrameOperationChanged(id),
 }));
 
 import { redirect } from "next/navigation";
 import { ValidationError } from "@/server/validation";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 const A_USER = { id: "u1", username: "anna", role: "fuehrung" as const };
-const SCOPE = { right: "einsätze-mitarbeiten" as const, operation: "op-1" };
+const SCOPE = {
+  right: "einsätze-mitarbeiten" as const,
+  frameOperation: "op-1",
+};
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  requireOperationRight.mockReset().mockResolvedValue(A_USER);
+  requireFrameOperationRight.mockReset().mockResolvedValue(A_USER);
   revalidatePath.mockReset();
-  publishOperationChanged.mockReset();
+  publishFrameOperationChanged.mockReset();
 });
 
-describe("operationAction", () => {
-  it("requires the right in the Einsatz, runs the domain logic, then revalidates the operation", async () => {
+describe("frameOperationAction", () => {
+  it("requires the right in the Einsatz, runs the domain logic, then revalidates the frame operation", async () => {
     const run = vi.fn(async () => "op-1");
-    const result = await operationAction(SCOPE, run);
+    const result = await frameOperationAction(SCOPE, run);
 
     expect(result).toEqual({});
-    expect(requireOperationRight).toHaveBeenCalledWith(
+    expect(requireFrameOperationRight).toHaveBeenCalledWith(
       "einsätze-mitarbeiten",
       "op-1",
     );
     expect(run).toHaveBeenCalledWith({ tag: "db" }, A_USER);
     expect(revalidatePath).toHaveBeenCalledWith("/operations/op-1");
-    expect(publishOperationChanged).toHaveBeenCalledWith("op-1");
+    expect(publishFrameOperationChanged).toHaveBeenCalledWith("op-1");
   });
 
   it("maps a business ValidationError to a form error and does not revalidate", async () => {
-    const result = await operationAction(SCOPE, async () => {
+    const result = await frameOperationAction(SCOPE, async () => {
       throw new ValidationError("Der Text darf nicht leer sein.");
     });
     expect(result).toEqual({ error: "Der Text darf nicht leer sein." });
     expect(revalidatePath).not.toHaveBeenCalled();
-    expect(publishOperationChanged).not.toHaveBeenCalled();
+    expect(publishFrameOperationChanged).not.toHaveBeenCalled();
   });
 
   it("rethrows unexpected (non-validation) errors", async () => {
     await expect(
-      operationAction(SCOPE, async () => {
+      frameOperationAction(SCOPE, async () => {
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
@@ -66,7 +71,7 @@ describe("operationAction", () => {
       const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
       const boom = new Error("boom");
 
-      const result = await operationAction(
+      const result = await frameOperationAction(
         SCOPE,
         async () => {
           throw boom;
@@ -77,13 +82,13 @@ describe("operationAction", () => {
       expect(result).toEqual({ error: "Das ging schief." });
       expect(errorLog).toHaveBeenCalledWith(expect.anything(), boom);
       expect(revalidatePath).not.toHaveBeenCalled();
-      expect(publishOperationChanged).not.toHaveBeenCalled();
+      expect(publishFrameOperationChanged).not.toHaveBeenCalled();
     });
 
     it("still returns a ValidationError's own message and does not log it", async () => {
       const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 
-      const result = await operationAction(
+      const result = await frameOperationAction(
         SCOPE,
         async () => {
           throw new ValidationError("Der Text darf nicht leer sein.");
@@ -99,7 +104,7 @@ describe("operationAction", () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
 
       await expect(
-        operationAction(
+        frameOperationAction(
           SCOPE,
           async () => {
             redirect("/login");
@@ -111,11 +116,13 @@ describe("operationAction", () => {
   });
 });
 
-describe("operationAction without the right", () => {
+describe("frameOperationAction without the right", () => {
   it("runs nothing when the caller is turned away", async () => {
-    requireOperationRight.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    requireFrameOperationRight.mockRejectedValue(new Error("NEXT_REDIRECT"));
     const run = vi.fn(async () => "op-1");
-    await expect(operationAction(SCOPE, run)).rejects.toThrow("NEXT_REDIRECT");
+    await expect(frameOperationAction(SCOPE, run)).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
     expect(run).not.toHaveBeenCalled();
   });
 });

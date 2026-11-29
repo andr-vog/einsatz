@@ -4,9 +4,9 @@ import {
   assertLastChangeArrivesWithinOneSecond,
 } from "./coalescing.fixtures";
 import {
-  publishOperationChanged,
-  subscribeOperation,
-} from "./operation-events";
+  publishFrameOperationChanged,
+  subscribeFrameOperation,
+} from "./frame-operation-events";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -17,25 +17,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("operation events bus", () => {
-  it("notifies subscribers of their own operation only", () => {
+describe("frame operation events bus", () => {
+  it("notifies subscribers of their own frame operation only", () => {
     const a = vi.fn();
     const b = vi.fn();
-    subscribeOperation("op-a", a);
-    subscribeOperation("op-b", b);
+    subscribeFrameOperation("op-a", a);
+    subscribeFrameOperation("op-b", b);
 
-    publishOperationChanged("op-a");
+    publishFrameOperationChanged("op-a");
     expect(a).toHaveBeenCalledTimes(1);
     expect(b).not.toHaveBeenCalled();
   });
 
-  it("notifies every subscriber of the same operation", () => {
+  it("notifies every subscriber of the same frame operation", () => {
     const one = vi.fn();
     const two = vi.fn();
-    subscribeOperation("op-multi", one);
-    subscribeOperation("op-multi", two);
+    subscribeFrameOperation("op-multi", one);
+    subscribeFrameOperation("op-multi", two);
 
-    publishOperationChanged("op-multi");
+    publishFrameOperationChanged("op-multi");
     expect(one).toHaveBeenCalledTimes(1);
     expect(two).toHaveBeenCalledTimes(1);
   });
@@ -45,10 +45,10 @@ describe("operation events bus", () => {
       throw new Error("stream closed");
     });
     const good = vi.fn();
-    subscribeOperation("op-iso", bad);
-    subscribeOperation("op-iso", good);
+    subscribeFrameOperation("op-iso", bad);
+    subscribeFrameOperation("op-iso", good);
 
-    expect(() => publishOperationChanged("op-iso")).not.toThrow();
+    expect(() => publishFrameOperationChanged("op-iso")).not.toThrow();
     expect(good).toHaveBeenCalledTimes(1); // ein kaputter Abonnent bricht die Verteilung nicht ab
   });
 
@@ -57,28 +57,28 @@ describe("operation events bus", () => {
       throw new Error("stream closed");
     });
     const good = vi.fn();
-    subscribeOperation("op-iso-late", bad);
-    subscribeOperation("op-iso-late", good);
+    subscribeFrameOperation("op-iso-late", bad);
+    subscribeFrameOperation("op-iso-late", good);
 
-    publishOperationChanged("op-iso-late");
-    publishOperationChanged("op-iso-late");
+    publishFrameOperationChanged("op-iso-late");
+    publishFrameOperationChanged("op-iso-late");
     expect(() => vi.runAllTimers()).not.toThrow();
     expect(good).toHaveBeenCalledTimes(2);
   });
 
   it("stops notifying after unsubscribe", () => {
     const listener = vi.fn();
-    const unsubscribe = subscribeOperation("op-x", listener);
+    const unsubscribe = subscribeFrameOperation("op-x", listener);
     unsubscribe();
-    publishOperationChanged("op-x");
+    publishFrameOperationChanged("op-x");
     expect(listener).not.toHaveBeenCalled();
   });
 
   it("does not deliver a delayed notification to a listener that unsubscribed", () => {
     const listener = vi.fn();
-    const unsubscribe = subscribeOperation("op-gone", listener);
-    publishOperationChanged("op-gone");
-    publishOperationChanged("op-gone");
+    const unsubscribe = subscribeFrameOperation("op-gone", listener);
+    publishFrameOperationChanged("op-gone");
+    publishFrameOperationChanged("op-gone");
     unsubscribe();
 
     vi.runAllTimers();
@@ -89,9 +89,9 @@ describe("operation events bus", () => {
 describe("coalescing changes per Einsatz", () => {
   it("notifies at once when an idle Einsatz changes", () => {
     const listener = vi.fn();
-    subscribeOperation("op-idle", listener);
+    subscribeFrameOperation("op-idle", listener);
 
-    publishOperationChanged("op-idle");
+    publishFrameOperationChanged("op-idle");
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
@@ -119,12 +119,12 @@ describe("coalescing changes per Einsatz", () => {
   it("does not hold back one Einsatz with a burst on another", () => {
     const a = vi.fn();
     const b = vi.fn();
-    subscribeOperation("op-burst-a", a);
-    subscribeOperation("op-burst-b", b);
+    subscribeFrameOperation("op-burst-a", a);
+    subscribeFrameOperation("op-burst-b", b);
 
-    publishOperationChanged("op-burst-a");
-    publishOperationChanged("op-burst-a");
-    publishOperationChanged("op-burst-b");
+    publishFrameOperationChanged("op-burst-a");
+    publishFrameOperationChanged("op-burst-a");
+    publishFrameOperationChanged("op-burst-b");
 
     expect(a).toHaveBeenCalledTimes(1);
     expect(b).toHaveBeenCalledTimes(1);
@@ -136,15 +136,17 @@ describe("coalescing changes per Einsatz", () => {
  * a subscriber was notified, once every pending notification has gone out.
  */
 function notificationTimes(
-  operationId: string,
+  frameOperationId: string,
   publishTimes: number[],
 ): number[] {
   const start = Date.now();
   const notified: number[] = [];
-  subscribeOperation(operationId, () => notified.push(Date.now() - start));
+  subscribeFrameOperation(frameOperationId, () =>
+    notified.push(Date.now() - start),
+  );
   for (const t of publishTimes) {
     vi.advanceTimersByTime(start + t - Date.now());
-    publishOperationChanged(operationId);
+    publishFrameOperationChanged(frameOperationId);
   }
   vi.runAllTimers();
   return notified;

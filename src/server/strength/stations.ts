@@ -7,7 +7,7 @@ import { requireStationName } from "./strength-input";
 
 export interface Station {
   id: string;
-  operationId: string;
+  frameOperationId: string;
   name: string;
 }
 
@@ -19,7 +19,7 @@ interface StationRow {
 
 const toStation = (row: StationRow): Station => ({
   id: row.id,
-  operationId: row.frame_operation_id,
+  frameOperationId: row.frame_operation_id,
   name: row.name,
 });
 
@@ -31,12 +31,12 @@ const COLUMNS = "id, frame_operation_id, name";
 
 export async function createStation(
   db: Db,
-  input: { operationId: string; name: string; author: string },
+  input: { frameOperationId: string; name: string; author: string },
 ): Promise<Station> {
   const name = requireStationName(input.name);
   return db.transaction(async (tx) => {
     await appendEntry(tx, {
-      operationId: input.operationId,
+      frameOperationId: input.frameOperationId,
       text: `Stelle angelegt: ${name}`,
       type: "stelle-angelegt",
       author: input.author,
@@ -47,14 +47,14 @@ export async function createStation(
         `INSERT INTO stations (id, frame_operation_id, name)
          VALUES ($1, $2, $3)
          RETURNING ${COLUMNS}`,
-        [randomUUID(), input.operationId, name],
+        [randomUUID(), input.frameOperationId, name],
       ),
     );
     return toStation(rows[0]);
   });
 }
 
-/** Benennt die Stelle um; liefert die `operationId` ihres Gesamteinsatzes. */
+/** Benennt die Stelle um; liefert die `frameOperationId` ihres Gesamteinsatzes. */
 export async function renameStation(
   db: Db,
   input: { stationId: string; name: string; author: string },
@@ -70,9 +70,9 @@ export async function renameStation(
     );
     if (!rows[0]) throw new ValidationError("Stelle nicht gefunden.");
     const station = toStation(rows[0]);
-    if (station.name === name) return station.operationId;
+    if (station.name === name) return station.frameOperationId;
     await appendEntry(tx, {
-      operationId: station.operationId,
+      frameOperationId: station.frameOperationId,
       text: `Stelle umbenannt: ${station.name} → ${name}`,
       type: "stelle-umbenannt",
       author: input.author,
@@ -84,22 +84,22 @@ export async function renameStation(
         [station.id, name],
       ),
     );
-    return station.operationId;
+    return station.frameOperationId;
   });
 }
 
 export async function listStations(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<Station[]> {
   const { rows } = await db.query<StationRow>(
     `SELECT ${COLUMNS} FROM stations WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map(toStation);
 }
 
-/** Übersetzt den Verstoß gegen den eindeutigen Namen (stations_operation_name_idx). */
+/** Übersetzt den Verstoß gegen den eindeutigen Namen (stations_frame_operation_name_idx). */
 async function rejectingDuplicateName<T>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();

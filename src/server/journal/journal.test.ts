@@ -1,22 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import { appendEntry, listEntries, requireEntryContent } from "./journal";
 
-async function anOperation(db: Awaited<ReturnType<typeof freshDb>>) {
-  return insertOperation(db, { name: "Hochwasser", description: null });
+async function aFrameOperation(db: Awaited<ReturnType<typeof freshDb>>) {
+  return insertFrameOperation(db, { name: "Hochwasser", description: null });
 }
 
 describe("journal", () => {
   it("rejects an empty or whitespace-only entry text in the domain", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const append = (text: string) =>
       appendEntry(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         text,
         type: "manuell",
         author: "a",
@@ -33,7 +33,7 @@ describe("journal", () => {
 
     await expect(
       appendEntry(db, {
-        operationId: randomUUID(),
+        frameOperationId: randomUUID(),
         text: "Deich hält",
         type: "manuell",
         author: "anna",
@@ -44,9 +44,9 @@ describe("journal", () => {
 
   it("stores the trimmed entry text", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const entry = await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "  Deich hält  ",
       type: "manuell",
       author: "a",
@@ -54,19 +54,19 @@ describe("journal", () => {
     });
     expect(entry.text).toBe("Deich hält");
   });
-  it("assigns gapless per-operation numbers starting at 1", async () => {
+  it("assigns gapless per-frame operation numbers starting at 1", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
 
     const first = await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "A",
       type: "manuell",
       author: "anna",
       route: NO_ROUTE,
     });
     const second = await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "B",
       type: "manuell",
       author: "anna",
@@ -79,13 +79,13 @@ describe("journal", () => {
 
   it("serializes concurrent appends so numbers stay gapless and unique", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
 
     const entries = await Promise.all(
       ["A", "B", "C", "D", "E"].map((text) =>
         db.transaction((tx) =>
           appendEntry(tx, {
-            operationId: op.id,
+            frameOperationId: op.id,
             text,
             type: "manuell",
             author: "anna",
@@ -100,10 +100,10 @@ describe("journal", () => {
 
   it("never gives a higher number an earlier time", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const append = (tx: Parameters<typeof appendEntry>[0], text: string) =>
       appendEntry(tx, {
-        operationId: op.id,
+        frameOperationId: op.id,
         text,
         type: "manuell",
         author: "anna",
@@ -133,7 +133,7 @@ describe("journal", () => {
     // Backstop hinter der Lock-basierten Nummerierung: selbst wenn zwei parallele
     // Anhänge dieselbe Nummer berechnen würden, weist die DB den zweiten ab.
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const insertRaw = (number: number) =>
       db.query(
         `INSERT INTO journal_entries (id, frame_operation_id, number, text, type)
@@ -145,20 +145,20 @@ describe("journal", () => {
     await expect(insertRaw(1)).rejects.toThrow();
   });
 
-  it("numbers entries independently per operation", async () => {
+  it("numbers entries independently per frame operation", async () => {
     const db = await freshDb();
-    const a = await anOperation(db);
-    const b = await anOperation(db);
+    const a = await aFrameOperation(db);
+    const b = await aFrameOperation(db);
 
     const inA = await appendEntry(db, {
-      operationId: a.id,
+      frameOperationId: a.id,
       text: "A",
       type: "manuell",
       author: "anna",
       route: NO_ROUTE,
     });
     const inB = await appendEntry(db, {
-      operationId: b.id,
+      frameOperationId: b.id,
       text: "B",
       type: "manuell",
       author: "anna",
@@ -169,18 +169,18 @@ describe("journal", () => {
     expect(inB.number).toBe(1);
   });
 
-  it("lists entries of an operation in order", async () => {
+  it("lists entries of a frame operation in order", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "first",
       type: "manuell",
       author: "anna",
       route: NO_ROUTE,
     });
     await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "second",
       type: "manuell",
       author: "anna",
@@ -193,9 +193,9 @@ describe("journal", () => {
 
   it("stores Von, An and Weg trimmed and lists them with the entry", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const appended = await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "Deich hält",
       type: "manuell",
       author: "anna",
@@ -211,9 +211,9 @@ describe("journal", () => {
 
   it("stores blank Von, An and Weg as absent", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "Deich hält",
       type: "manuell",
       author: "anna",
@@ -227,9 +227,9 @@ describe("journal", () => {
 
   it("lists an entry without a route with Von, An and Weg absent", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "Einsatz eröffnet",
       type: "einsatz-eröffnet",
       author: null,

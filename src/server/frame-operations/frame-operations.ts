@@ -9,27 +9,27 @@ import {
   ValidationError,
 } from "@/server/validation";
 
-export type OperationStatus = "active" | "closed";
+export type FrameOperationStatus = "active" | "closed";
 
-export interface Operation {
+export interface FrameOperation {
   id: string;
   name: string;
   description: string | null;
-  status: OperationStatus;
+  status: FrameOperationStatus;
   startedAt: Date;
   defaultView: MapView | null;
 }
 
-interface OperationRow {
+interface FrameOperationRow {
   id: string;
   name: string;
   description: string | null;
-  status: OperationStatus;
+  status: FrameOperationStatus;
   started_at: string | Date;
   default_view: MapView | null;
 }
 
-const toOperation = (row: OperationRow): Operation => ({
+const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
   id: row.id,
   name: row.name,
   description: row.description,
@@ -40,49 +40,51 @@ const toOperation = (row: OperationRow): Operation => ({
 
 const COLUMNS = "id, name, description, status, started_at, default_view";
 
-export async function insertOperation(
+export async function insertFrameOperation(
   db: Queryable,
   input: { name: string; description: string | null },
-): Promise<Operation> {
-  const { rows } = await db.query<OperationRow>(
+): Promise<FrameOperation> {
+  const { rows } = await db.query<FrameOperationRow>(
     `INSERT INTO frame_operations (id, name, description) VALUES ($1, $2, $3) RETURNING ${COLUMNS}`,
     [randomUUID(), input.name, input.description],
   );
-  return toOperation(rows[0]);
+  return toFrameOperation(rows[0]);
 }
 
-export async function getOperation(
+export async function getFrameOperation(
   db: Queryable,
   id: string,
-): Promise<Operation | null> {
+): Promise<FrameOperation | null> {
   if (!isUuid(id)) return null;
-  const { rows } = await db.query<OperationRow>(
+  const { rows } = await db.query<FrameOperationRow>(
     `SELECT ${COLUMNS} FROM frame_operations WHERE id = $1`,
     [id],
   );
-  return rows[0] ? toOperation(rows[0]) : null;
+  return rows[0] ? toFrameOperation(rows[0]) : null;
 }
 
 /**
  * Prüft, bevor etwas Teures für den Einsatz geschieht (Upload, Abruf), dass es
  * ihn noch gibt.
  */
-export async function requireOperation(
+export async function requireFrameOperation(
   db: Queryable,
   id: string,
-): Promise<Operation> {
+): Promise<FrameOperation> {
   assertUuid(id);
-  const operation = await getOperation(db, id);
-  if (!operation)
+  const frameOperation = await getFrameOperation(db, id);
+  if (!frameOperation)
     throw new ValidationError("Der Einsatz existiert nicht mehr.");
-  return operation;
+  return frameOperation;
 }
 
-export async function listOperations(db: Queryable): Promise<Operation[]> {
-  const { rows } = await db.query<OperationRow>(
+export async function listFrameOperations(
+  db: Queryable,
+): Promise<FrameOperation[]> {
+  const { rows } = await db.query<FrameOperationRow>(
     `SELECT ${COLUMNS} FROM frame_operations ORDER BY started_at DESC`,
   );
-  return rows.map(toOperation);
+  return rows.map(toFrameOperation);
 }
 
 /**
@@ -123,7 +125,10 @@ export async function setDefaultView(
  * denselben Meilenstein doppelt vergeben. Nur innerhalb einer Transaktion
  * aufrufen. Wirft, wenn es den Einsatz nicht mehr gibt.
  */
-export async function lockOperation(tx: Queryable, id: string): Promise<void> {
+export async function lockFrameOperation(
+  tx: Queryable,
+  id: string,
+): Promise<void> {
   const { rows } = await tx.query(
     "SELECT id FROM frame_operations WHERE id = $1 FOR UPDATE",
     [id],
@@ -131,10 +136,10 @@ export async function lockOperation(tx: Queryable, id: string): Promise<void> {
   if (!rows[0]) throw new ValidationError("Der Einsatz existiert nicht mehr.");
 }
 
-export async function setOperationStatus(
+export async function setFrameOperationStatus(
   db: Queryable,
   id: string,
-  status: OperationStatus,
+  status: FrameOperationStatus,
 ): Promise<void> {
   await db.query("UPDATE frame_operations SET status = $2 WHERE id = $1", [
     id,

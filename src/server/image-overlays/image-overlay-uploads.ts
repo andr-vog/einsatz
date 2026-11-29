@@ -1,7 +1,7 @@
 import { defaultImagePlacement } from "@/map/image-overlay";
 import type { ViewExtent } from "@/map/view";
 import type { Queryable } from "@/server/db/db";
-import { requireOperation } from "@/server/operations/operations";
+import { requireFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   assertUuid,
   isValidLatLng,
@@ -27,19 +27,19 @@ import { classifyUpload, enforceUploadSize } from "./image-upload";
  */
 export async function addImageOverlay(
   db: Queryable,
-  input: { operationId: string; file: File; view: unknown },
+  input: { frameOperationId: string; file: File; view: unknown },
 ): Promise<void> {
-  const { operationId, file, view } = input;
-  assertUuid(operationId);
+  const { frameOperationId, file, view } = input;
+  assertUuid(frameOperationId);
   assertViewExtent(view);
   const name = trimmedName(file.name, "Der Dateiname");
   const { webp, width, height } = await prepareUpload(file);
   // Vor dem Schreiben ins Volume abbrechen – keine verwaiste Datei/Zeile.
-  await requireOperation(db, operationId);
-  const filePath = await storeOverlayImage(operationId, webp);
+  await requireFrameOperation(db, frameOperationId);
+  const filePath = await storeOverlayImage(frameOperationId, webp);
   try {
     await createImageOverlay(db, {
-      operationId,
+      frameOperationId,
       filePath,
       name,
       widthPx: width,
@@ -53,26 +53,26 @@ export async function addImageOverlay(
 }
 
 /**
- * Ersetzt die Datei eines Bild-Overlays des Einsatzes `operationId`; die
+ * Ersetzt die Datei eines Bild-Overlays des Einsatzes `frameOperationId`; die
  * Platzierung bleibt.
  */
 export async function replaceImageOverlayImage(
   db: Queryable,
-  input: { operationId: string; overlayId: string; file: File },
+  input: { frameOperationId: string; overlayId: string; file: File },
 ): Promise<void> {
-  const { operationId, overlayId, file } = input;
-  assertUuid(operationId);
+  const { frameOperationId, overlayId, file } = input;
+  assertUuid(frameOperationId);
   assertUuid(overlayId);
   const name = trimmedName(file.name, "Der Dateiname");
   const existing = await getImageOverlay(db, overlayId);
-  if (existing?.operationId !== operationId) {
+  if (existing?.frameOperationId !== frameOperationId) {
     // Vor dem Aufbereiten abbrechen – keine Datei in einem fremden Einsatz.
     throw new ValidationError(IMAGE_OVERLAY_NOT_FOUND);
   }
   const { webp, width, height } = await prepareUpload(file);
-  const filePath = await storeOverlayImage(operationId, webp);
+  const filePath = await storeOverlayImage(frameOperationId, webp);
   try {
-    await replaceImageOverlayFile(db, operationId, overlayId, {
+    await replaceImageOverlayFile(db, frameOperationId, overlayId, {
       filePath,
       name,
       widthPx: width,

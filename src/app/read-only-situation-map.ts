@@ -5,13 +5,13 @@ import type {
 import { mapTileConfig } from "@/map/tiles";
 import { listAreas } from "@/server/areas/areas";
 import type { Db } from "@/server/db/db";
+import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
 import { overlayCacheToken } from "@/server/image-overlays/image-storage";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
-import { getOperation } from "@/server/operations/operations";
-import { listSymbolVehicles } from "@/server/vehicles/operation-vehicles";
+import { listSymbolVehicles } from "@/server/vehicles/frame-operation-vehicles";
 
 /**
  * Lädt die Lage eines Einsatzes für eine login-freie Kartenansicht (Geräte- und
@@ -21,15 +21,15 @@ import { listSymbolVehicles } from "@/server/vehicles/operation-vehicles";
  */
 export async function loadReadOnlySituationMap(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
   basePath: TokenBasePath,
   token: string,
 ): Promise<ReadOnlySituationMapData | null> {
-  const operation = await getOperation(db, operationId);
-  if (!operation) return null;
+  const frameOperation = await getFrameOperation(db, frameOperationId);
+  if (!frameOperation) return null;
 
-  const vehicles = await listSymbolVehicles(db, operation.id);
-  const symbols = (await listMapSymbols(db, operation.id)).map((s) => ({
+  const vehicles = await listSymbolVehicles(db, frameOperation.id);
+  const symbols = (await listMapSymbols(db, frameOperation.id)).map((s) => ({
     id: s.id,
     lat: s.lat,
     lng: s.lng,
@@ -38,21 +38,21 @@ export async function loadReadOnlySituationMap(
     reportedAt: s.reportedAt,
     vehicle: vehicles.get(s.id) ?? null,
   }));
-  const areas = (await listAreas(db, operation.id)).map((a) => ({
+  const areas = (await listAreas(db, frameOperation.id)).map((a) => ({
     id: a.id,
     geometry: a.geometry,
     color: a.color,
     opacity: a.opacity,
     label: a.label,
   }));
-  const kmlOverlays = (await listKmlOverlays(db, operation.id))
+  const kmlOverlays = (await listKmlOverlays(db, frameOperation.id))
     .filter((o) => o.visible)
     .map((o) => ({
       id: o.id,
       content: o.content,
       visible: o.visible,
     }));
-  const imageOverlays = (await listImageOverlays(db, operation.id))
+  const imageOverlays = (await listImageOverlays(db, frameOperation.id))
     .filter((o) => o.visible)
     .map((o) => ({
       id: o.id,
@@ -65,8 +65,8 @@ export async function loadReadOnlySituationMap(
 
   return {
     token,
-    operationId: operation.id,
-    operationDefaultView: operation.defaultView,
+    frameOperationId: frameOperation.id,
+    frameOperationDefaultView: frameOperation.defaultView,
     tileUrl,
     attribution,
     symbols,

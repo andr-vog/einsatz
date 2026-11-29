@@ -1,4 +1,4 @@
-import type { Fixture } from "../operation-fixture";
+import type { Fixture } from "../frame-operation-fixture";
 
 // Server Actions nehmen, was der Client schickt – die Typen hier lügen absichtlich.
 // biome-ignore lint/suspicious/noExplicitAny: bewusst falsch getypte Eingaben
@@ -49,14 +49,14 @@ export const aFile = () => new File(["x"], "x.txt");
 /** Je ein Aufruf mit einer Einsatz-ID und einer Objekt-ID, die keine UUID sind. */
 export function idCalls(
   object: keyof Fixture,
-  action: (operationId: string, id: string) => Promise<unknown>,
+  action: (frameOperationId: string, id: string) => Promise<unknown>,
 ): BadCall[] {
   return [
     rejects("a non-UUID Einsatz-ID", INVALID_ID, (f) =>
       action(NOT_A_UUID, f[object]),
     ),
     rejects("a non-UUID object ID", INVALID_ID, (f) =>
-      action(f.operationId, NOT_A_UUID),
+      action(f.frameOperationId, NOT_A_UUID),
     ),
   ];
 }

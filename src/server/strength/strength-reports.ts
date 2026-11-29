@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db, Queryable } from "@/server/db/db";
+import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry, type JournalEntryState } from "@/server/journal/journal";
 import {
   markEntryAnnulled,
   reviseEntry,
 } from "@/server/journal/journal-history";
-import { lockOperation } from "@/server/operations/operations";
 import { assertUuid, ValidationError } from "@/server/validation";
 import {
   formatStrengthReportText,
@@ -25,7 +25,7 @@ export interface StrengthReport extends StrengthValues {
 
 /**
  * Erfasst eine Stärkemeldung samt ETB-Eintrag; muss innerhalb einer
- * Transaktion laufen. Liefert die `operationId` des Gesamteinsatzes der Stelle.
+ * Transaktion laufen. Liefert die `frameOperationId` des Gesamteinsatzes der Stelle.
  */
 export async function recordStrengthReport(
   tx: Queryable,
@@ -36,10 +36,10 @@ export async function recordStrengthReport(
   const station = await loadStation(tx, input.stationId);
   // Erst die Einsatz-Sperre, dann der Name: eine Umbenennung, die vor dieser
   // Meldung ins ETB kommt, steht so auch in ihrem Text.
-  await lockOperation(tx, station.operationId);
+  await lockFrameOperation(tx, station.frameOperationId);
   const { name } = await loadStation(tx, input.stationId);
   const entry = await appendEntry(tx, {
-    operationId: station.operationId,
+    frameOperationId: station.frameOperationId,
     text: formatStrengthReportText(name, values),
     type: "stärkemeldung",
     author: input.author,
@@ -60,24 +60,24 @@ export async function recordStrengthReport(
       values.note,
     ],
   );
-  return station.operationId;
+  return station.frameOperationId;
 }
 
 async function loadStation(
   tx: Queryable,
   stationId: string,
-): Promise<{ operationId: string; name: string }> {
+): Promise<{ frameOperationId: string; name: string }> {
   const { rows } = await tx.query<{ frame_operation_id: string; name: string }>(
     "SELECT frame_operation_id, name FROM stations WHERE id = $1",
     [stationId],
   );
   if (!rows[0]) throw new ValidationError("Stelle nicht gefunden.");
-  return { operationId: rows[0].frame_operation_id, name: rows[0].name };
+  return { frameOperationId: rows[0].frame_operation_id, name: rows[0].name };
 }
 
 /**
  * Korrigiert Stelle, Werte und Notiz einer Meldung; ihre Uhrzeit bleibt. Liefert
- * die `operationId` ihres Gesamteinsatzes.
+ * die `frameOperationId` ihres Gesamteinsatzes.
  */
 export async function correctStrengthReport(
   db: Db,
@@ -92,17 +92,17 @@ export async function correctStrengthReport(
   assertUuid(input.stationId);
   const values = requireStrengthValues(input.values);
   return db.transaction(async (tx) => {
-    const { operationId, journalEntryId } = await loadReport(
+    const { frameOperationId, journalEntryId } = await loadReport(
       tx,
       input.reportId,
     );
     // Wie bei der Erfassung: erst die Einsatz-Sperre, dann der Name der Stelle.
-    await lockOperation(tx, operationId);
+    await lockFrameOperation(tx, frameOperationId);
     const {
       rows: [station],
     } = await tx.query<{ name: string }>(
       "SELECT name FROM stations WHERE id = $1 AND frame_operation_id = $2",
-      [input.stationId, operationId],
+      [input.stationId, frameOperationId],
     );
     if (!station) throw new ValidationError("Stelle nicht gefunden.");
     await tx.query(
@@ -126,12 +126,12 @@ export async function correctStrengthReport(
       { text: formatStrengthReportText(station.name, values), ...NO_ROUTE },
       input.author,
     );
-    return operationId;
+    return frameOperationId;
   });
 }
 
 /**
- * Annulliert eine Meldung über ihren ETB-Eintrag. Liefert die `operationId`
+ * Annulliert eine Meldung über ihren ETB-Eintrag. Liefert die `frameOperationId`
  * ihres Gesamteinsatzes.
  */
 export async function annulStrengthReport(
@@ -142,7 +142,7 @@ export async function annulStrengthReport(
   return db.transaction(async (tx) => {
     const report = await loadReport(tx, reportId);
     await markEntryAnnulled(tx, report.journalEntryId);
-    return report.operationId;
+    return report.frameOperationId;
   });
 }
 
@@ -150,7 +150,7 @@ export async function annulStrengthReport(
 async function loadReport(
   tx: Queryable,
   reportId: string,
-): Promise<{ operationId: string; journalEntryId: string }> {
+): Promise<{ frameOperationId: string; journalEntryId: string }> {
   const { rows } = await tx.query<{
     frame_operation_id: string;
     journal_entry_id: string;
@@ -163,7 +163,7 @@ async function loadReport(
   );
   if (!rows[0]) throw new ValidationError("Meldung nicht gefunden.");
   return {
-    operationId: rows[0].frame_operation_id,
+    frameOperationId: rows[0].frame_operation_id,
     journalEntryId: rows[0].journal_entry_id,
   };
 }
@@ -171,7 +171,7 @@ async function loadReport(
 /** Alle Meldungen der Stellen eines Gesamteinsatzes, in ETB-Reihenfolge. */
 export async function listStrengthReports(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<StrengthReport[]> {
   const { rows } = await db.query<{
     id: string;
@@ -191,7 +191,7 @@ export async function listStrengthReports(
        JOIN journal_entries e ON e.id = r.journal_entry_id
       WHERE e.frame_operation_id = $1
       ORDER BY e.number ASC`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map((row) => ({
     id: row.id,

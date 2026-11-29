@@ -10,13 +10,17 @@ import * as vehicleActions from "@/app/operations/[id]/vehicle-actions";
 import * as viewLinkActions from "@/app/operations/[id]/view-link-actions";
 import * as createActions from "@/app/operations/actions";
 import * as lifecycleActions from "@/app/operations/lifecycle-actions";
-import { assignMember } from "@/server/auth/operation-members";
+import { assignMember } from "@/server/auth/frame-operation-members";
 import type { Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import type { BadCalls } from "./bad-calls/bad-call";
 import { snapshotDbAndUploads } from "./db-snapshot";
-import { type MapObjects, oneOfEach, oneOfEachIn } from "./operation-fixture";
+import {
+  type MapObjects,
+  oneOfEach,
+  oneOfEachIn,
+} from "./frame-operation-fixture";
 import { uploadsDirPerTest } from "./uploads-dir";
 
 /** A `"use server"` module, imported whole: `import * as actions from "./actions"`. */
@@ -204,7 +208,10 @@ export function expectBadCallsRejected(
 /** A call with an object of Einsatz A under the Einsatz-ID of Einsatz B. */
 export interface ForeignCall {
   error: string;
-  call: (objectsOfA: MapObjects, operationIdOfB: string) => Promise<unknown>;
+  call: (
+    objectsOfA: MapObjects,
+    frameOperationIdOfB: string,
+  ) => Promise<unknown>;
 }
 
 /**
@@ -260,8 +267,14 @@ export function expectForeignObjectsRejected(
 
     for (const [name, entry] of calls) {
       it(`rejects ${name} with an object of another Einsatz and changes nothing`, async () => {
-        const a = await insertOperation(db(), { name: "A", description: null });
-        const b = await insertOperation(db(), { name: "B", description: null });
+        const a = await insertFrameOperation(db(), {
+          name: "A",
+          description: null,
+        });
+        const b = await insertFrameOperation(db(), {
+          name: "B",
+          description: null,
+        });
         const objects = await oneOfEachIn(db(), a.id);
         const before = await snapshotDbAndUploads(db(), uploadsDir());
 
@@ -280,7 +293,10 @@ export function expectForeignObjectsRejected(
     for (const [name, entry] of calls) {
       const leadOnly = LEAD_ONLY.has(module[name]);
       it(`refuses ${name} to Mitarbeit outside its Einsatz${leadOnly ? " and inside" : ", accepts it inside"}`, async () => {
-        const a = await insertOperation(db(), { name: "A", description: null });
+        const a = await insertFrameOperation(db(), {
+          name: "A",
+          description: null,
+        });
         const objects = await oneOfEachIn(db(), a.id);
         await actAs("mitarbeit");
         const before = await snapshotDbAndUploads(db(), uploadsDir());

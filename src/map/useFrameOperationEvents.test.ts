@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@/test/render";
-import { useOperationEvents } from "./useOperationEvents";
+import { useFrameOperationEvents } from "./useFrameOperationEvents";
 
 class FakeEventSource {
   static readonly CONNECTING = 0;
@@ -36,30 +36,32 @@ function refuse(source: FakeEventSource) {
   source.onerror?.();
 }
 
-describe("useOperationEvents", () => {
+describe("useFrameOperationEvents", () => {
   it("opens an EventSource for the url and starts connected", () => {
-    const { result } = renderHook(() => useOperationEvents("/e", vi.fn()));
+    const { result } = renderHook(() => useFrameOperationEvents("/e", vi.fn()));
     expect(latest().url).toBe("/e");
     expect(result.current.connected).toBe(true);
   });
 
   it("does not reload on the first connect", () => {
     const onChanged = vi.fn();
-    renderHook(() => useOperationEvents("/e", onChanged));
+    renderHook(() => useFrameOperationEvents("/e", onChanged));
     act(() => latest().onopen?.());
     expect(onChanged).not.toHaveBeenCalled();
   });
 
   it("reloads on each message", () => {
     const onChanged = vi.fn();
-    renderHook(() => useOperationEvents("/e", onChanged));
+    renderHook(() => useFrameOperationEvents("/e", onChanged));
     act(() => latest().onmessage?.());
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it("marks disconnected on error and reloads once after a reconnect", () => {
     const onChanged = vi.fn();
-    const { result } = renderHook(() => useOperationEvents("/e", onChanged));
+    const { result } = renderHook(() =>
+      useFrameOperationEvents("/e", onChanged),
+    );
     act(() => latest().onopen?.()); // first connect: no reload
     act(() => latest().onerror?.()); // gap
     expect(result.current.connected).toBe(false);
@@ -69,7 +71,9 @@ describe("useOperationEvents", () => {
   });
 
   it("closes the source on unmount", () => {
-    const { unmount } = renderHook(() => useOperationEvents("/e", vi.fn()));
+    const { unmount } = renderHook(() =>
+      useFrameOperationEvents("/e", vi.fn()),
+    );
     const source = latest();
     unmount();
     expect(source.close).toHaveBeenCalled();
@@ -78,7 +82,9 @@ describe("useOperationEvents", () => {
   it("keeps trying every 5 seconds after the server refused the connection", () => {
     vi.useFakeTimers();
     const onChanged = vi.fn();
-    const { result } = renderHook(() => useOperationEvents("/e", onChanged));
+    const { result } = renderHook(() =>
+      useFrameOperationEvents("/e", onChanged),
+    );
     const refused = latest();
     act(() => refuse(refused));
     expect(result.current.connected).toBe(false);
@@ -101,7 +107,7 @@ describe("useOperationEvents", () => {
 
   it("leaves reconnecting to EventSource while it is still trying", () => {
     vi.useFakeTimers();
-    renderHook(() => useOperationEvents("/e", vi.fn()));
+    renderHook(() => useFrameOperationEvents("/e", vi.fn()));
     act(() => latest().onerror?.()); // readyState CONNECTING
     act(() => vi.advanceTimersByTime(5_000));
     expect(FakeEventSource.instances).toHaveLength(1);
@@ -109,7 +115,9 @@ describe("useOperationEvents", () => {
 
   it("stops trying once unmounted", () => {
     vi.useFakeTimers();
-    const { unmount } = renderHook(() => useOperationEvents("/e", vi.fn()));
+    const { unmount } = renderHook(() =>
+      useFrameOperationEvents("/e", vi.fn()),
+    );
     act(() => refuse(latest()));
     unmount();
     vi.advanceTimersByTime(5_000);

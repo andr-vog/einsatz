@@ -9,8 +9,8 @@ function renderView(over: Partial<ViewLinkViewProps> = {}) {
   const fake = fakeMapAdapterFactory();
   const props: ViewLinkViewProps = {
     token: "tok",
-    operationId: "op-x",
-    operationDefaultView: { lat: 5, lng: 6, zoom: 12 },
+    frameOperationId: "op-x",
+    frameOperationDefaultView: { lat: 5, lng: 6, zoom: 12 },
     tileUrl: "t",
     attribution: "© OpenStreetMap",
     symbols: [],
@@ -98,9 +98,9 @@ describe("ViewLinkView", () => {
     }
   });
 
-  it("returns the map to the operation's default view", async () => {
+  it("returns the map to the frame operation's default view", async () => {
     const { adapter } = renderView({
-      operationDefaultView: { lat: 52.5, lng: 13.4, zoom: 12 },
+      frameOperationDefaultView: { lat: 52.5, lng: 13.4, zoom: 12 },
     });
     await userEvent.click(
       screen.getByRole("button", { name: "Zum Standard-Ausschnitt zurück" }),

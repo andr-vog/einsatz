@@ -5,7 +5,7 @@ import {
   type SymbolComposition,
 } from "@/map/composition";
 import type { Db, Queryable } from "@/server/db/db";
-import { appendLogEntry } from "@/server/operationlog/operation-log";
+import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import {
   assertLatLng,
   assertText,
@@ -52,7 +52,7 @@ export type PositionSource = "manual" | "traccar";
 
 export interface MapSymbol {
   id: string;
-  operationId: string;
+  frameOperationId: string;
   composition: SymbolComposition;
   lat: number;
   lng: number;
@@ -74,7 +74,7 @@ interface MapSymbolRow {
 
 const toMapSymbol = (row: MapSymbolRow): MapSymbol => ({
   id: row.id,
-  operationId: row.frame_operation_id,
+  frameOperationId: row.frame_operation_id,
   composition: row.composition,
   lat: row.lat,
   lng: row.lng,
@@ -89,13 +89,13 @@ const COLUMNS =
 export async function createMapSymbol(
   db: Queryable,
   input: {
-    operationId: string;
+    frameOperationId: string;
     composition: SymbolComposition;
     lat: number;
     lng: number;
   },
 ): Promise<MapSymbol> {
-  assertUuid(input.operationId);
+  assertUuid(input.frameOperationId);
   assertLatLng(input.lat, input.lng);
   assertComposition(input.composition);
   const { rows } = await db.query<MapSymbolRow>(
@@ -104,7 +104,7 @@ export async function createMapSymbol(
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
-      input.operationId,
+      input.frameOperationId,
       JSON.stringify(input.composition),
       input.lat,
       input.lng,
@@ -115,46 +115,46 @@ export async function createMapSymbol(
 
 export async function listMapSymbols(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<MapSymbol[]> {
   const { rows } = await db.query<MapSymbolRow>(
     `SELECT ${COLUMNS} FROM map_symbols WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map(toMapSymbol);
 }
 
 export async function moveMapSymbol(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   lat: number,
   lng: number,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   assertLatLng(lat, lng);
   // Manuelles Verschieben setzt die Positionsquelle zurück auf manuell;
   // eine spätere Live-Meldung überschreibt sie wieder.
   const { rows } = await db.query(
     "UPDATE map_symbols SET lat = $3, lng = $4, position_source = 'manual' WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, lat, lng],
+    [frameOperationId, id, lat, lng],
   );
   assertFound(rows);
 }
 
 export async function updateMapSymbolComposition(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   composition: SymbolComposition,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   assertComposition(composition);
   const { rows } = await db.query(
     "UPDATE map_symbols SET composition = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, JSON.stringify(composition)],
+    [frameOperationId, id, JSON.stringify(composition)],
   );
   assertFound(rows);
 }
@@ -169,12 +169,12 @@ export const symbolName = (composition: SymbolComposition) =>
  */
 export async function deleteMapSymbol(
   db: Db,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   actor: string,
   mayReleaseTracker: boolean,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   await db.transaction(async (tx) => {
     // Ein verknüpftes Fahrzeug bleibt eingesetzt; nur die Verknüpfung fällt
@@ -182,7 +182,7 @@ export async function deleteMapSymbol(
     const { rows: linked } = await tx.query<{ call_sign: string }>(
       `SELECT call_sign FROM frame_operation_vehicles
         WHERE map_symbol_id = $1 AND frame_operation_id = $2 AND released_at IS NULL`,
-      [id, operationId],
+      [id, frameOperationId],
     );
     const { rows } = await tx.query<{
       composition: SymbolComposition;
@@ -190,13 +190,13 @@ export async function deleteMapSymbol(
     }>(
       `DELETE FROM map_symbols WHERE frame_operation_id = $1 AND id = $2
        RETURNING composition, traccar_device_id`,
-      [operationId, id],
+      [frameOperationId, id],
     );
     assertFound(rows);
     const { composition, traccar_device_id } = rows[0];
     if (linked[0]) {
       await appendLogEntry(tx, {
-        operationId,
+        frameOperationId,
         kind: "fahrzeug-verknüpfung-gelöst",
         actor,
         text: `Kartenzeichen „${symbolName(composition)}“ gelöscht, Verknüpfung mit Fahrzeug „${linked[0].call_sign}“ gelöst`,
@@ -209,7 +209,7 @@ export async function deleteMapSymbol(
       );
     }
     await appendLogEntry(tx, {
-      operationId,
+      frameOperationId,
       kind: "traccar-gelöst",
       actor,
       text: `Traccar-Gerät (ID ${traccar_device_id}) gelöst, Kartenzeichen „${symbolName(composition)}“ gelöscht`,

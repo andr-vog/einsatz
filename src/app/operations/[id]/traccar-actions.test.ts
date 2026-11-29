@@ -29,12 +29,12 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/server/traccar/traccar", () => ({ traccar: () => state.traccar }));
 
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   createMapSymbol,
   listMapSymbols,
 } from "@/server/mapsymbols/map-symbols";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { insertOperation } from "@/server/operations/operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -92,10 +92,10 @@ expectBadCallsRejected(
     assignTraccarDeviceAction: [
       ...idCalls("symbolId", (op, id) => assignTraccarDeviceAction(op, id, 7)),
       rejects("a device id as text", "Ungültiges Traccar-Gerät.", (f) =>
-        assignTraccarDeviceAction(f.operationId, f.symbolId, "7" as Bad),
+        assignTraccarDeviceAction(f.frameOperationId, f.symbolId, "7" as Bad),
       ),
       rejects("an unknown device", "Traccar-Gerät nicht gefunden.", (f) =>
-        assignTraccarDeviceAction(f.operationId, f.symbolId, 8),
+        assignTraccarDeviceAction(f.frameOperationId, f.symbolId, 8),
       ),
     ],
     unassignTraccarDeviceAction: idCalls(
@@ -123,9 +123,12 @@ expectForeignObjectsRejected(
 );
 
 async function aSymbol() {
-  const op = await insertOperation(db(), { name: "Lage", description: null });
+  const op = await insertFrameOperation(db(), {
+    name: "Lage",
+    description: null,
+  });
   const symbol = await createMapSymbol(db(), {
-    operationId: op.id,
+    frameOperationId: op.id,
     composition: { grundzeichen: "kraftfahrzeug-landgebunden", text: "RTW 1" },
     lat: 1,
     lng: 2,

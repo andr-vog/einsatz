@@ -3,15 +3,15 @@ import { listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
-  createOperation,
+  createFrameOperation,
   OPERATION_OPENED_ENTRY_TEXT,
-} from "./create-operation";
-import { listOperations } from "./operations";
+} from "./create-frame-operation";
+import { listFrameOperations } from "./frame-operations";
 
-describe("createOperation", () => {
-  it('creates an active operation with one automatic "Einsatz eröffnet" journal entry', async () => {
+describe("createFrameOperation", () => {
+  it('creates an active frame operation with one automatic "Einsatz eröffnet" journal entry', async () => {
     const db = await freshDb();
-    const op = await createOperation(db, {
+    const op = await createFrameOperation(db, {
       name: "Hochwasser",
       description: "Deich Nord",
     });
@@ -35,16 +35,16 @@ describe("createOperation", () => {
 
   it("trims the Bezeichnung", async () => {
     const db = await freshDb();
-    const op = await createOperation(db, { name: "  Hochwasser  " });
+    const op = await createFrameOperation(db, { name: "  Hochwasser  " });
     expect(op.name).toBe("Hochwasser");
   });
 
   it("rejects an empty Bezeichnung and persists nothing", async () => {
     const db = await freshDb();
-    await expect(createOperation(db, { name: "   " })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    expect(await listOperations(db)).toHaveLength(0);
+    await expect(
+      createFrameOperation(db, { name: "   " }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await listFrameOperations(db)).toHaveLength(0);
   });
 
   it.each([
@@ -60,17 +60,17 @@ describe("createOperation", () => {
     ],
   ])("rejects %s and persists nothing", async (_, input, message) => {
     const db = await freshDb();
-    await expect(createOperation(db, input)).rejects.toThrow(
+    await expect(createFrameOperation(db, input)).rejects.toThrow(
       new ValidationError(message),
     );
-    expect(await listOperations(db)).toHaveLength(0);
+    expect(await listFrameOperations(db)).toHaveLength(0);
   });
 
   it("counts the lengths after trimming", async () => {
     const db = await freshDb();
     const name = "x".repeat(200);
     const description = "x".repeat(2000);
-    const op = await createOperation(db, {
+    const op = await createFrameOperation(db, {
       name: ` ${name} `,
       description: ` ${description} `,
     });

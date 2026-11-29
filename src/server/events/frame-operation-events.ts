@@ -12,19 +12,20 @@ type Listener = () => void;
  * erreichen. In Produktion (eine Instanz) ist es ohnehin ein Singleton.
  */
 const globalForEvents = globalThis as unknown as {
-  __einsatzOperationListeners?: Map<string, Set<Listener>>;
-  __einsatzOperationWindows?: Map<string, CoalescingWindow>;
+  __einsatzFrameOperationListeners?: Map<string, Set<Listener>>;
+  __einsatzFrameOperationWindows?: Map<string, CoalescingWindow>;
 };
-globalForEvents.__einsatzOperationListeners ??= new Map<
+globalForEvents.__einsatzFrameOperationListeners ??= new Map<
   string,
   Set<Listener>
 >();
-globalForEvents.__einsatzOperationWindows ??= new Map<
+globalForEvents.__einsatzFrameOperationWindows ??= new Map<
   string,
   CoalescingWindow
 >();
-const listenersByOperation = globalForEvents.__einsatzOperationListeners;
-const windowsByOperation = globalForEvents.__einsatzOperationWindows;
+const listenersByFrameOperation =
+  globalForEvents.__einsatzFrameOperationListeners;
+const windowsByFrameOperation = globalForEvents.__einsatzFrameOperationWindows;
 
 /**
  * Mindestabstand zweier Benachrichtigungen desselben Einsatzes. Über 500 ms,
@@ -35,20 +36,20 @@ const COALESCE_MS = 600;
 
 type CoalescingWindow = { pending: boolean };
 
-export function subscribeOperation(
-  operationId: string,
+export function subscribeFrameOperation(
+  frameOperationId: string,
   listener: Listener,
 ): () => void {
-  let listeners = listenersByOperation.get(operationId);
+  let listeners = listenersByFrameOperation.get(frameOperationId);
   if (!listeners) {
     listeners = new Set();
-    listenersByOperation.set(operationId, listeners);
+    listenersByFrameOperation.set(frameOperationId, listeners);
   }
   const set = listeners;
   set.add(listener);
   return () => {
     set.delete(listener);
-    if (set.size === 0) listenersByOperation.delete(operationId);
+    if (set.size === 0) listenersByFrameOperation.delete(frameOperationId);
   };
 }
 
@@ -57,24 +58,24 @@ export function subscribeOperation(
  * sofort und öffnet ein Fenster von {@link COALESCE_MS}; Änderungen darin werden
  * gesammelt und zum Fensterende einmal gemeldet, das wieder ein Fenster öffnet.
  */
-export function publishOperationChanged(operationId: string): void {
-  const coalescing = windowsByOperation.get(operationId);
+export function publishFrameOperationChanged(frameOperationId: string): void {
+  const coalescing = windowsByFrameOperation.get(frameOperationId);
   if (coalescing) {
     coalescing.pending = true;
     return;
   }
-  const listeners = listenersByOperation.get(operationId);
+  const listeners = listenersByFrameOperation.get(frameOperationId);
   if (!listeners) return;
   notifyAll(listeners);
-  openWindow(operationId);
+  openWindow(frameOperationId);
 }
 
-function openWindow(operationId: string): void {
+function openWindow(frameOperationId: string): void {
   const coalescing: CoalescingWindow = { pending: false };
-  windowsByOperation.set(operationId, coalescing);
+  windowsByFrameOperation.set(frameOperationId, coalescing);
   setTimeout(() => {
-    windowsByOperation.delete(operationId);
-    if (coalescing.pending) publishOperationChanged(operationId);
+    windowsByFrameOperation.delete(frameOperationId);
+    if (coalescing.pending) publishFrameOperationChanged(frameOperationId);
   }, COALESCE_MS);
 }
 

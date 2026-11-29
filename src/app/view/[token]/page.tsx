@@ -15,7 +15,7 @@ export default async function ViewPage({
   if (!access) return <LinkClosed />;
   const map = await loadReadOnlySituationMap(
     db,
-    access.operationId,
+    access.frameOperationId,
     "/view",
     token,
   );

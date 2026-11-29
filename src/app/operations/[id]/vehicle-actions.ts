@@ -2,7 +2,7 @@
 
 import type { ActionResult } from "@/app/action-result";
 import type { Crew } from "@/masterdata/master-data";
-import { operationOfVehicle } from "@/server/operations/operation-of";
+import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
 import {
   acknowledgeSpeechRequest,
   createVehicleSymbol,
@@ -12,54 +12,54 @@ import {
   requestSpeech,
   setVehicleCrew,
   setVehicleStatus,
-} from "@/server/vehicles/operation-vehicles";
-import { operationAction } from "./operation-action";
+} from "@/server/vehicles/frame-operation-vehicles";
+import { frameOperationAction } from "./frame-operation-action";
 
 /** Setzt ein Fahrzeug der Stammdaten in den Einsatz ein (Führung, Admin). */
 export async function deployVehicleAction(
-  operationId: string,
+  frameOperationId: string,
   vehicleId: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db, user) => {
       await deployVehicle(db, {
-        operationId,
+        frameOperationId,
         vehicleId,
         actor: user.username,
       });
-      return operationId;
+      return frameOperationId;
     },
   );
 }
 
 /** Löst ein eingesetztes Fahrzeug heraus (Führung, Admin). */
 export async function releaseVehicleAction(
-  operationVehicleId: string,
+  frameOperationVehicleId: string,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-führen",
-      operation: operationOfVehicle(operationVehicleId),
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
-      releaseVehicle(db, { id: operationVehicleId, actor: user.username }),
+      releaseVehicle(db, { id: frameOperationVehicleId, actor: user.username }),
   );
 }
 
 /** Ändert den FMS-Zustand eines eingesetzten Fahrzeugs (auch Mitarbeit). */
 export async function setVehicleStatusAction(
-  operationVehicleId: string,
+  frameOperationVehicleId: string,
   status: number,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfVehicle(operationVehicleId),
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
       setVehicleStatus(db, {
-        id: operationVehicleId,
+        id: frameOperationVehicleId,
         status,
         actor: user.username,
       }),
@@ -68,17 +68,17 @@ export async function setVehicleStatusAction(
 
 /** Hält einen Sprechwunsch (5) oder priorisierten (0) fest (auch Mitarbeit). */
 export async function requestSpeechAction(
-  operationVehicleId: string,
+  frameOperationVehicleId: string,
   request: number,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfVehicle(operationVehicleId),
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
       requestSpeech(db, {
-        id: operationVehicleId,
+        id: frameOperationVehicleId,
         request,
         actor: user.username,
       }),
@@ -87,16 +87,16 @@ export async function requestSpeechAction(
 
 /** Quittiert den offenen Sprechwunsch (auch Mitarbeit). */
 export async function acknowledgeSpeechRequestAction(
-  operationVehicleId: string,
+  frameOperationVehicleId: string,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfVehicle(operationVehicleId),
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
       acknowledgeSpeechRequest(db, {
-        id: operationVehicleId,
+        id: frameOperationVehicleId,
         actor: user.username,
       }),
   );
@@ -104,17 +104,17 @@ export async function acknowledgeSpeechRequestAction(
 
 /** Ändert die Besatzung F/UF/E eines eingesetzten Fahrzeugs (auch Mitarbeit). */
 export async function setVehicleCrewAction(
-  operationVehicleId: string,
+  frameOperationVehicleId: string,
   crew: Crew,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfVehicle(operationVehicleId),
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
       setVehicleCrew(db, {
-        id: operationVehicleId,
+        id: frameOperationVehicleId,
         crew,
         actor: user.username,
       }),
@@ -126,17 +126,17 @@ export async function setVehicleCrewAction(
  * Einsatzes, `null` löst die Verknüpfung (Kartenarbeit, auch Mitarbeit).
  */
 export async function linkVehicleSymbolAction(
-  operationVehicleId: string,
+  frameOperationVehicleId: string,
   mapSymbolId: string | null,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfVehicle(operationVehicleId),
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
       linkVehicleSymbol(db, {
-        id: operationVehicleId,
+        id: frameOperationVehicleId,
         mapSymbolId,
         actor: user.username,
       }),
@@ -145,18 +145,18 @@ export async function linkVehicleSymbolAction(
 
 /** Legt für das Fahrzeug ein Kartenzeichen an `lat`/`lng` an und verknüpft es. */
 export async function createVehicleSymbolAction(
-  operationVehicleId: string,
+  frameOperationVehicleId: string,
   lat: number,
   lng: number,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfVehicle(operationVehicleId),
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
       createVehicleSymbol(db, {
-        id: operationVehicleId,
+        id: frameOperationVehicleId,
         lat,
         lng,
         actor: user.username,

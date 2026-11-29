@@ -11,18 +11,18 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const { id: operationId } = await params;
+  const { id: frameOperationId } = await params;
   return handleUpload(
     request,
-    operationId,
+    frameOperationId,
     IMAGE_UPLOAD_MESSAGES,
     async (db, form) => {
       await addImageOverlay(db, {
-        operationId,
+        frameOperationId,
         file: formFile(form),
         view: formJson(form, "view"),
       });
-      return operationId;
+      return frameOperationId;
     },
   );
 }

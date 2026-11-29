@@ -14,7 +14,7 @@ export interface LiveConnection {
  * und erneutem Öffnen lädt es ebenfalls neu (kein Event-Replay). Lehnt der
  * Server ab, versucht es alle 5 Sekunden erneut. Dünne EventSource-Grenze.
  */
-export function useOperationEvents(
+export function useFrameOperationEvents(
   url: string,
   onChanged: () => void,
 ): LiveConnection {

@@ -5,8 +5,8 @@ import {
   type SymbolComposition,
 } from "@/map/composition";
 import type { Db } from "@/server/db/db";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { insertOperation } from "@/server/operations/operations";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   applyTraccarPositions,
   assignTraccarDevice,
@@ -27,15 +27,15 @@ const composition: SymbolComposition = {
   organisation: "hilfsorganisation",
 };
 
-async function anOperation(db: Db) {
-  return insertOperation(db, { name: "Hochwasser", description: null });
+async function aFrameOperation(db: Db) {
+  return insertFrameOperation(db, { name: "Hochwasser", description: null });
 }
 
 /** Ein Einsatz mit einem Kartenzeichen bei 1/2. */
 async function aSymbolIn(db: Db) {
-  const op = await anOperation(db);
+  const op = await aFrameOperation(db);
   const symbol = await createMapSymbol(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     composition,
     lat: 1,
     lng: 2,
@@ -46,9 +46,9 @@ async function aSymbolIn(db: Db) {
 describe("map symbols repository", () => {
   it("creates a symbol and lists it with its composition and position", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const created = await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition,
       lat: 53.55,
       lng: 9.99,
@@ -72,10 +72,10 @@ describe("map symbols repository", () => {
 
   it("rejects a malformed composition and persists nothing", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const create = (c: unknown) =>
       createMapSymbol(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         composition: c as SymbolComposition,
         lat: 53.55,
         lng: 9.99,
@@ -99,13 +99,13 @@ describe("map symbols repository", () => {
 
   it("accepts a composition with free text/symbol values (no value-enum check)", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const free: SymbolComposition = {
       text: "Rotkreuz Musterstadt 83/1",
       symbol: "irgendein-frei-gewählter-wert",
     };
     const created = await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition: free,
       lat: 53.55,
       lng: 9.99,
@@ -117,7 +117,7 @@ describe("map symbols repository", () => {
 
   it("accepts a composition that sets every DV-102 axis", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const full: SymbolComposition = {
       grundzeichen: "taktische-formation",
       organisation: "hilfsorganisation",
@@ -129,7 +129,7 @@ describe("map symbols repository", () => {
       text: "Rotkreuz Musterstadt 83/1",
     };
     await createMapSymbol(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       composition: full,
       lat: 53.55,
       lng: 9.99,
@@ -142,7 +142,7 @@ describe("map symbols repository", () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
     await expect(
-      updateMapSymbolComposition(db, symbol.operationId, symbol.id, {
+      updateMapSymbolComposition(db, symbol.frameOperationId, symbol.id, {
         böse: "x",
       } as unknown as SymbolComposition),
     ).rejects.toBeInstanceOf(ValidationError);
@@ -164,22 +164,22 @@ describe("map symbols repository", () => {
       { deviceId: 7, lat: 53, lng: 9, fixTime: new Date() },
     ]); // wird 'traccar'
 
-    await moveMapSymbol(db, symbol.operationId, symbol.id, 5, 6); // Führungskraft verschiebt manuell
+    await moveMapSymbol(db, symbol.frameOperationId, symbol.id, 5, 6); // Führungskraft verschiebt manuell
     const [loaded] = await listMapSymbols(db, op.id);
     expect(loaded).toMatchObject({ lat: 5, lng: 6, positionSource: "manual" });
   });
 
-  it("scopes symbols to their operation", async () => {
+  it("scopes symbols to their frame operation", async () => {
     const db = await freshDb();
     await aSymbolIn(db);
-    const b = await anOperation(db);
+    const b = await aFrameOperation(db);
     expect(await listMapSymbols(db, b.id)).toHaveLength(0);
   });
 
   it("moves a symbol to a new position, keeping only the latest", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
-    await moveMapSymbol(db, symbol.operationId, symbol.id, 10, 20);
+    await moveMapSymbol(db, symbol.frameOperationId, symbol.id, 10, 20);
 
     const [loaded] = await listMapSymbols(db, op.id);
     expect(loaded).toMatchObject({ lat: 10, lng: 20 });
@@ -193,7 +193,12 @@ describe("map symbols repository", () => {
       organisation: "feuerwehr",
       text: "FW 1",
     };
-    await updateMapSymbolComposition(db, symbol.operationId, symbol.id, next);
+    await updateMapSymbolComposition(
+      db,
+      symbol.frameOperationId,
+      symbol.id,
+      next,
+    );
 
     const [loaded] = await listMapSymbols(db, op.id);
     expect(loaded.composition).toEqual(next);
@@ -203,7 +208,7 @@ describe("map symbols repository", () => {
   it("deletes a symbol", async () => {
     const db = await freshDb();
     const { op, symbol } = await aSymbolIn(db);
-    await deleteMapSymbol(db, symbol.operationId, symbol.id, "anna", true);
+    await deleteMapSymbol(db, symbol.frameOperationId, symbol.id, "anna", true);
     expect(await listMapSymbols(db, op.id)).toHaveLength(0);
     expect(await listLogEntries(db, op.id)).toHaveLength(0);
   });
@@ -272,10 +277,10 @@ describe("map symbols repository", () => {
 
   it("rejects placing a symbol at out-of-range coordinates", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await expect(
       createMapSymbol(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         composition,
         lat: 200,
         lng: 9,
@@ -288,14 +293,14 @@ describe("map symbols repository", () => {
     const db = await freshDb();
     const { symbol } = await aSymbolIn(db);
     await expect(
-      moveMapSymbol(db, symbol.operationId, symbol.id, Number.NaN, 9.99),
+      moveMapSymbol(db, symbol.frameOperationId, symbol.id, Number.NaN, 9.99),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 });
 
 const changes: {
   name: string;
-  change: (db: Db, operationId: string, id: string) => Promise<unknown>;
+  change: (db: Db, frameOperationId: string, id: string) => Promise<unknown>;
 }[] = [
   {
     name: "moveMapSymbol",
@@ -314,38 +319,38 @@ const changes: {
 
 async function aSymbolIdIn(db: Db) {
   const { op, symbol } = await aSymbolIn(db);
-  return { operationId: op.id, symbolId: symbol.id };
+  return { frameOperationId: op.id, symbolId: symbol.id };
 }
 
 describe.each(changes)("$name", ({ change }) => {
   it("changes a Kartenzeichen of the named Einsatz", async () => {
     const db = await freshDb();
-    const { operationId, symbolId } = await aSymbolIdIn(db);
-    const before = await listMapSymbols(db, operationId);
+    const { frameOperationId, symbolId } = await aSymbolIdIn(db);
+    const before = await listMapSymbols(db, frameOperationId);
 
-    await change(db, operationId, symbolId);
+    await change(db, frameOperationId, symbolId);
 
-    expect(await listMapSymbols(db, operationId)).not.toEqual(before);
+    expect(await listMapSymbols(db, frameOperationId)).not.toEqual(before);
   });
 
   it("refuses a Kartenzeichen of another Einsatz and leaves it unchanged", async () => {
     const db = await freshDb();
-    const { operationId, symbolId } = await aSymbolIdIn(db);
-    const other = await anOperation(db);
-    const before = await listMapSymbols(db, operationId);
+    const { frameOperationId, symbolId } = await aSymbolIdIn(db);
+    const other = await aFrameOperation(db);
+    const before = await listMapSymbols(db, frameOperationId);
 
     await expect(change(db, other.id, symbolId)).rejects.toThrow(
       new ValidationError("Kartenzeichen nicht gefunden."),
     );
-    expect(await listMapSymbols(db, operationId)).toEqual(before);
+    expect(await listMapSymbols(db, frameOperationId)).toEqual(before);
   });
 
   it("reports a Kartenzeichen that no longer exists", async () => {
     const db = await freshDb();
-    const { operationId, symbolId } = await aSymbolIdIn(db);
-    await deleteMapSymbol(db, operationId, symbolId, "anna", true);
+    const { frameOperationId, symbolId } = await aSymbolIdIn(db);
+    await deleteMapSymbol(db, frameOperationId, symbolId, "anna", true);
 
-    await expect(change(db, operationId, symbolId)).rejects.toThrow(
+    await expect(change(db, frameOperationId, symbolId)).rejects.toThrow(
       new ValidationError("Kartenzeichen nicht gefunden."),
     );
   });

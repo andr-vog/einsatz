@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import {
   currentSessionToken,
-  requireOperationRight,
+  requireFrameOperationRight,
 } from "@/server/auth/current-user";
-import { mayWorkInOperation } from "@/server/auth/permissions";
+import { mayWorkInFrameOperation } from "@/server/auth/permissions";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/pg";
+import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
 import { openLiveConnection } from "@/server/events/live-connections";
-import { subscribeOperation } from "@/server/events/operation-events";
-import { operationEventStream } from "@/server/events/sse";
-import { getOperation } from "@/server/operations/operations";
+import { frameOperationEventStream } from "@/server/events/sse";
+import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 
 const LIVE_CONNECTIONS_PER_USER = 10;
 
@@ -19,9 +19,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const user = await requireOperationRight("einsätze-mitarbeiten", id);
+  const user = await requireFrameOperationRight("einsätze-mitarbeiten", id);
   const token = await currentSessionToken();
-  if (!(await getOperation(getDb(), id))) {
+  if (!(await getFrameOperation(getDb(), id))) {
     return new NextResponse("Einsatz nicht gefunden", { status: 404 });
   }
   const release = openLiveConnection(
@@ -31,8 +31,8 @@ export async function GET(
   if (!release) {
     return new NextResponse("Zu viele Live-Verbindungen", { status: 429 });
   }
-  return operationEventStream({
-    subscribe: (notify) => subscribeOperation(id, notify),
+  return frameOperationEventStream({
+    subscribe: (notify) => subscribeFrameOperation(id, notify),
     // Direkt über die Session, nicht getCurrentUser: der Strom zählt nicht als
     // Nutzung und hält die Sitzung nicht am Leben.
     stillAllowed: async () => {
@@ -40,8 +40,8 @@ export async function GET(
       const current = token ? await findUserBySessionToken(db, token) : null;
       return (
         current?.id === user.id &&
-        (await mayWorkInOperation(db, current, id)) &&
-        (await getOperation(db, id)) !== null
+        (await mayWorkInFrameOperation(db, current, id)) &&
+        (await getFrameOperation(db, id)) !== null
       );
     },
     onClose: release,

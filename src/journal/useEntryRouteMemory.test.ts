@@ -8,9 +8,9 @@ import { useEntryRouteMemory } from "./useEntryRouteMemory";
 const NOTHING = { sender: {}, recipient: {} };
 const RTW = { sender: "UHSt 2", recipient: "EAL", channel: "Telefon" };
 
-function renderMemory(operationId = "op-1") {
+function renderMemory(frameOperationId = "op-1") {
   return renderHook((id: string) => useEntryRouteMemory(id), {
-    initialProps: operationId,
+    initialProps: frameOperationId,
   });
 }
 

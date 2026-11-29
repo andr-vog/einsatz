@@ -1,44 +1,48 @@
 import { Container } from "@mantine/core";
 import { requireUser } from "@/server/auth/current-user";
-import { listOperationIdsOfMember } from "@/server/auth/operation-members";
-import { hasRight, seesAllOperations } from "@/server/auth/permissions";
+import { listFrameOperationIdsOfMember } from "@/server/auth/frame-operation-members";
+import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
-import { listOperations } from "@/server/operations/operations";
+import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { traccarProblem } from "@/server/traccar/traccar";
 import { logoutAction } from "../account/actions";
-import { createOperationAction } from "./actions";
+import { createFrameOperationAction } from "./actions";
 import {
-  closeOperationAction,
-  reopenOperationAction,
+  type FrameOperationSummary,
+  FrameOperationsOverview,
+} from "./FrameOperationsOverview";
+import {
+  closeFrameOperationAction,
+  reopenFrameOperationAction,
 } from "./lifecycle-actions";
-import {
-  type OperationSummary,
-  OperationsOverview,
-} from "./OperationsOverview";
 
-export default async function OperationsPage() {
+export default async function FrameOperationsPage() {
   const user = await requireUser();
   const db = getDb();
-  const all = await listOperations(db);
+  const all = await listFrameOperations(db);
   // Mitarbeit sieht nur die Einsätze, denen sie zugewiesen ist.
-  const assigned = seesAllOperations(user.role)
+  const assigned = seesAllFrameOperations(user.role)
     ? null
-    : new Set(await listOperationIdsOfMember(db, user.id));
-  const operations = assigned ? all.filter((o) => assigned.has(o.id)) : all;
-  const summaries: OperationSummary[] = operations.map((operation) => ({
-    id: operation.id,
-    name: operation.name,
-    description: operation.description,
-    status: operation.status,
-  }));
+    : new Set(await listFrameOperationIdsOfMember(db, user.id));
+  const frameOperations = assigned
+    ? all.filter((o) => assigned.has(o.id))
+    : all;
+  const summaries: FrameOperationSummary[] = frameOperations.map(
+    (frameOperation) => ({
+      id: frameOperation.id,
+      name: frameOperation.name,
+      description: frameOperation.description,
+      status: frameOperation.status,
+    }),
+  );
 
   return (
     <Container py="lg">
-      <OperationsOverview
-        operations={summaries}
-        createAction={createOperationAction}
-        onCloseOperation={closeOperationAction}
-        onReopenOperation={reopenOperationAction}
+      <FrameOperationsOverview
+        frameOperations={summaries}
+        createAction={createFrameOperationAction}
+        onCloseFrameOperation={closeFrameOperationAction}
+        onReopenFrameOperation={reopenFrameOperationAction}
         onLogout={logoutAction}
         isAdmin={user.role === "admin"}
         canLead={hasRight(user.role, "einsätze-führen")}

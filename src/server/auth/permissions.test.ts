@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
-import { assignMember } from "./operation-members";
+import { assignMember } from "./frame-operation-members";
 import {
   hasRight,
-  mayWorkInOperation,
+  mayWorkInFrameOperation,
   type Right,
   ROLES,
   roleLabel,
@@ -50,10 +50,13 @@ describe("roleLabel", () => {
   });
 });
 
-describe("mayWorkInOperation", () => {
+describe("mayWorkInFrameOperation", () => {
   async function setup() {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const user = (role: Role) =>
       insertUser(db, {
         username: `${role}-${Math.random()}`,
@@ -66,29 +69,38 @@ describe("mayWorkInOperation", () => {
   it("lets Admin and Führung work in every Einsatz", async () => {
     const { db, op, user } = await setup();
     for (const role of ["admin", "fuehrung"] as const) {
-      expect(await mayWorkInOperation(db, await user(role), op.id)).toBe(true);
+      expect(await mayWorkInFrameOperation(db, await user(role), op.id)).toBe(
+        true,
+      );
     }
   });
 
   it("lets Mitarbeit work only in an Einsatz it is assigned to", async () => {
     const { db, op, user } = await setup();
-    const other = await insertOperation(db, { name: "B", description: null });
+    const other = await insertFrameOperation(db, {
+      name: "B",
+      description: null,
+    });
     const helper = await user("mitarbeit");
-    expect(await mayWorkInOperation(db, helper, op.id)).toBe(false);
+    expect(await mayWorkInFrameOperation(db, helper, op.id)).toBe(false);
 
     await assignMember(db, op.id, helper.id, "lead");
 
-    expect(await mayWorkInOperation(db, helper, op.id)).toBe(true);
-    expect(await mayWorkInOperation(db, helper, other.id)).toBe(false);
+    expect(await mayWorkInFrameOperation(db, helper, op.id)).toBe(true);
+    expect(await mayWorkInFrameOperation(db, helper, other.id)).toBe(false);
   });
 
   it("refuses Einsatzleiter mobil and a malformed Einsatz-ID", async () => {
     const { db, op, user } = await setup();
     expect(
-      await mayWorkInOperation(db, await user("einsatzleiter_mobil"), op.id),
+      await mayWorkInFrameOperation(
+        db,
+        await user("einsatzleiter_mobil"),
+        op.id,
+      ),
     ).toBe(false);
     expect(
-      await mayWorkInOperation(db, await user("mitarbeit"), "kein-uuid"),
+      await mayWorkInFrameOperation(db, await user("mitarbeit"), "kein-uuid"),
     ).toBe(false);
   });
 });

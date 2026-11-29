@@ -22,15 +22,15 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/operation-members";
+import { assignMember } from "@/server/auth/frame-operation-members";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
-import { insertOperation } from "@/server/operations/operations";
 import {
   deployVehicle,
-  listOperationVehicles,
-} from "@/server/vehicles/operation-vehicles";
+  listFrameOperationVehicles,
+} from "@/server/vehicles/frame-operation-vehicles";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -78,14 +78,14 @@ expectBadCallsRejected(
         deployVehicleAction(NOT_A_UUID, f.vehicleId),
       ),
       rejects("a non-UUID Fahrzeug-ID", INVALID_ID, (f) =>
-        deployVehicleAction(f.operationId, NOT_A_UUID),
+        deployVehicleAction(f.frameOperationId, NOT_A_UUID),
       ),
       rejects(
         "an unknown Fahrzeug",
         "Fahrzeug nicht gefunden oder deaktiviert.",
         (f) =>
           deployVehicleAction(
-            f.operationId,
+            f.frameOperationId,
             "00000000-0000-0000-0000-000000000099",
           ),
       ),
@@ -104,7 +104,7 @@ expectBadCallsRejected(
           rejects(
             `status ${String(status)}`,
             "Ungültiger Fahrzeugstatus.",
-            (f) => setVehicleStatusAction(f.operationVehicleId, status),
+            (f) => setVehicleStatusAction(f.frameOperationVehicleId, status),
           ),
       ),
     ],
@@ -116,7 +116,7 @@ expectBadCallsRejected(
         rejects(
           `Sprechwunsch ${String(request)}`,
           "Ungültiger Sprechwunsch.",
-          (f) => requestSpeechAction(f.operationVehicleId, request),
+          (f) => requestSpeechAction(f.frameOperationVehicleId, request),
         ),
       ),
     ],
@@ -137,7 +137,7 @@ expectBadCallsRejected(
         rejects(
           `Besatzung ${JSON.stringify(crew)}`,
           "Die Besatzung muss aus ganzen Zahlen von 0 bis 99 bestehen.",
-          (f) => setVehicleCrewAction(f.operationVehicleId, crew as never),
+          (f) => setVehicleCrewAction(f.frameOperationVehicleId, crew as never),
         ),
       ),
     ],
@@ -146,21 +146,21 @@ expectBadCallsRejected(
         linkVehicleSymbolAction(NOT_A_UUID, f.symbolId),
       ),
       rejects("a non-UUID Kartenzeichen-ID", INVALID_ID, (f) =>
-        linkVehicleSymbolAction(f.operationVehicleId, NOT_A_UUID),
+        linkVehicleSymbolAction(f.frameOperationVehicleId, NOT_A_UUID),
       ),
       rejects(
         "an unknown Kartenzeichen",
         "Kartenzeichen nicht gefunden.",
         (f) =>
           linkVehicleSymbolAction(
-            f.operationVehicleId,
+            f.frameOperationVehicleId,
             "00000000-0000-0000-0000-000000000099",
           ),
       ),
       rejects(
         "unlinking without a link",
         "Das Fahrzeug ist mit keinem Kartenzeichen verknüpft.",
-        (f) => linkVehicleSymbolAction(f.operationVehicleId, null),
+        (f) => linkVehicleSymbolAction(f.frameOperationVehicleId, null),
       ),
     ],
     createVehicleSymbolAction: [
@@ -168,10 +168,10 @@ expectBadCallsRejected(
         createVehicleSymbolAction(NOT_A_UUID, 50, 8),
       ),
       rejects("a latitude of 91", "Ungültige Koordinaten.", (f) =>
-        createVehicleSymbolAction(f.operationVehicleId, 91, 8),
+        createVehicleSymbolAction(f.frameOperationVehicleId, 91, 8),
       ),
       rejects("a longitude as text", "Ungültige Koordinaten.", (f) =>
-        createVehicleSymbolAction(f.operationVehicleId, 50, "8" as never),
+        createVehicleSymbolAction(f.frameOperationVehicleId, 50, "8" as never),
       ),
     ],
     acknowledgeSpeechRequestAction: [
@@ -181,7 +181,7 @@ expectBadCallsRejected(
       rejects(
         "a vehicle without Sprechwunsch",
         "Es gibt keinen offenen Sprechwunsch.",
-        (f) => acknowledgeSpeechRequestAction(f.operationVehicleId),
+        (f) => acknowledgeSpeechRequestAction(f.frameOperationVehicleId),
       ),
     ],
   },
@@ -206,7 +206,10 @@ expectForeignObjectsRejected(
 describe("vehicle actions", () => {
   it("deploys and releases a vehicle in the name of the logged-in user and tells the open views", async () => {
     state.token = await signInAs(db(), "anna", "fuehrung");
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     const vehicle = await createVehicle(
       db(),
       {
@@ -224,10 +227,10 @@ describe("vehicle actions", () => {
       expect(await deployVehicleAction(op.id, vehicle.id)).toEqual({});
     });
     expect(events).toBe(1);
-    const [deployed] = await listOperationVehicles(db(), op.id);
+    const [deployed] = await listFrameOperationVehicles(db(), op.id);
     expect(await releaseVehicleAction(deployed.id)).toEqual({});
 
-    expect(await listOperationVehicles(db(), op.id)).toEqual([]);
+    expect(await listFrameOperationVehicles(db(), op.id)).toEqual([]);
     expect(
       (await listEntries(db(), op.id))
         .filter((e) => e.type.startsWith("fahrzeug"))
@@ -240,7 +243,10 @@ describe("vehicle actions", () => {
 
   it("reports a vehicle deployed already as a form error", async () => {
     state.token = await signInAs(db(), "anna", "fuehrung");
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     const vehicle = await createVehicle(
       db(),
       {
@@ -260,8 +266,14 @@ describe("vehicle actions", () => {
   });
 
   it("lets Mitarbeit change status and Sprechwunsch only in its own Einsatz", async () => {
-    const op = await insertOperation(db(), { name: "Lage", description: null });
-    const other = await insertOperation(db(), { name: "B", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "B",
+      description: null,
+    });
     const vehicle = await createVehicle(
       db(),
       {
@@ -275,7 +287,7 @@ describe("vehicle actions", () => {
       "chef",
     );
     const deployed = await deployVehicle(db(), {
-      operationId: other.id,
+      frameOperationId: other.id,
       vehicleId: vehicle.id,
       actor: "anna",
     });
@@ -302,7 +314,9 @@ describe("vehicle actions", () => {
     ]) {
       await expect(call()).rejects.toMatchObject({ redirectTo: "/operations" });
     }
-    expect((await listOperationVehicles(db(), other.id))[0].status).toBe(2);
+    expect((await listFrameOperationVehicles(db(), other.id))[0].status).toBe(
+      2,
+    );
 
     await assignMember(db(), other.id, carla.id, "anna");
     expect(await setVehicleStatusAction(deployed.id, 3)).toEqual({});
@@ -329,8 +343,14 @@ describe("vehicle actions", () => {
 
   it("refuses to link a Kartenzeichen of another Einsatz, whoever asks", async () => {
     state.token = await signInAs(db(), "anna", "fuehrung");
-    const op = await insertOperation(db(), { name: "Lage", description: null });
-    const other = await insertOperation(db(), { name: "B", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "B",
+      description: null,
+    });
     const vehicle = await createVehicle(
       db(),
       {
@@ -344,12 +364,12 @@ describe("vehicle actions", () => {
       "chef",
     );
     const deployed = await deployVehicle(db(), {
-      operationId: op.id,
+      frameOperationId: op.id,
       vehicleId: vehicle.id,
       actor: "anna",
     });
     const foreign = await createMapSymbol(db(), {
-      operationId: other.id,
+      frameOperationId: other.id,
       composition: {},
       lat: 50,
       lng: 8,
@@ -358,8 +378,8 @@ describe("vehicle actions", () => {
       error: "Kartenzeichen nicht gefunden.",
     });
     expect(await createVehicleSymbolAction(deployed.id, 50, 8)).toEqual({});
-    expect((await listOperationVehicles(db(), op.id))[0].mapSymbolId).not.toBe(
-      foreign.id,
-    );
+    expect(
+      (await listFrameOperationVehicles(db(), op.id))[0].mapSymbolId,
+    ).not.toBe(foreign.id);
   });
 });

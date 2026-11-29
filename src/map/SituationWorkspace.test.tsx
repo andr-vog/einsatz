@@ -54,14 +54,14 @@ afterEach(() => {
 });
 
 describe("SituationWorkspace", () => {
-  it("hands the shell the operation, its view links and the live connection", async () => {
+  it("hands the shell the frame operation, its view links and the live connection", async () => {
     let fire: () => void = () => {};
     const eventsHook = vi.fn((_url: string, onChanged: () => void) => {
       fire = onChanged;
       return { connected: false };
     });
     renderWorkspace({
-      operationName: "Cyclassics 2026",
+      frameOperationName: "Cyclassics 2026",
       status: "closed",
       viewLinks: PANEL_CONTENT.viewLinks,
       eventsHook,
@@ -196,7 +196,7 @@ describe("SituationWorkspace", () => {
 
     it("creates a vehicle's Kartenzeichen in the middle of the Einsatz's standard view", async () => {
       const { props } = buildProps({
-        operationDefaultView: { lat: 53.5, lng: 10, zoom: 14 },
+        frameOperationDefaultView: { lat: 53.5, lng: 10, zoom: 14 },
       });
       props.vehicles.vehicles = [
         {
@@ -232,7 +232,7 @@ describe("SituationWorkspace", () => {
       const view = { lat: 53.5, lng: 10, zoom: 14 };
       const { props } = buildProps({
         factory: fakeMapAdapterFactory(view).factory,
-        operationDefaultView: view,
+        frameOperationDefaultView: view,
         symbols: [aSymbol({ id: "s0", lat: 53.5, lng: 10 })],
       });
       props.vehicles.vehicles = [

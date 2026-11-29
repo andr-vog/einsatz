@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import {
+  insertFrameOperation,
+  lockFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import { insertOperation, lockOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import {
   formatStrengthReportText,
@@ -20,12 +23,12 @@ import {
 type TestDb = Awaited<ReturnType<typeof freshDb>>;
 
 async function aStation(db: TestDb, name = "UHSt 3") {
-  const op = await insertOperation(db, {
+  const op = await insertFrameOperation(db, {
     name: "Cyclassics",
     description: null,
   });
   const station = await createStation(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     name,
     author: "anna",
   });
@@ -71,9 +74,9 @@ describe("recordStrengthReport", () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
 
-    const operationId = await record(db, station.id);
+    const frameOperationId = await record(db, station.id);
 
-    expect(operationId).toBe(op.id);
+    expect(frameOperationId).toBe(op.id);
     const entry = (await listEntries(db, op.id)).at(-1);
     expect(await listStrengthReports(db, op.id)).toEqual([
       {
@@ -146,7 +149,7 @@ describe("recordStrengthReport", () => {
   it("still accepts a report once the Gesamteinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
-    await closeOperation(db, op.id);
+    await closeFrameOperation(db, op.id);
 
     await record(db, station.id);
 
@@ -203,9 +206,9 @@ describe("correctStrengthReport", () => {
     const db = await freshDb();
     const { op, station, report } = await aReport(db);
 
-    const operationId = await correct(db, report.id, station.id);
+    const frameOperationId = await correct(db, report.id, station.id);
 
-    expect(operationId).toBe(op.id);
+    expect(frameOperationId).toBe(op.id);
     expect(await listStrengthReports(db, op.id)).toEqual([
       {
         ...report,
@@ -242,7 +245,7 @@ describe("correctStrengthReport", () => {
     const db = await freshDb();
     const { op, report } = await aReport(db);
     const other = await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "UHSt 4",
       author: "anna",
     });
@@ -321,7 +324,7 @@ describe("correctStrengthReport", () => {
   it("still corrects once the Gesamteinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station, report } = await aReport(db);
-    await closeOperation(db, op.id);
+    await closeFrameOperation(db, op.id);
 
     await correct(db, report.id, station.id);
 
@@ -389,9 +392,9 @@ describe("annulStrengthReport", () => {
     const { op, report } = await aReport(db);
     const entryBefore = (await listEntries(db, op.id)).at(-1);
 
-    const operationId = await annulStrengthReport(db, report.id);
+    const frameOperationId = await annulStrengthReport(db, report.id);
 
-    expect(operationId).toBe(op.id);
+    expect(frameOperationId).toBe(op.id);
     expect(await listStrengthReports(db, op.id)).toEqual([
       { ...report, state: "annulliert" },
     ]);
@@ -424,7 +427,7 @@ describe("annulStrengthReport", () => {
   it("still annuls once the Gesamteinsatz is closed", async () => {
     const db = await freshDb();
     const { op, report } = await aReport(db);
-    await closeOperation(db, op.id);
+    await closeFrameOperation(db, op.id);
 
     await annulStrengthReport(db, report.id);
 
@@ -459,7 +462,7 @@ describe("listStrengthReports", () => {
  */
 async function whileRenamingUnderLock(
   db: TestDb,
-  operationId: string,
+  frameOperationId: string,
   stationId: string,
   write: () => Promise<unknown>,
 ) {
@@ -472,7 +475,7 @@ async function whileRenamingUnderLock(
     release = r;
   });
   const rename = db.transaction(async (tx) => {
-    await lockOperation(tx, operationId);
+    await lockFrameOperation(tx, frameOperationId);
     await tx.query("UPDATE stations SET name = 'UHSt 3 Nord' WHERE id = $1", [
       stationId,
     ]);

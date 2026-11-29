@@ -16,11 +16,11 @@ vi.mock("next/headers", () => ({
 }));
 
 import { MAX_KML_BYTES } from "@/kml/kmz";
-import { assignMember } from "@/server/auth/operation-members";
+import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { MAX_UPLOAD_BYTES } from "@/server/image-overlays/image-upload";
-import { insertOperation } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import { multipartRequest } from "@/test/upload-request";
 import { formJson, handleUpload } from "./upload-route";
@@ -128,7 +128,10 @@ describe("formJson", () => {
 
   it("refuses with 403 whoever may not work in the Einsatz, before running anything", async () => {
     const db = state.db as Db;
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     for (const role of ["mitarbeit", "einsatzleiter_mobil"] as const) {
       const user = await insertUser(db, {
         username: role,
@@ -157,7 +160,10 @@ describe("formJson", () => {
 
   it("accepts an upload from a Mitarbeit assigned to the Einsatz", async () => {
     const db = state.db as Db;
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const carla = await insertUser(db, {
       username: "carla",
       passwordHash: "h",

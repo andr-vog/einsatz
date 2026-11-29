@@ -16,9 +16,12 @@ import {
   SituationMap,
 } from "./SituationMap";
 import { tokenGeocode } from "./token-geocode";
+import {
+  type LiveConnection,
+  useFrameOperationEvents,
+} from "./useFrameOperationEvents";
 import type { useMapFocus } from "./useMapFocus";
 import { useMapSearch } from "./useMapSearch";
-import { type LiveConnection, useOperationEvents } from "./useOperationEvents";
 import { useStalenessClock } from "./useStalenessClock";
 import type { MapView } from "./view";
 
@@ -28,8 +31,8 @@ export type TokenBasePath = "/view";
 /** Was der Server einer login-freien, token-gebundenen Kartenansicht mitgibt. */
 export interface ReadOnlySituationMapData {
   token: string;
-  operationId: string;
-  operationDefaultView: MapView | null;
+  frameOperationId: string;
+  frameOperationDefaultView: MapView | null;
   tileUrl: string;
   attribution: string;
   symbols: StatefulSymbol[];
@@ -57,8 +60,8 @@ export interface ReadOnlySituationMapSeams {
 export function ReadOnlySituationMap({
   basePath,
   token,
-  operationId,
-  operationDefaultView,
+  frameOperationId,
+  frameOperationDefaultView,
   tileUrl,
   attribution,
   symbols,
@@ -68,7 +71,7 @@ export function ReadOnlySituationMap({
   geocoderAttribution,
   onGeocode,
   factory,
-  eventsHook = useOperationEvents,
+  eventsHook = useFrameOperationEvents,
   focus,
   onSelect,
   homeButtonBottom,
@@ -111,8 +114,8 @@ export function ReadOnlySituationMap({
     <Box pos="relative" h="100dvh" w="100%">
       <SituationMap
         readOnly
-        operationId={operationId}
-        operationDefaultView={operationDefaultView}
+        frameOperationId={frameOperationId}
+        frameOperationDefaultView={frameOperationDefaultView}
         tileUrl={tileUrl}
         attribution={attribution}
         symbols={placed}
@@ -161,7 +164,7 @@ export function ReadOnlySituationMap({
         radius="xl"
         variant="default"
         aria-label="Zum Standard-Ausschnitt zurück"
-        disabled={!operationDefaultView}
+        disabled={!frameOperationDefaultView}
         style={{ zIndex: 500, boxShadow: "var(--mantine-shadow-md)" }}
         onClick={returnToDefaultView}
       >

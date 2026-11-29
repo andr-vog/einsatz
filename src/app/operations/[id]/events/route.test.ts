@@ -21,16 +21,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { setAccountActive } from "@/server/auth/account-admin";
+import {
+  assignMember,
+  unassignMember,
+} from "@/server/auth/frame-operation-members";
 import { createSession } from "@/server/auth/login";
-import { assignMember, unassignMember } from "@/server/auth/operation-members";
 import {
   deleteOtherSessionsOfUser,
   deleteSession,
   findUserBySessionToken,
 } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import { insertOperation } from "@/server/operations/operations";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
 import {
   elapse,
@@ -46,16 +49,17 @@ import { GET } from "./route";
 
 const db = () => state.db as Db;
 
-let operationId: string;
+let frameOperationId: string;
 
 beforeEach(async () => {
   state.db = await freshDb();
   state.token = await signIn(db());
-  operationId = await newOperation();
+  frameOperationId = await newFrameOperation();
 });
 
-async function newOperation(): Promise<string> {
-  return (await insertOperation(db(), { name: "Lage", description: null })).id;
+async function newFrameOperation(): Promise<string> {
+  return (await insertFrameOperation(db(), { name: "Lage", description: null }))
+    .id;
 }
 
 const sendAs: SendAs = async (caller) => {
@@ -91,7 +95,7 @@ describe("GET /operations/[id]/events", () => {
 describe("a Live-Verbindung of the Lageansicht", () => {
   useStreamClock();
 
-  const openLageansicht = async (id = operationId) =>
+  const openLageansicht = async (id = frameOperationId) =>
     expectAccepted(await openLiveEvents(id));
 
   async function signedInUserId(): Promise<string> {
@@ -162,13 +166,13 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     });
     const { token } = await createSession(db(), carla.id);
     state.token = token;
-    await expect(openLiveEvents(operationId)).rejects.toMatchObject({
+    await expect(openLiveEvents(frameOperationId)).rejects.toMatchObject({
       redirectTo: "/operations",
     });
 
-    await assignMember(db(), operationId, carla.id, "anna");
+    await assignMember(db(), frameOperationId, carla.id, "anna");
     const stream = await openLageansicht();
-    await unassignMember(db(), operationId, carla.id, "anna");
+    await unassignMember(db(), frameOperationId, carla.id, "anna");
     await elapse(WITHIN_A_HEARTBEAT);
 
     expect(stream.ended()).toBe(true);
@@ -176,7 +180,7 @@ describe("a Live-Verbindung of the Lageansicht", () => {
 
   it("stays open after its Einsatz was closed", async () => {
     const stream = await openLageansicht();
-    await closeOperation(db(), operationId);
+    await closeFrameOperation(db(), frameOperationId);
     await elapse(WITHIN_A_HEARTBEAT);
     expect(stream.ended()).toBe(false);
   });
@@ -186,15 +190,15 @@ describe("a Live-Verbindung of the Lageansicht", () => {
       Array.from({ length: 10 }, () => openLageansicht()),
     );
 
-    expect((await openLiveEvents(operationId)).status).toBe(429);
+    expect((await openLiveEvents(frameOperationId)).status).toBe(429);
 
     await open[0].close();
-    expectAccepted(await openLiveEvents(operationId));
+    expectAccepted(await openLiveEvents(frameOperationId));
   });
 
   it("still lets another user in when one user is at the limit", async () => {
     await Promise.all(Array.from({ length: 10 }, () => openLageansicht()));
     state.token = await signIn(db());
-    expectAccepted(await openLiveEvents(operationId));
+    expectAccepted(await openLiveEvents(frameOperationId));
   });
 });

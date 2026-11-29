@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
-import { listLogEntries } from "@/server/operationlog/operation-log";
-import { insertOperation } from "@/server/operations/operations";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -9,15 +9,18 @@ import {
   endAssignmentsOf,
   isMember,
   listAssignableUsers,
+  listFrameOperationIdsOfMember,
   listMembers,
-  listOperationIdsOfMember,
   unassignMember,
-} from "./operation-members";
+} from "./frame-operation-members";
 import { insertUser, type Role } from "./users";
 
 async function setup() {
   const db = await freshDb();
-  const op = await insertOperation(db, { name: "Lage", description: null });
+  const op = await insertFrameOperation(db, {
+    name: "Lage",
+    description: null,
+  });
   return { db, op };
 }
 
@@ -148,20 +151,23 @@ describe("listAssignableUsers", () => {
   });
 });
 
-describe("listOperationIdsOfMember", () => {
+describe("listFrameOperationIdsOfMember", () => {
   it("names the Einsätze a Nutzer is assigned to", async () => {
     const { db, op } = await setup();
-    await insertOperation(db, { name: "B", description: null });
+    await insertFrameOperation(db, { name: "B", description: null });
     const carla = await aUser(db, "carla");
     await assignMember(db, op.id, carla.id, "anna");
-    expect(await listOperationIdsOfMember(db, carla.id)).toEqual([op.id]);
+    expect(await listFrameOperationIdsOfMember(db, carla.id)).toEqual([op.id]);
   });
 });
 
 describe("endAssignmentsOf", () => {
   it("ends every Zuweisung of a Nutzer and records it in each Einsatz", async () => {
     const { db, op } = await setup();
-    const other = await insertOperation(db, { name: "B", description: null });
+    const other = await insertFrameOperation(db, {
+      name: "B",
+      description: null,
+    });
     const carla = await aUser(db, "carla");
     const dora = await aUser(db, "dora");
     await assignMember(db, op.id, carla.id, "anna");
@@ -172,7 +178,7 @@ describe("endAssignmentsOf", () => {
       endAssignmentsOf(tx, carla.id, "chef", "Konto deaktiviert"),
     );
 
-    expect(await listOperationIdsOfMember(db, carla.id)).toEqual([]);
+    expect(await listFrameOperationIdsOfMember(db, carla.id)).toEqual([]);
     expect(await isMember(db, op.id, dora.id)).toBe(true);
     for (const id of [op.id, other.id]) {
       expect((await listLogEntries(db, id)).at(-1)).toMatchObject({

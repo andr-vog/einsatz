@@ -22,7 +22,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { getOperation, insertOperation } from "@/server/operations/operations";
+import {
+  getFrameOperation,
+  insertFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -65,23 +68,23 @@ expectBadCallsRejected(
         setDefaultViewAction(NOT_A_UUID, { lat: 50, lng: 8, zoom: 10 }),
       ),
       rejects("a view of null", INVALID_VIEW, (f) =>
-        setDefaultViewAction(f.operationId, null as Bad),
+        setDefaultViewAction(f.frameOperationId, null as Bad),
       ),
       rejects("a view as text", INVALID_VIEW, (f) =>
-        setDefaultViewAction(f.operationId, "Hamburg" as Bad),
+        setDefaultViewAction(f.frameOperationId, "Hamburg" as Bad),
       ),
       rejects("a view as an array", INVALID_VIEW, (f) =>
-        setDefaultViewAction(f.operationId, [] as Bad),
+        setDefaultViewAction(f.frameOperationId, [] as Bad),
       ),
       rejects("a zoom of NaN", "Ungültige Zoomstufe.", (f) =>
-        setDefaultViewAction(f.operationId, {
+        setDefaultViewAction(f.frameOperationId, {
           lat: 50,
           lng: 8,
           zoom: Number.NaN,
         }),
       ),
       rejects("a lat as a BigInt", "Ungültige Koordinaten.", (f) =>
-        setDefaultViewAction(f.operationId, {
+        setDefaultViewAction(f.frameOperationId, {
           lat: BigInt(50) as Bad,
           lng: 8,
           zoom: 10,
@@ -101,7 +104,10 @@ expectForeignObjectsRejected(
 describe("setDefaultViewAction", () => {
   it("stores the Einsatz's default view and tells open clients", async () => {
     await actAs("fuehrung");
-    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
     const view = { lat: 53.55, lng: 9.99, zoom: 12 };
     const { result, events } = await liveEventsFor(op.id, () =>
       setDefaultViewAction(op.id, view),
@@ -109,6 +115,6 @@ describe("setDefaultViewAction", () => {
 
     expect(result).toEqual({});
     expect(events).toBe(1);
-    expect((await getOperation(db(), op.id))?.defaultView).toEqual(view);
+    expect((await getFrameOperation(db(), op.id))?.defaultView).toEqual(view);
   });
 });

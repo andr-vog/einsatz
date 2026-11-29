@@ -1,13 +1,13 @@
 "use server";
 
-import { requireOperationRight } from "@/server/auth/current-user";
+import { requireFrameOperationRight } from "@/server/auth/current-user";
 import { geocodeQuery } from "@/server/geocoder/geocode-service";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 
 export async function geocodeAddressAction(
-  operationId: string,
+  frameOperationId: string,
   query: string,
 ): Promise<GeoHit[]> {
-  await requireOperationRight("einsätze-mitarbeiten", operationId);
+  await requireFrameOperationRight("einsätze-mitarbeiten", frameOperationId);
   return geocodeQuery(query);
 }

@@ -268,12 +268,12 @@ describe("overlay file storage", () => {
 
   it.each(["..", "../x", ""])(
     "refuses to store an image for the non-UUID id %j, creating nothing",
-    async (operationId) => {
+    async (frameOperationId) => {
       const parent = dirname(uploadsDir());
       const before = await readdir(parent);
       await expect(
-        storeOverlayImage(operationId, Buffer.from("x")),
-      ).rejects.toThrow(`not a UUID: ${JSON.stringify(operationId)}`);
+        storeOverlayImage(frameOperationId, Buffer.from("x")),
+      ).rejects.toThrow(`not a UUID: ${JSON.stringify(frameOperationId)}`);
       expect(await readdir(parent)).toEqual(before);
       expect(await readdir(uploadsDir())).toEqual([]);
     },

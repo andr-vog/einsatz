@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/server/db/pg";
+import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
 import { openLiveConnection } from "@/server/events/live-connections";
-import { subscribeOperation } from "@/server/events/operation-events";
-import { operationEventStream } from "@/server/events/sse";
+import { frameOperationEventStream } from "@/server/events/sse";
 import { resolveViewAccess } from "@/server/viewlinks/view-links";
 
 const LIVE_CONNECTIONS_PER_VIEW_LINK = 50;
@@ -22,11 +22,12 @@ export async function GET(
   if (!release) {
     return new NextResponse("Zu viele Live-Verbindungen", { status: 429 });
   }
-  return operationEventStream({
-    subscribe: (notify) => subscribeOperation(access.operationId, notify),
+  return frameOperationEventStream({
+    subscribe: (notify) =>
+      subscribeFrameOperation(access.frameOperationId, notify),
     stillAllowed: async () =>
-      (await resolveViewAccess(getDb(), token))?.operationId ===
-      access.operationId,
+      (await resolveViewAccess(getDb(), token))?.frameOperationId ===
+      access.frameOperationId,
     onClose: release,
   });
 }

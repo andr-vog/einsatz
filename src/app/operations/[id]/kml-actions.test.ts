@@ -33,8 +33,8 @@ vi.mock("@/server/kml/kml-import", () => ({
   },
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createKmlOverlay, listKmlOverlays } from "@/server/kml/kml-overlays";
-import { insertOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import {
   type ActAs,
@@ -94,23 +94,23 @@ expectBadCallsRejected(
         addKmlUrlAction(NOT_A_UUID, "Pegel", URL),
       ),
       rejects("a name as a number", "Der Name muss Text sein.", (f) =>
-        addKmlUrlAction(f.operationId, 7 as Bad, URL),
+        addKmlUrlAction(f.frameOperationId, 7 as Bad, URL),
       ),
       rejects("a name of 201", tooLong("Der Name", "200"), (f) =>
-        addKmlUrlAction(f.operationId, text(201), URL),
+        addKmlUrlAction(f.frameOperationId, text(201), URL),
       ),
       rejects("a URL of null", "Die KML-URL muss Text sein.", (f) =>
-        addKmlUrlAction(f.operationId, "Pegel", null as Bad),
+        addKmlUrlAction(f.frameOperationId, "Pegel", null as Bad),
       ),
       rejects("a URL of 2,001", tooLong("Die KML-URL", "2.000"), (f) =>
         addKmlUrlAction(
-          f.operationId,
+          f.frameOperationId,
           "Pegel",
           `https://example.org/${text(2001 - 20)}`,
         ),
       ),
       rejects("a URL of blanks", "Bitte eine KML-URL angeben.", (f) =>
-        addKmlUrlAction(f.operationId, "Pegel", "   "),
+        addKmlUrlAction(f.frameOperationId, "Pegel", "   "),
       ),
     ],
     setKmlVisibilityAction: [
@@ -118,7 +118,8 @@ expectBadCallsRejected(
       rejects(
         'visible as "yes"',
         "Die Sichtbarkeit muss wahr oder falsch sein.",
-        (f) => setKmlVisibilityAction(f.operationId, f.kmlId, "yes" as Bad),
+        (f) =>
+          setKmlVisibilityAction(f.frameOperationId, f.kmlId, "yes" as Bad),
       ),
     ],
     reloadKmlAction: idCalls("kmlId", reloadKmlAction),
@@ -155,7 +156,7 @@ describe("addKmlUrlAction", () => {
   beforeEach(() => actAs("fuehrung"));
 
   it("adds the KML-Ebene fetched from the trimmed URL and tells open clients", async () => {
-    const op = await anOperation();
+    const op = await aFrameOperation();
 
     const { result, events } = await liveEventsFor(op.id, () =>
       addKmlUrlAction(op.id, "Pegel", `  ${URL} `),
@@ -175,7 +176,7 @@ describe("addKmlUrlAction", () => {
   });
 
   it("fetches a KML URL of 2,000 characters", async () => {
-    const op = await anOperation();
+    const op = await aFrameOperation();
     const url = `https://example.org/${text(2000 - 20)}`;
 
     expect(await addKmlUrlAction(op.id, "Pegel", url)).toEqual({});
@@ -192,7 +193,7 @@ describe("addKmlUrlAction", () => {
     ],
     ["of blanks", "Bitte eine KML-URL angeben.", "   "],
   ])("rejects a KML URL %s before fetching it", async (_, error, url) => {
-    const op = await anOperation();
+    const op = await aFrameOperation();
 
     expect(await addKmlUrlAction(op.id, "Pegel", url as Bad)).toEqual({
       error,
@@ -210,8 +211,8 @@ describe("addKmlUrlAction", () => {
     expect(state.fetchedUrls).toEqual([]);
   });
 
-  expectLoadingFailuresHandled((operationId) =>
-    addKmlUrlAction(operationId, "Neu", URL),
+  expectLoadingFailuresHandled((frameOperationId) =>
+    addKmlUrlAction(frameOperationId, "Neu", URL),
   );
 });
 
@@ -287,7 +288,7 @@ describe("removeKmlAction", () => {
  * unexpected error, and no fetch before the login.
  */
 function expectLoadingFailuresHandled(
-  call: (operationId: string, kmlId: string) => Promise<unknown>,
+  call: (frameOperationId: string, kmlId: string) => Promise<unknown>,
 ): void {
   it("shows a ValidationError of the loading, logs nothing and changes nothing", async () => {
     const { op, kml } = await aKmlLayer();
@@ -332,14 +333,14 @@ function expectLoadingFailuresHandled(
   });
 }
 
-function anOperation() {
-  return insertOperation(db(), { name: "Lage", description: null });
+function aFrameOperation() {
+  return insertFrameOperation(db(), { name: "Lage", description: null });
 }
 
 async function aKmlLayer() {
-  const op = await anOperation();
+  const op = await aFrameOperation();
   const kml = await createKmlOverlay(db(), {
-    operationId: op.id,
+    frameOperationId: op.id,
     sourceType: "url",
     sourceUrl: URL,
     name: "Pegel",

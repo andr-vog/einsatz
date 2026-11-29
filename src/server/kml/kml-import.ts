@@ -1,5 +1,5 @@
 import type { Queryable } from "@/server/db/db";
-import { requireOperation } from "@/server/operations/operations";
+import { requireFrameOperation } from "@/server/frame-operations/frame-operations";
 import { trimmedName } from "@/server/validation";
 import { createFetchBudget } from "./fetch-budget";
 import {
@@ -15,16 +15,16 @@ import { createKmlOverlay } from "./kml-overlays";
  *  ist ihr Dateiname. */
 export async function addKmlFile(
   db: Queryable,
-  input: { operationId: string; name: unknown; content: string },
+  input: { frameOperationId: string; name: unknown; content: string },
 ): Promise<void> {
   const name = trimmedName(input.name, "Der Dateiname");
   enforceKmlSizeLimit(input.content);
   assertKmlDocument(input.content, "Die Datei ist keine KML- oder KMZ-Datei.");
-  await requireOperation(db, input.operationId);
+  await requireFrameOperation(db, input.frameOperationId);
   // KMZ-Dateien aus Google „Meine Karten“ enthalten oft nur einen
   // NetworkLink; dessen Ziel serverseitig auflösen, damit Geometrie erscheint.
   await createKmlOverlay(db, {
-    operationId: input.operationId,
+    frameOperationId: input.frameOperationId,
     sourceType: "file",
     sourceUrl: null,
     name,

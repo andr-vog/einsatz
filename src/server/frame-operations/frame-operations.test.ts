@@ -3,17 +3,17 @@ import type { MapView } from "@/map/view";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
-  getOperation,
-  insertOperation,
-  listOperations,
+  getFrameOperation,
+  insertFrameOperation,
+  listFrameOperations,
   setDefaultView,
-  setOperationStatus,
-} from "./operations";
+  setFrameOperationStatus,
+} from "./frame-operations";
 
-describe("operations repository", () => {
-  it("inserts an active operation and reads it back", async () => {
+describe("frame operations repository", () => {
+  it("inserts an active frame operation and reads it back", async () => {
     const db = await freshDb();
-    const created = await insertOperation(db, {
+    const created = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: "Deich Nord",
     });
@@ -25,48 +25,50 @@ describe("operations repository", () => {
     expect(created.startedAt).toBeInstanceOf(Date);
     expect(created.defaultView).toBeNull();
 
-    const found = await getOperation(db, created.id);
+    const found = await getFrameOperation(db, created.id);
     expect(found).toMatchObject({ id: created.id, name: "Hochwasser" });
   });
 
-  it("returns null for an unknown operation", async () => {
+  it("returns null for an unknown frame operation", async () => {
     const db = await freshDb();
     expect(
-      await getOperation(db, "00000000-0000-0000-0000-000000000000"),
+      await getFrameOperation(db, "00000000-0000-0000-0000-000000000000"),
     ).toBeNull();
   });
 
   it("returns null for an id that is not a UUID", async () => {
     const db = await freshDb();
-    expect(await getOperation(db, "marker-icon.png")).toBeNull();
+    expect(await getFrameOperation(db, "marker-icon.png")).toBeNull();
   });
 
-  it("finds an operation by its id in upper case", async () => {
+  it("finds a frame operation by its id in upper case", async () => {
     const db = await freshDb();
-    const created = await insertOperation(db, {
+    const created = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
-    expect(await getOperation(db, created.id.toUpperCase())).toMatchObject({
-      id: created.id,
-    });
+    expect(await getFrameOperation(db, created.id.toUpperCase())).toMatchObject(
+      {
+        id: created.id,
+      },
+    );
   });
 
-  it("persists a default map view that reads back on the operation", async () => {
+  it("persists a default map view that reads back on the frame operation", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, {
+    const op = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
     await setDefaultView(db, op.id, { lat: 53.55, lng: 9.99, zoom: 13 });
 
-    const reloaded = await getOperation(db, op.id);
+    const reloaded = await getFrameOperation(db, op.id);
     expect(reloaded?.defaultView).toEqual({ lat: 53.55, lng: 9.99, zoom: 13 });
   });
 
   it("stores only the position and zoom of a default view", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, {
+    const op = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
@@ -74,7 +76,7 @@ describe("operations repository", () => {
 
     await setDefaultView(db, op.id, view);
 
-    const reloaded = await getOperation(db, op.id);
+    const reloaded = await getFrameOperation(db, op.id);
     expect(reloaded?.defaultView).toStrictEqual({
       lat: 53.55,
       lng: 9.99,
@@ -84,7 +86,7 @@ describe("operations repository", () => {
 
   it("rejects a default view with invalid coordinates or zoom, writing nothing", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, {
+    const op = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
@@ -100,28 +102,28 @@ describe("operations repository", () => {
       set({ lat: 53.55, lng: 9.99, zoom: -1 }),
     ).rejects.toBeInstanceOf(ValidationError);
 
-    expect((await getOperation(db, op.id))?.defaultView).toBeNull();
+    expect((await getFrameOperation(db, op.id))?.defaultView).toBeNull();
   });
 
   it("accepts a default view at the tile-layer max zoom (19)", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, {
+    const op = await insertFrameOperation(db, {
       name: "Hochwasser",
       description: null,
     });
     await setDefaultView(db, op.id, { lat: 53.55, lng: 9.99, zoom: 19 });
-    expect((await getOperation(db, op.id))?.defaultView).toEqual({
+    expect((await getFrameOperation(db, op.id))?.defaultView).toEqual({
       lat: 53.55,
       lng: 9.99,
       zoom: 19,
     });
   });
 
-  it("lists all operations, newest first", async () => {
+  it("lists all frame operations, newest first", async () => {
     const db = await freshDb();
-    await insertOperation(db, { name: "Erst", description: null });
-    await insertOperation(db, { name: "Zweit", description: null });
-    const all = await listOperations(db);
+    await insertFrameOperation(db, { name: "Erst", description: null });
+    await insertFrameOperation(db, { name: "Zweit", description: null });
+    const all = await listFrameOperations(db);
     expect(all).toHaveLength(2);
     expect(all.map((o) => o.name)).toContain("Erst");
     expect(all.map((o) => o.name)).toContain("Zweit");
@@ -131,30 +133,33 @@ describe("operations repository", () => {
 describe("an Einsatz in the database", () => {
   it("cannot be deleted, whether running or closed", async () => {
     const db = await freshDb();
-    const running = await insertOperation(db, {
+    const running = await insertFrameOperation(db, {
       name: "Läuft",
       description: null,
     });
-    const closed = await insertOperation(db, {
+    const closed = await insertFrameOperation(db, {
       name: "Ruhig",
       description: null,
     });
-    await setOperationStatus(db, closed.id, "closed");
+    await setFrameOperationStatus(db, closed.id, "closed");
 
     for (const op of [running, closed]) {
       await expect(
         db.query("DELETE FROM frame_operations WHERE id = $1", [op.id]),
       ).rejects.toThrow(/Rahmeneinsätze lassen sich nicht löschen/);
-      expect(await getOperation(db, op.id)).not.toBeNull();
+      expect(await getFrameOperation(db, op.id)).not.toBeNull();
     }
   });
 
   it("cannot be emptied with TRUNCATE either", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     await expect(db.query("TRUNCATE frame_operations CASCADE")).rejects.toThrow(
       /Rahmeneinsätze lassen sich nicht löschen/,
     );
-    expect(await getOperation(db, op.id)).not.toBeNull();
+    expect(await getFrameOperation(db, op.id)).not.toBeNull();
   });
 });

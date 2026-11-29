@@ -11,7 +11,7 @@ export type KmlSourceType = "file" | "url";
 
 export interface KmlOverlay {
   id: string;
-  operationId: string;
+  frameOperationId: string;
   sourceType: KmlSourceType;
   sourceUrl: string | null;
   name: string;
@@ -31,7 +31,7 @@ interface KmlRow {
 
 const toOverlay = (row: KmlRow): KmlOverlay => ({
   id: row.id,
-  operationId: row.frame_operation_id,
+  frameOperationId: row.frame_operation_id,
   sourceType: row.source_type,
   sourceUrl: row.source_url,
   name: row.name,
@@ -49,14 +49,14 @@ const COLUMNS =
 export async function createKmlOverlay(
   db: Queryable,
   input: {
-    operationId: string;
+    frameOperationId: string;
     sourceType: KmlSourceType;
     sourceUrl: string | null;
     name: unknown;
     content: string;
   },
 ): Promise<KmlOverlay> {
-  assertUuid(input.operationId);
+  assertUuid(input.frameOperationId);
   const name = trimmedName(input.name) || (input.sourceUrl ?? "KML-Datei");
   const { rows } = await db.query<KmlRow>(
     `INSERT INTO kml_overlays (id, frame_operation_id, source_type, source_url, name, content)
@@ -64,7 +64,7 @@ export async function createKmlOverlay(
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
-      input.operationId,
+      input.frameOperationId,
       input.sourceType,
       input.sourceUrl,
       name,
@@ -76,56 +76,56 @@ export async function createKmlOverlay(
 
 export async function listKmlOverlays(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<KmlOverlay[]> {
   const { rows } = await db.query<KmlRow>(
     `SELECT ${COLUMNS} FROM kml_overlays WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map(toOverlay);
 }
 
 export async function setKmlVisibility(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   visible: boolean,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   assertBoolean(visible, "Die Sichtbarkeit");
   const { rows } = await db.query(
     "UPDATE kml_overlays SET visible = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, visible],
+    [frameOperationId, id, visible],
   );
   assertFound(rows);
 }
 
 export async function updateKmlContent(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   content: string,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   const { rows } = await db.query(
     "UPDATE kml_overlays SET content = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, content],
+    [frameOperationId, id, content],
   );
   assertFound(rows);
 }
 
 export async function deleteKmlOverlay(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   const { rows } = await db.query(
     "DELETE FROM kml_overlays WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id],
+    [frameOperationId, id],
   );
   assertFound(rows);
 }
@@ -137,28 +137,33 @@ export async function deleteKmlOverlay(
  */
 export async function reloadKmlOverlay(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   fetcher: (url: string) => Promise<string>,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
-  const overlay = await getKmlOverlay(db, operationId, id);
+  const overlay = await getKmlOverlay(db, frameOperationId, id);
   if (!overlay) throw new ValidationError(NOT_FOUND);
   if (overlay.sourceType !== "url" || !overlay.sourceUrl) {
     throw new ValidationError("Nur URL-Quellen können neu geladen werden.");
   }
-  await updateKmlContent(db, operationId, id, await fetcher(overlay.sourceUrl));
+  await updateKmlContent(
+    db,
+    frameOperationId,
+    id,
+    await fetcher(overlay.sourceUrl),
+  );
 }
 
 async function getKmlOverlay(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<KmlOverlay | null> {
   const { rows } = await db.query<KmlRow>(
     `SELECT ${COLUMNS} FROM kml_overlays WHERE frame_operation_id = $1 AND id = $2`,
-    [operationId, id],
+    [frameOperationId, id],
   );
   return rows[0] ? toOverlay(rows[0]) : null;
 }

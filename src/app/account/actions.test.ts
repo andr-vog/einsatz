@@ -24,7 +24,7 @@ import { freshDb } from "@/test/db";
 import {
   PASSWORD as FIXTURE_PASSWORD,
   type Fixture,
-} from "@/test/operation-fixture";
+} from "@/test/frame-operation-fixture";
 import { signIn } from "@/test/sign-in";
 
 // The limiter is process-wide and never reset: each test uses its own address.

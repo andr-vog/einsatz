@@ -8,7 +8,7 @@ import type { Queryable } from "@/server/db/db";
  */
 export async function listCorrespondents(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<string[]> {
   const { rows } = await db.query<{ correspondent: string }>(
     `SELECT DISTINCT ON (lower(correspondent)) correspondent
@@ -21,7 +21,7 @@ export async function listCorrespondents(
           WHERE frame_operation_id = $1 AND state = 'gueltig' AND party IS NOT NULL
        ) AS uses
       ORDER BY lower(correspondent), used_at DESC`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map((row) => row.correspondent);
 }

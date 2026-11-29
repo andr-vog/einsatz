@@ -16,7 +16,7 @@ export const IMAGE_OVERLAY_NOT_FOUND = "Bild-Overlay nicht gefunden.";
 
 export interface ImageOverlay {
   id: string;
-  operationId: string;
+  frameOperationId: string;
   filePath: string;
   name: string;
   widthPx: number;
@@ -42,7 +42,7 @@ interface ImageRow {
 
 const toOverlay = (row: ImageRow): ImageOverlay => ({
   id: row.id,
-  operationId: row.frame_operation_id,
+  frameOperationId: row.frame_operation_id,
   filePath: row.file_path,
   name: row.name,
   widthPx: row.width_px,
@@ -78,7 +78,7 @@ function assertPlacement(placement: ImagePlacement): void {
 export async function createImageOverlay(
   db: Queryable,
   input: {
-    operationId: string;
+    frameOperationId: string;
     filePath: string;
     name: string;
     widthPx: number;
@@ -95,7 +95,7 @@ export async function createImageOverlay(
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
-      input.operationId,
+      input.frameOperationId,
       input.filePath,
       input.name,
       input.widthPx,
@@ -112,11 +112,11 @@ export async function createImageOverlay(
 
 export async function listImageOverlays(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
 ): Promise<ImageOverlay[]> {
   const { rows } = await db.query<ImageRow>(
     `SELECT ${COLUMNS} FROM image_overlays WHERE frame_operation_id = $1 ORDER BY created_at ASC`,
-    [operationId],
+    [frameOperationId],
   );
   return rows.map(toOverlay);
 }
@@ -135,17 +135,17 @@ export async function getImageOverlay(
 
 export async function updateImagePlacement(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   placement: ImagePlacement,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   assertPlacement(placement);
   const { rows } = await db.query(
     "UPDATE image_overlays SET center_lat = $3, center_lng = $4, scale_m = $5, rotation_deg = $6, opacity = $7 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
     [
-      operationId,
+      frameOperationId,
       id,
       placement.centerLat,
       placement.centerLng,
@@ -163,31 +163,38 @@ export async function updateImagePlacement(
  */
 export async function replaceImageOverlayFile(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   file: { filePath: string; name: string; widthPx: number; heightPx: number },
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   const { rows } = await db.query(
     "UPDATE image_overlays SET file_path = $3, name = $4, width_px = $5, height_px = $6 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, file.filePath, file.name, file.widthPx, file.heightPx],
+    [
+      frameOperationId,
+      id,
+      file.filePath,
+      file.name,
+      file.widthPx,
+      file.heightPx,
+    ],
   );
   assertFound(rows);
 }
 
 export async function setImageOverlayVisibility(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
   visible: boolean,
 ): Promise<void> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   assertBoolean(visible, "Die Sichtbarkeit");
   const { rows } = await db.query(
     "UPDATE image_overlays SET visible = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [operationId, id, visible],
+    [frameOperationId, id, visible],
   );
   assertFound(rows);
 }
@@ -195,14 +202,14 @@ export async function setImageOverlayVisibility(
 /** Löscht ein Bild-Overlay und liefert seine Datei, die der Aufrufer aufräumt. */
 export async function deleteImageOverlay(
   db: Queryable,
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<{ filePath: string }> {
-  assertUuid(operationId);
+  assertUuid(frameOperationId);
   assertUuid(id);
   const { rows } = await db.query<{ file_path: string }>(
     "DELETE FROM image_overlays WHERE frame_operation_id = $1 AND id = $2 RETURNING file_path",
-    [operationId, id],
+    [frameOperationId, id],
   );
   assertFound(rows);
   return { filePath: rows[0].file_path };

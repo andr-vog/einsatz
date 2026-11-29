@@ -10,7 +10,7 @@ import {
 import type { ViewExtent } from "./view";
 
 /** Die Uploads der Lageansicht; sie laufen über Route Handler. */
-export function useUploads(operationId: string) {
+export function useUploads(frameOperationId: string) {
   const router = useRouter();
   // Anders als eine Server Action aktualisiert ein Route Handler die Seite des
   // Hochladenden nicht von selbst.
@@ -23,10 +23,10 @@ export function useUploads(operationId: string) {
   };
   return {
     onAddKmlFile: (name: string, content: string) =>
-      refreshingAfter(uploadKmlFile(operationId, name, content)),
+      refreshingAfter(uploadKmlFile(frameOperationId, name, content)),
     onAddImage: (file: File, view: ViewExtent) =>
-      refreshingAfter(uploadImageOverlay(operationId, file, view)),
+      refreshingAfter(uploadImageOverlay(frameOperationId, file, view)),
     onReplaceImage: (id: string, file: File) =>
-      refreshingAfter(uploadReplacementImage(operationId, id, file)),
+      refreshingAfter(uploadReplacementImage(frameOperationId, id, file)),
   };
 }

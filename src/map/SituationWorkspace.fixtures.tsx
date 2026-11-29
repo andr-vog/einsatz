@@ -13,16 +13,16 @@ import {
 export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
   const fake = fakeMapAdapterFactory();
   const props: SituationWorkspaceProps = {
-    operationId: "op-x",
-    operationName: "Hochwasser",
+    frameOperationId: "op-x",
+    frameOperationName: "Hochwasser",
     status: "active",
     currentUsername: "anna",
     viewLinks: [],
     canShare: true,
     onCreateViewLink: vi.fn(succeed),
     onDeleteViewLink: vi.fn(succeed),
-    operationLog: [],
-    operationDefaultView: null,
+    frameOperationLog: [],
+    frameOperationDefaultView: null,
     tileUrl: "t",
     attribution: "© OpenStreetMap",
     symbols: [],

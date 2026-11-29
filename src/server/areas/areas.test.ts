@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AreaGeometry } from "@/map/area";
 import type { Db } from "@/server/db/db";
-import { insertOperation } from "@/server/operations/operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -12,8 +12,8 @@ import {
   updateAreaStyle,
 } from "./areas";
 
-async function anOperation(db: Awaited<ReturnType<typeof freshDb>>) {
-  return insertOperation(db, { name: "Hochwasser", description: null });
+async function aFrameOperation(db: Awaited<ReturnType<typeof freshDb>>) {
+  return insertFrameOperation(db, { name: "Hochwasser", description: null });
 }
 
 const polygon: AreaGeometry = {
@@ -40,10 +40,10 @@ const circle: AreaGeometry = {
 describe("areas repository", () => {
   it("creates and lists areas with their geometry round-tripped, for all three shapes", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     for (const geometry of [polygon, line, circle]) {
       await createArea(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         geometry,
         color: "#e2001a",
         opacity: 0.4,
@@ -59,12 +59,12 @@ describe("areas repository", () => {
     ).toBe(true);
   });
 
-  it("scopes areas to their operation", async () => {
+  it("scopes areas to their frame operation", async () => {
     const db = await freshDb();
-    const a = await anOperation(db);
-    const b = await anOperation(db);
+    const a = await aFrameOperation(db);
+    const b = await aFrameOperation(db);
     await createArea(db, {
-      operationId: a.id,
+      frameOperationId: a.id,
       geometry: circle,
       color: "#000000",
       opacity: 0.5,
@@ -75,9 +75,9 @@ describe("areas repository", () => {
 
   it("updates style and geometry, and deletes", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const area = await createArea(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       geometry: polygon,
       color: "#000000",
       opacity: 0.5,
@@ -104,7 +104,7 @@ describe("areas repository", () => {
 
   it("rejects geometry with an out-of-range point", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const bad: AreaGeometry = {
       shape: "polygon",
       points: [
@@ -115,7 +115,7 @@ describe("areas repository", () => {
     };
     await expect(
       createArea(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         geometry: bad,
         color: "#e2001a",
         opacity: 0.4,
@@ -127,7 +127,7 @@ describe("areas repository", () => {
 
   it("rejects a circle with a non-positive radius", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const bad: AreaGeometry = {
       shape: "circle",
       center: { lat: 53.55, lng: 9.99 },
@@ -135,7 +135,7 @@ describe("areas repository", () => {
     };
     await expect(
       createArea(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         geometry: bad,
         color: "#e2001a",
         opacity: 0.4,
@@ -146,9 +146,9 @@ describe("areas repository", () => {
 
   it("rejects a style with opacity out of range", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const area = await createArea(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       geometry: polygon,
       color: "#e2001a",
       opacity: 0.4,
@@ -181,10 +181,10 @@ describe("areas repository", () => {
     },
   ])("rejects $name and stores nothing", async ({ geometry, message }) => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await expect(
       createArea(db, {
-        operationId: op.id,
+        frameOperationId: op.id,
         geometry,
         color: "#e2001a",
         opacity: 0.4,
@@ -197,7 +197,7 @@ describe("areas repository", () => {
 
 describe.each<{
   name: string;
-  change: (db: Db, operationId: string, id: string) => Promise<void>;
+  change: (db: Db, frameOperationId: string, id: string) => Promise<void>;
 }>([
   {
     name: "updateAreaStyle",
@@ -211,35 +211,35 @@ describe.each<{
   { name: "deleteArea", change: (db, op, id) => deleteArea(db, op, id) },
 ])("$name", ({ change }) => {
   async function anAreaIn(db: Db) {
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const area = await createArea(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       geometry: polygon,
       color: "#e2001a",
       opacity: 0.4,
       label: "Zone",
     });
-    return { operationId: op.id, areaId: area.id };
+    return { frameOperationId: op.id, areaId: area.id };
   }
 
   it("refuses a Bereich of another Einsatz and leaves it unchanged", async () => {
     const db = await freshDb();
-    const { operationId, areaId } = await anAreaIn(db);
-    const other = await anOperation(db);
-    const before = await listAreas(db, operationId);
+    const { frameOperationId, areaId } = await anAreaIn(db);
+    const other = await aFrameOperation(db);
+    const before = await listAreas(db, frameOperationId);
 
     await expect(change(db, other.id, areaId)).rejects.toThrow(
       new ValidationError("Bereich nicht gefunden."),
     );
-    expect(await listAreas(db, operationId)).toEqual(before);
+    expect(await listAreas(db, frameOperationId)).toEqual(before);
   });
 
   it("reports a Bereich that no longer exists", async () => {
     const db = await freshDb();
-    const { operationId, areaId } = await anAreaIn(db);
-    await deleteArea(db, operationId, areaId);
+    const { frameOperationId, areaId } = await anAreaIn(db);
+    await deleteArea(db, frameOperationId, areaId);
 
-    await expect(change(db, operationId, areaId)).rejects.toThrow(
+    await expect(change(db, frameOperationId, areaId)).rejects.toThrow(
       new ValidationError("Bereich nicht gefunden."),
     );
   });

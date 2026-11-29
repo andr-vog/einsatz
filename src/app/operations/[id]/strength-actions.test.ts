@@ -24,8 +24,8 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 import type { ActionResult } from "@/app/action-result";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
-import { insertOperation } from "@/server/operations/operations";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import {
@@ -44,12 +44,12 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { liveEventsFor } from "@/test/live-events";
 import {
   aJournalAndStrength,
   type Fixture,
   type JournalAndStrength,
-} from "@/test/operation-fixture";
+} from "@/test/frame-operation-fixture";
+import { liveEventsFor } from "@/test/live-events";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./strength-actions";
 
@@ -91,7 +91,7 @@ expectBadCallsRejected(
         createStationAction(NOT_A_UUID, "UHSt 2"),
       ),
       ...stationNameCalls((f, name) =>
-        createStationAction(f.operationId, name),
+        createStationAction(f.frameOperationId, name),
       ),
     ],
     renameStationAction: [
@@ -149,7 +149,7 @@ expectForeignObjectsRejected(
 describe("strength actions", () => {
   it("creates a Stelle in the name of the logged-in user", async () => {
     state.token = await signInAs(db(), "anna");
-    const op = await anOperation();
+    const op = await aFrameOperation();
 
     expect(await createStationAction(op.id, "UHSt 3")).toEqual({});
 
@@ -166,23 +166,23 @@ describe("strength actions", () => {
 
   it("reports a duplicate name as a form error", async () => {
     state.token = await signInAs(db(), "anna");
-    const { operationId } = await aStation();
+    const { frameOperationId } = await aStation();
 
-    expect(await createStationAction(operationId, "uhst 3")).toEqual({
+    expect(await createStationAction(frameOperationId, "uhst 3")).toEqual({
       error: "Eine Stelle mit diesem Namen gibt es schon.",
     });
   });
 
   it("renames a Stelle in the name of the logged-in user", async () => {
     state.token = await signInAs(db(), "bernd");
-    const { operationId, stationId } = await aStation();
+    const { frameOperationId, stationId } = await aStation();
 
     expect(await renameStationAction(stationId, "UHSt 3 Nord")).toEqual({});
 
-    expect((await listStations(db(), operationId)).map((s) => s.name)).toEqual([
-      "UHSt 3 Nord",
-    ]);
-    expect((await listEntries(db(), operationId)).at(-1)).toMatchObject({
+    expect(
+      (await listStations(db(), frameOperationId)).map((s) => s.name),
+    ).toEqual(["UHSt 3 Nord"]);
+    expect((await listEntries(db(), frameOperationId)).at(-1)).toMatchObject({
       text: "Stelle umbenannt: UHSt 3 → UHSt 3 Nord",
       author: "bernd",
     });
@@ -199,16 +199,16 @@ describe("strength actions", () => {
 
   it("records a Stärkemeldung in the name of the logged-in user", async () => {
     state.token = await signInAs(db(), "bernd");
-    const { operationId, stationId } = await aStation();
+    const { frameOperationId, stationId } = await aStation();
 
     expect(await recordStrengthReportAction(stationId, SOME_VALUES)).toEqual(
       {},
     );
 
-    expect(await listStrengthReports(db(), operationId)).toEqual([
+    expect(await listStrengthReports(db(), frameOperationId)).toEqual([
       expect.objectContaining(SOME_VALUES),
     ]);
-    expect((await listEntries(db(), operationId)).at(-1)).toMatchObject({
+    expect((await listEntries(db(), frameOperationId)).at(-1)).toMatchObject({
       text: "Stärkemeldung UHSt 3: 0/1/6/7, +2 zusätzlich, 9 Personen",
       author: "bernd",
     });
@@ -230,11 +230,11 @@ describe("strength actions", () => {
 
   it("reports the Gesamtstärke in the name of the logged-in user", async () => {
     state.token = await signInAs(db(), "clara");
-    const { operationId } = await aStationWithAReport();
+    const { frameOperationId } = await aStationWithAReport();
 
-    expect(await reportTotalStrengthAction(operationId)).toEqual({});
+    expect(await reportTotalStrengthAction(frameOperationId)).toEqual({});
 
-    expect((await listEntries(db(), operationId)).at(-1)).toMatchObject({
+    expect((await listEntries(db(), frameOperationId)).at(-1)).toMatchObject({
       type: "gesamtstärke-gemeldet",
       text: expect.stringMatching(
         /^Gesamtstärke gemeldet: 0\/1\/6\/7, \+2 zusätzlich, 9 Personen \(1 Stelle, älteste Meldung \d\d:\d\d\)$/,
@@ -245,7 +245,7 @@ describe("strength actions", () => {
 
   it("reports a Gesamtstärke without any report as a form error", async () => {
     state.token = await signInAs(db(), "clara");
-    const op = await anOperation();
+    const op = await aFrameOperation();
 
     expect(await reportTotalStrengthAction(op.id)).toEqual({
       error: "Es gibt noch keine gültige Stärkemeldung.",
@@ -254,7 +254,8 @@ describe("strength actions", () => {
 
   it("corrects a Stärkemeldung in the name of the logged-in user", async () => {
     state.token = await signInAs(db(), "clara");
-    const { operationId, stationId, reportId } = await aStationWithAReport();
+    const { frameOperationId, stationId, reportId } =
+      await aStationWithAReport();
 
     expect(
       await correctStrengthReportAction(reportId, stationId, {
@@ -263,8 +264,8 @@ describe("strength actions", () => {
       }),
     ).toEqual({});
 
-    expect((await listStrengthReports(db(), operationId))[0].crew).toBe(5);
-    expect((await listEntries(db(), operationId)).at(-1)).toMatchObject({
+    expect((await listStrengthReports(db(), frameOperationId))[0].crew).toBe(5);
+    expect((await listEntries(db(), frameOperationId)).at(-1)).toMatchObject({
       text: "Stärkemeldung UHSt 3: 0/1/5/6, +2 zusätzlich, 8 Personen",
       author: "clara",
     });
@@ -272,20 +273,20 @@ describe("strength actions", () => {
 
   it("annuls a Stärkemeldung", async () => {
     state.token = await signInAs(db(), "clara");
-    const { operationId, reportId } = await aStationWithAReport();
+    const { frameOperationId, reportId } = await aStationWithAReport();
 
     expect(await annulStrengthReportAction(reportId)).toEqual({});
 
-    expect((await listStrengthReports(db(), operationId))[0].state).toBe(
+    expect((await listStrengthReports(db(), frameOperationId))[0].state).toBe(
       "annulliert",
     );
   });
 
-  describe("reach every open Führungsansicht of the operation live", () => {
+  describe("reach every open Führungsansicht of the frame operation live", () => {
     it.each([
       [
         "creating a Stelle",
-        (s: Setting) => createStationAction(s.operationId, "Ziel"),
+        (s: Setting) => createStationAction(s.frameOperationId, "Ziel"),
       ],
       [
         "renaming a Stelle",
@@ -309,23 +310,23 @@ describe("strength actions", () => {
       ],
       [
         "reporting the Gesamtstärke",
-        (s: Setting) => reportTotalStrengthAction(s.operationId),
+        (s: Setting) => reportTotalStrengthAction(s.frameOperationId),
       ],
     ])("%s", async (_, act) => {
       state.token = await signInAs(db(), "dora");
       const setting = await aStationWithAReport();
 
       expect(
-        await liveEventsFor(setting.operationId, async () =>
+        await liveEventsFor(setting.frameOperationId, async () =>
           expect(await act(setting)).toEqual({}),
         ),
       ).toMatchObject({ events: 1 });
     });
 
-    it("but not those of another operation", async () => {
+    it("but not those of another frame operation", async () => {
       state.token = await signInAs(db(), "dora");
       const setting = await aStationWithAReport();
-      const other = await anOperation();
+      const other = await aFrameOperation();
 
       expect(
         await liveEventsFor(other.id, () =>
@@ -341,7 +342,7 @@ const namings: [
   string,
   (o: JournalAndStrength, name: Bad) => Promise<ActionResult>,
 ][] = [
-  ["a new Stelle", (o, name) => createStationAction(o.operationId, name)],
+  ["a new Stelle", (o, name) => createStationAction(o.frameOperationId, name)],
   ["renaming a Stelle", (o, name) => renameStationAction(o.stationId, name)],
 ];
 
@@ -369,7 +370,7 @@ describe.each(namings)("%s with the longest name allowed", (_, call) => {
 
     expect(await call(o, ` ${name} `)).toEqual({});
 
-    expect(await listStations(db(), o.operationId)).toContainEqual(
+    expect(await listStations(db(), o.frameOperationId)).toContainEqual(
       expect.objectContaining({ name }),
     );
   });
@@ -384,7 +385,7 @@ describe.each(reportings)("%s with the longest note allowed", (_, call) => {
 
     expect(await call(o, { ...SOME_VALUES, note: ` ${note}\n` })).toEqual({});
 
-    expect(await listStrengthReports(db(), o.operationId)).toContainEqual(
+    expect(await listStrengthReports(db(), o.frameOperationId)).toContainEqual(
       expect.objectContaining({ note }),
     );
   });
@@ -430,27 +431,27 @@ function strengthValuesCalls(
 }
 
 interface Setting {
-  operationId: string;
+  frameOperationId: string;
   stationId: string;
   reportId: string;
 }
 
-function anOperation() {
-  return insertOperation(db(), { name: "Cyclassics", description: null });
+function aFrameOperation() {
+  return insertFrameOperation(db(), { name: "Cyclassics", description: null });
 }
 
 /** Ein Einsatz mit der Stelle „UHSt 3“, angelegt vom angemeldeten Nutzer. */
 async function aStation() {
-  const op = await anOperation();
+  const op = await aFrameOperation();
   await createStationAction(op.id, "UHSt 3");
   const [station] = await listStations(db(), op.id);
-  return { operationId: op.id, stationId: station.id };
+  return { frameOperationId: op.id, stationId: station.id };
 }
 
 /** {@link aStation} mit einer Stärkemeldung über {@link SOME_VALUES}. */
 async function aStationWithAReport(): Promise<Setting> {
-  const { operationId, stationId } = await aStation();
+  const { frameOperationId, stationId } = await aStation();
   await recordStrengthReportAction(stationId, SOME_VALUES);
-  const [report] = await listStrengthReports(db(), operationId);
-  return { operationId, stationId, reportId: report.id };
+  const [report] = await listStrengthReports(db(), frameOperationId);
+  return { frameOperationId, stationId, reportId: report.id };
 }

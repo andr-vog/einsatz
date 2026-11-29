@@ -1,7 +1,7 @@
 import { STALE_TICK_MS } from "@/map/staleness";
 import type { Db } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
-import { publishOperationChanged } from "@/server/events/operation-events";
+import { publishFrameOperationChanged } from "@/server/events/frame-operation-events";
 import {
   applyTraccarPositions,
   markStaleTrackers,
@@ -39,8 +39,8 @@ export async function publishTraccarPositions(
   db: Db,
   positions: TraccarPosition[],
 ): Promise<void> {
-  for (const operationId of await applyTraccarPositions(db, positions)) {
-    publishOperationChanged(operationId);
+  for (const frameOperationId of await applyTraccarPositions(db, positions)) {
+    publishFrameOperationChanged(frameOperationId);
   }
 }
 
@@ -49,8 +49,8 @@ export async function publishStaleTrackers(
   db: Db,
   now: Date = new Date(),
 ): Promise<void> {
-  for (const operationId of await markStaleTrackers(db, now)) {
-    publishOperationChanged(operationId);
+  for (const frameOperationId of await markStaleTrackers(db, now)) {
+    publishFrameOperationChanged(frameOperationId);
   }
 }
 

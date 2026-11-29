@@ -3,30 +3,33 @@
 import { redirect } from "next/navigation";
 import { requireRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
-import { createOperation } from "@/server/operations/create-operation";
+import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import {
   formText,
   INVALID_FORM_DATA,
   ValidationError,
 } from "@/server/validation";
-import type { OperationFormState } from "./NewOperationForm";
+import type { FrameOperationFormState } from "./NewFrameOperationForm";
 
-export async function createOperationAction(
-  _prev: OperationFormState,
+export async function createFrameOperationAction(
+  _prev: FrameOperationFormState,
   formData: FormData,
-): Promise<OperationFormState> {
+): Promise<FrameOperationFormState> {
   await requireRight("einsätze-führen");
   if (!(formData instanceof FormData)) return { error: INVALID_FORM_DATA };
-  let operationId: string;
+  let frameOperationId: string;
   try {
     const name = formText(formData, "name", "Die Bezeichnung");
     const description = formText(formData, "description", "Die Beschreibung");
-    const operation = await createOperation(getDb(), { name, description });
-    operationId = operation.id;
+    const frameOperation = await createFrameOperation(getDb(), {
+      name,
+      description,
+    });
+    frameOperationId = frameOperation.id;
   } catch (error) {
     if (error instanceof ValidationError) return { error: error.message };
     throw error;
   }
 
-  redirect(`/operations/${operationId}`);
+  redirect(`/operations/${frameOperationId}`);
 }

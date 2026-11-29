@@ -2,7 +2,7 @@ import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { appendEntry } from "@/server/journal/journal";
 import { trimmedText, ValidationError } from "@/server/validation";
-import { insertOperation, type Operation } from "./operations";
+import { type FrameOperation, insertFrameOperation } from "./frame-operations";
 
 /** Automatischer ETB-Eintrag, der beim Eröffnen eines Einsatzes entsteht. */
 export const OPERATION_OPENED_ENTRY_TEXT = "Einsatz eröffnet";
@@ -14,10 +14,10 @@ const MAX_DESCRIPTION_LENGTH = 2000;
  * Eröffnet einen Einsatz: validiert die Bezeichnung, legt den Einsatz an und
  * schreibt atomar den automatischen ETB-Eröffnungseintrag.
  */
-export async function createOperation(
+export async function createFrameOperation(
   db: Db,
   input: { name: string; description?: string },
-): Promise<Operation> {
+): Promise<FrameOperation> {
   const name = trimmedText(input.name, "Die Bezeichnung", MAX_NAME_LENGTH);
   if (!name) {
     throw new ValidationError("Die Bezeichnung darf nicht leer sein.");
@@ -30,14 +30,17 @@ export async function createOperation(
     ) || null;
 
   return db.transaction(async (tx) => {
-    const operation = await insertOperation(tx, { name, description });
+    const frameOperation = await insertFrameOperation(tx, {
+      name,
+      description,
+    });
     await appendEntry(tx, {
-      operationId: operation.id,
+      frameOperationId: frameOperation.id,
       text: OPERATION_OPENED_ENTRY_TEXT,
       type: "einsatz-eröffnet",
       author: null,
       route: NO_ROUTE,
     });
-    return operation;
+    return frameOperation;
   });
 }

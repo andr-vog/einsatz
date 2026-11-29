@@ -32,7 +32,7 @@ export const FALLBACK_VIEW: MapView = { lat: 51.1633, lng: 10.4477, zoom: 6 };
  */
 export function chooseInitialView(
   localLastView: MapView | null,
-  operationDefaultView: MapView | null,
+  frameOperationDefaultView: MapView | null,
 ): MapView {
-  return localLastView ?? operationDefaultView ?? FALLBACK_VIEW;
+  return localLastView ?? frameOperationDefaultView ?? FALLBACK_VIEW;
 }

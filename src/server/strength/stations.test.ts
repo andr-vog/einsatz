@@ -1,39 +1,39 @@
 import { describe, expect, it } from "vitest";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import { insertOperation } from "@/server/operations/operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import { createStation, listStations, renameStation } from "./stations";
 
 type TestDb = Awaited<ReturnType<typeof freshDb>>;
 
-async function anOperation(db: TestDb) {
-  return insertOperation(db, { name: "Cyclassics", description: null });
+async function aFrameOperation(db: TestDb) {
+  return insertFrameOperation(db, { name: "Cyclassics", description: null });
 }
 
 describe("createStation", () => {
   it("creates a Stelle with its name and lists it", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
 
     const created = await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "UHSt 3",
       author: "anna",
     });
 
     expect(await listStations(db, op.id)).toEqual([
-      { id: created.id, operationId: op.id, name: "UHSt 3" },
+      { id: created.id, frameOperationId: op.id, name: "UHSt 3" },
     ]);
   });
 
   it("records „Stelle angelegt: …“ in the ETB with its author", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
 
     await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "UHSt 3",
       author: "anna",
     });
@@ -49,10 +49,10 @@ describe("createStation", () => {
 
   it("trims the name", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
 
     const created = await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "  UHSt 3 \n",
       author: "anna",
     });
@@ -66,10 +66,10 @@ describe("createStation", () => {
     "rejects the empty name %j without writing anything",
     async (name) => {
       const db = await freshDb();
-      const op = await anOperation(db);
+      const op = await aFrameOperation(db);
 
       await expect(
-        createStation(db, { operationId: op.id, name, author: "anna" }),
+        createStation(db, { frameOperationId: op.id, name, author: "anna" }),
       ).rejects.toThrow(
         new ValidationError("Der Name der Stelle darf nicht leer sein."),
       );
@@ -80,15 +80,19 @@ describe("createStation", () => {
 
   it("rejects a name that differs from an existing Stelle only in case", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "UHSt 3",
       author: "anna",
     });
 
     await expect(
-      createStation(db, { operationId: op.id, name: "uhst 3", author: "anna" }),
+      createStation(db, {
+        frameOperationId: op.id,
+        name: "uhst 3",
+        author: "anna",
+      }),
     ).rejects.toThrow(
       new ValidationError("Eine Stelle mit diesem Namen gibt es schon."),
     );
@@ -100,16 +104,16 @@ describe("createStation", () => {
 
   it("allows the same name in another Gesamteinsatz", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
-    const other = await anOperation(db);
+    const op = await aFrameOperation(db);
+    const other = await aFrameOperation(db);
     await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "UHSt 3",
       author: "anna",
     });
 
     await createStation(db, {
-      operationId: other.id,
+      frameOperationId: other.id,
       name: "UHSt 3",
       author: "anna",
     });
@@ -121,9 +125,13 @@ describe("createStation", () => {
 
   it("lists the Stellen of a Gesamteinsatz oldest first", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     for (const name of ["UHSt 3", "Ziel", "Start"]) {
-      await createStation(db, { operationId: op.id, name, author: "anna" });
+      await createStation(db, {
+        frameOperationId: op.id,
+        name,
+        author: "anna",
+      });
     }
 
     expect((await listStations(db, op.id)).map((s) => s.name)).toEqual([
@@ -135,12 +143,12 @@ describe("createStation", () => {
 
   it("creates concurrent Stellen of one Gesamteinsatz without deadlocking", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const names = Array.from({ length: 10 }, (_, i) => `UHSt ${i}`);
 
     await Promise.all(
       names.map((name) =>
-        createStation(db, { operationId: op.id, name, author: "anna" }),
+        createStation(db, { frameOperationId: op.id, name, author: "anna" }),
       ),
     );
 
@@ -150,11 +158,11 @@ describe("createStation", () => {
 
   it("still accepts a Stelle once the Gesamteinsatz is closed", async () => {
     const db = await freshDb();
-    const op = await anOperation(db);
-    await closeOperation(db, op.id);
+    const op = await aFrameOperation(db);
+    await closeFrameOperation(db, op.id);
 
     await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "UHSt 3",
       author: "anna",
     });
@@ -167,9 +175,9 @@ describe("createStation", () => {
 
 describe("renameStation", () => {
   async function aStation(db: TestDb, name = "UHSt 3") {
-    const op = await anOperation(db);
+    const op = await aFrameOperation(db);
     const station = await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name,
       author: "anna",
     });
@@ -180,15 +188,15 @@ describe("renameStation", () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
 
-    const operationId = await renameStation(db, {
+    const frameOperationId = await renameStation(db, {
       stationId: station.id,
       name: "  UHSt 3 Nord ",
       author: "bernd",
     });
 
-    expect(operationId).toBe(op.id);
+    expect(frameOperationId).toBe(op.id);
     expect(await listStations(db, op.id)).toEqual([
-      { id: station.id, operationId: op.id, name: "UHSt 3 Nord" },
+      { id: station.id, frameOperationId: op.id, name: "UHSt 3 Nord" },
     ]);
     expect((await listEntries(db, op.id)).at(-1)).toMatchObject({
       text: "Stelle umbenannt: UHSt 3 → UHSt 3 Nord",
@@ -215,13 +223,13 @@ describe("renameStation", () => {
     const db = await freshDb();
     const { op, station } = await aStation(db, "UHSt 3");
 
-    const operationId = await renameStation(db, {
+    const frameOperationId = await renameStation(db, {
       stationId: station.id,
       name: " UHSt 3 ",
       author: "bernd",
     });
 
-    expect(operationId).toBe(op.id);
+    expect(frameOperationId).toBe(op.id);
     expect(await listEntries(db, op.id)).toHaveLength(1);
   });
 
@@ -257,7 +265,7 @@ describe("renameStation", () => {
     const db = await freshDb();
     const { op, station } = await aStation(db, "UHSt 3");
     await createStation(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       name: "Ziel",
       author: "anna",
     });
@@ -307,7 +315,7 @@ describe("renameStation", () => {
   it("still renames once the Gesamteinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
-    await closeOperation(db, op.id);
+    await closeFrameOperation(db, op.id);
 
     await renameStation(db, {
       stationId: station.id,

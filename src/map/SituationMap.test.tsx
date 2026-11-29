@@ -18,8 +18,8 @@ const dflt: MapView = { lat: 3, lng: 4, zoom: 8 };
 function renderMap(over: Props = {}) {
   const fake = fakeMapAdapterFactory({ lat: 5, lng: 6, zoom: 14 });
   const base = {
-    operationId: "op-x",
-    operationDefaultView: dflt,
+    frameOperationId: "op-x",
+    frameOperationDefaultView: dflt,
     tileUrl: "https://tiles.example/{z}/{x}/{y}.png",
     attribution: "© OpenStreetMap-Mitwirkende",
     factory: fake.factory,
@@ -41,13 +41,13 @@ const symbol = { id: "s1", lat: 1, lng: 2, iconUrl: "u" };
 describe("SituationMap", () => {
   beforeEach(() => localStorage.clear());
 
-  it("initialises the map at the operation default when there is no local view", async () => {
+  it("initialises the map at the frame operation default when there is no local view", async () => {
     const { captured, ready } = renderMap();
     await ready();
     expect(captured.options?.initialView).toEqual(dflt);
   });
 
-  it("prefers the browser-local last view over the operation default", async () => {
+  it("prefers the browser-local last view over the frame operation default", async () => {
     const local: MapView = { lat: 1, lng: 2, zoom: 17 };
     writeLastView("op-x", local);
     const { captured, ready } = renderMap();
@@ -75,13 +75,13 @@ describe("SituationMap", () => {
     expect(mapRef.current?.getView()).toEqual({ lat: 5, lng: 6, zoom: 14 });
   });
 
-  it("keeps the same map instance across a refresh that changes operationDefaultView identity", async () => {
+  it("keeps the same map instance across a refresh that changes frameOperationDefaultView identity", async () => {
     const { create, adapter, update } = renderMap({
-      operationDefaultView: { lat: 1, lng: 2, zoom: 5 },
+      frameOperationDefaultView: { lat: 1, lng: 2, zoom: 5 },
     });
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     // router.refresh() liefert ein frisches, wertgleiches defaultView-Objekt:
-    update({ operationDefaultView: { lat: 1, lng: 2, zoom: 5 } });
+    update({ frameOperationDefaultView: { lat: 1, lng: 2, zoom: 5 } });
     expect(create).toHaveBeenCalledTimes(1); // nicht neu erzeugt
     expect(adapter.destroy).not.toHaveBeenCalled();
   });

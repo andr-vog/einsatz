@@ -1,15 +1,15 @@
-import { subscribeOperation } from "@/server/events/operation-events";
+import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
 
 /**
  * Runs `act` and returns what it returned, with how many live events the
- * Führungsansichten of `operationId` received meanwhile.
+ * Führungsansichten of `frameOperationId` received meanwhile.
  */
 export async function liveEventsFor<T>(
-  operationId: string,
+  frameOperationId: string,
   act: () => Promise<T>,
 ): Promise<{ result: T; events: number }> {
   let events = 0;
-  const unsubscribe = subscribeOperation(operationId, () => {
+  const unsubscribe = subscribeFrameOperation(frameOperationId, () => {
     events += 1;
   });
   try {

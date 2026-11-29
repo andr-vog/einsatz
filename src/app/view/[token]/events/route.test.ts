@@ -5,8 +5,8 @@ const state = vi.hoisted(() => ({ db: undefined as unknown }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 
-import { closeOperation } from "@/server/operations/operation-lifecycle";
-import { insertOperation } from "@/server/operations/operations";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createViewLink, deleteViewLink } from "@/server/viewlinks/view-links";
 import { freshDb } from "@/test/db";
 import {
@@ -34,16 +34,16 @@ expectRouteRequiresToken(route, { GET: { send: openLiveEvents } });
 describe("a Live-Verbindung of the Ansicht", () => {
   useStreamClock();
 
-  let operationId: string;
+  let frameOperationId: string;
 
   beforeEach(async () => {
-    operationId = (
-      await insertOperation(db(), { name: "Lage", description: null })
+    frameOperationId = (
+      await insertFrameOperation(db(), { name: "Lage", description: null })
     ).id;
   });
 
   const newViewLink = (label = "Stab") =>
-    createViewLink(db(), { operationId, label });
+    createViewLink(db(), { frameOperationId, label });
 
   const openAnsicht = async (token: string) =>
     expectAccepted(await openLiveEvents(token));
@@ -53,7 +53,7 @@ describe("a Live-Verbindung of the Ansicht", () => {
     const stream = await openAnsicht(link.token);
     const otherStream = await openAnsicht((await newViewLink("Presse")).token);
 
-    await deleteViewLink(db(), operationId, link.id);
+    await deleteViewLink(db(), frameOperationId, link.id);
     await elapse(WITHIN_A_HEARTBEAT);
 
     expect(stream.ended()).toBe(true);
@@ -62,7 +62,7 @@ describe("a Live-Verbindung of the Ansicht", () => {
 
   it("ends within 30 seconds after its Einsatz was closed", async () => {
     const stream = await openAnsicht((await newViewLink()).token);
-    await closeOperation(db(), operationId);
+    await closeFrameOperation(db(), frameOperationId);
     await elapse(WITHIN_A_HEARTBEAT);
     expect(stream.ended()).toBe(true);
   });

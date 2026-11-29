@@ -6,7 +6,7 @@ import type { Db } from "@/server/db/db";
 import { freshDb } from "./db";
 import { snapshotDb, snapshotDbAndUploads } from "./db-snapshot";
 
-const addOperation = (db: Db, name: string) =>
+const addFrameOperation = (db: Db, name: string) =>
   db.query(
     "INSERT INTO frame_operations (id, name) VALUES (gen_random_uuid(), $1)",
     [name],
@@ -15,13 +15,13 @@ const addOperation = (db: Db, name: string) =>
 describe("snapshotDb", () => {
   it("is equal when nothing was written", async () => {
     const db = await freshDb();
-    await addOperation(db, "Lage");
+    await addFrameOperation(db, "Lage");
 
     expect(await snapshotDb(db)).toEqual(await snapshotDb(db));
   });
 
   it.each<[string, (db: Db) => Promise<unknown>]>([
-    ["a row is added", (db) => addOperation(db, "Hochwasser")],
+    ["a row is added", (db) => addFrameOperation(db, "Hochwasser")],
     [
       "a row is changed",
       (db) => db.query("UPDATE frame_operations SET name = 'B'"),
@@ -29,7 +29,7 @@ describe("snapshotDb", () => {
     ["a row is deleted", (db) => db.query("DELETE FROM view_links")],
   ])("differs when %s", async (_, write) => {
     const db = await freshDb();
-    await addOperation(db, "Lage");
+    await addFrameOperation(db, "Lage");
     await db.query(
       `INSERT INTO view_links (id, frame_operation_id, token, label)
        SELECT gen_random_uuid(), id, 'tok', 'Leitstelle' FROM frame_operations`,

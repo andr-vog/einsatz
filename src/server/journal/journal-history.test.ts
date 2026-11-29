@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
-import { createOperation } from "@/server/operations/create-operation";
-import { insertOperation } from "@/server/operations/operations";
+import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import { appendEntry, listEntries } from "./journal";
 import { annulEntry, correctEntry } from "./journal-history";
 
 async function manualEntry(db: Awaited<ReturnType<typeof freshDb>>) {
-  const op = await insertOperation(db, {
+  const op = await insertFrameOperation(db, {
     name: "Hochwasser",
     description: null,
   });
   const entry = await appendEntry(db, {
-    operationId: op.id,
+    frameOperationId: op.id,
     text: "Deich hält",
     type: "manuell",
     author: "anna",
@@ -66,9 +66,12 @@ describe("correctEntry", () => {
 
   it("makes a new fassung when only the Weg changes, keeping the prior route in the prior fassung", async () => {
     const db = await freshDb();
-    const op = await insertOperation(db, { name: "Deich", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Deich",
+      description: null,
+    });
     const entry = await appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "Deich hält",
       type: "manuell",
       author: "anna",
@@ -130,7 +133,7 @@ describe("correctEntry", () => {
     await correctEntry(db, entry.id, { text: "zweite", ...NO_ROUTE }, "bernd");
     await correctEntry(db, entry.id, { text: "dritte", ...NO_ROUTE }, "clara");
 
-    const [reloaded] = await listEntries(db, entry.operationId);
+    const [reloaded] = await listEntries(db, entry.frameOperationId);
     expect(reloaded.text).toBe("dritte");
     expect(reloaded.revisions.map((r) => r.text)).toEqual([
       "Deich hält",
@@ -140,7 +143,7 @@ describe("correctEntry", () => {
 
   it("rejects correcting an automatic entry (unantastbar)", async () => {
     const db = await freshDb();
-    const op = await createOperation(db, { name: "Sturm" });
+    const op = await createFrameOperation(db, { name: "Sturm" });
     const [auto] = await listEntries(db, op.id);
     expect(auto.type).toBe("einsatz-eröffnet");
     await expect(
@@ -167,7 +170,7 @@ describe("correctEntry", () => {
     await expect(
       correctEntry(db, entry.id, { text: "   ", ...NO_ROUTE }, "bernd"),
     ).rejects.toBeInstanceOf(ValidationError);
-    const [reloaded] = await listEntries(db, entry.operationId);
+    const [reloaded] = await listEntries(db, entry.frameOperationId);
     expect(reloaded.text).toBe("Deich hält");
     expect(reloaded.revisions).toHaveLength(0);
   });
@@ -179,12 +182,12 @@ describe.each([
   "stärkemeldung",
 ] as const)("a %s entry", (type) => {
   async function stationEntry(db: Awaited<ReturnType<typeof freshDb>>) {
-    const op = await insertOperation(db, {
+    const op = await insertFrameOperation(db, {
       name: "Cyclassics",
       description: null,
     });
     return appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "Stelle angelegt: UHSt 3",
       type,
       author: "anna",
@@ -214,12 +217,12 @@ describe.each([
 
 describe("a gesamtstärke-gemeldet entry", () => {
   async function totalStrengthEntry(db: Awaited<ReturnType<typeof freshDb>>) {
-    const op = await insertOperation(db, {
+    const op = await insertFrameOperation(db, {
       name: "Cyclassics",
       description: null,
     });
     return appendEntry(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       text: "Gesamtstärke gemeldet: 0/0/0/0, +0 zusätzlich, 0 Personen (0 Stellen)",
       type: "gesamtstärke-gemeldet",
       author: "anna",
@@ -274,7 +277,7 @@ describe("annulEntry", () => {
 
   it("rejects annulling an automatic entry (unantastbar)", async () => {
     const db = await freshDb();
-    const op = await createOperation(db, { name: "Sturm" });
+    const op = await createFrameOperation(db, { name: "Sturm" });
     const [auto] = await listEntries(db, op.id);
     await expect(annulEntry(db, auto.id)).rejects.toBeInstanceOf(
       ValidationError,

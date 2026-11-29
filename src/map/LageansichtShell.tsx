@@ -19,15 +19,15 @@ import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import {
+  type FrameOperationLogItem,
+  FrameOperationLogPanel,
+} from "@/map/FrameOperationLogPanel";
 import { HEADER_HEIGHT } from "@/map/lageansicht-sizes";
 import { MemberPanel, type MemberPanelProps } from "@/map/MemberPanel";
-import {
-  type OperationLogItem,
-  OperationLogPanel,
-} from "@/map/OperationLogPanel";
 import { useKeyboardOpen } from "@/map/useKeyboardOpen";
 import { type ViewLinkItem, ViewLinkPanel } from "@/map/ViewLinkPanel";
-import type { OperationStatus } from "@/server/operations/operations";
+import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 
 const FOOTER_HEIGHT = 56;
 const CONNECTION_LOST_LABEL =
@@ -53,13 +53,13 @@ function ConnectionIndicator() {
 }
 
 export function LageansichtShell({
-  operationName,
+  frameOperationName,
   status,
   connected = true,
   viewLinks,
   onCreateViewLink,
   onDeleteViewLink,
-  operationLog,
+  frameOperationLog,
   onSetDefaultView,
   setDefaultViewDisabled,
   canShare = false,
@@ -67,15 +67,15 @@ export function LageansichtShell({
   navigation = null,
   children,
 }: {
-  operationName: string;
-  status: OperationStatus;
+  frameOperationName: string;
+  status: FrameOperationStatus;
   /** Ist die Live-Verbindung getrennt, zeigt die Kopfzeile ein Symbol dafür. */
   connected?: boolean;
   viewLinks: ViewLinkItem[];
   onCreateViewLink: (label: string) => Promise<ActionResult>;
   onDeleteViewLink: (id: string) => Promise<ActionResult>;
   /** Das technische Einsatzprotokoll, nur lesend. */
-  operationLog: OperationLogItem[];
+  frameOperationLog: FrameOperationLogItem[];
   /** Macht den gerade gezeigten Kartenausschnitt zum Standard-Ausschnitt. */
   onSetDefaultView: () => Promise<ActionResult>;
   /** Am Handy unter ETB und Stärke: dann ist keine Karte zu sehen. */
@@ -157,7 +157,7 @@ export function LageansichtShell({
           visibleFrom="sm"
           data-testid="desktop-header"
         >
-          <Title order={4}>{operationName}</Title>
+          <Title order={4}>{frameOperationName}</Title>
           <Group gap="sm" wrap="nowrap">
             {!connected && <ConnectionIndicator />}
             {statusBadge}
@@ -189,12 +189,12 @@ export function LageansichtShell({
                     component="span"
                     style={{ display: "block" }}
                   >
-                    {operationName}
+                    {frameOperationName}
                   </Text>
                 </UnstyledButton>
               </Popover.Target>
               <Popover.Dropdown>
-                <Text size="sm">{operationName}</Text>
+                <Text size="sm">{frameOperationName}</Text>
               </Popover.Dropdown>
             </Popover>
           </Title>
@@ -251,7 +251,7 @@ export function LageansichtShell({
           title="Technisches Einsatzprotokoll"
           size="lg"
         >
-          <OperationLogPanel entries={operationLog} />
+          <FrameOperationLogPanel entries={frameOperationLog} />
         </Modal>
       </Modal.Stack>
       <ConfirmationModal

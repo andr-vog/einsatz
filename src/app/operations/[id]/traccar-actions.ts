@@ -9,7 +9,7 @@ import {
   unassignTraccarDevice,
 } from "@/server/traccar/traccar-assignments";
 import { ValidationError } from "@/server/validation";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 const NOT_SET_UP = "Traccar ist nicht eingerichtet.";
 const UNREACHABLE = "Traccar ist nicht erreichbar.";
@@ -49,12 +49,12 @@ export async function listTraccarDevicesAction(): Promise<
  * Kartenzeichen sofort.
  */
 export async function assignTraccarDeviceAction(
-  operationId: string,
+  frameOperationId: string,
   symbolId: string,
   deviceId: number,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db, user) => {
       const runtime = traccar();
       if (!runtime) throw new ValidationError(NOT_SET_UP);
@@ -67,28 +67,33 @@ export async function assignTraccarDeviceAction(
       if (!device) throw new ValidationError("Traccar-Gerät nicht gefunden.");
       await assignTraccarDevice(
         db,
-        operationId,
+        frameOperationId,
         symbolId,
         device,
         user.username,
       );
       const latest = runtime.feed.latest(device.id);
       if (latest) await applyTraccarPositions(db, [latest]);
-      return operationId;
+      return frameOperationId;
     },
     UNREACHABLE,
   );
 }
 
 export async function unassignTraccarDeviceAction(
-  operationId: string,
+  frameOperationId: string,
   symbolId: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-führen", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db, user) => {
-      await unassignTraccarDevice(db, operationId, symbolId, user.username);
-      return operationId;
+      await unassignTraccarDevice(
+        db,
+        frameOperationId,
+        symbolId,
+        user.username,
+      );
+      return frameOperationId;
     },
   );
 }

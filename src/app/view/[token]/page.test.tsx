@@ -8,11 +8,11 @@ vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 
 import type { ReadOnlySituationMapData } from "@/map/ReadOnlySituationMap";
 import { ViewLinkView } from "@/map/ViewLinkView";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createImageOverlay } from "@/server/image-overlays/image-overlays";
-import { insertOperation } from "@/server/operations/operations";
 import { createViewLink } from "@/server/viewlinks/view-links";
 import { freshDb } from "@/test/db";
-import { PLACEMENT } from "@/test/operation-fixture";
+import { PLACEMENT } from "@/test/frame-operation-fixture";
 import { expectPageRequiresToken } from "@/test/page-checks";
 import ViewPage from "./page";
 
@@ -25,9 +25,12 @@ expectPageRequiresToken(ViewPage);
 describe("view page", () => {
   it("shows the link's Einsatz with its images served under /view", async () => {
     const db = state.db as Db;
-    const op = await insertOperation(db, { name: "Lage", description: null });
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
     const overlay = await createImageOverlay(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       filePath: `${op.id}/plan.webp`,
       name: "Plan",
       widthPx: 200,
@@ -35,7 +38,7 @@ describe("view page", () => {
       placement: PLACEMENT,
     });
     const { token } = await createViewLink(db, {
-      operationId: op.id,
+      frameOperationId: op.id,
       label: "Leitstelle",
     });
 
@@ -44,7 +47,7 @@ describe("view page", () => {
     })) as ReactElement<ReadOnlySituationMapData>;
 
     expect(page.type).toBe(ViewLinkView);
-    expect(page.props.operationId).toBe(op.id);
+    expect(page.props.frameOperationId).toBe(op.id);
     expect(page.props.imageOverlays.map((o) => o.imageUrl)).toEqual([
       `/view/${token}/overlays/${overlay.id}?v=plan.webp`,
     ]);

@@ -22,7 +22,7 @@ type HarnessProps = ReadOnlySituationMapData &
   ReadOnlySituationMapSeams & { children?: React.ReactNode };
 
 function Harness(props: HarnessProps) {
-  const focus = useMapFocus(props.operationDefaultView);
+  const focus = useMapFocus(props.frameOperationDefaultView);
   return (
     <ReadOnlySituationMap
       {...props}
@@ -38,8 +38,8 @@ function renderMap(over: Partial<HarnessProps> = {}) {
   const fake = fakeMapAdapterFactory();
   const props: HarnessProps = {
     token: "tok",
-    operationId: "op-x",
-    operationDefaultView: { lat: 5, lng: 6, zoom: 12 },
+    frameOperationId: "op-x",
+    frameOperationDefaultView: { lat: 5, lng: 6, zoom: 12 },
     tileUrl: "t",
     attribution: "© OpenStreetMap",
     symbols: [],
@@ -70,7 +70,7 @@ const aSymbol = aStatefulSymbol({
 });
 
 describe("ReadOnlySituationMap", () => {
-  it("renders the operation symbols read-only", async () => {
+  it("renders the frame operation symbols read-only", async () => {
     const { adapter } = renderMap({ symbols: [aSymbol] });
     await waitFor(() =>
       expect(adapter.setMarker).toHaveBeenCalledWith(
@@ -172,7 +172,7 @@ describe("ReadOnlySituationMap", () => {
   });
 
   it("disables the return-to-default button when no default view is set", () => {
-    renderMap({ operationDefaultView: null });
+    renderMap({ frameOperationDefaultView: null });
     expect(
       screen.getByRole("button", { name: "Zum Standard-Ausschnitt zurück" }),
     ).toBeDisabled();

@@ -12,7 +12,7 @@ export type ViewLinkViewProps = ReadOnlySituationMapData &
 
 /** Die Lagekarte hinter einem Ansichtslink: nur lesen, keine Ortung. */
 export function ViewLinkView(props: ViewLinkViewProps) {
-  const focus = useMapFocus(props.operationDefaultView);
+  const focus = useMapFocus(props.frameOperationDefaultView);
   return (
     <ReadOnlySituationMap
       {...props}

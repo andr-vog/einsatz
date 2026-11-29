@@ -9,67 +9,67 @@ import {
   moveMapSymbol,
   updateMapSymbolComposition,
 } from "@/server/mapsymbols/map-symbols";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 export async function placeMapSymbolAction(
-  operationId: string,
+  frameOperationId: string,
   composition: SymbolComposition,
   lat: number,
   lng: number,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await createMapSymbol(db, { operationId, composition, lat, lng });
-      return operationId;
+      await createMapSymbol(db, { frameOperationId, composition, lat, lng });
+      return frameOperationId;
     },
   );
 }
 
 export async function moveMapSymbolAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
   lat: number,
   lng: number,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await moveMapSymbol(db, operationId, id, lat, lng);
-      return operationId;
+      await moveMapSymbol(db, frameOperationId, id, lat, lng);
+      return frameOperationId;
     },
   );
 }
 
 export async function updateMapSymbolCompositionAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
   composition: SymbolComposition,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db) => {
-      await updateMapSymbolComposition(db, operationId, id, composition);
-      return operationId;
+      await updateMapSymbolComposition(db, frameOperationId, id, composition);
+      return frameOperationId;
     },
   );
 }
 
 export async function deleteMapSymbolAction(
-  operationId: string,
+  frameOperationId: string,
   id: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db, user) => {
       await deleteMapSymbol(
         db,
-        operationId,
+        frameOperationId,
         id,
         user.username,
         hasRight(user.role, "einsätze-führen"),
       );
-      return operationId;
+      return frameOperationId;
     },
   );
 }

@@ -2,9 +2,9 @@
 
 import type { ActionResult } from "@/app/action-result";
 import {
-  operationOfStation,
-  operationOfStrengthReport,
-} from "@/server/operations/operation-of";
+  frameOperationOfStation,
+  frameOperationOfStrengthReport,
+} from "@/server/frame-operations/frame-operation-of";
 import { createStation, renameStation } from "@/server/strength/stations";
 import {
   annulStrengthReport,
@@ -13,17 +13,21 @@ import {
 } from "@/server/strength/strength-reports";
 import { reportTotalStrength } from "@/server/strength/total-strength";
 import type { StrengthValues } from "@/strength/strength";
-import { operationAction } from "./operation-action";
+import { frameOperationAction } from "./frame-operation-action";
 
 export async function createStationAction(
-  operationId: string,
+  frameOperationId: string,
   name: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await createStation(db, { operationId, name, author: user.username });
-      return operationId;
+      await createStation(db, {
+        frameOperationId,
+        name,
+        author: user.username,
+      });
+      return frameOperationId;
     },
   );
 }
@@ -32,8 +36,11 @@ export async function renameStationAction(
   stationId: string,
   name: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationOfStation(stationId) },
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfStation(stationId),
+    },
     (db, user) => renameStation(db, { stationId, name, author: user.username }),
   );
 }
@@ -42,8 +49,11 @@ export async function recordStrengthReportAction(
   stationId: string,
   values: StrengthValues,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationOfStation(stationId) },
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfStation(stationId),
+    },
     (db, user) =>
       db.transaction((tx) =>
         recordStrengthReport(tx, { stationId, values, author: user.username }),
@@ -56,10 +66,10 @@ export async function correctStrengthReportAction(
   stationId: string,
   values: StrengthValues,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfStrengthReport(reportId),
+      frameOperation: frameOperationOfStrengthReport(reportId),
     },
     (db, user) =>
       correctStrengthReport(db, {
@@ -74,23 +84,26 @@ export async function correctStrengthReportAction(
 export async function annulStrengthReportAction(
   reportId: string,
 ): Promise<ActionResult> {
-  return operationAction(
+  return frameOperationAction(
     {
       right: "einsätze-mitarbeiten",
-      operation: operationOfStrengthReport(reportId),
+      frameOperation: frameOperationOfStrengthReport(reportId),
     },
     (db) => annulStrengthReport(db, reportId),
   );
 }
 
 export async function reportTotalStrengthAction(
-  operationId: string,
+  frameOperationId: string,
 ): Promise<ActionResult> {
-  return operationAction(
-    { right: "einsätze-mitarbeiten", operation: operationId },
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await reportTotalStrength(db, { operationId, author: user.username });
-      return operationId;
+      await reportTotalStrength(db, {
+        frameOperationId,
+        author: user.username,
+      });
+      return frameOperationId;
     },
   );
 }

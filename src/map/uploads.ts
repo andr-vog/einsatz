@@ -10,7 +10,7 @@ import type { ViewExtent } from "./view";
 
 /** Bindet eine (im Browser aus KMZ entpackte) KML-Datei als KML-Ebene ein. */
 export function uploadKmlFile(
-  operationId: string,
+  frameOperationId: string,
   name: string,
   content: string,
 ): Promise<ActionResult> {
@@ -18,7 +18,7 @@ export function uploadKmlFile(
   form.append("name", name);
   form.append("content", new Blob([content]), "karte.kml");
   return upload(
-    `/operations/${operationId}/kml`,
+    `/operations/${frameOperationId}/kml`,
     "POST",
     form,
     KML_LOAD_FAILED,
@@ -27,7 +27,7 @@ export function uploadKmlFile(
 
 /** Bindet eine PDF-/PNG-Datei als Bild-Overlay im Kartenausschnitt `view` ein. */
 export function uploadImageOverlay(
-  operationId: string,
+  frameOperationId: string,
   file: File,
   view: ViewExtent,
 ): Promise<ActionResult> {
@@ -35,7 +35,7 @@ export function uploadImageOverlay(
   form.append("file", file);
   form.append("view", JSON.stringify(view));
   return upload(
-    `/operations/${operationId}/overlays`,
+    `/operations/${frameOperationId}/overlays`,
     "POST",
     form,
     IMAGE_EMBED_FAILED,
@@ -44,14 +44,14 @@ export function uploadImageOverlay(
 
 /** Ersetzt die Datei eines Bild-Overlays. */
 export function uploadReplacementImage(
-  operationId: string,
+  frameOperationId: string,
   overlayId: string,
   file: File,
 ): Promise<ActionResult> {
   const form = new FormData();
   form.append("file", file);
   return upload(
-    `/operations/${operationId}/overlays/${overlayId}`,
+    `/operations/${frameOperationId}/overlays/${overlayId}`,
     "PUT",
     form,
     IMAGE_EMBED_FAILED,
