@@ -33,15 +33,26 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   Einträge mit Zeitstempel; Korrekturen und Streichungen bleiben
   durchgestrichen sichtbar.
 - **Technisches Einsatzprotokoll**, getrennt vom ETB und nur lesbar: technische
-  Ereignisse wie Tracker-Zuordnungen, „veraltet“/„wieder live“ und die
-  Zuweisung von Mitarbeit.
-- **Stärkemeldungen** je Station mit Summen und Verlauf.
+  Ereignisse wie Tracker-Zuordnungen, „veraltet“/„wieder live“, die
+  Zuweisung von Mitarbeit und Ereignisse eingesetzter Fahrzeuge.
+- **Stärkemeldungen** je Station mit Summen und Verlauf, geschrieben als
+  F/UF/E/G („0/1/3/4“, in der Oberfläche mit unterstrichener Gesamtstärke).
+- **Fahrzeug- und Kräfteübersicht**: Führung und Admin setzen Fahrzeuge der
+  Stammdaten in einen Einsatz ein und lösen sie wieder heraus. Je Fahrzeug
+  FMS-Status per Klick (1–4, 6–8), Sprechwunsch (5, 0) als quittierbarer
+  Hinweis und Besatzung; das dürfen auch Mitarbeiter. Summen je Status
+  stehen getrennt neben denen der Stärkemeldungen. Jede Änderung steht im ETB
+  und im technischen Einsatzprotokoll. Ein Fahrzeug lässt sich mit einem
+  Kartenzeichen verknüpfen, das dann seinen Status zeigt.
+- **Live-Punkt** am Funkrufnamen jedes Kartenzeichens: grün bei einer
+  Traccar-Position jünger als 3 Minuten, rot bei einer veralteten, grau ohne
+  Tracker; auch auf der Karte der Ansichtslinks.
 - **Fahrzeugortung ausschließlich über einen eigenen
   [Traccar](https://www.traccar.org/)-Server**: Ein Kartenzeichen folgt einem
   Traccar-Gerät; Smartphones melden bei Bedarf über die Traccar-Client-App.
 - **Rollen**: Admin (Nutzerverwaltung, Systemprotokoll und alles Übrige),
-  Führung (alle Einsätze, Stammdaten), Mitarbeit (ETB, Stärke und Lagekarte,
-  nur in zugewiesenen Einsätzen) und Einsatzleiter mobil (vorbereitet für die
+  Führung (alle Einsätze, Stammdaten), Mitarbeit (ETB, Stärke, Lagekarte und
+  Fahrzeugstatus, nur in zugewiesenen Einsätzen) und Einsatzleiter mobil (vorbereitet für die
   künftige Mobilansicht). Jede Server Action, Seite und Route prüft die Rolle.
   Nutzer werden nie gelöscht, nur deaktiviert.
 - **Stammdaten** für Admins und Führung: Fahrzeuge mit Funkrufname, Typ,
@@ -68,8 +79,9 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 Spezifikationen liegen unter [changes/backlog/](changes/backlog/). Als Nächstes
 stehen an:
 
-- Zwei-Faktor-Anmeldung und Passkeys – Voraussetzung, bevor die App im Netz
-  erreichbar ist.
+- Passkeys – Voraussetzung, bevor die App im Netz erreichbar ist.
+- Fahrzeuge im Einsatz mit automatischer Übernahme des Traccar-Geräts aus den
+  Stammdaten.
 - Rahmeneinsatz, Abschnitte und Einsätze: Der Rahmeneinsatz führt ETB,
   Lagekarte und Fahrzeugpool; Fahrzeuge werden einzelnen Einsätzen zugewiesen
   und kehren danach in den Pool zurück.
