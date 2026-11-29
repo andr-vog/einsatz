@@ -1,0 +1,31 @@
+/* Die Einsätze in der Lageansicht. Am Handy steht die Detailansicht allein
+   (Vollbild), am Desktop rechts neben der Liste; die Seitenleiste wird dafür
+   breiter (situation-workspace.css, data-incident-detail). */
+.incident-panel {
+  overflow-wrap: break-word;
+}
+
+.incident-panel[data-detail] .incident-list {
+  display: none;
+}
+
+.incident-row[data-closed] {
+  opacity: 0.7;
+}
+
+.incident-row[data-selected] {
+  border-color: var(--mantine-color-red-6);
+}
+
+@media (min-width: 48em) {
+  .incident-panel[data-detail] {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .incident-panel[data-detail] .incident-list {
+    display: flex;
+  }
+}

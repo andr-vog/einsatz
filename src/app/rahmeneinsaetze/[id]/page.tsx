@@ -21,9 +21,16 @@ import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
 import { overlayCacheToken } from "@/server/image-overlays/image-storage";
-import { listSymbolIncidents } from "@/server/incidents/incidents";
+import {
+  listIncidents,
+  listSymbolIncidents,
+} from "@/server/incidents/incidents";
 import { listCorrespondents } from "@/server/journal/correspondents";
-import { type JournalEntry, listEntries } from "@/server/journal/journal";
+import {
+  type JournalEntry,
+  listEntries,
+  listIncidentEntriesOf,
+} from "@/server/journal/journal";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { listStations } from "@/server/strength/stations";
@@ -49,6 +56,13 @@ import {
   setImageOverlayVisibilityAction,
   updateImageOverlayPlacementAction,
 } from "./image-overlay-actions";
+import {
+  addIncidentEntryAction,
+  closeIncidentAction,
+  createIncidentAction,
+  reopenIncidentAction,
+  updateIncidentAction,
+} from "./incident-actions";
 import {
   addJournalEntryAction,
   annulEntryAction,
@@ -82,11 +96,13 @@ import {
 } from "./traccar-actions";
 import {
   acknowledgeSpeechRequestAction,
+  assignVehicleAction,
   createVehicleSymbolAction,
   deployVehicleAction,
   linkVehicleSymbolAction,
   releaseVehicleAction,
   requestSpeechAction,
+  returnVehicleToPoolAction,
   setVehicleCrewAction,
   setVehicleStatusAction,
 } from "./vehicle-actions";
@@ -232,6 +248,22 @@ export default async function LageansichtPage({
     statusChangedAt: v.statusChangedAt.toISOString(),
     speechRequest: v.speechRequest,
     mapSymbolId: v.mapSymbolId,
+    incidentId: v.incidentId,
+  }));
+  const incidentEntries = await listIncidentEntriesOf(db, frameOperation.id);
+  const incidents = (await listIncidents(db, frameOperation.id)).map((i) => ({
+    id: i.id,
+    number: i.number,
+    title: i.title,
+    keyword: i.keyword,
+    address: i.address,
+    mapSymbolId: i.mapSymbolId,
+    reporter: i.reporter,
+    reportedAt: i.reportedAt.toISOString(),
+    openedAt: i.openedAt.toISOString(),
+    closedAt: i.closedAt ? i.closedAt.toISOString() : null,
+    closed: i.status === "closed",
+    entries: incidentEntries.filter((e) => e.incidentId === i.id).map(toView),
   }));
   // Einsetzen nur Admin und Führung, und nur in einem aktiven Rahmeneinsatz.
   const deployable =
@@ -325,6 +357,21 @@ export default async function LageansichtPage({
         onSetCrew: setVehicleCrewAction,
         onLinkSymbol: linkVehicleSymbolAction,
         onCreateSymbol: createVehicleSymbolAction,
+      }}
+      incidents={{
+        incidents,
+        canLead,
+        onCreate: createIncidentAction.bind(null, frameOperation.id),
+        onUpdate: updateIncidentAction,
+        onClose: closeIncidentAction,
+        onReopen: reopenIncidentAction,
+        onAssign: assignVehicleAction,
+        onReturnToPool: returnVehicleToPoolAction,
+        onSetStatus: setVehicleStatusAction,
+        onRequestSpeech: requestSpeechAction,
+        onAddEntry: addIncidentEntryAction,
+        onCorrectEntry: correctEntryAction,
+        onAnnulEntry: annulEntryAction,
       }}
     />
   );

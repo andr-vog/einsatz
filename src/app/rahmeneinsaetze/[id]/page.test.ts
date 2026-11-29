@@ -29,6 +29,7 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { createIncident } from "@/server/incidents/incidents";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import {
+  assignVehicle,
   createVehicleSymbol,
   deployVehicle,
   listFrameOperationVehicles,
@@ -224,6 +225,48 @@ describe("the vehicles on the Lageansicht page", () => {
         },
       }),
     ]);
+  });
+
+  it("hands the Einsätze over with their own ETB and the vehicles assigned to them", async () => {
+    const op = await withVehicles();
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Verletzter Läufer",
+      freeText: "Gestürzt",
+      actor: "anna",
+    });
+    const [deployed] = await listFrameOperationVehicles(db, op.id);
+    await assignVehicle(db, {
+      id: deployed.id,
+      incidentId: incident.id,
+      actor: "a",
+    });
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    const incidents = props.incidents as {
+      incidents: {
+        number: number;
+        closed: boolean;
+        entries: { text: string }[];
+      }[];
+      canLead: boolean;
+    };
+    expect(incidents.canLead).toBe(true);
+    expect(incidents.incidents).toEqual([
+      expect.objectContaining({
+        number: 1,
+        closed: false,
+        entries: [expect.objectContaining({ text: "Gestürzt" })],
+      }),
+    ]);
+    expect(vehiclesOf(props).vehicles).toEqual([
+      expect.objectContaining({ callSign: "RK 83/1", incidentId: incident.id }),
+    ]);
+    expect(
+      (props.journalEntries as { text: string }[]).map((e) => e.text),
+    ).not.toContain("Gestürzt");
   });
 
   it("offers nothing to deploy in a closed Rahmeneinsatz", async () => {

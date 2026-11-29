@@ -27,9 +27,19 @@ describe("MainViewBar", () => {
     render(
       <MainViewBar activeView="map" onSelect={onSelect} newEtbEntries={0} />,
     );
-    expect(screen.getAllByRole("button").at(-1)).toHaveTextContent("Fahrzeuge");
+    expect(screen.getAllByRole("button").at(3)).toHaveTextContent("Fahrzeuge");
     await userEvent.click(screen.getByRole("button", { name: "Fahrzeuge" }));
     expect(onSelect).toHaveBeenCalledWith("vehicles");
+  });
+
+  it("offers „Einsätze“ as the fifth view, after Fahrzeuge", async () => {
+    const onSelect = vi.fn();
+    render(
+      <MainViewBar activeView="map" onSelect={onSelect} newEtbEntries={0} />,
+    );
+    expect(screen.getAllByRole("button").at(-1)).toHaveTextContent("Einsätze");
+    await userEvent.click(screen.getByRole("button", { name: "Einsätze" }));
+    expect(onSelect).toHaveBeenCalledWith("incidents");
   });
 
   it("offers „Stärke“ as the third view, after Lagekarte and ETB", async () => {

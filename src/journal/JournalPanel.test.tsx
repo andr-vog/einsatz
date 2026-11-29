@@ -493,3 +493,16 @@ describe("JournalPanel – Meldung, wenn das Speichern scheitert", () => {
     );
   });
 });
+
+describe("a read-only JournalPanel", () => {
+  it("lists the entries but offers neither a new entry nor corrections", () => {
+    setup({
+      entries: [entry({ number: 1, text: "Gestürzt" })],
+      readOnly: true,
+    });
+
+    expect(screen.getByText("Gestürzt")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Neuer Eintrag")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Aktionen/ })).toBeNull();
+  });
+});

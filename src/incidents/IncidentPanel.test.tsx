@@ -1,0 +1,286 @@
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { entry } from "@/journal/JournalEntry.fixtures";
+import { render, screen, within } from "@/test/render";
+import {
+  IncidentPanel,
+  type IncidentPanelProps,
+  type IncidentVehicleView,
+  type IncidentView,
+} from "./IncidentPanel";
+
+const incident = (over: Partial<IncidentView> = {}): IncidentView => ({
+  id: "i1",
+  number: 1,
+  title: "Verletzter Läufer km 23",
+  keyword: "RD 1",
+  address: "Hauptstraße 23",
+  mapSymbolId: "s1",
+  reporter: "Posten 5",
+  reportedAt: "2026-11-29T13:05:00.000Z",
+  openedAt: "2026-11-29T13:06:00.000Z",
+  closedAt: null,
+  closed: false,
+  entries: [],
+  ...over,
+});
+
+const vehicle = (
+  over: Partial<IncidentVehicleView> = {},
+): IncidentVehicleView => ({
+  id: "v1",
+  callSign: "RK 83/1",
+  vehicleType: "RTW",
+  organizationalUnitName: null,
+  crew: { leaders: 0, subLeaders: 1, crew: 2 },
+  status: 3,
+  statusChangedAt: "2026-11-29T13:10:00.000Z",
+  speechRequest: null,
+  mapSymbolId: null,
+  incidentId: "i1",
+  ...over,
+});
+
+function props(over: Partial<IncidentPanelProps> = {}): IncidentPanelProps {
+  return {
+    incidents: [incident()],
+    vehicles: [vehicle()],
+    siteOptions: [{ id: "s1", label: "E 1" }],
+    correspondents: [],
+    canLead: true,
+    readOnly: false,
+    showClosed: false,
+    onShowClosedChange: vi.fn(),
+    selectedId: null,
+    onSelect: vi.fn(),
+    onCreate: vi.fn(async () => ({})),
+    onUpdate: vi.fn(async () => ({})),
+    onClose: vi.fn(async () => ({})),
+    onReopen: vi.fn(async () => ({})),
+    onAssign: vi.fn(async () => ({})),
+    onReturnToPool: vi.fn(async () => ({})),
+    onSetStatus: vi.fn(async () => ({})),
+    onRequestSpeech: vi.fn(async () => ({})),
+    onAddEntry: vi.fn(async () => ({})),
+    onCorrectEntry: vi.fn(async () => ({})),
+    onAnnulEntry: vi.fn(async () => ({})),
+    ...over,
+  };
+}
+
+/** Mit eigener Auswahl, wie die Lageansicht sie hält. */
+function Selecting(p: IncidentPanelProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(p.selectedId);
+  return (
+    <IncidentPanel {...p} selectedId={selectedId} onSelect={setSelectedId} />
+  );
+}
+
+const detail = () => screen.getByRole("region", { name: /^E 1 / });
+
+describe("IncidentPanel", () => {
+  it("lists the open Einsätze with their vehicles and status, the closed ones only on request", async () => {
+    const p = props({
+      incidents: [
+        incident(),
+        incident({ id: "i2", number: 2, title: "Kreislauf", closed: true }),
+      ],
+    });
+    const { rerender } = render(<IncidentPanel {...p} />);
+
+    const row = screen.getByRole("button", {
+      name: "E 1 Verletzter Läufer km 23",
+    });
+    expect(within(row).getByText("RK 83/1")).toBeInTheDocument();
+    expect(within(row).getByText("3")).toBeInTheDocument();
+    expect(
+      within(row).getByText(/RD 1 · Hauptstraße 23 · seit/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /E 2/ })).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Abgeschlossene zeigen" }),
+    );
+    expect(p.onShowClosedChange).toHaveBeenCalledWith(true);
+    rerender(<IncidentPanel {...p} showClosed />);
+    expect(
+      screen.getByRole("button", { name: "E 2 Kreislauf" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens an Einsatz with its details, vehicles and ETB, and goes back", async () => {
+    render(
+      <Selecting
+        {...props({
+          incidents: [incident({ entries: [entry({ text: "Gestürzt" })] })],
+        })}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /E 1 Verletzter/ }),
+    );
+
+    const d = within(detail());
+    expect(d.getByText("Posten 5")).toBeInTheDocument();
+    expect(d.getByText("Hauptstraße 23")).toBeInTheDocument();
+    expect(d.getByText("E 1", { selector: "dd" })).toBeInTheDocument();
+    expect(
+      within(d.getByRole("region", { name: "Fahrzeuge" })).getByText("RK 83/1"),
+    ).toBeInTheDocument();
+    expect(d.getByText("Gestürzt")).toBeInTheDocument();
+    expect(d.getByLabelText("Neuer Eintrag")).toBeInTheDocument();
+
+    await userEvent.click(
+      d.getByRole("button", { name: "Zurück zu den Einsätzen" }),
+    );
+    expect(screen.queryByRole("region", { name: /^E 1 / })).toBeNull();
+  });
+
+  it("assigns a vehicle from the pool or from another Einsatz, and returns one to the pool", async () => {
+    const p = props({
+      incidents: [
+        incident(),
+        incident({ id: "i2", number: 2, title: "Kreislauf" }),
+      ],
+      vehicles: [
+        vehicle(),
+        vehicle({ id: "v2", callSign: "RK 85/1", status: 2, incidentId: null }),
+        vehicle({ id: "v3", callSign: "RK 86/1", status: 4, incidentId: "i2" }),
+      ],
+      selectedId: "i1",
+    });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(
+      within(detail()).getByRole("combobox", { name: "Fahrzeug zuweisen" }),
+    );
+    expect(
+      screen.getByRole("option", { name: "RK 85/1 (Status 2)" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("option", { name: "RK 86/1 (Status 4, E 2)" }),
+    );
+    expect(p.onAssign).toHaveBeenCalledWith("v3", "i1");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "RK 83/1 zurück in den Pool" }),
+    );
+    expect(p.onReturnToPool).toHaveBeenCalledWith("v1");
+  });
+
+  it("changes the status of an assigned vehicle", async () => {
+    const p = props({ selectedId: "i1" });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(
+      within(detail()).getByRole("button", {
+        name: "Status 3 – Einsatz übernommen, ändern",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "4 – Am Einsatzort" }),
+    );
+
+    expect(p.onSetStatus).toHaveBeenCalledWith("v1", 4);
+  });
+
+  it("closes an Einsatz after a confirmation naming the vehicles that return to the pool", async () => {
+    const p = props({ selectedId: "i1" });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Abschließen …" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 abschließen",
+    });
+    expect(dialog).toHaveTextContent("RK 83/1 kehrt in den Pool zurück.");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Abschließen" }),
+    );
+
+    expect(p.onClose).toHaveBeenCalledWith("i1");
+  });
+
+  it("lets only Führung and Admin reopen a closed Einsatz, whose ETB is read only", async () => {
+    const closed = incident({
+      closed: true,
+      closedAt: "2026-11-29T14:00:00.000Z",
+    });
+    const p = props({
+      incidents: [closed],
+      vehicles: [],
+      showClosed: true,
+      selectedId: "i1",
+    });
+    const { rerender } = render(<IncidentPanel {...p} />);
+
+    expect(screen.queryByRole("button", { name: "Abschließen …" })).toBeNull();
+    expect(screen.queryByLabelText("Neuer Eintrag")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Wieder öffnen" }),
+    );
+    expect(p.onReopen).toHaveBeenCalledWith("i1");
+
+    rerender(<IncidentPanel {...p} canLead={false} />);
+    expect(screen.queryByRole("button", { name: "Wieder öffnen" })).toBeNull();
+  });
+
+  it("opens a new Einsatz from a form and closes it on success", async () => {
+    const p = props();
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Neuer Einsatz" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Neuer Einsatz" });
+    await userEvent.type(
+      within(dialog).getByLabelText(/Bezeichnung/),
+      "Kreislauf km 30",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Einsatz eröffnen" }),
+    );
+
+    expect(p.onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Kreislauf km 30", site: "none" }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Neuer Einsatz" }),
+      ).toBeNull(),
+    );
+  });
+
+  it("edits an Einsatz", async () => {
+    const p = props({ selectedId: "i1" });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 bearbeiten",
+    });
+    await userEvent.clear(within(dialog).getByLabelText("Stichwort"));
+    await userEvent.type(within(dialog).getByLabelText("Stichwort"), "RD 2");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Speichern" }),
+    );
+
+    expect(p.onUpdate).toHaveBeenCalledWith(
+      "i1",
+      expect.objectContaining({ keyword: "RD 2", mapSymbolId: "s1" }),
+    );
+  });
+
+  it("offers nothing to change in a closed Rahmeneinsatz", () => {
+    render(<IncidentPanel {...props({ readOnly: true, selectedId: "i1" })} />);
+
+    expect(screen.queryByRole("button", { name: "Neuer Einsatz" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bearbeiten" })).toBeNull();
+    expect(
+      screen.queryByRole("combobox", { name: "Fahrzeug zuweisen" }),
+    ).toBeNull();
+  });
+});

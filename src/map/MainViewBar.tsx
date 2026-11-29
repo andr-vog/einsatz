@@ -2,6 +2,7 @@
 
 import { UnstyledButton } from "@mantine/core";
 import {
+  IconAlertTriangle,
   IconAmbulance,
   IconMap,
   IconNotebook,
@@ -9,13 +10,14 @@ import {
 } from "@tabler/icons-react";
 import "./main-view-bar.css";
 
-export type MainView = "map" | "etb" | "strength" | "vehicles";
+export type MainView = "map" | "etb" | "strength" | "vehicles" | "incidents";
 
 const ITEMS: { view: MainView; label: string; Icon: typeof IconMap }[] = [
   { view: "map", label: "Lagekarte", Icon: IconMap },
   { view: "etb", label: "ETB", Icon: IconNotebook },
   { view: "strength", label: "Stärke", Icon: IconUsersGroup },
   { view: "vehicles", label: "Fahrzeuge", Icon: IconAmbulance },
+  { view: "incidents", label: "Einsätze", Icon: IconAlertTriangle },
 ];
 
 export function MainViewBar({

@@ -655,6 +655,117 @@ describe("SituationWorkspace", () => {
     );
   });
 
+  describe("the Einsätze", () => {
+    const anIncident = {
+      id: "i1",
+      number: 1,
+      title: "Verletzter Läufer",
+      keyword: null,
+      address: null,
+      mapSymbolId: null,
+      reporter: null,
+      reportedAt: "2026-11-29T13:05:00.000Z",
+      openedAt: "2026-11-29T13:05:00.000Z",
+      closedAt: null,
+      closed: false,
+      entries: [],
+    };
+
+    it("opens a new Einsatz with its Einsatzstelle in the middle of the map", async () => {
+      const { props } = buildProps({
+        frameOperationDefaultView: { lat: 53.5, lng: 10, zoom: 14 },
+      });
+      render(<SituationWorkspace {...props} />);
+      await selectMainView("Einsätze");
+
+      await userEvent.click(
+        within(pane("incidents")).getByRole("button", {
+          name: "Neuer Einsatz",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Neuer Einsatz",
+      });
+      await userEvent.type(
+        within(dialog).getByLabelText(/Bezeichnung/),
+        "Läufer",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("combobox", {
+          name: "Einsatzstelle auf der Karte",
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole("option", {
+          name: "Neues Zeichen in der Kartenmitte",
+        }),
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+
+      expect(props.incidents.onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Läufer",
+          site: { lat: expect.any(Number), lng: expect.any(Number) },
+        }),
+      );
+    });
+
+    it("widens the sidebar for an opened Einsatz", async () => {
+      const { props } = buildProps();
+      props.incidents.incidents = [anIncident];
+      const { container } = render(<SituationWorkspace {...props} />);
+      await selectMainView("Einsätze");
+      const workspace = container.querySelector(".situation-workspace");
+      expect(workspace).not.toHaveAttribute("data-incident-detail");
+
+      await userEvent.click(
+        within(pane("incidents")).getByRole("button", {
+          name: "E 1 Verletzter Läufer",
+        }),
+      );
+
+      expect(workspace).toHaveAttribute("data-incident-detail");
+    });
+
+    it("shows the own Einsatzstelle of a closed Einsatz again with „Abgeschlossene zeigen“", async () => {
+      const { adapter, props } = buildProps({
+        symbols: [
+          aSymbol({
+            id: "closed",
+            composition: { grundzeichen: "anlass", text: "E 1" },
+            incident: {
+              number: 1,
+              title: "Verletzter Läufer",
+              callSigns: [],
+              closed: true,
+              ownsSite: true,
+            },
+          }),
+        ],
+      });
+      props.incidents.incidents = [{ ...anIncident, closed: true }];
+      render(<SituationWorkspace {...props} />);
+      await selectMainView("Einsätze");
+      expect(adapter.setMarker.mock.calls.map((c) => c[0])).not.toContain(
+        "closed",
+      );
+
+      await userEvent.click(
+        within(pane("incidents")).getByRole("switch", {
+          name: "Abgeschlossene zeigen",
+        }),
+      );
+
+      await vi.waitFor(() =>
+        expect(adapter.setMarker.mock.calls.map((c) => c[0])).toContain(
+          "closed",
+        ),
+      );
+    });
+  });
+
   describe("working beside the Lagekarte on the desktop", () => {
     it.each([
       [

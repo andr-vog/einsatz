@@ -73,6 +73,21 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
       onLinkSymbol: vi.fn(succeed),
       onCreateSymbol: vi.fn(succeed),
     },
+    incidents: {
+      incidents: [],
+      canLead: true,
+      onCreate: vi.fn(succeed),
+      onUpdate: vi.fn(succeed),
+      onClose: vi.fn(succeed),
+      onReopen: vi.fn(succeed),
+      onAssign: vi.fn(succeed),
+      onReturnToPool: vi.fn(succeed),
+      onSetStatus: vi.fn(succeed),
+      onRequestSpeech: vi.fn(succeed),
+      onAddEntry: vi.fn(succeed),
+      onCorrectEntry: vi.fn(succeed),
+      onAnnulEntry: vi.fn(succeed),
+    },
     factory: fake.factory,
     ...over,
   };
@@ -94,11 +109,12 @@ export const PANEL_CONTENT = {
 } satisfies Partial<SituationWorkspaceProps>;
 
 export const selectMainView = (
-  name: "Lagekarte" | "ETB" | "Stärke" | "Fahrzeuge",
+  name: "Lagekarte" | "ETB" | "Stärke" | "Fahrzeuge" | "Einsätze",
 ) => userEvent.click(screen.getAllByText(name)[0]);
 
-export const pane = (view: "etb" | "map" | "strength" | "vehicles") =>
-  document.querySelector(`[data-view="${view}"]`) as HTMLElement;
+export const pane = (
+  view: "etb" | "map" | "strength" | "vehicles" | "incidents",
+) => document.querySelector(`[data-view="${view}"]`) as HTMLElement;
 
 export const returnButton = () =>
   screen.getByLabelText("Zum Standard-Ausschnitt zurück", {
