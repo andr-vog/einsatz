@@ -5,7 +5,9 @@ import type { Crew } from "@/masterdata/master-data";
 import { operationOfVehicle } from "@/server/operations/operation-of";
 import {
   acknowledgeSpeechRequest,
+  createVehicleSymbol,
   deployVehicle,
+  linkVehicleSymbol,
   releaseVehicle,
   requestSpeech,
   setVehicleCrew,
@@ -114,6 +116,49 @@ export async function setVehicleCrewAction(
       setVehicleCrew(db, {
         id: operationVehicleId,
         crew,
+        actor: user.username,
+      }),
+  );
+}
+
+/**
+ * Verknüpft ein eingesetztes Fahrzeug mit einem Kartenzeichen seines
+ * Einsatzes, `null` löst die Verknüpfung (Kartenarbeit, auch Mitarbeit).
+ */
+export async function linkVehicleSymbolAction(
+  operationVehicleId: string,
+  mapSymbolId: string | null,
+): Promise<ActionResult> {
+  return operationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      operation: operationOfVehicle(operationVehicleId),
+    },
+    (db, user) =>
+      linkVehicleSymbol(db, {
+        id: operationVehicleId,
+        mapSymbolId,
+        actor: user.username,
+      }),
+  );
+}
+
+/** Legt für das Fahrzeug ein Kartenzeichen an `lat`/`lng` an und verknüpft es. */
+export async function createVehicleSymbolAction(
+  operationVehicleId: string,
+  lat: number,
+  lng: number,
+): Promise<ActionResult> {
+  return operationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      operation: operationOfVehicle(operationVehicleId),
+    },
+    (db, user) =>
+      createVehicleSymbol(db, {
+        id: operationVehicleId,
+        lat,
+        lng,
         actor: user.username,
       }),
   );
