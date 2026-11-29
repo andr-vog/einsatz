@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listEntries } from "@/server/journal/journal";
-import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
+import {
+  createMapSymbol,
+  deleteMapSymbol,
+  listMapSymbols,
+} from "@/server/mapsymbols/map-symbols";
 import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { createVehicle, setVehicleActive } from "@/server/masterdata/vehicles";
 import { listLogEntries } from "@/server/operationlog/operation-log";
@@ -12,7 +16,9 @@ import {
 import { freshDb } from "@/test/db";
 import {
   acknowledgeSpeechRequest,
+  createVehicleSymbol,
   deployVehicle,
+  linkVehicleSymbol,
   listDeployableVehicles,
   listOperationVehicles,
   releaseVehicle,
@@ -548,6 +554,147 @@ describe("setVehicleCrew", () => {
         actor: "carla",
       }),
     ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
+  });
+});
+
+describe("the Kartenzeichen of a vehicle", () => {
+  const symbolIn = (db: Db, operationId: string, text: string) =>
+    createMapSymbol(db, {
+      operationId,
+      composition: { grundzeichen: "kraftfahrzeug-landgebunden", text },
+      lat: 50,
+      lng: 8,
+    });
+
+  it("links an existing one and unlinks it again, both only in the log", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const symbol = await symbolIn(db, op.id, "83-1");
+    const journalBefore = await journalTexts(db, op.id);
+
+    await linkVehicleSymbol(db, {
+      id: vehicle.id,
+      mapSymbolId: symbol.id,
+      actor: "carla",
+    });
+    expect((await listOperationVehicles(db, op.id))[0].mapSymbolId).toBe(
+      symbol.id,
+    );
+    await linkVehicleSymbol(db, {
+      id: vehicle.id,
+      mapSymbolId: null,
+      actor: "carla",
+    });
+    expect((await listOperationVehicles(db, op.id))[0].mapSymbolId).toBeNull();
+
+    expect(await journalTexts(db, op.id)).toEqual(journalBefore);
+    expect((await logOf(db, op.id)).slice(-2)).toEqual([
+      [
+        "fahrzeug-verknüpft",
+        "carla",
+        "Fahrzeug „RK 83/1“ mit Kartenzeichen „83-1“ verknüpft",
+      ],
+      [
+        "fahrzeug-verknüpfung-gelöst",
+        "carla",
+        "Verknüpfung von Fahrzeug „RK 83/1“ mit Kartenzeichen „83-1“ gelöst",
+      ],
+    ]);
+  });
+
+  it("refuses a Kartenzeichen of another Einsatz, one linked to another vehicle, and unlinking without a link", async () => {
+    const db = await freshDb();
+    const { op, rtw, ktw } = await setUp(db);
+    const other = await insertOperation(db, { name: "B", description: null });
+    const a = await deployVehicle(db, {
+      operationId: op.id,
+      vehicleId: rtw.id,
+      actor: "a",
+    });
+    const b = await deployVehicle(db, {
+      operationId: op.id,
+      vehicleId: ktw.id,
+      actor: "a",
+    });
+    const foreign = await symbolIn(db, other.id, "fremd");
+    const shared = await symbolIn(db, op.id, "geteilt");
+
+    await expect(
+      linkVehicleSymbol(db, { id: a.id, mapSymbolId: foreign.id, actor: "a" }),
+    ).rejects.toThrow("Kartenzeichen nicht gefunden.");
+    await linkVehicleSymbol(db, {
+      id: a.id,
+      mapSymbolId: shared.id,
+      actor: "a",
+    });
+    await expect(
+      linkVehicleSymbol(db, { id: b.id, mapSymbolId: shared.id, actor: "a" }),
+    ).rejects.toThrow(
+      "Das Kartenzeichen ist schon mit dem Fahrzeug „RK 83/1“ verknüpft.",
+    );
+    await expect(
+      linkVehicleSymbol(db, { id: b.id, mapSymbolId: null, actor: "a" }),
+    ).rejects.toThrow("Das Fahrzeug ist mit keinem Kartenzeichen verknüpft.");
+    await expect(
+      linkVehicleSymbol(db, { id: a.id, mapSymbolId: "x", actor: "a" }),
+    ).rejects.toThrow("Ungültige ID.");
+  });
+
+  it("creates a new one with the vehicle's sign and Funkrufname and links it", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+
+    await createVehicleSymbol(db, {
+      id: vehicle.id,
+      lat: 53.5,
+      lng: 10,
+      actor: "carla",
+    });
+
+    const [symbol] = await listMapSymbols(db, op.id);
+    expect(symbol).toMatchObject({
+      composition: {
+        grundzeichen: "kraftfahrzeug-landgebunden",
+        text: "RK 83/1",
+      },
+      lat: 53.5,
+      lng: 10,
+      positionSource: "manual",
+    });
+    expect((await listOperationVehicles(db, op.id))[0].mapSymbolId).toBe(
+      symbol.id,
+    );
+    expect((await logOf(db, op.id)).at(-1)).toEqual([
+      "fahrzeug-verknüpft",
+      "carla",
+      "Kartenzeichen „RK 83/1“ für Fahrzeug „RK 83/1“ angelegt und verknüpft",
+    ]);
+    await expect(
+      createVehicleSymbol(db, { id: vehicle.id, lat: 99, lng: 10, actor: "c" }),
+    ).rejects.toThrow();
+  });
+
+  it("only loses the link when the Kartenzeichen is deleted, and says so in the log", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const symbol = await symbolIn(db, op.id, "83-1");
+    await linkVehicleSymbol(db, {
+      id: vehicle.id,
+      mapSymbolId: symbol.id,
+      actor: "a",
+    });
+
+    await deleteMapSymbol(db, op.id, symbol.id, "carla", false);
+
+    expect((await listOperationVehicles(db, op.id))[0]).toMatchObject({
+      id: vehicle.id,
+      mapSymbolId: null,
+    });
+    expect((await logOf(db, op.id)).at(-1)).toEqual([
+      "fahrzeug-verknüpfung-gelöst",
+      "carla",
+      "Kartenzeichen „83-1“ gelöscht, Verknüpfung mit Fahrzeug „RK 83/1“ gelöst",
+    ]);
   });
 });
 

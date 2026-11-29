@@ -24,6 +24,7 @@ vi.mock("next/navigation", () => ({
 
 import { assignMember } from "@/server/auth/operation-members";
 import { listEntries } from "@/server/journal/journal";
+import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { insertOperation } from "@/server/operations/operations";
 import {
@@ -44,7 +45,9 @@ import * as actions from "./vehicle-actions";
 
 const {
   acknowledgeSpeechRequestAction,
+  createVehicleSymbolAction,
   deployVehicleAction,
+  linkVehicleSymbolAction,
   releaseVehicleAction,
   requestSpeechAction,
   setVehicleCrewAction,
@@ -138,6 +141,39 @@ expectBadCallsRejected(
         ),
       ),
     ],
+    linkVehicleSymbolAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", (f) =>
+        linkVehicleSymbolAction(NOT_A_UUID, f.symbolId),
+      ),
+      rejects("a non-UUID Kartenzeichen-ID", INVALID_ID, (f) =>
+        linkVehicleSymbolAction(f.operationVehicleId, NOT_A_UUID),
+      ),
+      rejects(
+        "an unknown Kartenzeichen",
+        "Kartenzeichen nicht gefunden.",
+        (f) =>
+          linkVehicleSymbolAction(
+            f.operationVehicleId,
+            "00000000-0000-0000-0000-000000000099",
+          ),
+      ),
+      rejects(
+        "unlinking without a link",
+        "Das Fahrzeug ist mit keinem Kartenzeichen verknüpft.",
+        (f) => linkVehicleSymbolAction(f.operationVehicleId, null),
+      ),
+    ],
+    createVehicleSymbolAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
+        createVehicleSymbolAction(NOT_A_UUID, 50, 8),
+      ),
+      rejects("a latitude of 91", "Ungültige Koordinaten.", (f) =>
+        createVehicleSymbolAction(f.operationVehicleId, 91, 8),
+      ),
+      rejects("a longitude as text", "Ungültige Koordinaten.", (f) =>
+        createVehicleSymbolAction(f.operationVehicleId, 50, "8" as never),
+      ),
+    ],
     acknowledgeSpeechRequestAction: [
       rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
         acknowledgeSpeechRequestAction(NOT_A_UUID),
@@ -161,6 +197,8 @@ expectForeignObjectsRejected(
     requestSpeechAction: "takes no Einsatz-ID",
     acknowledgeSpeechRequestAction: "takes no Einsatz-ID",
     setVehicleCrewAction: "takes no Einsatz-ID",
+    linkVehicleSymbolAction: "takes no Einsatz-ID",
+    createVehicleSymbolAction: "takes no Einsatz-ID",
   },
   { db, actAs },
 );
@@ -253,6 +291,8 @@ describe("vehicle actions", () => {
       () => setVehicleStatusAction(deployed.id, 3),
       () => requestSpeechAction(deployed.id, 5),
       () => acknowledgeSpeechRequestAction(deployed.id),
+      () => createVehicleSymbolAction(deployed.id, 50, 8),
+      () => linkVehicleSymbolAction(deployed.id, null),
       () =>
         setVehicleCrewAction(deployed.id, {
           leaders: 1,
@@ -285,5 +325,41 @@ describe("vehicle actions", () => {
       "sprechwunsch-quittiert",
       "besatzung-geändert",
     ]);
+  });
+
+  it("refuses to link a Kartenzeichen of another Einsatz, whoever asks", async () => {
+    state.token = await signInAs(db(), "anna", "fuehrung");
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const other = await insertOperation(db(), { name: "B", description: null });
+    const vehicle = await createVehicle(
+      db(),
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+    const deployed = await deployVehicle(db(), {
+      operationId: op.id,
+      vehicleId: vehicle.id,
+      actor: "anna",
+    });
+    const foreign = await createMapSymbol(db(), {
+      operationId: other.id,
+      composition: {},
+      lat: 50,
+      lng: 8,
+    });
+    expect(await linkVehicleSymbolAction(deployed.id, foreign.id)).toEqual({
+      error: "Kartenzeichen nicht gefunden.",
+    });
+    expect(await createVehicleSymbolAction(deployed.id, 50, 8)).toEqual({});
+    expect((await listOperationVehicles(db(), op.id))[0].mapSymbolId).not.toBe(
+      foreign.id,
+    );
   });
 });

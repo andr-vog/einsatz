@@ -6,6 +6,7 @@ import type { Crew } from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { isUniqueViolation } from "@/server/db/db";
 import { appendEntry } from "@/server/journal/journal";
+import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
 import { requireCrew } from "@/server/masterdata/vehicles";
 import {
   appendLogEntry,
@@ -20,6 +21,7 @@ import {
   isSpeechRequest,
   speechRequestText,
 } from "@/vehicles/fms";
+import { vehicleSymbolComposition } from "@/vehicles/vehicle-symbol";
 
 /** Ein Fahrzeug der Stammdaten, eingesetzt in einen Einsatz (Backlog 06). */
 export interface OperationVehicle {
@@ -429,6 +431,118 @@ export async function setVehicleCrew(
     );
     return vehicle.operationId;
   });
+}
+
+/**
+ * Verknüpft das Fahrzeug mit einem Kartenzeichen seines Einsatzes, oder löst
+ * mit `null` die bestehende Verknüpfung. Ein Kartenzeichen gehört höchstens
+ * einem eingesetzten Fahrzeug. Steht nur im technischen Einsatzprotokoll.
+ */
+export async function linkVehicleSymbol(
+  db: Db,
+  input: { id: string; mapSymbolId: string | null; actor: string },
+): Promise<string> {
+  if (input.mapSymbolId !== null) assertUuid(input.mapSymbolId);
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    if (
+      input.mapSymbolId !== null &&
+      input.mapSymbolId === vehicle.mapSymbolId
+    ) {
+      return vehicle.operationId;
+    }
+    if (input.mapSymbolId === null) {
+      const before = await symbolOf(
+        tx,
+        vehicle.operationId,
+        vehicle.mapSymbolId,
+      );
+      await tx.query(
+        "UPDATE operation_vehicles SET map_symbol_id = NULL WHERE id = $1",
+        [vehicle.id],
+      );
+      await appendLogEntry(tx, {
+        operationId: vehicle.operationId,
+        kind: "fahrzeug-verknüpfung-gelöst",
+        actor: input.actor,
+        text: `Verknüpfung von Fahrzeug „${vehicle.callSign}“ mit Kartenzeichen „${symbolName(before)}“ gelöst`,
+      });
+      return vehicle.operationId;
+    }
+    const symbol = await symbolOf(tx, vehicle.operationId, input.mapSymbolId);
+    const { rows: taken } = await tx.query<{ call_sign: string }>(
+      `SELECT call_sign FROM operation_vehicles
+        WHERE map_symbol_id = $1 AND released_at IS NULL AND id <> $2`,
+      [input.mapSymbolId, vehicle.id],
+    );
+    if (taken[0]) {
+      throw new ValidationError(
+        `Das Kartenzeichen ist schon mit dem Fahrzeug „${taken[0].call_sign}“ verknüpft.`,
+      );
+    }
+    await tx.query(
+      "UPDATE operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
+      [vehicle.id, input.mapSymbolId],
+    );
+    await appendLogEntry(tx, {
+      operationId: vehicle.operationId,
+      kind: "fahrzeug-verknüpft",
+      actor: input.actor,
+      text: `Fahrzeug „${vehicle.callSign}“ mit Kartenzeichen „${symbolName(symbol)}“ verknüpft`,
+    });
+    return vehicle.operationId;
+  });
+}
+
+/**
+ * Legt für das Fahrzeug ein Kartenzeichen an (sein Zeichen, sonst eines nach
+ * Typ, mit dem Funkrufnamen als Bezeichnung), manuell verortet an `lat`/`lng`,
+ * und verknüpft es; eine bisherige Verknüpfung wird ersetzt.
+ */
+export async function createVehicleSymbol(
+  db: Db,
+  input: { id: string; lat: number; lng: number; actor: string },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    const symbol = await createMapSymbol(tx, {
+      operationId: vehicle.operationId,
+      composition: vehicleSymbolComposition(vehicle),
+      lat: input.lat,
+      lng: input.lng,
+    });
+    await tx.query(
+      "UPDATE operation_vehicles SET map_symbol_id = $2 WHERE id = $1",
+      [vehicle.id, symbol.id],
+    );
+    await appendLogEntry(tx, {
+      operationId: vehicle.operationId,
+      kind: "fahrzeug-verknüpft",
+      actor: input.actor,
+      text: `Kartenzeichen „${symbolName(symbol.composition)}“ für Fahrzeug „${vehicle.callSign}“ angelegt und verknüpft`,
+    });
+    return vehicle.operationId;
+  });
+}
+
+/** Die Komposition eines Kartenzeichens im Einsatz, sonst wirft sie. */
+async function symbolOf(
+  tx: Queryable,
+  operationId: string,
+  mapSymbolId: string | null,
+): Promise<SymbolComposition> {
+  const { rows } = await tx.query<{ composition: SymbolComposition }>(
+    "SELECT composition FROM map_symbols WHERE id = $1 AND operation_id = $2",
+    [mapSymbolId, operationId],
+  );
+  if (!rows[0]) {
+    throw new ValidationError(
+      mapSymbolId === null
+        ? "Das Fahrzeug ist mit keinem Kartenzeichen verknüpft."
+        : "Kartenzeichen nicht gefunden.",
+    );
+  }
+  return rows[0].composition;
 }
 
 /**

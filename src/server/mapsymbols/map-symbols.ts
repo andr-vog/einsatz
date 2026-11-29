@@ -177,6 +177,13 @@ export async function deleteMapSymbol(
   assertUuid(operationId);
   assertUuid(id);
   await db.transaction(async (tx) => {
+    // Ein verknüpftes Fahrzeug bleibt eingesetzt; nur die Verknüpfung fällt
+    // weg (die Datenbank setzt sie auf NULL), und das Protokoll sagt es.
+    const { rows: linked } = await tx.query<{ call_sign: string }>(
+      `SELECT call_sign FROM operation_vehicles
+        WHERE map_symbol_id = $1 AND operation_id = $2 AND released_at IS NULL`,
+      [id, operationId],
+    );
     const { rows } = await tx.query<{
       composition: SymbolComposition;
       traccar_device_id: number | null;
@@ -187,6 +194,14 @@ export async function deleteMapSymbol(
     );
     assertFound(rows);
     const { composition, traccar_device_id } = rows[0];
+    if (linked[0]) {
+      await appendLogEntry(tx, {
+        operationId,
+        kind: "fahrzeug-verknüpfung-gelöst",
+        actor,
+        text: `Kartenzeichen „${symbolName(composition)}“ gelöscht, Verknüpfung mit Fahrzeug „${linked[0].call_sign}“ gelöst`,
+      });
+    }
     if (traccar_device_id === null) return;
     if (!mayReleaseTracker) {
       throw new ValidationError(
