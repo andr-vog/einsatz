@@ -122,7 +122,8 @@ export function IncidentPanel(props: IncidentPanelProps) {
   const [sectionFilter, setSectionFilter] = useState(ALL_SECTIONS);
   const [grouping, setGrouping] = useState(false);
   const sectionName = new Map(sections.map((s) => [s.id, s.name]));
-  // Ein umbenannter oder fremder Filterwert gilt als „alle“.
+  // Ein gewählter Abschnitt, den es nicht (mehr) in der Liste gibt, gilt als
+  // „alle“; eine Umbenennung ändert den Filter nicht, er hält die ID.
   const filter =
     sectionFilter === NO_SECTION || sectionName.has(sectionFilter)
       ? sectionFilter
@@ -230,7 +231,11 @@ export function IncidentPanel(props: IncidentPanelProps) {
               key={group.id}
               gap={4}
               component="section"
-              aria-label={`Abschnitt ${group.name}`}
+              aria-label={
+                group.id === NO_SECTION
+                  ? "Ohne Abschnitt"
+                  : `Abschnitt ${group.name}`
+              }
             >
               <Text fw={600} size="sm" c="dimmed">
                 {group.name}

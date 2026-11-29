@@ -398,10 +398,10 @@ describe("IncidentPanel", () => {
         screen.getByRole("switch", { name: "Nach Abschnitt gruppieren" }),
       );
 
-      const groups = screen.getAllByRole("region", { name: /^Abschnitt / });
+      const groups = screen.getAllByRole("region", { name: /Abschnitt/ });
       expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
         "Abschnitt Süd",
-        "Abschnitt Ohne Abschnitt",
+        "Ohne Abschnitt",
       ]);
       expect(rows(groups[0])).toEqual([
         "E 1 Verletzter Läufer km 23",

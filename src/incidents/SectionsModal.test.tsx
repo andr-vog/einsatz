@@ -17,8 +17,12 @@ function renderModal(over: Partial<Parameters<typeof SectionsModal>[0]> = {}) {
     onRename: vi.fn(async () => ({})),
     ...over,
   };
-  render(<SectionsModal {...props} />);
-  return props;
+  const { rerender } = render(<SectionsModal {...props} />);
+  return {
+    ...props,
+    rerender: (over: Partial<typeof props>) =>
+      rerender(<SectionsModal {...props} {...over} />),
+  };
 }
 
 describe("SectionsModal", () => {
@@ -85,6 +89,94 @@ describe("SectionsModal", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Neuer Abschnitt")).toHaveValue("nord");
+  });
+
+  it("sends nothing on Enter in the empty field", async () => {
+    const props = renderModal();
+
+    await userEvent.type(screen.getByLabelText("Neuer Abschnitt"), "  {Enter}");
+
+    expect(props.onCreate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("starts afresh when opened again", async () => {
+    const props = renderModal({
+      onCreate: vi.fn(async () => ({
+        error: "Einen Abschnitt mit diesem Namen gibt es schon.",
+      })),
+    });
+    await userEvent.type(screen.getByLabelText("Neuer Abschnitt"), "nord");
+    await userEvent.type(
+      screen.getByLabelText("Name von Abschnitt Süd"),
+      "west",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Anlegen" }));
+    await screen.findByText("Einen Abschnitt mit diesem Namen gibt es schon.");
+
+    props.rerender({ opened: false });
+    props.rerender({ opened: true });
+
+    expect(await screen.findByLabelText("Neuer Abschnitt")).toHaveValue("");
+    expect(screen.getByLabelText("Name von Abschnitt Süd")).toHaveValue("Süd");
+    expect(
+      screen.queryByText("Einen Abschnitt mit diesem Namen gibt es schon."),
+    ).toBeNull();
+  });
+
+  it("keeps a rename being typed when a live update renames the Abschnitt, and follows it otherwise", async () => {
+    const props = renderModal();
+    await userEvent.clear(screen.getByLabelText("Name von Abschnitt Nord"));
+    await userEvent.type(
+      screen.getByLabelText("Name von Abschnitt Nord"),
+      "Nord (km 0–10)",
+    );
+
+    props.rerender({
+      sections: [
+        { id: "a1", name: "Nordabschnitt" },
+        { id: "a2", name: "Südost" },
+      ],
+    });
+
+    expect(
+      screen.getByLabelText("Name von Abschnitt Nordabschnitt"),
+    ).toHaveValue("Nord (km 0–10)");
+    expect(screen.getByLabelText("Name von Abschnitt Südost")).toHaveValue(
+      "Südost",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Nordabschnitt speichern" }),
+    );
+    expect(props.onRename).toHaveBeenCalledWith("a1", "Nord (km 0–10)");
+  });
+
+  it("follows the saved name after a rename", async () => {
+    const props = renderModal();
+    await userEvent.type(
+      screen.getByLabelText("Name von Abschnitt Nord"),
+      "ost",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Nord speichern" }),
+    );
+
+    props.rerender({
+      sections: [
+        { id: "a1", name: "Nordost" },
+        { id: "a2", name: "Süd" },
+      ],
+    });
+    props.rerender({
+      sections: [
+        { id: "a1", name: "Nordost (alt)" },
+        { id: "a2", name: "Süd" },
+      ],
+    });
+
+    expect(
+      screen.getByLabelText("Name von Abschnitt Nordost (alt)"),
+    ).toHaveValue("Nordost (alt)");
   });
 
   it("says when there is no Abschnitt yet", () => {
