@@ -30,6 +30,13 @@ describe("markerVisualSignature", () => {
     );
   });
 
+  it("changes when the detail line changes", () => {
+    const base = marker({ label: "E 3", detail: "RK 83/1" });
+    expect(markerVisualSignature(base)).not.toBe(
+      markerVisualSignature({ ...base, detail: "RK 83/1, RK 85/1" }),
+    );
+  });
+
   it("changes when the Live-Punkt or the vehicle's status changes", () => {
     const base = marker({ label: "83/1", live: "live" });
     expect(markerVisualSignature(base)).not.toBe(

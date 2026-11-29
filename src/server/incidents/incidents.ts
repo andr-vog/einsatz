@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { incidentLabel, incidentName } from "@/incidents/incident";
+import {
+  incidentLabel,
+  incidentName,
+  type SymbolIncident,
+} from "@/incidents/incident";
 import { type EntryContent, NO_ROUTE } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { SymbolComposition } from "@/map/composition";
@@ -178,6 +182,7 @@ export async function createIncident(
     const number = next[0].next;
 
     let mapSymbolId: string | null = null;
+    const ownsSite = site !== null && !("mapSymbolId" in site);
     if (site && "mapSymbolId" in site) {
       await requireFreeSite(tx, input.frameOperationId, site.mapSymbolId, null);
       mapSymbolId = site.mapSymbolId;
@@ -197,8 +202,9 @@ export async function createIncident(
     // Ohne abweichenden Meldezeitpunkt gilt die Eröffnung als Meldung.
     const { rows } = await tx.query<Row>(
       `INSERT INTO incidents (id, frame_operation_id, number, title, keyword,
-         address, map_symbol_id, reporter, reported_at, opened_at, opened_by)
-       SELECT $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, t), t, $10
+         address, map_symbol_id, reporter, reported_at, opened_at, opened_by,
+         owns_site)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, t), t, $10, $11
          FROM (SELECT clock_timestamp() AS t) AS now
        RETURNING ${COLUMNS}`,
       [
@@ -212,6 +218,7 @@ export async function createIncident(
         details.reporter,
         details.reportedAt,
         input.actor,
+        ownsSite,
       ],
     );
     const incident = toIncident(rows[0]);
@@ -302,7 +309,8 @@ export async function updateIncident(
     const { rows } = await tx.query<Row>(
       `UPDATE incidents
           SET title = $2, keyword = $3, address = $4, reporter = $5,
-              reported_at = $6, map_symbol_id = $7
+              reported_at = $6, map_symbol_id = $7,
+              owns_site = owns_site AND map_symbol_id IS NOT DISTINCT FROM $7
         WHERE id = $1
         RETURNING ${COLUMNS}`,
       [
@@ -486,6 +494,48 @@ export async function getIncident(
     [id],
   );
   return rows[0] ? toIncident(rows[0]) : null;
+}
+
+/**
+ * Je Kartenzeichen der Einsatz, dessen Einsatzstelle es ist: der offene,
+ * sonst der zuletzt abgeschlossene; mit den Funkrufnamen seiner Fahrzeuge.
+ */
+export async function listSymbolIncidents(
+  db: Queryable,
+  frameOperationId: string,
+): Promise<Map<string, SymbolIncident>> {
+  const { rows } = await db.query<{
+    map_symbol_id: string;
+    number: number;
+    title: string;
+    closed: boolean;
+    owns_site: boolean;
+    call_signs: string[];
+  }>(
+    `SELECT DISTINCT ON (i.map_symbol_id)
+            i.map_symbol_id, i.number, i.title, i.closed_at IS NOT NULL AS closed,
+            i.owns_site,
+            ARRAY(SELECT v.call_sign FROM frame_operation_vehicles v
+                   WHERE v.incident_id = i.id AND v.released_at IS NULL
+                   ORDER BY lower(v.call_sign), v.id) AS call_signs
+       FROM incidents i
+      WHERE i.frame_operation_id = $1 AND i.map_symbol_id IS NOT NULL
+      ORDER BY i.map_symbol_id, (i.closed_at IS NULL) DESC,
+               i.closed_at DESC, i.number DESC`,
+    [frameOperationId],
+  );
+  return new Map(
+    rows.map((r) => [
+      r.map_symbol_id,
+      {
+        number: r.number,
+        title: r.title,
+        callSigns: r.call_signs,
+        closed: r.closed,
+        ownsSite: r.owns_site,
+      },
+    ]),
+  );
 }
 
 /** Die offenen Einsätze eines Rahmeneinsatzes, gesperrt, nach Nummer. */

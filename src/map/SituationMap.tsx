@@ -39,6 +39,8 @@ export interface PlacedSymbol {
   live?: LiveState;
   /** Status und Sprechwunsch eines verknüpften Fahrzeugs. */
   vehicle?: SymbolVehicle | null;
+  /** Zweite Zeile im Kasten, etwa die Fahrzeuge eines Einsatzes. */
+  detail?: string;
 }
 
 /** Ein Bereich, fertig zum Rendern. */
@@ -233,6 +235,7 @@ export function SituationMap({
         opacity: symbol.opacity,
         live: symbol.live,
         vehicle: symbol.vehicle,
+        detail: symbol.detail,
         draggable: !readOnly,
         onDragEnd: readOnly
           ? undefined

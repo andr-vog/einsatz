@@ -20,6 +20,7 @@ import {
   getIncident,
   INCIDENT_SITE_COMPOSITION,
   listIncidents,
+  listSymbolIncidents,
   reopenIncident,
   updateIncident,
 } from "./incidents";
@@ -537,6 +538,98 @@ describe("listIncidents", () => {
       "A",
       "B",
     ]);
+  });
+});
+
+describe("listSymbolIncidents", () => {
+  it("names per Kartenzeichen its Einsatz with the call signs of the assigned vehicles", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const own = await create(db, op, { site: { lat: 1, lng: 2 } });
+    const uhst = await createMapSymbol(db, {
+      frameOperationId: op,
+      composition: { text: "UHSt 3" },
+      lat: 3,
+      lng: 4,
+    });
+    await create(db, op, {
+      title: "Kreislauf",
+      site: { mapSymbolId: uhst.id },
+    });
+    for (const [callSign, frameOperationId] of [
+      ["RK 85/1", op],
+      ["RK 83/1", op],
+    ]) {
+      const id = crypto.randomUUID();
+      const vehicleId = crypto.randomUUID();
+      await db.query(
+        `INSERT INTO vehicles (id, call_sign, vehicle_type, default_leaders,
+           default_sub_leaders, default_crew) VALUES ($1, $2, 'RTW', 0, 1, 1)`,
+        [vehicleId, callSign],
+      );
+      await db.query(
+        `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id,
+           call_sign, vehicle_type, leaders, sub_leaders, crew, incident_id)
+         VALUES ($1, $2, $3, $4, 'RTW', 0, 1, 1, $5)`,
+        [id, frameOperationId, vehicleId, callSign, own.id],
+      );
+    }
+
+    const map = await listSymbolIncidents(db, op);
+
+    expect(map.get(own.mapSymbolId as string)).toEqual({
+      number: 1,
+      title: "Verletzter Läufer km 23",
+      callSigns: ["RK 83/1", "RK 85/1"],
+      closed: false,
+      ownsSite: true,
+    });
+    expect(map.get(uhst.id)).toEqual({
+      number: 2,
+      title: "Kreislauf",
+      callSigns: [],
+      closed: false,
+      ownsSite: false,
+    });
+  });
+
+  it("prefers the open Einsatz of a Kartenzeichen, else names its last closed one", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const first = await create(db, op, {
+      title: "Erster",
+      site: { lat: 1, lng: 2 },
+    });
+    const symbol = first.mapSymbolId as string;
+    await closeIncident(db, { id: first.id, actor: "anna" });
+
+    expect((await listSymbolIncidents(db, op)).get(symbol)).toMatchObject({
+      number: 1,
+      closed: true,
+      ownsSite: true,
+    });
+
+    await create(db, op, { title: "Zweiter", site: { mapSymbolId: symbol } });
+    expect((await listSymbolIncidents(db, op)).get(symbol)).toMatchObject({
+      number: 2,
+      closed: false,
+      ownsSite: false,
+    });
+  });
+
+  it("no longer counts a moved Einsatzstelle as the Einsatz's own", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op, { site: { lat: 1, lng: 2 } });
+    const created = incident.mapSymbolId as string;
+    await updateIncident(db, {
+      id: incident.id,
+      title: incident.title,
+      mapSymbolId: null,
+      actor: "anna",
+    });
+
+    expect((await listSymbolIncidents(db, op)).has(created)).toBe(false);
   });
 });
 

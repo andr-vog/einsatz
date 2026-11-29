@@ -26,6 +26,7 @@ vi.mock("next/navigation", () => ({
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { createIncident } from "@/server/incidents/incidents";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import {
   createVehicleSymbol,
@@ -194,6 +195,34 @@ describe("the vehicles on the Lageansicht page", () => {
 
     expect(props.symbols).toEqual([
       expect.objectContaining({ vehicle: { status: 2, speechRequest: null } }),
+    ]);
+  });
+
+  it("puts its Einsatz on an Einsatzstelle", async () => {
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Verletzter Läufer",
+      site: { lat: 50, lng: 8 },
+      actor: "anna",
+    });
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props.symbols).toEqual([
+      expect.objectContaining({
+        incident: {
+          number: 1,
+          title: "Verletzter Läufer",
+          callSigns: [],
+          closed: false,
+          ownsSite: true,
+        },
+      }),
     ]);
   });
 

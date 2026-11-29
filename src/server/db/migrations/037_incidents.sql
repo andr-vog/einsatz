@@ -10,6 +10,9 @@ CREATE TABLE incidents (
   keyword            text,
   address            text,
   map_symbol_id      uuid REFERENCES map_symbols (id) ON DELETE SET NULL,
+  -- Ob der Einsatz seine Einsatzstelle selbst angelegt hat; nur ein solches
+  -- Kartenzeichen verschwindet nach dem Abschluss von der Lagekarte.
+  owns_site          boolean NOT NULL DEFAULT false,
   reporter           text,
   reported_at        timestamptz NOT NULL,
   opened_at          timestamptz NOT NULL DEFAULT clock_timestamp(),

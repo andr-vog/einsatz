@@ -39,4 +39,15 @@ describe("symbolLabel", () => {
     expect(el.querySelector(".live-dot")).toBeNull();
     expect(el.textContent).toBe("2");
   });
+
+  it("puts a detail, the vehicles of an Einsatz, on a second line", () => {
+    const el = symbolLabel({
+      label: "E 3 Verletzter Läufer",
+      live: "none",
+      detail: "RK 83/1, RK 85/1",
+    });
+    const detail = el.querySelector(".symbol-label-detail");
+    expect(detail).toHaveTextContent("RK 83/1, RK 85/1");
+    expect(el.textContent).toBe("E 3 Verletzter LäuferRK 83/1, RK 85/1");
+  });
 });

@@ -18,13 +18,15 @@ export interface SymbolVehicle {
 /**
  * Das Label eines Kartenzeichens auf der Karte: der Live-Punkt am
  * Funkrufnamen, dahinter der Status eines verknüpften Fahrzeugs und ein
- * offener Sprechwunsch. Als Knoten statt HTML-String, damit eine
+ * offener Sprechwunsch, darunter optional eine zweite Zeile. Als Knoten statt HTML-String, damit eine
  * Bezeichnung mit HTML Text bleibt.
  */
 export function symbolLabel(spec: {
   label: string | undefined;
   live: LiveState;
   vehicle?: SymbolVehicle | null;
+  /** Eine zweite Zeile, etwa die Fahrzeuge eines Einsatzes. */
+  detail?: string;
 }): HTMLElement {
   const root = document.createElement("span");
   root.className = "symbol-label";
@@ -54,6 +56,12 @@ export function symbolLabel(spec: {
         ),
       );
     }
+  }
+  if (spec.detail) {
+    const detail = document.createElement("span");
+    detail.className = "symbol-label-detail";
+    detail.textContent = spec.detail;
+    root.append(detail);
   }
   return root;
 }

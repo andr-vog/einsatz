@@ -4,8 +4,9 @@ import "./situation-workspace.css";
 import { Box } from "@mantine/core";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { withClosedIncidents } from "@/incidents/incident";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
@@ -147,6 +148,13 @@ export function SituationWorkspace({
     closeSheetOnPhone,
   } = useMainView({ journalEntries, currentUsername });
   const now = useStalenessClock();
+  // „Abgeschlossene zeigen“: ohne verschwinden die eigenen Einsatzstellen
+  // abgeschlossener Einsätze von der Lagekarte.
+  const [showClosedIncidents] = useState(false);
+  const symbols = useMemo(
+    () => withClosedIncidents(mapProps.symbols, showClosedIncidents),
+    [mapProps.symbols, showClosedIncidents],
+  );
   const mapRef = useRef<SituationMapHandle>(null);
   // Wohin ein neues Kartenzeichen eines Fahrzeugs kommt: in die Mitte des
   // Kartenausschnitts (sonst des Standardausschnitts), oder liegt dort schon
@@ -194,6 +202,7 @@ export function SituationWorkspace({
       >
         <SituationMapView
           {...mapProps}
+          symbols={symbols}
           {...uploads}
           frameOperationId={frameOperationId}
           mapRef={mapRef}
