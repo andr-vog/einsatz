@@ -22,10 +22,14 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { assignMember } from "@/server/auth/operation-members";
 import { listEntries } from "@/server/journal/journal";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { insertOperation } from "@/server/operations/operations";
-import { listOperationVehicles } from "@/server/vehicles/operation-vehicles";
+import {
+  deployVehicle,
+  listOperationVehicles,
+} from "@/server/vehicles/operation-vehicles";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -38,7 +42,13 @@ import { liveEventsFor } from "@/test/live-events";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./vehicle-actions";
 
-const { deployVehicleAction, releaseVehicleAction } = actions;
+const {
+  acknowledgeSpeechRequestAction,
+  deployVehicleAction,
+  releaseVehicleAction,
+  requestSpeechAction,
+  setVehicleStatusAction,
+} = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -81,6 +91,41 @@ expectBadCallsRejected(
         releaseVehicleAction(NOT_A_UUID),
       ),
     ],
+    setVehicleStatusAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
+        setVehicleStatusAction(NOT_A_UUID, 3),
+      ),
+      ...[5, 0, 9, "3" as unknown as number, null as unknown as number].map(
+        (status) =>
+          rejects(
+            `status ${String(status)}`,
+            "Ungültiger Fahrzeugstatus.",
+            (f) => setVehicleStatusAction(f.operationVehicleId, status),
+          ),
+      ),
+    ],
+    requestSpeechAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
+        requestSpeechAction(NOT_A_UUID, 5),
+      ),
+      ...[1, 9, "5" as unknown as number].map((request) =>
+        rejects(
+          `Sprechwunsch ${String(request)}`,
+          "Ungültiger Sprechwunsch.",
+          (f) => requestSpeechAction(f.operationVehicleId, request),
+        ),
+      ),
+    ],
+    acknowledgeSpeechRequestAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
+        acknowledgeSpeechRequestAction(NOT_A_UUID),
+      ),
+      rejects(
+        "a vehicle without Sprechwunsch",
+        "Es gibt keinen offenen Sprechwunsch.",
+        (f) => acknowledgeSpeechRequestAction(f.operationVehicleId),
+      ),
+    ],
   },
   { db, actAs },
 );
@@ -90,6 +135,9 @@ expectForeignObjectsRejected(
   {
     deployVehicleAction: "takes the Einsatz-ID and Stammdaten",
     releaseVehicleAction: "takes no Einsatz-ID",
+    setVehicleStatusAction: "takes no Einsatz-ID",
+    requestSpeechAction: "takes no Einsatz-ID",
+    acknowledgeSpeechRequestAction: "takes no Einsatz-ID",
   },
   { db, actAs },
 );
@@ -148,5 +196,53 @@ describe("vehicle actions", () => {
     expect(await deployVehicleAction(op.id, vehicle.id)).toEqual({
       error: "Das Fahrzeug „RK 83/1“ ist bereits eingesetzt.",
     });
+  });
+
+  it("lets Mitarbeit change status and Sprechwunsch only in its own Einsatz", async () => {
+    const op = await insertOperation(db(), { name: "Lage", description: null });
+    const other = await insertOperation(db(), { name: "B", description: null });
+    const vehicle = await createVehicle(
+      db(),
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+    const deployed = await deployVehicle(db(), {
+      operationId: other.id,
+      vehicleId: vehicle.id,
+      actor: "anna",
+    });
+    state.token = await signInAs(db(), "carla", "mitarbeit");
+    const [carla] = (
+      await db().query<{ id: string }>(
+        "SELECT id FROM users WHERE username = 'carla'",
+      )
+    ).rows;
+    await assignMember(db(), op.id, carla.id, "anna");
+
+    for (const call of [
+      () => setVehicleStatusAction(deployed.id, 3),
+      () => requestSpeechAction(deployed.id, 5),
+      () => acknowledgeSpeechRequestAction(deployed.id),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ redirectTo: "/operations" });
+    }
+    expect((await listOperationVehicles(db(), other.id))[0].status).toBe(2);
+
+    await assignMember(db(), other.id, carla.id, "anna");
+    expect(await setVehicleStatusAction(deployed.id, 3)).toEqual({});
+    expect(await requestSpeechAction(deployed.id, 0)).toEqual({});
+    expect(await acknowledgeSpeechRequestAction(deployed.id)).toEqual({});
+    expect(
+      (await listEntries(db(), other.id))
+        .filter((e) => e.author === "carla")
+        .map((e) => e.type),
+    ).toEqual(["fahrzeugstatus", "sprechwunsch", "sprechwunsch-quittiert"]);
   });
 });

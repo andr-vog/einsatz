@@ -11,10 +11,14 @@ import {
 } from "@/server/operations/operations";
 import { freshDb } from "@/test/db";
 import {
+  acknowledgeSpeechRequest,
   deployVehicle,
   listDeployableVehicles,
   listOperationVehicles,
   releaseVehicle,
+  requestSpeech,
+  setVehicleStatus,
+  statusJournalTarget,
 } from "./operation-vehicles";
 
 async function setUp(db: Db) {
@@ -307,6 +311,170 @@ describe("listOperationVehicles", () => {
     expect(
       (await listOperationVehicles(db, op.id)).map((v) => v.callSign),
     ).toEqual(["RK 83/1", "RK 85/1"]);
+  });
+});
+
+async function deployedRtw(db: Db) {
+  const { op, rtw } = await setUp(db);
+  const vehicle = await deployVehicle(db, {
+    operationId: op.id,
+    vehicleId: rtw.id,
+    actor: "anna",
+  });
+  return { op, vehicle };
+}
+
+describe("setVehicleStatus", () => {
+  it("changes the status and records it in ETB and log, with the one before", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+
+    await setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" });
+
+    const [changed] = await listOperationVehicles(db, op.id);
+    expect(changed.status).toBe(3);
+    expect(changed.statusChangedAt.getTime()).toBeGreaterThan(
+      vehicle.statusChangedAt.getTime(),
+    );
+    expect((await journalTexts(db, op.id)).at(-1)).toEqual([
+      "fahrzeugstatus",
+      "Status RK 83/1: 3 – Einsatz übernommen (vorher 2)",
+      "carla",
+    ]);
+    expect((await logOf(db, op.id)).at(-1)).toEqual([
+      "fahrzeugstatus",
+      "carla",
+      "Fahrzeug „RK 83/1“: Status 2 → 3 (Einsatz übernommen)",
+    ]);
+  });
+
+  it("writes nothing when the status stays the same", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const before = await journalTexts(db, op.id);
+    await setVehicleStatus(db, { id: vehicle.id, status: 2, actor: "carla" });
+    expect(await journalTexts(db, op.id)).toEqual(before);
+  });
+
+  it("refuses 5, 0 and any other value, a released vehicle and a closed Einsatz", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    for (const status of [5, 0, 9, "3", null]) {
+      await expect(
+        setVehicleStatus(db, {
+          id: vehicle.id,
+          status: status as number,
+          actor: "carla",
+        }),
+      ).rejects.toThrow("Ungültiger Fahrzeugstatus.");
+    }
+    await setOperationStatus(db, op.id, "closed");
+    await expect(
+      setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
+    ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
+    await setOperationStatus(db, op.id, "active");
+    await releaseVehicle(db, { id: vehicle.id, actor: "anna" });
+    await expect(
+      setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
+    ).rejects.toThrow("Das Fahrzeug ist nicht eingesetzt.");
+  });
+
+  it("records every one of several status changes at the same time, each with the right one before", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    await Promise.all(
+      [3, 4, 7, 8].map((status) =>
+        setVehicleStatus(db, { id: vehicle.id, status, actor: "carla" }),
+      ),
+    );
+    const texts = (await listLogEntries(db, op.id))
+      .filter((e) => e.kind === "fahrzeugstatus")
+      .map((e) => e.text.match(/Status (\d) → (\d)/)?.slice(1));
+    expect(texts).toHaveLength(4);
+    // Jeder Wechsel beginnt dort, wo der vorige endete.
+    for (let i = 1; i < texts.length; i++) {
+      expect(texts[i]?.[0]).toBe(texts[i - 1]?.[1]);
+    }
+    expect(texts[0]?.[0]).toBe("2");
+  });
+});
+
+describe("statusJournalTarget", () => {
+  it("is the ETB of the vehicle's Einsatz until Backlog 13", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    expect(statusJournalTarget(vehicle)).toBe(op.id);
+  });
+});
+
+describe("a Sprechwunsch", () => {
+  it("is noted beside the status, recorded, and ends when acknowledged", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+
+    await requestSpeech(db, { id: vehicle.id, request: 5, actor: "carla" });
+    const [asking] = await listOperationVehicles(db, op.id);
+    expect(asking).toMatchObject({ status: 2, speechRequest: 5 });
+    expect(asking.speechRequestedAt).toBeInstanceOf(Date);
+
+    await acknowledgeSpeechRequest(db, { id: vehicle.id, actor: "anna" });
+    expect((await listOperationVehicles(db, op.id))[0]).toMatchObject({
+      status: 2,
+      speechRequest: null,
+      speechRequestedAt: null,
+    });
+    expect((await journalTexts(db, op.id)).slice(-2)).toEqual([
+      ["sprechwunsch", "RK 83/1: Sprechwunsch (5)", "carla"],
+      ["sprechwunsch-quittiert", "RK 83/1: Sprechwunsch quittiert", "anna"],
+    ]);
+    expect((await logOf(db, op.id)).slice(-2)).toEqual([
+      ["sprechwunsch", "carla", "Fahrzeug „RK 83/1“: Sprechwunsch (5)"],
+      [
+        "sprechwunsch-quittiert",
+        "anna",
+        "Fahrzeug „RK 83/1“: Sprechwunsch (5) quittiert",
+      ],
+    ]);
+  });
+
+  it("becomes priorisiert with 0, but a plain one does not lower a priorisierter", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const ask = (request: number) =>
+      requestSpeech(db, { id: vehicle.id, request, actor: "carla" });
+    const current = async () =>
+      (await listOperationVehicles(db, op.id))[0].speechRequest;
+
+    await ask(5);
+    await ask(0);
+    expect(await current()).toBe(0);
+    const before = await journalTexts(db, op.id);
+    await ask(5);
+    await ask(0);
+    expect(await current()).toBe(0);
+    expect(await journalTexts(db, op.id)).toEqual(before);
+    expect(before.at(-1)).toEqual([
+      "sprechwunsch",
+      "RK 83/1: Priorisierter Sprechwunsch (0)",
+      "carla",
+    ]);
+  });
+
+  it("refuses other values, and acknowledging without one", async () => {
+    const db = await freshDb();
+    const { vehicle } = await deployedRtw(db);
+    for (const request of [1, 2, 9, "5", null]) {
+      await expect(
+        requestSpeech(db, {
+          id: vehicle.id,
+          request: request as number,
+          actor: "carla",
+        }),
+      ).rejects.toThrow("Ungültiger Sprechwunsch.");
+    }
+    await expect(
+      acknowledgeSpeechRequest(db, { id: vehicle.id, actor: "anna" }),
+    ).rejects.toThrow("Es gibt keinen offenen Sprechwunsch.");
   });
 });
 

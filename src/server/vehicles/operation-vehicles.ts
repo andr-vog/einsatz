@@ -13,6 +13,12 @@ import {
 import { operationOfVehicle } from "@/server/operations/operation-of";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { formatStrength } from "@/strength/strength";
+import {
+  fmsStatusText,
+  isFmsStatus,
+  isSpeechRequest,
+  speechRequestText,
+} from "@/vehicles/fms";
 
 /** Ein Fahrzeug der Stammdaten, eingesetzt in einen Einsatz (Backlog 06). */
 export interface OperationVehicle {
@@ -189,14 +195,20 @@ export async function deployVehicle(
         ],
       );
       const deployed = toOperationVehicle(rows[0]);
-      await record(tx, deployed, input.actor, {
-        journal: ["fahrzeug-eingesetzt", `${deployed.callSign} eingesetzt`],
-        log: [
-          "fahrzeug-eingesetzt",
-          `Fahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
-            `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
-        ],
-      });
+      await record(
+        tx,
+        deployed,
+        input.actor,
+        {
+          journal: ["fahrzeug-eingesetzt", `${deployed.callSign} eingesetzt`],
+          log: [
+            "fahrzeug-eingesetzt",
+            `Fahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
+              `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
+          ],
+        },
+        deployed.operationId,
+      );
       return deployed;
     });
   } catch (error) {
@@ -231,13 +243,149 @@ export async function releaseVehicle(
       "UPDATE operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
       [vehicle.id],
     );
-    await record(tx, vehicle, input.actor, {
-      journal: ["fahrzeug-herausgelöst", `${vehicle.callSign} herausgelöst`],
-      log: [
-        "fahrzeug-herausgelöst",
-        `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
-      ],
-    });
+    await record(
+      tx,
+      vehicle,
+      input.actor,
+      {
+        journal: ["fahrzeug-herausgelöst", `${vehicle.callSign} herausgelöst`],
+        log: [
+          "fahrzeug-herausgelöst",
+          `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
+        ],
+      },
+      vehicle.operationId,
+    );
+    return vehicle.operationId;
+  });
+}
+
+/**
+ * In welches ETB ein Statuswechsel oder Sprechwunsch des Fahrzeugs gehört.
+ * Bis Backlog 13 das ETB seines Einsatzes (des künftigen Rahmeneinsatzes).
+ * Mit 13 das ETB des Einsatzes, dem es zugewiesen ist, und für ein Fahrzeug
+ * im Pool keines (`null`); ins technische Protokoll des Rahmeneinsatzes geht
+ * jeder Wechsel weiter.
+ */
+export function statusJournalTarget(vehicle: OperationVehicle): string | null {
+  return vehicle.operationId;
+}
+
+/**
+ * Ändert den FMS-Zustand. Steht mit dem bisherigen Zustand im ETB
+ * ({@link statusJournalTarget}) und im technischen Einsatzprotokoll; bleibt
+ * der Zustand gleich, geschieht nichts.
+ */
+export async function setVehicleStatus(
+  db: Db,
+  input: { id: string; status: number; actor: string },
+): Promise<string> {
+  if (!isFmsStatus(input.status)) {
+    throw new ValidationError("Ungültiger Fahrzeugstatus.");
+  }
+  const status = input.status;
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    if (vehicle.status === status) return vehicle.operationId;
+    await tx.query(
+      `UPDATE operation_vehicles
+          SET status = $2, status_changed_at = clock_timestamp()
+        WHERE id = $1`,
+      [vehicle.id, status],
+    );
+    const text = fmsStatusText(status);
+    await record(
+      tx,
+      vehicle,
+      input.actor,
+      {
+        journal: [
+          "fahrzeugstatus",
+          `Status ${vehicle.callSign}: ${status} – ${text} (vorher ${vehicle.status})`,
+        ],
+        log: [
+          "fahrzeugstatus",
+          `Fahrzeug „${vehicle.callSign}“: Status ${vehicle.status} → ${status} (${text})`,
+        ],
+      },
+      statusJournalTarget(vehicle),
+    );
+    return vehicle.operationId;
+  });
+}
+
+/**
+ * Hält einen Sprechwunsch (5) oder priorisierten Sprechwunsch (0) am
+ * Fahrzeug fest; der Zustand bleibt. Ein priorisierter ersetzt einen
+ * einfachen, nicht umgekehrt; ein schon offener gleicher ändert nichts.
+ */
+export async function requestSpeech(
+  db: Db,
+  input: { id: string; request: number; actor: string },
+): Promise<string> {
+  if (!isSpeechRequest(input.request)) {
+    throw new ValidationError("Ungültiger Sprechwunsch.");
+  }
+  const request = input.request;
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    if (vehicle.speechRequest === request || vehicle.speechRequest === 0) {
+      return vehicle.operationId;
+    }
+    await tx.query(
+      `UPDATE operation_vehicles
+          SET speech_request = $2, speech_requested_at = clock_timestamp()
+        WHERE id = $1`,
+      [vehicle.id, request],
+    );
+    const text = `${speechRequestText(request)} (${request})`;
+    await record(
+      tx,
+      vehicle,
+      input.actor,
+      {
+        journal: ["sprechwunsch", `${vehicle.callSign}: ${text}`],
+        log: ["sprechwunsch", `Fahrzeug „${vehicle.callSign}“: ${text}`],
+      },
+      statusJournalTarget(vehicle),
+    );
+    return vehicle.operationId;
+  });
+}
+
+/** Quittiert den offenen Sprechwunsch eines Fahrzeugs. */
+export async function acknowledgeSpeechRequest(
+  db: Db,
+  input: { id: string; actor: string },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    const request = vehicle.speechRequest;
+    if (!isSpeechRequest(request)) {
+      throw new ValidationError("Es gibt keinen offenen Sprechwunsch.");
+    }
+    await tx.query(
+      `UPDATE operation_vehicles
+          SET speech_request = NULL, speech_requested_at = NULL
+        WHERE id = $1`,
+      [vehicle.id],
+    );
+    await record(
+      tx,
+      vehicle,
+      input.actor,
+      {
+        journal: [
+          "sprechwunsch-quittiert",
+          `${vehicle.callSign}: ${speechRequestText(request)} quittiert`,
+        ],
+        log: [
+          "sprechwunsch-quittiert",
+          `Fahrzeug „${vehicle.callSign}“: ${speechRequestText(request)} (${request}) quittiert`,
+        ],
+      },
+      statusJournalTarget(vehicle),
+    );
     return vehicle.operationId;
   });
 }
@@ -278,7 +426,12 @@ async function lockOpenOperation(tx: Queryable, operationId: string) {
   }
 }
 
-/** Ein Ereignis am Fahrzeug: fachlich ins ETB, technisch ins Protokoll. */
+/**
+ * Ein Ereignis am Fahrzeug: fachlich ins ETB `journal` (ohne: keines),
+ * technisch ins Protokoll seines Einsatzes. Einsetzen und Herauslösen gehen
+ * ins ETB des Einsatzes selbst, Status und Sprechwunsch dorthin, wohin
+ * {@link statusJournalTarget} sie schickt.
+ */
 async function record(
   tx: Queryable,
   vehicle: OperationVehicle,
@@ -287,18 +440,28 @@ async function record(
     journal: [JournalEntryType, string];
     log: [OperationLogKind, string];
   },
+  journal: string | null,
 ): Promise<void> {
-  await appendEntry(tx, {
-    operationId: vehicle.operationId,
-    type: entries.journal[0],
-    text: entries.journal[1],
-    author: actor,
-    route: NO_ROUTE,
-  });
+  if (journal) await appendJournal(tx, journal, actor, entries.journal);
   await appendLogEntry(tx, {
     operationId: vehicle.operationId,
     kind: entries.log[0],
     actor,
     text: entries.log[1],
+  });
+}
+
+async function appendJournal(
+  tx: Queryable,
+  operationId: string,
+  actor: string,
+  [type, text]: [JournalEntryType, string],
+): Promise<void> {
+  await appendEntry(tx, {
+    operationId,
+    type,
+    text,
+    author: actor,
+    route: NO_ROUTE,
   });
 }
