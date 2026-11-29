@@ -31,6 +31,7 @@ import { traccar } from "@/server/traccar/traccar";
 import {
   listDeployableVehicles,
   listOperationVehicles,
+  listSymbolVehicles,
 } from "@/server/vehicles/operation-vehicles";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
@@ -131,6 +132,7 @@ export default async function LageansichtPage({
 
   const entries = (await listEntries(db, operation.id)).map(toView);
   const correspondents = await listCorrespondents(db, operation.id);
+  const symbolVehicles = await listSymbolVehicles(db, operation.id);
   const symbols: WorkspaceSymbol[] = (
     await listMapSymbols(db, operation.id)
   ).map((s) => ({
@@ -141,6 +143,7 @@ export default async function LageansichtPage({
     positionSource: s.positionSource,
     reportedAt: s.reportedAt,
     traccarDeviceId: s.traccarDeviceId,
+    vehicle: symbolVehicles.get(s.id) ?? null,
   }));
   const areas: RenderedArea[] = (await listAreas(db, operation.id)).map(
     (a) => ({

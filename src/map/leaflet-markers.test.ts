@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { MarkerSpec } from "./adapter";
 import { mountLeafletMap } from "./leaflet-map.fixtures";
 import { markerVisualSignature } from "./leaflet-markers";
-import { expectTooltipText } from "./tooltip.fixtures";
 
 describe("markerVisualSignature", () => {
   const marker = (over: Partial<MarkerSpec> = {}): MarkerSpec => ({
@@ -28,6 +27,19 @@ describe("markerVisualSignature", () => {
     );
     expect(markerVisualSignature(marker())).not.toBe(
       markerVisualSignature(marker({ label: "83/1" })),
+    );
+  });
+
+  it("changes when the Live-Punkt or the vehicle's status changes", () => {
+    const base = marker({ label: "83/1", live: "live" });
+    expect(markerVisualSignature(base)).not.toBe(
+      markerVisualSignature({ ...base, live: "stale" }),
+    );
+    expect(markerVisualSignature(base)).not.toBe(
+      markerVisualSignature({
+        ...base,
+        vehicle: { status: 3, speechRequest: null },
+      }),
     );
   });
 });
@@ -70,10 +82,51 @@ describe("leaflet marker label", () => {
       container.querySelector<HTMLElement>(".leaflet-tooltip-right");
 
     adapter.setMarker("s1", { ...spec, label: "<img src=x onerror=alert(1)>" });
-    expectTooltipText(tooltip(), "<img src=x onerror=alert(1)>");
+    expect(tooltip()?.textContent).toBe("<img src=x onerror=alert(1)>");
+    expect(tooltip()?.querySelector("img")).toBeNull();
 
     adapter.setMarker("s1", { ...spec, label: "<b>neu</b>" });
-    expectTooltipText(tooltip(), "<b>neu</b>");
+    expect(tooltip()?.textContent).toBe("<b>neu</b>");
+    expect(tooltip()?.querySelector("b")).toBeNull();
+  });
+
+  it("puts the Live-Punkt before the Bezeichnung and the vehicle's status after it, and updates both", () => {
+    const { adapter, container } = mountLeafletMap();
+    const tooltip = () =>
+      container.querySelector<HTMLElement>(".leaflet-tooltip-right");
+
+    adapter.setMarker("s1", {
+      ...spec,
+      label: "RK 83/1",
+      live: "live",
+      vehicle: { status: 2, speechRequest: null },
+    });
+    expect(tooltip()?.querySelector(".live-dot--live")).not.toBeNull();
+    expect(tooltip()?.textContent).toBe("RK 83/12");
+
+    adapter.setMarker("s1", {
+      ...spec,
+      label: "RK 83/1",
+      live: "stale",
+      vehicle: { status: 4, speechRequest: 5 },
+    });
+    expect(tooltip()?.querySelector(".live-dot--stale")).not.toBeNull();
+    expect(
+      [...(tooltip()?.querySelectorAll(".fms-badge") ?? [])].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["4", "5"]);
+  });
+
+  it("shows a linked vehicle's status even on a symbol without Bezeichnung", () => {
+    const { adapter, container } = mountLeafletMap();
+    adapter.setMarker("s1", {
+      ...spec,
+      vehicle: { status: 6, speechRequest: null },
+    });
+    expect(
+      container.querySelector(".leaflet-tooltip-right .fms-badge")?.textContent,
+    ).toBe("6");
   });
 });
 

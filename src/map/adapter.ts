@@ -1,5 +1,7 @@
 import type { AreaGeometry, AreaShape } from "./area";
 import type { ImagePlacement } from "./image-overlay";
+import type { LiveState } from "./live-state";
+import type { SymbolVehicle } from "./symbol-label";
 import type { LatLng, MapView, ViewExtent } from "./view";
 
 /** Ein Marker auf der Karte (z. B. ein Kartenzeichen), per id verwaltet. */
@@ -10,6 +12,10 @@ export interface MarkerSpec {
   iconUrl: string;
   /** Bezeichnung, permanent als Label rechts neben dem Marker. */
   label?: string;
+  /** Der Live-Punkt vor der Bezeichnung. */
+  live?: LiveState;
+  /** Status und Sprechwunsch eines verknüpften Fahrzeugs, hinter der Bezeichnung. */
+  vehicle?: SymbolVehicle | null;
   draggable?: boolean;
   /** 0–1; für ausgegraute (veraltete) Kartenzeichen. Default voll deckend. */
   opacity?: number;

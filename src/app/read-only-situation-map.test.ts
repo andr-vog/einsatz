@@ -5,7 +5,14 @@ import {
   setImageOverlayVisibility,
 } from "@/server/image-overlays/image-overlays";
 import { createKmlOverlay, setKmlVisibility } from "@/server/kml/kml-overlays";
+import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
+import { createVehicle } from "@/server/masterdata/vehicles";
 import { insertOperation } from "@/server/operations/operations";
+import {
+  createVehicleSymbol,
+  deployVehicle,
+  requestSpeech,
+} from "@/server/vehicles/operation-vehicles";
 import { freshDb } from "@/test/db";
 import { PLACEMENT } from "@/test/operation-fixture";
 
@@ -27,6 +34,48 @@ describe("loadReadOnlySituationMap", () => {
         imageUrl: `/view/tok/overlays/${overlay.id}?v=plan.webp`,
         aspect: 2,
       }),
+    ]);
+  });
+
+  it("shows the status of a linked vehicle on its Kartenzeichen", async () => {
+    const db = await freshDb();
+    const op = await insertOperation(db, { name: "Lage", description: null });
+    const vehicle = await createVehicle(
+      db,
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+    const deployed = await deployVehicle(db, {
+      operationId: op.id,
+      vehicleId: vehicle.id,
+      actor: "anna",
+    });
+    await createVehicleSymbol(db, {
+      id: deployed.id,
+      lat: 50,
+      lng: 8,
+      actor: "anna",
+    });
+    await createMapSymbol(db, {
+      operationId: op.id,
+      composition: {},
+      lat: 50,
+      lng: 8,
+    });
+    await requestSpeech(db, { id: deployed.id, request: 5, actor: "anna" });
+
+    const map = await loadReadOnlySituationMap(db, op.id, "/view", "tok");
+
+    expect(map?.symbols.map((s) => s.vehicle)).toEqual([
+      { status: 2, speechRequest: 5 },
+      null,
     ]);
   });
 

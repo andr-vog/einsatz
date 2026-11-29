@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 export function PanelRow({
   icon,
   name,
+  beforeName,
   meta,
   onJump,
   onEdit,
@@ -17,6 +18,8 @@ export function PanelRow({
 }: {
   icon: ReactNode;
   name: string;
+  /** Unmittelbar vor dem Namen, etwa der Live-Punkt. */
+  beforeName?: ReactNode;
   meta: ReactNode;
   onJump: () => void;
   onEdit: () => void;
@@ -36,6 +39,7 @@ export function PanelRow({
         <Group gap="xs" wrap="nowrap">
           {icon}
           <Text size="sm" style={{ flex: 1, minWidth: 0 }} truncate>
+            {beforeName}
             {name}
           </Text>
           {meta}

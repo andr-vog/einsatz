@@ -96,6 +96,21 @@ describe("VehiclePanel", () => {
     ).toBeVisible();
   });
 
+  it("puts the Live-Punkt of the linked Kartenzeichen before the Funkrufname", () => {
+    setup({
+      vehicles: [
+        { ...RTW, live: "live" },
+        { ...KTW, live: "none" },
+      ],
+    });
+    expect(
+      within(row("RK 83/1")).getByRole("img", { name: "Position aktuell" }),
+    ).toBeVisible();
+    expect(
+      within(row("RK 85/1")).getByRole("img", { name: "ohne Ortung" }),
+    ).toBeVisible();
+  });
+
   it("adds up the vehicles per status beside the Stellen, never into one sum", () => {
     setup();
     const sums = screen.getByRole("region", { name: "Summen" });

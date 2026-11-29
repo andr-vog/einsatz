@@ -14,6 +14,8 @@ import type { AreaGeometry, AreaShape } from "./area";
 import type { SymbolComposition } from "./composition";
 import type { ImagePlacement } from "./image-overlay";
 import { readLastView, writeLastView } from "./last-view-storage";
+import type { LiveState } from "./live-state";
+import type { SymbolVehicle } from "./symbol-label";
 import type { FocusTarget } from "./useMapFocus";
 import {
   chooseInitialView,
@@ -32,6 +34,10 @@ export interface PlacedSymbol {
   label?: string;
   /** 0–1; für ausgegraute (veraltete) Kartenzeichen. */
   opacity?: number;
+  /** Der Live-Punkt vor der Bezeichnung. */
+  live?: LiveState;
+  /** Status und Sprechwunsch eines verknüpften Fahrzeugs. */
+  vehicle?: SymbolVehicle | null;
 }
 
 /** Ein Bereich, fertig zum Rendern. */
@@ -224,6 +230,8 @@ export function SituationMap({
         iconUrl: symbol.iconUrl,
         label: symbol.label,
         opacity: symbol.opacity,
+        live: symbol.live,
+        vehicle: symbol.vehicle,
         draggable: !readOnly,
         onDragEnd: readOnly
           ? undefined

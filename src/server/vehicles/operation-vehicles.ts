@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { SymbolComposition } from "@/map/composition";
+import type { SymbolVehicle } from "@/map/symbol-label";
 import type { Crew } from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { isUniqueViolation } from "@/server/db/db";
@@ -135,6 +136,32 @@ export async function listOperationVehicles(
     [operationId],
   );
   return rows.map(toOperationVehicle);
+}
+
+/**
+ * Status und Sprechwunsch der eingesetzten Fahrzeuge je verknüpftem
+ * Kartenzeichen, für das Label auf der Karte.
+ */
+export async function listSymbolVehicles(
+  db: Queryable,
+  operationId: string,
+): Promise<Map<string, SymbolVehicle>> {
+  const { rows } = await db.query<{
+    map_symbol_id: string;
+    status: number;
+    speech_request: number | null;
+  }>(
+    `SELECT map_symbol_id, status, speech_request FROM operation_vehicles
+      WHERE operation_id = $1 AND released_at IS NULL
+        AND map_symbol_id IS NOT NULL`,
+    [operationId],
+  );
+  return new Map(
+    rows.map((r) => [
+      r.map_symbol_id,
+      { status: r.status, speechRequest: r.speech_request },
+    ]),
+  );
 }
 
 /**

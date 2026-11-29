@@ -15,6 +15,7 @@ import type { StrengthValues } from "@/strength/strength";
 import { totalOf } from "@/strength/total";
 import { VehiclePanel, type VehiclePanelProps } from "@/vehicles/VehiclePanel";
 import { LageansichtShell } from "./LageansichtShell";
+import { liveState } from "./live-state";
 import { MainViewBar } from "./MainViewBar";
 import type { MemberPanelProps } from "./MemberPanel";
 import { closeLageansichtNotifications } from "./notification-sources";
@@ -252,6 +253,17 @@ export function SituationWorkspace({
         >
           <VehiclePanel
             {...vehicles}
+            vehicles={vehicles.vehicles.map((v) => {
+              const symbol = mapProps.symbols.find(
+                (s) => s.id === v.mapSymbolId,
+              );
+              return {
+                ...v,
+                live: symbol
+                  ? liveState(symbol.positionSource, symbol.reportedAt, now)
+                  : "none",
+              };
+            })}
             readOnly={status !== "active"}
             symbols={mapProps.symbols.map((s) => ({
               id: s.id,
