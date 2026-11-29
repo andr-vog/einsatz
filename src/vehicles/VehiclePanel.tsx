@@ -63,6 +63,8 @@ export interface IncidentChoice {
   id: string;
   number: number;
   title: string;
+  /** Sein Abschnitt, falls einer; steht neben „E 3“. */
+  sectionName?: string | null;
 }
 
 /** Ein Fahrzeug der Stammdaten, das sich einsetzen lässt. */
@@ -477,6 +479,7 @@ function VehicleRow({
                   size="sm"
                 >
                   {incidentLabel(incident.number)}
+                  {incident.sectionName && ` · ${incident.sectionName}`}
                 </Badge>
               )}
             </Text>

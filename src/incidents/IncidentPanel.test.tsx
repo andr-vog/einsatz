@@ -17,6 +17,7 @@ const incident = (over: Partial<IncidentView> = {}): IncidentView => ({
   keyword: "RD 1",
   address: "Hauptstraße 23",
   mapSymbolId: "s1",
+  sectionId: null,
   reporter: "Posten 5",
   reportedAt: "2026-11-29T13:05:00.000Z",
   openedAt: "2026-11-29T13:06:00.000Z",
@@ -47,6 +48,7 @@ function props(over: Partial<IncidentPanelProps> = {}): IncidentPanelProps {
     incidents: [incident()],
     vehicles: [vehicle()],
     siteOptions: [{ id: "s1", label: "E 1" }],
+    sections: [],
     correspondents: [],
     canLead: true,
     readOnly: false,
@@ -55,6 +57,8 @@ function props(over: Partial<IncidentPanelProps> = {}): IncidentPanelProps {
     selectedId: null,
     onSelect: vi.fn(),
     onCreate: vi.fn(async () => ({})),
+    onCreateSection: vi.fn(async () => ({})),
+    onRenameSection: vi.fn(async () => ({})),
     onUpdate: vi.fn(async () => ({})),
     onClose: vi.fn(async () => ({})),
     onReopen: vi.fn(async () => ({})),
@@ -274,9 +278,144 @@ describe("IncidentPanel", () => {
     );
   });
 
+  describe("Abschnitte", () => {
+    const SECTIONS = [
+      { id: "a1", name: "Nord" },
+      { id: "a2", name: "Süd" },
+    ];
+    const grouped = () =>
+      props({
+        sections: SECTIONS,
+        incidents: [
+          incident({ sectionId: "a2" }),
+          incident({ id: "i2", number: 2, title: "Kreislauf" }),
+          incident({ id: "i3", number: 3, title: "Sturz", sectionId: "a2" }),
+        ],
+      });
+    const rows = (container: HTMLElement = document.body) =>
+      within(container)
+        .getAllByRole("button", { name: /^E \d/ })
+        .map((b) => b.getAttribute("aria-label"));
+
+    it("names the Abschnitt of an Einsatz in its row", () => {
+      render(<IncidentPanel {...grouped()} />);
+      expect(
+        within(
+          screen.getByRole("button", { name: "E 1 Verletzter Läufer km 23" }),
+        ).getByText(/^Süd · RD 1/),
+      ).toBeInTheDocument();
+    });
+
+    it("groups the list by Abschnitt on request, „Ohne Abschnitt“ last, without empty groups", async () => {
+      render(<IncidentPanel {...grouped()} />);
+
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Nach Abschnitt gruppieren" }),
+      );
+
+      const groups = screen.getAllByRole("region", { name: /^Abschnitt / });
+      expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
+        "Abschnitt Süd",
+        "Abschnitt Ohne Abschnitt",
+      ]);
+      expect(rows(groups[0])).toEqual([
+        "E 1 Verletzter Läufer km 23",
+        "E 3 Sturz",
+      ]);
+      expect(rows(groups[1])).toEqual(["E 2 Kreislauf"]);
+      expect(within(groups[0]).queryByText(/^Süd ·/)).toBeNull();
+    });
+
+    it("filters the list by Abschnitt", async () => {
+      render(<IncidentPanel {...grouped()} />);
+      const filter = () =>
+        screen.getByRole("combobox", { name: "Abschnitt zeigen" });
+
+      expect(filter()).toHaveValue("Alle Abschnitte");
+      await userEvent.click(filter());
+      await userEvent.click(screen.getByRole("option", { name: "Süd" }));
+      expect(rows()).toEqual(["E 1 Verletzter Läufer km 23", "E 3 Sturz"]);
+
+      await userEvent.click(filter());
+      await userEvent.click(
+        screen.getByRole("option", { name: "Ohne Abschnitt" }),
+      );
+      expect(rows()).toEqual(["E 2 Kreislauf"]);
+
+      await userEvent.click(filter());
+      await userEvent.click(screen.getByRole("option", { name: "Nord" }));
+      expect(
+        screen.getByText("Kein Einsatz in diesem Abschnitt."),
+      ).toBeVisible();
+    });
+
+    it("offers grouping and filter only once there are Abschnitte", () => {
+      render(<IncidentPanel {...props()} />);
+      expect(
+        screen.queryByRole("switch", { name: "Nach Abschnitt gruppieren" }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("combobox", { name: "Abschnitt zeigen" }),
+      ).toBeNull();
+    });
+
+    it("shows the Abschnitt in the detail and changes it via Bearbeiten", async () => {
+      const p = { ...grouped(), selectedId: "i1" };
+      render(<IncidentPanel {...p} />);
+
+      expect(
+        within(detail()).getByText("Süd", { selector: "dd" }),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+      const dialog = await screen.findByRole("dialog", {
+        name: "E 1 bearbeiten",
+      });
+      await userEvent.click(
+        within(dialog).getByRole("combobox", { name: "Abschnitt" }),
+      );
+      await userEvent.click(screen.getByRole("option", { name: "Nord" }));
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Speichern" }),
+      );
+
+      expect(p.onUpdate).toHaveBeenCalledWith(
+        "i1",
+        expect.objectContaining({ sectionId: "a1" }),
+      );
+    });
+
+    it("creates and renames Abschnitte", async () => {
+      const p = grouped();
+      render(<IncidentPanel {...p} />);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Abschnitte …" }),
+      );
+      const dialog = await screen.findByRole("dialog", { name: "Abschnitte" });
+      await userEvent.type(
+        within(dialog).getByLabelText("Neuer Abschnitt"),
+        "West",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Anlegen" }),
+      );
+      expect(p.onCreateSection).toHaveBeenCalledWith("West");
+
+      await userEvent.type(
+        within(dialog).getByLabelText("Name von Abschnitt Süd"),
+        "west",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Süd speichern" }),
+      );
+      expect(p.onRenameSection).toHaveBeenCalledWith("a2", "Südwest");
+    });
+  });
+
   it("offers nothing to change in a closed Rahmeneinsatz", () => {
     render(<IncidentPanel {...props({ readOnly: true, selectedId: "i1" })} />);
 
+    expect(screen.queryByRole("button", { name: "Abschnitte …" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Neuer Einsatz" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Bearbeiten" })).toBeNull();
     expect(

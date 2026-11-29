@@ -33,10 +33,12 @@ import {
   IncidentForm,
   type IncidentFormValues,
   type LocateResult,
+  type SectionOption,
   type SiteChoice,
   type SiteOption,
 } from "./IncidentForm";
 import { incidentLabel } from "./incident";
+import { SectionsModal } from "./SectionsModal";
 import "./incident-panel.css";
 
 /** Ein Einsatz, wie Liste und Detailansicht ihn zeigen. */
@@ -47,6 +49,7 @@ export interface IncidentView {
   keyword: string | null;
   address: string | null;
   mapSymbolId: string | null;
+  sectionId: string | null;
   reporter: string | null;
   /** ISO-Zeitpunkte. */
   reportedAt: string;
@@ -65,6 +68,8 @@ export interface IncidentPanelProps {
   vehicles: IncidentVehicleView[];
   /** Kartenzeichen zur Wahl als Einsatzstelle. */
   siteOptions: SiteOption[];
+  /** Die Abschnitte des Rahmeneinsatzes, nach Name. */
+  sections: SectionOption[];
   correspondents: string[];
   /** Wieder öffnen nur Führung und Admin. */
   canLead: boolean;
@@ -78,6 +83,8 @@ export interface IncidentPanelProps {
   onCreate: (
     values: IncidentFormValues & { site: SiteChoice; freeText: string | null },
   ) => Promise<ActionResult>;
+  onCreateSection: (name: string) => Promise<ActionResult>;
+  onRenameSection: (id: string, name: string) => Promise<ActionResult>;
   /** „Auf Karte suchen“ im Formular eines neuen Einsatzes. */
   onLocate?: (address: string) => Promise<LocateResult>;
   onUpdate: (
@@ -107,11 +114,54 @@ export interface IncidentPanelProps {
  * des gewählten Einsatzes mit Ort, Fahrzeugen und seinem ETB.
  */
 export function IncidentPanel(props: IncidentPanelProps) {
-  const { incidents, vehicles, readOnly, showClosed, selectedId } = props;
+  const { incidents, vehicles, sections, readOnly, showClosed, selectedId } =
+    props;
   const [creating, setCreating] = useState(false);
-  const shown = incidents.filter((i) => showClosed || !i.closed);
+  const [editingSections, setEditingSections] = useState(false);
+  const [sectionFilter, setSectionFilter] = useState(ALL_SECTIONS);
+  const [grouping, setGrouping] = useState(false);
+  const sectionName = new Map(sections.map((s) => [s.id, s.name]));
+  // Ein umbenannter oder fremder Filterwert gilt als „alle“.
+  const filter =
+    sectionFilter === NO_SECTION || sectionName.has(sectionFilter)
+      ? sectionFilter
+      : ALL_SECTIONS;
+  const withoutFilter = incidents.filter((i) => showClosed || !i.closed);
+  const shown = withoutFilter.filter(
+    (i) => filter === ALL_SECTIONS || (i.sectionId ?? NO_SECTION) === filter,
+  );
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
   const open = incidents.filter((i) => !i.closed);
+  const grouped = grouping && sections.length > 0;
+  const groups = grouped
+    ? [
+        ...sections.map((s) => ({ name: s.name, id: s.id })),
+        { name: "Ohne Abschnitt", id: NO_SECTION },
+      ]
+        .map((g) => ({
+          ...g,
+          items: shown.filter((i) => (i.sectionId ?? NO_SECTION) === g.id),
+        }))
+        .filter((g) => g.items.length > 0)
+    : [{ name: null, id: ALL_SECTIONS, items: shown }];
+  const list = (items: IncidentView[]) => (
+    <Stack gap="xs" component="ul" p={0} m={0} style={{ listStyle: "none" }}>
+      {items.map((incident) => (
+        <IncidentRow
+          key={incident.id}
+          incident={incident}
+          sectionName={
+            grouped || !incident.sectionId
+              ? null
+              : (sectionName.get(incident.sectionId) ?? null)
+          }
+          vehicles={vehicles.filter((v) => v.incidentId === incident.id)}
+          selected={incident.id === selectedId}
+          onSelect={() => props.onSelect(incident.id)}
+        />
+      ))}
+    </Stack>
+  );
 
   return (
     <Box className="incident-panel" data-detail={selected ? "" : undefined}>
@@ -123,39 +173,72 @@ export function IncidentPanel(props: IncidentPanelProps) {
             onChange={(e) => props.onShowClosedChange(e.currentTarget.checked)}
           />
           {!readOnly && (
-            <Button
-              size="compact-sm"
-              style={{ flexShrink: 0 }}
-              onClick={() => setCreating(true)}
-            >
-              Neuer Einsatz
-            </Button>
+            <Group gap="xs" wrap="nowrap">
+              <Button
+                size="compact-sm"
+                variant="default"
+                style={{ flexShrink: 0 }}
+                onClick={() => setEditingSections(true)}
+              >
+                Abschnitte …
+              </Button>
+              <Button
+                size="compact-sm"
+                style={{ flexShrink: 0 }}
+                onClick={() => setCreating(true)}
+              >
+                Neuer Einsatz
+              </Button>
+            </Group>
           )}
         </Group>
+        {sections.length > 0 && (
+          <Group gap="xs" align="center">
+            <Select
+              aria-label="Abschnitt zeigen"
+              size="xs"
+              allowDeselect={false}
+              data={[
+                { value: ALL_SECTIONS, label: "Alle Abschnitte" },
+                ...sections.map((s) => ({ value: s.id, label: s.name })),
+                { value: NO_SECTION, label: "Ohne Abschnitt" },
+              ]}
+              value={filter}
+              onChange={(value) => setSectionFilter(value ?? ALL_SECTIONS)}
+              comboboxProps={{ withinPortal: false }}
+              style={{ flex: 1, minWidth: 140 }}
+            />
+            <Switch
+              label="Nach Abschnitt gruppieren"
+              checked={grouping}
+              onChange={(e) => setGrouping(e.currentTarget.checked)}
+            />
+          </Group>
+        )}
         {shown.length === 0 ? (
           <Text c="dimmed" size="sm">
-            {open.length === 0 && incidents.length > 0
-              ? "Kein offener Einsatz."
-              : "Noch kein Einsatz."}
+            {withoutFilter.length > 0
+              ? "Kein Einsatz in diesem Abschnitt."
+              : open.length === 0 && incidents.length > 0
+                ? "Kein offener Einsatz."
+                : "Noch kein Einsatz."}
           </Text>
+        ) : grouped ? (
+          groups.map((group) => (
+            <Stack
+              key={group.id}
+              gap={4}
+              component="section"
+              aria-label={`Abschnitt ${group.name}`}
+            >
+              <Text fw={600} size="sm" c="dimmed">
+                {group.name}
+              </Text>
+              {list(group.items)}
+            </Stack>
+          ))
         ) : (
-          <Stack
-            gap="xs"
-            component="ul"
-            p={0}
-            m={0}
-            style={{ listStyle: "none" }}
-          >
-            {shown.map((incident) => (
-              <IncidentRow
-                key={incident.id}
-                incident={incident}
-                vehicles={vehicles.filter((v) => v.incidentId === incident.id)}
-                selected={incident.id === selectedId}
-                onSelect={() => props.onSelect(incident.id)}
-              />
-            ))}
-          </Stack>
+          list(shown)
         )}
       </Stack>
 
@@ -175,6 +258,7 @@ export function IncidentPanel(props: IncidentPanelProps) {
       >
         <IncidentForm
           siteOptions={props.siteOptions}
+          sections={sections}
           submitLabel="Einsatz eröffnen"
           onLocate={props.onLocate}
           onCancel={() => setCreating(false)}
@@ -185,17 +269,32 @@ export function IncidentPanel(props: IncidentPanelProps) {
           }}
         />
       </Modal>
+
+      <SectionsModal
+        opened={editingSections}
+        onClose={() => setEditingSections(false)}
+        sections={sections}
+        onCreate={props.onCreateSection}
+        onRename={props.onRenameSection}
+      />
     </Box>
   );
 }
 
+/** Filterwerte neben den IDs der Abschnitte. */
+const ALL_SECTIONS = "all";
+const NO_SECTION = "none";
+
 function IncidentRow({
   incident,
+  sectionName,
   vehicles,
   selected,
   onSelect,
 }: {
   incident: IncidentView;
+  /** Der Abschnitt, wenn die Liste nicht schon danach gruppiert ist. */
+  sectionName: string | null;
   vehicles: IncidentVehicleView[];
   selected: boolean;
   onSelect: () => void;
@@ -223,6 +322,7 @@ function IncidentRow({
             <Text fw={600}>{incident.title}</Text>
             <Text size="xs" c="dimmed">
               {[
+                sectionName,
                 incident.keyword,
                 incident.address,
                 incident.closed
@@ -265,7 +365,9 @@ function IncidentDetail(
   const label = incidentLabel(incident.number);
   const run = (call: () => Promise<ActionResult>) => void action.run(call);
 
+  const section = props.sections.find((s) => s.id === incident.sectionId);
   const facts: [string, string | null][] = [
+    ["Abschnitt", section?.name ?? null],
     ["Stichwort", incident.keyword],
     ["Ort", incident.address],
     ["Einsatzstelle", site?.label ?? null],
@@ -435,8 +537,10 @@ function IncidentDetail(
             reporter: incident.reporter,
             reportedAt: incident.reportedAt,
             reportedTime: berlinTimeOfDay(incident.reportedAt),
+            sectionId: incident.sectionId,
           }}
           siteOptions={props.siteOptions}
+          sections={props.sections}
           currentSiteId={incident.mapSymbolId}
           submitLabel="Speichern"
           onCancel={() => setEditing(false)}

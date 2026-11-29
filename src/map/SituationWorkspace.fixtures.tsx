@@ -75,8 +75,11 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
     },
     incidents: {
       incidents: [],
+      sections: [],
       canLead: true,
       onCreate: vi.fn(succeed),
+      onCreateSection: vi.fn(succeed),
+      onRenameSection: vi.fn(succeed),
       onUpdate: vi.fn(succeed),
       onClose: vi.fn(succeed),
       onReopen: vi.fn(succeed),
