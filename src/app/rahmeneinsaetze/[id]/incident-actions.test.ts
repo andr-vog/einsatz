@@ -148,6 +148,14 @@ expectBadCallsRejected(
           freeText: null,
         }),
       ),
+      rejects("an Abschnitt that is false", "Ungültige ID.", (f) =>
+        createIncidentAction(f.frameOperationId, {
+          ...INPUT,
+          site: null,
+          sectionId: false as never,
+          freeText: null,
+        }),
+      ),
       rejects("no details", "Ungültige Angaben zum Einsatz.", (f) =>
         createIncidentAction(f.frameOperationId, null as never),
       ),
@@ -170,6 +178,12 @@ expectBadCallsRejected(
       ),
       rejects("an unknown Abschnitt", "Abschnitt nicht gefunden.", (f) =>
         updateIncidentAction(f.incidentId, { ...INPUT, sectionId: UNKNOWN }),
+      ),
+      rejects("an Abschnitt that is a number", "Ungültige ID.", (f) =>
+        updateIncidentAction(f.incidentId, { sectionId: 0 as never }),
+      ),
+      rejects("an Einsatzstelle that is false", "Ungültige ID.", (f) =>
+        updateIncidentAction(f.incidentId, { mapSymbolId: false as never }),
       ),
     ],
     closeIncidentAction: [
@@ -316,6 +330,47 @@ describe("incident actions", () => {
     expect(
       await updateIncidentAction(incident.id, { ...INPUT, sectionId: null }),
     ).toEqual({});
+    expect((await getIncident(db(), incident.id))?.sectionId).toBeNull();
+  });
+
+  it("changes only the given details and takes an empty Abschnitt as none", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    const nord = await createSection(db(), {
+      frameOperationId: op.id,
+      name: "Nord",
+      actor: "anna",
+    });
+    expect(
+      await createIncidentAction(op.id, {
+        ...INPUT,
+        address: "Hauptstraße 23",
+        site: null,
+        sectionId: "",
+        freeText: null,
+      }),
+    ).toEqual({});
+    const [incident] = await listIncidents(db(), op.id);
+    expect(incident.sectionId).toBeNull();
+
+    expect(
+      await updateIncidentAction(incident.id, {
+        keyword: "RD 2",
+        sectionId: nord.id,
+      }),
+    ).toEqual({});
+    expect(await getIncident(db(), incident.id)).toMatchObject({
+      title: INPUT.title,
+      keyword: "RD 2",
+      address: "Hauptstraße 23",
+      sectionId: nord.id,
+    });
+    expect(await updateIncidentAction(incident.id, { sectionId: "" })).toEqual(
+      {},
+    );
     expect((await getIncident(db(), incident.id))?.sectionId).toBeNull();
   });
 

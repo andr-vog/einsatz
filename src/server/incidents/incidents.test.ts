@@ -581,6 +581,97 @@ describe("updateIncident", () => {
     ).rejects.toThrow(new ValidationError("Abschnitt nicht gefunden."));
   });
 
+  it("changes only the details it is given and keeps the others", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const nord = await createSection(db, {
+      frameOperationId: op,
+      name: "Nord",
+      actor: "anna",
+    });
+    const incident = await create(db, op, {
+      keyword: "RD 1",
+      address: "Hauptstraße 23",
+      reporter: "Posten 5",
+      reportedAt: new Date(Date.now() - 3_600_000),
+      sectionId: nord.id,
+      site: { lat: 50, lng: 8 },
+    });
+
+    const updated = await updateIncident(db, {
+      id: incident.id,
+      keyword: "RD 2",
+      actor: "bernd",
+    });
+
+    expect(updated).toMatchObject({
+      title: incident.title,
+      keyword: "RD 2",
+      address: "Hauptstraße 23",
+      reporter: "Posten 5",
+      reportedAt: incident.reportedAt,
+      sectionId: nord.id,
+      mapSymbolId: incident.mapSymbolId,
+    });
+    expect((await logTexts(db, op)).at(-1)).toEqual([
+      "einsatz-geändert",
+      "Einsatz 1 geändert: Stichwort „RD 1“ → „RD 2“",
+      "bernd",
+    ]);
+    await expect(
+      updateIncident(db, { id: incident.id, title: " ", actor: "bernd" }),
+    ).rejects.toThrow("Die Bezeichnung darf nicht leer sein.");
+  });
+
+  it("takes an empty Abschnitt or Einsatzstelle as none, and refuses one that is no ID", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const nord = await createSection(db, {
+      frameOperationId: op,
+      name: "Nord",
+      actor: "anna",
+    });
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op,
+      composition: { grundzeichen: "anlass" },
+      lat: 50,
+      lng: 8,
+    });
+    const incident = await create(db, op, {
+      sectionId: nord.id,
+      site: { mapSymbolId: symbol.id },
+    });
+
+    const released = await updateIncident(db, {
+      id: incident.id,
+      sectionId: "",
+      mapSymbolId: "",
+      actor: "bernd",
+    });
+    expect(released).toMatchObject({ sectionId: null, mapSymbolId: null });
+    expect((await create(db, op, { sectionId: "" })).sectionId).toBeNull();
+
+    for (const bad of [0, false, 7, {}]) {
+      await expect(create(db, op, { sectionId: bad as never })).rejects.toThrow(
+        new ValidationError("Ungültige ID."),
+      );
+      await expect(
+        updateIncident(db, {
+          id: incident.id,
+          sectionId: bad as never,
+          actor: "bernd",
+        }),
+      ).rejects.toThrow(new ValidationError("Ungültige ID."));
+      await expect(
+        updateIncident(db, {
+          id: incident.id,
+          mapSymbolId: bad as never,
+          actor: "bernd",
+        }),
+      ).rejects.toThrow(new ValidationError("Ungültige ID."));
+    }
+  });
+
   it("logs nothing when nothing changes", async () => {
     const db = await freshDb();
     const op = await setUp(db);

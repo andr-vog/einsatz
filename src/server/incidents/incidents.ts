@@ -128,16 +128,52 @@ interface Details {
 }
 
 function requireDetails(input: IncidentDetails): Details {
-  const title = trimmedText(input.title, "Die Bezeichnung", 200);
-  if (!title)
-    throw new ValidationError("Die Bezeichnung darf nicht leer sein.");
   return {
-    title,
+    title: requireTitle(input.title),
     keyword: optional(input.keyword, "Das Stichwort", 100),
     address: optional(input.address, "Der Ort", 300),
     reporter: optional(input.reporter, "Der Melder", 200),
     reportedAt: requireReportedAt(input.reportedAt),
   };
+}
+
+/** Nur die angegebenen Angaben; was fehlt (`undefined`), bleibt unverändert. */
+function requireChangedDetails(
+  input: Partial<IncidentDetails>,
+): Partial<Omit<Details, "reportedAt"> & { reportedAt: Date }> {
+  const given = <T>(value: unknown, check: () => T): T | undefined =>
+    value === undefined ? undefined : check();
+  return {
+    title: given(input.title, () => requireTitle(input.title)),
+    keyword: given(input.keyword, () =>
+      optional(input.keyword, "Das Stichwort", 100),
+    ),
+    address: given(input.address, () =>
+      optional(input.address, "Der Ort", 300),
+    ),
+    reporter: given(input.reporter, () =>
+      optional(input.reporter, "Der Melder", 200),
+    ),
+    reportedAt: requireReportedAt(input.reportedAt) ?? undefined,
+  };
+}
+
+function requireTitle(value: unknown): string {
+  const title = trimmedText(value, "Die Bezeichnung", 200);
+  if (!title)
+    throw new ValidationError("Die Bezeichnung darf nicht leer sein.");
+  return title;
+}
+
+/**
+ * Eine optionale ID aus der Action-Grenze: fehlt sie, bleibt es beim
+ * Bisherigen (`undefined`); `null` und der leere Text heißen „keine“.
+ */
+function optionalId(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  assertUuid(value);
+  return value;
 }
 
 function optional(value: unknown, field: string, max: number): string | null {
@@ -176,7 +212,7 @@ export async function createIncident(
   },
 ): Promise<Incident> {
   assertUuid(input.frameOperationId);
-  if (input.sectionId) assertUuid(input.sectionId);
+  const sectionId = optionalId(input.sectionId) ?? null;
   const details = requireDetails(input);
   const site = requireSite(input.site);
   const freeText = requireFreeText(input.freeText);
@@ -189,8 +225,8 @@ export async function createIncident(
       [input.frameOperationId],
     );
     const number = next[0].next;
-    const sectionName = input.sectionId
-      ? await requireSectionName(tx, input.frameOperationId, input.sectionId)
+    const sectionName = sectionId
+      ? await requireSectionName(tx, input.frameOperationId, sectionId)
       : null;
 
     let mapSymbolId: string | null = null;
@@ -231,7 +267,7 @@ export async function createIncident(
         details.reportedAt,
         input.actor,
         ownsSite,
-        input.sectionId ?? null,
+        sectionId,
       ],
     );
     const incident = toIncident(rows[0]);
@@ -307,13 +343,16 @@ function openingText(
 }
 
 /**
- * Ändert Bezeichnung, Stichwort, Ort, Melder und Meldezeitpunkt eines
- * offenen Einsatzes. Jede Änderung steht im technischen Protokoll des
- * Rahmeneinsatzes, nicht im ETB; ändert sich nichts, geschieht nichts.
+ * Ändert Bezeichnung, Stichwort, Ort, Melder, Meldezeitpunkt, Einsatzstelle
+ * und Abschnitt eines offenen Einsatzes. Nur die angegebenen Angaben
+ * ändern sich; was fehlt, bleibt, so überschreibt niemand eine gleichzeitige
+ * Änderung eines anderen an einer anderen Angabe. Jede Änderung steht im
+ * technischen Protokoll des Rahmeneinsatzes, nicht im ETB; ändert sich
+ * nichts, geschieht nichts.
  */
 export async function updateIncident(
   db: Db,
-  input: IncidentDetails & {
+  input: Partial<IncidentDetails> & {
     id: string;
     /** Neue Einsatzstelle (Kartenzeichen), `null` ohne; fehlt sie, bleibt sie. */
     mapSymbolId?: string | null;
@@ -324,19 +363,23 @@ export async function updateIncident(
     actor: string;
   },
 ): Promise<Incident> {
-  const details = requireDetails(input);
-  if (input.mapSymbolId) assertUuid(input.mapSymbolId);
-  if (input.sectionId) assertUuid(input.sectionId);
+  const changed = requireChangedDetails(input);
+  const newSymbolId = optionalId(input.mapSymbolId);
+  const newSectionId = optionalId(input.sectionId);
   return db.transaction(async (tx) => {
     const incident = await lockIncident(tx, input.id);
     requireOpen(incident);
-    const reportedAt = details.reportedAt ?? incident.reportedAt;
-    const mapSymbolId =
-      input.mapSymbolId === undefined
-        ? incident.mapSymbolId
-        : input.mapSymbolId;
-    const sectionId =
-      input.sectionId === undefined ? incident.sectionId : input.sectionId;
+    const keep = <T>(value: T | undefined, current: T): T =>
+      value === undefined ? current : value;
+    const details = {
+      title: keep(changed.title, incident.title),
+      keyword: keep(changed.keyword, incident.keyword),
+      address: keep(changed.address, incident.address),
+      reporter: keep(changed.reporter, incident.reporter),
+    };
+    const reportedAt = keep(changed.reportedAt, incident.reportedAt);
+    const mapSymbolId = keep(newSymbolId, incident.mapSymbolId);
+    const sectionId = keep(newSectionId, incident.sectionId);
     let siteChange: string | null = null;
     if (mapSymbolId !== incident.mapSymbolId) {
       if (mapSymbolId) {
