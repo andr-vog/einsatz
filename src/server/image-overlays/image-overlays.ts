@@ -215,7 +215,7 @@ export async function deleteImageOverlay(
   return { filePath: rows[0].file_path };
 }
 
-/** Kein Bild-Overlay dieser ID im genannten Einsatz – nie dort gewesen oder schon gelöscht. */
+/** Kein Bild-Overlay dieser ID im genannten Rahmeneinsatz – nie dort gewesen oder schon gelöscht. */
 function assertFound(rows: unknown[]): void {
   if (rows.length === 0) throw new ValidationError(IMAGE_OVERLAY_NOT_FOUND);
 }

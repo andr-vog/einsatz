@@ -217,7 +217,7 @@ export async function deleteMapSymbol(
   });
 }
 
-/** Kein Kartenzeichen dieser ID im genannten Einsatz – nie dort gewesen oder schon gelöscht. */
+/** Kein Kartenzeichen dieser ID im genannten Rahmeneinsatz – nie dort gewesen oder schon gelöscht. */
 export function assertFound(rows: unknown[]): void {
   if (rows.length === 0) {
     throw new ValidationError("Kartenzeichen nicht gefunden.");

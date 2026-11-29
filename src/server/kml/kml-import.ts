@@ -11,7 +11,7 @@ import {
 import { embedKmlIcons } from "./kml-icons";
 import { createKmlOverlay } from "./kml-overlays";
 
-/** Bindet eine hochgeladene KML-Datei als KML-Ebene des Einsatzes ein; `name`
+/** Bindet eine hochgeladene KML-Datei als KML-Ebene des Rahmeneinsatzes ein; `name`
  *  ist ihr Dateiname. */
 export async function addKmlFile(
   db: Queryable,

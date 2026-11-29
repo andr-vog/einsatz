@@ -9,7 +9,7 @@ export interface LiveConnection {
 }
 
 /**
- * Abonniert den SSE-Strom eines Einsatzes. Bei jedem Ereignis ruft es `onChanged`
+ * Abonniert den SSE-Strom eines Rahmeneinsatzes. Bei jedem Ereignis ruft es `onChanged`
  * (der Aufrufer lädt damit den vollen Zustand neu); nach einem Verbindungsverlust
  * und erneutem Öffnen lädt es ebenfalls neu (kein Event-Replay). Lehnt der
  * Server ab, versucht es alle 5 Sekunden erneut. Dünne EventSource-Grenze.

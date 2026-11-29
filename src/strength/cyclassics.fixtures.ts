@@ -5,7 +5,7 @@ import type { ReportedStrength } from "./total";
 const HOURS = 13;
 const STATIONS = 4;
 const FIRST_HOUR = 8;
-// ETB entries 1–5 are „Einsatz eröffnet" and the four „Stelle angelegt".
+// ETB entries 1–5 are „Rahmeneinsatz eröffnet" and the four „Stelle angelegt".
 const FIRST_REPORT_NUMBER = 6;
 
 export type CyclassicsReport = ReportedStrength & { note: string | null };

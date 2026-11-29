@@ -28,7 +28,7 @@ describe("journal", () => {
     expect(await listEntries(db, op.id)).toHaveLength(0);
   });
 
-  it("refuses an entry for an Einsatz that no longer exists", async () => {
+  it("refuses an entry for an Rahmeneinsatz that no longer exists", async () => {
     const db = await freshDb();
 
     await expect(
@@ -39,7 +39,9 @@ describe("journal", () => {
         author: "anna",
         route: NO_ROUTE,
       }),
-    ).rejects.toThrow(new ValidationError("Der Einsatz existiert nicht mehr."));
+    ).rejects.toThrow(
+      new ValidationError("Der Rahmeneinsatz existiert nicht mehr."),
+    );
   });
 
   it("stores the trimmed entry text", async () => {
@@ -230,7 +232,7 @@ describe("journal", () => {
     const op = await aFrameOperation(db);
     await appendEntry(db, {
       frameOperationId: op.id,
-      text: "Einsatz eröffnet",
+      text: "Rahmeneinsatz eröffnet",
       type: "einsatz-eröffnet",
       author: null,
       route: NO_ROUTE,

@@ -22,7 +22,7 @@ export async function isMember(
   return rows.length > 0;
 }
 
-/** Die zugewiesenen Nutzer eines Einsatzes, nach Name. */
+/** Die zugewiesenen Nutzer eines Rahmeneinsatzes, nach Name. */
 export async function listMembers(
   db: Queryable,
   frameOperationId: string,
@@ -59,7 +59,7 @@ export async function listFrameOperationIdsOfMember(
 }
 
 /**
- * Weist einen aktiven Nutzer mit der Rolle Mitarbeit einem laufenden Einsatz
+ * Weist einen aktiven Nutzer mit der Rolle Mitarbeit einem laufenden Rahmeneinsatz
  * zu und hält das im technischen Einsatzprotokoll fest.
  */
 export async function assignMember(
@@ -104,7 +104,7 @@ export async function assignMember(
 }
 
 /**
- * Entzieht die Zuweisung in einem laufenden Einsatz und hält das im
+ * Entzieht die Zuweisung in einem laufenden Rahmeneinsatz und hält das im
  * technischen Einsatzprotokoll fest.
  */
 export async function unassignMember(
@@ -134,8 +134,8 @@ export async function unassignMember(
 }
 
 /**
- * Beendet alle Zuweisungen eines Nutzers, auch in abgeschlossenen Einsätzen,
- * und hält das im technischen Protokoll jedes Einsatzes fest; `reason` sagt,
+ * Beendet alle Zuweisungen eines Nutzers, auch in abgeschlossenen Rahmeneinsätzen,
+ * und hält das im technischen Protokoll jedes Rahmeneinsatzes fest; `reason` sagt,
  * warum (etwa „Konto deaktiviert“). Läuft in der Transaktion des Aufrufers.
  */
 export async function endAssignmentsOf(
@@ -171,8 +171,8 @@ async function lockActiveFrameOperation(
     "SELECT status FROM frame_operations WHERE id = $1 FOR SHARE",
     [frameOperationId],
   );
-  if (!rows[0]) throw new ValidationError("Einsatz nicht gefunden.");
+  if (!rows[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
   if (rows[0].status !== "active") {
-    throw new ValidationError("Der Einsatz ist abgeschlossen.");
+    throw new ValidationError("Der Rahmeneinsatz ist abgeschlossen.");
   }
 }

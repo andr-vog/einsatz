@@ -10,7 +10,7 @@ import {
 } from "./entry-route-storage";
 
 /**
- * Was dieses Gerät sich zu den neuen Einträgen des Gesamteinsatzes gemerkt hat.
+ * Was dieses Gerät sich zu den neuen Einträgen des Rahmeneinsatzes gemerkt hat.
  * Erst nach dem Mounten gelesen: Auf dem Server gibt es keinen Browser-Speicher,
  * und das erste Rendern muss dort wie im Browser alphabetisch und mit Funk sein.
  */

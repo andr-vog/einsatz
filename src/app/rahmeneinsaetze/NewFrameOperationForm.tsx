@@ -53,7 +53,7 @@ export function NewFrameOperationForm({
         />
         <Group justify="flex-end">
           <Button type="submit" loading={pending}>
-            Einsatz eröffnen
+            Rahmeneinsatz eröffnen
           </Button>
         </Group>
       </Stack>

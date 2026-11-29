@@ -130,7 +130,7 @@ describe("VehiclePanel", () => {
     const tiles = within(sums).getAllByRole("listitem");
     expect(tiles.map((t) => t.getAttribute("aria-label"))).toEqual([
       "Status 2 – Einsatzbereit auf Wache: 1 Fahrzeug",
-      "Status 3 – Einsatz übernommen: 2 Fahrzeuge",
+      "Status 3 – Rahmeneinsatz übernommen: 2 Fahrzeuge",
     ]);
     expect(tiles.map((t) => t.textContent)).toEqual(["21", "32"]);
     // Der Statustext steht nur im Tooltip und im Auswahlmenü.
@@ -210,7 +210,7 @@ describe("VehiclePanel", () => {
 
     await userEvent.click(
       screen.getByRole("button", {
-        name: "Status 3 – Einsatz übernommen, ändern",
+        name: "Status 3 – Rahmeneinsatz übernommen, ändern",
       }),
     );
     await userEvent.click(
@@ -272,7 +272,7 @@ describe("VehiclePanel", () => {
     expect(props.onDeploy).toHaveBeenCalledWith("v9");
   });
 
-  it("marks a vehicle deployed in another open Einsatz, and still deploys it", async () => {
+  it("marks a vehicle deployed in another open Rahmeneinsatz, and still deploys it", async () => {
     const props = setup();
     await userEvent.click(
       screen.getByRole("button", { name: "Fahrzeug einsetzen" }),
@@ -349,7 +349,7 @@ describe("VehiclePanel", () => {
       screen.getByRole("combobox", { name: "Status filtern" }),
     );
     await userEvent.click(
-      screen.getByRole("option", { name: "3 – Einsatz übernommen" }),
+      screen.getByRole("option", { name: "3 – Rahmeneinsatz übernommen" }),
     );
     expect(screen.queryByRole("listitem", { name: "RK 83/1" })).toBeNull();
     expect(row("RK 85/1")).toBeVisible();
@@ -361,7 +361,7 @@ describe("VehiclePanel", () => {
       screen.getByRole("combobox", { name: "Status filtern" }),
     );
     await userEvent.click(
-      screen.getByRole("option", { name: "3 – Einsatz übernommen" }),
+      screen.getByRole("option", { name: "3 – Rahmeneinsatz übernommen" }),
     );
 
     rerenderPanel({ ...props, vehicles: [RTW, { ...KTW, status: 4 }] });
@@ -387,7 +387,7 @@ describe("VehiclePanel", () => {
     ).toBeVisible();
   });
 
-  it("changes nothing in a closed Einsatz", () => {
+  it("changes nothing in a closed Rahmeneinsatz", () => {
     setup({ readOnly: true });
     expect(
       screen.queryByRole("button", { name: "Fahrzeug einsetzen" }),
@@ -406,7 +406,7 @@ describe("VehiclePanel", () => {
   it("shows the error of a failed action", async () => {
     setup({
       onSetStatus: vi.fn(async () => ({
-        error: "Der Einsatz ist abgeschlossen.",
+        error: "Der Rahmeneinsatz ist abgeschlossen.",
       })),
     });
     await userEvent.click(
@@ -418,7 +418,7 @@ describe("VehiclePanel", () => {
       screen.getByRole("menuitem", { name: "1 – Einsatzbereit über Funk" }),
     );
     expect(
-      await screen.findByText("Der Einsatz ist abgeschlossen."),
+      await screen.findByText("Der Rahmeneinsatz ist abgeschlossen."),
     ).toBeVisible();
   });
 

@@ -58,7 +58,7 @@ expectEveryActionRequiresLogin(actions, {
   leadOnly: ["closeFrameOperationAction", "reopenFrameOperationAction"],
 });
 
-it("offers no way to delete an Einsatz", () => {
+it("offers no way to delete an Rahmeneinsatz", () => {
   expect(Object.keys(actions).filter((name) => /delete/i.test(name))).toEqual(
     [],
   );
@@ -68,18 +68,18 @@ expectBadCallsRejected(
   actions,
   {
     closeFrameOperationAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         closeFrameOperationAction(NOT_A_UUID),
       ),
-      rejects("an Einsatz-ID as a number", INVALID_ID, () =>
+      rejects("an Rahmeneinsatz-ID as a number", INVALID_ID, () =>
         closeFrameOperationAction(7 as Bad),
       ),
     ],
     reopenFrameOperationAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         reopenFrameOperationAction(NOT_A_UUID),
       ),
-      rejects("an Einsatz-ID of null", INVALID_ID, () =>
+      rejects("an Rahmeneinsatz-ID of null", INVALID_ID, () =>
         reopenFrameOperationAction(null as Bad),
       ),
     ],
@@ -113,7 +113,7 @@ describe.each([
     "active",
   ],
 ] as const)("%s", (_, changeStatus, from, to) => {
-  it("changes the status, refreshes the Einsatz and the overview, and notifies the Einsatz's clients", async () => {
+  it("changes the status, refreshes the Rahmeneinsatz and the overview, and notifies the Rahmeneinsatz's clients", async () => {
     await actAs("fuehrung");
     const op = await frameOperationWithUpload(from);
     const { result, events } = await liveEventsFor(op.id, () =>

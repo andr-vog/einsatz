@@ -160,7 +160,7 @@ export async function storeOverlayImage(
   // Eine Nicht-UUID wie "../x" legte Verzeichnisse außerhalb der Uploads an.
   if (!isUuid(frameOperationId))
     throw new Error(
-      `Overlay image not stored, Einsatz id is not a UUID: ${JSON.stringify(frameOperationId)}`,
+      `Overlay image not stored, Rahmeneinsatz id is not a UUID: ${JSON.stringify(frameOperationId)}`,
     );
   const relPath = join(frameOperationId, `${randomUUID()}.webp`);
   const absPath = join(uploadsDir(), relPath);
@@ -190,7 +190,7 @@ export function overlayCacheToken(relPath: string): string {
   return relPath.split(/[/\\]/).pop() ?? relPath;
 }
 
-/** Entfernt Overlay-Dateien aus dem Volume; das Einsatz-Verzeichnis bleibt. */
+/** Entfernt Overlay-Dateien aus dem Volume; das Rahmeneinsatz-Verzeichnis bleibt. */
 export async function deleteOverlayFiles(relPaths: string[]): Promise<void> {
   for (const relPath of relPaths) {
     await rm(join(uploadsDir(), relPath), { force: true });

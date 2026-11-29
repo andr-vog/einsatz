@@ -48,7 +48,7 @@ describe("useUploads", () => {
       ["/rahmeneinsaetze/op-x/overlays/i1", "PUT"],
     ],
   ])(
-    "sends %s to the Einsatz's route, then refreshes the page",
+    "sends %s to the Rahmeneinsatz's route, then refreshes the page",
     async (_, upload, route) => {
       const result = await upload(renderUploads());
 

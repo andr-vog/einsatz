@@ -110,7 +110,7 @@ describe("reportTotalStrength", () => {
     expect(await listEntries(db, op.id)).toEqual(before);
   });
 
-  it("says so when the Einsatz no longer exists", async () => {
+  it("says so when the Rahmeneinsatz no longer exists", async () => {
     const db = await freshDb();
 
     await expect(
@@ -118,10 +118,12 @@ describe("reportTotalStrength", () => {
         frameOperationId: randomUUID(),
         author: "anna",
       }),
-    ).rejects.toThrow(new ValidationError("Der Einsatz existiert nicht mehr."));
+    ).rejects.toThrow(
+      new ValidationError("Der Rahmeneinsatz existiert nicht mehr."),
+    );
   });
 
-  it("still reports once the Gesamteinsatz is closed", async () => {
+  it("still reports once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const nord = await aStation(db, op.id, "UHSt Nord");

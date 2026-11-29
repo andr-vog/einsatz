@@ -103,14 +103,14 @@ describe("LageansichtShell", () => {
     });
   });
 
-  it("carries no Einsatz lifecycle actions in the header (they live in the overview)", () => {
+  it("carries no Rahmeneinsatz lifecycle actions in the header (they live in the overview)", () => {
     renderShell();
     expect(
-      screen.queryByRole("button", { name: /Einsatz-Aktionen/ }),
+      screen.queryByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /Abschließen/ })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: /Einsatz löschen/ }),
+      screen.queryByRole("button", { name: /Rahmeneinsatz löschen/ }),
     ).toBeNull();
   });
 
@@ -153,7 +153,7 @@ describe("LageansichtShell", () => {
         "Teilen",
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
-        "Zurück zu Einsätze",
+        "Zurück zu Rahmeneinsätze",
       ]);
     });
 
@@ -188,7 +188,7 @@ describe("LageansichtShell", () => {
         "Mitarbeit",
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
-        "Zurück zu Einsätze",
+        "Zurück zu Rahmeneinsätze",
       ]);
       await userEvent.click(
         screen.getByRole("menuitem", { name: "Mitarbeit" }),
@@ -229,11 +229,13 @@ describe("LageansichtShell", () => {
       ).toBeInTheDocument();
     });
 
-    it("leads back to the list of Einsätze", async () => {
+    it("leads back to the list of Rahmeneinsätze", async () => {
       renderShell();
       await openMenu(testId);
       expect(
-        await screen.findByRole("menuitem", { name: "Zurück zu Einsätze" }),
+        await screen.findByRole("menuitem", {
+          name: "Zurück zu Rahmeneinsätze",
+        }),
       ).toHaveAttribute("href", "/rahmeneinsaetze");
     });
 
@@ -270,13 +272,13 @@ describe("LageansichtShell", () => {
     });
   });
 
-  it("has no Teilen button and no Einsätze link outside the menu on the desktop", () => {
+  it("has no Teilen button and no Rahmeneinsätze link outside the menu on the desktop", () => {
     renderShell();
     expect(
       header("desktop-header").queryByRole("button", { name: /Teilen/ }),
     ).toBeNull();
     expect(
-      header("desktop-header").queryByRole("link", { name: /Einsätze/ }),
+      header("desktop-header").queryByRole("link", { name: /Rahmeneinsätze/ }),
     ).toBeNull();
   });
 
@@ -300,7 +302,7 @@ describe("LageansichtShell", () => {
       const onSetDefaultView = vi.fn(async (): Promise<ActionResult> => ({}));
       const dialog = await askToSetDefaultView(onSetDefaultView);
       expect(dialog).toHaveTextContent(
-        "Der aktuelle Kartenausschnitt wird zum Standard-Ausschnitt dieses Einsatzes.",
+        "Der aktuelle Kartenausschnitt wird zum Standard-Ausschnitt dieses Rahmeneinsatzes.",
       );
       expect(onSetDefaultView).not.toHaveBeenCalled();
       const festlegen = within(dialog).getByRole("button", {

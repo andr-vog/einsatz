@@ -66,7 +66,7 @@ expectBadCallsRejected(
   actions,
   {
     createViewLinkAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         createViewLinkAction(NOT_A_UUID, "Leitstelle"),
       ),
       rejects(
@@ -86,7 +86,7 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    createViewLinkAction: "takes only the Einsatz-ID",
+    createViewLinkAction: "takes only the Rahmeneinsatz-ID",
     deleteViewLinkAction: {
       error: "Ansichtslink nicht gefunden.",
       call: (a, b) => deleteViewLinkAction(b, a.viewLinkId),

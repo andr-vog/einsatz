@@ -3,7 +3,7 @@ import { Center, Stack, Text, Title } from "@mantine/core";
 /**
  * Neutrale Abschluss-Seite für Ansichtslinks: für alle
  * Wegfall-Gründe identisch und ohne Nennung des Grundes, damit ein geleakter
- * Link nichts über den Einsatz verrät.
+ * Link nichts über den Rahmeneinsatz verrät.
  */
 export function LinkClosed() {
   return (

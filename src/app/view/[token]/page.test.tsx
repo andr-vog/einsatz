@@ -23,7 +23,7 @@ beforeEach(async () => {
 expectPageRequiresToken(ViewPage);
 
 describe("view page", () => {
-  it("shows the link's Einsatz with its images served under /view", async () => {
+  it("shows the link's Rahmeneinsatz with its images served under /view", async () => {
     const db = state.db as Db;
     const op = await insertFrameOperation(db, {
       name: "Lage",

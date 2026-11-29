@@ -41,7 +41,7 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
 
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
- * Stammdaten, creating, closing and reopening an Einsatz, Ansichtslinks,
+ * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
  * Traccar, the Zuweisung of Mitarbeit and deploying and releasing vehicles.
  */
 const LEAD_ONLY: ReadonlySet<unknown> = new Set([
@@ -66,7 +66,7 @@ const FOR_EVERY_ROLE: ReadonlySet<unknown> = new Set(
  * `public`; that every export declared `adminOnly` sends Führung and
  * Mitarbeit to the overview, every one declared `leadOnly` sends Mitarbeit
  * there, and every other one sends Mitarbeit there unless it is assigned to
- * the Einsatz, which a call without arguments never names. Each export is
+ * the Rahmeneinsatz, which a call without arguments never names. Each export is
  * called without arguments: every action checks the caller before its input.
  */
 export function expectEveryActionRequiresLogin(
@@ -205,7 +205,7 @@ export function expectBadCallsRejected(
   });
 }
 
-/** A call with an object of Einsatz A under the Einsatz-ID of Einsatz B. */
+/** A call with an object of Rahmeneinsatz A under the Rahmeneinsatz-ID of Rahmeneinsatz B. */
 export interface ForeignCall {
   error: string;
   call: (
@@ -215,24 +215,24 @@ export interface ForeignCall {
 }
 
 /**
- * Per export its call with another Einsatz's object, or why it has none: it
- * takes only the Einsatz-ID, no Einsatz-ID, or besides it only objects of
- * the Stammdaten, which belong to no Einsatz.
+ * Per export its call with another Rahmeneinsatz's object, or why it has none: it
+ * takes only the Rahmeneinsatz-ID, no Rahmeneinsatz-ID, or besides it only objects of
+ * the Stammdaten, which belong to no Rahmeneinsatz.
  */
 export type ForeignCalls = Record<
   string,
   | ForeignCall
-  | "takes only the Einsatz-ID"
-  | "takes no Einsatz-ID"
-  | "takes the Einsatz-ID and Stammdaten"
+  | "takes only the Rahmeneinsatz-ID"
+  | "takes no Rahmeneinsatz-ID"
+  | "takes the Rahmeneinsatz-ID and Stammdaten"
 >;
 
 /**
  * Registers tests that `table` names exactly the exports of `module`, and that
- * each of its calls, made by a signed-in user with the objects of one Einsatz
- * ({@link oneOfEachIn}) and the Einsatz-ID of another, gets its error and
+ * each of its calls, made by a signed-in user with the objects of one Rahmeneinsatz
+ * ({@link oneOfEachIn}) and the Rahmeneinsatz-ID of another, gets its error and
  * changes no row and no uploaded file, while the same call under the first
- * Einsatz's own ID is accepted, so a call that names the wrong kind of object
+ * Rahmeneinsatz's own ID is accepted, so a call that names the wrong kind of object
  * cannot pass. `nothingElseHappened` adds a check of the test file's own, run
  * after each rejected call.
  */
@@ -248,7 +248,7 @@ export function expectForeignObjectsRejected(
   const { db, actAs, nothingElseHappened } = options;
   const actions = exportedActions(module);
 
-  describe("the table of calls with another Einsatz's object", () => {
+  describe("the table of calls with another Rahmeneinsatz's object", () => {
     it("names every export of the module, and nothing else", () => {
       expect(Object.keys(table).toSorted()).toEqual(
         actions.map(([name]) => name).toSorted(),
@@ -261,12 +261,12 @@ export function expectForeignObjectsRejected(
   );
   if (calls.length === 0) return;
 
-  describe("calls with another Einsatz's object", () => {
+  describe("calls with another Rahmeneinsatz's object", () => {
     const uploadsDir = uploadsDirPerTest();
     beforeEach(() => actAs("fuehrung"));
 
     for (const [name, entry] of calls) {
-      it(`rejects ${name} with an object of another Einsatz and changes nothing`, async () => {
+      it(`rejects ${name} with an object of another Rahmeneinsatz and changes nothing`, async () => {
         const a = await insertFrameOperation(db(), {
           name: "A",
           description: null,
@@ -292,7 +292,7 @@ export function expectForeignObjectsRejected(
 
     for (const [name, entry] of calls) {
       const leadOnly = LEAD_ONLY.has(module[name]);
-      it(`refuses ${name} to Mitarbeit outside its Einsatz${leadOnly ? " and inside" : ", accepts it inside"}`, async () => {
+      it(`refuses ${name} to Mitarbeit outside its Rahmeneinsatz${leadOnly ? " and inside" : ", accepts it inside"}`, async () => {
         const a = await insertFrameOperation(db(), {
           name: "A",
           description: null,

@@ -102,7 +102,7 @@ describe("createStation", () => {
     expect(await listEntries(db, op.id)).toHaveLength(1);
   });
 
-  it("allows the same name in another Gesamteinsatz", async () => {
+  it("allows the same name in another Rahmeneinsatz", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const other = await aFrameOperation(db);
@@ -123,7 +123,7 @@ describe("createStation", () => {
     ]);
   });
 
-  it("lists the Stellen of a Gesamteinsatz oldest first", async () => {
+  it("lists the Stellen of a Rahmeneinsatz oldest first", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     for (const name of ["UHSt 3", "Ziel", "Start"]) {
@@ -141,7 +141,7 @@ describe("createStation", () => {
     ]);
   });
 
-  it("creates concurrent Stellen of one Gesamteinsatz without deadlocking", async () => {
+  it("creates concurrent Stellen of one Rahmeneinsatz without deadlocking", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const names = Array.from({ length: 10 }, (_, i) => `UHSt ${i}`);
@@ -156,7 +156,7 @@ describe("createStation", () => {
     expect(await listEntries(db, op.id)).toHaveLength(10);
   });
 
-  it("still accepts a Stelle once the Gesamteinsatz is closed", async () => {
+  it("still accepts a Stelle once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     await closeFrameOperation(db, op.id);
@@ -312,7 +312,7 @@ describe("renameStation", () => {
     ).rejects.toThrow(new ValidationError("Stelle nicht gefunden."));
   });
 
-  it("still renames once the Gesamteinsatz is closed", async () => {
+  it("still renames once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
     await closeFrameOperation(db, op.id);

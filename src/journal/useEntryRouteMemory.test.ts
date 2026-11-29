@@ -63,7 +63,7 @@ describe("useEntryRouteMemory", () => {
     expect(JSON.parse(server.textContent ?? "")).toEqual(NOTHING);
   });
 
-  it("keeps each Gesamteinsatz apart", () => {
+  it("keeps each Rahmeneinsatz apart", () => {
     const { result, rerender } = renderMemory("op-1");
     act(() => result.current.remember(RTW));
 

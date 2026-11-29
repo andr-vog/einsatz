@@ -242,7 +242,7 @@ describe("overlayCacheToken", () => {
 describe("overlay file storage", () => {
   const uploadsDir = uploadsDirPerTest();
 
-  it("stores an image under a per-Einsatz .webp path and reads the bytes back", async () => {
+  it("stores an image under a per-Rahmeneinsatz .webp path and reads the bytes back", async () => {
     const bytes = Buffer.from("webp-bytes");
     const relPath = await storeOverlayImage(OPERATION_ID, bytes);
     expect(relPath).toMatch(
@@ -258,7 +258,7 @@ describe("overlay file storage", () => {
     await expect(deleteOverlayFiles([relPath])).resolves.toBeUndefined();
   });
 
-  it("keeps the Einsatz's upload directory when its only overlay file is deleted", async () => {
+  it("keeps the Rahmeneinsatz's upload directory when its only overlay file is deleted", async () => {
     const relPath = await storeOverlayImage(OPERATION_ID, Buffer.from("x"));
     await deleteOverlayFiles([relPath]);
     await expect(

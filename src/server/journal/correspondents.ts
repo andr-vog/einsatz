@@ -1,7 +1,7 @@
 import type { Queryable } from "@/server/db/db";
 
 /**
- * Die Gesprächspartner des Gesamteinsatzes: seine Stellen und Von/An der
+ * Die Gesprächspartner des Rahmeneinsatzes: seine Stellen und Von/An der
  * aktuellen Fassung aller gültigen Einträge. Werte, die sich nur in Groß- und
  * Kleinschreibung unterscheiden, sind einer, in der Schreibweise der jüngsten
  * Verwendung. Die Reihenfolge ist nicht festgelegt.

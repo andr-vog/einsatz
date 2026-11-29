@@ -75,7 +75,7 @@ expectBadCallsRejected(
   actions,
   {
     placeMapSymbolAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         placeMapSymbolAction(NOT_A_UUID, { text: "A" }, 50, 8),
       ),
       rejects("a composition of null", INVALID_COMPOSITION, (f) =>
@@ -143,7 +143,7 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    placeMapSymbolAction: "takes only the Einsatz-ID",
+    placeMapSymbolAction: "takes only the Rahmeneinsatz-ID",
     moveMapSymbolAction: {
       error: NOT_FOUND,
       call: (a, b) => moveMapSymbolAction(b, a.symbolId, 50, 8),

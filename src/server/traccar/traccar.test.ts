@@ -147,7 +147,7 @@ describe("socketUrlOf", () => {
 });
 
 describe("publishTraccarPositions", () => {
-  it("tells the open views of every Einsatz that moved", async () => {
+  it("tells the open views of every Rahmeneinsatz that moved", async () => {
     const db = await freshDb();
     const op = await insertFrameOperation(db, {
       name: "Lage",
@@ -183,7 +183,7 @@ describe("publishTraccarPositions", () => {
 });
 
 describe("publishStaleTrackers", () => {
-  it("tells the open views of every Einsatz whose tracker went stale", async () => {
+  it("tells the open views of every Rahmeneinsatz whose tracker went stale", async () => {
     const db = await freshDb();
     const op = await insertFrameOperation(db, {
       name: "Lage",

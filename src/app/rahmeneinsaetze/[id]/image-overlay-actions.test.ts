@@ -289,7 +289,7 @@ describe("deleteImageOverlayAction", () => {
     // Prämisse: die Löschung ist wirklich gescheitert, die Zeile lebt noch.
     expect(await getImageOverlay(db(), overlay.id)).not.toBeNull();
     expect(errorLog).toHaveBeenCalledWith(
-      "Einsatz-Action fehlgeschlagen:",
+      "Rahmeneinsatz-Action fehlgeschlagen:",
       dbDown,
     );
   });

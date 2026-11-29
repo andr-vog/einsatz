@@ -55,7 +55,7 @@ describe("addImageOverlay", () => {
   const add = (file: File, view: unknown, id = frameOperationId) =>
     addImageOverlay(db, { frameOperationId: id, file, view });
 
-  it("places the image in the uploader's view, not the Einsatz's default view", async () => {
+  it("places the image in the uploader's view, not the Rahmeneinsatz's default view", async () => {
     await setDefaultView(db, frameOperationId, { lat: 48, lng: 11, zoom: 9 });
 
     await add(await pngFile(600, 300), A_VIEW);
@@ -130,7 +130,7 @@ describe("addImageOverlay", () => {
     expect(await snapshotDbAndUploads(db, uploadsDir())).toEqual(before);
   });
 
-  it("refuses an Einsatz-ID that is not a UUID and stores nothing", async () => {
+  it("refuses an Rahmeneinsatz-ID that is not a UUID and stores nothing", async () => {
     const before = await snapshotDbAndUploads(db, uploadsDir());
 
     await expect(add(await pngFile(600, 300), A_VIEW, "op-1")).rejects.toThrow(
@@ -140,12 +140,14 @@ describe("addImageOverlay", () => {
     expect(await snapshotDbAndUploads(db, uploadsDir())).toEqual(before);
   });
 
-  it("stores nothing for an Einsatz that no longer exists", async () => {
+  it("stores nothing for an Rahmeneinsatz that no longer exists", async () => {
     const before = await snapshotDbAndUploads(db, uploadsDir());
 
     await expect(
       add(await pngFile(600, 300), A_VIEW, randomUUID()),
-    ).rejects.toThrow(new ValidationError("Der Einsatz existiert nicht mehr."));
+    ).rejects.toThrow(
+      new ValidationError("Der Rahmeneinsatz existiert nicht mehr."),
+    );
 
     expect(await snapshotDbAndUploads(db, uploadsDir())).toEqual(before);
   });
@@ -221,7 +223,7 @@ describe("replaceImageOverlayImage", () => {
     expect(await snapshotDbAndUploads(db, uploadsDir())).toEqual(before);
   });
 
-  it("refuses a Bild-Overlay of another Einsatz before preparing the file and changes nothing", async () => {
+  it("refuses a Bild-Overlay of another Rahmeneinsatz before preparing the file and changes nothing", async () => {
     const other = await aFrameOperation("B");
     const before = await snapshotDbAndUploads(db, uploadsDir());
 
@@ -232,7 +234,7 @@ describe("replaceImageOverlayImage", () => {
     expect(await snapshotDbAndUploads(db, uploadsDir())).toEqual(before);
   });
 
-  it("creates nothing outside the uploads directory for an Einsatz-ID like ../escape", async () => {
+  it("creates nothing outside the uploads directory for an Rahmeneinsatz-ID like ../escape", async () => {
     const before = await readdir(dirname(uploadsDir()));
 
     await expect(replace(await pngFile(600, 300), "../escape")).rejects.toThrow(

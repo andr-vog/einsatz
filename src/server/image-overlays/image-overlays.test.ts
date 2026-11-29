@@ -287,7 +287,7 @@ describe.each<{
   },
   { name: "deleteImageOverlay", change: deleteImageOverlay },
 ])("$name", ({ change }) => {
-  it("refuses a Bild-Overlay of another Einsatz and leaves it unchanged", async () => {
+  it("refuses a Bild-Overlay of another Rahmeneinsatz and leaves it unchanged", async () => {
     const db = await freshDb();
     const { frameOperationId, overlayId } = await anOverlayIn(db);
     const other = await aFrameOperation(db);

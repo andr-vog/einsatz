@@ -64,7 +64,7 @@ export async function getFrameOperation(
 }
 
 /**
- * Prüft, bevor etwas Teures für den Einsatz geschieht (Upload, Abruf), dass es
+ * Prüft, bevor etwas Teures für den Rahmeneinsatz geschieht (Upload, Abruf), dass es
  * ihn noch gibt.
  */
 export async function requireFrameOperation(
@@ -74,7 +74,7 @@ export async function requireFrameOperation(
   assertUuid(id);
   const frameOperation = await getFrameOperation(db, id);
   if (!frameOperation)
-    throw new ValidationError("Der Einsatz existiert nicht mehr.");
+    throw new ValidationError("Der Rahmeneinsatz existiert nicht mehr.");
   return frameOperation;
 }
 
@@ -104,7 +104,7 @@ export function assertMapView(view: MapView): void {
   }
 }
 
-/** Setzt den serverseitigen Standard-Kartenausschnitt eines Einsatzes. */
+/** Setzt den serverseitigen Standard-Kartenausschnitt eines Rahmeneinsatzes. */
 export async function setDefaultView(
   db: Queryable,
   id: string,
@@ -120,10 +120,10 @@ export async function setDefaultView(
 }
 
 /**
- * Sperrt die Einsatz-Zeile (`FOR UPDATE`) innerhalb einer Transaktion, damit
+ * Sperrt die Rahmeneinsatz-Zeile (`FOR UPDATE`) innerhalb einer Transaktion, damit
  * parallele Anhänge bzw. Statusübergänge nicht dieselbe ETB-Nummer oder
  * denselben Meilenstein doppelt vergeben. Nur innerhalb einer Transaktion
- * aufrufen. Wirft, wenn es den Einsatz nicht mehr gibt.
+ * aufrufen. Wirft, wenn es den Rahmeneinsatz nicht mehr gibt.
  */
 export async function lockFrameOperation(
   tx: Queryable,
@@ -133,7 +133,8 @@ export async function lockFrameOperation(
     "SELECT id FROM frame_operations WHERE id = $1 FOR UPDATE",
     [id],
   );
-  if (!rows[0]) throw new ValidationError("Der Einsatz existiert nicht mehr.");
+  if (!rows[0])
+    throw new ValidationError("Der Rahmeneinsatz existiert nicht mehr.");
 }
 
 export async function setFrameOperationStatus(

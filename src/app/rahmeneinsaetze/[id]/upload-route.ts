@@ -21,8 +21,8 @@ const MAX_UPLOAD_REQUEST_BYTES =
  * Gemeinsamer Ablauf der Upload-Routen (KML-Datei, Bild-Overlay hinzufügen und
  * ersetzen): prüft Herkunft und Sitzung, bevor ein Byte gelesen wird, zählt
  * den Upload als Nutzung der Sitzung, verweigert mit 403, wer in diesem
- * Einsatz nicht mitarbeiten darf, liest den Body höchstens bis 1 MB über
- * der Dateigrenze, führt `run` wie eine Einsatz-Action aus und antwortet mit
+ * Rahmeneinsatz nicht mitarbeiten darf, liest den Body höchstens bis 1 MB über
+ * der Dateigrenze, führt `run` wie eine Rahmeneinsatz-Action aus und antwortet mit
  * `{}` oder `{ error }`. Ohne Sitzung 401 statt einer Umleitung, weil `fetch`
  * einer Umleitung samt Body folgen würde.
  */

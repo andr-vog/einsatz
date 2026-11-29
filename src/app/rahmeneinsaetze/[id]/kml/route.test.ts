@@ -111,7 +111,7 @@ expectUploadRules(
 );
 
 describe("POST /rahmeneinsaetze/[id]/kml", () => {
-  it("adds a file whose content is KML, then refreshes the Einsatz", async () => {
+  it("adds a file whose content is KML, then refreshes the Rahmeneinsatz", async () => {
     expect(await post(kmlFileForm("Abschnitte", KML))).toEqual({
       status: 200,
       body: {},
@@ -138,7 +138,7 @@ describe("POST /rahmeneinsaetze/[id]/kml", () => {
     expect(await stored(frameOperationId)).toEqual([]);
   });
 
-  it("refuses an Einsatz-ID that is not a UUID and adds nothing", async () => {
+  it("refuses an Rahmeneinsatz-ID that is not a UUID and adds nothing", async () => {
     const response = await send(
       await multipartRequest("POST", kmlFileForm("Karte", KML)),
       "op-1",

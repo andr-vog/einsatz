@@ -146,7 +146,7 @@ describe("recordStrengthReport", () => {
     expect(reports[1].number).toBeGreaterThan(reports[0].number);
   });
 
-  it("still accepts a report once the Gesamteinsatz is closed", async () => {
+  it("still accepts a report once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
     await closeFrameOperation(db, op.id);
@@ -264,7 +264,7 @@ describe("correctStrengthReport", () => {
     ).toBe("Stärkemeldung UHSt 4 Süd: 0/1/5/6, +2 zusätzlich, 8 Personen");
   });
 
-  it("rejects a Stelle of another Gesamteinsatz without writing anything", async () => {
+  it("rejects a Stelle of another Rahmeneinsatz without writing anything", async () => {
     const db = await freshDb();
     const { op, report } = await aReport(db);
     const foreign = await aStation(db, "UHSt 9");
@@ -321,7 +321,7 @@ describe("correctStrengthReport", () => {
     expect((await listStrengthReports(db, op.id))[0].note).toBe("Streife 3");
   });
 
-  it("still corrects once the Gesamteinsatz is closed", async () => {
+  it("still corrects once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station, report } = await aReport(db);
     await closeFrameOperation(db, op.id);
@@ -424,7 +424,7 @@ describe("annulStrengthReport", () => {
     ).rejects.toThrow(new ValidationError("Meldung nicht gefunden."));
   });
 
-  it("still annuls once the Gesamteinsatz is closed", async () => {
+  it("still annuls once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const { op, report } = await aReport(db);
     await closeFrameOperation(db, op.id);
@@ -446,7 +446,7 @@ describe("listStrengthReports", () => {
     expect((await listStrengthReports(db, op.id))[0].state).toBe("annulliert");
   });
 
-  it("lists only the reports of the given Gesamteinsatz", async () => {
+  it("lists only the reports of the given Rahmeneinsatz", async () => {
     const db = await freshDb();
     const first = await aStation(db);
     const second = await aStation(db);
@@ -457,7 +457,7 @@ describe("listStrengthReports", () => {
 });
 
 /**
- * Benennt die Stelle in „UHSt 3 Nord“ um, während der Einsatz gesperrt ist,
+ * Benennt die Stelle in „UHSt 3 Nord“ um, während der Rahmeneinsatz gesperrt ist,
  * und startet `write` in dieser Zeit: `write` muss auf die Sperre warten.
  */
 async function whileRenamingUnderLock(

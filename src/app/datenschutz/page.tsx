@@ -160,14 +160,15 @@ export default function DatenschutzPage() {
             6. Einsatzdaten und Einsatztagebuch (ETB)
           </Title>
           <Text>
-            Im Rahmen der Lageführung werden Einsätze und deren Dokumentation
-            verarbeitet: Einträge im Einsatztagebuch (Freitext, Uhrzeit, Angabe
-            des Urhebers) sowie die Kartenobjekte der Lagekarte: Kartenzeichen,
-            Bereiche, KML-Ebenen und Bild-Overlays (etwa hochgeladene
-            Lagepläne). Zweck ist die Dokumentation und Führung des Einsatzes.
-            Einträge im Einsatztagebuch werden revisionssicher geführt:
-            Korrekturen werden als eigene Fassung gespeichert, frühere Fassungen
-            bleiben zu Nachweiszwecken erhalten, solange der Einsatz besteht.
+            Im Rahmen der Lageführung werden Rahmeneinsätze und deren
+            Dokumentation verarbeitet: Einträge im Einsatztagebuch (Freitext,
+            Uhrzeit, Angabe des Urhebers) sowie die Kartenobjekte der Lagekarte:
+            Kartenzeichen, Bereiche, KML-Ebenen und Bild-Overlays (etwa
+            hochgeladene Lagepläne). Zweck ist die Dokumentation und Führung des
+            Rahmeneinsatzes. Einträge im Einsatztagebuch werden revisionssicher
+            geführt: Korrekturen werden als eigene Fassung gespeichert, frühere
+            Fassungen bleiben zu Nachweiszwecken erhalten, solange der
+            Rahmeneinsatz besteht.
           </Text>
           <Text>
             Entsprechend dem oben genannten Grundsatz ist die Anwendung auf
@@ -177,8 +178,8 @@ export default function DatenschutzPage() {
             angemeldeten Nutzenden und dienen der Nachvollziehbarkeit der
             Dokumentation. Rechtsgrundlage ist insoweit unser berechtigtes
             Interesse an einer nachvollziehbaren Einsatzdokumentation (Art. 6
-            Abs. 1 lit. f DSGVO). Wie lange ein Einsatz aufbewahrt wird, ist in
-            Abschnitt 12 beschrieben.
+            Abs. 1 lit. f DSGVO). Wie lange ein Rahmeneinsatz aufbewahrt wird,
+            ist in Abschnitt 12 beschrieben.
           </Text>
         </Stack>
 
@@ -187,18 +188,18 @@ export default function DatenschutzPage() {
             7. Ansichtslinks
           </Title>
           <Text>
-            Ein Einsatz kann rein lesende Ansichtslinks bereitstellen, über die
-            die Lagekarte ohne Anmeldung nur betrachtet wird. Über einen
-            Ansichtslink wird kein Standort abgefragt oder übertragen; er
+            Ein Rahmeneinsatz kann rein lesende Ansichtslinks bereitstellen,
+            über die die Lagekarte ohne Anmeldung nur betrachtet wird. Über
+            einen Ansichtslink wird kein Standort abgefragt oder übertragen; er
             begründet gegenüber der oben beschriebenen Kartendarstellung und
             Ortssuche keine weitergehende Verarbeitung personenbezogener Daten.
           </Text>
           <Text>
             Ein Ansichtslink kann in der Lageführung jederzeit entfernt werden;
-            er wird dabei gelöscht. Beim Abschließen eines Einsatzes werden alle
-            Ansichtslinks dieses Einsatzes gelöscht. Ein gelöschter Link zeigt
-            danach nur noch „Zugang beendet", auch wenn der Einsatz wieder
-            geöffnet wird.
+            er wird dabei gelöscht. Beim Abschließen eines Rahmeneinsatzes
+            werden alle Ansichtslinks dieses Rahmeneinsatzes gelöscht. Ein
+            gelöschter Link zeigt danach nur noch „Zugang beendet", auch wenn
+            der Rahmeneinsatz wieder geöffnet wird.
           </Text>
         </Stack>
 
@@ -273,7 +274,7 @@ export default function DatenschutzPage() {
             verarbeitet und im Dateispeicher des Servers abgelegt. Diese Dateien
             können personenbezogene Inhalte enthalten, soweit sie durch die
             Nutzenden hochgeladen werden. Zweck ist die Darstellung als Overlay
-            auf der Lagekarte. Die Dateien werden zusammen mit dem Einsatz
+            auf der Lagekarte. Die Dateien werden zusammen mit dem Rahmeneinsatz
             aufbewahrt (Abschnitt 12).
           </Text>
         </Stack>
@@ -283,14 +284,14 @@ export default function DatenschutzPage() {
             12. Speicherdauer und Löschung
           </Title>
           <Text>
-            Ein Einsatz wird mit seinem Einsatztagebuch einschließlich früherer
-            Fassungen, seinen Kartenobjekten und seinen Uploads ohne
+            Ein Rahmeneinsatz wird mit seinem Einsatztagebuch einschließlich
+            früherer Fassungen, seinen Kartenobjekten und seinen Uploads ohne
             automatische Löschfrist aufbewahrt.
           </Text>
           <Text>
             Sitzungen enden nach 24 Stunden ohne Nutzung, spätestens nach 30
             Tagen (Abschnitt 5). Ansichtslinks werden beim Entfernen und beim
-            Abschließen des Einsatzes gelöscht (Abschnitt 7). Nutzerkonten
+            Abschließen des Rahmeneinsatzes gelöscht (Abschnitt 7). Nutzerkonten
             bleiben bestehen, bis ein Admin sie löscht. Der Nutzername bleibt
             dabei als Urheber in den Einträgen des Einsatztagebuchs erhalten.
           </Text>

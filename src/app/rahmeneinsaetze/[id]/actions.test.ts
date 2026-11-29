@@ -64,7 +64,7 @@ expectBadCallsRejected(
   actions,
   {
     setDefaultViewAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         setDefaultViewAction(NOT_A_UUID, { lat: 50, lng: 8, zoom: 10 }),
       ),
       rejects("a view of null", INVALID_VIEW, (f) =>
@@ -97,12 +97,12 @@ expectBadCallsRejected(
 
 expectForeignObjectsRejected(
   actions,
-  { setDefaultViewAction: "takes only the Einsatz-ID" },
+  { setDefaultViewAction: "takes only the Rahmeneinsatz-ID" },
   { db, actAs },
 );
 
 describe("setDefaultViewAction", () => {
-  it("stores the Einsatz's default view and tells open clients", async () => {
+  it("stores the Rahmeneinsatz's default view and tells open clients", async () => {
     await actAs("fuehrung");
     const op = await insertFrameOperation(db(), {
       name: "Lage",

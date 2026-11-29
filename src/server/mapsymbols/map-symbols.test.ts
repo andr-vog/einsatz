@@ -31,7 +31,7 @@ async function aFrameOperation(db: Db) {
   return insertFrameOperation(db, { name: "Hochwasser", description: null });
 }
 
-/** Ein Einsatz mit einem Kartenzeichen bei 1/2. */
+/** Ein Rahmeneinsatz mit einem Kartenzeichen bei 1/2. */
 async function aSymbolIn(db: Db) {
   const op = await aFrameOperation(db);
   const symbol = await createMapSymbol(db, {
@@ -323,7 +323,7 @@ async function aSymbolIdIn(db: Db) {
 }
 
 describe.each(changes)("$name", ({ change }) => {
-  it("changes a Kartenzeichen of the named Einsatz", async () => {
+  it("changes a Kartenzeichen of the named Rahmeneinsatz", async () => {
     const db = await freshDb();
     const { frameOperationId, symbolId } = await aSymbolIdIn(db);
     const before = await listMapSymbols(db, frameOperationId);
@@ -333,7 +333,7 @@ describe.each(changes)("$name", ({ change }) => {
     expect(await listMapSymbols(db, frameOperationId)).not.toEqual(before);
   });
 
-  it("refuses a Kartenzeichen of another Einsatz and leaves it unchanged", async () => {
+  it("refuses a Kartenzeichen of another Rahmeneinsatz and leaves it unchanged", async () => {
     const db = await freshDb();
     const { frameOperationId, symbolId } = await aSymbolIdIn(db);
     const other = await aFrameOperation(db);

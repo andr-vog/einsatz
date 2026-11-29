@@ -219,7 +219,7 @@ describe("role checks", () => {
     });
   });
 
-  it("lets Mitarbeit into an assigned Einsatz only", async () => {
+  it("lets Mitarbeit into an assigned Rahmeneinsatz only", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Lage",
       description: null,

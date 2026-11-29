@@ -222,7 +222,7 @@ describe.each<{
     return { frameOperationId: op.id, areaId: area.id };
   }
 
-  it("refuses a Bereich of another Einsatz and leaves it unchanged", async () => {
+  it("refuses a Bereich of another Rahmeneinsatz and leaves it unchanged", async () => {
     const db = await freshDb();
     const { frameOperationId, areaId } = await anAreaIn(db);
     const other = await aFrameOperation(db);

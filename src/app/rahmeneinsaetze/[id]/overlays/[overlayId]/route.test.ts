@@ -97,7 +97,7 @@ const sendAs: SendAs = async (caller) => {
 
 type Ids = { id?: string; overlayId?: string };
 
-/** Die Adresse des Overlays; `ids` ersetzt Einsatz- oder Overlay-ID. */
+/** Die Adresse des Overlays; `ids` ersetzt Rahmeneinsatz- oder Overlay-ID. */
 const params = (ids: Ids) =>
   routeParams({ id: frameOperationId, overlayId: overlay.id, ...ids });
 
@@ -159,7 +159,7 @@ describe("GET /rahmeneinsaetze/[id]/overlays/[overlayId]", () => {
 });
 
 describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId]", () => {
-  it("replaces the file and refreshes the Einsatz", async () => {
+  it("replaces the file and refreshes the Rahmeneinsatz", async () => {
     const { result: response, events } = await liveEventsFor(
       frameOperationId,
       () => putPng(),
@@ -191,7 +191,7 @@ describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId]", () => {
     expect(await getImageOverlay(db(), overlay.id)).toEqual(overlay);
   });
 
-  it("answers 400 for an Einsatz-ID that is not a UUID and changes nothing", async () => {
+  it("answers 400 for an Rahmeneinsatz-ID that is not a UUID and changes nothing", async () => {
     const before = await snapshotDbAndUploads(db(), uploadsDir());
 
     const response = await putPng({ id: "op-1" });
@@ -202,8 +202,8 @@ describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId]", () => {
   });
 });
 
-describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId] under another Einsatz", () => {
-  it("refuses a file for a Bild-Overlay of another Einsatz before processing it and changes nothing", async () => {
+describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId] under another Rahmeneinsatz", () => {
+  it("refuses a file for a Bild-Overlay of another Rahmeneinsatz before processing it and changes nothing", async () => {
     const other = await aFrameOperation("B");
     const before = await snapshotDbAndUploads(db(), uploadsDir());
 
@@ -218,7 +218,7 @@ describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId] under another Einsatz",
     expect(await snapshotDbAndUploads(db(), uploadsDir())).toEqual(before);
   });
 
-  it("refreshes no Einsatz", async () => {
+  it("refreshes no Rahmeneinsatz", async () => {
     const other = await aFrameOperation("B");
     const { result: eventsOfB, events: eventsOfA } = await liveEventsFor(
       frameOperationId,

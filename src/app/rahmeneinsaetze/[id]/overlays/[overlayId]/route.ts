@@ -18,7 +18,7 @@ export async function GET(
   return overlayImageResponse(getDb(), overlayId, id);
 }
 
-/** Ersetzt die Datei eines Bild-Overlays des Einsatzes `id`: `file`. */
+/** Ersetzt die Datei eines Bild-Overlays des Rahmeneinsatzes `id`: `file`. */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string; overlayId: string }> },

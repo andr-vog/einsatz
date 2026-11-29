@@ -132,7 +132,7 @@ describe("deployVehicle", () => {
     });
   });
 
-  it("deploys a vehicle at most once per Einsatz, but in several Einsätze", async () => {
+  it("deploys a vehicle at most once per Rahmeneinsatz, but in several Rahmeneinsätze", async () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
     const other = await insertFrameOperation(db, {
@@ -170,7 +170,7 @@ describe("deployVehicle", () => {
     expect(await listFrameOperationVehicles(db, op.id)).toHaveLength(1);
   });
 
-  it("refuses a deactivated or unknown vehicle and a closed or unknown Einsatz", async () => {
+  it("refuses a deactivated or unknown vehicle and a closed or unknown Rahmeneinsatz", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     await setVehicleActive(db, ktw.id, false, "chef");
@@ -185,10 +185,10 @@ describe("deployVehicle", () => {
     ).rejects.toThrow("Fahrzeug nicht gefunden oder deaktiviert.");
     await expect(
       deploy("00000000-0000-0000-0000-000000000099", rtw.id),
-    ).rejects.toThrow("Einsatz nicht gefunden.");
+    ).rejects.toThrow("Rahmeneinsatz nicht gefunden.");
     await setFrameOperationStatus(db, op.id, "closed");
     await expect(deploy(op.id, rtw.id)).rejects.toThrow(
-      "Der Einsatz ist abgeschlossen.",
+      "Der Rahmeneinsatz ist abgeschlossen.",
     );
     expect(await listFrameOperationVehicles(db, op.id)).toEqual([]);
   });
@@ -244,7 +244,7 @@ describe("releaseVehicle", () => {
     expect(rows).toHaveLength(2);
   });
 
-  it("refuses a vehicle released already, an unknown one and a closed Einsatz", async () => {
+  it("refuses a vehicle released already, an unknown one and a closed Rahmeneinsatz", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     const a = await deployVehicle(db, {
@@ -272,7 +272,7 @@ describe("releaseVehicle", () => {
     await setFrameOperationStatus(db, op.id, "closed");
     await expect(
       releaseVehicle(db, { id: b.id, actor: "anna" }),
-    ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
   });
 
   it("releases a vehicle once even when two try at the same time", async () => {
@@ -297,7 +297,7 @@ describe("releaseVehicle", () => {
 });
 
 describe("listDeployableVehicles", () => {
-  it("lists the active vehicles not deployed in this Einsatz, by Funkrufname", async () => {
+  it("lists the active vehicles not deployed in this Rahmeneinsatz, by Funkrufname", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     expect(
@@ -312,7 +312,7 @@ describe("listDeployableVehicles", () => {
     expect(await listDeployableVehicles(db, op.id)).toEqual([]);
   });
 
-  it("names the other open Einsätze a vehicle is deployed in", async () => {
+  it("names the other open Rahmeneinsätze a vehicle is deployed in", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     const other = await insertFrameOperation(db, {
@@ -358,7 +358,7 @@ describe("listDeployableVehicles", () => {
 });
 
 describe("listFrameOperationVehicles", () => {
-  it("lists only the deployed vehicles of the given Einsatz, by Funkrufname", async () => {
+  it("lists only the deployed vehicles of the given Rahmeneinsatz, by Funkrufname", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     const other = await insertFrameOperation(db, {
@@ -410,13 +410,13 @@ describe("setVehicleStatus", () => {
     );
     expect((await journalTexts(db, op.id)).at(-1)).toEqual([
       "fahrzeugstatus",
-      "Status RK 83/1: 3 – Einsatz übernommen (vorher 2)",
+      "Status RK 83/1: 3 – Rahmeneinsatz übernommen (vorher 2)",
       "carla",
     ]);
     expect((await logOf(db, op.id)).at(-1)).toEqual([
       "fahrzeugstatus",
       "carla",
-      "Fahrzeug „RK 83/1“: Status 2 → 3 (Einsatz übernommen)",
+      "Fahrzeug „RK 83/1“: Status 2 → 3 (Rahmeneinsatz übernommen)",
     ]);
   });
 
@@ -428,7 +428,7 @@ describe("setVehicleStatus", () => {
     expect(await journalTexts(db, op.id)).toEqual(before);
   });
 
-  it("refuses 5, 0 and any other value, a released vehicle and a closed Einsatz", async () => {
+  it("refuses 5, 0 and any other value, a released vehicle and a closed Rahmeneinsatz", async () => {
     const db = await freshDb();
     const { op, vehicle } = await deployedRtw(db);
     for (const status of [5, 0, 9, "3", null]) {
@@ -443,7 +443,7 @@ describe("setVehicleStatus", () => {
     await setFrameOperationStatus(db, op.id, "closed");
     await expect(
       setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
-    ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
     await setFrameOperationStatus(db, op.id, "active");
     await releaseVehicle(db, { id: vehicle.id, actor: "anna" });
     await expect(
@@ -472,7 +472,7 @@ describe("setVehicleStatus", () => {
 });
 
 describe("statusJournalTarget", () => {
-  it("is the ETB of the vehicle's Einsatz until Backlog 13", async () => {
+  it("is the ETB of the vehicle's Rahmeneinsatz until the Einsätze of Backlog 13", async () => {
     const db = await freshDb();
     const { op, vehicle } = await deployedRtw(db);
     expect(statusJournalTarget(vehicle)).toBe(op.id);
@@ -620,7 +620,7 @@ describe("setVehicleCrew", () => {
         crew: { leaders: 1, subLeaders: 1, crew: 2 },
         actor: "carla",
       }),
-    ).rejects.toThrow("Der Einsatz ist abgeschlossen.");
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
   });
 });
 
@@ -671,7 +671,7 @@ describe("the Kartenzeichen of a vehicle", () => {
     ]);
   });
 
-  it("refuses a Kartenzeichen of another Einsatz, one linked to another vehicle, and unlinking without a link", async () => {
+  it("refuses a Kartenzeichen of another Rahmeneinsatz, one linked to another vehicle, and unlinking without a link", async () => {
     const db = await freshDb();
     const { op, rtw, ktw } = await setUp(db);
     const other = await insertFrameOperation(db, {

@@ -78,13 +78,13 @@ describe("ViewLinkPanel", () => {
 
   describe("when creating fails", () => {
     it("shows the failure as a notification titled Ansichtslinks, not atop the panel", async () => {
-      setup({ onCreate: vi.fn(async () => ({ error: "Einsatz zu." })) });
+      setup({ onCreate: vi.fn(async () => ({ error: "Rahmeneinsatz zu." })) });
 
       await createLeitstelle();
 
       const notification = await screen.findByRole("alert");
       expect(notification).toHaveTextContent("Ansichtslinks");
-      expect(notification).toHaveTextContent("Einsatz zu.");
+      expect(notification).toHaveTextContent("Rahmeneinsatz zu.");
       expect(notificationArea()).toContainElement(notification);
     });
 
@@ -383,7 +383,7 @@ describe("ViewLinkPanel", () => {
         });
         await createLeitstelle();
         const dialog = await askToDelete();
-        await act(async () => fail({ error: "Einsatz zu." }));
+        await act(async () => fail({ error: "Rahmeneinsatz zu." }));
         return dialog;
       }
 
@@ -391,7 +391,7 @@ describe("ViewLinkPanel", () => {
         const dialog = await failCreationBehindConfirmation();
 
         const notification = await screen.findByRole("alert");
-        expect(notification).toHaveTextContent("Einsatz zu.");
+        expect(notification).toHaveTextContent("Rahmeneinsatz zu.");
         expect(notificationArea()).toContainElement(notification);
         await userEvent.click(
           within(notification).getByRole("button", {

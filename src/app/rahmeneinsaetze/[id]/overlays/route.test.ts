@@ -136,7 +136,7 @@ expectUploadRules(
 );
 
 describe("POST /rahmeneinsaetze/[id]/overlays", () => {
-  it("embeds the image as a new overlay of the Einsatz", async () => {
+  it("embeds the image as a new overlay of the Rahmeneinsatz", async () => {
     const result = await postImageOverlay(await pngFile(600, 300), A_VIEW);
 
     expect(result).toEqual({});
@@ -174,7 +174,7 @@ describe("POST /rahmeneinsaetze/[id]/overlays", () => {
     expect(state.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("answers 400 for an Einsatz-ID that is not a UUID, before processing the file", async () => {
+  it("answers 400 for an Rahmeneinsatz-ID that is not a UUID, before processing the file", async () => {
     const form = new FormData();
     form.append("file", await pngFile(600, 300));
     form.append("view", JSON.stringify(A_VIEW));

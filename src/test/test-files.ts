@@ -238,7 +238,7 @@ function tokenArea(source: string): string | undefined {
   return ["src/app/view/"].find((area) => source.startsWith(area));
 }
 
-/** A dynamic segment other than the Einsatz-ID and the link token. */
+/** A dynamic segment other than the Rahmeneinsatz-ID and the link token. */
 function hasObjectIdInPath(source: string): boolean {
   return source
     .split("/")

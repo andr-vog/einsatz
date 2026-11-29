@@ -74,7 +74,7 @@ expectBadCallsRejected(
   actions,
   {
     deployVehicleAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, (f) =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, (f) =>
         deployVehicleAction(NOT_A_UUID, f.vehicleId),
       ),
       rejects("a non-UUID Fahrzeug-ID", INVALID_ID, (f) =>
@@ -191,14 +191,14 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    deployVehicleAction: "takes the Einsatz-ID and Stammdaten",
-    releaseVehicleAction: "takes no Einsatz-ID",
-    setVehicleStatusAction: "takes no Einsatz-ID",
-    requestSpeechAction: "takes no Einsatz-ID",
-    acknowledgeSpeechRequestAction: "takes no Einsatz-ID",
-    setVehicleCrewAction: "takes no Einsatz-ID",
-    linkVehicleSymbolAction: "takes no Einsatz-ID",
-    createVehicleSymbolAction: "takes no Einsatz-ID",
+    deployVehicleAction: "takes the Rahmeneinsatz-ID and Stammdaten",
+    releaseVehicleAction: "takes no Rahmeneinsatz-ID",
+    setVehicleStatusAction: "takes no Rahmeneinsatz-ID",
+    requestSpeechAction: "takes no Rahmeneinsatz-ID",
+    acknowledgeSpeechRequestAction: "takes no Rahmeneinsatz-ID",
+    setVehicleCrewAction: "takes no Rahmeneinsatz-ID",
+    linkVehicleSymbolAction: "takes no Rahmeneinsatz-ID",
+    createVehicleSymbolAction: "takes no Rahmeneinsatz-ID",
   },
   { db, actAs },
 );
@@ -265,7 +265,7 @@ describe("vehicle actions", () => {
     });
   });
 
-  it("lets Mitarbeit change status and Sprechwunsch only in its own Einsatz", async () => {
+  it("lets Mitarbeit change status and Sprechwunsch only in its own Rahmeneinsatz", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Lage",
       description: null,
@@ -343,7 +343,7 @@ describe("vehicle actions", () => {
     ]);
   });
 
-  it("refuses to link a Kartenzeichen of another Einsatz, whoever asks", async () => {
+  it("refuses to link a Kartenzeichen of another Rahmeneinsatz, whoever asks", async () => {
     state.token = await signInAs(db(), "anna", "fuehrung");
     const op = await insertFrameOperation(db(), {
       name: "Lage",

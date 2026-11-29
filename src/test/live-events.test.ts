@@ -4,7 +4,7 @@ import { publishFrameOperationChanged } from "@/server/events/frame-operation-ev
 import { liveEventsFor } from "./live-events";
 
 describe("liveEventsFor", () => {
-  it("returns what the act returned and the live events of the Einsatz meanwhile", async () => {
+  it("returns what the act returned and the live events of the Rahmeneinsatz meanwhile", async () => {
     const frameOperationId = randomUUID();
 
     expect(

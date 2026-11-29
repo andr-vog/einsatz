@@ -12,17 +12,17 @@ export interface MemberItem {
 }
 
 export interface MemberPanelProps {
-  /** Die diesem Einsatz zugewiesenen Nutzer mit der Rolle Mitarbeit. */
+  /** Die diesem Rahmeneinsatz zugewiesenen Nutzer mit der Rolle Mitarbeit. */
   members: MemberItem[];
   /** Alle aktiven Nutzer mit der Rolle Mitarbeit. */
   assignable: MemberItem[];
   onAssign: (userId: string) => Promise<ActionResult>;
   onUnassign: (userId: string) => Promise<ActionResult>;
-  /** Abgeschlossener Einsatz: nur die Liste, keine Änderungen. */
+  /** Abgeschlossener Rahmeneinsatz: nur die Liste, keine Änderungen. */
   readOnly?: boolean;
 }
 
-/** Weist Nutzer mit der Rolle Mitarbeit dem Einsatz zu oder entzieht sie. */
+/** Weist Nutzer mit der Rolle Mitarbeit dem Rahmeneinsatz zu oder entzieht sie. */
 export function MemberPanel({
   members,
   assignable,
@@ -47,8 +47,8 @@ export function MemberPanel({
     <Stack gap="sm">
       <Text size="sm" c="dimmed">
         {readOnly
-          ? "Der Einsatz ist abgeschlossen; die Zuweisungen lassen sich nicht mehr ändern."
-          : "Zugewiesene Mitarbeit bearbeitet ETB, Stärke und Lagekarte dieses Einsatzes."}
+          ? "Der Rahmeneinsatz ist abgeschlossen; die Zuweisungen lassen sich nicht mehr ändern."
+          : "Zugewiesene Mitarbeit bearbeitet ETB, Stärke und Lagekarte dieses Rahmeneinsatzes."}
       </Text>
       {members.length === 0 ? (
         <Text size="sm">Noch niemand zugewiesen.</Text>

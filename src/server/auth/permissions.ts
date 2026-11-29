@@ -25,7 +25,7 @@ export const isRole = (value: unknown): value is Role =>
 
 /**
  * Was eine Rolle in der vollen Anwendung darf. „einsätze-mitarbeiten“ heißt
- * für Mitarbeit: nur in zugewiesenen Einsätzen ({@link mayWorkInFrameOperation}).
+ * für Mitarbeit: nur in zugewiesenen Rahmeneinsätzen ({@link mayWorkInFrameOperation}).
  * Einsatzleiter mobil hat hier kein Recht; seine Ansicht kommt mit Backlog 05.
  */
 const RIGHTS = {
@@ -33,9 +33,9 @@ const RIGHTS = {
   "systemprotokoll-lesen": ["admin"],
   "einstellungen-ändern": ["admin"],
   "stammdaten-pflegen": ["admin", "fuehrung"],
-  /** Einsätze anlegen, abschließen, wieder öffnen; Ansichtslinks, Traccar, Zuweisung. */
+  /** Rahmeneinsätze anlegen, abschließen, wieder öffnen; Ansichtslinks, Traccar, Zuweisung. */
   "einsätze-führen": ["admin", "fuehrung"],
-  /** Einsatz ansehen; ETB, Stärke, Lagekarte. */
+  /** Rahmeneinsatz ansehen; ETB, Stärke, Lagekarte. */
   "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
 } as const satisfies Record<string, readonly Role[]>;
 
@@ -45,12 +45,12 @@ export function hasRight(role: Role, right: Right): boolean {
   return (RIGHTS[right] as readonly Role[]).includes(role);
 }
 
-/** Ob die Rolle jeden Einsatz sieht, statt nur zugewiesene. */
+/** Ob die Rolle jeden Rahmeneinsatz sieht, statt nur zugewiesene. */
 export const seesAllFrameOperations = (role: Role): boolean =>
   hasRight(role, "einsätze-führen");
 
 /**
- * Ob der Nutzer in diesem Einsatz mitarbeiten darf: Admin und Führung in
+ * Ob der Nutzer in diesem Rahmeneinsatz mitarbeiten darf: Admin und Führung in
  * jedem, Mitarbeit nur in zugewiesenen, sonst niemand.
  */
 export async function mayWorkInFrameOperation(

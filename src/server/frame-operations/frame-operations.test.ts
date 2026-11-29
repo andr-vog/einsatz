@@ -130,7 +130,7 @@ describe("frame operations repository", () => {
   });
 });
 
-describe("an Einsatz in the database", () => {
+describe("an Rahmeneinsatz in the database", () => {
   it("cannot be deleted, whether running or closed", async () => {
     const db = await freshDb();
     const running = await insertFrameOperation(db, {

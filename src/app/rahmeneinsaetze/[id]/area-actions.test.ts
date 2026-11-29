@@ -78,7 +78,7 @@ expectBadCallsRejected(
   actions,
   {
     createAreaAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, () =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         createAreaAction(NOT_A_UUID, CIRCLE),
       ),
       rejects("a geometry of null", INVALID_GEOMETRY, (f) =>
@@ -217,7 +217,7 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    createAreaAction: "takes only the Einsatz-ID",
+    createAreaAction: "takes only the Rahmeneinsatz-ID",
     updateAreaStyleAction: {
       error: NOT_FOUND,
       call: (a, b) =>

@@ -71,12 +71,15 @@ expectBadCallsRejected(
         "Nur Nutzer mit der Rolle Mitarbeit lassen sich zuweisen.",
         (f) => assignMemberAction(f.frameOperationId, f.userId),
       ),
-      rejects("an unknown Einsatz", "Einsatz nicht gefunden.", (f) =>
-        assignMemberAction("00000000-0000-0000-0000-000000000099", f.userId),
+      rejects(
+        "an unknown Rahmeneinsatz",
+        "Rahmeneinsatz nicht gefunden.",
+        (f) =>
+          assignMemberAction("00000000-0000-0000-0000-000000000099", f.userId),
       ),
     ],
     unassignMemberAction: [
-      rejects("a non-UUID Einsatz-ID", INVALID_ID, (f) =>
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, (f) =>
         unassignMemberAction(NOT_A_UUID, f.userId),
       ),
       rejects("a non-UUID Nutzer-ID", INVALID_ID, (f) =>
@@ -90,8 +93,8 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    assignMemberAction: "takes only the Einsatz-ID",
-    unassignMemberAction: "takes only the Einsatz-ID",
+    assignMemberAction: "takes only the Rahmeneinsatz-ID",
+    unassignMemberAction: "takes only the Rahmeneinsatz-ID",
   },
   { db, actAs },
 );

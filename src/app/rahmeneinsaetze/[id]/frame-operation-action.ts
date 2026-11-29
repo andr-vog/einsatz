@@ -14,7 +14,7 @@ import { publishFrameOperationChanged } from "@/server/events/frame-operation-ev
 import { ValidationError } from "@/server/validation";
 
 /**
- * Der eine Ort für „dieser Einsatz hat sich geändert": revalidiert die
+ * Der eine Ort für „dieser Rahmeneinsatz hat sich geändert": revalidiert die
  * Einsatzseite und meldet die Änderung live (SSE) an alle Clients.
  */
 export function revalidateFrameOperation(frameOperationId: string): void {
@@ -22,18 +22,18 @@ export function revalidateFrameOperation(frameOperationId: string): void {
   publishFrameOperationChanged(frameOperationId);
 }
 
-/** Welches Recht eine Einsatz-Action braucht, und in welchem Einsatz. */
+/** Welches Recht eine Rahmeneinsatz-Action braucht, und in welchem Rahmeneinsatz. */
 export interface FrameOperationScope {
   right: Right;
   frameOperation: FrameOperationRef;
 }
 
 /**
- * Gemeinsamer Ablauf mutierender Einsatz-Actions – neben `handleUpload` (die
+ * Gemeinsamer Ablauf mutierender Rahmeneinsatz-Actions – neben `handleUpload` (die
  * Upload-Routen) der Choke-Point, den die Auth-Tests (S2) absichern, analog
  * zum `guarded` der Nutzerverwaltung: erzwingt Anmeldung und Recht im
- * Einsatz (`scope`, für Mitarbeit nur zugewiesene Einsätze), führt die
- * Domänenlogik aus, revalidiert danach den Einsatz und übersetzt eine
+ * Rahmeneinsatz (`scope`, für Mitarbeit nur zugewiesene Rahmeneinsätze), führt die
+ * Domänenlogik aus, revalidiert danach den Rahmeneinsatz und übersetzt eine
  * Business-{@link ValidationError} einheitlich in einen Formularfehler.
  * Unerwartete Fehler fliegen weiter, außer mit `fallback`: dann werden sie
  * protokolliert und als diese Meldung zurückgegeben (Next-Navigationsfehler
@@ -70,7 +70,7 @@ export async function changeFrameOperation(
     if (err instanceof ValidationError) return { error: err.message };
     if (fallback === undefined) throw err;
     unstable_rethrow(err);
-    console.error("Einsatz-Action fehlgeschlagen:", err);
+    console.error("Rahmeneinsatz-Action fehlgeschlagen:", err);
     return { error: fallback, unexpected: true };
   }
   revalidateFrameOperation(frameOperationId);

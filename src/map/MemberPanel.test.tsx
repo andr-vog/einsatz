@@ -50,26 +50,28 @@ describe("MemberPanel", () => {
 
   it("shows the error an action returns", async () => {
     setup({
-      onUnassign: async () => ({ error: "Der Einsatz ist abgeschlossen." }),
+      onUnassign: async () => ({
+        error: "Der Rahmeneinsatz ist abgeschlossen.",
+      }),
     });
     await userEvent.click(
       screen.getByRole("button", { name: "Zuweisung von carla entziehen" }),
     );
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Der Einsatz ist abgeschlossen.",
+        "Der Rahmeneinsatz ist abgeschlossen.",
       ),
     );
   });
 
-  it("only lists the Zuweisungen of a closed Einsatz", () => {
+  it("only lists the Zuweisungen of a closed Rahmeneinsatz", () => {
     setup({ readOnly: true });
     expect(screen.getByText("carla")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(
       screen.getByText(
-        "Der Einsatz ist abgeschlossen; die Zuweisungen lassen sich nicht mehr ändern.",
+        "Der Rahmeneinsatz ist abgeschlossen; die Zuweisungen lassen sich nicht mehr ändern.",
       ),
     ).toBeInTheDocument();
   });

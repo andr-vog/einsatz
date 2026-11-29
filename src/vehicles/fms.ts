@@ -8,7 +8,7 @@ export const INITIAL_FMS_STATUS: FmsStatus = 2;
 const STATUS_TEXT: Record<FmsStatus, string> = {
   1: "Einsatzbereit über Funk",
   2: "Einsatzbereit auf Wache",
-  3: "Einsatz übernommen",
+  3: "Rahmeneinsatz übernommen",
   4: "Am Einsatzort",
   6: "Nicht einsatzbereit",
   7: "Patient aufgenommen",
@@ -18,7 +18,7 @@ const STATUS_TEXT: Record<FmsStatus, string> = {
 export const fmsStatusText = (status: FmsStatus): string => STATUS_TEXT[status];
 
 /**
- * Farbe eines Zustands nach Gruppe: einsatzbereit grün, im Einsatz orange,
+ * Farbe eines Zustands nach Gruppe: einsatzbereit grün, im Rahmeneinsatz orange,
  * mit Patient bzw. am Transportziel blau, nicht einsatzbereit grau.
  */
 export function fmsStatusColor(status: FmsStatus): string {

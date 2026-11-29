@@ -9,7 +9,7 @@ const NOTHING = { sender: {}, recipient: {} };
 describe("entry-route storage", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("remembers nothing in a new Gesamteinsatz", () => {
+  it("remembers nothing in a new Rahmeneinsatz", () => {
     expect(readEntryRouteMemory("op-1")).toEqual(NOTHING);
   });
 
@@ -71,7 +71,7 @@ describe("entry-route storage", () => {
     });
   });
 
-  it("keeps each Gesamteinsatz apart", () => {
+  it("keeps each Rahmeneinsatz apart", () => {
     rememberEntryRoute("op-1", {
       sender: "UHSt 2",
       recipient: null,

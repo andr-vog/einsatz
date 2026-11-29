@@ -173,7 +173,7 @@ export async function deleteArea(
   assertFound(rows);
 }
 
-/** Kein Bereich dieser ID im genannten Einsatz – nie dort gewesen oder schon gelöscht. */
+/** Kein Bereich dieser ID im genannten Rahmeneinsatz – nie dort gewesen oder schon gelöscht. */
 function assertFound(rows: unknown[]): void {
   if (rows.length === 0) throw new ValidationError("Bereich nicht gefunden.");
 }

@@ -10,8 +10,8 @@ import {
   setFrameOperationStatus,
 } from "./frame-operations";
 
-/** Automatischer ETB-Eintrag beim Abschließen eines Einsatzes. */
-export const OPERATION_CLOSED_ENTRY_TEXT = "Einsatz geschlossen";
+/** Automatischer ETB-Eintrag beim Abschließen eines Rahmeneinsatzes. */
+export const OPERATION_CLOSED_ENTRY_TEXT = "Rahmeneinsatz geschlossen";
 
 export async function closeFrameOperation(db: Db, id: string): Promise<void> {
   await transition(db, id, {
@@ -43,7 +43,7 @@ async function transition(
 ): Promise<void> {
   assertUuid(id);
   await db.transaction(async (tx: Queryable) => {
-    // Einsatz-Zeile sperren, damit parallele Übergänge nicht denselben
+    // Rahmeneinsatz-Zeile sperren, damit parallele Übergänge nicht denselben
     // Meilenstein doppelt schreiben (Status prüfen erst nach der Sperre).
     await lockFrameOperation(tx, id);
     const frameOperation = await getFrameOperation(tx, id);

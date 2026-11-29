@@ -61,11 +61,11 @@ export interface DeployableVehicleView {
   callSign: string;
   vehicleType: string;
   organizationalUnitName: string | null;
-  /** Andere offene Einsätze, in denen es schon eingesetzt ist. */
+  /** Andere offene Rahmeneinsätze, in denen es schon eingesetzt ist. */
   deployedIn: string[];
 }
 
-/** Ein Kartenzeichen des Einsatzes, zur Wahl für die Verknüpfung. */
+/** Ein Kartenzeichen des Rahmeneinsatzes, zur Wahl für die Verknüpfung. */
 export interface SymbolChoice {
   id: string;
   label: string;
@@ -77,7 +77,7 @@ export interface VehiclePanelProps {
   deployable: DeployableVehicleView[] | null;
   /** Einsetzen und Herauslösen nur Führung und Admin. */
   canLead: boolean;
-  /** Ein abgeschlossener Einsatz ändert sich nicht mehr. */
+  /** Ein abgeschlossener Rahmeneinsatz ändert sich nicht mehr. */
   readOnly: boolean;
   symbols: SymbolChoice[];
   /** Die Summe der Stärkemeldungen, getrennt neben der der Fahrzeuge. */
@@ -98,7 +98,7 @@ export interface VehiclePanelProps {
 type Editing = { id: string; what: "crew" | "symbol" } | null;
 
 /**
- * Die Fahrzeug- und Kräfteübersicht eines Einsatzes: Summen je Status neben
+ * Die Fahrzeug- und Kräfteübersicht eines Rahmeneinsatzes: Summen je Status neben
  * der Summe der Stärkemeldungen, darunter die eingesetzten Fahrzeuge mit
  * Status, Sprechwunsch, Besatzung und Kartenzeichen.
  */
@@ -224,9 +224,9 @@ export function VehiclePanel(props: VehiclePanelProps) {
         onConfirm={async () => (releasing ? props.onRelease(releasing.id) : {})}
       >
         <Text size="sm">
-          „{releasing?.callSign}“ aus dem Einsatz herauslösen? Es steht danach
-          wieder zum Einsetzen bereit; ETB und technisches Protokoll halten es
-          fest.
+          „{releasing?.callSign}“ aus dem Rahmeneinsatz herauslösen? Es steht
+          danach wieder zum Einsetzen bereit; ETB und technisches Protokoll
+          halten es fest.
         </Text>
       </ConfirmationModal>
     </Stack>

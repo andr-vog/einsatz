@@ -71,7 +71,7 @@ describe("view links repository", () => {
     });
   });
 
-  it("refuses to delete an Ansichtslink of another Einsatz and keeps it", async () => {
+  it("refuses to delete an Ansichtslink of another Rahmeneinsatz and keeps it", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const other = await aFrameOperation(db);
@@ -139,7 +139,7 @@ describe("view links repository", () => {
 });
 
 describe("deleteAllViewLinks", () => {
-  it("leaves another Einsatz's Ansichtslinks alone", async () => {
+  it("leaves another Rahmeneinsatz's Ansichtslinks alone", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const other = await aFrameOperation(db);

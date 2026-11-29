@@ -46,13 +46,13 @@ export const form = (fields: Record<string, string | Blob>) => {
 
 export const aFile = () => new File(["x"], "x.txt");
 
-/** Je ein Aufruf mit einer Einsatz-ID und einer Objekt-ID, die keine UUID sind. */
+/** Je ein Aufruf mit einer Rahmeneinsatz-ID und einer Objekt-ID, die keine UUID sind. */
 export function idCalls(
   object: keyof Fixture,
   action: (frameOperationId: string, id: string) => Promise<unknown>,
 ): BadCall[] {
   return [
-    rejects("a non-UUID Einsatz-ID", INVALID_ID, (f) =>
+    rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, (f) =>
       action(NOT_A_UUID, f[object]),
     ),
     rejects("a non-UUID object ID", INVALID_ID, (f) =>

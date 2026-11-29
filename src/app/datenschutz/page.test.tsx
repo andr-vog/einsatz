@@ -56,7 +56,7 @@ describe("DatenschutzPage", () => {
     expect(screen.queryByText(/zu prüfen|zu bestätigen/)).toBeNull();
   });
 
-  it("keeps an Einsatz with ETB, Kartenobjekte and Uploads, promising no deletion of it", () => {
+  it("keeps an Rahmeneinsatz with ETB, Kartenobjekte and Uploads, promising no deletion of it", () => {
     render(<DatenschutzPage />);
     expect(
       paragraphsWith(
@@ -68,8 +68,8 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
     for (const promise of [
       /bis ein Admin ihn löscht/,
-      /Mit dem Einsatz werden alle zugehörigen/,
-      /längstens bis der Einsatz gelöscht/,
+      /Mit dem Rahmeneinsatz werden alle zugehörigen/,
+      /längstens bis der Rahmeneinsatz gelöscht/,
       /aufbewahrt und gelöscht/,
     ]) {
       expect(screen.queryByText(promise)).toBeNull();
@@ -115,10 +115,10 @@ describe("DatenschutzPage", () => {
   it("states that a deleted user stays Urheber in the ETB", () => {
     render(<DatenschutzPage />);
     expect(paragraphsWith(/Nutzerkont/, /Urheber/)).not.toHaveLength(0);
-    expect(screen.queryByText(/bis der Einsatz gelöscht/)).toBeNull();
+    expect(screen.queryByText(/bis der Rahmeneinsatz gelöscht/)).toBeNull();
   });
 
-  it("states that closing an Einsatz deletes all Ansichtslinks", () => {
+  it("states that closing an Rahmeneinsatz deletes all Ansichtslinks", () => {
     render(<DatenschutzPage />);
     expect(
       paragraphsWith(/Abschließen/, /alle Ansichtslinks/, /gelöscht/),

@@ -20,7 +20,7 @@ export default async function FrameOperationsPage() {
   const user = await requireUser();
   const db = getDb();
   const all = await listFrameOperations(db);
-  // Mitarbeit sieht nur die Einsätze, denen sie zugewiesen ist.
+  // Mitarbeit sieht nur die Rahmeneinsätze, denen sie zugewiesen ist.
   const assigned = seesAllFrameOperations(user.role)
     ? null
     : new Set(await listFrameOperationIdsOfMember(db, user.id));

@@ -110,7 +110,7 @@ describe("SituationWorkspace", () => {
       await reloadKml();
       expect(await screen.findByRole("alert")).toHaveTextContent("404");
 
-      rerender(<p>Einsätze</p>);
+      rerender(<p>Rahmeneinsätze</p>);
 
       await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     });
@@ -123,7 +123,7 @@ describe("SituationWorkspace", () => {
       const { rerender } = render(<SituationWorkspace {...props} />);
       await reloadKml();
 
-      rerender(<p>Einsätze</p>);
+      rerender(<p>Rahmeneinsätze</p>);
       fail({ error: "404" });
 
       await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -144,7 +144,7 @@ describe("SituationWorkspace", () => {
       expect(pane("map").style.display).toBe("none");
     });
 
-    it("shows the vehicles of the Einsatz under „Fahrzeuge“, with the Stellen beside them", async () => {
+    it("shows the vehicles of the Rahmeneinsatz under „Fahrzeuge“, with the Stellen beside them", async () => {
       const { props } = buildProps({
         stations: PANEL_CONTENT.stations,
         symbols: [
@@ -194,7 +194,7 @@ describe("SituationWorkspace", () => {
       ).toBeVisible();
     });
 
-    it("creates a vehicle's Kartenzeichen in the middle of the Einsatz's standard view", async () => {
+    it("creates a vehicle's Kartenzeichen in the middle of the Rahmeneinsatz's standard view", async () => {
       const { props } = buildProps({
         frameOperationDefaultView: { lat: 53.5, lng: 10, zoom: 14 },
       });
@@ -523,7 +523,7 @@ describe("SituationWorkspace", () => {
     });
   });
 
-  it("hands the map its uploads to the Einsatz's routes", async () => {
+  it("hands the map its uploads to the Rahmeneinsatz's routes", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json({}));
     vi.stubGlobal("fetch", fetchMock);
     renderWorkspace();

@@ -99,7 +99,7 @@ expectBadCallsRejected(
 );
 
 describe("createFrameOperationAction", () => {
-  it("stores a Bezeichnung of 200 and a Beschreibung of 2,000 characters, trimmed, and opens the Einsatz", async () => {
+  it("stores a Bezeichnung of 200 and a Beschreibung of 2,000 characters, trimmed, and opens the Rahmeneinsatz", async () => {
     const name = text(200);
     const description = text(2000);
 

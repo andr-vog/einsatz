@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 describe("frameOperationAction", () => {
-  it("requires the right in the Einsatz, runs the domain logic, then revalidates the frame operation", async () => {
+  it("requires the right in the Rahmeneinsatz, runs the domain logic, then revalidates the frame operation", async () => {
     const run = vi.fn(async () => "op-1");
     const result = await frameOperationAction(SCOPE, run);
 

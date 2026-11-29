@@ -15,10 +15,10 @@ describe("BackLink", () => {
     } as unknown as NextRouter;
     render(
       <RouterContext.Provider value={router}>
-        <BackLink href="/rahmeneinsaetze" label="Einsätze" />
+        <BackLink href="/rahmeneinsaetze" label="Rahmeneinsätze" />
       </RouterContext.Provider>,
     );
-    const link = screen.getByRole("link", { name: "Einsätze" });
+    const link = screen.getByRole("link", { name: "Rahmeneinsätze" });
 
     expect(link).toHaveAttribute("href", "/rahmeneinsaetze");
     expect(fireEvent.click(link)).toBe(false);

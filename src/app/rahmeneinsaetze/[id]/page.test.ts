@@ -84,7 +84,7 @@ describe("Lageansicht page", () => {
     });
   });
 
-  it("shows the Zuweisungen of a closed Einsatz read only", async () => {
+  it("shows the Zuweisungen of a closed Rahmeneinsatz read only", async () => {
     const op = await insertFrameOperation(db, {
       name: "Lage",
       description: null,
@@ -197,7 +197,7 @@ describe("the vehicles on the Lageansicht page", () => {
     ]);
   });
 
-  it("offers nothing to deploy in a closed Einsatz", async () => {
+  it("offers nothing to deploy in a closed Rahmeneinsatz", async () => {
     const op = await withVehicles();
     await db.query(
       "UPDATE frame_operations SET status = 'closed' WHERE id = $1",

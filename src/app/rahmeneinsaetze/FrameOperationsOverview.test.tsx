@@ -132,7 +132,9 @@ describe("FrameOperationsOverview", () => {
     render(
       <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
     );
-    expect(screen.queryByRole("button", { name: /Neuer Einsatz/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Neuer Rahmeneinsatz/ }),
+    ).toBeNull();
     expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
   });
 
@@ -146,7 +148,7 @@ describe("FrameOperationsOverview", () => {
       },
     ];
 
-    it("offers neither the Stammdaten, nor a new Einsatz, nor closing one", () => {
+    it("offers neither the Stammdaten, nor a new Rahmeneinsatz, nor closing one", () => {
       render(
         <FrameOperationsOverview
           frameOperations={frameOperations}
@@ -156,17 +158,17 @@ describe("FrameOperationsOverview", () => {
       );
       expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
       expect(
-        screen.queryByRole("button", { name: /Neuer Einsatz/ }),
+        screen.queryByRole("button", { name: /Neuer Rahmeneinsatz/ }),
       ).toBeNull();
       expect(
-        screen.queryByRole("button", { name: "Einsatz-Aktionen" }),
+        screen.queryByRole("button", { name: "Rahmeneinsatz-Aktionen" }),
       ).toBeNull();
       expect(
         screen.getByRole("link", { name: /Hochwasser/ }),
       ).toBeInTheDocument();
     });
 
-    it("says when it is assigned to no Einsatz yet", () => {
+    it("says when it is assigned to no Rahmeneinsatz yet", () => {
       render(
         <FrameOperationsOverview
           frameOperations={[]}
@@ -175,7 +177,7 @@ describe("FrameOperationsOverview", () => {
         />,
       );
       expect(
-        screen.getByText("Du bist noch keinem Einsatz zugewiesen."),
+        screen.getByText("Du bist noch keinem Rahmeneinsatz zugewiesen."),
       ).toBeInTheDocument();
     });
   });
@@ -202,7 +204,7 @@ describe("FrameOperationsOverview", () => {
     expect(onLogout).toHaveBeenCalled();
   });
 
-  it("shows an empty state and a way to open a new Einsatz when there are none", () => {
+  it("shows an empty state and a way to open a new Rahmeneinsatz when there are none", () => {
     render(
       <FrameOperationsOverview
         frameOperations={[]}
@@ -210,13 +212,13 @@ describe("FrameOperationsOverview", () => {
         canLead
       />,
     );
-    expect(screen.getByText(/noch kein einsatz/i)).toBeInTheDocument();
+    expect(screen.getByText(/noch kein rahmeneinsatz/i)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Neuer Einsatz/ }),
+      screen.getByRole("button", { name: /Neuer Rahmeneinsatz/ }),
     ).toBeInTheDocument();
   });
 
-  it("lists each Einsatz as a link to its Lageansicht", () => {
+  it("lists each Rahmeneinsatz as a link to its Lageansicht", () => {
     render(
       <FrameOperationsOverview
         frameOperations={[
@@ -237,7 +239,7 @@ describe("FrameOperationsOverview", () => {
     );
   });
 
-  it('opens a create form when "Neuer Einsatz" is clicked', async () => {
+  it('opens a create form when "Neuer Rahmeneinsatz" is clicked', async () => {
     render(
       <FrameOperationsOverview
         frameOperations={[]}
@@ -246,12 +248,12 @@ describe("FrameOperationsOverview", () => {
       />,
     );
     await userEvent.click(
-      screen.getByRole("button", { name: /Neuer Einsatz/ }),
+      screen.getByRole("button", { name: /Neuer Rahmeneinsatz/ }),
     );
     expect(await screen.findByLabelText(/Bezeichnung/)).toBeInTheDocument();
   });
 
-  it("closes an Einsatz from its per-card menu", async () => {
+  it("closes an Rahmeneinsatz from its per-card menu", async () => {
     const onCloseFrameOperation = vi.fn(async () => ({}));
     render(
       <FrameOperationsOverview
@@ -262,13 +264,13 @@ describe("FrameOperationsOverview", () => {
       />,
     );
     await userEvent.click(
-      screen.getByRole("button", { name: /Einsatz-Aktionen/ }),
+      screen.getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
     );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: /Abschließen/ }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: "Einsatz „Hochwasser“ abschließen",
+      name: "Rahmeneinsatz „Hochwasser“ abschließen",
     });
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Abschließen" }),
@@ -276,7 +278,7 @@ describe("FrameOperationsOverview", () => {
     expect(onCloseFrameOperation).toHaveBeenCalledWith("a");
   });
 
-  it("offers no deletion of a closed Einsatz, not even to an admin", async () => {
+  it("offers no deletion of a closed Rahmeneinsatz, not even to an admin", async () => {
     render(
       <FrameOperationsOverview
         frameOperations={[op({ status: "closed" })]}
@@ -286,15 +288,15 @@ describe("FrameOperationsOverview", () => {
       />,
     );
     await userEvent.click(
-      screen.getByRole("button", { name: /Einsatz-Aktionen/ }),
+      screen.getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
     );
     await screen.findByRole("menuitem", { name: /Wieder öffnen/ });
     expect(
-      screen.queryByRole("menuitem", { name: /Einsatz löschen/ }),
+      screen.queryByRole("menuitem", { name: /Rahmeneinsatz löschen/ }),
     ).toBeNull();
   });
 
-  it("routes each card menu to its own Einsatz", async () => {
+  it("routes each card menu to its own Rahmeneinsatz", async () => {
     const onReopenFrameOperation = vi.fn(async () => ({}));
     render(
       <FrameOperationsOverview
@@ -311,7 +313,7 @@ describe("FrameOperationsOverview", () => {
       .getByText("Sturm")
       .closest('[class*="Card"]') as HTMLElement;
     await userEvent.click(
-      within(sturmCard).getByRole("button", { name: /Einsatz-Aktionen/ }),
+      within(sturmCard).getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
     );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: /Wieder öffnen/ }),

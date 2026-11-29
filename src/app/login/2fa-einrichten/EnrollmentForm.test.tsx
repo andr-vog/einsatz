@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@/test/render";
 import { EnrollmentForm } from "./EnrollmentForm";
 
-const URI = "otpauth://totp/Einsatz%20(DRK):anna?secret=JBSWY3DPEHPK3PXP";
+const URI = "otpauth://totp/Rahmeneinsatz%20(DRK):anna?secret=JBSWY3DPEHPK3PXP";
 
 describe("EnrollmentForm", () => {
   it("shows the QR code and the key, and sends the code", async () => {
