@@ -296,7 +296,7 @@ describe("a Fahrzeug in the database", () => {
   it("cannot be deleted or emptied", async () => {
     const db = await freshDb();
     await createVehicle(db, RTW, "admin");
-    for (const sql of ["DELETE FROM vehicles", "TRUNCATE vehicles"]) {
+    for (const sql of ["DELETE FROM vehicles", "TRUNCATE vehicles CASCADE"]) {
       await expect(db.query(sql)).rejects.toThrow(/nicht löschen/);
     }
     expect(await listVehicles(db)).toHaveLength(1);

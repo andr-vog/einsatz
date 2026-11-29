@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createArea } from "@/server/areas/areas";
 import { hashPassword } from "@/server/auth/password";
 import { insertUser } from "@/server/auth/users";
@@ -7,6 +8,7 @@ import { storeOverlayImage } from "@/server/image-overlays/image-storage";
 import { appendEntry } from "@/server/journal/journal";
 import { createKmlOverlay } from "@/server/kml/kml-overlays";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
+import { createVehicle } from "@/server/masterdata/vehicles";
 import { insertOperation } from "@/server/operations/operations";
 import { createStation } from "@/server/strength/stations";
 import {
@@ -125,6 +127,10 @@ export interface MapObjects {
   kmlId: string;
   imageId: string;
   viewLinkId: string;
+  /** Ein Fahrzeug der Stammdaten, das noch nirgends eingesetzt ist. */
+  vehicleId: string;
+  /** Ein eingesetztes Fahrzeug, ohne ETB-Eintrag angelegt. */
+  operationVehicleId: string;
 }
 
 /**
@@ -172,5 +178,39 @@ export async function oneOfEachIn(
     kmlId: kml.id,
     imageId: image.id,
     viewLinkId: viewLink.id,
+    vehicleId: (await aVehicle(db)).id,
+    operationVehicleId: await aDeployedVehicleIn(db, operationId),
   };
+}
+
+/** Ein Fahrzeug der Stammdaten mit eindeutigem Funkrufnamen. */
+function aVehicle(db: Db) {
+  return createVehicle(
+    db,
+    {
+      callSign: `RK ${randomUUID().slice(0, 8)}`,
+      vehicleType: "RTW",
+      organizationalUnitId: null,
+      defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+      composition: null,
+      traccarDevice: null,
+    },
+    "chef",
+  );
+}
+
+/**
+ * Ein in den Einsatz eingesetztes Fahrzeug. Direkt angelegt statt über
+ * `deployVehicle`, damit die ETB-Nummern der übrigen Objekte bleiben.
+ */
+async function aDeployedVehicleIn(db: Db, operationId: string) {
+  const vehicle = await aVehicle(db);
+  const id = randomUUID();
+  await db.query(
+    `INSERT INTO operation_vehicles (id, operation_id, vehicle_id, call_sign,
+       vehicle_type, leaders, sub_leaders, crew)
+     VALUES ($1, $2, $3, $4, 'RTW', 0, 1, 2)`,
+    [id, operationId, vehicle.id, vehicle.callSign],
+  );
+  return id;
 }

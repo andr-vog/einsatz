@@ -26,3 +26,8 @@ export const operationOfStrengthReport = lookup(
      JOIN stations s ON s.id = r.station_id
     WHERE r.id = $1`,
 );
+
+/** Nur ein eingesetztes Fahrzeug; ein herausgelöstes gehört zu keinem Einsatz mehr. */
+export const operationOfVehicle = lookup(
+  "SELECT operation_id FROM operation_vehicles WHERE id = $1 AND released_at IS NULL",
+);

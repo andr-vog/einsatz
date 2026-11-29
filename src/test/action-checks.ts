@@ -6,6 +6,7 @@ import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
 import * as memberActions from "@/app/operations/[id]/member-actions";
 import * as traccarActions from "@/app/operations/[id]/traccar-actions";
+import * as vehicleActions from "@/app/operations/[id]/vehicle-actions";
 import * as viewLinkActions from "@/app/operations/[id]/view-link-actions";
 import * as createActions from "@/app/operations/actions";
 import * as lifecycleActions from "@/app/operations/lifecycle-actions";
@@ -37,7 +38,7 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
  * Stammdaten, creating, closing and reopening an Einsatz, Ansichtslinks,
- * Traccar and the Zuweisung of Mitarbeit.
+ * Traccar, the Zuweisung of Mitarbeit and deploying and releasing vehicles.
  */
 const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(masterDataActions),
@@ -46,6 +47,8 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(viewLinkActions),
   ...Object.values(traccarActions),
   ...Object.values(memberActions),
+  vehicleActions.deployVehicleAction,
+  vehicleActions.releaseVehicleAction,
 ]);
 
 /** What every signed-in role of the full application may call: its own account. */
@@ -204,10 +207,17 @@ export interface ForeignCall {
   call: (objectsOfA: MapObjects, operationIdOfB: string) => Promise<unknown>;
 }
 
-/** Per export its call with another Einsatz's object, or why it has none. */
+/**
+ * Per export its call with another Einsatz's object, or why it has none: it
+ * takes only the Einsatz-ID, no Einsatz-ID, or besides it only objects of
+ * the Stammdaten, which belong to no Einsatz.
+ */
 export type ForeignCalls = Record<
   string,
-  ForeignCall | "takes only the Einsatz-ID" | "takes no Einsatz-ID"
+  | ForeignCall
+  | "takes only the Einsatz-ID"
+  | "takes no Einsatz-ID"
+  | "takes the Einsatz-ID and Stammdaten"
 >;
 
 /**
