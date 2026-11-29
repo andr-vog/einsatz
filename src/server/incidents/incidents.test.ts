@@ -14,6 +14,7 @@ import { ValidationError } from "@/server/validation";
 import { berlinTimeOfDay } from "@/strength/strength";
 import { freshDb } from "@/test/db";
 import {
+  addIncidentEntry,
   closeIncident,
   createIncident,
   getIncident,
@@ -466,6 +467,60 @@ describe("closeIncident and reopenIncident", () => {
     await expect(
       closeIncident(db, { id: incident.id, actor: "carla" }),
     ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
+  });
+});
+
+describe("addIncidentEntry", () => {
+  const content = {
+    text: "RTW eingetroffen",
+    sender: "RK 83/1",
+    recipient: "EAL",
+    channel: "Funk",
+  };
+
+  it("adds a manual entry with Von, An and Weg to the ETB of an open Einsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+
+    await addIncidentEntry(db, {
+      incidentId: incident.id,
+      content,
+      actor: "bernd",
+    });
+
+    expect(await listIncidentEntries(db, incident.id)).toEqual([
+      expect.objectContaining({
+        number: 1,
+        type: "manuell",
+        author: "bernd",
+        ...content,
+      }),
+    ]);
+    expect(await listEntries(db, op)).toHaveLength(1);
+  });
+
+  it("refuses a closed Einsatz and a blank text", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+
+    await expect(
+      addIncidentEntry(db, {
+        incidentId: incident.id,
+        content: { ...content, text: " " },
+        actor: "bernd",
+      }),
+    ).rejects.toThrow("Der Text darf nicht leer sein.");
+    await closeIncident(db, { id: incident.id, actor: "anna" });
+    await expect(
+      addIncidentEntry(db, {
+        incidentId: incident.id,
+        content,
+        actor: "bernd",
+      }),
+    ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
+    expect(await listIncidentEntries(db, incident.id)).toEqual([]);
   });
 });
 

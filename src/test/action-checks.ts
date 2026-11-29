@@ -4,6 +4,7 @@ import * as settingsActions from "@/app/admin/einstellungen/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
+import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
 import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
 import * as vehicleActions from "@/app/rahmeneinsaetze/[id]/vehicle-actions";
@@ -42,7 +43,8 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
  * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
- * Traccar, the Zuweisung of Mitarbeit and deploying and releasing vehicles.
+ * Traccar, the Zuweisung of Mitarbeit, deploying and releasing vehicles and
+ * reopening an Einsatz.
  */
 const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(masterDataActions),
@@ -53,6 +55,7 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(memberActions),
   vehicleActions.deployVehicleAction,
   vehicleActions.releaseVehicleAction,
+  incidentActions.reopenIncidentAction,
 ]);
 
 /** What every signed-in role of the full application may call: its own account. */

@@ -25,6 +25,7 @@ vi.mock("next/navigation", () => ({
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
@@ -46,11 +47,13 @@ import * as actions from "./vehicle-actions";
 
 const {
   acknowledgeSpeechRequestAction,
+  assignVehicleAction,
   createVehicleSymbolAction,
   deployVehicleAction,
   linkVehicleSymbolAction,
   releaseVehicleAction,
   requestSpeechAction,
+  returnVehicleToPoolAction,
   setVehicleCrewAction,
   setVehicleStatusAction,
 } = actions;
@@ -175,6 +178,30 @@ expectBadCallsRejected(
         createVehicleSymbolAction(f.frameOperationVehicleId, 50, "8" as never),
       ),
     ],
+    assignVehicleAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", (f) =>
+        assignVehicleAction(NOT_A_UUID, f.incidentId),
+      ),
+      rejects("a non-UUID Einsatz-ID", INVALID_ID, (f) =>
+        assignVehicleAction(f.frameOperationVehicleId, NOT_A_UUID),
+      ),
+      rejects("an unknown Einsatz", "Einsatz nicht gefunden.", (f) =>
+        assignVehicleAction(
+          f.frameOperationVehicleId,
+          "00000000-0000-0000-0000-000000000099",
+        ),
+      ),
+    ],
+    returnVehicleToPoolAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
+        returnVehicleToPoolAction(NOT_A_UUID),
+      ),
+      rejects(
+        "a vehicle in the pool",
+        "Das Fahrzeug ist keinem Einsatz zugewiesen.",
+        (f) => returnVehicleToPoolAction(f.frameOperationVehicleId),
+      ),
+    ],
     acknowledgeSpeechRequestAction: [
       rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
         acknowledgeSpeechRequestAction(NOT_A_UUID),
@@ -200,6 +227,8 @@ expectForeignObjectsRejected(
     setVehicleCrewAction: "takes no Rahmeneinsatz-ID",
     linkVehicleSymbolAction: "takes no Rahmeneinsatz-ID",
     createVehicleSymbolAction: "takes no Rahmeneinsatz-ID",
+    assignVehicleAction: "takes no Rahmeneinsatz-ID",
+    returnVehicleToPoolAction: "takes no Rahmeneinsatz-ID",
   },
   { db, actAs },
 );
@@ -391,5 +420,75 @@ describe("vehicle actions", () => {
     expect(
       (await listFrameOperationVehicles(db(), op.id))[0].mapSymbolId,
     ).not.toBe(foreign.id);
+  });
+
+  it("assigns, moves and returns a vehicle in the name of Mitarbeit, but not to an Einsatz of another Rahmeneinsatz", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "B",
+      description: null,
+    });
+    const vehicle = await createVehicle(
+      db(),
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+    const deployed = await deployVehicle(db(), {
+      frameOperationId: op.id,
+      vehicleId: vehicle.id,
+      actor: "anna",
+    });
+    const first = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "A",
+      actor: "anna",
+    });
+    const second = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "B",
+      actor: "anna",
+    });
+    const foreign = await createIncident(db(), {
+      frameOperationId: other.id,
+      title: "F",
+      actor: "anna",
+    });
+    state.token = await signInAs(db(), "carla", "mitarbeit");
+    const [carla] = (
+      await db().query<{ id: string }>(
+        "SELECT id FROM users WHERE username = 'carla'",
+      )
+    ).rows;
+    await assignMember(db(), op.id, carla.id, "anna");
+
+    expect(await assignVehicleAction(deployed.id, foreign.id)).toEqual({
+      error: "Einsatz nicht gefunden.",
+    });
+    expect(await assignVehicleAction(deployed.id, first.id)).toEqual({});
+    expect(await assignVehicleAction(deployed.id, second.id)).toEqual({});
+    expect((await listFrameOperationVehicles(db(), op.id))[0].incidentId).toBe(
+      second.id,
+    );
+    expect(await returnVehicleToPoolAction(deployed.id)).toEqual({});
+    expect(
+      (await listLogEntries(db(), op.id))
+        .filter((e) => e.actor === "carla")
+        .map((e) => e.kind),
+    ).toEqual([
+      "fahrzeug-zugewiesen",
+      "fahrzeug-zurück-im-pool",
+      "fahrzeug-zugewiesen",
+      "fahrzeug-zurück-im-pool",
+    ]);
   });
 });

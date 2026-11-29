@@ -31,3 +31,8 @@ export const frameOperationOfStrengthReport = lookup(
 export const frameOperationOfVehicle = lookup(
   "SELECT frame_operation_id FROM frame_operation_vehicles WHERE id = $1 AND released_at IS NULL",
 );
+
+/** Auch ein abgeschlossener Einsatz gehört weiter zu seinem Rahmeneinsatz. */
+export const frameOperationOfIncident = lookup(
+  "SELECT frame_operation_id FROM incidents WHERE id = $1",
+);

@@ -131,6 +131,8 @@ export interface MapObjects {
   vehicleId: string;
   /** Ein eingesetztes Fahrzeug, ohne ETB-Eintrag angelegt. */
   frameOperationVehicleId: string;
+  /** Ein offener Einsatz (Nummer 1) ohne Einsatzstelle, ohne ETB-Eintrag angelegt. */
+  incidentId: string;
 }
 
 /**
@@ -180,7 +182,19 @@ export async function oneOfEachIn(
     viewLinkId: viewLink.id,
     vehicleId: (await aVehicle(db)).id,
     frameOperationVehicleId: await aDeployedVehicleIn(db, frameOperationId),
+    incidentId: await anIncidentIn(db, frameOperationId),
   };
+}
+
+/** Ein offener Einsatz, direkt in der Tabelle angelegt: ohne ETB-Eintrag. */
+async function anIncidentIn(db: Db, frameOperationId: string): Promise<string> {
+  const id = randomUUID();
+  await db.query(
+    `INSERT INTO incidents (id, frame_operation_id, number, title, reported_at)
+     VALUES ($1, $2, 1, 'Verletzter Läufer', now())`,
+    [id, frameOperationId],
+  );
+  return id;
 }
 
 /** Ein Fahrzeug der Stammdaten mit eindeutigem Funkrufnamen. */

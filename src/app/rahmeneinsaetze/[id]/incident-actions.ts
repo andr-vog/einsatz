@@ -1,0 +1,143 @@
+"use server";
+
+import type { ActionResult } from "@/app/action-result";
+import type { EntryContent } from "@/journal/entry-route";
+import { frameOperationOfIncident } from "@/server/frame-operations/frame-operation-of";
+import {
+  addIncidentEntry,
+  closeIncident,
+  createIncident,
+  type IncidentSite,
+  reopenIncident,
+  updateIncident,
+} from "@/server/incidents/incidents";
+import { assertObject } from "@/server/validation";
+import { frameOperationAction } from "./frame-operation-action";
+
+/** Die Angaben eines Einsatzes aus dem Formular; der Meldezeitpunkt als ISO-Zeit. */
+export interface IncidentInput {
+  title: string;
+  keyword: string | null;
+  address: string | null;
+  reporter: string | null;
+  /** Abweichender Meldezeitpunkt (Nachtragung); ohne die Anlagezeit. */
+  reportedAt: string | null;
+}
+
+/**
+ * Legt einen Einsatz unter dem Rahmeneinsatz an, optional mit Einsatzstelle
+ * (Position oder vorhandenes Kartenzeichen) und Freitext (auch Mitarbeit).
+ */
+export async function createIncidentAction(
+  frameOperationId: string,
+  input: IncidentInput & {
+    site: IncidentSite | null;
+    freeText: string | null;
+  },
+): Promise<ActionResult> {
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
+    async (db, user) => {
+      assertObject(input, "Ungültige Angaben zum Einsatz.");
+      await createIncident(db, {
+        frameOperationId,
+        ...details(input),
+        site: input.site,
+        freeText: input.freeText,
+        actor: user.username,
+      });
+      return frameOperationId;
+    },
+  );
+}
+
+/**
+ * Ändert Bezeichnung, Stichwort, Ort, Melder, Meldezeitpunkt und, wenn
+ * angegeben, die Einsatzstelle eines offenen Einsatzes (auch Mitarbeit).
+ */
+export async function updateIncidentAction(
+  incidentId: string,
+  input: IncidentInput & { mapSymbolId?: string | null },
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfIncident(incidentId),
+    },
+    async (db, user) => {
+      assertObject(input, "Ungültige Angaben zum Einsatz.");
+      const incident = await updateIncident(db, {
+        id: incidentId,
+        ...details(input),
+        mapSymbolId: input.mapSymbolId,
+        actor: user.username,
+      });
+      return incident.frameOperationId;
+    },
+  );
+}
+
+/** Schließt einen Einsatz ab; seine Fahrzeuge kehren in den Pool zurück (auch Mitarbeit). */
+export async function closeIncidentAction(
+  incidentId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfIncident(incidentId),
+    },
+    async (db, user) => {
+      const incident = await closeIncident(db, {
+        id: incidentId,
+        actor: user.username,
+      });
+      return incident.frameOperationId;
+    },
+  );
+}
+
+/** Öffnet einen abgeschlossenen Einsatz wieder (nur Führung und Admin). */
+export async function reopenIncidentAction(
+  incidentId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-führen",
+      frameOperation: frameOperationOfIncident(incidentId),
+    },
+    async (db, user) => {
+      const incident = await reopenIncident(db, {
+        id: incidentId,
+        actor: user.username,
+      });
+      return incident.frameOperationId;
+    },
+  );
+}
+
+/** Ein manueller Eintrag im ETB eines offenen Einsatzes (auch Mitarbeit). */
+export async function addIncidentEntryAction(
+  incidentId: string,
+  content: EntryContent,
+): Promise<ActionResult> {
+  const frameOperation = frameOperationOfIncident(incidentId);
+  return frameOperationAction(
+    { right: "einsätze-mitarbeiten", frameOperation },
+    async (db, user) => {
+      await addIncidentEntry(db, {
+        incidentId,
+        content,
+        actor: user.username,
+      });
+      return (await frameOperation(db)) as string;
+    },
+  );
+}
+
+const details = (input: IncidentInput) => ({
+  title: input.title,
+  keyword: input.keyword,
+  address: input.address,
+  reporter: input.reporter,
+  reportedAt: input.reportedAt === null ? null : new Date(input.reportedAt),
+});
