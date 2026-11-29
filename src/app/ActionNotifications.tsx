@@ -1,7 +1,11 @@
 "use client";
 
 import { Notifications } from "@mantine/notifications";
-import { HEADER_HEIGHT, SIDEBAR_WIDTH } from "@/map/lageansicht-sizes";
+import {
+  HEADER_HEIGHT,
+  SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_VARIABLE,
+} from "@/map/lageansicht-sizes";
 import { useIsDesktop } from "@/map/useIsDesktop";
 
 const GAP = "var(--mantine-spacing-sm)";
@@ -9,7 +13,9 @@ const GAP = "var(--mantine-spacing-sm)";
 /**
  * Die Benachrichtigungen der App. Sie liegen unter der Kopfleiste der
  * Lageansicht: am Handy oben mittig, am Desktop oben rechts über der Karte,
- * links der Seitenleiste und nicht breiter als die Kartenfläche.
+ * links der Seitenleiste und nicht breiter als die Kartenfläche. Ist die
+ * Seitenleiste breit (ein geöffneter Einsatz), setzt die Lageansicht ihre
+ * Breite in {@link SIDEBAR_WIDTH_VARIABLE}.
  */
 export function ActionNotifications() {
   const desktop = useIsDesktop() ?? false;
@@ -29,9 +35,11 @@ const PHONE_PLACEMENT = {
   bottom: "auto",
 };
 
+const SIDEBAR = `var(${SIDEBAR_WIDTH_VARIABLE}, ${SIDEBAR_WIDTH}px)`;
+
 const DESKTOP_PLACEMENT = {
   bottom: "auto",
   top: `calc(${HEADER_HEIGHT.sm}px + ${GAP})`,
-  right: `calc(${SIDEBAR_WIDTH}px + ${GAP})`,
-  maxWidth: `min(var(--notifications-container-width), 100% - ${SIDEBAR_WIDTH}px - 2 * ${GAP})`,
+  right: `calc(${SIDEBAR} + ${GAP})`,
+  maxWidth: `min(var(--notifications-container-width), 100% - ${SIDEBAR} - 2 * ${GAP})`,
 };

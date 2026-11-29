@@ -24,6 +24,10 @@ import { VehiclePanel, type VehiclePanelProps } from "@/vehicles/VehiclePanel";
 import type { FrameOperationLogItem } from "./FrameOperationLogPanel";
 import { freePosition } from "./free-position";
 import { LageansichtShell } from "./LageansichtShell";
+import {
+  SIDEBAR_WIDTH_VARIABLE,
+  WIDE_SIDEBAR_WIDTH,
+} from "./lageansicht-sizes";
 import { liveState } from "./live-state";
 import { MainViewBar } from "./MainViewBar";
 import type { MemberPanelProps } from "./MemberPanel";
@@ -195,6 +199,17 @@ export function SituationWorkspace({
     null,
   );
   const openIncidents = incidents.incidents.filter((i) => !i.closed);
+  // Ein geöffneter Einsatz verbreitert die Seitenleiste; die
+  // Benachrichtigungen (im Root-Layout) rücken über die Variable mit.
+  const wideSidebar = mainView === "incidents" && selectedIncidentId !== null;
+  useEffect(() => {
+    if (!wideSidebar) return;
+    const style = document.documentElement.style;
+    style.setProperty(SIDEBAR_WIDTH_VARIABLE, `${WIDE_SIDEBAR_WIDTH}px`);
+    return () => {
+      style.removeProperty(SIDEBAR_WIDTH_VARIABLE);
+    };
+  }, [wideSidebar]);
   const symbols = useMemo(
     () => withClosedIncidents(mapProps.symbols, showClosedIncidents),
     [mapProps.symbols, showClosedIncidents],
@@ -242,9 +257,7 @@ export function SituationWorkspace({
     >
       <Box
         className="situation-workspace"
-        data-incident-detail={
-          mainView === "incidents" && selectedIncidentId ? "" : undefined
-        }
+        data-incident-detail={wideSidebar ? "" : undefined}
         data-layout={isDesktop === null ? "unknown" : undefined}
       >
         <SituationMapView

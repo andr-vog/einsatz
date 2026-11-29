@@ -34,9 +34,13 @@ describe("ActionNotifications", () => {
 
     expect(root).toHaveAttribute("data-position", "top-right");
     expect(root.style.top).toBe("calc(56px + var(--mantine-spacing-sm))");
-    expect(root.style.right).toBe("calc(360px + var(--mantine-spacing-sm))");
+    // Die Breite der Seitenleiste setzt die Lageansicht (breit bei einem
+    // geöffneten Einsatz); ohne sie gilt die schmale.
+    expect(root.style.right).toBe(
+      "calc(var(--lageansicht-sidebar-width, 360px) + var(--mantine-spacing-sm))",
+    );
     expect(root.style.maxWidth).toBe(
-      "min(var(--notifications-container-width), 100% - 360px - 2 * var(--mantine-spacing-sm))",
+      "min(var(--notifications-container-width), 100% - var(--lageansicht-sidebar-width, 360px) - 2 * var(--mantine-spacing-sm))",
     );
   });
 
