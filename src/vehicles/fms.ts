@@ -8,7 +8,7 @@ export const INITIAL_FMS_STATUS: FmsStatus = 2;
 const STATUS_TEXT: Record<FmsStatus, string> = {
   1: "Einsatzbereit über Funk",
   2: "Einsatzbereit auf Wache",
-  3: "Rahmeneinsatz übernommen",
+  3: "Einsatz übernommen",
   4: "Am Einsatzort",
   6: "Nicht einsatzbereit",
   7: "Patient aufgenommen",

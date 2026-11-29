@@ -5,7 +5,12 @@ import {
   insertFrameOperation,
   setFrameOperationStatus,
 } from "@/server/frame-operations/frame-operations";
-import { listEntries } from "@/server/journal/journal";
+import {
+  closeIncident,
+  createIncident,
+  reopenIncident,
+} from "@/server/incidents/incidents";
+import { listEntries, listIncidentEntries } from "@/server/journal/journal";
 import {
   createMapSymbol,
   deleteMapSymbol,
@@ -17,6 +22,7 @@ import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
   acknowledgeSpeechRequest,
+  assignVehicle,
   createVehicleSymbol,
   deployVehicle,
   linkVehicleSymbol,
@@ -25,6 +31,7 @@ import {
   listSymbolVehicles,
   releaseVehicle,
   requestSpeech,
+  returnVehicleToPool,
   setVehicleCrew,
   setVehicleStatus,
   statusJournalTarget,
@@ -296,6 +303,26 @@ describe("releaseVehicle", () => {
   });
 });
 
+describe("releasing an assigned vehicle", () => {
+  it("is refused: it has to return to the pool first", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const incident = await anIncident(db, op.id);
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+
+    await expect(
+      releaseVehicle(db, { id: vehicle.id, actor: "anna" }),
+    ).rejects.toThrow(
+      "„RK 83/1“ ist Einsatz 1 zugewiesen – erst zurück in den Pool.",
+    );
+    expect(await listFrameOperationVehicles(db, op.id)).toHaveLength(1);
+  });
+});
+
 describe("listDeployableVehicles", () => {
   it("lists the active vehicles not deployed in this Rahmeneinsatz, by Funkrufname", async () => {
     const db = await freshDb();
@@ -397,9 +424,10 @@ async function deployedRtw(db: Db) {
 }
 
 describe("setVehicleStatus", () => {
-  it("changes the status and records it in ETB and log, with the one before", async () => {
+  it("changes the status of a vehicle in the pool and records it only in the log", async () => {
     const db = await freshDb();
     const { op, vehicle } = await deployedRtw(db);
+    const before = await journalTexts(db, op.id);
 
     await setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" });
 
@@ -408,24 +436,54 @@ describe("setVehicleStatus", () => {
     expect(changed.statusChangedAt.getTime()).toBeGreaterThan(
       vehicle.statusChangedAt.getTime(),
     );
-    expect((await journalTexts(db, op.id)).at(-1)).toEqual([
+    expect(await journalTexts(db, op.id)).toEqual(before);
+    expect((await logOf(db, op.id)).at(-1)).toEqual([
       "fahrzeugstatus",
-      "Status RK 83/1: 3 – Rahmeneinsatz übernommen (vorher 2)",
       "carla",
+      "Fahrzeug „RK 83/1“: Status 2 → 3 (Einsatz übernommen)",
+    ]);
+  });
+
+  it("records the status of an assigned vehicle in the ETB of its Einsatz and in the log", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const incident = await anIncident(db, op.id);
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    const before = await journalTexts(db, op.id);
+
+    await setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" });
+
+    expect(await journalTexts(db, op.id)).toEqual(before);
+    expect(
+      (await listIncidentEntries(db, incident.id)).map((e) => [
+        e.type,
+        e.text,
+        e.author,
+      ]),
+    ).toEqual([
+      [
+        "fahrzeugstatus",
+        "Status RK 83/1: 3 – Einsatz übernommen (vorher 2)",
+        "carla",
+      ],
     ]);
     expect((await logOf(db, op.id)).at(-1)).toEqual([
       "fahrzeugstatus",
       "carla",
-      "Fahrzeug „RK 83/1“: Status 2 → 3 (Rahmeneinsatz übernommen)",
+      "Fahrzeug „RK 83/1“: Status 2 → 3 (Einsatz übernommen)",
     ]);
   });
 
   it("writes nothing when the status stays the same", async () => {
     const db = await freshDb();
     const { op, vehicle } = await deployedRtw(db);
-    const before = await journalTexts(db, op.id);
+    const before = await logOf(db, op.id);
     await setVehicleStatus(db, { id: vehicle.id, status: 2, actor: "carla" });
-    expect(await journalTexts(db, op.id)).toEqual(before);
+    expect(await logOf(db, op.id)).toEqual(before);
   });
 
   it("refuses 5, 0 and any other value, a released vehicle and a closed Rahmeneinsatz", async () => {
@@ -472,17 +530,278 @@ describe("setVehicleStatus", () => {
 });
 
 describe("statusJournalTarget", () => {
-  it("is the ETB of the vehicle's Rahmeneinsatz until the Einsätze of Backlog 13", async () => {
+  it("is no ETB for a vehicle in the pool, and the ETB of its Einsatz once assigned", async () => {
     const db = await freshDb();
     const { op, vehicle } = await deployedRtw(db);
-    expect(statusJournalTarget(vehicle)).toBe(op.id);
+    expect(statusJournalTarget(vehicle)).toBeNull();
+
+    const incident = await anIncident(db, op.id);
+    const assigned = await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    expect(statusJournalTarget(assigned)).toEqual({
+      frameOperationId: op.id,
+      incidentId: incident.id,
+    });
   });
 });
+
+async function anIncident(
+  db: Db,
+  frameOperationId: string,
+  title = "Verletzter Läufer",
+) {
+  return createIncident(db, { frameOperationId, title, actor: "anna" });
+}
+
+describe("assignVehicle", () => {
+  it("assigns a vehicle from the pool to an open Einsatz, only in the log", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const incident = await anIncident(db, op.id);
+    const journal = await journalTexts(db, op.id);
+
+    const assigned = await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+
+    expect(assigned.incidentId).toBe(incident.id);
+    expect((await listFrameOperationVehicles(db, op.id))[0].incidentId).toBe(
+      incident.id,
+    );
+    expect(await journalTexts(db, op.id)).toEqual(journal);
+    expect(await listIncidentEntries(db, incident.id)).toEqual([]);
+    expect((await logOf(db, op.id)).at(-1)).toEqual([
+      "fahrzeug-zugewiesen",
+      "anna",
+      "Fahrzeug „RK 83/1“ Einsatz 1 zugewiesen",
+    ]);
+  });
+
+  it("moves a vehicle straight from one open Einsatz to another, logged as return plus assignment", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const first = await anIncident(db, op.id);
+    const second = await anIncident(db, op.id, "Kreislauf km 30");
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: first.id,
+      actor: "anna",
+    });
+
+    const moved = await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: second.id,
+      actor: "bernd",
+    });
+
+    expect(moved.incidentId).toBe(second.id);
+    expect((await logOf(db, op.id)).slice(-2)).toEqual([
+      [
+        "fahrzeug-zurück-im-pool",
+        "bernd",
+        "Fahrzeug „RK 83/1“ aus Einsatz 1 zurück im Pool",
+      ],
+      [
+        "fahrzeug-zugewiesen",
+        "bernd",
+        "Fahrzeug „RK 83/1“ Einsatz 2 zugewiesen",
+      ],
+    ]);
+  });
+
+  it("changes nothing when the vehicle is assigned to that Einsatz already", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const incident = await anIncident(db, op.id);
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    const log = await logOf(db, op.id);
+
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+
+    expect(await logOf(db, op.id)).toEqual(log);
+  });
+
+  it("refuses a closed Einsatz, an Einsatz of another Rahmeneinsatz and a released vehicle", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const closed = await anIncident(db, op.id);
+    await closeIncident(db, { id: closed.id, actor: "anna" });
+    const other = await insertFrameOperation(db, {
+      name: "Andere",
+      description: null,
+    });
+    const foreign = await anIncident(db, other.id);
+    const open = await anIncident(db, op.id);
+
+    await expect(
+      assignVehicle(db, {
+        id: vehicle.id,
+        incidentId: closed.id,
+        actor: "anna",
+      }),
+    ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
+    await expect(
+      assignVehicle(db, {
+        id: vehicle.id,
+        incidentId: foreign.id,
+        actor: "anna",
+      }),
+    ).rejects.toThrow("Einsatz nicht gefunden.");
+    await releaseVehicle(db, { id: vehicle.id, actor: "anna" });
+    await expect(
+      assignVehicle(db, { id: vehicle.id, incidentId: open.id, actor: "anna" }),
+    ).rejects.toThrow("Das Fahrzeug ist nicht eingesetzt.");
+  });
+});
+
+describe("returnVehicleToPool", () => {
+  it("returns an assigned vehicle to the pool, only in the log, keeping its status", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const incident = await anIncident(db, op.id);
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    await setVehicleStatus(db, { id: vehicle.id, status: 4, actor: "anna" });
+
+    await returnVehicleToPool(db, { id: vehicle.id, actor: "bernd" });
+
+    expect((await listFrameOperationVehicles(db, op.id))[0]).toMatchObject({
+      incidentId: null,
+      status: 4,
+    });
+    expect((await logOf(db, op.id)).at(-1)).toEqual([
+      "fahrzeug-zurück-im-pool",
+      "bernd",
+      "Fahrzeug „RK 83/1“ aus Einsatz 1 zurück im Pool",
+    ]);
+  });
+
+  it("refuses a vehicle in the pool", async () => {
+    const db = await freshDb();
+    const { vehicle } = await deployedRtw(db);
+
+    await expect(
+      returnVehicleToPool(db, { id: vehicle.id, actor: "bernd" }),
+    ).rejects.toThrow("Das Fahrzeug ist keinem Einsatz zugewiesen.");
+  });
+});
+
+describe("the vehicles of an Einsatz", () => {
+  it("return to the pool when it is closed, each logged, and stay there when it is reopened", async () => {
+    const db = await freshDb();
+    const { op, rtw, ktw } = await setUp(db);
+    const a = await deployVehicle(db, {
+      frameOperationId: op.id,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+    const b = await deployVehicle(db, {
+      frameOperationId: op.id,
+      vehicleId: ktw.id,
+      actor: "anna",
+    });
+    const incident = await anIncident(db, op.id);
+    await assignVehicle(db, {
+      id: a.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    await assignVehicle(db, {
+      id: b.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    await setVehicleStatus(db, { id: a.id, status: 8, actor: "anna" });
+
+    await closeIncident(db, { id: incident.id, actor: "carla" });
+
+    const vehicles = await listFrameOperationVehicles(db, op.id);
+    expect(vehicles.map((v) => [v.callSign, v.incidentId, v.status])).toEqual([
+      ["RK 83/1", null, 8],
+      ["RK 85/1", null, 2],
+    ]);
+    expect((await logOf(db, op.id)).slice(-3)).toEqual([
+      [
+        "fahrzeug-zurück-im-pool",
+        "carla",
+        "Fahrzeug „RK 83/1“ aus Einsatz 1 zurück im Pool",
+      ],
+      [
+        "fahrzeug-zurück-im-pool",
+        "carla",
+        "Fahrzeug „RK 85/1“ aus Einsatz 1 zurück im Pool",
+      ],
+      [
+        "einsatz-abgeschlossen",
+        "carla",
+        "Einsatz 1 abgeschlossen: Verletzter Läufer",
+      ],
+    ]);
+
+    await reopenIncident(db, { id: incident.id, actor: "chef" });
+    expect(
+      (await listFrameOperationVehicles(db, op.id)).map((v) => v.incidentId),
+    ).toEqual([null, null]);
+  });
+
+  it("keep their entries in the ETB of the Einsatz after it is closed", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const incident = await anIncident(db, op.id);
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    await setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "anna" });
+    await closeIncident(db, { id: incident.id, actor: "anna" });
+
+    expect(await listIncidentEntries(db, incident.id)).toHaveLength(1);
+  });
+});
+
+async function assignedRtw(db: Db) {
+  const { op, vehicle } = await deployedRtw(db);
+  const incident = await createIncident(db, {
+    frameOperationId: op.id,
+    title: "Verletzter Läufer",
+    actor: "anna",
+  });
+  await assignVehicle(db, {
+    id: vehicle.id,
+    incidentId: incident.id,
+    actor: "anna",
+  });
+  return { op, vehicle, incident };
+}
+
+const incidentTexts = async (db: Db, incidentId: string) =>
+  (await listIncidentEntries(db, incidentId)).map((e) => [
+    e.type,
+    e.text,
+    e.author,
+  ]);
 
 describe("a Sprechwunsch", () => {
   it("is noted beside the status, recorded, and ends when acknowledged", async () => {
     const db = await freshDb();
-    const { op, vehicle } = await deployedRtw(db);
+    const { op, vehicle, incident } = await assignedRtw(db);
 
     await requestSpeech(db, { id: vehicle.id, request: 5, actor: "carla" });
     const [asking] = await listFrameOperationVehicles(db, op.id);
@@ -495,7 +814,7 @@ describe("a Sprechwunsch", () => {
       speechRequest: null,
       speechRequestedAt: null,
     });
-    expect((await journalTexts(db, op.id)).slice(-2)).toEqual([
+    expect((await incidentTexts(db, incident.id)).slice(-2)).toEqual([
       ["sprechwunsch", "RK 83/1: Sprechwunsch (5)", "carla"],
       ["sprechwunsch-quittiert", "RK 83/1: Sprechwunsch quittiert", "anna"],
     ]);
@@ -511,7 +830,7 @@ describe("a Sprechwunsch", () => {
 
   it("becomes priorisiert with 0, but a plain one does not lower a priorisierter and says so", async () => {
     const db = await freshDb();
-    const { op, vehicle } = await deployedRtw(db);
+    const { op, vehicle, incident } = await assignedRtw(db);
     const ask = (request: number) =>
       requestSpeech(db, { id: vehicle.id, request, actor: "carla" });
     const current = async () =>
@@ -520,18 +839,29 @@ describe("a Sprechwunsch", () => {
     await ask(5);
     await ask(0);
     expect(await current()).toBe(0);
-    const before = await journalTexts(db, op.id);
+    const before = await incidentTexts(db, incident.id);
     await expect(ask(5)).rejects.toThrow(
       "Für „RK 83/1“ ist bereits ein priorisierter Sprechwunsch offen.",
     );
     await ask(0);
     expect(await current()).toBe(0);
-    expect(await journalTexts(db, op.id)).toEqual(before);
+    expect(await incidentTexts(db, incident.id)).toEqual(before);
     expect(before.at(-1)).toEqual([
       "sprechwunsch",
       "RK 83/1: Priorisierter Sprechwunsch (0)",
       "carla",
     ]);
+  });
+
+  it("of a vehicle in the pool goes only into the log", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const before = await journalTexts(db, op.id);
+
+    await requestSpeech(db, { id: vehicle.id, request: 5, actor: "carla" });
+
+    expect(await journalTexts(db, op.id)).toEqual(before);
+    expect((await logOf(db, op.id)).at(-1)?.[0]).toBe("sprechwunsch");
   });
 
   it("refuses other values, and acknowledging without one", async () => {

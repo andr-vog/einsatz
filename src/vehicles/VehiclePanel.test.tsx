@@ -130,7 +130,7 @@ describe("VehiclePanel", () => {
     const tiles = within(sums).getAllByRole("listitem");
     expect(tiles.map((t) => t.getAttribute("aria-label"))).toEqual([
       "Status 2 – Einsatzbereit auf Wache: 1 Fahrzeug",
-      "Status 3 – Rahmeneinsatz übernommen: 2 Fahrzeuge",
+      "Status 3 – Einsatz übernommen: 2 Fahrzeuge",
     ]);
     expect(tiles.map((t) => t.textContent)).toEqual(["21", "32"]);
     // Der Statustext steht nur im Tooltip und im Auswahlmenü.
@@ -210,7 +210,7 @@ describe("VehiclePanel", () => {
 
     await userEvent.click(
       screen.getByRole("button", {
-        name: "Status 3 – Rahmeneinsatz übernommen, ändern",
+        name: "Status 3 – Einsatz übernommen, ändern",
       }),
     );
     await userEvent.click(
@@ -349,7 +349,7 @@ describe("VehiclePanel", () => {
       screen.getByRole("combobox", { name: "Status filtern" }),
     );
     await userEvent.click(
-      screen.getByRole("option", { name: "3 – Rahmeneinsatz übernommen" }),
+      screen.getByRole("option", { name: "3 – Einsatz übernommen" }),
     );
     expect(screen.queryByRole("listitem", { name: "RK 83/1" })).toBeNull();
     expect(row("RK 85/1")).toBeVisible();
@@ -361,7 +361,7 @@ describe("VehiclePanel", () => {
       screen.getByRole("combobox", { name: "Status filtern" }),
     );
     await userEvent.click(
-      screen.getByRole("option", { name: "3 – Rahmeneinsatz übernommen" }),
+      screen.getByRole("option", { name: "3 – Einsatz übernommen" }),
     );
 
     rerenderPanel({ ...props, vehicles: [RTW, { ...KTW, status: 4 }] });

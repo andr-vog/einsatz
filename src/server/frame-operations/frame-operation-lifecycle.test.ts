@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
+import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import { appendEntry, listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
 import {
@@ -104,6 +105,58 @@ describe("closeFrameOperation / reopenFrameOperation", () => {
     expect(
       (await listEntries(db, op.id)).some((e) => e.text === "nachträglich"),
     ).toBe(true);
+  });
+});
+
+describe("closing a Rahmeneinsatz with open Einsätze", () => {
+  it("closes them first, each with its entry in the Rahmen-ETB, then the Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Marathon" });
+    await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer km 23",
+      actor: "anna",
+    });
+    await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Kreislauf km 30",
+      actor: "anna",
+    });
+
+    await closeFrameOperation(db, op.id, "chef");
+
+    expect(
+      (await listIncidents(db, op.id)).map((i) => [
+        i.number,
+        i.status,
+        i.closedBy,
+      ]),
+    ).toEqual([
+      [1, "closed", "chef"],
+      [2, "closed", "chef"],
+    ]);
+    expect((await listEntries(db, op.id)).slice(-3).map((e) => e.text)).toEqual(
+      [
+        "Einsatz 1 abgeschlossen: Läufer km 23",
+        "Einsatz 2 abgeschlossen: Kreislauf km 30",
+        OPERATION_CLOSED_ENTRY_TEXT,
+      ],
+    );
+  });
+
+  it("leaves the Einsätze closed when the Rahmeneinsatz is reopened", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Marathon" });
+    await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer",
+      actor: "anna",
+    });
+    await closeFrameOperation(db, op.id, "chef");
+
+    await reopenFrameOperation(db, op.id);
+
+    expect((await listIncidents(db, op.id))[0].status).toBe("closed");
   });
 });
 

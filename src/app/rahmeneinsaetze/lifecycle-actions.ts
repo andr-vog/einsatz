@@ -24,12 +24,12 @@ export async function reopenFrameOperationAction(
 // Wie jede Rahmeneinsatz-Action, nur zeigt auch die Übersicht den neuen Status.
 async function changeStatus(
   frameOperationId: string,
-  change: (db: Db, frameOperationId: string) => Promise<void>,
+  change: (db: Db, frameOperationId: string, actor: string) => Promise<void>,
 ): Promise<ActionResult> {
   const result = await frameOperationAction(
     { right: "einsätze-führen", frameOperation: frameOperationId },
-    async (db) => {
-      await change(db, frameOperationId);
+    async (db, user) => {
+      await change(db, frameOperationId, user.username);
       return frameOperationId;
     },
   );
