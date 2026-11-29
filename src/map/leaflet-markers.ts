@@ -92,13 +92,14 @@ const labelOf = (spec: MarkerSpec) =>
       (spec.iconUrl || spec.vehicle ? undefined : "Ohne Bezeichnung"),
     live: spec.live ?? "none",
     vehicle: spec.vehicle,
+    detail: spec.detail,
   });
 
 // Mit taktischem Zeichen steht der Kasten als permanentes Tooltip mittig
 // unter dem Marker; ohne Zeichen trägt der Marker ihn selbst (iconFor).
 function applyLabel(marker: L.Marker, spec: MarkerSpec) {
   marker.unbindTooltip();
-  if (spec.iconUrl && (spec.label || spec.vehicle))
+  if (spec.iconUrl && (spec.label || spec.vehicle || spec.detail))
     marker.bindTooltip(labelOf(spec), {
       permanent: true,
       direction: "bottom",
@@ -120,5 +121,6 @@ export function markerVisualSignature(spec: MarkerSpec): string {
     opacity: spec.opacity,
     live: spec.live,
     vehicle: spec.vehicle,
+    detail: spec.detail,
   });
 }

@@ -1,3 +1,4 @@
+import { forViewLink, withClosedIncidents } from "@/incidents/incident";
 import type {
   ReadOnlySituationMapData,
   TokenBasePath,
@@ -9,6 +10,7 @@ import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
 import { overlayCacheToken } from "@/server/image-overlays/image-storage";
+import { listSymbolIncidents } from "@/server/incidents/incidents";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { listSymbolVehicles } from "@/server/vehicles/frame-operation-vehicles";
@@ -29,15 +31,22 @@ export async function loadReadOnlySituationMap(
   if (!frameOperation) return null;
 
   const vehicles = await listSymbolVehicles(db, frameOperation.id);
-  const symbols = (await listMapSymbols(db, frameOperation.id)).map((s) => ({
-    id: s.id,
-    lat: s.lat,
-    lng: s.lng,
-    composition: s.composition,
-    positionSource: s.positionSource,
-    reportedAt: s.reportedAt,
-    vehicle: vehicles.get(s.id) ?? null,
-  }));
+  const incidents = await listSymbolIncidents(db, frameOperation.id);
+  // Abgeschlossene Einsatzstellen verschwinden, offene zeigen nur „E 3“:
+  // Bezeichnung und Fahrzeuge eines Einsatzes erreichen den Browser nicht.
+  const symbols = withClosedIncidents(
+    (await listMapSymbols(db, frameOperation.id)).map((s) => ({
+      id: s.id,
+      lat: s.lat,
+      lng: s.lng,
+      composition: s.composition,
+      positionSource: s.positionSource,
+      reportedAt: s.reportedAt,
+      vehicle: vehicles.get(s.id) ?? null,
+      incident: incidents.get(s.id) ?? null,
+    })),
+    false,
+  ).map((s) => ({ ...s, incident: forViewLink(s.incident) }));
   const areas = (await listAreas(db, frameOperation.id)).map((a) => ({
     id: a.id,
     geometry: a.geometry,

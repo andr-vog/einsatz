@@ -16,6 +16,8 @@ export interface MarkerSpec {
   live?: LiveState;
   /** Status und Sprechwunsch eines verknüpften Fahrzeugs, hinter der Bezeichnung. */
   vehicle?: SymbolVehicle | null;
+  /** Zweite Zeile im Kasten, etwa die Fahrzeuge eines Einsatzes. */
+  detail?: string;
   draggable?: boolean;
   /** 0–1; für ausgegraute (veraltete) Kartenzeichen. Default voll deckend. */
   opacity?: number;

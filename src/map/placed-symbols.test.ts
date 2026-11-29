@@ -93,6 +93,47 @@ describe("toPlacedSymbols", () => {
     expect(toPlacedSymbols([symbol()], NOW)[0].vehicle).toBeNull();
   });
 
+  it("labels an Einsatzstelle with its Einsatz and lists its vehicles below", () => {
+    const [placed] = toPlacedSymbols(
+      [
+        symbol({
+          composition: { grundzeichen: "anlass", text: "E 3" },
+          incident: {
+            number: 3,
+            title: "Verletzter Läufer",
+            callSigns: ["RK 83/1"],
+            closed: false,
+            ownsSite: true,
+          },
+        }),
+      ],
+      NOW,
+    );
+    expect(placed).toMatchObject({
+      label: "E 3 Verletzter Läufer",
+      detail: "RK 83/1",
+      opacity: 1,
+    });
+  });
+
+  it("dims the Einsatzstelle of a closed Einsatz", () => {
+    const [placed] = toPlacedSymbols(
+      [
+        symbol({
+          incident: {
+            number: 3,
+            title: "Verletzter Läufer",
+            callSigns: [],
+            closed: true,
+            ownsSite: true,
+          },
+        }),
+      ],
+      NOW,
+    );
+    expect(placed.opacity).toBe(0.4);
+  });
+
   it("gives a Kartenzeichen without tactical sign no icon, so its box is the marker", () => {
     const [placed] = toPlacedSymbols(
       [symbol({ composition: { text: "Zugtrupp" } })],

@@ -5,6 +5,7 @@ import {
   createImageOverlay,
   setImageOverlayVisibility,
 } from "@/server/image-overlays/image-overlays";
+import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { createKmlOverlay, setKmlVisibility } from "@/server/kml/kml-overlays";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
@@ -83,6 +84,43 @@ describe("loadReadOnlySituationMap", () => {
       { status: 2, speechRequest: 5 },
       null,
     ]);
+  });
+
+  it("shows an open Einsatzstelle only as „E 1“ and leaves a closed one out", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    const open = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Verletzter Läufer km 23",
+      site: { lat: 50, lng: 8 },
+      actor: "anna",
+    });
+    const closed = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Kreislauf",
+      site: { lat: 51, lng: 8 },
+      actor: "anna",
+    });
+    await closeIncident(db, { id: closed.id, actor: "anna" });
+
+    const map = await loadReadOnlySituationMap(db, op.id, "/view", "tok");
+
+    expect(map?.symbols).toEqual([
+      expect.objectContaining({
+        id: open.mapSymbolId,
+        incident: {
+          number: 1,
+          title: null,
+          callSigns: [],
+          closed: false,
+          ownsSite: true,
+        },
+      }),
+    ]);
+    expect(JSON.stringify(map)).not.toContain("Läufer");
   });
 
   it("leaves hidden KML-Ebenen and Bild-Overlays out", async () => {

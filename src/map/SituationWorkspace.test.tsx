@@ -619,6 +619,42 @@ describe("SituationWorkspace", () => {
     }
   });
 
+  it("shows open Einsatzstellen with their Einsatz and leaves the own ones of closed Einsätze off the map", async () => {
+    const incident = {
+      number: 1,
+      title: "Verletzter Läufer",
+      callSigns: ["RK 83/1"],
+      closed: false,
+      ownsSite: true,
+    };
+    const { adapter } = renderWorkspace({
+      symbols: [
+        aSymbol({
+          id: "open",
+          composition: { grundzeichen: "anlass", text: "E 1" },
+          incident,
+        }),
+        aSymbol({
+          id: "closed",
+          composition: { grundzeichen: "anlass", text: "E 2" },
+          incident: { ...incident, number: 2, closed: true },
+        }),
+      ],
+    });
+    await vi.waitFor(() =>
+      expect(adapter.setMarker).toHaveBeenCalledWith(
+        "open",
+        expect.objectContaining({
+          label: "E 1 Verletzter Läufer",
+          detail: "RK 83/1",
+        }),
+      ),
+    );
+    expect(adapter.setMarker.mock.calls.map((c) => c[0])).not.toContain(
+      "closed",
+    );
+  });
+
   describe("working beside the Lagekarte on the desktop", () => {
     it.each([
       [

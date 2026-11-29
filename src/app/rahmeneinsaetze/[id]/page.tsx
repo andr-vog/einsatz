@@ -21,6 +21,7 @@ import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
 import { overlayCacheToken } from "@/server/image-overlays/image-storage";
+import { listSymbolIncidents } from "@/server/incidents/incidents";
 import { listCorrespondents } from "@/server/journal/correspondents";
 import { type JournalEntry, listEntries } from "@/server/journal/journal";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
@@ -133,6 +134,7 @@ export default async function LageansichtPage({
   const entries = (await listEntries(db, frameOperation.id)).map(toView);
   const correspondents = await listCorrespondents(db, frameOperation.id);
   const symbolVehicles = await listSymbolVehicles(db, frameOperation.id);
+  const symbolIncidents = await listSymbolIncidents(db, frameOperation.id);
   const symbols: WorkspaceSymbol[] = (
     await listMapSymbols(db, frameOperation.id)
   ).map((s) => ({
@@ -144,6 +146,7 @@ export default async function LageansichtPage({
     reportedAt: s.reportedAt,
     traccarDeviceId: s.traccarDeviceId,
     vehicle: symbolVehicles.get(s.id) ?? null,
+    incident: symbolIncidents.get(s.id) ?? null,
   }));
   const areas: RenderedArea[] = (await listAreas(db, frameOperation.id)).map(
     (a) => ({
