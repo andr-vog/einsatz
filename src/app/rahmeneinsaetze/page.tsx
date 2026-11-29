@@ -1,9 +1,11 @@
 import { Container } from "@mantine/core";
+import { incidentLabel } from "@/incidents/incident";
 import { requireUser } from "@/server/auth/current-user";
 import { listFrameOperationIdsOfMember } from "@/server/auth/frame-operation-members";
 import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
+import { listIncidents } from "@/server/incidents/incidents";
 import { traccarProblem } from "@/server/traccar/traccar";
 import { logoutAction } from "../account/actions";
 import { createFrameOperationAction } from "./actions";
@@ -27,13 +29,21 @@ export default async function FrameOperationsPage() {
   const frameOperations = assigned
     ? all.filter((o) => assigned.has(o.id))
     : all;
-  const summaries: FrameOperationSummary[] = frameOperations.map(
-    (frameOperation) => ({
+  const canLead = hasRight(user.role, "einsätze-führen");
+  const summaries: FrameOperationSummary[] = await Promise.all(
+    frameOperations.map(async (frameOperation) => ({
       id: frameOperation.id,
       name: frameOperation.name,
       description: frameOperation.description,
       status: frameOperation.status,
-    }),
+      // Der Abschluss nennt die offenen Einsätze, die er mit abschließt.
+      openIncidents:
+        canLead && frameOperation.status === "active"
+          ? (await listIncidents(db, frameOperation.id))
+              .filter((i) => i.status === "open")
+              .map((i) => `${incidentLabel(i.number)} ${i.title}`)
+          : [],
+    })),
   );
 
   return (
@@ -45,7 +55,7 @@ export default async function FrameOperationsPage() {
         onReopenFrameOperation={reopenFrameOperationAction}
         onLogout={logoutAction}
         isAdmin={user.role === "admin"}
-        canLead={hasRight(user.role, "einsätze-führen")}
+        canLead={canLead}
         traccarProblem={user.role === "admin" ? traccarProblem() : null}
       />
     </Container>

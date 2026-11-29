@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
@@ -56,6 +57,39 @@ async function overview() {
 }
 
 describe("FrameOperationsPage", () => {
+  it("names the open Einsätze of each Rahmeneinsatz for its confirmation of closing", async () => {
+    const a = await insertFrameOperation(db, { name: "A", description: null });
+    await createIncident(db, {
+      frameOperationId: a.id,
+      title: "Läufer",
+      actor: "anna",
+    });
+    const closed = await createIncident(db, {
+      frameOperationId: a.id,
+      title: "Alt",
+      actor: "anna",
+    });
+    await closeIncident(db, { id: closed.id, actor: "anna" });
+    await createIncident(db, {
+      frameOperationId: a.id,
+      title: "Kreislauf",
+      actor: "anna",
+    });
+    await actAs("fuehrung");
+
+    const page = (await FrameOperationsPage()) as {
+      props: {
+        children: {
+          props: { frameOperations: { openIncidents?: string[] }[] };
+        };
+      };
+    };
+    expect(page.props.children.props.frameOperations[0].openIncidents).toEqual([
+      "E 1 Läufer",
+      "E 3 Kreislauf",
+    ]);
+  });
+
   it("shows Führung every Rahmeneinsatz and offers to lead them", async () => {
     await insertFrameOperation(db, { name: "A", description: null });
     await insertFrameOperation(db, { name: "B", description: null });

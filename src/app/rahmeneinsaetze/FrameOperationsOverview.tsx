@@ -26,6 +26,8 @@ export interface FrameOperationSummary {
   name: string;
   description: string | null;
   status: "active" | "closed";
+  /** Die offenen Einsätze („E 1 …“), die ein Abschluss mit abschließt. */
+  openIncidents?: string[];
 }
 
 const noop = async () => {};
@@ -139,6 +141,7 @@ export function FrameOperationsOverview({
                     <FrameOperationLifecycleActions
                       name={frameOperation.name}
                       status={frameOperation.status}
+                      openIncidents={frameOperation.openIncidents}
                       onClose={() => onCloseFrameOperation(frameOperation.id)}
                       onReopen={() => onReopenFrameOperation(frameOperation.id)}
                     />
