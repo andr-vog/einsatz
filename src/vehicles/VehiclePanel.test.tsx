@@ -362,7 +362,13 @@ describe("VehiclePanel", () => {
         { id: "i1", number: 3, title: "Läufer", sectionName: "Nord" },
       ],
     });
-    expect(within(row("RK 83/1")).getByText("E 3 · Nord")).toBeInTheDocument();
+    expect(within(row("RK 83/1")).getByText(/^E 3 ·/)).toHaveTextContent(
+      "E 3 · Nord",
+    );
+    // Der Name bleibt, wie er heißt, auch im sonst großgeschriebenen Badge.
+    expect(within(row("RK 83/1")).getByText("Nord")).toHaveStyle({
+      textTransform: "none",
+    });
   });
 
   it("assigns a vehicle to an open Einsatz and returns it to the pool", async () => {
