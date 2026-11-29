@@ -52,6 +52,12 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   Status steht dann im ETB des Einsatzes, Zuweisungen nur im technischen
   Protokoll; das ETB des Rahmeneinsatzes erhält nur Eröffnung und Abschluss.
   Ansichtslinks zeigen eine Einsatzstelle nur als „E 3“.
+- **Abschnitte** als optionale Gruppierung der Einsätze (z. B. ein
+  Streckenabschnitt): Name eindeutig je Rahmeneinsatz, nicht löschbar.
+  Einsätze werden beim Anlegen oder danach einem Abschnitt zugeordnet; die
+  Einsatzliste lässt sich danach gruppieren und filtern („Ohne Abschnitt“
+  für den Rest), die Fahrzeugübersicht zeigt „E 3 · Nord“. Anlegen,
+  Umbenennen und Zuordnen stehen im technischen Protokoll.
 - **Live-Punkt** am Funkrufnamen jedes Kartenzeichens: grün bei einer
   Traccar-Position jünger als 3 Minuten, rot bei einer veralteten, grau ohne
   Tracker; auch auf der Karte der Ansichtslinks.
@@ -90,7 +96,6 @@ stehen an:
 - Passkeys – Voraussetzung, bevor die App im Netz erreichbar ist.
 - Fahrzeuge im Einsatz mit automatischer Übernahme des Traccar-Geräts aus den
   Stammdaten.
-- Abschnitte als optionale Gruppierung der Einsätze eines Rahmeneinsatzes.
 - Einsatzabschluss mit ETB und technischem Protokoll als PDF/A und Versand per
   E-Mail.
 
@@ -205,6 +210,9 @@ es den Nutzer nicht gibt oder das Konto nicht gesperrt ist.
 Jedes Update führt beim Start die Migrationen aus. Hinweise zu einzelnen
 Updates:
 
+- **Abschnitte (Migration `038_sections.sql`):** legt die Abschnitte an und
+  gibt jedem Einsatz einen optionalen Abschnitt; bestehende Einsätze bleiben
+  ohne Abschnitt.
 - **Einsätze (Migration `037_incidents.sql`):** legt die Einsätze unter dem
   Rahmeneinsatz an und stellt die Typen der Meilensteine bestehender
   ETB-Einträge auf `rahmeneinsatz-eröffnet`/`-geschlossen` um; die Texte
