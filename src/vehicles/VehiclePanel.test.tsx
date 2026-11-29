@@ -67,9 +67,12 @@ function setup(over: Partial<VehiclePanelProps> = {}) {
     onCreateSymbol: ok(),
     ...over,
   };
-  render(<VehiclePanel {...props} />);
+  const { rerender } = render(<VehiclePanel {...props} />);
+  rerenderPanel = (next) => rerender(<VehiclePanel {...next} />);
   return props;
 }
+
+let rerenderPanel: (props: VehiclePanelProps) => void;
 
 const row = (callSign: string) =>
   screen.getByRole("listitem", { name: callSign });
@@ -209,6 +212,28 @@ describe("VehiclePanel", () => {
     });
   });
 
+  it("marks an emptied Besatzung field invalid instead of saving 0", async () => {
+    const props = setup();
+    await openActions("RK 83/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Besatzung ändern" }),
+    );
+    const form = screen.getByRole("form", { name: "Besatzung von RK 83/1" });
+    await userEvent.clear(within(form).getByLabelText("UF"));
+    await userEvent.click(
+      within(form).getByRole("button", { name: "Speichern" }),
+    );
+
+    expect(props.onSetCrew).not.toHaveBeenCalled();
+    expect(within(form).getByLabelText("UF")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(
+      within(form).getByText("Bitte eine Zahl von 0 bis 99."),
+    ).toBeVisible();
+  });
+
   it("deploys a vehicle of the Stammdaten", async () => {
     const props = setup();
     await userEvent.click(
@@ -262,6 +287,20 @@ describe("VehiclePanel", () => {
     expect(props.onLinkSymbol).toHaveBeenCalledWith("ov2", null);
   });
 
+  it("offers a linked vehicle only to unlink, never a second Kartenzeichen", async () => {
+    setup();
+    await openActions("RK 85/1");
+    expect(
+      screen.queryByRole("menuitem", { name: "Kartenzeichen anlegen" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("menuitem", { name: "Mit Kartenzeichen verknüpfen" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: "Verknüpfung lösen" }),
+    ).toBeVisible();
+  });
+
   it("filters by status", async () => {
     setup();
     await userEvent.click(
@@ -272,6 +311,24 @@ describe("VehiclePanel", () => {
     );
     expect(screen.queryByRole("listitem", { name: "RK 83/1" })).toBeNull();
     expect(row("RK 85/1")).toBeVisible();
+  });
+
+  it("falls back to all vehicles once no vehicle has the filtered status any more", async () => {
+    const props = setup();
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Status filtern" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "3 – Einsatz übernommen" }),
+    );
+
+    rerenderPanel({ ...props, vehicles: [RTW, { ...KTW, status: 4 }] });
+
+    expect(row("RK 83/1")).toBeVisible();
+    expect(row("RK 85/1")).toBeVisible();
+    expect(
+      screen.getByRole("combobox", { name: "Status filtern" }),
+    ).toHaveValue("");
   });
 
   it("offers deploying and releasing only to Führung and Admin", async () => {
