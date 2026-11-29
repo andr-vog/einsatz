@@ -51,8 +51,14 @@ describe("VehiclesPanel", () => {
   it("lists the active Fahrzeuge with type, Gliederung, crew and Traccar device", () => {
     setup();
     expect(row("Rotkreuz Musterstadt 83/1")).toHaveTextContent(
-      /RTW.*OV Musterstadt.*0\/1\/1.*GPS RTW \(ID 7\)/,
+      /RTW.*OV Musterstadt.*0\/1\/1\/2.*GPS RTW \(ID 7\)/,
     );
+    // Die Besatzung als F/UF/E/G mit unterstrichener Gesamtstärke.
+    expect(
+      within(row("Rotkreuz Musterstadt 83/1")).getByText("2", {
+        selector: "u",
+      }),
+    ).toBeVisible();
     expect(screen.queryByText("Rotkreuz Musterstadt 85/1")).toBeNull();
   });
 

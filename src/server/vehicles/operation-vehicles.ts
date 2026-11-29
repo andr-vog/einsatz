@@ -6,6 +6,7 @@ import type { Crew } from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { isUniqueViolation } from "@/server/db/db";
 import { appendEntry } from "@/server/journal/journal";
+import { requireCrew } from "@/server/masterdata/vehicles";
 import {
   appendLogEntry,
   type OperationLogKind,
@@ -385,6 +386,46 @@ export async function acknowledgeSpeechRequest(
         ],
       },
       statusJournalTarget(vehicle),
+    );
+    return vehicle.operationId;
+  });
+}
+
+/**
+ * Ändert die Besatzung (F/UF/E, je 0 bis 99). Steht mit der bisherigen im
+ * ETB des Einsatzes und im technischen Einsatzprotokoll; bleibt sie gleich,
+ * geschieht nichts.
+ */
+export async function setVehicleCrew(
+  db: Db,
+  input: { id: string; crew: Crew; actor: string },
+): Promise<string> {
+  const crew = requireCrew(input.crew);
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    const before = formatStrength(vehicle.crew);
+    const after = formatStrength(crew);
+    if (before === after) return vehicle.operationId;
+    await tx.query(
+      `UPDATE operation_vehicles SET leaders = $2, sub_leaders = $3, crew = $4
+        WHERE id = $1`,
+      [vehicle.id, crew.leaders, crew.subLeaders, crew.crew],
+    );
+    await record(
+      tx,
+      vehicle,
+      input.actor,
+      {
+        journal: [
+          "besatzung-geändert",
+          `Besatzung ${vehicle.callSign}: ${after} (vorher ${before})`,
+        ],
+        log: [
+          "besatzung-geändert",
+          `Fahrzeug „${vehicle.callSign}“: Besatzung ${before} → ${after}`,
+        ],
+      },
+      vehicle.operationId,
     );
     return vehicle.operationId;
   });

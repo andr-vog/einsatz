@@ -15,11 +15,8 @@ import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { useActionRunner } from "@/app/useActionRunner";
 import type { SymbolComposition } from "@/map/composition";
-import {
-  type Crew,
-  formatCrew,
-  type VehicleType,
-} from "@/masterdata/master-data";
+import type { Crew, VehicleType } from "@/masterdata/master-data";
+import { StrengthFigures } from "@/strength/StrengthFigures";
 import type { VehicleFormValues } from "./actions";
 import { type DeviceOption, type UnitOption, VehicleForm } from "./VehicleForm";
 
@@ -132,7 +129,9 @@ export function VehiclesPanel({
                     unitName.get(vehicle.organizationalUnitId)) ||
                     "–"}
                 </Table.Td>
-                <Table.Td>{formatCrew(vehicle.defaultCrew)}</Table.Td>
+                <Table.Td>
+                  <StrengthFigures counts={vehicle.defaultCrew} />
+                </Table.Td>
                 <Table.Td>{deviceLabel(vehicle)}</Table.Td>
                 <Table.Td>
                   <Group gap="xs" justify="flex-end" wrap="nowrap">

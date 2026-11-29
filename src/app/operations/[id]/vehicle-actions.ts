@@ -1,12 +1,14 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import type { Crew } from "@/masterdata/master-data";
 import { operationOfVehicle } from "@/server/operations/operation-of";
 import {
   acknowledgeSpeechRequest,
   deployVehicle,
   releaseVehicle,
   requestSpeech,
+  setVehicleCrew,
   setVehicleStatus,
 } from "@/server/vehicles/operation-vehicles";
 import { operationAction } from "./operation-action";
@@ -93,6 +95,25 @@ export async function acknowledgeSpeechRequestAction(
     (db, user) =>
       acknowledgeSpeechRequest(db, {
         id: operationVehicleId,
+        actor: user.username,
+      }),
+  );
+}
+
+/** Ändert die Besatzung F/UF/E eines eingesetzten Fahrzeugs (auch Mitarbeit). */
+export async function setVehicleCrewAction(
+  operationVehicleId: string,
+  crew: Crew,
+): Promise<ActionResult> {
+  return operationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      operation: operationOfVehicle(operationVehicleId),
+    },
+    (db, user) =>
+      setVehicleCrew(db, {
+        id: operationVehicleId,
+        crew,
         actor: user.username,
       }),
   );

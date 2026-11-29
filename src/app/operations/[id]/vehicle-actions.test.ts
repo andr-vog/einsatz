@@ -47,6 +47,7 @@ const {
   deployVehicleAction,
   releaseVehicleAction,
   requestSpeechAction,
+  setVehicleCrewAction,
   setVehicleStatusAction,
 } = actions;
 
@@ -116,6 +117,27 @@ expectBadCallsRejected(
         ),
       ),
     ],
+    setVehicleCrewAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
+        setVehicleCrewAction(NOT_A_UUID, {
+          leaders: 0,
+          subLeaders: 1,
+          crew: 2,
+        }),
+      ),
+      ...[
+        { leaders: -1, subLeaders: 0, crew: 0 },
+        { leaders: 0, subLeaders: 0, crew: 100 },
+        "1/1/2",
+        null,
+      ].map((crew) =>
+        rejects(
+          `Besatzung ${JSON.stringify(crew)}`,
+          "Die Besatzung muss aus ganzen Zahlen von 0 bis 99 bestehen.",
+          (f) => setVehicleCrewAction(f.operationVehicleId, crew as never),
+        ),
+      ),
+    ],
     acknowledgeSpeechRequestAction: [
       rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
         acknowledgeSpeechRequestAction(NOT_A_UUID),
@@ -138,6 +160,7 @@ expectForeignObjectsRejected(
     setVehicleStatusAction: "takes no Einsatz-ID",
     requestSpeechAction: "takes no Einsatz-ID",
     acknowledgeSpeechRequestAction: "takes no Einsatz-ID",
+    setVehicleCrewAction: "takes no Einsatz-ID",
   },
   { db, actAs },
 );
@@ -230,6 +253,12 @@ describe("vehicle actions", () => {
       () => setVehicleStatusAction(deployed.id, 3),
       () => requestSpeechAction(deployed.id, 5),
       () => acknowledgeSpeechRequestAction(deployed.id),
+      () =>
+        setVehicleCrewAction(deployed.id, {
+          leaders: 1,
+          subLeaders: 1,
+          crew: 2,
+        }),
     ]) {
       await expect(call()).rejects.toMatchObject({ redirectTo: "/operations" });
     }
@@ -240,9 +269,21 @@ describe("vehicle actions", () => {
     expect(await requestSpeechAction(deployed.id, 0)).toEqual({});
     expect(await acknowledgeSpeechRequestAction(deployed.id)).toEqual({});
     expect(
+      await setVehicleCrewAction(deployed.id, {
+        leaders: 1,
+        subLeaders: 1,
+        crew: 2,
+      }),
+    ).toEqual({});
+    expect(
       (await listEntries(db(), other.id))
         .filter((e) => e.author === "carla")
         .map((e) => e.type),
-    ).toEqual(["fahrzeugstatus", "sprechwunsch", "sprechwunsch-quittiert"]);
+    ).toEqual([
+      "fahrzeugstatus",
+      "sprechwunsch",
+      "sprechwunsch-quittiert",
+      "besatzung-geändert",
+    ]);
   });
 });

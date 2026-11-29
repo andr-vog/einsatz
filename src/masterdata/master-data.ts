@@ -27,6 +27,3 @@ export interface Crew {
   subLeaders: number;
   crew: number;
 }
-
-export const formatCrew = ({ leaders, subLeaders, crew }: Crew) =>
-  `${leaders}/${subLeaders}/${crew}`;
