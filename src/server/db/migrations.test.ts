@@ -397,6 +397,38 @@ describe("migrate", () => {
     ).rejects.toThrow();
   });
 
+  it("renames the NOT NULL constraints of the Rahmeneinsatz, and can run again", async () => {
+    const db = await emptyDb();
+    await migrate(db);
+    const rename = loadMigrations().find(
+      (m) => m.name === "039_not_null_constraint_names.sql",
+    );
+    if (!rename) throw new Error("Migration 039 fehlt.");
+
+    // Ein zweiter Lauf findet nichts mehr umzubenennen. Vor Postgres 18
+    // haben NOT-NULL-Constraints keinen Namen; dort findet schon der erste nichts.
+    await expect(db.exec(rename.sql)).resolves.not.toThrow();
+
+    const { rows: leftovers } = await db.query<{ name: string }>(
+      `SELECT conname::text AS name FROM pg_constraint
+        WHERE connamespace = 'public'::regnamespace
+          AND conname ~ '^operations?_'`,
+    );
+    expect(leftovers).toEqual([]);
+    // Wo es sie gibt, heißen sie wie in einer frisch angelegten Tabelle.
+    const { rows: named } = await db.query<{ name: string; expected: string }>(
+      `SELECT c.conname::text AS name,
+              format('%s_%s_not_null', t.relname, a.attname) AS expected
+         FROM pg_constraint c
+         JOIN pg_class t ON t.oid = c.conrelid
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'n'
+          AND c.connamespace = 'public'::regnamespace
+          AND (t.relname LIKE 'frame\\_operation%' OR a.attname = 'frame_operation_id')`,
+    );
+    for (const { name, expected } of named) expect(name).toBe(expected);
+  });
+
   it("names the milestones of the Rahmeneinsatz rahmeneinsatz-… and adds the Einsatz", async () => {
     const db = await emptyDb();
     await migrate(
