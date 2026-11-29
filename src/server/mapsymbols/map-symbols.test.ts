@@ -7,6 +7,7 @@ import {
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { createIncident, getIncident } from "@/server/incidents/incidents";
 import {
   applyTraccarPositions,
   assignTraccarDevice,
@@ -211,6 +212,35 @@ describe("map symbols repository", () => {
     await deleteMapSymbol(db, symbol.frameOperationId, symbol.id, "anna", true);
     expect(await listMapSymbols(db, op.id)).toHaveLength(0);
     expect(await listLogEntries(db, op.id)).toHaveLength(0);
+  });
+
+  it("records that it was the Einsatzstelle of an Einsatz, which keeps no site", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer",
+      site: { lat: 1, lng: 2 },
+      actor: "anna",
+    });
+
+    await deleteMapSymbol(
+      db,
+      op.id,
+      incident.mapSymbolId as string,
+      "bernd",
+      false,
+    );
+
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "einsatz-geändert",
+      actor: "bernd",
+      text: "Einsatzstelle von Einsatz 1 gelöscht",
+    });
+    expect((await getIncident(db, incident.id))?.mapSymbolId).toBeNull();
   });
 
   it("records the release when the deleted symbol followed a Traccar device", async () => {
