@@ -245,6 +245,7 @@ describe("loginAction with a second factor", () => {
           httpOnly: true,
           sameSite: "strict",
           path: "/login",
+          maxAge: 15 * 60,
         }),
       });
       expect(state.cookieJar.get("einsatz_session")).toBeUndefined();
@@ -264,6 +265,7 @@ describe("loginAction with a second factor", () => {
     expect(await loginTo("anna")).toMatchObject({
       redirectTo: "/login/zweiter-faktor",
     });
+    expect(challengeCookie()?.options).toMatchObject({ maxAge: 5 * 60 });
     expect(state.cookieJar.get("einsatz_session")).toBeUndefined();
   });
 });

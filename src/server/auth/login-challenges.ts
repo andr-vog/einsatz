@@ -5,7 +5,15 @@ import type { Role } from "./users";
 /** Wofür die Vor-Anmeldung steht: zweiten Faktor eingeben oder TOTP einrichten. */
 export type ChallengePurpose = "zweiter-faktor" | "einrichtung";
 
-export const CHALLENGE_TTL_MS = 5 * 60_000;
+/**
+ * So lange gilt eine Vor-Anmeldung: für die Code-Eingabe 5 Minuten, für die
+ * Pflicht-Einrichtung 15, damit Zeit bleibt, eine Authenticator-App zu
+ * installieren.
+ */
+export const CHALLENGE_TTL_MS: Record<ChallengePurpose, number> = {
+  "zweiter-faktor": 5 * 60_000,
+  einrichtung: 15 * 60_000,
+};
 export const CHALLENGE_MAX_ATTEMPTS = 5;
 
 export interface Challenge {
@@ -36,7 +44,7 @@ export async function createChallenge(
       hashChallengeToken(token),
       userId,
       purpose,
-      new Date(now.getTime() + CHALLENGE_TTL_MS).toISOString(),
+      new Date(now.getTime() + CHALLENGE_TTL_MS[purpose]).toISOString(),
     ],
   );
   return token;

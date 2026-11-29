@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
 import { freshDb } from "@/test/db";
 import {
-  CHALLENGE_MAX_ATTEMPTS,
   CHALLENGE_TTL_MS,
   claimChallengeAttempt,
   createChallenge,
@@ -25,7 +24,7 @@ describe("login challenges", () => {
   it("hold who is logging in, for what, for 5 minutes", async () => {
     const db = await freshDb();
     const user = await anna(db);
-    expect(CHALLENGE_TTL_MS).toBe(5 * 60_000);
+    expect(CHALLENGE_TTL_MS["zweiter-faktor"]).toBe(5 * 60_000);
 
     const token = await createChallenge(db, user.id, "zweiter-faktor", NOW);
 
@@ -42,7 +41,7 @@ describe("login challenges", () => {
         db,
         token,
         "zweiter-faktor",
-        new Date(NOW.getTime() + CHALLENGE_TTL_MS),
+        new Date(NOW.getTime() + CHALLENGE_TTL_MS["zweiter-faktor"]),
       ),
     ).toBeNull();
     expect(
@@ -90,7 +89,7 @@ describe("login challenges", () => {
     const db = await freshDb();
     const user = await anna(db);
     const token = await createChallenge(db, user.id, "zweiter-faktor", NOW);
-    const later = new Date(NOW.getTime() + CHALLENGE_TTL_MS);
+    const later = new Date(NOW.getTime() + CHALLENGE_TTL_MS["zweiter-faktor"]);
     expect(
       await db.transaction((tx) =>
         claimChallengeAttempt(tx, token, "zweiter-faktor", later),
@@ -120,6 +119,22 @@ describe("login challenges", () => {
     expect(await findChallenge(db, other, "zweiter-faktor", NOW)).toBeNull();
   });
 
+  it("give the setup 15 minutes, time enough to install an Authenticator app", async () => {
+    const db = await freshDb();
+    const user = await anna(db);
+    expect(CHALLENGE_TTL_MS.einrichtung).toBe(15 * 60_000);
+    const token = await createChallenge(db, user.id, "einrichtung", NOW);
+    const minutesLater = (minutes: number) =>
+      new Date(NOW.getTime() + minutes * 60_000);
+
+    expect(
+      await findChallenge(db, token, "einrichtung", minutesLater(14.9)),
+    ).not.toBeNull();
+    expect(
+      await findChallenge(db, token, "einrichtung", minutesLater(15)),
+    ).toBeNull();
+  });
+
   it("clears expired challenges when a new one is made", async () => {
     const db = await freshDb();
     const user = await anna(db);
@@ -128,7 +143,7 @@ describe("login challenges", () => {
       db,
       user.id,
       "zweiter-faktor",
-      new Date(NOW.getTime() + CHALLENGE_TTL_MS + 1),
+      new Date(NOW.getTime() + CHALLENGE_TTL_MS["zweiter-faktor"] + 1),
     );
     const { rows } = await db.query("SELECT 1 FROM login_challenges");
     expect(rows).toHaveLength(1);
