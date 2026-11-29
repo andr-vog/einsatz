@@ -14,6 +14,7 @@ import { type StationView, StrengthPanel } from "@/strength/StrengthPanel";
 import type { StrengthValues } from "@/strength/strength";
 import { totalOf } from "@/strength/total";
 import { VehiclePanel, type VehiclePanelProps } from "@/vehicles/VehiclePanel";
+import { freePosition } from "./free-position";
 import { LageansichtShell } from "./LageansichtShell";
 import { liveState } from "./live-state";
 import { MainViewBar } from "./MainViewBar";
@@ -143,10 +144,16 @@ export function SituationWorkspace({
   const now = useStalenessClock();
   const mapRef = useRef<SituationMapHandle>(null);
   // Wohin ein neues Kartenzeichen eines Fahrzeugs kommt: in die Mitte des
-  // Kartenausschnitts, sonst des Standardausschnitts; verschieben lässt es
-  // sich danach auf der Lagekarte.
+  // Kartenausschnitts (sonst des Standardausschnitts), oder liegt dort schon
+  // eines, auf den nächsten freien Platz daneben; verschieben lässt es sich
+  // danach auf der Lagekarte.
   const symbolPosition = () =>
-    mapRef.current?.getView() ?? mapProps.operationDefaultView ?? FALLBACK_VIEW;
+    freePosition(
+      mapRef.current?.getView() ??
+        mapProps.operationDefaultView ??
+        FALLBACK_VIEW,
+      mapProps.symbols,
+    );
   const saveDefaultView = async (): Promise<ActionResult> => {
     const view = mapRef.current?.getView();
     if (!view) return { error: MAP_LOADING };
