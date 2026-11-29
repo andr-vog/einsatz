@@ -1,0 +1,498 @@
+import { describe, expect, it } from "vitest";
+import type { Db } from "@/server/db/db";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import {
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
+import { listEntries, listIncidentEntries } from "@/server/journal/journal";
+import {
+  createMapSymbol,
+  listMapSymbols,
+} from "@/server/mapsymbols/map-symbols";
+import { ValidationError } from "@/server/validation";
+import { berlinTimeOfDay } from "@/strength/strength";
+import { freshDb } from "@/test/db";
+import {
+  closeIncident,
+  createIncident,
+  getIncident,
+  INCIDENT_SITE_COMPOSITION,
+  listIncidents,
+  reopenIncident,
+  updateIncident,
+} from "./incidents";
+
+async function setUp(db: Db) {
+  const op = await insertFrameOperation(db, {
+    name: "Marathon",
+    description: null,
+  });
+  return op.id;
+}
+
+const create = (
+  db: Db,
+  frameOperationId: string,
+  input: Partial<Parameters<typeof createIncident>[1]> = {},
+) =>
+  createIncident(db, {
+    frameOperationId,
+    title: "Verletzter Läufer km 23",
+    actor: "anna",
+    ...input,
+  });
+
+const logTexts = async (db: Db, op: string) =>
+  (await listLogEntries(db, op)).map((e) => [e.kind, e.text, e.actor]);
+
+describe("createIncident", () => {
+  it("numbers the Einsätze per Rahmeneinsatz from 1", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const other = await setUp(db);
+
+    const a = await create(db, op);
+    const b = await create(db, op, { title: "Kreislauf km 30" });
+    const c = await create(db, other);
+
+    expect([a.number, b.number, c.number]).toEqual([1, 2, 1]);
+  });
+
+  it("stores the trimmed details, open, reported at creation unless told otherwise", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    const incident = await create(db, op, {
+      title: "  Verletzter Läufer km 23 ",
+      keyword: " RD 1 ",
+      address: " Hauptstraße 23 ",
+      reporter: " Streckenposten 5 ",
+    });
+
+    expect(incident).toMatchObject({
+      frameOperationId: op,
+      number: 1,
+      title: "Verletzter Läufer km 23",
+      keyword: "RD 1",
+      address: "Hauptstraße 23",
+      reporter: "Streckenposten 5",
+      mapSymbolId: null,
+      openedBy: "anna",
+      closedAt: null,
+      closedBy: null,
+      status: "open",
+    });
+    expect(incident.reportedAt.getTime()).toBe(incident.openedAt.getTime());
+    expect(await getIncident(db, incident.id)).toEqual(incident);
+  });
+
+  it("stores blank optional details as absent", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    const incident = await create(db, op, {
+      keyword: " ",
+      address: "",
+      reporter: null,
+    });
+
+    expect(incident).toMatchObject({
+      keyword: null,
+      address: null,
+      reporter: null,
+    });
+  });
+
+  it("refuses a blank title and writes nothing", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    await expect(create(db, op, { title: "  " })).rejects.toThrow(
+      "Die Bezeichnung darf nicht leer sein.",
+    );
+    expect(await listIncidents(db, op)).toEqual([]);
+    expect(await listEntries(db, op)).toEqual([]);
+  });
+
+  it("keeps an earlier reporting time (Nachtragung) but none in the future", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const earlier = new Date(Date.now() - 20 * 60_000);
+
+    const incident = await create(db, op, { reportedAt: earlier });
+    expect(incident.reportedAt.getTime()).toBe(earlier.getTime());
+
+    await expect(
+      create(db, op, { reportedAt: new Date(Date.now() + 10 * 60_000) }),
+    ).rejects.toThrow("Der Meldezeitpunkt liegt in der Zukunft.");
+  });
+
+  it("writes only the opening into the ETB of the Rahmeneinsatz, and the technical log", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    await create(db, op, {
+      keyword: "RD 1",
+      address: "Hauptstraße 23",
+      reporter: "Streckenposten 5",
+    });
+
+    const entries = await listEntries(db, op);
+    expect(entries.map((e) => [e.type, e.text, e.author])).toEqual([
+      [
+        "einsatz-eröffnet",
+        "Einsatz 1 eröffnet: Verletzter Läufer km 23 – Stichwort RD 1 – Ort: Hauptstraße 23 – Melder: Streckenposten 5",
+        "anna",
+      ],
+    ]);
+    expect(await logTexts(db, op)).toEqual([
+      ["einsatz-eröffnet", entries[0].text, "anna"],
+    ]);
+  });
+
+  it("names a deviating reporting time in the opening", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    const reportedAt = new Date(Date.now() - 60 * 60_000);
+    await create(db, op, { reportedAt });
+
+    expect((await listEntries(db, op))[0].text).toBe(
+      `Einsatz 1 eröffnet: Verletzter Läufer km 23 – gemeldet ${berlinTimeOfDay(reportedAt)}`,
+    );
+  });
+
+  it("makes the free text the first entry of the Einsatz's own ETB", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    const incident = await create(db, op, {
+      freeText: "Läufer gestürzt, ansprechbar",
+    });
+
+    expect(
+      (await listIncidentEntries(db, incident.id)).map((e) => [
+        e.number,
+        e.type,
+        e.text,
+        e.author,
+      ]),
+    ).toEqual([[1, "manuell", "Läufer gestürzt, ansprechbar", "anna"]]);
+    expect(await listEntries(db, op)).toHaveLength(1);
+  });
+
+  it("places an Einsatzstelle on the map when given a position", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    await create(db, op);
+
+    const incident = await create(db, op, {
+      site: { lat: 53.55, lng: 10.0 },
+    });
+
+    const symbols = await listMapSymbols(db, op);
+    expect(symbols).toEqual([
+      expect.objectContaining({
+        id: incident.mapSymbolId,
+        lat: 53.55,
+        lng: 10.0,
+        composition: { ...INCIDENT_SITE_COMPOSITION, text: "E 2" },
+      }),
+    ]);
+  });
+
+  it("takes an existing Kartenzeichen of the Rahmeneinsatz as Einsatzstelle", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op,
+      composition: { text: "UHSt 3" },
+      lat: 1,
+      lng: 2,
+    });
+
+    const incident = await create(db, op, {
+      site: { mapSymbolId: symbol.id },
+    });
+
+    expect(incident.mapSymbolId).toBe(symbol.id);
+    expect(await listMapSymbols(db, op)).toHaveLength(1);
+  });
+
+  it("refuses a Kartenzeichen of another Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const other = await setUp(db);
+    const foreign = await createMapSymbol(db, {
+      frameOperationId: other,
+      composition: {},
+      lat: 1,
+      lng: 2,
+    });
+
+    await expect(
+      create(db, op, { site: { mapSymbolId: foreign.id } }),
+    ).rejects.toThrow("Kartenzeichen nicht gefunden.");
+    expect(await listIncidents(db, op)).toEqual([]);
+  });
+
+  it("refuses a Kartenzeichen that is the Einsatzstelle of another open Einsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const first = await create(db, op, { site: { lat: 1, lng: 2 } });
+
+    await expect(
+      create(db, op, { site: { mapSymbolId: first.mapSymbolId as string } }),
+    ).rejects.toThrow(
+      "Dieses Kartenzeichen ist schon die Einsatzstelle von Einsatz 1.",
+    );
+  });
+
+  it("refuses a closed Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    await setFrameOperationStatus(db, op, "closed");
+
+    await expect(create(db, op)).rejects.toThrow(
+      "Der Rahmeneinsatz ist abgeschlossen.",
+    );
+  });
+
+  it("gives concurrent Einsätze distinct numbers", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    const created = await Promise.all(
+      Array.from({ length: 5 }, () => create(db, op)),
+    );
+
+    expect(created.map((i) => i.number).sort()).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe("updateIncident", () => {
+  it("changes the details and logs each change technically, not in the ETB", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op, { keyword: "RD 1" });
+
+    const updated = await updateIncident(db, {
+      id: incident.id,
+      title: "Verletzter Läufer km 24",
+      keyword: "RD 2",
+      address: "Hauptstraße 30",
+      reporter: null,
+      reportedAt: incident.reportedAt,
+      actor: "bernd",
+    });
+
+    expect(updated).toMatchObject({
+      title: "Verletzter Läufer km 24",
+      keyword: "RD 2",
+      address: "Hauptstraße 30",
+    });
+    expect(await listEntries(db, op)).toHaveLength(1);
+    expect((await logTexts(db, op)).at(-1)).toEqual([
+      "einsatz-geändert",
+      "Einsatz 1 geändert: Bezeichnung „Verletzter Läufer km 23“ → „Verletzter Läufer km 24“; Stichwort „RD 1“ → „RD 2“; Ort „–“ → „Hauptstraße 30“",
+      "bernd",
+    ]);
+  });
+
+  it("moves the Einsatzstelle to another Kartenzeichen or drops it", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op, { site: { lat: 1, lng: 2 } });
+    const uhst = await createMapSymbol(db, {
+      frameOperationId: op,
+      composition: { text: "UHSt 3" },
+      lat: 3,
+      lng: 4,
+    });
+    const details = {
+      id: incident.id,
+      title: incident.title,
+      keyword: null,
+      address: null,
+      reporter: null,
+      reportedAt: incident.reportedAt,
+      actor: "bernd",
+    };
+
+    const moved = await updateIncident(db, {
+      ...details,
+      mapSymbolId: uhst.id,
+    });
+    expect(moved.mapSymbolId).toBe(uhst.id);
+    const dropped = await updateIncident(db, { ...details, mapSymbolId: null });
+    expect(dropped.mapSymbolId).toBeNull();
+
+    expect((await logTexts(db, op)).slice(-2).map((l) => l[1])).toEqual([
+      "Einsatz 1 geändert: Einsatzstelle „E 1“ → „UHSt 3“",
+      "Einsatz 1 geändert: Einsatzstelle „UHSt 3“ → „–“",
+    ]);
+  });
+
+  it("logs nothing when nothing changes", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+
+    await updateIncident(db, {
+      id: incident.id,
+      title: incident.title,
+      keyword: null,
+      address: null,
+      reporter: null,
+      reportedAt: incident.reportedAt,
+      actor: "bernd",
+    });
+
+    expect(await logTexts(db, op)).toHaveLength(1);
+  });
+
+  it("refuses a closed Einsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+    await closeIncident(db, { id: incident.id, actor: "anna" });
+
+    await expect(
+      updateIncident(db, {
+        id: incident.id,
+        title: "Neu",
+        keyword: null,
+        address: null,
+        reporter: null,
+        reportedAt: incident.reportedAt,
+        actor: "anna",
+      }),
+    ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
+  });
+});
+
+describe("closeIncident and reopenIncident", () => {
+  it("closes an open Einsatz with an entry in the Rahmen-ETB and the log", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+
+    const closed = await closeIncident(db, { id: incident.id, actor: "carla" });
+
+    expect(closed).toMatchObject({ status: "closed", closedBy: "carla" });
+    expect(closed.closedAt).toBeInstanceOf(Date);
+    expect((await listEntries(db, op)).map((e) => [e.type, e.text])).toEqual([
+      ["einsatz-eröffnet", "Einsatz 1 eröffnet: Verletzter Läufer km 23"],
+      [
+        "einsatz-abgeschlossen",
+        "Einsatz 1 abgeschlossen: Verletzter Läufer km 23",
+      ],
+    ]);
+    expect((await logTexts(db, op)).at(-1)).toEqual([
+      "einsatz-abgeschlossen",
+      "Einsatz 1 abgeschlossen: Verletzter Läufer km 23",
+      "carla",
+    ]);
+  });
+
+  it("refuses to close a closed Einsatz again", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+    await closeIncident(db, { id: incident.id, actor: "carla" });
+
+    await expect(
+      closeIncident(db, { id: incident.id, actor: "carla" }),
+    ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
+    expect(await listEntries(db, op)).toHaveLength(2);
+  });
+
+  it("reopens a closed Einsatz with „Einsatz 1 wieder geöffnet“", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+    await closeIncident(db, { id: incident.id, actor: "carla" });
+
+    const reopened = await reopenIncident(db, {
+      id: incident.id,
+      actor: "chef",
+    });
+
+    expect(reopened).toMatchObject({
+      status: "open",
+      closedAt: null,
+      closedBy: null,
+    });
+    expect((await listEntries(db, op)).at(-1)).toMatchObject({
+      type: "einsatz-wieder-geöffnet",
+      text: "Einsatz 1 wieder geöffnet: Verletzter Läufer km 23",
+      author: "chef",
+    });
+    expect((await logTexts(db, op)).at(-1)).toEqual([
+      "einsatz-wieder-geöffnet",
+      "Einsatz 1 wieder geöffnet: Verletzter Läufer km 23",
+      "chef",
+    ]);
+  });
+
+  it("refuses to reopen an open Einsatz", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+
+    await expect(
+      reopenIncident(db, { id: incident.id, actor: "chef" }),
+    ).rejects.toThrow("Einsatz 1 ist nicht abgeschlossen.");
+  });
+
+  it("refuses an unknown Einsatz", async () => {
+    const db = await freshDb();
+
+    await expect(
+      closeIncident(db, {
+        id: "00000000-0000-4000-8000-000000000000",
+        actor: "carla",
+      }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it("refuses changes once the Rahmeneinsatz is closed", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+    await setFrameOperationStatus(db, op, "closed");
+
+    await expect(
+      closeIncident(db, { id: incident.id, actor: "carla" }),
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
+  });
+});
+
+describe("listIncidents", () => {
+  it("lists the Einsätze of one Rahmeneinsatz by number", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const other = await setUp(db);
+    await create(db, op, { title: "A" });
+    await create(db, other, { title: "Fremd" });
+    await create(db, op, { title: "B" });
+
+    expect((await listIncidents(db, op)).map((i) => i.title)).toEqual([
+      "A",
+      "B",
+    ]);
+  });
+});
+
+describe("the incidents table", () => {
+  it("cannot be deleted from", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    await create(db, op);
+
+    await expect(db.query("DELETE FROM incidents")).rejects.toThrow(
+      /nicht löschen/,
+    );
+  });
+});

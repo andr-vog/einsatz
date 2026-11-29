@@ -137,6 +137,24 @@ export async function lockFrameOperation(
     throw new ValidationError("Der Rahmeneinsatz existiert nicht mehr.");
 }
 
+/**
+ * Sperrt einen aktiven Rahmeneinsatz für eine Änderung (`FOR UPDATE`); einen
+ * abgeschlossenen oder unbekannten weist sie ab. Nur in einer Transaktion.
+ */
+export async function lockOpenFrameOperation(
+  tx: Queryable,
+  frameOperationId: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ status: string }>(
+    "SELECT status FROM frame_operations WHERE id = $1 FOR UPDATE",
+    [frameOperationId],
+  );
+  if (!rows[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
+  if (rows[0].status !== "active") {
+    throw new ValidationError("Der Rahmeneinsatz ist abgeschlossen.");
+  }
+}
+
 export async function setFrameOperationStatus(
   db: Queryable,
   id: string,
