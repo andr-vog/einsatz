@@ -42,7 +42,7 @@ Entscheidungen für die erste Umsetzung (Branch `feature/fahrzeuguebersicht`), s
 ### Nach `13`
 
 - Der Pool des Rahmeneinsatzes sind seine eingesetzten Fahrzeuge; der Status liegt am Pool-Eintrag und bleibt im Rahmeneinsatz sichtbar, auch während das Fahrzeug einem Einsatz zugewiesen ist. Die Zuweisung an einen Einsatz kommt als eigene Spalte hinzu.
-- Wohin ein Statuswechsel im ETB geht, entscheidet eine einzige Stelle im Code (`statusJournalTarget`): heute das ETB des (Rahmen-)Einsatzes, nach `13` das ETB des Einsatzes, dem das Fahrzeug zugewiesen ist, für ein Fahrzeug im Pool kein ETB. Ins technische Protokoll des Rahmeneinsatzes geht jeder Statuswechsel. Einträge, die vorher im heutigen ETB standen, bleiben dort.
+- Wohin ein Statuswechsel im ETB geht, entscheidet eine einzige Stelle im Code (`statusJournalTarget`): seit `13` (Schritt 2) das ETB des Einsatzes, dem das Fahrzeug zugewiesen ist, für ein Fahrzeug im Pool kein ETB; vorher war es das ETB des Rahmeneinsatzes. Ins technische Protokoll des Rahmeneinsatzes geht jeder Statuswechsel. Einträge, die vorher im heutigen ETB standen, bleiben dort.
 - Einsetzen und Herauslösen in den bzw. aus dem Pool bleiben im ETB und im technischen Protokoll des Rahmeneinsatzes, ebenso Änderungen der Besatzung; die Zuweisung an einen Einsatz und die Rückkehr in den Pool sind rein technisch (`13`).
 
 ## Akzeptanzkriterien

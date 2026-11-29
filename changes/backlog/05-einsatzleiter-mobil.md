@@ -14,7 +14,7 @@ Einsatzleiter sehen unterwegs auf Handy oder Tablet die Lagekarte und die laufen
 ## Inhalt
 
 - Liste der laufenden Einsätze; nach `13` die laufenden Rahmeneinsätze, darunter ihre offenen Einsätze.
-- Pro Einsatz: Lagekarte nur lesend mit Live-Updates, Kräfteübersicht als Summen (sobald `06` umgesetzt ist), Patienten- und Betroffenenzahlen (sobald `08` umgesetzt ist).
+- Pro Rahmeneinsatz: Lagekarte nur lesend mit Live-Updates (Einsatzstellen wie auf einem Ansichtslink nur als „E 3“, sofern nicht anders entschieden), die offenen Einsätze ohne ETB (Server-Funktion `listIncidents` aus `13` wiederverwenden), Kräfteübersicht als Summen (sobald `06` umgesetzt ist), Patienten- und Betroffenenzahlen (sobald `08` umgesetzt ist).
 - Kein ETB, keine Personennamen, keine Verwaltung.
 - Für Handybedienung optimiert (große Bedienelemente, gut lesbar bei Sonnenlicht).
 
