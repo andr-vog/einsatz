@@ -183,7 +183,7 @@ describe("SituationWorkspace", () => {
       ).toHaveTextContent("Kartenzeichen „85-1“");
       expect(
         vehicles.getByRole("region", { name: "Summen" }),
-      ).toHaveTextContent(/Stellen \(Stärkemeldungen\).*1 Stelle/);
+      ).toHaveTextContent(/Stellen: 1 \(/);
       // Manuell verortet: der Live-Punkt ist grau.
       expect(
         within(vehicles.getByRole("listitem", { name: "RK 83/1" })).getByRole(

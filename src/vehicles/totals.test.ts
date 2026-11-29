@@ -12,7 +12,7 @@ const vehicle = (
 });
 
 describe("vehicleTotals", () => {
-  it("counts the vehicles and adds up the Besatzung per status, in FMS order", () => {
+  it("counts the vehicles per status in FMS order, and adds up the Besatzung of all", () => {
     const totals = vehicleTotals([
       vehicle(3, 0, 1, 2),
       vehicle(2, 1, 1, 2),
@@ -21,9 +21,9 @@ describe("vehicleTotals", () => {
     ]);
 
     expect(totals.byStatus).toEqual([
-      { status: 2, vehicles: 1, crew: { leaders: 1, subLeaders: 1, crew: 2 } },
-      { status: 3, vehicles: 2, crew: { leaders: 0, subLeaders: 2, crew: 3 } },
-      { status: 6, vehicles: 1, crew: { leaders: 0, subLeaders: 0, crew: 2 } },
+      { status: 2, vehicles: 1 },
+      { status: 3, vehicles: 2 },
+      { status: 6, vehicles: 1 },
     ]);
     expect(totals.total).toEqual({
       vehicles: 4,
@@ -47,7 +47,7 @@ describe("vehicleTotals", () => {
     const a = vehicleTotals(vehicles);
     const b = vehicleTotals(vehicles.toReversed());
     expect(a).toEqual(b);
-    const sum = a.byStatus.reduce((n, row) => n + row.crew.crew, 0);
-    expect(sum).toBe(a.total.crew.crew);
+    const count = a.byStatus.reduce((n, row) => n + row.vehicles, 0);
+    expect(count).toBe(a.total.vehicles);
   });
 });

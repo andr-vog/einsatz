@@ -10,7 +10,6 @@ export interface CountedVehicle {
 export interface VehicleTotalRow {
   status: number;
   vehicles: number;
-  crew: Crew;
 }
 
 export interface VehicleTotals {
@@ -28,18 +27,16 @@ const add = (sum: Crew, crew: Crew): Crew => ({
 });
 
 /**
- * Fahrzeuge je Status und ihre Besatzung als F/UF/E zusammengezählt, dazu
- * die Summe über alle. Getrennt von der Summe der Stärkemeldungen: Beide
- * stehen nebeneinander, zusammengezählt werden sie nie.
+ * Fahrzeuge je Status, dazu ihre Zahl und ihre Besatzung als F/UF/E über
+ * alle. Getrennt von der Summe der Stärkemeldungen: Beide stehen
+ * nebeneinander, zusammengezählt werden sie nie.
  */
 export function vehicleTotals(vehicles: CountedVehicle[]): VehicleTotals {
   const rows = new Map<number, VehicleTotalRow>();
-  for (const { status, crew } of vehicles) {
-    const row = rows.get(status) ?? { status, vehicles: 0, crew: noCrew() };
+  for (const { status } of vehicles) {
     rows.set(status, {
       status,
-      vehicles: row.vehicles + 1,
-      crew: add(row.crew, crew),
+      vehicles: (rows.get(status)?.vehicles ?? 0) + 1,
     });
   }
   const order = (status: number) =>
