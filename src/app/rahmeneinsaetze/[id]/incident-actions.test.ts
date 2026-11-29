@@ -31,6 +31,7 @@ import {
   listIncidents,
 } from "@/server/incidents/incidents";
 import { listEntries, listIncidentEntries } from "@/server/journal/journal";
+import { createSection } from "@/server/sections/sections";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -139,6 +140,14 @@ expectBadCallsRejected(
           freeText: 7 as never,
         }),
       ),
+      rejects("an unknown Abschnitt", "Abschnitt nicht gefunden.", (f) =>
+        createIncidentAction(f.frameOperationId, {
+          ...INPUT,
+          site: null,
+          sectionId: UNKNOWN,
+          freeText: null,
+        }),
+      ),
       rejects("no details", "Ungültige Angaben zum Einsatz.", (f) =>
         createIncidentAction(f.frameOperationId, null as never),
       ),
@@ -158,6 +167,9 @@ expectBadCallsRejected(
             ...INPUT,
             mapSymbolId: UNKNOWN,
           }),
+      ),
+      rejects("an unknown Abschnitt", "Abschnitt nicht gefunden.", (f) =>
+        updateIncidentAction(f.incidentId, { ...INPUT, sectionId: UNKNOWN }),
       ),
     ],
     closeIncidentAction: [
@@ -253,6 +265,58 @@ describe("incident actions", () => {
       status: "closed",
       closedBy: "carla",
     });
+  });
+
+  it("puts an Einsatz into an Abschnitt of its own Rahmeneinsatz only", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "Triathlon",
+      description: null,
+    });
+    const nord = await createSection(db(), {
+      frameOperationId: op.id,
+      name: "Nord",
+      actor: "anna",
+    });
+    const foreign = await createSection(db(), {
+      frameOperationId: other.id,
+      name: "Nord",
+      actor: "anna",
+    });
+
+    expect(
+      await createIncidentAction(op.id, {
+        ...INPUT,
+        site: null,
+        sectionId: foreign.id,
+        freeText: null,
+      }),
+    ).toEqual({ error: "Abschnitt nicht gefunden." });
+    expect(
+      await createIncidentAction(op.id, {
+        ...INPUT,
+        site: null,
+        sectionId: nord.id,
+        freeText: null,
+      }),
+    ).toEqual({});
+    const [incident] = await listIncidents(db(), op.id);
+    expect(incident.sectionId).toBe(nord.id);
+
+    expect(
+      await updateIncidentAction(incident.id, {
+        ...INPUT,
+        sectionId: foreign.id,
+      }),
+    ).toEqual({ error: "Abschnitt nicht gefunden." });
+    expect(
+      await updateIncidentAction(incident.id, { ...INPUT, sectionId: null }),
+    ).toEqual({});
+    expect((await getIncident(db(), incident.id))?.sectionId).toBeNull();
   });
 
   it("lets only Führung and Admin reopen an Einsatz", async () => {

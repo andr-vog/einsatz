@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { createVehicle } from "@/server/masterdata/vehicles";
+import { createSection } from "@/server/sections/sections";
 import {
   deployVehicle,
   releaseVehicle,
@@ -10,6 +11,7 @@ import { aJournalAndStrength } from "@/test/frame-operation-fixture";
 import {
   frameOperationOfEntry,
   frameOperationOfIncident,
+  frameOperationOfSection,
   frameOperationOfStation,
   frameOperationOfStrengthReport,
   frameOperationOfVehicle,
@@ -34,6 +36,7 @@ describe("the Rahmeneinsatz of an object", () => {
     for (const of of [
       frameOperationOfEntry,
       frameOperationOfIncident,
+      frameOperationOfSection,
       frameOperationOfStation,
       frameOperationOfStrengthReport,
       frameOperationOfVehicle,
@@ -85,5 +88,21 @@ describe("the Rahmeneinsatz of an Einsatz", () => {
     expect(await frameOperationOfIncident(incident.id)(db)).toBe(op.id);
     await closeIncident(db, { id: incident.id, actor: "anna" });
     expect(await frameOperationOfIncident(incident.id)(db)).toBe(op.id);
+  });
+});
+
+describe("the Rahmeneinsatz of an Abschnitt", () => {
+  it("is found from the Abschnitt", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    const section = await createSection(db, {
+      frameOperationId: op.id,
+      name: "Nord",
+      actor: "anna",
+    });
+    expect(await frameOperationOfSection(section.id)(db)).toBe(op.id);
   });
 });

@@ -133,6 +133,8 @@ export interface MapObjects {
   frameOperationVehicleId: string;
   /** Ein offener Einsatz (Nummer 1) ohne Einsatzstelle, ohne ETB-Eintrag angelegt. */
   incidentId: string;
+  /** Ein Abschnitt „Nord“, ohne Protokolleintrag angelegt. */
+  sectionId: string;
 }
 
 /**
@@ -183,6 +185,7 @@ export async function oneOfEachIn(
     vehicleId: (await aVehicle(db)).id,
     frameOperationVehicleId: await aDeployedVehicleIn(db, frameOperationId),
     incidentId: await anIncidentIn(db, frameOperationId),
+    sectionId: await aSectionIn(db, frameOperationId),
   };
 }
 
@@ -192,6 +195,16 @@ async function anIncidentIn(db: Db, frameOperationId: string): Promise<string> {
   await db.query(
     `INSERT INTO incidents (id, frame_operation_id, number, title, reported_at)
      VALUES ($1, $2, 1, 'Verletzter Läufer', now())`,
+    [id, frameOperationId],
+  );
+  return id;
+}
+
+/** Ein Abschnitt, direkt in der Tabelle angelegt: ohne Protokolleintrag. */
+async function aSectionIn(db: Db, frameOperationId: string): Promise<string> {
+  const id = randomUUID();
+  await db.query(
+    "INSERT INTO sections (id, frame_operation_id, name) VALUES ($1, $2, 'Nord')",
     [id, frameOperationId],
   );
   return id;

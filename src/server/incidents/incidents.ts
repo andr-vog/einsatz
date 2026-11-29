@@ -45,6 +45,8 @@ export interface Incident {
   mapSymbolId: string | null;
   /** Ob der Einsatz diese Einsatzstelle selbst angelegt hat. */
   ownsSite: boolean;
+  /** Der Abschnitt des Rahmeneinsatzes, zu dem er gehört, falls einer. */
+  sectionId: string | null;
   reporter: string | null;
   reportedAt: Date;
   openedAt: Date;
@@ -63,6 +65,7 @@ interface Row {
   address: string | null;
   map_symbol_id: string | null;
   owns_site: boolean;
+  section_id: string | null;
   reporter: string | null;
   reported_at: string | Date;
   opened_at: string | Date;
@@ -80,6 +83,7 @@ const toIncident = (row: Row): Incident => ({
   address: row.address,
   mapSymbolId: row.map_symbol_id,
   ownsSite: row.owns_site,
+  sectionId: row.section_id,
   reporter: row.reporter,
   reportedAt: new Date(row.reported_at),
   openedAt: new Date(row.opened_at),
@@ -90,7 +94,7 @@ const toIncident = (row: Row): Incident => ({
 });
 
 const COLUMNS = `id, frame_operation_id, number, title, keyword, address,
-  map_symbol_id, owns_site, reporter, reported_at, opened_at, opened_by, closed_at,
+  map_symbol_id, owns_site, section_id, reporter, reported_at, opened_at, opened_by, closed_at,
   closed_by`;
 
 /**
@@ -165,11 +169,14 @@ export async function createIncident(
   input: IncidentDetails & {
     frameOperationId: string;
     site?: IncidentSite | null;
+    /** Der Abschnitt des Rahmeneinsatzes, falls einer. */
+    sectionId?: string | null;
     freeText?: string | null;
     actor: string;
   },
 ): Promise<Incident> {
   assertUuid(input.frameOperationId);
+  if (input.sectionId) assertUuid(input.sectionId);
   const details = requireDetails(input);
   const site = requireSite(input.site);
   const freeText = requireFreeText(input.freeText);
@@ -182,6 +189,9 @@ export async function createIncident(
       [input.frameOperationId],
     );
     const number = next[0].next;
+    const sectionName = input.sectionId
+      ? await requireSectionName(tx, input.frameOperationId, input.sectionId)
+      : null;
 
     let mapSymbolId: string | null = null;
     const ownsSite = site !== null && !("mapSymbolId" in site);
@@ -205,8 +215,8 @@ export async function createIncident(
     const { rows } = await tx.query<Row>(
       `INSERT INTO incidents (id, frame_operation_id, number, title, keyword,
          address, map_symbol_id, reporter, reported_at, opened_at, opened_by,
-         owns_site)
-       SELECT $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, t), t, $10, $11
+         owns_site, section_id)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, t), t, $10, $11, $12
          FROM (SELECT clock_timestamp() AS t) AS now
        RETURNING ${COLUMNS}`,
       [
@@ -221,6 +231,7 @@ export async function createIncident(
         details.reportedAt,
         input.actor,
         ownsSite,
+        input.sectionId ?? null,
       ],
     );
     const incident = toIncident(rows[0]);
@@ -228,7 +239,7 @@ export async function createIncident(
     await milestone(tx, incident, input.actor, {
       type: "einsatz-eröffnet",
       kind: "einsatz-eröffnet",
-      text: openingText(incident, details.reportedAt !== null),
+      text: openingText(incident, details.reportedAt !== null, sectionName),
     });
     if (freeText) {
       await appendEntry(tx, {
@@ -278,7 +289,11 @@ function requireFreeText(value: unknown): string | null {
 }
 
 /** „Einsatz 3 eröffnet: Bezeichnung – Stichwort … – Ort: … – Melder: … – gemeldet 14:05“. */
-function openingText(incident: Incident, reportedLater: boolean): string {
+function openingText(
+  incident: Incident,
+  reportedLater: boolean,
+  sectionName: string | null,
+): string {
   const parts = [
     `${incidentName(incident.number)} eröffnet: ${incident.title}`,
   ];
@@ -287,6 +302,7 @@ function openingText(incident: Incident, reportedLater: boolean): string {
   if (incident.reporter) parts.push(`Melder: ${incident.reporter}`);
   if (reportedLater)
     parts.push(`gemeldet ${berlinTimeOfDay(incident.reportedAt)}`);
+  if (sectionName) parts.push(`Abschnitt ${sectionName}`);
   return parts.join(" – ");
 }
 
@@ -301,6 +317,8 @@ export async function updateIncident(
     id: string;
     /** Neue Einsatzstelle (Kartenzeichen), `null` ohne; fehlt sie, bleibt sie. */
     mapSymbolId?: string | null;
+    /** Neuer Abschnitt, `null` ohne; fehlt er, bleibt er. */
+    sectionId?: string | null;
     /** Ob ein Kartenzeichen mit Traccar-Gerät wegfallen darf (Führung, Admin). */
     mayReleaseTracker?: boolean;
     actor: string;
@@ -308,6 +326,7 @@ export async function updateIncident(
 ): Promise<Incident> {
   const details = requireDetails(input);
   if (input.mapSymbolId) assertUuid(input.mapSymbolId);
+  if (input.sectionId) assertUuid(input.sectionId);
   return db.transaction(async (tx) => {
     const incident = await lockIncident(tx, input.id);
     requireOpen(incident);
@@ -316,6 +335,8 @@ export async function updateIncident(
       input.mapSymbolId === undefined
         ? incident.mapSymbolId
         : input.mapSymbolId;
+    const sectionId =
+      input.sectionId === undefined ? incident.sectionId : input.sectionId;
     let siteChange: string | null = null;
     if (mapSymbolId !== incident.mapSymbolId) {
       if (mapSymbolId) {
@@ -341,12 +362,25 @@ export async function updateIncident(
         ? null
         : `Meldezeitpunkt ${berlinTimeOfDay(incident.reportedAt)} → ${berlinTimeOfDay(reportedAt)}`,
       siteChange,
+      sectionId === incident.sectionId
+        ? null
+        : change(
+            "Abschnitt",
+            await sectionName(tx, incident.sectionId),
+            sectionId
+              ? await requireSectionName(
+                  tx,
+                  incident.frameOperationId,
+                  sectionId,
+                )
+              : null,
+          ),
     ].filter((c): c is string => c !== null);
     if (changes.length === 0) return incident;
     const { rows } = await tx.query<Row>(
       `UPDATE incidents
           SET title = $2, keyword = $3, address = $4, reporter = $5,
-              reported_at = $6, map_symbol_id = $7,
+              reported_at = $6, map_symbol_id = $7, section_id = $8,
               owns_site = owns_site AND map_symbol_id IS NOT DISTINCT FROM $7
         WHERE id = $1
         RETURNING ${COLUMNS}`,
@@ -358,6 +392,7 @@ export async function updateIncident(
         details.reporter,
         reportedAt,
         mapSymbolId,
+        sectionId,
       ],
     );
     await appendLogEntry(tx, {
@@ -398,6 +433,36 @@ async function siteName(
     [mapSymbolId],
   );
   return rows[0] ? symbolName(rows[0].composition) : null;
+}
+
+/** Der Name eines Abschnitts fürs Protokoll; ohne einen „–“ (null). */
+async function sectionName(
+  tx: Queryable,
+  sectionId: string | null,
+): Promise<string | null> {
+  if (!sectionId) return null;
+  const { rows } = await tx.query<{ name: string }>(
+    "SELECT name FROM sections WHERE id = $1",
+    [sectionId],
+  );
+  return rows[0]?.name ?? null;
+}
+
+/**
+ * Der Name eines Abschnitts, der zum Rahmeneinsatz gehören muss; der
+ * zusammengesetzte Fremdschlüssel ist der Rückhalt.
+ */
+async function requireSectionName(
+  tx: Queryable,
+  frameOperationId: string,
+  sectionId: string,
+): Promise<string> {
+  const { rows } = await tx.query<{ name: string }>(
+    "SELECT name FROM sections WHERE id = $1 AND frame_operation_id = $2",
+    [sectionId, frameOperationId],
+  );
+  if (!rows[0]) throw new ValidationError("Abschnitt nicht gefunden.");
+  return rows[0].name;
 }
 
 const change = (field: string, before: string | null, after: string | null) =>
