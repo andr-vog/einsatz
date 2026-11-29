@@ -347,7 +347,8 @@ export async function setVehicleStatus(
 /**
  * Hält einen Sprechwunsch (5) oder priorisierten Sprechwunsch (0) am
  * Fahrzeug fest; der Zustand bleibt. Ein priorisierter ersetzt einen
- * einfachen, nicht umgekehrt; ein schon offener gleicher ändert nichts.
+ * einfachen; ein einfacher bei offenem priorisierten wird mit einem Hinweis
+ * abgelehnt; ein schon offener gleicher ändert nichts.
  */
 export async function requestSpeech(
   db: Db,
@@ -359,9 +360,12 @@ export async function requestSpeech(
   const request = input.request;
   return db.transaction(async (tx) => {
     const vehicle = await lockDeployedVehicle(tx, input.id);
-    if (vehicle.speechRequest === request || vehicle.speechRequest === 0) {
-      return vehicle.operationId;
+    if (vehicle.speechRequest === 0 && request === 5) {
+      throw new ValidationError(
+        `Für „${vehicle.callSign}“ ist bereits ein priorisierter Sprechwunsch offen.`,
+      );
     }
+    if (vehicle.speechRequest === request) return vehicle.operationId;
     await tx.query(
       `UPDATE operation_vehicles
           SET speech_request = $2, speech_requested_at = clock_timestamp()
