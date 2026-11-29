@@ -251,6 +251,40 @@ describe("createIncident", () => {
     );
   });
 
+  it.each([
+    ["a text", "Mitte"],
+    ["a number", 7],
+    ["an empty object", {}],
+    [
+      "both kinds at once",
+      { lat: 1, lng: 2, mapSymbolId: crypto.randomUUID() },
+    ],
+    ["coordinates as text", { lat: "1", lng: "2" }],
+    ["an array", [1, 2]],
+  ])("refuses %s as Einsatzstelle and writes nothing", async (_, site) => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    await expect(create(db, op, { site: site as never })).rejects.toThrow(
+      new ValidationError("Ungültige Einsatzstelle."),
+    );
+    expect(await listIncidents(db, op)).toEqual([]);
+    expect(await listMapSymbols(db, op)).toEqual([]);
+  });
+
+  it.each([
+    ["a number", 7],
+    ["an object", { text: "x" }],
+  ])("refuses %s as free text", async (_, freeText) => {
+    const db = await freshDb();
+    const op = await setUp(db);
+
+    await expect(
+      create(db, op, { freeText: freeText as never }),
+    ).rejects.toThrow(new ValidationError("Ungültiger Freitext."));
+    expect(await listIncidents(db, op)).toEqual([]);
+  });
+
   it("refuses a closed Rahmeneinsatz", async () => {
     const db = await freshDb();
     const op = await setUp(db);

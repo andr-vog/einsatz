@@ -122,6 +122,23 @@ expectBadCallsRejected(
           freeText: null,
         }),
       ),
+      rejects(
+        "an Einsatzstelle that is a text",
+        "Ungültige Einsatzstelle.",
+        (f) =>
+          createIncidentAction(f.frameOperationId, {
+            ...INPUT,
+            site: "Mitte" as never,
+            freeText: null,
+          }),
+      ),
+      rejects("a free text that is a number", "Ungültiger Freitext.", (f) =>
+        createIncidentAction(f.frameOperationId, {
+          ...INPUT,
+          site: null,
+          freeText: 7 as never,
+        }),
+      ),
       rejects("no details", "Ungültige Angaben zum Einsatz.", (f) =>
         createIncidentAction(f.frameOperationId, null as never),
       ),

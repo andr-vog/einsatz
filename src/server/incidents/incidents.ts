@@ -163,10 +163,8 @@ export async function createIncident(
 ): Promise<Incident> {
   assertUuid(input.frameOperationId);
   const details = requireDetails(input);
-  const site = input.site ?? null;
-  if (site && "mapSymbolId" in site) assertUuid(site.mapSymbolId);
-  if (site && "lat" in site) assertLatLng(site.lat, site.lng);
-  const freeText = input.freeText?.trim() || null;
+  const site = requireSite(input.site);
+  const freeText = requireFreeText(input.freeText);
 
   return db.transaction(async (tx) => {
     await lockOpenFrameOperation(tx, input.frameOperationId);
@@ -236,6 +234,39 @@ export async function createIncident(
     }
     return incident;
   });
+}
+
+/**
+ * Die Einsatzstelle aus der Action-Grenze: keine, eine Position aus Zahlen
+ * oder die ID eines Kartenzeichens – nichts anderes, auch keine Mischung.
+ */
+function requireSite(value: unknown): IncidentSite | null {
+  if (value === null || value === undefined) return null;
+  const invalid = new ValidationError("Ungültige Einsatzstelle.");
+  if (typeof value !== "object" || Array.isArray(value)) throw invalid;
+  const keys = Object.keys(value).sort().join(",");
+  const site = value as Record<string, unknown>;
+  if (keys === "mapSymbolId" && typeof site.mapSymbolId === "string") {
+    assertUuid(site.mapSymbolId);
+    return { mapSymbolId: site.mapSymbolId };
+  }
+  if (
+    keys === "lat,lng" &&
+    typeof site.lat === "number" &&
+    typeof site.lng === "number"
+  ) {
+    assertLatLng(site.lat, site.lng);
+    return { lat: site.lat, lng: site.lng };
+  }
+  throw invalid;
+}
+
+function requireFreeText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") {
+    throw new ValidationError("Ungültiger Freitext.");
+  }
+  return value.trim() || null;
 }
 
 /** „Einsatz 3 eröffnet: Bezeichnung – Stichwort … – Ort: … – Melder: … – gemeldet 14:05“. */
