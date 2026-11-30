@@ -179,6 +179,38 @@ describe("ReadOnlySituationMap", () => {
     }
   });
 
+  it("resolves no What3Words address and offers no button for it", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      const onGeocode = vi.fn(async () => []);
+      renderMap({ onGeocode });
+      fireEvent.change(screen.getByLabelText("Suche"), {
+        target: { value: "///gefüllt.kleiner.nachmittag" },
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(
+        screen.getByText("What3Words gibt es im Ansichtslink nicht."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "What3Words auflösen" }),
+      ).toBeNull();
+      expect(onGeocode).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("offers neither What3Words nor the nearest address in the Standortanzeige", async () => {
+    const { captured, drawn } = renderMap();
+    await waitFor(() => expect(captured.options?.onBareMapClick).toBeDefined());
+    act(() => captured.options!.onBareMapClick!({ lat: 53.55, lng: 9.99 }));
+    await waitFor(() => expect(drawn.location).not.toBeNull());
+    expect(drawn.location!.content).toHaveTextContent("53.55000, 9.99000");
+    expect(drawn.location!.content).not.toHaveTextContent(/What3Words/);
+    expect(drawn.location!.content).not.toHaveTextContent(/Nächste Adresse/);
+  });
+
   it("shows a connection-lost hint when the live stream is disconnected", () => {
     renderMap({ eventsHook: () => ({ connected: false }) });
     expect(screen.getByText(/Verbindung getrennt/i)).toBeInTheDocument();

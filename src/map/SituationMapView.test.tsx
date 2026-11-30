@@ -219,6 +219,55 @@ describe("SituationMapView", () => {
     });
   });
 
+  describe("What3Words in the search", () => {
+    const SQUARE = {
+      words: "gefüllt.kleiner.nachmittag",
+      nearestPlace: "Hamburg",
+      lat: 53.55108,
+      lng: 9.993684,
+    };
+
+    it("asks What3Words only on request and marks the square as Suchtreffer", async () => {
+      const positionOf = vi.fn(async () => SQUARE);
+      const wordsAt = vi.fn();
+      const view = renderMapView({
+        locationServices: {
+          what3words: { positionOf, wordsAt },
+          nearestAddress: vi.fn(),
+        },
+      });
+      fireEvent.change(screen.getByLabelText("Suche"), {
+        target: { value: "///gefüllt.kleiner.nachmittag" },
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(positionOf).not.toHaveBeenCalled();
+      expect(view.props.onGeocode).not.toHaveBeenCalled();
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "What3Words auflösen" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", {
+          name: "///gefüllt.kleiner.nachmittag (nahe Hamburg)",
+        }),
+      );
+
+      expect(positionOf).toHaveBeenCalledWith("///gefüllt.kleiner.nachmittag");
+      expect(view.drawn.searchHit).toEqual({ lat: 53.55108, lng: 9.993684 });
+    });
+
+    it("says that What3Words is not set up", async () => {
+      renderMapView();
+      fireEvent.change(screen.getByLabelText("Suche"), {
+        target: { value: "///gefüllt.kleiner.nachmittag" },
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(
+        screen.getByText("What3Words ist nicht eingerichtet."),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe("the panel", () => {
     const map = () => document.querySelector('[data-view="map"]');
     const panelSwitch = () =>
