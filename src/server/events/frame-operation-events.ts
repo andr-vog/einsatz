@@ -70,6 +70,19 @@ export function publishFrameOperationChanged(frameOperationId: string): void {
   openWindow(frameOperationId);
 }
 
+/**
+ * Meldet „hat sich geändert“ an jeden Rahmeneinsatz, der gerade Abonnenten hat:
+ * für Änderungen außerhalb eines Rahmeneinsatzes, die alle offenen Lageansichten
+ * betreffen, etwa an den Stammdaten (ein neues Fahrzeug soll ohne Neuladen in
+ * „Fahrzeug einsetzen“ stehen). Wie {@link publishFrameOperationChanged} je
+ * Rahmeneinsatz gesammelt.
+ */
+export function publishAllFrameOperationsChanged(): void {
+  for (const frameOperationId of [...listenersByFrameOperation.keys()]) {
+    publishFrameOperationChanged(frameOperationId);
+  }
+}
+
 function openWindow(frameOperationId: string): void {
   const coalescing: CoalescingWindow = { pending: false };
   windowsByFrameOperation.set(frameOperationId, coalescing);

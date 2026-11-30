@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import { requireRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
+import { publishAllFrameOperationsChanged } from "@/server/events/frame-operation-events";
 import {
   createOrganizationalUnit,
   type OrganizationalUnitInput,
@@ -34,6 +35,9 @@ async function guarded(
   try {
     await fn(admin.username);
     revalidatePath(MASTER_DATA_PATH);
+    // Offene Lageansichten laden neu: ein neues oder geändertes Fahrzeug steht
+    // ohne Neuladen in „Fahrzeug einsetzen“ (Spezifikation 17).
+    publishAllFrameOperationsChanged();
     return {};
   } catch (error) {
     if (error instanceof ValidationError) return { error: error.message };
