@@ -585,6 +585,27 @@ describe("SituationMap", () => {
       await waitFor(() => expect(drawn.location).toBeNull());
     });
 
+    it("offers What3Words and the nearest address with location services", async () => {
+      const locationServices = {
+        what3words: null,
+        nearestAddress: vi.fn(async () => ({ error: "x" })),
+      };
+      const { drawn } = await clickBareMap({ locationServices });
+      await waitFor(() => expect(drawn.location).not.toBeNull());
+      const buttons = [...drawn.location!.content.querySelectorAll("button")];
+      expect(buttons.map((b) => b.textContent)).toEqual(
+        expect.arrayContaining(["What3Words", "Nächste Adresse"]),
+      );
+      expect(locationServices.nearestAddress).not.toHaveBeenCalled();
+    });
+
+    it("offers neither without location services, as in an Ansichtslink", async () => {
+      const { drawn } = await clickBareMap();
+      await waitFor(() => expect(drawn.location).not.toBeNull());
+      expect(drawn.location!.content).not.toHaveTextContent(/What3Words/);
+      expect(drawn.location!.content).not.toHaveTextContent(/Nächste Adresse/);
+    });
+
     it("shows none on a freshly loaded map", async () => {
       const { adapter, ready } = renderMap();
       await ready();

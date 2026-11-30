@@ -1,5 +1,8 @@
 import type { LatLng } from "./view";
 
+/** Antwort und Hinweis, solange W3W_API_KEY fehlt. */
+export const WHAT3WORDS_NOT_CONFIGURED = "What3Words ist nicht eingerichtet.";
+
 /** Ein What3Words-Quadrat für die Anzeige, oder ein kurzer Hinweis. */
 export type What3WordsResult =
   | { words: string; nearestPlace: string; lat: number; lng: number }
