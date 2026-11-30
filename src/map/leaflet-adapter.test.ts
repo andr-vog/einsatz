@@ -167,6 +167,19 @@ describe("click on the Lagekarte", () => {
     expect(position.lng).toBeCloseTo(HAMBURG.lng, 4);
   });
 
+  it("reports a click on a copy of the world with a longitude within ±180°", () => {
+    const onBareMapClick = vi.fn();
+    const { container } = mountLeafletMap(
+      { ...HAMBURG, lng: HAMBURG.lng + 360 },
+      undefined,
+      { onBareMapClick },
+    );
+    clickMiddle(container);
+
+    const [position] = onBareMapClick.mock.calls[0];
+    expect(position.lng).toBeCloseTo(HAMBURG.lng, 4);
+  });
+
   it("reports a click on a Bereich only as a click, for placing", () => {
     const { adapter, container, onMapClick, onBareMapClick } = mountClickable();
     adapter.setArea("a1", {

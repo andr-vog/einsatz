@@ -95,9 +95,10 @@ export const leafletMapAdapterFactory: MapAdapterFactory = {
     const { onMapClick, onBareMapClick } = options;
     if (onMapClick || onBareMapClick) {
       map.on("click", (e) => {
-        const position = { lat: e.latlng.lat, lng: e.latlng.lng };
-        onMapClick?.(position);
-        if (onBareMapClick && onBareMap(e)) onBareMapClick(position);
+        onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng });
+        // Auf einer Kopie der Welt liegt die Länge sonst jenseits von ±180°.
+        const { lat, lng } = e.latlng.wrap();
+        if (onBareMapClick && onBareMap(e)) onBareMapClick({ lat, lng });
       });
     }
 
