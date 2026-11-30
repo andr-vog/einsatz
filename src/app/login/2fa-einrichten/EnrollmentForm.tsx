@@ -77,7 +77,7 @@ export function EnrollmentForm({
   action,
   uri,
   secret,
-  next = "/rahmeneinsaetze",
+  next = "/",
   intro = "Für dieses Konto ist ein zweiter Faktor Pflicht.",
   onContinue,
   onDone,

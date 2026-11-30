@@ -28,7 +28,10 @@ interface JournalRevisionView extends EntryRoute {
 
 export interface JournalEntryView extends EntryRoute {
   id: string;
+  /** Die Nummer im ETB; in einer zusammengeführten Ansicht die Reihenfolge. */
   number: number;
+  /** Die angezeigte Nummer, wenn sie von `number` abweicht (etwa „R 3“). */
+  numberLabel?: string;
   createdAt: string;
   text: string;
   type: JournalEntryType;
@@ -62,7 +65,7 @@ export function JournalEntry({
     <Paper data-entry withBorder p="sm">
       <Group justify="space-between" wrap="nowrap">
         <Group gap="xs">
-          <Text fw={700}>#{entry.number}</Text>
+          <Text fw={700}>#{shownNumber(entry)}</Text>
           <Text size="xs" c="dimmed">
             {berlinTime(entry.createdAt)}
           </Text>
@@ -84,7 +87,7 @@ export function JournalEntry({
                 <ActionIcon
                   variant="subtle"
                   color="gray"
-                  aria-label={`Aktionen für Eintrag #${entry.number}`}
+                  aria-label={`Aktionen für Eintrag #${shownNumber(entry)}`}
                 >
                   ⋯
                 </ActionIcon>
@@ -143,3 +146,8 @@ const berlinTime = (iso: string) =>
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(iso));
+
+/** Die Nummer, die ein Eintrag im ETB zeigt. */
+export const shownNumber = (
+  entry: Pick<JournalEntryView, "number" | "numberLabel">,
+) => entry.numberLabel ?? String(entry.number);

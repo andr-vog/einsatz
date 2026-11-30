@@ -95,10 +95,10 @@ describe("SecondFactorPage", () => {
     });
   });
 
-  it("sends a signed-in user to the overview", async () => {
+  it("sends a signed-in user to the start page", async () => {
     await actAs("fuehrung");
     await expect(SecondFactorPage()).rejects.toMatchObject({
-      redirectTo: "/rahmeneinsaetze",
+      redirectTo: "/",
     });
   });
 });

@@ -52,6 +52,16 @@ describe("JournalEntry", () => {
     expect(screen.getByText("anna")).toBeInTheDocument();
   });
 
+  it("shows the number it is told to show, in its menu too", () => {
+    setup({ number: 4, numberLabel: "R 3", type: "manuell" });
+
+    expect(screen.getByText("#R 3")).toBeInTheDocument();
+    expect(screen.queryByText("#4")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Aktionen für Eintrag #R 3" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows its Von, An and Weg above the text", () => {
     setup(ROUTED);
 

@@ -23,10 +23,11 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { NO_ROUTE } from "@/journal/entry-route";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
-import { createIncident } from "@/server/incidents/incidents";
+import { addIncidentEntry, createIncident } from "@/server/incidents/incidents";
 import {
   createSingleIncident,
   expandToFrameOperation,
@@ -182,6 +183,10 @@ describe("the Lageansicht page of a Rahmeneinsatz in Vorbereitung", () => {
   });
 });
 
+type Shown = { id: string; number: number; numberLabel?: string; text: string };
+/** Die Nummer, die das ETB anzeigt. */
+const shown = (e: Shown) => e.numberLabel ?? String(e.number);
+
 describe("the Lageansicht page of an Einzeleinsatz", () => {
   it("shows one ETB of the Rahmen-ETB and that of E 1, and offers Führung the expansion", async () => {
     const { frameOperationId } = await createSingleIncident(db, {
@@ -198,14 +203,44 @@ describe("the Lageansicht page of an Einzeleinsatz", () => {
       onExpand: expect.any(Function),
     });
     expect(
-      (props.journalEntries as { number: number; text: string }[]).map((e) => [
-        e.number,
-        e.text,
-      ]),
+      (props.journalEntries as Shown[]).map((e) => [shown(e), e.text]),
     ).toEqual([
-      [1, "Einsatz eröffnet: Brand"],
-      [2, "Rauch sichtbar"],
+      ["R 1", "Einsatz eröffnet: Brand"],
+      ["1", "Rauch sichtbar"],
     ]);
+  });
+
+  it("shows every entry with the same number before and after the expansion", async () => {
+    const { frameOperationId, incidentId } = await createSingleIncident(db, {
+      title: "Brand",
+      freeText: "Rauch sichtbar",
+      actor: "chef",
+    });
+    await addIncidentEntry(db, {
+      incidentId,
+      content: { ...NO_ROUTE, text: "Feuer aus" },
+      actor: "chef",
+    });
+    await actAs("fuehrung");
+    const numbers = (entries: Shown[]) =>
+      Object.fromEntries(entries.map((e) => [e.id, shown(e)]));
+
+    const before = numbers(
+      (await visit(frameOperationId)).props.journalEntries as Shown[],
+    );
+    await expandToFrameOperation(db, frameOperationId, "chef");
+    const { props } = await visit(frameOperationId);
+    const after = {
+      ...numbers(props.journalEntries as Shown[]),
+      ...numbers(
+        (props.incidents as { incidents: { entries: Shown[] }[] }).incidents[0]
+          .entries,
+      ),
+    };
+
+    expect(Object.values(before)).toEqual(["R 1", "1", "2"]);
+    expect(after).toMatchObject(before);
+    expect(Object.values(after)).toContain("R 2");
   });
 
   it("offers an assigned Mitarbeit no expansion", async () => {
