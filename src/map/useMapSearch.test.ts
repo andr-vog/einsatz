@@ -190,6 +190,22 @@ describe("useMapSearch", () => {
     });
   });
 
+  it("geocodes three words without /// and hints at What3Words besides", async () => {
+    vi.useFakeTimers();
+    try {
+      const geocode = vi.fn(async () => []);
+      const { result } = renderHook(() =>
+        useMapSearch(symbols, geocode, vi.fn()),
+      );
+      act(() => result.current.setQuery("Joh.Seb.Bach"));
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(geocode).toHaveBeenCalledWith("Joh.Seb.Bach");
+      expect(result.current.what3words).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe("Suchtreffer", () => {
     const RATHAUS = { label: "Rathaus, Hamburg", lat: 53.55, lng: 9.99 };
     const HAFEN = { label: "Hafen, Hamburg", lat: 53.54, lng: 9.97 };

@@ -118,6 +118,10 @@ describe("parseMgrs", () => {
   it.each([
     ["", "empty"],
     ["32U", "without a square"],
+    ["32U NE", "a square of 100 km without digits"],
+    ["32X NE 65833 34035", "zone 32X, which does not exist"],
+    ["34X NE 65833 34035", "zone 34X, which does not exist"],
+    ["36X NE 65833 34035", "zone 36X, which does not exist"],
     ["0U NE 65833 34035", "zone 0"],
     ["61U NE 65833 34035", "zone 61"],
     ["32I NE 65833 34035", "band I"],

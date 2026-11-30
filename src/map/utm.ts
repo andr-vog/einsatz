@@ -120,6 +120,15 @@ export function fitsBand(lat: number, band: string): boolean {
   );
 }
 
+/** Ob es die Zone im Band gibt: über Spitzbergen fehlen 32X, 34X und 36X. */
+export function zoneExists(zone: number, band: string): boolean {
+  return (
+    zone >= 1 &&
+    zone <= 60 &&
+    !(band === "X" && (zone === 32 || zone === 34 || zone === 36))
+  );
+}
+
 /** Der Mittelmeridian einer Zone in Grad. */
 function centralMeridian(zone: number): number {
   return zone * 6 - 183;
@@ -241,14 +250,12 @@ export function parseUtm(text: string): LatLng | null {
   if (!match) return null;
   const [, zoneText, band, eastingText, northingText] = match;
   const zone = Number(zoneText);
-  if (zone < 1 || zone > 60) return null;
+  if (!zoneExists(zone, band)) return null;
+  const eastingValue = Number(eastingText);
+  // Auch die breitesten Zonen reichen nicht über 100 bis 900 km Ostwert hinaus.
+  if (eastingValue < 100000 || eastingValue > 900000) return null;
   const northingValue = Number(northingText);
   if (northingValue >= FALSE_NORTHING_SOUTH) return null;
-  const position = fromUtm(
-    zone,
-    band >= "N",
-    Number(eastingText),
-    northingValue,
-  );
+  const position = fromUtm(zone, band >= "N", eastingValue, northingValue);
   return fitsBand(position.lat, band) ? position : null;
 }

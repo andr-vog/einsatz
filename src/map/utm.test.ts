@@ -213,6 +213,9 @@ describe("parseUtm", () => {
     ["32U 565833 59340351", "an eight-digit northing"],
     ["32P 565833 5934035", "a band the point does not lie in"],
     ["32U 565833", "no northing"],
+    ["32U 999999 5934035", "an easting far east of the zone"],
+    ["32U 000001 5934035", "an easting far west of the zone"],
+    ["32X 565833 8934035", "zone 32X, which does not exist"],
     ["32U NE 65833 34035", "MGRS"],
   ])("refuses %j (%s)", (text) => {
     expect(parseUtm(text)).toBeNull();

@@ -4,6 +4,7 @@ import {
   fitsBand,
   fromUtm,
   toUtm,
+  zoneExists,
 } from "./utm";
 import type { LatLng } from "./view";
 
@@ -48,7 +49,7 @@ export function parseMgrs(text: string): LatLng | null {
   const [, zoneText, band, columnLetter, rowLetter, joined, east, north] =
     match;
   const zone = Number(zoneText);
-  if (zone < 1 || zone > 60) return null;
+  if (!zoneExists(zone, band)) return null;
 
   let eastDigits = "";
   let northDigits = "";
@@ -60,7 +61,12 @@ export function parseMgrs(text: string): LatLng | null {
     eastDigits = east;
     northDigits = north;
   }
-  if (eastDigits.length !== northDigits.length || eastDigits.length > 5) {
+  // Ohne Ziffern wäre es ein 100-km-Quadrat, keine Stelle.
+  if (
+    eastDigits.length !== northDigits.length ||
+    eastDigits.length < 1 ||
+    eastDigits.length > 5
+  ) {
     return null;
   }
 
@@ -68,10 +74,9 @@ export function parseMgrs(text: string): LatLng | null {
   if (column < 0) return null;
   const rowIndex = (ROW_LETTERS.indexOf(rowLetter) - rowOffset(zone) + 20) % 20;
 
-  // Ohne Ziffern das ganze 100-km-Quadrat; die Mitte des genannten Quadrats.
+  // Die Mitte des genannten Quadrats.
   const size = 10 ** (5 - eastDigits.length);
-  const within = (digits: string) =>
-    (digits === "" ? 0 : Number(digits) * size) + size / 2;
+  const within = (digits: string) => Number(digits) * size + size / 2;
   const easting = (column + 1) * SQUARE + within(eastDigits);
   const northingInCycle = rowIndex * SQUARE + within(northDigits);
 

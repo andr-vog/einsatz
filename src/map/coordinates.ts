@@ -50,14 +50,23 @@ export function formatDegreesMinutes(position: LatLng): string {
 export const WHAT3WORDS_NOT_RESOLVED =
   "What3Words-Adressen werden noch nicht aufgelöst.";
 
-const WHAT3WORDS = /^(?:\/\/\/)?\p{L}+\.\p{L}+\.\p{L}+$/u;
+const WHAT3WORDS = /^(\/\/\/)?\p{L}+\.\p{L}+\.\p{L}+$/u;
 
-/** Ob der Text eine What3Words-Adresse sein kann: drei Wörter mit Punkten, optional mit „///“. */
+/**
+ * Ob der Text eine What3Words-Adresse sein kann: drei Wörter mit Punkten,
+ * optional mit „///“. Ohne „///“ kann es auch eine Adresse sein
+ * („Joh.Seb.Bach“).
+ */
 export function looksLikeWhat3Words(text: string): boolean {
   const trimmed = text.trim();
   return (
     trimmed.length <= MAX_COORDINATE_INPUT_LENGTH && WHAT3WORDS.test(trimmed)
   );
+}
+
+/** Ob der Text sicher eine What3Words-Adresse ist: drei Wörter mit „///“ davor. */
+export function isMarkedWhat3Words(text: string): boolean {
+  return looksLikeWhat3Words(text) && text.trim().startsWith("///");
 }
 
 type Token =
@@ -91,11 +100,11 @@ function parseDegrees(text: string): LatLng | null {
   const candidates: LatLng[] = [];
   if (separators === 1) {
     const at = tokens.findIndex((t) => t.kind === "separator");
-    const pair = combine(tokens.slice(0, at), tokens.slice(at + 1), true);
+    const pair = combine(tokens.slice(0, at), tokens.slice(at + 1));
     if (pair) candidates.push(pair);
   } else {
     for (let at = 1; at < tokens.length; at++) {
-      const pair = combine(tokens.slice(0, at), tokens.slice(at), false);
+      const pair = combine(tokens.slice(0, at), tokens.slice(at));
       if (pair) candidates.push(pair);
     }
   }
@@ -197,18 +206,14 @@ function parseComponent(tokens: Token[]): Component | null {
   };
 }
 
-function combine(
-  left: Token[],
-  right: Token[],
-  separated: boolean,
-): LatLng | null {
+function combine(left: Token[], right: Token[]): LatLng | null {
   const a = parseComponent(left);
   const b = parseComponent(right);
   if (!a || !b) return null;
   if (a.axis !== null && a.axis === b.axis) return null;
-  // Zwei bloße Zahlen ohne Trenner nur mit Nachkommastellen: „53 10“ ist
+  // Zwei bloße Zahlen nur mit Nachkommastellen: „53 10“ oder „12/3“ ist
   // eher eine Hausnummer als eine Koordinate.
-  if (!separated && !a.marked && !b.marked && !(a.fraction && b.fraction)) {
+  if (!a.marked && !b.marked && !(a.fraction && b.fraction)) {
     return null;
   }
   const [lat, lng] = a.axis === "lng" || b.axis === "lat" ? [b, a] : [a, b];

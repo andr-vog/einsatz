@@ -21,9 +21,17 @@ describe("shouldGeocode", () => {
     expect(shouldGeocode(q)).toBe(false);
   });
 
-  it("does not hand a What3Words address to the geocoder", () => {
+  it("does not hand a What3Words address with /// to the geocoder", () => {
     expect(shouldGeocode("///gefüllt.kleiner.nachmittag")).toBe(false);
-    expect(shouldGeocode("gefüllt.kleiner.nachmittag")).toBe(false);
+  });
+
+  it("still geocodes three words without ///, which may be an address", () => {
+    expect(shouldGeocode("Joh.Seb.Bach")).toBe(true);
+    expect(shouldGeocode("gefüllt.kleiner.nachmittag")).toBe(true);
+  });
+
+  it("geocodes whole numbers, which may be a house number", () => {
+    expect(shouldGeocode("12/3")).toBe(true);
   });
 });
 
