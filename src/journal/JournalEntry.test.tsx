@@ -52,6 +52,37 @@ describe("JournalEntry", () => {
     expect(screen.getByText("anna")).toBeInTheDocument();
   });
 
+  it("keeps the line breaks of its text and of its earlier versions", () => {
+    setup({
+      text: "Lage:\nruhig",
+      revisions: [
+        {
+          text: "Lage:\nunklar",
+          author: "anna",
+          createdAt: "2026-11-30T08:00:00Z",
+          ...NO_ROUTE,
+        },
+      ],
+      editedAt: "2026-11-30T08:05:00Z",
+    });
+
+    for (const text of ["Lage:\nruhig", "Lage:\nunklar"]) {
+      const shown = screen.getByText(
+        (_, element) => element?.textContent === text,
+      );
+      expect(shown.closest("p")).toHaveStyle({ whiteSpace: "pre-wrap" });
+    }
+  });
+
+  it("keeps the line breaks of an annulled text", () => {
+    setup({ text: "Erst\ndann", state: "annulliert" });
+    const shown = screen.getByText(
+      (_, element) =>
+        element?.tagName === "DEL" && element.textContent === "Erst\ndann",
+    );
+    expect(shown.closest("p")).toHaveStyle({ whiteSpace: "pre-wrap" });
+  });
+
   it("shows the number it is told to show, in its menu too", () => {
     setup({ number: 4, numberLabel: "R 3", type: "manuell" });
 

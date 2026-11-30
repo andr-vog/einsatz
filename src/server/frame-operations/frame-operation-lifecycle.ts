@@ -82,10 +82,10 @@ export async function openPreparedFrameOperation(
 }
 
 /**
- * „Dienst eröffnet“ mit dem vorbereiteten Stand, einzeilig wie jeder
- * ETB-Text: Abschnitte, Stellen und eingesetzte Fahrzeuge mit Besatzung
- * (ab zwei Fahrzeugen mit Gesamtbesatzung); ohne Vorbereitetes nur
- * „Dienst eröffnet“. Einsätze gibt es in der Vorbereitung nicht.
+ * „Dienst eröffnet“ mit dem vorbereiteten Stand, je eine Zeile für
+ * Abschnitte, Stellen und eingesetzte Fahrzeuge mit Besatzung (ab zwei
+ * Fahrzeugen mit Gesamtbesatzung); ohne Vorbereitetes nur „Dienst
+ * eröffnet“. Einsätze gibt es in der Vorbereitung nicht.
  */
 async function serviceOpenedText(tx: Queryable, id: string): Promise<string> {
   const sections = await listSections(tx, id);
@@ -117,7 +117,7 @@ async function serviceOpenedText(tx: Queryable, id: string): Promise<string> {
   }
   return parts.length === 0
     ? SERVICE_OPENED_ENTRY_TEXT
-    : `${SERVICE_OPENED_ENTRY_TEXT} – ${parts.join(" · ")}`;
+    : [SERVICE_OPENED_ENTRY_TEXT, ...parts].join("\n");
 }
 
 /**
