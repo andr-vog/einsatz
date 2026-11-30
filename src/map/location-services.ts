@@ -3,6 +3,10 @@ import type { LatLng } from "./view";
 /** Antwort und Hinweis, solange W3W_API_KEY fehlt. */
 export const WHAT3WORDS_NOT_CONFIGURED = "What3Words ist nicht eingerichtet.";
 
+/** Antwort, wenn What3Words die drei Wörter nicht kennt. */
+export const WHAT3WORDS_UNKNOWN_WORDS =
+  "Diese drei Wörter kennt What3Words nicht.";
+
 /** Hinweis, wenn schon die Anfrage an den eigenen Server scheitert. */
 export const SERVER_UNREACHABLE =
   "Keine Verbindung zum Server, bitte noch einmal.";

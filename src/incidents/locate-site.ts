@@ -3,6 +3,7 @@ import {
   type NearestAddressResult,
   SERVER_UNREACHABLE,
   WHAT3WORDS_NOT_CONFIGURED,
+  WHAT3WORDS_UNKNOWN_WORDS,
   type What3WordsResult,
 } from "@/map/location-services";
 import type { LatLng } from "@/map/view";
@@ -24,7 +25,8 @@ export interface LocateDeps {
  * löst What3Words genau auf; die Rückwärtssuche ergänzt Straße und
  * Hausnummer, damit Kräfte ohne What3Words-App den Ort lesen können. Drei
  * Wörter ohne „///“ können auch eine Adresse sein („Joh.Seb.Bach“): kennt
- * What3Words sie nicht, sucht die Adresssuche. Alles andere geht an die
+ * What3Words sie nicht (oder ist es nicht eingerichtet), sucht die
+ * Adresssuche. Alles andere geht an die
  * Adresssuche.
  */
 export async function locateSite(
@@ -39,7 +41,13 @@ export async function locateSite(
     }
     if (looksLikeWhat3Words(text) && deps.what3words) {
       const resolved = await resolveWords(text, deps.what3words);
-      if ("hit" in resolved) return resolved;
+      // Nur unbekannte Wörter können eine Adresse sein; andere Fehler
+      // (Kontingent, nicht erreichbar) gelten der What3Words-Adresse.
+      if (
+        !("error" in resolved && resolved.error === WHAT3WORDS_UNKNOWN_WORDS)
+      ) {
+        return resolved;
+      }
     }
     return await deps.searchAddress(text);
   } catch {

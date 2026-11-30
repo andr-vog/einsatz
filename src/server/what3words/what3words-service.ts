@@ -1,4 +1,7 @@
-import { WHAT3WORDS_NOT_CONFIGURED } from "@/map/location-services";
+import {
+  WHAT3WORDS_NOT_CONFIGURED,
+  WHAT3WORDS_UNKNOWN_WORDS,
+} from "@/map/location-services";
 import { RateGate } from "@/server/geocoder/geocoder";
 import { isValidLatLng } from "@/server/validation";
 import {
@@ -89,7 +92,7 @@ async function ask(
 function hintFor(code: string): string {
   switch (code) {
     case "BadWords":
-      return "Diese drei Wörter kennt What3Words nicht.";
+      return WHAT3WORDS_UNKNOWN_WORDS;
     case "BadCoordinates":
       return "Ungültige Koordinaten.";
     case "QuotaExceeded":

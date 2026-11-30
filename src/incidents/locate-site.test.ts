@@ -139,6 +139,18 @@ describe("locateSite", () => {
       expect(given.searchAddress).toHaveBeenCalledWith("Joh.Seb.Bach");
     });
 
+    it("passes on other What3Words errors instead of searching", async () => {
+      const given = deps({
+        positionOf: vi.fn(async () => ({
+          error: "What3Words lehnt die Anfrage ab (Kontingent oder Tarif).",
+        })),
+      });
+      expect(await locateSite("gefüllt.kleiner.nachmittag", given)).toEqual({
+        error: "What3Words lehnt die Anfrage ab (Kontingent oder Tarif).",
+      });
+      expect(given.searchAddress).not.toHaveBeenCalled();
+    });
+
     it("searches them as an address when What3Words is not set up", async () => {
       const given = deps();
       expect(
