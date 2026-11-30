@@ -56,13 +56,16 @@ export async function createIncidentAction(
 
 /**
  * Ändert die angegebenen Angaben eines offenen Einsatzes – Bezeichnung,
- * Stichwort, Ort, Melder, Meldezeitpunkt, Einsatzstelle, Abschnitt –; was
+ * Stichwort, Ort, Melder, Meldezeitpunkt, Einsatzstelle (Kartenzeichen oder
+ * Position), Abschnitt –; was
  * fehlt, bleibt (auch Mitarbeit).
  */
 export async function updateIncidentAction(
   incidentId: string,
   input: Partial<IncidentInput> & {
     mapSymbolId?: string | null;
+    /** Die Einsatzstelle an diese Position (gefunden mit „Auf Karte suchen“). */
+    sitePosition?: { lat: number; lng: number };
     sectionId?: string | null;
   },
 ): Promise<ActionResult> {
@@ -77,6 +80,7 @@ export async function updateIncidentAction(
         id: incidentId,
         ...details(input),
         mapSymbolId: input.mapSymbolId,
+        sitePosition: input.sitePosition,
         sectionId: input.sectionId,
         // Eine wegfallende eigene Einsatzstelle mit Traccar-Gerät darf, wie
         // beim Löschen eines Kartenzeichens, nur Führung und Admin entfernen.

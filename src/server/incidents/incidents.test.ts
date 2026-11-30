@@ -410,6 +410,99 @@ describe("updateIncident", () => {
     ]);
   });
 
+  describe("a new position of the Einsatzstelle", () => {
+    const HERE = { lat: 53.55108, lng: 9.993684 };
+
+    it("moves its own Einsatzstelle there and logs it", async () => {
+      const db = await freshDb();
+      const op = await setUp(db);
+      const incident = await create(db, op, { site: { lat: 1, lng: 2 } });
+
+      const updated = await updateIncident(db, {
+        id: incident.id,
+        sitePosition: HERE,
+        actor: "bernd",
+      });
+
+      expect(updated).toMatchObject({
+        mapSymbolId: incident.mapSymbolId,
+        ownsSite: true,
+      });
+      expect(await listMapSymbols(db, op)).toMatchObject([
+        { id: incident.mapSymbolId, ...HERE },
+      ]);
+      expect((await logTexts(db, op)).at(-1)).toEqual([
+        "einsatz-geändert",
+        "Einsatz 1 geändert: Einsatzstelle verschoben nach 53.55108, 9.99368",
+        "bernd",
+      ]);
+    });
+
+    it.each([
+      ["no Einsatzstelle", false],
+      ["a chosen Kartenzeichen", true],
+    ])(
+      "puts a new own Einsatzstelle there for an Einsatz with %s",
+      async (_, chosen) => {
+        const db = await freshDb();
+        const op = await setUp(db);
+        const uhst = await createMapSymbol(db, {
+          frameOperationId: op,
+          composition: { text: "UHSt 3" },
+          lat: 3,
+          lng: 4,
+        });
+        const incident = await create(db, op, {
+          site: chosen ? { mapSymbolId: uhst.id } : null,
+        });
+
+        const updated = await updateIncident(db, {
+          id: incident.id,
+          sitePosition: HERE,
+          actor: "bernd",
+        });
+
+        expect(updated.ownsSite).toBe(true);
+        const symbols = await listMapSymbols(db, op);
+        expect(symbols).toHaveLength(2);
+        expect(symbols.find((s) => s.id === updated.mapSymbolId)).toMatchObject(
+          {
+            ...HERE,
+            composition: { text: "E 1" },
+          },
+        );
+        expect((await logTexts(db, op)).at(-1)?.[1]).toBe(
+          `Einsatz 1 geändert: Einsatzstelle „${chosen ? "UHSt 3" : "–"}“ → „E 1“`,
+        );
+      },
+    );
+
+    it.each<[string, unknown]>([
+      ["a latitude beyond 90°", { lat: 91, lng: 0 }],
+      ["text", { lat: "53", lng: "9" }],
+      ["a Kartenzeichen as well", "both"],
+    ])("refuses %s and changes nothing", async (_, position) => {
+      const db = await freshDb();
+      const op = await setUp(db);
+      const incident = await create(db, op, { site: { lat: 1, lng: 2 } });
+      const call =
+        position === "both"
+          ? updateIncident(db, {
+              id: incident.id,
+              sitePosition: HERE,
+              mapSymbolId: null,
+              actor: "bernd",
+            })
+          : updateIncident(db, {
+              id: incident.id,
+              sitePosition: position as never,
+              actor: "bernd",
+            });
+      await expect(call).rejects.toBeInstanceOf(ValidationError);
+      expect(await listMapSymbols(db, op)).toMatchObject([{ lat: 1, lng: 2 }]);
+    });
+  });
+
   describe("its own Einsatzstelle", () => {
     async function withOwnSite(db: Db) {
       const op = await setUp(db);

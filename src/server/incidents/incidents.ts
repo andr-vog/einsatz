@@ -8,6 +8,7 @@ import {
 import { type EntryContent, NO_ROUTE } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { SymbolComposition } from "@/map/composition";
+import { formatDecimalDegrees } from "@/map/coordinates";
 import type { Db, Queryable } from "@/server/db/db";
 import { isUniqueViolation } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
@@ -25,6 +26,7 @@ import {
 import { appendEntry, requireEntryContent } from "@/server/journal/journal";
 import {
   createMapSymbol,
+  moveMapSymbol,
   removeMapSymbol,
   symbolName,
 } from "@/server/mapsymbols/map-symbols";
@@ -405,6 +407,11 @@ export async function updateIncident(
     id: string;
     /** Neue Einsatzstelle (Kartenzeichen), `null` ohne; fehlt sie, bleibt sie. */
     mapSymbolId?: string | null;
+    /**
+     * Die Einsatzstelle an diese Position: eine eigene wird verschoben, sonst
+     * entsteht eine neue eigene; nicht zusammen mit `mapSymbolId`.
+     */
+    sitePosition?: { lat: number; lng: number };
     /** Neuer Abschnitt, `null` ohne; fehlt er, bleibt er. */
     sectionId?: string | null;
     /** Ob ein Kartenzeichen mit Traccar-Gerät wegfallen darf (Führung, Admin). */
@@ -413,6 +420,7 @@ export async function updateIncident(
   },
 ): Promise<Incident> {
   const changed = requireChangedDetails(input);
+  const sitePosition = requireSitePosition(input);
   const newSymbolId = optionalId(input.mapSymbolId);
   const newSectionId = optionalId(input.sectionId);
   return db.transaction(async (tx) => {
@@ -427,11 +435,35 @@ export async function updateIncident(
       reporter: keep(changed.reporter, incident.reporter),
     };
     const reportedAt = keep(changed.reportedAt, incident.reportedAt);
-    const mapSymbolId = keep(newSymbolId, incident.mapSymbolId);
+    let mapSymbolId = keep(newSymbolId, incident.mapSymbolId);
     const sectionId = keep(newSectionId, incident.sectionId);
+    let ownsNewSite = false;
+    let siteMoved: string | null = null;
+    if (sitePosition && incident.ownsSite && incident.mapSymbolId) {
+      await moveMapSymbol(
+        tx,
+        incident.frameOperationId,
+        incident.mapSymbolId,
+        sitePosition.lat,
+        sitePosition.lng,
+      );
+      siteMoved = `Einsatzstelle verschoben nach ${formatDecimalDegrees(sitePosition)}`;
+    } else if (sitePosition) {
+      const symbol = await createMapSymbol(tx, {
+        frameOperationId: incident.frameOperationId,
+        composition: {
+          ...INCIDENT_SITE_COMPOSITION,
+          text: incidentLabel(incident.number),
+        },
+        lat: sitePosition.lat,
+        lng: sitePosition.lng,
+      });
+      mapSymbolId = symbol.id;
+      ownsNewSite = true;
+    }
     let siteChange: string | null = null;
     if (mapSymbolId !== incident.mapSymbolId) {
-      if (mapSymbolId) {
+      if (mapSymbolId && !ownsNewSite) {
         await requireFreeSite(
           tx,
           incident.frameOperationId,
@@ -454,6 +486,7 @@ export async function updateIncident(
         ? null
         : `Meldezeitpunkt ${berlinTimeOfDay(incident.reportedAt)} → ${berlinTimeOfDay(reportedAt)}`,
       siteChange,
+      siteMoved,
       sectionId === incident.sectionId
         ? null
         : change(
@@ -473,7 +506,8 @@ export async function updateIncident(
       `UPDATE incidents
           SET title = $2, keyword = $3, address = $4, reporter = $5,
               reported_at = $6, map_symbol_id = $7, section_id = $8,
-              owns_site = owns_site AND map_symbol_id IS NOT DISTINCT FROM $7
+              owns_site = $9 OR
+                (owns_site AND map_symbol_id IS NOT DISTINCT FROM $7)
         WHERE id = $1
         RETURNING ${COLUMNS}`,
       [
@@ -485,6 +519,7 @@ export async function updateIncident(
         reportedAt,
         mapSymbolId,
         sectionId,
+        ownsNewSite,
       ],
     );
     await appendLogEntry(tx, {
@@ -512,6 +547,22 @@ export async function updateIncident(
     }
     return toIncident(rows[0]);
   });
+}
+
+/**
+ * Die neue Position der Einsatzstelle beim Bearbeiten, oder keine. Eine
+ * Position und ein Kartenzeichen zugleich sind widersprüchlich.
+ */
+function requireSitePosition(input: {
+  sitePosition?: unknown;
+  mapSymbolId?: unknown;
+}): { lat: number; lng: number } | undefined {
+  if (input.sitePosition === undefined) return undefined;
+  const site = requireSite(input.sitePosition);
+  if (!site || "mapSymbolId" in site || input.mapSymbolId !== undefined) {
+    throw new ValidationError("Ungültige Einsatzstelle.");
+  }
+  return site;
 }
 
 /** Die Bezeichnung eines Kartenzeichens fürs Protokoll; ohne eines „–“ (null). */
