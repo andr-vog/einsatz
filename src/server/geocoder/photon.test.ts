@@ -140,6 +140,22 @@ describe("mapPhotonAddress", () => {
     ).toBe("Hütte, Ilsfeld");
   });
 
+  it("takes label and point from the same feature", () => {
+    const hit = mapPhotonAddress({
+      features: [
+        { properties: { type: "street", name: "Ohne Punkt" } },
+        {
+          geometry: {
+            type: "Point",
+            coordinates: [9.99, 53.55] as [number, number],
+          },
+          properties: { type: "street", name: "Plan", city: "Hamburg" },
+        },
+      ],
+    });
+    expect(hit).toEqual({ label: "Plan, Hamburg", lat: 53.55, lng: 9.99 });
+  });
+
   it("has none without a feature", () => {
     expect(mapPhotonAddress({ features: [] })).toBeNull();
     expect(mapPhotonAddress({})).toBeNull();
