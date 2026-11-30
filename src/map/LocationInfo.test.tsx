@@ -270,10 +270,9 @@ describe("LocationInfo", () => {
       document.body.appendChild(map);
       const content = map.appendChild(document.createElement("div"));
       try {
-        render(
-          <LocationInfo position={HAMBURG} onCreateIncident={vi.fn()} />,
-          { container: content },
-        );
+        render(<LocationInfo position={HAMBURG} onCreateIncident={vi.fn()} />, {
+          container: content,
+        });
         await userEvent.click(
           screen.getByRole("button", { name: "Einsatz hier anlegen" }),
         );
