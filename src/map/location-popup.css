@@ -1,0 +1,9 @@
+/* Leaflet gibt Absätzen im Popup 17 px Rand; die Standortanzeige setzt ihre
+   Abstände selbst. */
+.location-popup .leaflet-popup-content {
+  margin: 12px 16px;
+}
+
+.location-popup .leaflet-popup-content p {
+  margin: 0;
+}
