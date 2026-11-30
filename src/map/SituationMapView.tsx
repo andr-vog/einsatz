@@ -173,6 +173,8 @@ export function SituationMapView({
   onOpenIncident,
   onCreateIncidentAt,
   focusRequest = null,
+  locked = false,
+  onToggleLock,
 }: SituationMapViewProps & {
   mapRef: RefObject<SituationMapHandle | null>;
   isDesktop: boolean | null;
@@ -192,6 +194,10 @@ export function SituationMapView({
    * Auswahl im Hauptfenster). Jedes neue Objekt springt, auch an dieselbe Stelle.
    */
   focusRequest?: LatLng | null;
+  /** Gesperrt springt die Karte nicht auf `focusRequest` (Schloss). */
+  locked?: boolean;
+  /** Schloss in den Kartenknöpfen; ohne gibt es keines. */
+  onToggleLock?: () => void;
 }) {
   const { run: runMapAction, closeError: closeMapError } =
     useNotifyingActionRunner(SITUATION_MAP);
@@ -210,10 +216,25 @@ export function SituationMapView({
   const { focusTarget, jumpTo, returnToDefaultView } = useMapFocus(
     frameOperationDefaultView,
   );
+  // Ein Sprung von außen wartet, solange auf der Karte gezeichnet, platziert
+  // oder verschoben wird, damit niemandem die Karte unter der Maus wegläuft;
+  // mit geschlossenem Schloss entfällt er.
+  const busy =
+    mode.armedQuickId !== null ||
+    mode.armedCustom !== null ||
+    mode.editingImageId !== null ||
+    mode.drawShape !== null ||
+    mode.movingCircleId !== null;
+  const [pendingFocus, setPendingFocus] = useState<LatLng | null>(null);
+  useEffect(() => {
+    if (focusRequest) setPendingFocus(focusRequest);
+  }, [focusRequest]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: springt nur bei einer neuen Anfrage, nicht bei jedem neuen jumpTo.
   useEffect(() => {
-    if (focusRequest) jumpTo(focusRequest.lat, focusRequest.lng);
-  }, [focusRequest]);
+    if (!pendingFocus || busy) return;
+    if (!locked) jumpTo(pendingFocus.lat, pendingFocus.lng);
+    setPendingFocus(null);
+  }, [pendingFocus, busy, locked]);
   const search = useMapSearch(
     symbols,
     onGeocode,
@@ -337,6 +358,8 @@ export function SituationMapView({
           <MapControls
             onReturnToDefault={returnToDefaultView}
             canReturnToDefault={frameOperationDefaultView !== null}
+            locked={locked}
+            onToggleLock={onToggleLock}
           />
         </Box>
 
