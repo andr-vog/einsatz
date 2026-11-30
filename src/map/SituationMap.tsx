@@ -17,6 +17,7 @@ import type { ImagePlacement } from "./image-overlay";
 import { LocationInfo } from "./LocationInfo";
 import { readLastView, writeLastView } from "./last-view-storage";
 import type { LiveState } from "./live-state";
+import type { LocationServices } from "./location-services";
 import type { SitePinState } from "./site-pin";
 import type { SymbolVehicle } from "./symbol-label";
 import type { FocusTarget } from "./useMapFocus";
@@ -117,6 +118,11 @@ export interface SituationMapProps {
   movingCircleId?: string | null;
   /** The chosen address of the map search, marked with a pin (or none). */
   searchHit?: LatLng | null;
+  /**
+   * What3Words and the nearest address for the Standortanzeige; an
+   * Ansichtslink has none.
+   */
+  locationServices?: LocationServices;
   /** Für Tests injizierbar; sonst wird zur Laufzeit der Leaflet-Adapter geladen. */
   factory?: MapAdapterFactory;
 }
@@ -149,6 +155,7 @@ export function SituationMap({
   onEditImagePlacement,
   movingCircleId = null,
   searchHit = null,
+  locationServices,
   factory,
 }: SituationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -422,7 +429,10 @@ export function SituationMap({
       <Box ref={containerRef} h="100%" w="100%" />
       {location &&
         locationElement &&
-        createPortal(<LocationInfo position={location} />, locationElement)}
+        createPortal(
+          <LocationInfo position={location} services={locationServices} />,
+          locationElement,
+        )}
     </>
   );
 }

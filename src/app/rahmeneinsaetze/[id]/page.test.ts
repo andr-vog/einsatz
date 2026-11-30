@@ -107,6 +107,34 @@ describe("Lageansicht page", () => {
     expect(props.members).toMatchObject({ readOnly: true });
   });
 
+  it("offers What3Words in the Standortanzeige only with W3W_API_KEY, never the key itself", async () => {
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    await actAs("fuehrung");
+    const services = async () =>
+      (await visit(op.id)).props.locationServices as {
+        what3words: unknown;
+        nearestAddress: unknown;
+      };
+
+    vi.stubEnv("W3W_API_KEY", "");
+    expect((await services()).what3words).toBeNull();
+    expect((await services()).nearestAddress).toBeTypeOf("function");
+
+    vi.stubEnv("W3W_API_KEY", "SECRET42");
+    const withKey = await services();
+    expect(withKey.what3words).toMatchObject({
+      wordsAt: expect.any(Function),
+      positionOf: expect.any(Function),
+    });
+    expect(JSON.stringify((await visit(op.id)).props)).not.toContain(
+      "SECRET42",
+    );
+    vi.unstubAllEnvs();
+  });
+
   it("lets an assigned Mitarbeit in, without Ansichtslinks, Traccar or Zuweisung", async () => {
     const op = await insertFrameOperation(db, {
       name: "Lage",

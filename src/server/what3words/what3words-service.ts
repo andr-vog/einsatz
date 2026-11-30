@@ -1,3 +1,4 @@
+import { WHAT3WORDS_NOT_CONFIGURED } from "@/map/location-services";
 import { RateGate } from "@/server/geocoder/geocoder";
 import { isValidLatLng } from "@/server/validation";
 import {
@@ -11,7 +12,7 @@ import {
 /** Antwort des What3Words-Dienstes: das Quadrat oder ein kurzer Hinweis. */
 export type What3WordsAnswer = { square: What3WordsSquare } | { error: string };
 
-export const WHAT3WORDS_NOT_CONFIGURED = "What3Words ist nicht eingerichtet.";
+export { WHAT3WORDS_NOT_CONFIGURED };
 
 // Eigenes Limit, getrennt von der Adresssuche: What3Words erlaubt dem
 // kleinsten Tarif 5 Anfragen je Sekunde; 4 je Sekunde lassen Luft. An

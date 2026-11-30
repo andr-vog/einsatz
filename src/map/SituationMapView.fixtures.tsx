@@ -32,6 +32,10 @@ export function renderMapView(over: Partial<MapViewProps> = {}) {
     traccar: null,
     onGeocode: vi.fn(async () => []),
     geocoderAttribution: "© OpenStreetMap",
+    locationServices: {
+      what3words: null,
+      nearestAddress: async () => ({ error: "Keine Adresse." }),
+    },
     areas: [],
     onCreateArea: vi.fn(succeed),
     onUpdateAreaStyle: vi.fn(succeed),

@@ -49,6 +49,7 @@ import {
   listSymbolVehicles,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { listViewLinks } from "@/server/viewlinks/view-links";
+import { what3wordsClient } from "@/server/what3words/what3words-service";
 import type { StationView } from "@/strength/StrengthPanel";
 import {
   expandToFrameOperationAction,
@@ -86,6 +87,11 @@ import {
   removeKmlAction,
   setKmlVisibilityAction,
 } from "./kml-actions";
+import {
+  nearestAddressAction,
+  what3wordsAtAction,
+  what3wordsPositionAction,
+} from "./location-actions";
 import {
   deleteMapSymbolAction,
   moveMapSymbolAction,
@@ -363,6 +369,18 @@ export default async function LageansichtPage({
       onDelete={deleteMapSymbolAction.bind(null, frameOperation.id)}
       onGeocode={geocodeAddressAction.bind(null, frameOperation.id)}
       geocoderAttribution={GEOCODER_ATTRIBUTION}
+      locationServices={{
+        what3words: what3wordsClient()
+          ? {
+              wordsAt: what3wordsAtAction.bind(null, frameOperation.id),
+              positionOf: what3wordsPositionAction.bind(
+                null,
+                frameOperation.id,
+              ),
+            }
+          : null,
+        nearestAddress: nearestAddressAction.bind(null, frameOperation.id),
+      }}
       areas={areas}
       onCreateArea={createAreaAction.bind(null, frameOperation.id)}
       onUpdateAreaStyle={updateAreaStyleAction.bind(null, frameOperation.id)}

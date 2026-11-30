@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test/render";
 import { LocationInfo } from "./LocationInfo";
+import type { LocationServices } from "./location-services";
 
 const HAMBURG = { lat: 53.55108, lng: 9.99368 };
 
@@ -92,5 +93,141 @@ describe("LocationInfo", () => {
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+
+  describe("What3Words and Nächste Adresse", () => {
+    const SQUARE = {
+      words: "gefüllt.kleiner.nachmittag",
+      nearestPlace: "Hamburg",
+      lat: 53.55108,
+      lng: 9.993684,
+    };
+
+    function services(over: Partial<LocationServices> = {}) {
+      return {
+        what3words: {
+          wordsAt: vi.fn(async () => SQUARE),
+          positionOf: vi.fn(async () => SQUARE),
+        },
+        nearestAddress: vi.fn(async () => ({
+          label: "Plan, 20095 Hamburg",
+          lat: 53.5511,
+          lng: 9.9937,
+        })),
+        ...over,
+      } satisfies LocationServices;
+    }
+
+    it("offers neither without services, as in an Ansichtslink", () => {
+      render(<LocationInfo position={HAMBURG} />);
+      expect(screen.queryByRole("button", { name: "What3Words" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Nächste Adresse" }),
+      ).toBeNull();
+    });
+
+    it("asks no service until a button is pressed", () => {
+      const given = services();
+      render(<LocationInfo position={HAMBURG} services={given} />);
+      expect(given.what3words?.wordsAt).not.toHaveBeenCalled();
+      expect(given.nearestAddress).not.toHaveBeenCalled();
+    });
+
+    it("shows the three words on request, to copy with ///", async () => {
+      writeText.mockResolvedValue(undefined);
+      provideClipboard();
+      const given = services();
+      render(<LocationInfo position={HAMBURG} services={given} />);
+
+      await userEvent.click(screen.getByRole("button", { name: "What3Words" }));
+
+      expect(given.what3words?.wordsAt).toHaveBeenCalledWith(HAMBURG);
+      expect(
+        await screen.findByText("///gefüllt.kleiner.nachmittag"),
+      ).toBeVisible();
+      expect(screen.getByText("nahe Hamburg")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "What3Words" })).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "What3Words kopieren" }),
+      );
+      expect(writeText).toHaveBeenCalledWith("///gefüllt.kleiner.nachmittag");
+    });
+
+    it("shows the hint when What3Words fails, and lets ask again", async () => {
+      const given = services({
+        what3words: {
+          wordsAt: vi.fn(async () => ({
+            error: "What3Words ist gerade nicht erreichbar.",
+          })),
+          positionOf: vi.fn(),
+        },
+      });
+      render(<LocationInfo position={HAMBURG} services={given} />);
+
+      await userEvent.click(screen.getByRole("button", { name: "What3Words" }));
+
+      expect(
+        await screen.findByText("What3Words ist gerade nicht erreichbar."),
+      ).toBeVisible();
+      expect(screen.getByRole("button", { name: "What3Words" })).toBeEnabled();
+    });
+
+    it("says that What3Words is not set up, with its button disabled", () => {
+      const given = services({ what3words: null });
+      render(<LocationInfo position={HAMBURG} services={given} />);
+      expect(screen.getByRole("button", { name: "What3Words" })).toBeDisabled();
+      expect(
+        screen.getByText("What3Words ist nicht eingerichtet."),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Nächste Adresse" }),
+      ).toBeEnabled();
+    });
+
+    it("shows the nearest address on request, to copy", async () => {
+      const given = services();
+      render(<LocationInfo position={HAMBURG} services={given} />);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Nächste Adresse" }),
+      );
+
+      expect(given.nearestAddress).toHaveBeenCalledWith(HAMBURG);
+      expect(await screen.findByText("Plan, 20095 Hamburg")).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Nächste Adresse kopieren" }),
+      ).toBeVisible();
+    });
+
+    it("shows when there is no address nearby", async () => {
+      const given = services({
+        nearestAddress: vi.fn(async () => ({
+          error: "Keine Adresse im Umkreis von 100 m.",
+        })),
+      });
+      render(<LocationInfo position={HAMBURG} services={given} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Nächste Adresse" }),
+      );
+      expect(
+        await screen.findByText("Keine Adresse im Umkreis von 100 m."),
+      ).toBeVisible();
+    });
+
+    it("starts afresh for the next point", async () => {
+      const given = services();
+      const { rerender } = render(
+        <LocationInfo position={HAMBURG} services={given} />,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "What3Words" }));
+      await screen.findByText("///gefüllt.kleiner.nachmittag");
+
+      rerender(
+        <LocationInfo position={{ lat: 48.9, lng: 9.2 }} services={given} />,
+      );
+
+      expect(screen.queryByText("///gefüllt.kleiner.nachmittag")).toBeNull();
+      expect(screen.getByRole("button", { name: "What3Words" })).toBeVisible();
+    });
   });
 });

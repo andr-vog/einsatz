@@ -14,6 +14,7 @@ import type { AreaGeometry, AreaStyle } from "./area";
 import type { SymbolComposition } from "./composition";
 import type { ImagePlacement } from "./image-overlay";
 import { LayersPanel } from "./LayersPanel";
+import type { LocationServices } from "./location-services";
 import { MapControls } from "./MapControls";
 import { MapModeBands } from "./MapModeBands";
 import { MapPanelSheet } from "./MapPanelSheet";
@@ -90,6 +91,8 @@ export interface SituationMapViewProps {
     near?: { lat: number; lng: number },
   ) => Promise<GeoHit[]>;
   geocoderAttribution: string;
+  /** What3Words und die nächste Adresse für die Standortanzeige und die Suche. */
+  locationServices: LocationServices;
   areas: RenderedArea[];
   onCreateArea: (
     geometry: AreaGeometry,
@@ -139,6 +142,7 @@ export function SituationMapView({
   traccar,
   onGeocode,
   geocoderAttribution,
+  locationServices,
   areas,
   onCreateArea,
   onUpdateAreaStyle,
@@ -279,6 +283,7 @@ export function SituationMapView({
             onEditImagePlacement={imageEditing.saveImagePlacement}
             movingCircleId={movingCircleId}
             searchHit={search.searchHit}
+            locationServices={locationServices}
             factory={factory}
           />
           {movingCircleId && (
