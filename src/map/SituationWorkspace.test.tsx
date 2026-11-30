@@ -900,6 +900,62 @@ describe("SituationWorkspace", () => {
       ).toHaveValue("Keine");
     });
 
+    it("resolves a What3Words address over the services of the map, only on request", async () => {
+      const positionOf = vi.fn(async () => ({
+        words: "gefüllt.kleiner.nachmittag",
+        nearestPlace: "Hamburg",
+        lat: 0.01,
+        lng: 0.02,
+      }));
+      const nearestAddress = vi.fn(async () => ({
+        label: "Plan 1, 20095 Hamburg",
+        lat: 0.01,
+        lng: 0.02,
+      }));
+      const { props } = buildProps({
+        locationServices: {
+          what3words: { positionOf, wordsAt: vi.fn() },
+          nearestAddress,
+        },
+      });
+      render(<SituationWorkspace {...props} />);
+      const dialog = await newIncidentForm("///gefüllt.kleiner.nachmittag");
+      expect(positionOf).not.toHaveBeenCalled();
+
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Auf Karte suchen" }),
+      );
+      await within(dialog).findByText(
+        "What3Words: ///gefüllt.kleiner.nachmittag",
+      );
+      await open(dialog);
+
+      expect(positionOf).toHaveBeenCalledWith("///gefüllt.kleiner.nachmittag");
+      expect(nearestAddress).toHaveBeenCalledWith({ lat: 0.01, lng: 0.02 });
+      expect(props.onGeocode).not.toHaveBeenCalled();
+      expect(props.incidents.onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          address: "Plan 1, 20095 Hamburg (///gefüllt.kleiner.nachmittag)",
+          site: { lat: 0.01, lng: 0.02 },
+        }),
+      );
+    });
+
+    it("says that What3Words is not set up, without asking", async () => {
+      const { props } = buildProps();
+      render(<SituationWorkspace {...props} />);
+      const dialog = await newIncidentForm("///gefüllt.kleiner.nachmittag");
+
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Auf Karte suchen" }),
+      );
+
+      expect(
+        await within(dialog).findByText("What3Words ist nicht eingerichtet."),
+      ).toBeVisible();
+      expect(props.onGeocode).not.toHaveBeenCalled();
+    });
+
     it("names the Abschnitt beside the Einsatz in the vehicle overview", async () => {
       const { props } = buildProps();
       props.incidents.sections = [{ id: "a1", name: "Nord" }];
