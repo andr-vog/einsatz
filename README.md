@@ -92,6 +92,12 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   dauerhaft. Die Frist steht an einer Stelle, in der Datenbankfunktion
   `system_log_login_retention()` (Migration `030_system_log_retention.sql`);
   über sie verweigert die Datenbank auch jedes andere Löschen.
+- **Einsatzabschluss mit Archiv**: Der Abschluss eines Rahmeneinsatzes ist
+  endgültig. Danach nimmt der Server keine Änderung mehr an, und das ETB samt
+  den ETBs seiner Einsätze und dem technischen Protokoll wird als PDF/A-2b in
+  der Datenbank archiviert, mit SHA-256-Prüfsumme im technischen Protokoll.
+  Das Archiv lässt sich in der Übersicht und im Menü der Lageansicht
+  herunterladen, aber weder ändern noch löschen.
 - **Ansichtslinks**, um die Lagekarte ohne Konto zu teilen.
 - **Live-Aktualisierung** für alle Betrachter über Server-Sent Events.
 
@@ -103,8 +109,7 @@ stehen an:
 - Passkeys – Voraussetzung, bevor die App im Netz erreichbar ist.
 - Fahrzeuge im Einsatz mit automatischer Übernahme des Traccar-Geräts aus den
   Stammdaten.
-- Einsatzabschluss mit ETB und technischem Protokoll als PDF/A und Versand per
-  E-Mail.
+- Versand des Archivs per E-Mail nach dem Abschluss.
 
 ## Technik
 
@@ -245,6 +250,13 @@ den Server auf Port 3000. [compose.prod.yaml](compose.prod.yaml) zeigt ein
 Setup mit externer Datenbank und einem Volume für Uploads unter
 `/data/uploads`. Der Container gilt als gesund, sobald der Server antwortet;
 `docker compose up --wait` wartet also auf Migrationen und Start.
+
+Die Archiv-PDFs abgeschlossener Rahmeneinsätze liegen in der Datenbank
+(`frame_operation_archives`) und sind damit im Datenbank-Backup enthalten. Die
+eingebettete Schrift Liberation Sans liegt unter
+[src/server/archive/fonts/](src/server/archive/fonts/) (SIL Open Font License
+1.1). Ob ein Archiv PDF/A-konform ist, prüft die CI mit veraPDF
+(`npm run ci:archive-sample`).
 
 Der Container läuft als unprivilegierter Benutzer `node` (UID 1000), das
 Upload-Volume muss daher UID 1000 gehören. Ein neues Volume tut das
