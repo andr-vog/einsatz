@@ -1,0 +1,26 @@
+import type { LatLng } from "./view";
+
+/** Ein What3Words-Quadrat für die Anzeige, oder ein kurzer Hinweis. */
+export type What3WordsResult =
+  | { words: string; nearestPlace: string; lat: number; lng: number }
+  | { error: string };
+
+/** Die nächste Adresse zu einem Punkt, oder ein kurzer Hinweis. */
+export type NearestAddressResult =
+  | { label: string; lat: number; lng: number }
+  | { error: string };
+
+/**
+ * Was die Lagekarte über einen Punkt bei externen Diensten erfragen kann,
+ * jeweils nur auf Knopfdruck und über den Server. Ansichtslinks bekommen
+ * keine.
+ */
+export interface LocationServices {
+  /** What3Words; ohne W3W_API_KEY `null`. */
+  what3words: {
+    wordsAt: (position: LatLng) => Promise<What3WordsResult>;
+    positionOf: (words: string) => Promise<What3WordsResult>;
+  } | null;
+  /** Die Rückwärtssuche der Adresssuche. */
+  nearestAddress: (position: LatLng) => Promise<NearestAddressResult>;
+}
