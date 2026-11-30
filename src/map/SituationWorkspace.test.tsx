@@ -664,6 +664,38 @@ describe("SituationWorkspace", () => {
   });
 
   describe("Mehrfensterbetrieb (Spezifikation 17)", () => {
+    type Built = ReturnType<typeof buildProps>;
+
+    /** „Neuer Einsatz“ mit Ort aus der Karte ausfüllen und eröffnen. */
+    async function submitNewIncident() {
+      const dialog = await screen.findByRole("dialog", {
+        name: "Neuer Einsatz",
+      });
+      await userEvent.type(
+        within(dialog).getByLabelText(/Bezeichnung/),
+        "Läufer",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+    }
+
+    /** „Einsatz hier anlegen“ an `point` auf der eigenen Karte, dann eröffnen. */
+    async function createIncidentAt(
+      built: Built,
+      point: { lat: number; lng: number },
+    ) {
+      await waitFor(() => expect(built.captured.options).toBeDefined());
+      act(() => built.captured.options!.onBareMapClick!(point));
+      await waitFor(() => expect(built.drawn.location).not.toBeNull());
+      await userEvent.click(
+        within(built.drawn.location!.content).getByRole("button", {
+          name: "Einsatz hier anlegen",
+        }),
+      );
+      await submitNewIncident();
+    }
+
     /** Das andere Fenster dieses Rechners, wie es über den Kanal spricht. */
     function otherWindow(role: "main" | "map", frameOperationId = "op-x") {
       const received: unknown[] = [];
@@ -860,6 +892,124 @@ describe("SituationWorkspace", () => {
         }),
       );
 
+      await waitFor(() =>
+        expect(built.adapter.setView).toHaveBeenCalledWith(
+          expect.objectContaining({ lat: 48.98, lng: 9.29 }),
+        ),
+      );
+      main.link.close();
+    });
+
+    it("jumps the own map to a new Einsatzstelle created here", async () => {
+      stubMatchMedia(true);
+      const built = renderWorkspace();
+      await createIncidentAt(built, { lat: 48.98, lng: 9.29 });
+
+      await waitFor(() =>
+        expect(built.adapter.setView).toHaveBeenCalledWith(
+          expect.objectContaining({ lat: 48.98, lng: 9.29 }),
+        ),
+      );
+    });
+
+    it("sends a new Einsatzstelle created here to the map window of this computer", async () => {
+      stubMatchMedia(true);
+      const built = renderWorkspace();
+      const map = otherWindow("map");
+      await waitFor(() => expect(pane("map")).toBeNull());
+      act(() =>
+        map.link.send({
+          kind: "create-incident-at",
+          frameOperationId: "op-x",
+          lat: 48.98,
+          lng: 9.29,
+        }),
+      );
+      await submitNewIncident();
+
+      expect(built.props.incidents.onCreate).toHaveBeenCalled();
+      await waitFor(() =>
+        expect(map.received).toContainEqual({
+          kind: "show",
+          frameOperationId: "op-x",
+          lat: 48.98,
+          lng: 9.29,
+        }),
+      );
+      map.link.close();
+    });
+
+    it("does not jump when creating the Einsatz failed", async () => {
+      stubMatchMedia(true);
+      const built = buildProps();
+      built.props.incidents.onCreate = vi.fn(async () => ({ error: "Nein." }));
+      render(<SituationWorkspace {...built.props} />);
+
+      await createIncidentAt(built, { lat: 48.98, lng: 9.29 });
+
+      expect(built.adapter.setView).not.toHaveBeenCalledWith(
+        expect.objectContaining({ lat: 48.98, lng: 9.29 }),
+      );
+    });
+
+    it("stays where it is with the lock closed, and jumps again when opened", async () => {
+      stubMatchMedia(true);
+      const built = renderWorkspace({ windowRole: "map" });
+      const main = otherWindow("main");
+      await waitFor(() => expect(built.captured.options).toBeDefined());
+      await userEvent.click(
+        screen.getByRole("button", { name: "Karte sperren" }),
+      );
+      built.adapter.setView.mockClear();
+
+      const show = (lat: number) =>
+        act(() =>
+          main.link.send({
+            kind: "show",
+            frameOperationId: "op-x",
+            lat,
+            lng: 9.29,
+          }),
+        );
+      show(48.98);
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      expect(built.adapter.setView).not.toHaveBeenCalled();
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Karte entsperren" }),
+      );
+      show(48.97);
+      await waitFor(() =>
+        expect(built.adapter.setView).toHaveBeenCalledWith(
+          expect.objectContaining({ lat: 48.97 }),
+        ),
+      );
+      main.link.close();
+    });
+
+    it("waits with a jump while a Kartenzeichen is being placed", async () => {
+      stubMatchMedia(true);
+      const built = renderWorkspace({ windowRole: "map" });
+      const main = otherWindow("main");
+      await waitFor(() => expect(built.captured.options).toBeDefined());
+      const quick = within(mapPanel("Kartenzeichen")).getByRole("button", {
+        name: "KTW",
+      });
+      await userEvent.click(quick);
+      built.adapter.setView.mockClear();
+
+      act(() =>
+        main.link.send({
+          kind: "show",
+          frameOperationId: "op-x",
+          lat: 48.98,
+          lng: 9.29,
+        }),
+      );
+      await act(() => new Promise((r) => setTimeout(r, 20)));
+      expect(built.adapter.setView).not.toHaveBeenCalled();
+
+      await userEvent.click(quick);
       await waitFor(() =>
         expect(built.adapter.setView).toHaveBeenCalledWith(
           expect.objectContaining({ lat: 48.98, lng: 9.29 }),

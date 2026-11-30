@@ -45,7 +45,7 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 
 ### Karte springt zum eigenen neuen Einsatz
 - Legt ein Nutzer einen Einsatz mit Einsatzstelle an (im Hauptfenster, per „Einsatz hier anlegen“ im Kartenfenster oder als Einzeleinsatz), springt das Kartenfenster **seines Rechners** auf die Einsatzstelle (Zoom etwa 16) und hebt die Stecknadel kurz hervor. Die Meldung geht über den `BroadcastChannel` des Rechners, nicht über den Server; andere Plätze und Ansichtslinks springen nicht.
-- Bewegt der Nutzer die Karte gerade oder zeichnet, wartet der Sprung, bis er fertig ist.
+- Platziert, zeichnet oder verschiebt der Nutzer gerade etwas auf der Karte (Kartenzeichen, Bereich, Kreis, Bild-Overlay), wartet der Sprung, bis er fertig ist. Ein bloßes Verschieben der Karte von Hand hält ihn nicht auf; wer das will, schließt das Schloss.
 
 ### Schloss
 - Das Kartenfenster (und die Karte der Lageansicht) hat einen Schloss-Knopf. Geschlossen springt die Karte nicht und folgt keiner Auswahl im Hauptfenster; Verschieben, Zoomen und Bearbeiten von Hand bleiben möglich. Offen gilt wieder alles oben.
@@ -72,7 +72,8 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 
 - Schritt 1 (Stammdaten live): `feature/stammdaten-live`.
 - Schritt 2 (Kartenfenster, Knopf „Karte“, Kopplung, Manifest-Shortcut): `feature/kartenfenster`.
-- Schritt 3 (Sprung zum eigenen neuen Einsatz, Schloss), Schritt 4 (Konflikthinweis, Betriebsdoku) folgen.
+- Schritt 3 (Sprung zum eigenen neuen Einsatz, Schloss): `feature/karte-schloss`.
+- Schritt 4 (Konflikthinweis, Betriebsdoku) folgt.
 
 ## Offene Fragen
 

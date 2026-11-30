@@ -41,4 +41,34 @@ describe("MapControls", () => {
       screen.getByRole("button", { name: "Zum Standard-Ausschnitt zurück" }),
     ).toBeDisabled();
   });
+
+  it("offers the lock where the map can jump on its own, and shows whether it is locked", async () => {
+    const onToggleLock = vi.fn();
+    const { rerender } = render(
+      <MapControls
+        onReturnToDefault={vi.fn()}
+        canReturnToDefault
+        onToggleLock={onToggleLock}
+      />,
+    );
+    const lock = within(column()).getByRole("button", {
+      name: "Karte sperren",
+    });
+    expect(lock).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(lock);
+    expect(onToggleLock).toHaveBeenCalled();
+
+    rerender(
+      <MapControls
+        onReturnToDefault={vi.fn()}
+        canReturnToDefault
+        locked
+        onToggleLock={onToggleLock}
+      />,
+    );
+    expect(
+      within(column()).getByRole("button", { name: "Karte entsperren" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
 });

@@ -45,6 +45,7 @@ import {
   closeLageansichtNotifications,
   SITUATION_MAP,
 } from "./notification-sources";
+import { useMapLock } from "./useMapLock";
 import { useWindowLink } from "./useWindowLink";
 import { openMapWindow, type WindowRole } from "./window-link";
 
@@ -350,6 +351,7 @@ export function SituationWorkspace({
   };
   // Kopplung mit dem anderen Fenster dieses Rechners (Spezifikation 17).
   const [focusRequest, setFocusRequest] = useState<LatLng | null>(null);
+  const lock = useMapLock(windowRole, frameOperationId);
   const link = useWindowLink({
     role: windowRole,
     frameOperationId,
@@ -398,6 +400,13 @@ export function SituationWorkspace({
           }),
         )
     : createIncidentAt;
+  // Ins Bild bringen: im Kartenfenster, wenn eines offen ist, sonst auf der
+  // eigenen Karte. Das Schloss der jeweiligen Karte kann es verhindern.
+  const showOnMap = (position: LatLng) => {
+    if (mapElsewhere)
+      link.send({ kind: "show", frameOperationId, ...position });
+    else setFocusRequest(position);
+  };
   // Hauptfenster: Wer einen Einsatz öffnet, bringt seine Einsatzstelle im
   // Kartenfenster ins Bild.
   const selectIncident = (id: string | null) => {
@@ -482,6 +491,8 @@ export function SituationWorkspace({
               canCreateIncident ? createIncidentAtFromMap : undefined
             }
             focusRequest={focusRequest}
+            locked={lock.locked}
+            onToggleLock={lock.toggle}
           />
         )}
 
@@ -625,20 +636,35 @@ export function SituationWorkspace({
                 onLocate={locateIncidentSite}
                 newIncidentAt={newIncidentAt}
                 onNewIncidentAtDone={() => setNewIncidentAt(null)}
-                onCreate={({ site, ...values }) =>
-                  incidents.onCreate({
+                onCreate={async ({ site, ...values }) => {
+                  // Ohne Suche kommt eine neue Einsatzstelle wie ein neues
+                  // Kartenzeichen eines Fahrzeugs in die Kartenmitte; ein
+                  // Treffer der Suche wird unverändert übernommen.
+                  const chosen =
+                    site === "none"
+                      ? null
+                      : site === "new"
+                        ? symbolPosition()
+                        : site;
+                  const result = await incidents.onCreate({
                     ...values,
-                    // Ohne Suche kommt eine neue Einsatzstelle wie ein neues
-                    // Kartenzeichen eines Fahrzeugs in die Kartenmitte; ein
-                    // Treffer der Suche wird unverändert übernommen.
-                    site:
-                      site === "none"
-                        ? null
-                        : site === "new"
-                          ? symbolPosition()
-                          : site,
-                  })
-                }
+                    site: chosen,
+                  });
+                  // Die Karte dieses Platzes springt zur neuen Einsatzstelle
+                  // (im Kartenfenster, sonst die eigene); andere Plätze nicht.
+                  const position =
+                    chosen === null
+                      ? null
+                      : "mapSymbolId" in chosen
+                        ? (mapProps.symbols.find(
+                            (s) => s.id === chosen.mapSymbolId,
+                          ) ?? null)
+                        : chosen;
+                  if (!result.error && position) {
+                    showOnMap({ lat: position.lat, lng: position.lng });
+                  }
+                  return result;
+                }}
               />
             </Box>
 
