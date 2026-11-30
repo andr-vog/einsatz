@@ -201,7 +201,7 @@ describe("ReadOnlySituationMap", () => {
     }
   });
 
-  it("offers neither What3Words nor the nearest address in the Standortanzeige", async () => {
+  it("offers neither What3Words, the nearest address nor „Einsatz hier anlegen“ in the Standortanzeige", async () => {
     const { captured, drawn } = renderMap();
     await waitFor(() => expect(captured.options?.onBareMapClick).toBeDefined());
     act(() => captured.options!.onBareMapClick!({ lat: 53.55, lng: 9.99 }));
@@ -209,6 +209,9 @@ describe("ReadOnlySituationMap", () => {
     expect(drawn.location!.content).toHaveTextContent("53.55000, 9.99000");
     expect(drawn.location!.content).not.toHaveTextContent(/What3Words/);
     expect(drawn.location!.content).not.toHaveTextContent(/Nächste Adresse/);
+    expect(drawn.location!.content).not.toHaveTextContent(
+      /Einsatz hier anlegen/,
+    );
   });
 
   it("shows a connection-lost hint when the live stream is disconnected", () => {

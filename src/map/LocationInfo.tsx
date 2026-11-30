@@ -23,9 +23,12 @@ import type { LatLng } from "./view";
 export function LocationInfo({
   position,
   services,
+  onCreateIncident,
 }: {
   position: LatLng;
   services?: LocationServices;
+  /** „Einsatz hier anlegen“; ohne gibt es den Knopf nicht (Ansichtslink). */
+  onCreateIncident?: (position: LatLng) => void;
 }) {
   // Ein neuer Punkt beginnt ohne die Antworten und den Kopierstatus des alten.
   return (
@@ -33,6 +36,7 @@ export function LocationInfo({
       key={`${position.lat},${position.lng}`}
       position={position}
       services={services}
+      onCreateIncident={onCreateIncident}
     />
   );
 }
@@ -40,9 +44,11 @@ export function LocationInfo({
 function LocationDetails({
   position,
   services,
+  onCreateIncident,
 }: {
   position: LatLng;
   services?: LocationServices;
+  onCreateIncident?: (position: LatLng) => void;
 }) {
   const rows = [
     { label: "Dezimalgrad", value: formatDecimalDegrees(position) },
@@ -71,6 +77,15 @@ function LocationDetails({
             show={(address) => ({ value: address.label, note: null })}
           />
         </>
+      )}
+      {onCreateIncident && (
+        <Button
+          size="compact-xs"
+          variant="filled"
+          onClick={() => onCreateIncident(position)}
+        >
+          Einsatz hier anlegen
+        </Button>
       )}
     </Stack>
   );

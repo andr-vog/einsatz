@@ -123,6 +123,8 @@ export interface SituationMapProps {
    * Ansichtslink has none.
    */
   locationServices?: LocationServices;
+  /** „Einsatz hier anlegen“ in the Standortanzeige; without it, no button. */
+  onCreateIncidentAt?: (position: LatLng) => void;
   /** Für Tests injizierbar; sonst wird zur Laufzeit der Leaflet-Adapter geladen. */
   factory?: MapAdapterFactory;
 }
@@ -156,6 +158,7 @@ export function SituationMap({
   movingCircleId = null,
   searchHit = null,
   locationServices,
+  onCreateIncidentAt,
   factory,
 }: SituationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -430,7 +433,17 @@ export function SituationMap({
       {location &&
         locationElement &&
         createPortal(
-          <LocationInfo position={location} services={locationServices} />,
+          <LocationInfo
+            position={location}
+            services={locationServices}
+            onCreateIncident={
+              onCreateIncidentAt &&
+              ((position) => {
+                setLocation(null);
+                onCreateIncidentAt(position);
+              })
+            }
+          />,
           locationElement,
         )}
     </>

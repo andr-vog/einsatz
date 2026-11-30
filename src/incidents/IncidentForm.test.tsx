@@ -494,4 +494,39 @@ describe("IncidentForm", () => {
       });
     });
   });
+
+  describe("with a given position („Einsatz hier anlegen“)", () => {
+    it("starts with the position as Ort and new Einsatzstelle, asking nothing", async () => {
+      const onLocate = vi.fn();
+      const onSubmit = vi.fn(async () => ({}));
+      render(
+        <IncidentForm
+          siteOptions={SITES}
+          initialPosition={{ lat: 53.551081, lng: 9.993684 }}
+          submitLabel="Einsatz eröffnen"
+          onLocate={onLocate}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+        />,
+      );
+
+      expect(screen.getByLabelText("Ort")).toHaveValue("53.55108, 9.99368");
+      expect(
+        screen.getByText("Koordinate erkannt: 53.55108, 9.99368"),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("combobox", { name: "Einsatzstelle auf der Karte" }),
+      ).toHaveValue("Neues Zeichen an der Koordinate");
+      await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+
+      expect(onLocate).not.toHaveBeenCalled();
+      expect(submitted(onSubmit)).toMatchObject({
+        address: "53.55108, 9.99368",
+        site: { lat: 53.551081, lng: 9.993684 },
+      });
+    });
+  });
 });
