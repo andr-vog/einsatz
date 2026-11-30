@@ -30,7 +30,41 @@ export function mapPhotonFeatures(json: {
     });
 }
 
+/**
+ * Die nächste Adresse aus einer Photon-Antwort der Rückwärtssuche: Straße mit
+ * Hausnummer, Postleitzahl und Ort. Der Name eines Hauses (etwa eines
+ * Geschäfts) zählt nur, wenn es keine Straße hat.
+ */
+export function mapPhotonAddress(json: {
+  features?: PhotonFeature[];
+}): GeoHit | null {
+  const [hit] = mapPhotonFeatures(json);
+  const p = json.features?.[0]?.properties;
+  if (!hit || !p) return null;
+  const street = p.street ?? (p.type === "street" ? p.name : undefined);
+  const line = street
+    ? [street, p.housenumber].filter(Boolean).join(" ")
+    : p.name;
+  const place = [p.postcode, p.city].filter(Boolean).join(" ");
+  const label = [line, place].filter(Boolean).join(", ");
+  return { ...hit, label: label || hit.label };
+}
+
 const PHOTON_URL = "https://photon.komoot.io/api";
+const PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse";
+
+/**
+ * Die URL der Rückwärtssuche. Gefragt ist die Adresse am Punkt, nicht die
+ * nächste Ortschaft: nur Häuser und Straßen, und höchstens 100 m entfernt
+ * (`radius` in km). Weiter weg wäre es die Adresse eines anderen Orts als
+ * der Einsatzstelle; dann lieber keine.
+ */
+export function photonReverseUrl(position: {
+  lat: number;
+  lng: number;
+}): string {
+  return `${PHOTON_REVERSE_URL}?lat=${position.lat}&lon=${position.lng}&lang=de&limit=1&radius=0.1&layer=house&layer=street`;
+}
 const USER_AGENT = "einsatz-lagefuehrung (DRK Katastrophenschutz)";
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -46,15 +80,22 @@ export function photonSearchUrl(
   return near ? `${url}&lat=${near.lat}&lon=${near.lng}` : url;
 }
 
+async function photonJson(url: string) {
+  const response = await fetch(url, {
+    headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Geocoder-Fehler: ${response.status}`);
+  return response.json();
+}
+
 /** Photon-Geocoder – die dünne, ungetestete HTTP-Grenze. */
 export const photonGeocoder: Geocoder = {
   async geocode(query, near): Promise<GeoHit[]> {
-    const response = await fetch(photonSearchUrl(query, near), {
-      headers: { "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) throw new Error(`Geocoder-Fehler: ${response.status}`);
-    return mapPhotonFeatures(await response.json());
+    return mapPhotonFeatures(await photonJson(photonSearchUrl(query, near)));
+  },
+  async reverse(position): Promise<GeoHit | null> {
+    return mapPhotonAddress(await photonJson(photonReverseUrl(position)));
   },
 };
 
