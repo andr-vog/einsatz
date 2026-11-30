@@ -356,6 +356,44 @@ describe("IncidentPanel", () => {
     expect(values).toMatchObject({ sectionId: "a1", mapSymbolId: null });
   });
 
+  it("puts the Einsatzstelle at the place found while editing, noting the Ort", async () => {
+    const onLocate = vi.fn(async () => ({
+      hit: {
+        label: "///gefüllt.kleiner.nachmittag",
+        lat: 53.55108,
+        lng: 9.993684,
+      },
+      what3words: true as const,
+      address: "Plan 1, 20095 Hamburg (///gefüllt.kleiner.nachmittag)",
+    }));
+    const p = props({ selectedId: "i1", onLocate });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 bearbeiten",
+    });
+    await userEvent.clear(within(dialog).getByLabelText("Ort"));
+    await userEvent.type(
+      within(dialog).getByLabelText("Ort"),
+      "///gefüllt.kleiner.nachmittag",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Auf Karte suchen" }),
+    );
+    await within(dialog).findByText(
+      "What3Words: ///gefüllt.kleiner.nachmittag",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Speichern" }),
+    );
+
+    expect(p.onUpdate).toHaveBeenCalledWith("i1", {
+      address: "Plan 1, 20095 Hamburg (///gefüllt.kleiner.nachmittag)",
+      sitePosition: { lat: 53.55108, lng: 9.993684 },
+    });
+  });
+
   it("sends nothing when nothing was changed and closes the form", async () => {
     const p = props({ selectedId: "i1" });
     render(<IncidentPanel {...p} />);

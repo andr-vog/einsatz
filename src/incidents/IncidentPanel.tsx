@@ -90,12 +90,12 @@ export interface IncidentPanelProps {
   ) => Promise<ActionResult>;
   onCreateSection: (name: string) => Promise<ActionResult>;
   onRenameSection: (id: string, name: string) => Promise<ActionResult>;
-  /** „Auf Karte suchen“ im Formular eines neuen Einsatzes. */
+  /** „Auf Karte suchen“ im Formular eines Einsatzes (anlegen und bearbeiten). */
   onLocate?: (address: string) => Promise<LocateResult>;
   onUpdate: (
     id: string,
     /** Nur die geänderten Angaben; was fehlt, bleibt. */
-    values: IncidentChanges,
+    values: IncidentUpdate,
   ) => Promise<ActionResult>;
   onClose: (id: string) => Promise<ActionResult>;
   onReopen: (id: string) => Promise<ActionResult>;
@@ -304,6 +304,20 @@ export function IncidentPanel(props: IncidentPanelProps) {
 type IncidentChanges = Partial<
   IncidentFormValues & { mapSymbolId: string | null }
 >;
+
+/** Was Speichern ändert: die Angaben, statt eines Kartenzeichens auch eine Position. */
+type IncidentUpdate = IncidentChanges & {
+  /** Die Einsatzstelle an diese Position (nach „Auf Karte suchen“). */
+  sitePosition?: { lat: number; lng: number };
+};
+
+function withoutKey<T extends object, K extends keyof T>(
+  value: T,
+  key: K,
+): Omit<T, K> {
+  const { [key]: _, ...rest } = value;
+  return rest;
+}
 
 /**
  * Nur die Angaben, die im Formular von `before` (dem Stand beim Öffnen)
@@ -585,15 +599,29 @@ function IncidentDetail(
             sections={props.sections}
             currentSiteId={editing.mapSymbolId}
             submitLabel="Speichern"
+            onLocate={props.onLocate}
             onCancel={() => setEditing(null)}
             onSubmit={async ({ site, freeText: _, ...values }) => {
-              const changes = changedDetails(editing, {
+              // Eine gefundene Position setzt die Einsatzstelle dorthin;
+              // sonst gilt das gewählte Kartenzeichen (oder keines).
+              const sitePosition =
+                typeof site === "object" && "lat" in site ? site : null;
+              const details = changedDetails(editing, {
                 ...values,
                 mapSymbolId:
                   typeof site === "object" && "mapSymbolId" in site
                     ? site.mapSymbolId
                     : null,
               });
+              const changes: IncidentUpdate = sitePosition
+                ? {
+                    ...withoutKey(details, "mapSymbolId"),
+                    sitePosition: {
+                      lat: sitePosition.lat,
+                      lng: sitePosition.lng,
+                    },
+                  }
+                : details;
               const result =
                 Object.keys(changes).length === 0
                   ? {}
