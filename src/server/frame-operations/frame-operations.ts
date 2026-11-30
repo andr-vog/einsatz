@@ -21,6 +21,8 @@ export interface FrameOperation {
   description: string | null;
   status: FrameOperationStatus;
   kind: FrameOperationKind;
+  /** Wann er aus einem Einzeleinsatz erweitert wurde; sonst null. */
+  expandedAt: Date | null;
   /** In der Vorbereitung die Anlage, ab „Dienst eröffnen“ die Eröffnung. */
   startedAt: Date;
   /** Der geplante Beginn einer Vorbereitung, falls angegeben. */
@@ -36,6 +38,7 @@ interface FrameOperationRow {
   description: string | null;
   status: FrameOperationStatus;
   kind: FrameOperationKind;
+  expanded_at: string | Date | null;
   started_at: string | Date;
   planned_start: string | Date | null;
   not_conducted: boolean;
@@ -48,6 +51,7 @@ const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
   description: row.description,
   status: row.status,
   kind: row.kind,
+  expandedAt: row.expanded_at ? new Date(row.expanded_at) : null,
   startedAt: new Date(row.started_at),
   plannedStart: row.planned_start ? new Date(row.planned_start) : null,
   notConducted: row.not_conducted,
@@ -55,7 +59,7 @@ const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
 });
 
 const COLUMNS =
-  "id, name, description, status, kind, started_at, planned_start, not_conducted, default_view";
+  "id, name, description, status, kind, expanded_at, started_at, planned_start, not_conducted, default_view";
 
 /** Warum ein Rahmeneinsatz in Vorbereitung keinen ETB-Eintrag annimmt. */
 export const FRAME_OPERATION_PLANNED =

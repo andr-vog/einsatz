@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
+import {
+  entryNumberLabel,
+  type JournalNumbering,
+} from "@/journal/entry-number";
 import type { JournalEntryView } from "@/journal/JournalEntry";
-import { labelFrameJournal, mergeJournals } from "@/journal/merged-journal";
+import { mergeJournals } from "@/journal/merged-journal";
 import type { RenderedArea } from "@/map/SituationMap";
 import type {
   WorkspaceImageOverlay,
@@ -122,9 +126,13 @@ import {
   deleteViewLinkAction,
 } from "./view-link-actions";
 
-const toView = (entry: JournalEntry): JournalEntryView => ({
+const toView = (
+  entry: JournalEntry,
+  numbering: JournalNumbering,
+): JournalEntryView => ({
   id: entry.id,
   number: entry.number,
+  numberLabel: entryNumberLabel(entry, numbering),
   createdAt: entry.createdAt.toISOString(),
   text: entry.text,
   type: entry.type,
@@ -158,7 +166,9 @@ export default async function LageansichtPage({
   // bekommt deren Daten gar nicht erst.
   const canLead = hasRight(user.role, "einsätze-führen");
 
-  const entries = (await listEntries(db, frameOperation.id)).map(toView);
+  const entries = (await listEntries(db, frameOperation.id)).map((e) =>
+    toView(e, frameOperation),
+  );
   const correspondents = await listCorrespondents(db, frameOperation.id);
   const symbolVehicles = await listSymbolVehicles(db, frameOperation.id);
   const symbolIncidents = await listSymbolIncidents(db, frameOperation.id);
@@ -275,7 +285,9 @@ export default async function LageansichtPage({
     openedAt: i.openedAt.toISOString(),
     closedAt: i.closedAt ? i.closedAt.toISOString() : null,
     closed: i.status === "closed",
-    entries: incidentEntries.filter((e) => e.incidentId === i.id).map(toView),
+    entries: incidentEntries
+      .filter((e) => e.incidentId === i.id)
+      .map((e) => toView(e, frameOperation)),
   }));
   // Einsetzen nur Admin und Führung, und nur in einem offenen Rahmeneinsatz
   // (aktiv oder in Vorbereitung).
@@ -335,14 +347,7 @@ export default async function LageansichtPage({
       tileUrl={tileUrl}
       attribution={attribution}
       symbols={symbols}
-      journalEntries={
-        single
-          ? mergeJournals(entries, single.entries)
-          : // Aus einem Einzeleinsatz erweitert: die Nummern bleiben „R …“.
-            entries.some((e) => e.type === "rahmeneinsatz-erweitert")
-            ? labelFrameJournal(entries)
-            : entries
-      }
+      journalEntries={single ? mergeJournals(entries, single.entries) : entries}
       correspondents={correspondents}
       onAddJournalEntry={
         single
