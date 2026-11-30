@@ -61,6 +61,18 @@ describe("LocationInfo", () => {
     });
   });
 
+  it("starts afresh for the next point", async () => {
+    const { rerender } = render(<LocationInfo position={HAMBURG} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "MGRS kopieren" }),
+    );
+    expect(await screen.findByRole("alert")).toBeVisible();
+
+    rerender(<LocationInfo position={{ lat: 48.9, lng: 9.2 }} />);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("has no MGRS beyond 84° N, and nothing to copy for it", () => {
     render(<LocationInfo position={{ lat: 85, lng: 10 }} />);
     expect(screen.getByText("nur von 80° S bis 84° N")).toBeVisible();

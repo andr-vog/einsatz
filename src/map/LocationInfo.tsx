@@ -12,14 +12,21 @@ import type { LatLng } from "./view";
  * Browser gerechnet; kein Dienst wird gefragt.
  */
 export function LocationInfo({ position }: { position: LatLng }) {
+  const rows = [
+    { label: "Dezimalgrad", value: formatDecimalDegrees(position) },
+    { label: "Grad/Minuten", value: formatDegreesMinutes(position) },
+    { label: "MGRS", value: formatMgrs(position) },
+  ];
   return (
     <Stack gap={6} miw={220}>
-      <LocationRow label="Dezimalgrad" value={formatDecimalDegrees(position)} />
-      <LocationRow
-        label="Grad/Minuten"
-        value={formatDegreesMinutes(position)}
-      />
-      <LocationRow label="MGRS" value={formatMgrs(position)} />
+      {rows.map((row) => (
+        // Ein neuer Punkt beginnt ohne „kopiert“ oder Fehlerhinweis des alten.
+        <LocationRow
+          key={`${row.label}:${row.value}`}
+          label={row.label}
+          value={row.value}
+        />
+      ))}
     </Stack>
   );
 }
