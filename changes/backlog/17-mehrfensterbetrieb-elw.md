@@ -16,27 +16,37 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 
 ## Entscheidungen (30.11.2026)
 
+- **Zwei-Fenster-Modus ist der Regelfall** in der Einsatzleitung: Es wird immer mit zwei Fenstern gearbeitet, eins für die Karte, eins für alles andere. Die App setzt darauf, statt die Karte als Zusatz anzubieten.
+- **Keine Pop-ups:** Kein `window.open`, keine automatische Platzierung auf dem zweiten Bildschirm (keine Window Management API). Das Kartenfenster ist ein stehendes Fenster, das der Nutzer zu Dienstbeginn einmal selbst öffnet und auf den zweiten Bildschirm legt.
 - **Kartenfenster ist bearbeitbar:** alles, was die Lagekarte in der Lageansicht kann (Kartenzeichen setzen, verschieben und bearbeiten, Bereiche, Overlays, Ebenen, Standortanzeige, „Einsatz hier anlegen“, Stecknadel öffnet den Einsatz). Kein reines Lagebild.
-- **Zwei Plätze, je zwei Bildschirme:** Die Kopplung der Fenster gilt **je Rechner und Browser**. Der Kartenbildschirm eines Platzes folgt den Klicks seines eigenen Hauptfensters, nicht denen des anderen Platzes. Die Live-Aktualisierung bleibt für alle gleich.
-- **Kein eigener Windows-Client:** Die App läuft als installierte Web-App in Edge oder Chrome. Das Kartenfenster ist ein zweites App-Fenster.
+- **Keine Mini-Karte** im Hauptfenster: Ist ein Kartenfenster offen, zeigt das Hauptfenster keine Karte.
+- **Zwei Plätze, je zwei Bildschirme:** Die Kopplung der Fenster gilt **je Rechner und Browser**. Ein Platz folgt nicht dem anderen. Die Live-Aktualisierung bleibt für alle gleich.
+- **Karte folgt neuen Einsätzen:** Wird im Rahmeneinsatz ein Einsatz mit Einsatzstelle angelegt, gleich von wem und an welchem Platz, springt jedes offene Kartenfenster dorthin.
+- **Kein eigener Windows-Client:** Die App läuft als installierte Web-App in Edge oder Chrome.
 
 ## Anforderungen
 
-### Kartenfenster
-- Neue Seite `/rahmeneinsaetze/[id]/karte`: nur die Lagekarte im Vollbild mit allen Bearbeitungsfunktionen, Kopfzeile schmal (Bezeichnung, Status, Live-Verbindung), Live-Aktualisierung wie die Lageansicht. Gleiche Rechte wie die Lageansicht (Mitarbeit nur in zugewiesenen Rahmeneinsätzen). Ein abgeschlossener Rahmeneinsatz zeigt die Karte nur lesend.
-- In der Lageansicht ein Knopf bzw. Menüpunkt „Karte in eigenem Fenster“. Er öffnet das Kartenfenster per `window.open` mit eigenem Fensternamen je Rahmeneinsatz, sodass ein zweiter Klick das vorhandene Fenster nach vorne holt statt ein drittes zu öffnen.
-- Wenn verfügbar, platziert der Knopf das Fenster auf dem zweiten Bildschirm (Window Management API `getScreenDetails`, mit Rückfrage des Browsers). Ohne Erlaubnis oder ohne zweiten Bildschirm öffnet es normal; der Nutzer schiebt es selbst hinüber. Die installierte Web-App merkt sich Größe und Position.
+### Kartenfenster als stehendes Fenster
+- Neue Seite `/karte`: ein Kartenfenster, das **dem Hauptfenster desselben Rechners folgt**. Öffnet das Hauptfenster einen Rahmeneinsatz, zeigt das Kartenfenster dessen Lagekarte, wechselt es den Rahmeneinsatz, wechselt die Karte mit. Ohne geöffneten Rahmeneinsatz zeigt es „Wartet auf einen Rahmeneinsatz im Hauptfenster“.
+- Daneben `/rahmeneinsaetze/[id]/karte` für eine feste Karte eines Rahmeneinsatzes (z. B. als Lesezeichen); `/karte` leitet intern dorthin bzw. lädt dessen Inhalt.
+- Inhalt: nur die Lagekarte im Vollbild mit allen Bearbeitungsfunktionen, schmale Kopfzeile (Bezeichnung, Status, Live-Verbindung), Live-Aktualisierung wie die Lageansicht. Gleiche Rechte wie die Lageansicht (Mitarbeit nur in zugewiesenen Rahmeneinsätzen). Ein abgeschlossener Rahmeneinsatz zeigt die Karte nur lesend.
+- Öffnen ohne Pop-up: Das Web-App-Manifest bekommt einen Shortcut „Kartenfenster“ (`/karte`), erreichbar per Rechtsklick auf das App-Symbol in der Taskleiste. Alternativ ein zweites App-Fenster (Strg+N) und darin „Kartenfenster“ auf der Startseite. Die installierte Web-App merkt sich Größe und Bildschirm jedes Fensters.
 - Dialoge, die aus der Karte kommen (z. B. „Einsatz hier anlegen“, Kartenzeichen bearbeiten), öffnen im Kartenfenster selbst.
 
-### Hauptfenster bei ausgelagerter Karte
-- Solange an diesem Rechner ein Kartenfenster für den Rahmeneinsatz offen ist, blendet die Lageansicht ihre Karte aus und nutzt die Breite für ETB und Seitenleiste (Desktop-Layout). Schließt das Kartenfenster, kommt die Karte zurück.
-- Erkennung über `BroadcastChannel` je Rahmeneinsatz mit Lebenszeichen (z. B. alle 2 s, nach 5 s ohne Zeichen gilt das Kartenfenster als geschlossen). Ohne `BroadcastChannel` bleibt alles wie heute.
+### Hauptfenster im Zwei-Fenster-Modus
+- Solange an diesem Rechner ein Kartenfenster offen ist, blendet die Lageansicht ihre Karte ganz aus und nutzt die Breite für ETB und Seitenleiste. Schließt das Kartenfenster, kommt die Karte zurück; die Lageansicht funktioniert also auch allein, etwa am Laptop.
+- Erkennung über `BroadcastChannel` mit Lebenszeichen (z. B. alle 2 s, nach 5 s ohne Zeichen gilt das Kartenfenster als geschlossen). Ohne `BroadcastChannel` bleibt alles wie heute.
 
 ### Kopplung der Fenster (je Rechner)
-- Hauptfenster → Karte: Wer einen Einsatz, ein Fahrzeug oder ein Kartenzeichen auswählt, bringt es im Kartenfenster ins Bild (bestehendes Verhalten „auf der Karte zeigen“, nur über den Kanal).
-- Karte → Hauptfenster: Ein Klick auf eine Stecknadel oder ein Kartenzeichen mit Einsatz öffnet den Einsatz im Hauptfenster. Wo es kein Hauptfenster gibt, öffnet das Kartenfenster seinen eigenen Dialog.
+- Hauptfenster → Karte: Welcher Rahmeneinsatz offen ist, bestimmt das Hauptfenster. Wer einen Einsatz, ein Fahrzeug oder ein Kartenzeichen auswählt, bringt es im Kartenfenster ins Bild.
+- Karte → Hauptfenster: Ein Klick auf eine Stecknadel oder ein Kartenzeichen mit Einsatz öffnet den Einsatz im Hauptfenster. Gibt es kein Hauptfenster, öffnet das Kartenfenster seinen eigenen Dialog.
 - „Einsatz hier anlegen“ im Kartenfenster öffnet das Formular im Kartenfenster. Danach wählt das Hauptfenster den neuen Einsatz aus.
 - Über den Kanal gehen nur IDs und Positionen, keine Daten. Was angezeigt wird, kommt immer vom Server.
+
+### Karte folgt neuen Einsätzen
+- Legt jemand im Rahmeneinsatz einen Einsatz mit Einsatzstelle an (auch per „Einsatz hier anlegen“ oder im Einzeleinsatz), springt jedes offene Kartenfenster dieses Rahmeneinsatzes auf die Einsatzstelle (mittlerer Zoom, z. B. 16) und hebt die Stecknadel kurz hervor.
+- Dafür trägt das Live-Ereignis des Rahmeneinsatzes in diesem Fall die ID des neuen Einsatzes; die Position holt das Kartenfenster wie jede Änderung vom Server. Ansichtslinks springen nicht.
+- Hat ein Nutzer die Karte in den letzten Sekunden selbst bewegt oder zeichnet gerade, wartet der Sprung, bis er fertig ist, damit niemandem die Karte unter der Maus wegläuft.
 
 ### Kartenausschnitt
 - Den zuletzt genutzten Ausschnitt eines Rahmeneinsatzes führt das Kartenfenster. Die ausgeblendete Karte des Hauptfensters schreibt ihn nicht.
@@ -44,26 +54,26 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 ### Mehrere Nutzer und Admin im Hintergrund
 - Änderungen an den Stammdaten (Fahrzeuge, Gliederungen, Standard-Traccar-Gerät) melden alle offenen Rahmeneinsätze live, damit „Fahrzeug einsetzen“ und die Fahrzeugdaten ohne Neuladen stimmen. Ein globales Ereignis auf dem bestehenden Event-Bus genügt; es überträgt keine Inhalte.
 - Ein offener Bearbeiten-Dialog, dessen Objekt ein anderer inzwischen geändert hat, zeigt einen Hinweis („Inzwischen von <Nutzer> geändert“) statt still den alten Stand zu speichern. Gilt mindestens für Einsätze und Kartenzeichen. Bei Einsätzen ist das heute schon entschärft, weil nur geänderte Felder gehen.
-- Jede Person meldet sich an ihrem Platz mit dem eigenen Konto an. Ein gemeinsames ELW-Konto ist nicht vorgesehen, denn der Urheber im ETB muss stimmen.
+- Jede Person meldet sich an ihrem Platz mit dem eigenen Konto an; beide Fenster eines Platzes teilen die Anmeldung. Ein gemeinsames ELW-Konto ist nicht vorgesehen, denn der Urheber im ETB muss stimmen.
 
 ### Betrieb
 - Der Reverse-Proxy vor der App muss **HTTP/2** sprechen und SSE nicht puffern. Unter HTTP/1.1 begrenzen Browser die Verbindungen auf 6 je Server; Kartenfenster, Hauptfenster und weitere Tabs belegen je eine Live-Verbindung und blockieren sonst normale Anfragen. README, Abschnitt „Betrieb“, mit Beispiel für Caddy.
-- README, Abschnitt „Betrieb im ELW“: App in Edge oder Chrome installieren, Kartenfenster öffnen und auf den zweiten Bildschirm legen, je Platz ein Konto.
+- README, Abschnitt „Betrieb im ELW“: App in Edge oder Chrome installieren, zu Dienstbeginn Hauptfenster und Kartenfenster öffnen und je auf einen Bildschirm legen, je Platz ein Konto.
 
 ## Sicherheit
 
 - Das Kartenfenster ist eine normale angemeldete Seite mit denselben Prüfungen wie die Lageansicht. Der `BroadcastChannel` bleibt im selben Browser und Ursprung und trägt keine schützenswerten Daten.
-- Die Platzierung auf dem zweiten Bildschirm braucht die Browser-Erlaubnis „Fensterverwaltung“. Ohne sie funktioniert alles, nur ohne automatische Platzierung. In der Content-Security-Policy und der `Permissions-Policy` ist das gegebenenfalls zu erlauben (`window-management=(self)`).
+- `/karte` zeigt nur Rahmeneinsätze, die der angemeldete Nutzer sehen darf; eine ID aus dem Kanal wird wie jede Anfrage serverseitig geprüft.
 
 ## Offene Fragen
 
-- Soll das Hauptfenster bei ausgelagerter Karte eine **Mini-Karte** behalten (z. B. für den schnellen Blick am Laptop ohne zweiten Bildschirm) oder die Karte ganz ausblenden?
-- Soll der Kartenbildschirm eines Platzes optional dem **anderen Platz** folgen können (z. B. „Karte folgt Einsatzleiter“)? Dafür bräuchte es einen Kanal über den Server statt `BroadcastChannel`.
+- Soll „Karte folgt neuen Einsätzen“ im Kartenfenster abschaltbar sein (z. B. für eine ruhige Lagedarstellung), oder gilt es immer?
 
 ## Akzeptanzkriterien
 
-- „Karte in eigenem Fenster“ öffnet die Lagekarte allein in einem zweiten Fenster, ein zweiter Klick holt dasselbe Fenster nach vorne.
+- Ein über den Manifest-Shortcut geöffnetes Kartenfenster zeigt die Lagekarte des Rahmeneinsatzes, den das Hauptfenster desselben Rechners zeigt, und wechselt mit. Die App öffnet dabei nie selbst ein Fenster.
 - Mit offenem Kartenfenster zeigt die Lageansicht keine Karte. Nach dem Schließen ist sie innerhalb weniger Sekunden zurück.
+- Legt jemand an einem anderen Platz einen Einsatz mit Einsatzstelle an, springen alle Kartenfenster des Rahmeneinsatzes dorthin, aber nicht, während ein Nutzer gerade die Karte bewegt oder zeichnet.
 - Auswahl im Hauptfenster bringt das Objekt im Kartenfenster ins Bild, ein Klick auf eine Stecknadel öffnet den Einsatz im Hauptfenster, beides nur am selben Rechner.
 - Zwei angemeldete Nutzer an zwei Rechnern, jeder mit Haupt- und Kartenfenster, sehen Änderungen des anderen live. Ein Admin legt in den Stammdaten ein Fahrzeug an, und es erscheint ohne Neuladen in „Fahrzeug einsetzen“.
-- Tests für Seite und Rechte des Kartenfensters, den Kanal (Lebenszeichen, Ausblenden, Kopplung, Rückfall ohne `BroadcastChannel`), die Stammdaten-Meldung und den Konflikthinweis.
+- Tests für Seiten und Rechte des Kartenfensters, den Kanal (Lebenszeichen, Ausblenden, Folgen des Hauptfensters, Kopplung, Rückfall ohne `BroadcastChannel`), den Sprung zu neuen Einsätzen, die Stammdaten-Meldung, den Manifest-Shortcut und den Konflikthinweis.
