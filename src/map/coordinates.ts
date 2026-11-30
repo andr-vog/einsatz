@@ -46,10 +46,6 @@ export function formatDegreesMinutes(position: LatLng): string {
   return `${part(position.lat, "N", "S")}, ${part(position.lng, "O", "W")}`;
 }
 
-/** Hinweis im Formular eines Einsatzes auf eine What3Words-Adresse, solange es sie nicht auflöst. */
-export const WHAT3WORDS_NOT_RESOLVED =
-  "What3Words als Ort folgt; in der Kartensuche lässt sich die Adresse schon auflösen.";
-
 const WHAT3WORDS = /^(\/\/\/)?\p{L}+\.\p{L}+\.\p{L}+$/u;
 
 /**

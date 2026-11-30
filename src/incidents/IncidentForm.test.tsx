@@ -329,23 +329,67 @@ describe("IncidentForm", () => {
       },
     );
 
-    it("does not hand a What3Words address to the search and says so", async () => {
-      const onLocate = vi.fn(async () => ({ hit: HIT }));
-      renderSearching(onLocate);
-      await userEvent.type(
-        screen.getByLabelText("Ort"),
-        "///gefüllt.kleiner.nachmittag",
-      );
+    describe("with a What3Words address", () => {
+      const W3W = "///gefüllt.kleiner.nachmittag";
+      const RESOLVED = {
+        hit: { label: W3W, lat: 53.55108, lng: 9.993684 },
+        what3words: true as const,
+        address:
+          "Mönckebergstraße 7, 20095 Hamburg (///gefüllt.kleiner.nachmittag)",
+      };
 
-      await search();
+      it("asks nothing before the button is pressed", async () => {
+        const onLocate = vi.fn(async () => RESOLVED);
+        renderSearching(onLocate);
+        await userEvent.type(screen.getByLabelText("Ort"), W3W);
+        expect(onLocate).not.toHaveBeenCalled();
+      });
 
-      expect(onLocate).not.toHaveBeenCalled();
-      expect(
-        screen.getByText(
-          "What3Words als Ort folgt; in der Kartensuche lässt sich die Adresse schon auflösen.",
-        ),
-      ).toBeVisible();
-      expect(siteSelect()).toHaveValue("Keine");
+      it("places the Einsatzstelle exactly at the square and notes the address in the Ort", async () => {
+        const onLocate = vi.fn(async () => RESOLVED);
+        const onSubmit = renderSearching(onLocate);
+        await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+        await userEvent.type(screen.getByLabelText("Ort"), W3W);
+
+        await search();
+
+        expect(onLocate).toHaveBeenCalledWith(W3W);
+        expect(await screen.findByText(`What3Words: ${W3W}`)).toBeVisible();
+        expect(screen.getByLabelText("Ort")).toHaveValue(RESOLVED.address);
+        expect(siteSelect()).toHaveValue(
+          "Neues Zeichen an der What3Words-Adresse",
+        );
+        await userEvent.click(
+          screen.getByRole("button", { name: "Einsatz eröffnen" }),
+        );
+        expect(submitted(onSubmit)).toMatchObject({
+          address: RESOLVED.address,
+          site: { lat: 53.55108, lng: 9.993684 },
+        });
+      });
+
+      it("says what went wrong, keeps the input and stays usable", async () => {
+        const onSubmit = renderSearching(async () => ({
+          error: "What3Words ist nicht eingerichtet.",
+        }));
+        await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+        await userEvent.type(screen.getByLabelText("Ort"), W3W);
+
+        await search();
+
+        expect(
+          await screen.findByText("What3Words ist nicht eingerichtet."),
+        ).toBeVisible();
+        expect(screen.getByLabelText("Ort")).toHaveValue(W3W);
+        expect(siteSelect()).toHaveValue("Keine");
+        await userEvent.click(
+          screen.getByRole("button", { name: "Einsatz eröffnen" }),
+        );
+        expect(submitted(onSubmit)).toMatchObject({
+          address: W3W,
+          site: "none",
+        });
+      });
     });
 
     it("searches three words without /// as an address, which they may be", async () => {
