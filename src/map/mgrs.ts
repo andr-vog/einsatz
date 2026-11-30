@@ -39,7 +39,7 @@ export function formatMgrs(position: LatLng): string | null {
 }
 
 /**
- * Liest eine MGRS-Referenz mit oder ohne Leerzeichen (1 bis 5 Stellen je
+ * Liest eine MGRS-Referenz mit oder ohne Leerzeichen (3 bis 5 Stellen je
  * Ost- und Nordwert); der Punkt ist die Mitte des genannten Quadrats. Null,
  * wenn der Text keine gültige Referenz ist.
  */
@@ -61,10 +61,11 @@ export function parseMgrs(text: string): LatLng | null {
     eastDigits = east;
     northDigits = north;
   }
-  // Ohne Ziffern wäre es ein 100-km-Quadrat, keine Stelle.
+  // Mit weniger als drei Stellen wäre es ein Quadrat von 1 km oder mehr,
+  // keine Stelle: dessen Mitte läge bis zu 700 m neben dem gemeinten Ort.
   if (
     eastDigits.length !== northDigits.length ||
-    eastDigits.length < 1 ||
+    eastDigits.length < 3 ||
     eastDigits.length > 5
   ) {
     return null;
