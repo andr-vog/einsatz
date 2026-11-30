@@ -20,6 +20,7 @@ import {
   siteHitNear,
   withClosedIncidents,
 } from "@/incidents/incident";
+import { locateSite } from "@/incidents/locate-site";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
@@ -266,12 +267,13 @@ export function SituationWorkspace({
         ),
       mapProps.symbols,
     );
-  // „Auf Karte suchen“ im Formular eines neuen Einsatzes: die Adresssuche
+  // „Auf Karte suchen“ im Formular eines Einsatzes: die Adresssuche
   // bevorzugt Treffer nahe der Kartenmitte; einer weiter als 25 km von ihr
   // gilt als nicht gefunden. Ist keine Kartenmitte bekannt, gilt der
-  // Standardausschnitt (des Rahmeneinsatzes, sonst der Organisation). Nur auf
+  // Standardausschnitt (des Rahmeneinsatzes, sonst der Organisation). Eine
+  // What3Words-Adresse lösen What3Words und die Rückwärtssuche auf. Nur auf
   // Knopfdruck, sonst wird nichts gesucht.
-  const locateSite = async (address: string): Promise<LocateResult> => {
+  const searchAddress = async (address: string): Promise<LocateResult> => {
     const view =
       mapRef.current?.getView() ??
       chooseInitialView(
@@ -293,6 +295,17 @@ export function SituationWorkspace({
           error: `„${address}“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.`,
         };
   };
+  const { locationServices } = mapProps;
+  const locateIncidentSite = (address: string) =>
+    locateSite(address, {
+      searchAddress,
+      what3words: locationServices.what3words
+        ? {
+            positionOf: locationServices.what3words.positionOf,
+            nearestAddress: locationServices.nearestAddress,
+          }
+        : null,
+    });
   // Ein Klick auf die Stecknadel einer Einsatzstelle öffnet den Einsatz in
   // der Ansicht „Einsätze“ (am Desktop neben der Karte).
   const openIncident = (number: number) => {
@@ -494,7 +507,7 @@ export function SituationWorkspace({
             onShowClosedChange={setShowClosedIncidents}
             selectedId={selectedIncidentId}
             onSelect={setSelectedIncidentId}
-            onLocate={locateSite}
+            onLocate={locateIncidentSite}
             onCreate={({ site, ...values }) =>
               incidents.onCreate({
                 ...values,
