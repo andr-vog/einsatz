@@ -24,7 +24,13 @@ export default defineConfig({
     // Ein fester Testschlüssel, damit verschlüsselte Geheimnisse (TOTP) ohne
     // die Warnung zum Entwicklungsschlüssel laufen; Tests zum Schlüssel selbst
     // setzen ihn per vi.stubEnv um.
-    env: { AUTH_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64") },
+    // W3W_API_KEY ist leer: kein Test fragt den echten Dienst mit dem
+    // Schlüssel der Entwicklungsumgebung; Tests, die einen brauchen, setzen
+    // einen erfundenen per vi.stubEnv.
+    env: {
+      AUTH_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+      W3W_API_KEY: "",
+    },
     // jsdom kostet ~3 s Aufbau je Testdatei; nur Tests, die ein DOM brauchen
     // (Komponenten, Browser-Hooks, Leaflet), bekommen es. Alles andere läuft
     // unter Node.

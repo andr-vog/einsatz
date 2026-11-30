@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   refuseToStartWithoutAuthKey,
   refuseToStartWithoutTiles,
+  warnWithoutWhat3Words,
 } from "./startup-checks";
 
 let exit: ReturnType<typeof vi.spyOn>;
@@ -52,5 +53,23 @@ describe("refuseToStartWithoutAuthKey", () => {
     vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
     refuseToStartWithoutAuthKey();
     expect(exit).not.toHaveBeenCalled();
+  });
+});
+
+describe("warnWithoutWhat3Words", () => {
+  it("starts without W3W_API_KEY and warns that What3Words stays off", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("W3W_API_KEY", "");
+    warnWithoutWhat3Words();
+    expect(exit).not.toHaveBeenCalled();
+    expect(String(warned.mock.calls[0])).toMatch(/W3W_API_KEY/);
+  });
+
+  it("says nothing with a key, so the key is never logged", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("W3W_API_KEY", "SECRET42");
+    warnWithoutWhat3Words();
+    expect(warned).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
   });
 });

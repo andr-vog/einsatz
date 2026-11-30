@@ -7,6 +7,7 @@ import { getDb } from "@/server/db/pg";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
 import { traccarProblem } from "@/server/traccar/traccar";
+import { what3wordsProblem } from "@/server/what3words/what3words-service";
 import { logoutAction } from "../account/actions";
 import {
   createFrameOperationAction,
@@ -72,6 +73,7 @@ export default async function FrameOperationsPage() {
         isAdmin={user.role === "admin"}
         canLead={canLead}
         traccarProblem={user.role === "admin" ? traccarProblem() : null}
+        what3wordsProblem={user.role === "admin" ? what3wordsProblem() : null}
       />
     </Container>
   );

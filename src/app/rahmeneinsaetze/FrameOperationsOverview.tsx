@@ -70,6 +70,7 @@ export function FrameOperationsOverview({
   isAdmin = false,
   canLead = false,
   traccarProblem = null,
+  what3wordsProblem = null,
 }: {
   frameOperations: FrameOperationSummary[];
   createAction: FrameOperationFormAction;
@@ -91,6 +92,8 @@ export function FrameOperationsOverview({
   canLead?: boolean;
   /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
   traccarProblem?: string | null;
+  /** Dass What3Words nicht eingerichtet ist; nur Admins sehen es. */
+  what3wordsProblem?: string | null;
 }) {
   const [opened, { open, close }] = useDisclosure(false);
   const [prepareOpened, prepareDialog] = useDisclosure(false);
@@ -214,6 +217,12 @@ export function FrameOperationsOverview({
       {isAdmin && traccarProblem && (
         <Alert color="yellow" role="alert" title="Traccar">
           {traccarProblem}
+        </Alert>
+      )}
+
+      {isAdmin && what3wordsProblem && (
+        <Alert color="gray" role="alert" title="What3Words">
+          {what3wordsProblem}
         </Alert>
       )}
 

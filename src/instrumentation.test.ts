@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+  vi.stubEnv("W3W_API_KEY", "TESTKEY9");
 });
 
 afterEach(() => {
@@ -47,6 +48,15 @@ describe("server start-up", () => {
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     await register();
     expect(pruning.startLoginLogPruning).toHaveBeenCalled();
+  });
+
+  it("starts without W3W_API_KEY and warns that What3Words stays off", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("W3W_API_KEY", "");
+    await register();
+    expect(exit).not.toHaveBeenCalled();
+    expect(String(warned.mock.calls[0])).toMatch(/What3Words/);
   });
 
   it("starts with half a Traccar configuration; Traccar itself stays off", async () => {

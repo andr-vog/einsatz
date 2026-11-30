@@ -57,6 +57,25 @@ async function overview() {
 }
 
 describe("FrameOperationsPage", () => {
+  it("tells only admins that What3Words is not set up", async () => {
+    vi.stubEnv("W3W_API_KEY", "");
+    const what3wordsProblem = async () =>
+      (
+        (await FrameOperationsPage()) as {
+          props: { children: { props: { what3wordsProblem: string | null } } };
+        }
+      ).props.children.props.what3wordsProblem;
+
+    await actAs("admin");
+    expect(await what3wordsProblem()).toMatch(/W3W_API_KEY fehlt/);
+    await actAs("fuehrung");
+    expect(await what3wordsProblem()).toBeNull();
+    vi.stubEnv("W3W_API_KEY", "SECRET42");
+    await actAs("admin");
+    expect(await what3wordsProblem()).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it("names the open Einsätze of each Rahmeneinsatz for its confirmation of closing", async () => {
     const a = await insertFrameOperation(db, { name: "A", description: null });
     await createIncident(db, {
