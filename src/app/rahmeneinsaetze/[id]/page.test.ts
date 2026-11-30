@@ -67,6 +67,15 @@ expectPageRequiresLogin(LageansichtPage, {
 });
 
 describe("Lageansicht page", () => {
+  it("is the main window of the Rahmeneinsatz", async () => {
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db, { name: "Lage" });
+
+    const { props } = await visit(op.id);
+
+    expect(props.windowRole).toBe("main");
+  });
+
   it("is not found for an id that is not a UUID", async () => {
     await actAs("fuehrung");
 

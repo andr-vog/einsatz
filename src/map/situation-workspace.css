@@ -164,6 +164,27 @@
     grid-row: 2;
   }
 
+  /* Kartenfenster (Spezifikation 17): nur Karte und Kartenpanel, keine
+     Leiste der Hauptansichten darunter. */
+  .situation-workspace[data-window="map"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Hauptfenster, während die Karte in einem Kartenfenster steht: keine
+     Karte, die Ansichten nehmen die ganze Breite. */
+  .situation-workspace[data-map-elsewhere],
+  .situation-workspace[data-map-elsewhere][data-incident-detail] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-map-elsewhere] .etb-pane,
+  [data-map-elsewhere] .strength-pane,
+  [data-map-elsewhere] .vehicles-pane,
+  [data-map-elsewhere] .incidents-pane,
+  [data-map-elsewhere] .sidebar-bar {
+    grid-column: 1;
+  }
+
   .sidebar-bar {
     display: block;
     grid-column: 2;

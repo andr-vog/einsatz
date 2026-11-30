@@ -5,6 +5,7 @@ import {
   AppShell,
   Badge,
   Box,
+  Button,
   Group,
   Menu,
   Modal,
@@ -14,7 +15,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconWifiOff } from "@tabler/icons-react";
+import { IconMap, IconWifiOff } from "@tabler/icons-react";
 import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
@@ -62,6 +63,7 @@ export function LageansichtShell({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  onOpenMapWindow = null,
   onOpenService = null,
   onChangePlannedStart = null,
   single = false,
@@ -86,6 +88,11 @@ export function LageansichtShell({
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /**
+   * Knopf „Karte“ (nur am Desktop): öffnet das Kartenfenster oder holt es nach
+   * vorne. Ohne ihn (null) kein Knopf, etwa im Kartenfenster selbst.
+   */
+  onOpenMapWindow?: (() => void) | null;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
   /** Ein Einzeleinsatz: ein Einsatz ohne Rahmeneinsatz. */
@@ -217,6 +224,16 @@ export function LageansichtShell({
           <Title order={4}>{frameOperationName}</Title>
           <Group gap="sm" wrap="nowrap">
             {!connected && <ConnectionIndicator />}
+            {onOpenMapWindow && (
+              <Button
+                size="xs"
+                variant="default"
+                leftSection={<IconMap size={16} />}
+                onClick={onOpenMapWindow}
+              >
+                Karte
+              </Button>
+            )}
             {status === "planned" && plannedStart && (
               <Text size="sm">Beginn {formatPlannedStart(plannedStart)}</Text>
             )}

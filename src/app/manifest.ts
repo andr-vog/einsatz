@@ -15,5 +15,16 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
+    // Rechtsklick auf das App-Symbol: das Kartenfenster für den zweiten
+    // Bildschirm, ohne dass die App selbst ein Fenster öffnet (Spezifikation 17).
+    shortcuts: [
+      {
+        name: "Kartenfenster",
+        short_name: "Karte",
+        description: "Lagekarte des Rahmeneinsatzes im Hauptfenster",
+        url: "/karte",
+        icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+      },
+    ],
   };
 }

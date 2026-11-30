@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Modal, Stack } from "@mantine/core";
-import { type RefObject, useMemo, useState } from "react";
+import { type RefObject, useEffect, useMemo, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { useNotifyingActionRunner } from "@/app/useNotifyingActionRunner";
 import type { GeoHit } from "@/server/geocoder/geocoder";
@@ -172,6 +172,7 @@ export function SituationMapView({
   now,
   onOpenIncident,
   onCreateIncidentAt,
+  focusRequest = null,
 }: SituationMapViewProps & {
   mapRef: RefObject<SituationMapHandle | null>;
   isDesktop: boolean | null;
@@ -186,6 +187,11 @@ export function SituationMapView({
   onOpenIncident?: (number: number) => void;
   /** „Einsatz hier anlegen“ in der Standortanzeige; ohne gibt es den Knopf nicht. */
   onCreateIncidentAt?: (position: LatLng) => void;
+  /**
+   * Ein Punkt, den die Karte von außen ins Bild bringen soll (Kartenfenster:
+   * Auswahl im Hauptfenster). Jedes neue Objekt springt, auch an dieselbe Stelle.
+   */
+  focusRequest?: LatLng | null;
 }) {
   const { run: runMapAction, closeError: closeMapError } =
     useNotifyingActionRunner(SITUATION_MAP);
@@ -204,6 +210,10 @@ export function SituationMapView({
   const { focusTarget, jumpTo, returnToDefaultView } = useMapFocus(
     frameOperationDefaultView,
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: springt nur bei einer neuen Anfrage, nicht bei jedem neuen jumpTo.
+  useEffect(() => {
+    if (focusRequest) jumpTo(focusRequest.lat, focusRequest.lng);
+  }, [focusRequest]);
   const search = useMapSearch(
     symbols,
     onGeocode,

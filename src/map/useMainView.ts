@@ -18,14 +18,17 @@ import { useKeyboardOpen } from "./useKeyboardOpen";
 export function useMainView({
   journalEntries,
   currentUsername,
+  initialView = "etb",
 }: {
   journalEntries: JournalEntryView[];
   /** Eigene ETB-Einträge zählen nicht als neu. */
   currentUsername: string;
+  /** Womit die Seite beginnt; das Kartenfenster beginnt (und bleibt) bei „Lagekarte“. */
+  initialView?: MainView;
 }) {
   const isDesktop = useIsDesktop();
   const keyboardOpen = useKeyboardOpen();
-  const [mainView, setMainView] = useState<MainView>("etb");
+  const [mainView, setMainView] = useState<MainView>(initialView);
   const [openPanel, setOpenPanel] = useState<MapPanel | null>(null);
   const newEntryRef = useRef<HTMLTextAreaElement>(null);
   const [newEntryFocusRequests, setNewEntryFocusRequests] = useState(0);

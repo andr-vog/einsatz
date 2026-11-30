@@ -1,0 +1,469 @@
+import { notFound } from "next/navigation";
+import {
+  entryNumberLabel,
+  type JournalNumbering,
+} from "@/journal/entry-number";
+import type { JournalEntryView } from "@/journal/JournalEntry";
+import { mergeJournals } from "@/journal/merged-journal";
+import type { RenderedArea } from "@/map/SituationMap";
+import type {
+  WorkspaceImageOverlay,
+  WorkspaceKmlOverlay,
+  WorkspaceSymbol,
+} from "@/map/SituationMapView";
+import { SituationWorkspace } from "@/map/SituationWorkspace";
+import { mapTileConfig } from "@/map/tiles";
+import type { WindowRole } from "@/map/window-link";
+import { getArchiveInfo } from "@/server/archive/archives";
+import { listAreas } from "@/server/areas/areas";
+import { requireFrameOperationRight } from "@/server/auth/current-user";
+import {
+  listAssignableUsers,
+  listMembers,
+} from "@/server/auth/frame-operation-members";
+import { hasRight } from "@/server/auth/permissions";
+import { getDb } from "@/server/db/pg";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { getFrameOperation } from "@/server/frame-operations/frame-operations";
+import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
+import { listImageOverlays } from "@/server/image-overlays/image-overlays";
+import { overlayCacheToken } from "@/server/image-overlays/image-storage";
+import {
+  listIncidents,
+  listSymbolIncidents,
+} from "@/server/incidents/incidents";
+import { listCorrespondents } from "@/server/journal/correspondents";
+import {
+  type JournalEntry,
+  listEntries,
+  listIncidentEntriesOf,
+} from "@/server/journal/journal";
+import { listKmlOverlays } from "@/server/kml/kml-overlays";
+import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { listSections } from "@/server/sections/sections";
+import { readOrganizationDefaultView } from "@/server/settings/app-settings";
+import { listStations } from "@/server/strength/stations";
+import { listStrengthReports } from "@/server/strength/strength-reports";
+import { traccar } from "@/server/traccar/traccar";
+import {
+  listDeployableVehicles,
+  listFrameOperationVehicles,
+  listSymbolVehicles,
+} from "@/server/vehicles/frame-operation-vehicles";
+import { listViewLinks } from "@/server/viewlinks/view-links";
+import { what3wordsClient } from "@/server/what3words/what3words-service";
+import type { StationView } from "@/strength/StrengthPanel";
+import {
+  expandToFrameOperationAction,
+  openPreparedFrameOperationAction,
+  setPlannedStartAction,
+} from "../lifecycle-actions";
+import { setDefaultViewAction } from "./actions";
+import {
+  createAreaAction,
+  deleteAreaAction,
+  updateAreaGeometryAction,
+  updateAreaStyleAction,
+} from "./area-actions";
+import { geocodeAddressAction } from "./geocode-actions";
+import {
+  deleteImageOverlayAction,
+  setImageOverlayVisibilityAction,
+  updateImageOverlayPlacementAction,
+} from "./image-overlay-actions";
+import {
+  addIncidentEntryAction,
+  closeIncidentAction,
+  createIncidentAction,
+  reopenIncidentAction,
+  updateIncidentAction,
+} from "./incident-actions";
+import {
+  addJournalEntryAction,
+  annulEntryAction,
+  correctEntryAction,
+} from "./journal-actions";
+import {
+  addKmlUrlAction,
+  reloadKmlAction,
+  removeKmlAction,
+  setKmlVisibilityAction,
+} from "./kml-actions";
+import {
+  nearestAddressAction,
+  what3wordsAtAction,
+  what3wordsPositionAction,
+} from "./location-actions";
+import {
+  deleteMapSymbolAction,
+  moveMapSymbolAction,
+  placeMapSymbolAction,
+  updateMapSymbolCompositionAction,
+} from "./map-symbol-actions";
+import { assignMemberAction, unassignMemberAction } from "./member-actions";
+import { createSectionAction, renameSectionAction } from "./section-actions";
+import {
+  annulStrengthReportAction,
+  correctStrengthReportAction,
+  createStationAction,
+  recordStrengthReportAction,
+  renameStationAction,
+  reportTotalStrengthAction,
+} from "./strength-actions";
+import {
+  assignTraccarDeviceAction,
+  listTraccarDevicesAction,
+  unassignTraccarDeviceAction,
+} from "./traccar-actions";
+import {
+  acknowledgeSpeechRequestAction,
+  addVehicleToSingleIncidentAction,
+  assignVehicleAction,
+  createVehicleSymbolAction,
+  deployVehicleAction,
+  linkVehicleSymbolAction,
+  releaseVehicleAction,
+  removeVehicleFromSingleIncidentAction,
+  requestSpeechAction,
+  returnVehicleToPoolAction,
+  setVehicleCrewAction,
+  setVehicleStatusAction,
+} from "./vehicle-actions";
+import {
+  createViewLinkAction,
+  deleteViewLinkAction,
+} from "./view-link-actions";
+
+const toView = (
+  entry: JournalEntry,
+  numbering: JournalNumbering,
+): JournalEntryView => ({
+  id: entry.id,
+  number: entry.number,
+  numberLabel: entryNumberLabel(entry, numbering),
+  createdAt: entry.createdAt.toISOString(),
+  text: entry.text,
+  type: entry.type,
+  state: entry.state,
+  author: entry.author,
+  editedAt: entry.editedAt ? entry.editedAt.toISOString() : null,
+  sender: entry.sender,
+  recipient: entry.recipient,
+  channel: entry.channel,
+  revisions: entry.revisions.map((r) => ({
+    text: r.text,
+    author: r.author,
+    createdAt: r.createdAt.toISOString(),
+    sender: r.sender,
+    recipient: r.recipient,
+    channel: r.channel,
+  })),
+});
+
+/**
+ * Lädt und zeigt einen Rahmeneinsatz: als Lageansicht (Hauptfenster) oder als
+ * Kartenfenster (nur die Lagekarte, Spezifikation 17). Dieselben Rechte und
+ * Daten; das Kartenfenster nutzt nur, was die Karte braucht.
+ */
+export async function renderLageansicht(id: string, windowRole: WindowRole) {
+  const user = await requireFrameOperationRight("einsätze-mitarbeiten", id);
+  const db = getDb();
+  const frameOperation = await getFrameOperation(db, id);
+  if (!frameOperation) notFound();
+  // Ansichtslinks, Traccar und Zuweisung nur für Admin und Führung; Mitarbeit
+  // bekommt deren Daten gar nicht erst.
+  const canLead = hasRight(user.role, "einsätze-führen");
+
+  const entries = (await listEntries(db, frameOperation.id)).map((e) =>
+    toView(e, frameOperation),
+  );
+  const correspondents = await listCorrespondents(db, frameOperation.id);
+  const symbolVehicles = await listSymbolVehicles(db, frameOperation.id);
+  const symbolIncidents = await listSymbolIncidents(db, frameOperation.id);
+  const symbols: WorkspaceSymbol[] = (
+    await listMapSymbols(db, frameOperation.id)
+  ).map((s) => ({
+    id: s.id,
+    lat: s.lat,
+    lng: s.lng,
+    composition: s.composition,
+    positionSource: s.positionSource,
+    reportedAt: s.reportedAt,
+    traccarDeviceId: s.traccarDeviceId,
+    vehicle: symbolVehicles.get(s.id) ?? null,
+    incident: symbolIncidents.get(s.id) ?? null,
+  }));
+  const areas: RenderedArea[] = (await listAreas(db, frameOperation.id)).map(
+    (a) => ({
+      id: a.id,
+      geometry: a.geometry,
+      color: a.color,
+      opacity: a.opacity,
+      label: a.label,
+    }),
+  );
+  const kmlOverlays: WorkspaceKmlOverlay[] = (
+    await listKmlOverlays(db, frameOperation.id)
+  ).map((o) => ({
+    id: o.id,
+    name: o.name,
+    sourceType: o.sourceType,
+    visible: o.visible,
+    content: o.content,
+  }));
+  const imageOverlays: WorkspaceImageOverlay[] = (
+    await listImageOverlays(db, frameOperation.id)
+  ).map((o) => ({
+    id: o.id,
+    name: o.name,
+    imageUrl: `/rahmeneinsaetze/${frameOperation.id}/overlays/${o.id}?v=${overlayCacheToken(o.filePath)}`,
+    placement: o.placement,
+    aspect: o.widthPx / o.heightPx,
+    visible: o.visible,
+  }));
+  const viewLinks = canLead
+    ? (await listViewLinks(db, frameOperation.id)).map((l) => ({
+        id: l.id,
+        label: l.label,
+        token: l.token,
+      }))
+    : [];
+  const members = canLead
+    ? {
+        members: await listMembers(db, frameOperation.id),
+        assignable: await listAssignableUsers(db),
+        onAssign: assignMemberAction.bind(null, frameOperation.id),
+        onUnassign: unassignMemberAction.bind(null, frameOperation.id),
+        readOnly: frameOperation.status === "closed",
+      }
+    : null;
+  const frameOperationLog = (await listLogEntries(db, frameOperation.id)).map(
+    (e) => ({
+      id: e.id,
+      occurredAt: e.occurredAt.toISOString(),
+      actor: e.actor,
+      text: e.text,
+    }),
+  );
+  const reports = await listStrengthReports(db, frameOperation.id);
+  const stations: StationView[] = (
+    await listStations(db, frameOperation.id)
+  ).map((s) => ({
+    id: s.id,
+    name: s.name,
+    reports: reports
+      .filter((r) => r.stationId === s.id)
+      .map((r) => ({
+        id: r.id,
+        leaders: r.leaders,
+        subLeaders: r.subLeaders,
+        crew: r.crew,
+        additionalPersonnel: r.additionalPersonnel,
+        note: r.note,
+        reportedAt: r.reportedAt.toISOString(),
+        state: r.state,
+        number: r.number,
+      })),
+  }));
+  const vehicles = (
+    await listFrameOperationVehicles(db, frameOperation.id)
+  ).map((v) => ({
+    id: v.id,
+    callSign: v.callSign,
+    vehicleType: v.vehicleType,
+    organizationalUnitName: v.organizationalUnitName,
+    crew: v.crew,
+    status: v.status,
+    statusChangedAt: v.statusChangedAt.toISOString(),
+    speechRequest: v.speechRequest,
+    mapSymbolId: v.mapSymbolId,
+    incidentId: v.incidentId,
+  }));
+  const incidentEntries = await listIncidentEntriesOf(db, frameOperation.id);
+  const incidents = (await listIncidents(db, frameOperation.id)).map((i) => ({
+    id: i.id,
+    number: i.number,
+    title: i.title,
+    keyword: i.keyword,
+    address: i.address,
+    mapSymbolId: i.mapSymbolId,
+    sectionId: i.sectionId,
+    reporter: i.reporter,
+    reportedAt: i.reportedAt.toISOString(),
+    openedAt: i.openedAt.toISOString(),
+    closedAt: i.closedAt ? i.closedAt.toISOString() : null,
+    closed: i.status === "closed",
+    entries: incidentEntries
+      .filter((e) => e.incidentId === i.id)
+      .map((e) => toView(e, frameOperation)),
+  }));
+  // Einsetzen nur Admin und Führung, und nur in einem offenen Rahmeneinsatz
+  // (aktiv oder in Vorbereitung).
+  const deployable =
+    canLead && frameOperation.status !== "closed"
+      ? await listDeployableVehicles(db, frameOperation.id)
+      : null;
+  const archive =
+    frameOperation.status === "closed"
+      ? await getArchiveInfo(db, frameOperation.id)
+      : null;
+  const { tileUrl, attribution } = mapTileConfig();
+  // Ein Einzeleinsatz zeigt Rahmen-ETB und ETB seines einzigen Einsatzes als
+  // eines; neue Einträge gehen in das des Einsatzes, Fahrzeuge in den Einsatz.
+  const single = frameOperation.kind === "single" ? incidents[0] : null;
+
+  return (
+    <SituationWorkspace
+      windowRole={windowRole}
+      frameOperationId={frameOperation.id}
+      frameOperationName={frameOperation.name}
+      status={frameOperation.status}
+      plannedStart={frameOperation.plannedStart?.toISOString() ?? null}
+      notConducted={frameOperation.notConducted}
+      archiveUrl={
+        archive ? `/rahmeneinsaetze/${frameOperation.id}/archiv` : null
+      }
+      onOpenService={
+        canLead && frameOperation.status === "planned"
+          ? openPreparedFrameOperationAction.bind(null, frameOperation.id)
+          : null
+      }
+      single={single !== null}
+      onExpand={
+        canLead && single && frameOperation.status === "active"
+          ? expandToFrameOperationAction.bind(null, frameOperation.id)
+          : null
+      }
+      onChangePlannedStart={
+        canLead && frameOperation.status === "planned"
+          ? setPlannedStartAction.bind(null, frameOperation.id)
+          : null
+      }
+      currentUsername={user.username}
+      viewLinks={viewLinks}
+      // Ansichtslinks eines abgeschlossenen funktionieren nicht mehr.
+      canShare={canLead && frameOperation.status !== "closed"}
+      members={members}
+      onCreateViewLink={createViewLinkAction.bind(null, frameOperation.id)}
+      onDeleteViewLink={deleteViewLinkAction.bind(null, frameOperation.id)}
+      frameOperationLog={frameOperationLog}
+      traccar={
+        canLead && traccar()
+          ? {
+              onListDevices: listTraccarDevicesAction,
+              onAssign: assignTraccarDeviceAction.bind(null, frameOperation.id),
+              onUnassign: unassignTraccarDeviceAction.bind(
+                null,
+                frameOperation.id,
+              ),
+            }
+          : null
+      }
+      frameOperationDefaultView={frameOperation.defaultView}
+      organizationDefaultView={await readOrganizationDefaultView(db)}
+      tileUrl={tileUrl}
+      attribution={attribution}
+      symbols={symbols}
+      journalEntries={single ? mergeJournals(entries, single.entries) : entries}
+      correspondents={correspondents}
+      onAddJournalEntry={
+        single
+          ? addIncidentEntryAction.bind(null, single.id)
+          : addJournalEntryAction.bind(null, frameOperation.id)
+      }
+      onCorrectJournalEntry={correctEntryAction}
+      onAnnulJournalEntry={annulEntryAction}
+      onSetDefaultView={setDefaultViewAction.bind(null, frameOperation.id)}
+      onPlace={placeMapSymbolAction.bind(null, frameOperation.id)}
+      onMove={moveMapSymbolAction.bind(null, frameOperation.id)}
+      onUpdate={updateMapSymbolCompositionAction.bind(null, frameOperation.id)}
+      onDelete={deleteMapSymbolAction.bind(null, frameOperation.id)}
+      onGeocode={geocodeAddressAction.bind(null, frameOperation.id)}
+      geocoderAttribution={GEOCODER_ATTRIBUTION}
+      locationServices={{
+        what3words: what3wordsClient()
+          ? {
+              wordsAt: what3wordsAtAction.bind(null, frameOperation.id),
+              positionOf: what3wordsPositionAction.bind(
+                null,
+                frameOperation.id,
+              ),
+            }
+          : null,
+        nearestAddress: nearestAddressAction.bind(null, frameOperation.id),
+      }}
+      areas={areas}
+      onCreateArea={createAreaAction.bind(null, frameOperation.id)}
+      onUpdateAreaStyle={updateAreaStyleAction.bind(null, frameOperation.id)}
+      onUpdateAreaGeometry={updateAreaGeometryAction.bind(
+        null,
+        frameOperation.id,
+      )}
+      onDeleteArea={deleteAreaAction.bind(null, frameOperation.id)}
+      kmlOverlays={kmlOverlays}
+      onAddKmlUrl={addKmlUrlAction.bind(null, frameOperation.id)}
+      onSetKmlVisibility={setKmlVisibilityAction.bind(null, frameOperation.id)}
+      onReloadKml={reloadKmlAction.bind(null, frameOperation.id)}
+      onRemoveKml={removeKmlAction.bind(null, frameOperation.id)}
+      imageOverlays={imageOverlays}
+      onUpdateImagePlacement={updateImageOverlayPlacementAction.bind(
+        null,
+        frameOperation.id,
+      )}
+      onSetImageVisibility={setImageOverlayVisibilityAction.bind(
+        null,
+        frameOperation.id,
+      )}
+      onDeleteImage={deleteImageOverlayAction.bind(null, frameOperation.id)}
+      stations={stations}
+      onCreateStation={createStationAction.bind(null, frameOperation.id)}
+      onRenameStation={renameStationAction}
+      onRecordStrengthReport={recordStrengthReportAction}
+      onReportTotalStrength={reportTotalStrengthAction.bind(
+        null,
+        frameOperation.id,
+      )}
+      onCorrectStrengthReport={correctStrengthReportAction}
+      onAnnulStrengthReport={annulStrengthReportAction}
+      vehicles={{
+        vehicles,
+        deployable,
+        canLead,
+        onDeploy: (single
+          ? addVehicleToSingleIncidentAction
+          : deployVehicleAction
+        ).bind(null, frameOperation.id),
+        onRelease: single
+          ? removeVehicleFromSingleIncidentAction
+          : releaseVehicleAction,
+        onSetStatus: setVehicleStatusAction,
+        onRequestSpeech: requestSpeechAction,
+        onAcknowledgeSpeech: acknowledgeSpeechRequestAction,
+        onSetCrew: setVehicleCrewAction,
+        onLinkSymbol: linkVehicleSymbolAction,
+        onCreateSymbol: createVehicleSymbolAction,
+      }}
+      incidents={{
+        incidents,
+        sections: (await listSections(db, frameOperation.id)).map((s) => ({
+          id: s.id,
+          name: s.name,
+        })),
+        canLead,
+        onCreateSection: createSectionAction.bind(null, frameOperation.id),
+        onRenameSection: renameSectionAction,
+        onCreate: createIncidentAction.bind(null, frameOperation.id),
+        onUpdate: updateIncidentAction,
+        onClose: closeIncidentAction,
+        onReopen: reopenIncidentAction,
+        onAssign: assignVehicleAction,
+        onReturnToPool: returnVehicleToPoolAction,
+        onSetStatus: setVehicleStatusAction,
+        onRequestSpeech: requestSpeechAction,
+        onAddEntry: addIncidentEntryAction,
+        onCorrectEntry: correctEntryAction,
+        onAnnulEntry: annulEntryAction,
+      }}
+    />
+  );
+}

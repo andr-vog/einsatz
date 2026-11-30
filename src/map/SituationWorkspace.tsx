@@ -5,6 +5,7 @@ import { Alert, Box } from "@mantine/core";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { showActionError } from "@/app/action-notification";
 import type { ActionResult } from "@/app/action-result";
 import type {
   IncidentFormValues,
@@ -40,7 +41,17 @@ import {
 import { liveState } from "./live-state";
 import { MainViewBar } from "./MainViewBar";
 import type { MemberPanelProps } from "./MemberPanel";
-import { closeLageansichtNotifications } from "./notification-sources";
+import {
+  closeLageansichtNotifications,
+  SITUATION_MAP,
+} from "./notification-sources";
+import { useWindowLink } from "./useWindowLink";
+import { openMapWindow, type WindowRole } from "./window-link";
+
+/** Im Kartenfenster ohne Hauptfenster: wohin der Klick gehen müsste. */
+export const NO_MAIN_WINDOW =
+  "Kein Hauptfenster offen. Öffne die Lageansicht in einem zweiten Fenster.";
+
 import type { SituationMapHandle } from "./SituationMap";
 import {
   MAP_LOADING,
@@ -71,6 +82,11 @@ export interface SituationWorkspaceProps
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /**
+   * Hauptfenster (Lageansicht) oder Kartenfenster (nur die Lagekarte mit
+   * ihrem Panel). Beide eines Rechners koppeln sich (Spezifikation 17).
+   */
+  windowRole?: WindowRole;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
   /**
@@ -181,6 +197,7 @@ export function SituationWorkspace({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  windowRole = "main",
   onOpenService = null,
   onChangePlannedStart = null,
   single = false,
@@ -211,6 +228,7 @@ export function SituationWorkspace({
   ...mapProps
 }: SituationWorkspaceProps) {
   const router = useRouter();
+  const mapWindow = windowRole === "map";
   // In der Vorbereitung gibt es noch kein ETB, also weder Stärke noch Einsätze.
   const planned = status === "planned";
   const { connected } = eventsHook(
@@ -231,7 +249,11 @@ export function SituationWorkspace({
     selectMapPanel,
     closeSheet,
     closeSheetOnPhone,
-  } = useMainView({ journalEntries, currentUsername });
+  } = useMainView({
+    journalEntries,
+    currentUsername,
+    initialView: mapWindow ? "map" : "etb",
+  });
   const now = useStalenessClock();
   // „Abgeschlossene zeigen“: ohne verschwinden die eigenen Einsatzstellen
   // abgeschlossener Einsätze von der Lagekarte.
@@ -326,18 +348,87 @@ export function SituationWorkspace({
     setSelectedIncidentId(incident.id);
     selectMainView("incidents");
   };
+  // Kopplung mit dem anderen Fenster dieses Rechners (Spezifikation 17).
+  const [focusRequest, setFocusRequest] = useState<LatLng | null>(null);
+  const link = useWindowLink({
+    role: windowRole,
+    frameOperationId,
+    onMessage: (message) => {
+      if (message.kind === "show") {
+        setFocusRequest({ lat: message.lat, lng: message.lng });
+      } else if (message.kind === "open-incident") {
+        openIncident(message.number);
+      } else if (canCreateIncident) {
+        createIncidentAt({ lat: message.lat, lng: message.lng });
+      }
+    },
+  });
+  // Hauptfenster: Steht die Karte in einem Kartenfenster (nur am Desktop),
+  // zeigt es selbst keine Karte und keinen Eintrag „Lagekarte“.
+  const mapElsewhere = !mapWindow && isDesktop === true && link.peer.open;
+  useEffect(() => {
+    if (mapElsewhere && mainView === "map") selectMainView("etb");
+  }, [mapElsewhere, mainView, selectMainView]);
+  // Kartenfenster: folgt dem Rahmeneinsatz, den das Hauptfenster zeigt.
+  const followed =
+    mapWindow && link.peer.open ? link.peer.frameOperationId : null;
+  useEffect(() => {
+    if (followed && followed !== frameOperationId) {
+      router.replace(`/rahmeneinsaetze/${followed}/karte`);
+    }
+  }, [followed, frameOperationId, router]);
+  // Kartenfenster: Stecknadel und „Einsatz hier anlegen“ gehen ans Hauptfenster.
+  const withMainWindow = (act: () => void) => {
+    if (link.peer.open) act();
+    else showActionError(SITUATION_MAP, NO_MAIN_WINDOW);
+  };
+  const openIncidentFromMap = mapWindow
+    ? (number: number) =>
+        withMainWindow(() =>
+          link.send({ kind: "open-incident", frameOperationId, number }),
+        )
+    : openIncident;
+  const createIncidentAtFromMap = mapWindow
+    ? (position: LatLng) =>
+        withMainWindow(() =>
+          link.send({
+            kind: "create-incident-at",
+            frameOperationId,
+            ...position,
+          }),
+        )
+    : createIncidentAt;
+  // Hauptfenster: Wer einen Einsatz öffnet, bringt seine Einsatzstelle im
+  // Kartenfenster ins Bild.
+  const selectIncident = (id: string | null) => {
+    setSelectedIncidentId(id);
+    if (!id || !mapElsewhere) return;
+    const site = mapProps.symbols.find(
+      (s) => s.id === incidents.incidents.find((i) => i.id === id)?.mapSymbolId,
+    );
+    if (site) {
+      link.send({
+        kind: "show",
+        frameOperationId,
+        lat: site.lat,
+        lng: site.lng,
+      });
+    }
+  };
+
   const saveDefaultView = async (): Promise<ActionResult> => {
     const view = mapRef.current?.getView();
     if (!view) return { error: MAP_LOADING };
     return onSetDefaultView(view);
   };
 
-  const mainViewBar = (
+  const mainViewBar = mapWindow ? null : (
     <MainViewBar
       activeView={mainView}
       onSelect={selectMainView}
       newEtbEntries={newEtbEntries}
       withoutIncidents={single}
+      withoutMap={mapElsewhere}
     />
   );
 
@@ -348,6 +439,7 @@ export function SituationWorkspace({
       plannedStart={plannedStart}
       notConducted={notConducted}
       archiveUrl={archiveUrl}
+      onOpenMapWindow={mapWindow ? null : () => openMapWindow(frameOperationId)}
       onOpenService={onOpenService}
       onChangePlannedStart={onChangePlannedStart}
       single={single}
@@ -367,181 +459,192 @@ export function SituationWorkspace({
         className="situation-workspace"
         data-incident-detail={wideSidebar ? "" : undefined}
         data-layout={isDesktop === null ? "unknown" : undefined}
+        data-window={mapWindow ? "map" : undefined}
+        data-map-elsewhere={mapElsewhere ? "" : undefined}
       >
-        <SituationMapView
-          {...mapProps}
-          symbols={symbols}
-          {...uploads}
-          frameOperationId={frameOperationId}
-          mapRef={mapRef}
-          isDesktop={isDesktop}
-          mapShown={mapShown}
-          shownPanel={shownPanel}
-          panelSwitchShown={panelSwitchShown}
-          onSelectPanel={selectMapPanel}
-          onCloseSheet={closeSheet}
-          closeSheetOnPhone={closeSheetOnPhone}
-          now={now}
-          onOpenIncident={single ? undefined : openIncident}
-          onCreateIncidentAt={canCreateIncident ? createIncidentAt : undefined}
-        />
-
-        <Box
-          className="etb-pane"
-          data-view="etb"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            display: mainView === "etb" ? undefined : "none",
-          }}
-          py="sm"
-        >
-          {planned && (
-            <Alert color="orange" mb="sm">
-              Der Dienst ist in Vorbereitung. Das ETB beginnt mit „Dienst
-              eröffnen“.
-            </Alert>
-          )}
-          <JournalPanel
-            readOnly={planned}
+        {!mapElsewhere && (
+          <SituationMapView
+            {...mapProps}
+            symbols={symbols}
+            {...uploads}
             frameOperationId={frameOperationId}
-            entries={journalEntries}
-            correspondents={correspondents}
-            onAdd={onAddJournalEntry}
-            onCorrect={onCorrectJournalEntry}
-            onAnnul={onAnnulJournalEntry}
-            newEntryRef={newEntryRef}
-            visible={mainView === "etb"}
-          />
-        </Box>
-
-        <Box
-          className="strength-pane"
-          data-view="strength"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflow: "auto",
-            display: mainView === "strength" ? undefined : "none",
-          }}
-          py="sm"
-        >
-          {planned && (
-            <Alert color="orange" mb="sm">
-              Der Dienst ist in Vorbereitung. Stellen lassen sich schon anlegen;
-              Stärkemeldungen beginnen mit „Dienst eröffnen“.
-            </Alert>
-          )}
-          <StrengthPanel
-            reportsLocked={planned}
-            stations={stations}
-            onCreateStation={onCreateStation}
-            onRenameStation={onRenameStation}
-            onRecordStrengthReport={onRecordStrengthReport}
-            onReportTotalStrength={onReportTotalStrength}
-            onCorrectStrengthReport={onCorrectStrengthReport}
-            onAnnulStrengthReport={onAnnulStrengthReport}
+            mapRef={mapRef}
+            isDesktop={isDesktop}
+            mapShown={mapShown}
+            shownPanel={shownPanel}
+            panelSwitchShown={panelSwitchShown}
+            onSelectPanel={selectMapPanel}
+            onCloseSheet={closeSheet}
+            closeSheetOnPhone={closeSheetOnPhone}
             now={now}
-          />
-        </Box>
-
-        <Box
-          className="vehicles-pane"
-          data-view="vehicles"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflow: "auto",
-            display: mainView === "vehicles" ? undefined : "none",
-          }}
-          py="sm"
-        >
-          <VehiclePanel
-            {...vehicles}
-            singleIncident={single}
-            vehicles={vehicles.vehicles.map((v) => {
-              const symbol = mapProps.symbols.find(
-                (s) => s.id === v.mapSymbolId,
-              );
-              return {
-                ...v,
-                live: symbol
-                  ? liveState(symbol.positionSource, symbol.reportedAt, now)
-                  : "none",
-              };
-            })}
-            readOnly={status === "closed"}
-            symbols={mapProps.symbols.map((s) => ({
-              id: s.id,
-              label: symbolChoiceLabel(s),
-            }))}
-            stationsTotal={totalOf(stations.map((s) => s.reports))}
-            onCreateSymbol={(id) => {
-              const { lat, lng } = symbolPosition();
-              return vehicles.onCreateSymbol(id, lat, lng);
-            }}
-            incidents={(single ? [] : openIncidents).map((i) => ({
-              id: i.id,
-              number: i.number,
-              title: i.title,
-              sectionName:
-                incidents.sections.find((s) => s.id === i.sectionId)?.name ??
-                null,
-            }))}
-            onAssignIncident={incidents.onAssign}
-            onReturnToPool={incidents.onReturnToPool}
-          />
-        </Box>
-
-        <Box
-          className="incidents-pane"
-          data-view="incidents"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflow: "auto",
-            display: mainView === "incidents" ? undefined : "none",
-          }}
-          py="sm"
-        >
-          <IncidentPanel
-            {...incidents}
-            vehicles={vehicles.vehicles.map((v) => ({
-              ...v,
-              incidentId: v.incidentId ?? null,
-            }))}
-            siteOptions={mapProps.symbols.map((s) => ({
-              id: s.id,
-              label: symbolChoiceLabel(s),
-            }))}
-            correspondents={correspondents}
-            readOnly={status === "closed"}
-            canCreate={!planned}
-            showClosed={showClosedIncidents}
-            onShowClosedChange={setShowClosedIncidents}
-            selectedId={selectedIncidentId}
-            onSelect={setSelectedIncidentId}
-            onLocate={locateIncidentSite}
-            newIncidentAt={newIncidentAt}
-            onNewIncidentAtDone={() => setNewIncidentAt(null)}
-            onCreate={({ site, ...values }) =>
-              incidents.onCreate({
-                ...values,
-                // Ohne Suche kommt eine neue Einsatzstelle wie ein neues
-                // Kartenzeichen eines Fahrzeugs in die Kartenmitte; ein
-                // Treffer der Suche wird unverändert übernommen.
-                site:
-                  site === "none"
-                    ? null
-                    : site === "new"
-                      ? symbolPosition()
-                      : site,
-              })
+            onOpenIncident={single ? undefined : openIncidentFromMap}
+            onCreateIncidentAt={
+              canCreateIncident ? createIncidentAtFromMap : undefined
             }
+            focusRequest={focusRequest}
           />
-        </Box>
+        )}
 
-        <Box className="sidebar-bar">{mainViewBar}</Box>
+        {!mapWindow && (
+          <>
+            <Box
+              className="etb-pane"
+              data-view="etb"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: mainView === "etb" ? undefined : "none",
+              }}
+              py="sm"
+            >
+              {planned && (
+                <Alert color="orange" mb="sm">
+                  Der Dienst ist in Vorbereitung. Das ETB beginnt mit „Dienst
+                  eröffnen“.
+                </Alert>
+              )}
+              <JournalPanel
+                readOnly={planned}
+                frameOperationId={frameOperationId}
+                entries={journalEntries}
+                correspondents={correspondents}
+                onAdd={onAddJournalEntry}
+                onCorrect={onCorrectJournalEntry}
+                onAnnul={onAnnulJournalEntry}
+                newEntryRef={newEntryRef}
+                visible={mainView === "etb"}
+              />
+            </Box>
+
+            <Box
+              className="strength-pane"
+              data-view="strength"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflow: "auto",
+                display: mainView === "strength" ? undefined : "none",
+              }}
+              py="sm"
+            >
+              {planned && (
+                <Alert color="orange" mb="sm">
+                  Der Dienst ist in Vorbereitung. Stellen lassen sich schon
+                  anlegen; Stärkemeldungen beginnen mit „Dienst eröffnen“.
+                </Alert>
+              )}
+              <StrengthPanel
+                reportsLocked={planned}
+                stations={stations}
+                onCreateStation={onCreateStation}
+                onRenameStation={onRenameStation}
+                onRecordStrengthReport={onRecordStrengthReport}
+                onReportTotalStrength={onReportTotalStrength}
+                onCorrectStrengthReport={onCorrectStrengthReport}
+                onAnnulStrengthReport={onAnnulStrengthReport}
+                now={now}
+              />
+            </Box>
+
+            <Box
+              className="vehicles-pane"
+              data-view="vehicles"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflow: "auto",
+                display: mainView === "vehicles" ? undefined : "none",
+              }}
+              py="sm"
+            >
+              <VehiclePanel
+                {...vehicles}
+                singleIncident={single}
+                vehicles={vehicles.vehicles.map((v) => {
+                  const symbol = mapProps.symbols.find(
+                    (s) => s.id === v.mapSymbolId,
+                  );
+                  return {
+                    ...v,
+                    live: symbol
+                      ? liveState(symbol.positionSource, symbol.reportedAt, now)
+                      : "none",
+                  };
+                })}
+                readOnly={status === "closed"}
+                symbols={mapProps.symbols.map((s) => ({
+                  id: s.id,
+                  label: symbolChoiceLabel(s),
+                }))}
+                stationsTotal={totalOf(stations.map((s) => s.reports))}
+                onCreateSymbol={(id) => {
+                  const { lat, lng } = symbolPosition();
+                  return vehicles.onCreateSymbol(id, lat, lng);
+                }}
+                incidents={(single ? [] : openIncidents).map((i) => ({
+                  id: i.id,
+                  number: i.number,
+                  title: i.title,
+                  sectionName:
+                    incidents.sections.find((s) => s.id === i.sectionId)
+                      ?.name ?? null,
+                }))}
+                onAssignIncident={incidents.onAssign}
+                onReturnToPool={incidents.onReturnToPool}
+              />
+            </Box>
+
+            <Box
+              className="incidents-pane"
+              data-view="incidents"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflow: "auto",
+                display: mainView === "incidents" ? undefined : "none",
+              }}
+              py="sm"
+            >
+              <IncidentPanel
+                {...incidents}
+                vehicles={vehicles.vehicles.map((v) => ({
+                  ...v,
+                  incidentId: v.incidentId ?? null,
+                }))}
+                siteOptions={mapProps.symbols.map((s) => ({
+                  id: s.id,
+                  label: symbolChoiceLabel(s),
+                }))}
+                correspondents={correspondents}
+                readOnly={status === "closed"}
+                canCreate={!planned}
+                showClosed={showClosedIncidents}
+                onShowClosedChange={setShowClosedIncidents}
+                selectedId={selectedIncidentId}
+                onSelect={selectIncident}
+                onLocate={locateIncidentSite}
+                newIncidentAt={newIncidentAt}
+                onNewIncidentAtDone={() => setNewIncidentAt(null)}
+                onCreate={({ site, ...values }) =>
+                  incidents.onCreate({
+                    ...values,
+                    // Ohne Suche kommt eine neue Einsatzstelle wie ein neues
+                    // Kartenzeichen eines Fahrzeugs in die Kartenmitte; ein
+                    // Treffer der Suche wird unverändert übernommen.
+                    site:
+                      site === "none"
+                        ? null
+                        : site === "new"
+                          ? symbolPosition()
+                          : site,
+                  })
+                }
+              />
+            </Box>
+
+            <Box className="sidebar-bar">{mainViewBar}</Box>
+          </>
+        )}
       </Box>
     </LageansichtShell>
   );

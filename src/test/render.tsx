@@ -16,10 +16,11 @@ import { theme } from "@/app/theme";
 
 // Stub-Router, damit Client-Komponenten mit useRouter() (z. B. router.refresh) in Tests laufen.
 export const routerRefresh = vi.fn();
+export const routerReplace = vi.fn();
 const stubRouter: AppRouterInstance = {
   refresh: routerRefresh,
   push: vi.fn(),
-  replace: vi.fn(),
+  replace: routerReplace,
   back: vi.fn(),
   forward: vi.fn(),
   prefetch: vi.fn(),
