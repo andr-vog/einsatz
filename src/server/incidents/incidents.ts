@@ -440,6 +440,16 @@ export async function updateIncident(
     let ownsNewSite = false;
     let siteMoved: string | null = null;
     if (sitePosition && incident.ownsSite && incident.mapSymbolId) {
+      // Folgt sie einem Traccar-Gerät, holte die nächste Meldung sie zurück.
+      const { rows: tracked } = await tx.query(
+        "SELECT 1 FROM map_symbols WHERE id = $1 AND traccar_device_id IS NOT NULL",
+        [incident.mapSymbolId],
+      );
+      if (tracked.length > 0) {
+        throw new ValidationError(
+          "Die Einsatzstelle folgt einem Traccar-Gerät; ihre Position kommt von dort.",
+        );
+      }
       await moveMapSymbol(
         tx,
         incident.frameOperationId,
