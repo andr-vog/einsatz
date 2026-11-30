@@ -71,7 +71,7 @@ export async function assignMember(
   assertUuid(frameOperationId);
   assertUuid(userId);
   await db.transaction(async (tx) => {
-    await lockActiveFrameOperation(tx, frameOperationId);
+    await lockRunningFrameOperation(tx, frameOperationId);
     const { rows } = await tx.query<{
       username: string;
       role: string;
@@ -116,7 +116,7 @@ export async function unassignMember(
   assertUuid(frameOperationId);
   assertUuid(userId);
   await db.transaction(async (tx) => {
-    await lockActiveFrameOperation(tx, frameOperationId);
+    await lockRunningFrameOperation(tx, frameOperationId);
     const { rows } = await tx.query<{ username: string }>(
       `DELETE FROM frame_operation_members m USING users u
         WHERE m.frame_operation_id = $1 AND m.user_id = $2 AND u.id = m.user_id
@@ -163,7 +163,8 @@ export async function endAssignmentsOf(
   }
 }
 
-async function lockActiveFrameOperation(
+/** Ein laufender Rahmeneinsatz ist aktiv oder in Vorbereitung. */
+async function lockRunningFrameOperation(
   tx: Queryable,
   frameOperationId: string,
 ) {
@@ -172,7 +173,7 @@ async function lockActiveFrameOperation(
     [frameOperationId],
   );
   if (!rows[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
-  if (rows[0].status !== "active") {
+  if (rows[0].status === "closed") {
     throw new ValidationError("Der Rahmeneinsatz ist abgeschlossen.");
   }
 }

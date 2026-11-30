@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_PLANNED,
+  insertFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -383,5 +386,29 @@ describe("requireEntryContent", () => {
     expect(
       requireEntryContent({ text: "Deich hält", sender: `  ${value}  ` }),
     ).toMatchObject({ sender: value });
+  });
+});
+
+describe("the ETB of a Rahmeneinsatz in Vorbereitung", () => {
+  it("takes no entry at all, whatever writes it", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+
+    await expect(
+      db.transaction((tx) =>
+        appendEntry(tx, {
+          frameOperationId: op.id,
+          text: "Lage ruhig",
+          type: "manuell",
+          author: "anna",
+          route: NO_ROUTE,
+        }),
+      ),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_PLANNED));
+    expect(await listEntries(db, op.id)).toEqual([]);
   });
 });

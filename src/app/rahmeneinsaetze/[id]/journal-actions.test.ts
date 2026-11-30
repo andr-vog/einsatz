@@ -25,7 +25,10 @@ vi.mock("next/navigation", async (original) => ({
 
 import type { ActionResult } from "@/app/action-result";
 import type { EntryContent } from "@/journal/entry-route";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_PLANNED,
+  insertFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import {
   type ActAs,
@@ -269,3 +272,22 @@ function entryContentCalls(
 function aFrameOperation() {
   return insertFrameOperation(db(), { name: "Cyclassics", description: null });
 }
+
+describe("addJournalEntryAction in a Rahmeneinsatz in Vorbereitung", () => {
+  const planned = () =>
+    insertFrameOperation(db(), {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+
+  it("is refused, and the ETB stays empty", async () => {
+    await actAs("fuehrung");
+    const op = await planned();
+
+    expect(await addJournalEntryAction(op.id, ENTRY)).toEqual({
+      error: FRAME_OPERATION_PLANNED,
+    });
+    expect(await listEntries(db(), op.id)).toEqual([]);
+  });
+});

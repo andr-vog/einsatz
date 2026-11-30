@@ -12,6 +12,8 @@ function setup(over: Partial<FrameOperationLifecycleActionsProps> = {}) {
     status: "active",
     onClose: vi.fn(async () => ({})),
     onReopen: vi.fn(async () => ({})),
+    onOpenService: vi.fn(async () => ({})),
+    onMarkNotConducted: vi.fn(async () => ({})),
     ...over,
   };
   render(<FrameOperationLifecycleActions {...props} />);
@@ -120,4 +122,49 @@ describe("FrameOperationLifecycleActions", () => {
       expect(screen.queryByRole("menuitem", { name: /löschen/i })).toBeNull();
     },
   );
+
+  describe("in Vorbereitung", () => {
+    it("opens the Dienst only after confirming", async () => {
+      const props = setup({ status: "planned" });
+      await openMenu();
+      expect(
+        screen.queryByRole("menuitem", { name: /Abschließen/ }),
+      ).toBeNull();
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Dienst eröffnen" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Dienst „Hochwasser“ eröffnen",
+      });
+      expect(dialog).toHaveTextContent("Das ETB beginnt jetzt");
+      expect(props.onOpenService).not.toHaveBeenCalled();
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Dienst eröffnen" }),
+      );
+      expect(props.onOpenService).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks the Dienst as nicht durchgeführt only after confirming", async () => {
+      const props = setup({ status: "planned" });
+      await openMenu();
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Nicht durchgeführt" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Dienst „Hochwasser“ nicht durchgeführt",
+      });
+      expect(dialog).toHaveTextContent("lässt sich nicht wieder öffnen");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Nicht durchgeführt" }),
+      );
+      expect(props.onMarkNotConducted).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("offers nothing for a Rahmeneinsatz that was nicht durchgeführt", () => {
+    setup({ status: "closed", notConducted: true });
+    expect(
+      screen.queryByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
+    ).toBeNull();
+  });
 });

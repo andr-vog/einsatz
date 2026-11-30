@@ -3,9 +3,11 @@ import type { MapView } from "@/map/view";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
+  FRAME_OPERATION_PLANNED,
   getFrameOperation,
   insertFrameOperation,
   listFrameOperations,
+  lockActiveFrameOperation,
   lockOpenFrameOperation,
   setDefaultView,
   setFrameOperationStatus,
@@ -120,6 +122,51 @@ describe("frame operations repository", () => {
     });
   });
 
+  it("inserts a Rahmeneinsatz in Vorbereitung with its geplanter Beginn", async () => {
+    const db = await freshDb();
+    const plannedStart = new Date("2026-12-05T07:00:00Z");
+    const created = await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+      plannedStart,
+    });
+    expect(created).toMatchObject({
+      status: "planned",
+      plannedStart,
+      notConducted: false,
+    });
+    expect(await getFrameOperation(db, created.id)).toMatchObject({
+      status: "planned",
+      plannedStart,
+    });
+  });
+
+  it("has no geplanter Beginn unless one is given", async () => {
+    const db = await freshDb();
+    const created = await insertFrameOperation(db, {
+      name: "Hochwasser",
+      description: null,
+    });
+    expect(created.plannedStart).toBeNull();
+    expect(created.notConducted).toBe(false);
+  });
+
+  it("refuses „nicht durchgeführt“ on a Rahmeneinsatz that is not closed", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+      status: "planned",
+    });
+    await expect(
+      db.query(
+        "UPDATE frame_operations SET not_conducted = true WHERE id = $1",
+        [op.id],
+      ),
+    ).rejects.toThrow(/frame_operations_not_conducted_check/);
+  });
+
   it("lists all frame operations, newest first", async () => {
     const db = await freshDb();
     await insertFrameOperation(db, { name: "Erst", description: null });
@@ -175,7 +222,7 @@ describe("lockOpenFrameOperation", () => {
 
     await expect(
       db.transaction((tx) => lockOpenFrameOperation(tx, op.id)),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe("active");
     await setFrameOperationStatus(db, op.id, "closed");
     await expect(
       db.transaction((tx) => lockOpenFrameOperation(tx, op.id)),
@@ -185,5 +232,42 @@ describe("lockOpenFrameOperation", () => {
         lockOpenFrameOperation(tx, "00000000-0000-4000-8000-000000000000"),
       ),
     ).rejects.toThrow("Rahmeneinsatz nicht gefunden.");
+  });
+
+  it("locks a Rahmeneinsatz in Vorbereitung and says so", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+      status: "planned",
+    });
+    await expect(
+      db.transaction((tx) => lockOpenFrameOperation(tx, op.id)),
+    ).resolves.toBe("planned");
+  });
+});
+
+describe("lockActiveFrameOperation", () => {
+  it("locks only an active Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const active = await insertFrameOperation(db, {
+      name: "Läuft",
+      description: null,
+    });
+    const planned = await insertFrameOperation(db, {
+      name: "Morgen",
+      description: null,
+      status: "planned",
+    });
+    await expect(
+      db.transaction((tx) => lockActiveFrameOperation(tx, active.id)),
+    ).resolves.toBeUndefined();
+    await expect(
+      db.transaction((tx) => lockActiveFrameOperation(tx, planned.id)),
+    ).rejects.toThrow(FRAME_OPERATION_PLANNED);
+    await setFrameOperationStatus(db, active.id, "closed");
+    await expect(
+      db.transaction((tx) => lockActiveFrameOperation(tx, active.id)),
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
   });
 });

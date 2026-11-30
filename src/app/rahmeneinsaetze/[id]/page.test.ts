@@ -123,6 +123,55 @@ describe("Lageansicht page", () => {
   });
 });
 
+describe("the Lageansicht page of a Rahmeneinsatz in Vorbereitung", () => {
+  const planned = () =>
+    insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+      plannedStart: new Date("2026-12-05T07:00:00Z"),
+    });
+
+  it("shows Führung the status, the geplanter Beginn and „Dienst eröffnen“, and lets it deploy and assign", async () => {
+    const op = await planned();
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props).toMatchObject({
+      status: "planned",
+      plannedStart: "2026-12-05T07:00:00.000Z",
+      notConducted: false,
+      onOpenService: expect.any(Function),
+      members: { readOnly: false },
+      vehicles: { deployable: [] },
+    });
+  });
+
+  it("offers an assigned Mitarbeit no „Dienst eröffnen“", async () => {
+    const op = await planned();
+    await actAs("mitarbeit");
+    const me = await findUserBySessionToken(db, state.token as string);
+    await assignMember(db, op.id, me!.id, "anna");
+
+    const { props } = await visit(op.id);
+
+    expect(props).toMatchObject({ status: "planned", onOpenService: null });
+  });
+
+  it("offers no „Dienst eröffnen“ once the Dienst is open", async () => {
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props.onOpenService).toBeNull();
+  });
+});
+
 describe("the vehicles on the Lageansicht page", () => {
   async function withVehicles() {
     const op = await insertFrameOperation(db, {

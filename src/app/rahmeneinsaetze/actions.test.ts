@@ -22,7 +22,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
+import { listEntries } from "@/server/journal/journal";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -38,10 +40,10 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { signIn } from "@/test/sign-in";
+import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./actions";
 
-const { createFrameOperationAction } = actions;
+const { createFrameOperationAction, prepareFrameOperationAction } = actions;
 
 let db: Db;
 
@@ -57,7 +59,7 @@ beforeEach(async () => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["createFrameOperationAction"],
+  leadOnly: ["createFrameOperationAction", "prepareFrameOperationAction"],
 });
 
 expectBadCallsRejected(
@@ -94,6 +96,46 @@ expectBadCallsRejected(
           ),
       ),
     ],
+    prepareFrameOperationAction: [
+      rejects("no FormData", INVALID_FORM_DATA, () =>
+        prepareFrameOperationAction({}, "name=x" as Bad),
+      ),
+      rejects(
+        "a Bezeichnung as a file",
+        "Die Bezeichnung muss Text sein.",
+        () => prepareFrameOperationAction({}, form({ name: aFile() })),
+      ),
+      rejects("a Bezeichnung of 201", tooLong("Die Bezeichnung", "200"), () =>
+        prepareFrameOperationAction({}, form({ name: text(201) })),
+      ),
+      rejects(
+        "a Beschreibung of 2,001",
+        tooLong("Die Beschreibung", "2.000"),
+        () =>
+          prepareFrameOperationAction(
+            {},
+            form({ name: "Lage", description: text(2001) }),
+          ),
+      ),
+      rejects(
+        "a geplanter Beginn as a file",
+        "Der geplante Beginn muss Text sein.",
+        () =>
+          prepareFrameOperationAction(
+            {},
+            form({ name: "Lage", plannedStart: aFile() }),
+          ),
+      ),
+      rejects(
+        "a geplanter Beginn that is no date",
+        "Der geplante Beginn ist ungültig.",
+        () =>
+          prepareFrameOperationAction(
+            {},
+            form({ name: "Lage", plannedStart: "morgen früh" }),
+          ),
+      ),
+    ],
   },
   { db: () => db, actAs },
 );
@@ -111,5 +153,44 @@ describe("createFrameOperationAction", () => {
     const [frameOperation] = await listFrameOperations(db);
     expect(frameOperation).toMatchObject({ name, description });
     expect(redirect).toBe(`/rahmeneinsaetze/${frameOperation.id}`);
+  });
+});
+
+describe("prepareFrameOperationAction", () => {
+  it("prepares a Dienst with its geplanter Beginn on the Berlin clock and opens it", async () => {
+    state.token = await signInAs(db, "chefin", "fuehrung");
+    const redirect = await prepareFrameOperationAction(
+      {},
+      form({
+        name: " Weihnachtsmarkt ",
+        description: "Sanitätsdienst",
+        plannedStart: "2026-12-05T08:00",
+      }),
+    ).catch((error: { redirectTo?: string }) => error.redirectTo);
+
+    const [frameOperation] = await listFrameOperations(db);
+    expect(frameOperation).toMatchObject({
+      name: "Weihnachtsmarkt",
+      description: "Sanitätsdienst",
+      status: "planned",
+      plannedStart: new Date("2026-12-05T07:00:00Z"),
+    });
+    expect(redirect).toBe(`/rahmeneinsaetze/${frameOperation.id}`);
+    expect(await listEntries(db, frameOperation.id)).toEqual([]);
+    expect(await listLogEntries(db, frameOperation.id)).toMatchObject([
+      { kind: "dienst-vorbereitet", actor: "chefin" },
+    ]);
+  });
+
+  it("prepares a Dienst without a geplanter Beginn", async () => {
+    await prepareFrameOperationAction(
+      {},
+      form({ name: "Weihnachtsmarkt" }),
+    ).catch(() => {});
+    const [frameOperation] = await listFrameOperations(db);
+    expect(frameOperation).toMatchObject({
+      status: "planned",
+      plannedStart: null,
+    });
   });
 });

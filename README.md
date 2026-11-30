@@ -26,6 +26,10 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 - **Rahmeneinsätze** mit eigener Lagekarte und eigenem ETB (früher „Einsätze“,
   Route `/rahmeneinsaetze`). Rahmeneinsätze lassen sich nicht löschen, auch nicht in der Datenbank; versehentlich angelegte werden leer
   abgeschlossen.
+- **Dienstvorbereitung**: Ein Dienst lässt sich vorab mit geplantem Beginn
+  vorbereiten (Lagekarte, Abschnitte, Fahrzeuge, Ansichtslinks), ohne dass ein
+  ETB läuft; bis „Dienst eröffnen“ geht alles ins technische Protokoll. Eine
+  Vorbereitung, die nicht stattfindet, wird „nicht durchgeführt“.
 - **Lagekarte** auf OpenStreetMap mit taktischen Zeichen nach DV 102,
   gezeichneten Flächen (Polygone, Linien, Kreise), KML-Ebenen und Lageplänen
   als PDF oder PNG.

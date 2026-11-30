@@ -12,7 +12,10 @@ import {
   type FrameOperationLogKind,
 } from "@/server/frame-operation-log/frame-operation-log";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
-import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  lockFrameOperation,
+  lockOpenFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
 import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
 import { requireCrew } from "@/server/masterdata/vehicles";
@@ -97,7 +100,10 @@ export interface DeployableVehicle {
   callSign: string;
   vehicleType: string;
   organizationalUnitName: string | null;
-  /** Andere offene Rahmeneinsätze, in denen es eingesetzt ist; einsetzen geht trotzdem. */
+  /**
+   * Andere offene Rahmeneinsätze (aktiv oder in Vorbereitung), in denen es
+   * eingesetzt ist; einsetzen geht trotzdem.
+   */
   deployedIn: string[];
 }
 
@@ -118,7 +124,7 @@ export async function listDeployableVehicles(
             ARRAY(SELECT o.name FROM frame_operation_vehicles e
                     JOIN frame_operations o ON o.id = e.frame_operation_id
                    WHERE e.vehicle_id = v.id AND e.released_at IS NULL
-                     AND e.frame_operation_id <> $1 AND o.status = 'active'
+                     AND e.frame_operation_id <> $1 AND o.status <> 'closed'
                    ORDER BY o.name) AS deployed_in
        FROM vehicles v
        LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
@@ -740,7 +746,8 @@ const notDeployed = () =>
  * Ein Ereignis am Fahrzeug: fachlich ins ETB `journal` (ohne: keines),
  * technisch ins Protokoll seines Rahmeneinsatzes. Einsetzen und Herauslösen gehen
  * ins ETB des Rahmeneinsatzes selbst, Status und Sprechwunsch dorthin, wohin
- * {@link statusJournalTarget} sie schickt.
+ * {@link statusJournalTarget} sie schickt. In der Vorbereitung gibt es noch
+ * kein ETB; dann steht es nur im technischen Protokoll.
  */
 async function record(
   tx: Queryable,
@@ -752,7 +759,12 @@ async function record(
   },
   journal: JournalTarget | null,
 ): Promise<void> {
-  if (journal) await appendJournal(tx, journal, actor, entries.journal);
+  // Der Rahmeneinsatz ist hier schon gesperrt; das liest nur seinen Status.
+  const planned =
+    (await lockFrameOperation(tx, vehicle.frameOperationId)) === "planned";
+  if (journal && !planned) {
+    await appendJournal(tx, journal, actor, entries.journal);
+  }
   await appendLogEntry(tx, {
     frameOperationId: vehicle.frameOperationId,
     kind: entries.log[0],

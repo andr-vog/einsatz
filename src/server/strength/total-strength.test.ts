@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_PLANNED,
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
 import type { StrengthValues } from "@/strength/strength";
@@ -188,3 +192,19 @@ async function waitForALockWait(db: TestDb) {
   }
   throw new Error("Keine Verbindung wartet auf eine Sperre.");
 }
+
+describe("„Gesamtstärke melden“ in a Rahmeneinsatz in Vorbereitung", () => {
+  it("is refused, writing nothing", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const station = await aStation(db, op.id, "UHSt 1");
+    await report(db, station.id, counts(0, 1, 2, 0));
+    const before = await listEntries(db, op.id);
+    await setFrameOperationStatus(db, op.id, "planned");
+
+    await expect(
+      reportTotalStrength(db, { frameOperationId: op.id, author: "anna" }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_PLANNED));
+    expect(await listEntries(db, op.id)).toEqual(before);
+  });
+});

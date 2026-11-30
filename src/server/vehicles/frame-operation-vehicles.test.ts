@@ -1194,3 +1194,78 @@ describe("the database", () => {
     });
   });
 });
+
+describe("vehicles in a Rahmeneinsatz in Vorbereitung", () => {
+  it("are deployed, changed and released with everything in the technisches Protokoll and nothing in the ETB", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    await setFrameOperationStatus(db, op.id, "planned");
+
+    const deployed = await deployVehicle(db, {
+      frameOperationId: op.id,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+    await setVehicleCrew(db, {
+      id: deployed.id,
+      crew: { leaders: 1, subLeaders: 1, crew: 2 },
+      actor: "anna",
+    });
+    await setVehicleStatus(db, { id: deployed.id, status: 1, actor: "anna" });
+    await requestSpeech(db, { id: deployed.id, request: 5, actor: "anna" });
+    await acknowledgeSpeechRequest(db, { id: deployed.id, actor: "anna" });
+    await releaseVehicle(db, { id: deployed.id, actor: "anna" });
+
+    expect(await listEntries(db, op.id)).toEqual([]);
+    expect((await logOf(db, op.id)).map(([kind]) => kind)).toEqual([
+      "fahrzeug-eingesetzt",
+      "besatzung-geändert",
+      "fahrzeugstatus",
+      "sprechwunsch",
+      "sprechwunsch-quittiert",
+      "fahrzeug-herausgelöst",
+    ]);
+  });
+
+  it("go into the ETB again once the Dienst is opened", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    await setFrameOperationStatus(db, op.id, "planned");
+    const deployed = await deployVehicle(db, {
+      frameOperationId: op.id,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+    await setFrameOperationStatus(db, op.id, "active");
+
+    await setVehicleCrew(db, {
+      id: deployed.id,
+      crew: { leaders: 1, subLeaders: 1, crew: 2 },
+      actor: "anna",
+    });
+
+    expect((await journalTexts(db, op.id)).map(([type]) => type)).toEqual([
+      "besatzung-geändert",
+    ]);
+  });
+
+  it("count as deployed in another open Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    const planned = await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+    await deployVehicle(db, {
+      frameOperationId: planned.id,
+      vehicleId: rtw.id,
+      actor: "a",
+    });
+
+    expect((await listDeployableVehicles(db, op.id))[0]).toMatchObject({
+      callSign: "RK 83/1",
+      deployedIn: ["Weihnachtsmarkt"],
+    });
+  });
+});

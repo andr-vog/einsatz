@@ -121,6 +121,55 @@ describe("LageansichtShell", () => {
     }
   });
 
+  describe("in Vorbereitung", () => {
+    it("shows the status clearly on both header sizes, with the geplanter Beginn on the desktop", () => {
+      renderShell({
+        status: "planned",
+        plannedStart: "2026-12-05T07:00:00.000Z",
+      });
+      for (const testId of HEADER_TEST_IDS) {
+        expect(header(testId).getByText("in Vorbereitung")).toBeInTheDocument();
+      }
+      expect(
+        header("desktop-header").getByText("Beginn Sa., 05.12.2026, 08:00"),
+      ).toBeInTheDocument();
+    });
+
+    it.each(HEADER_TEST_IDS)(
+      "opens the Dienst from the ⋮ menu in the %s, after confirming",
+      async (testId) => {
+        const onOpenService = vi.fn(async (): Promise<ActionResult> => ({}));
+        renderShell({ status: "planned", onOpenService });
+
+        await chooseFromMenu("Dienst eröffnen", testId);
+        const dialog = await screen.findByRole("dialog", {
+          name: "Dienst „Hochwasser“ eröffnen",
+        });
+        expect(onOpenService).not.toHaveBeenCalled();
+        await userEvent.click(
+          within(dialog).getByRole("button", { name: "Dienst eröffnen" }),
+        );
+        expect(onOpenService).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("offers no „Dienst eröffnen“ unless told how (Mitarbeit)", async () => {
+      renderShell({ status: "planned" });
+      await openMenu("desktop-header");
+      await screen.findAllByRole("menuitem");
+      expect(
+        screen.queryByRole("menuitem", { name: "Dienst eröffnen" }),
+      ).toBeNull();
+    });
+  });
+
+  it("marks a Rahmeneinsatz that was nicht durchgeführt", () => {
+    renderShell({ status: "closed", notConducted: true });
+    expect(
+      header("desktop-header").getByText("nicht durchgeführt"),
+    ).toBeInTheDocument();
+  });
+
   it("exposes the frame operation name as a heading on the phone header too", () => {
     renderShell();
     expect(

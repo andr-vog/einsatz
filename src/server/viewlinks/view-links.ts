@@ -98,7 +98,7 @@ export async function resolveViewAccess(
     `SELECT vl.frame_operation_id
        FROM view_links AS vl
        JOIN frame_operations AS o ON vl.frame_operation_id = o.id
-      WHERE vl.token = $1 AND o.status = 'active'`,
+      WHERE vl.token = $1 AND o.status <> 'closed'`,
     [token],
   );
   return rows[0] ? { frameOperationId: rows[0].frame_operation_id } : null;

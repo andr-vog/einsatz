@@ -1,7 +1,7 @@
 "use client";
 
 import "./situation-workspace.css";
-import { Box } from "@mantine/core";
+import { Alert, Box } from "@mantine/core";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -64,6 +64,12 @@ export interface SituationWorkspaceProps
   extends Omit<SituationMapViewProps, UploadProps> {
   frameOperationName: string;
   status: FrameOperationStatus;
+  /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
+  plannedStart?: string | null;
+  /** Abgeschlossen, ohne je eröffnet worden zu sein. */
+  notConducted?: boolean;
+  /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
+  onOpenService?: (() => Promise<ActionResult>) | null;
   /** Nutzername des angemeldeten Nutzers; eigene ETB-Einträge zählen nicht als neu. */
   currentUsername: string;
   viewLinks: ViewLinkItem[];
@@ -158,6 +164,9 @@ export function SituationWorkspace({
   frameOperationId,
   frameOperationName,
   status,
+  plannedStart = null,
+  notConducted = false,
+  onOpenService = null,
   currentUsername,
   viewLinks,
   onCreateViewLink,
@@ -184,6 +193,8 @@ export function SituationWorkspace({
   ...mapProps
 }: SituationWorkspaceProps) {
   const router = useRouter();
+  // In der Vorbereitung gibt es noch kein ETB, also weder Stärke noch Einsätze.
+  const planned = status === "planned";
   const { connected } = eventsHook(
     `/rahmeneinsaetze/${frameOperationId}/events`,
     () => router.refresh(),
@@ -294,6 +305,9 @@ export function SituationWorkspace({
     <LageansichtShell
       frameOperationName={frameOperationName}
       status={status}
+      plannedStart={plannedStart}
+      notConducted={notConducted}
+      onOpenService={onOpenService}
       viewLinks={viewLinks}
       onCreateViewLink={onCreateViewLink}
       onDeleteViewLink={onDeleteViewLink}
@@ -337,7 +351,14 @@ export function SituationWorkspace({
           }}
           py="sm"
         >
+          {planned && (
+            <Alert color="orange" mb="sm">
+              Der Dienst ist in Vorbereitung. Das ETB beginnt mit „Dienst
+              eröffnen“.
+            </Alert>
+          )}
           <JournalPanel
+            readOnly={planned}
             frameOperationId={frameOperationId}
             entries={journalEntries}
             correspondents={correspondents}
@@ -360,16 +381,23 @@ export function SituationWorkspace({
           }}
           py="sm"
         >
-          <StrengthPanel
-            stations={stations}
-            onCreateStation={onCreateStation}
-            onRenameStation={onRenameStation}
-            onRecordStrengthReport={onRecordStrengthReport}
-            onReportTotalStrength={onReportTotalStrength}
-            onCorrectStrengthReport={onCorrectStrengthReport}
-            onAnnulStrengthReport={onAnnulStrengthReport}
-            now={now}
-          />
+          {planned ? (
+            <Alert color="orange">
+              Der Dienst ist in Vorbereitung. Stärkemeldungen beginnen mit
+              „Dienst eröffnen“.
+            </Alert>
+          ) : (
+            <StrengthPanel
+              stations={stations}
+              onCreateStation={onCreateStation}
+              onRenameStation={onRenameStation}
+              onRecordStrengthReport={onRecordStrengthReport}
+              onReportTotalStrength={onReportTotalStrength}
+              onCorrectStrengthReport={onCorrectStrengthReport}
+              onAnnulStrengthReport={onAnnulStrengthReport}
+              now={now}
+            />
+          )}
         </Box>
 
         <Box
@@ -396,7 +424,7 @@ export function SituationWorkspace({
                   : "none",
               };
             })}
-            readOnly={status !== "active"}
+            readOnly={status === "closed"}
             symbols={mapProps.symbols.map((s) => ({
               id: s.id,
               label: symbolChoiceLabel(s),
@@ -441,7 +469,8 @@ export function SituationWorkspace({
               label: symbolChoiceLabel(s),
             }))}
             correspondents={correspondents}
-            readOnly={status !== "active"}
+            readOnly={status === "closed"}
+            canCreate={!planned}
             showClosed={showClosedIncidents}
             onShowClosedChange={setShowClosedIncidents}
             selectedId={selectedIncidentId}

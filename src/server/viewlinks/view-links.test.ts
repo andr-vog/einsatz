@@ -155,3 +155,21 @@ describe("deleteAllViewLinks", () => {
     expect(await listViewLinks(db, other.id)).toEqual([otherLink]);
   });
 });
+
+describe("Ansichtslinks of a Rahmeneinsatz in Vorbereitung", () => {
+  it("resolve, so the Lagekarte can be shared before the Dienst begins", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+    const link = await createViewLink(db, {
+      frameOperationId: op.id,
+      label: "Stab",
+    });
+    expect(await resolveViewAccess(db, link.token)).toEqual({
+      frameOperationId: op.id,
+    });
+  });
+});

@@ -19,6 +19,9 @@ import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import { OpenServiceConfirmation } from "@/app/rahmeneinsaetze/FrameOperationLifecycleActions";
+import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
+import { formatPlannedStart } from "@/frame-operations/planned-start";
 import {
   type FrameOperationLogItem,
   FrameOperationLogPanel,
@@ -55,6 +58,9 @@ function ConnectionIndicator() {
 export function LageansichtShell({
   frameOperationName,
   status,
+  plannedStart = null,
+  notConducted = false,
+  onOpenService = null,
   connected = true,
   viewLinks,
   onCreateViewLink,
@@ -69,6 +75,12 @@ export function LageansichtShell({
 }: {
   frameOperationName: string;
   status: FrameOperationStatus;
+  /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
+  plannedStart?: string | null;
+  /** Abgeschlossen, ohne je eröffnet worden zu sein. */
+  notConducted?: boolean;
+  /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
+  onOpenService?: (() => Promise<ActionResult>) | null;
   /** Ist die Live-Verbindung getrennt, zeigt die Kopfzeile ein Symbol dafür. */
   connected?: boolean;
   viewLinks: ViewLinkItem[];
@@ -91,6 +103,7 @@ export function LageansichtShell({
   const [shareOpened, share] = useDisclosure(false);
   const [logOpened, log] = useDisclosure(false);
   const [membersOpened, membersDialog] = useDisclosure(false);
+  const [openServiceOpened, openServiceConfirmation] = useDisclosure(false);
   const [setDefaultViewConfirmationOpened, setDefaultViewConfirmation] =
     useDisclosure(false);
   const keyboardOpen = useKeyboardOpen();
@@ -99,9 +112,7 @@ export function LageansichtShell({
   const menuButton = useRef<HTMLButtonElement | null>(null);
   const focusMenuButton = () => menuButton.current?.focus();
   const statusBadge = (
-    <Badge color={status === "active" ? "green" : "gray"}>
-      {status === "active" ? "aktiv" : "abgeschlossen"}
-    </Badge>
+    <FrameOperationStatusBadge status={status} notConducted={notConducted} />
   );
   const menu = (
     <Menu position="bottom-end">
@@ -118,6 +129,11 @@ export function LageansichtShell({
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
+        {status === "planned" && onOpenService && (
+          <Menu.Item onClick={openServiceConfirmation.open}>
+            Dienst eröffnen
+          </Menu.Item>
+        )}
         {canShare && <Menu.Item onClick={share.open}>Teilen</Menu.Item>}
         {members && (
           <Menu.Item onClick={membersDialog.open}>Mitarbeit</Menu.Item>
@@ -160,6 +176,9 @@ export function LageansichtShell({
           <Title order={4}>{frameOperationName}</Title>
           <Group gap="sm" wrap="nowrap">
             {!connected && <ConnectionIndicator />}
+            {status === "planned" && plannedStart && (
+              <Text size="sm">Beginn {formatPlannedStart(plannedStart)}</Text>
+            )}
             {statusBadge}
             {menu}
           </Group>
@@ -215,6 +234,17 @@ export function LageansichtShell({
           {children}
         </Box>
       </AppShell.Main>
+      {onOpenService && (
+        <OpenServiceConfirmation
+          name={frameOperationName}
+          opened={openServiceOpened}
+          onClose={() => {
+            openServiceConfirmation.close();
+            focusMenuButton();
+          }}
+          onConfirm={onOpenService}
+        />
+      )}
       <Modal.Stack>
         <Modal
           stackId="ansichtslinks-teilen"

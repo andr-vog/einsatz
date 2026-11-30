@@ -1,6 +1,6 @@
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
-import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
+import { lockJournalOfFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { formatTotalStrengthText, totalOf } from "@/strength/total";
@@ -15,7 +15,7 @@ export async function reportTotalStrength(
   await db.transaction(async (tx) => {
     // Erst die Rahmeneinsatz-Sperre, dann die Summe: eine Meldung, die vor diesem
     // Eintrag ins ETB kommt, ist so auch in ihm enthalten.
-    await lockFrameOperation(tx, input.frameOperationId);
+    await lockJournalOfFrameOperation(tx, input.frameOperationId);
     const reports = await listStrengthReports(tx, input.frameOperationId);
     if (!reports.some((r) => r.state === "gueltig")) {
       throw new ValidationError("Es gibt noch keine gültige Stärkemeldung.");

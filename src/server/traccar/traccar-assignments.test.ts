@@ -3,7 +3,11 @@ import type { SymbolComposition } from "@/map/composition";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
+import { listEntries } from "@/server/journal/journal";
 import {
   createMapSymbol,
   listMapSymbols,
@@ -388,5 +392,35 @@ describe("markStaleTrackers", () => {
       "traccar-veraltet",
       "traccar-veraltet",
     ]);
+  });
+});
+
+describe("Traccar in a Rahmeneinsatz in Vorbereitung", () => {
+  it("moves its Kartenzeichen and records „veraltet“ only in the technisches Protokoll", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await setFrameOperationStatus(db, op.id, "planned");
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    const fix = new Date("2026-07-01T10:00:00Z");
+
+    expect(
+      await applyTraccarPositions(
+        db,
+        [position(7, 53.5, fix.toISOString())],
+        fix,
+      ),
+    ).toEqual([op.id]);
+    expect(await symbolOf(db, op.id)).toMatchObject({
+      lat: 53.5,
+      positionSource: "traccar",
+    });
+    expect(
+      await markStaleTrackers(db, new Date(fix.getTime() + 4 * 60_000)),
+    ).toEqual([op.id]);
+    expect((await listLogEntries(db, op.id)).map((e) => e.kind)).toEqual([
+      "traccar-zugeordnet",
+      "traccar-veraltet",
+    ]);
+    expect(await listEntries(db, op.id)).toEqual([]);
   });
 });

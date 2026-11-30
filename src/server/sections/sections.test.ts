@@ -179,3 +179,24 @@ describe("the sections table", () => {
     );
   });
 });
+
+describe("Abschnitte in a Rahmeneinsatz in Vorbereitung", () => {
+  it("can be created and renamed", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+
+    const section = await createSection(db, {
+      frameOperationId: op.id,
+      name: "Nord",
+      actor: "anna",
+    });
+    await renameSection(db, { id: section.id, name: "Süd", actor: "anna" });
+
+    expect((await listSections(db, op.id)).map((s) => s.name)).toEqual(["Süd"]);
+    expect(await listEntries(db, op.id)).toEqual([]);
+  });
+});

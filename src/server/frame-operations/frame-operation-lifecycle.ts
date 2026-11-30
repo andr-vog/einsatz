@@ -1,5 +1,6 @@
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db, Queryable } from "@/server/db/db";
+import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { closeLocked, lockOpenIncidents } from "@/server/incidents/incidents";
 import { appendEntry } from "@/server/journal/journal";
 import { assertUuid } from "@/server/validation";
@@ -13,6 +14,9 @@ import {
 
 /** Automatischer ETB-Eintrag beim Abschließen eines Rahmeneinsatzes. */
 export const OPERATION_CLOSED_ENTRY_TEXT = "Rahmeneinsatz geschlossen";
+
+/** Der erste ETB-Eintrag eines vorbereiteten Dienstes, mit „Dienst eröffnen“. */
+export const SERVICE_OPENED_ENTRY_TEXT = "Dienst eröffnet";
 
 /**
  * Schließt einen aktiven Rahmeneinsatz ab. Offene Einsätze schließt er
@@ -33,6 +37,70 @@ export async function closeFrameOperation(
   });
 }
 
+/**
+ * „Dienst eröffnen“: Ein Rahmeneinsatz in Vorbereitung wird aktiv, beginnt
+ * jetzt und bekommt „Dienst eröffnet“ als ersten ETB-Eintrag mit `actor` als
+ * Urheber. Ist er nicht (mehr) in Vorbereitung, geschieht nichts.
+ */
+export async function openPreparedFrameOperation(
+  db: Db,
+  id: string,
+  actor: string,
+): Promise<void> {
+  assertUuid(id);
+  await db.transaction(async (tx) => {
+    if ((await lockFrameOperation(tx, id)) !== "planned") return;
+    await tx.query(
+      `UPDATE frame_operations SET status = 'active', started_at = clock_timestamp()
+        WHERE id = $1`,
+      [id],
+    );
+    await appendEntry(tx, {
+      frameOperationId: id,
+      text: SERVICE_OPENED_ENTRY_TEXT,
+      type: "rahmeneinsatz-eröffnet",
+      author: actor,
+      route: NO_ROUTE,
+    });
+    await appendLogEntry(tx, {
+      frameOperationId: id,
+      kind: "dienst-eröffnet",
+      actor,
+      text: "Dienst eröffnet",
+    });
+  });
+}
+
+/**
+ * „Nicht durchgeführt“: schließt einen Rahmeneinsatz in Vorbereitung ab, ohne
+ * ihn zu eröffnen und ohne ETB-Eintrag; seine Ansichtslinks werden gelöscht.
+ * Wieder öffnen lässt er sich nicht. Ist er nicht (mehr) in Vorbereitung,
+ * geschieht nichts.
+ */
+export async function markFrameOperationNotConducted(
+  db: Db,
+  id: string,
+  actor: string,
+): Promise<void> {
+  assertUuid(id);
+  await db.transaction(async (tx) => {
+    if ((await lockFrameOperation(tx, id)) !== "planned") return;
+    await tx.query(
+      `UPDATE frame_operations SET status = 'closed', not_conducted = true
+        WHERE id = $1`,
+      [id],
+    );
+    await deleteAllViewLinks(tx, id);
+    await appendLogEntry(tx, {
+      frameOperationId: id,
+      kind: "dienst-nicht-durchgeführt",
+      actor,
+      text: "Dienst nicht durchgeführt",
+    });
+  });
+}
+
+/** Ein nicht durchgeführter Rahmeneinsatz lässt sich nicht wieder öffnen. */
 export async function reopenFrameOperation(db: Db, id: string): Promise<void> {
   await transition(db, id, {
     from: "closed",
@@ -61,6 +129,7 @@ async function transition(
     await lockFrameOperation(tx, id);
     const frameOperation = await getFrameOperation(tx, id);
     if (frameOperation?.status !== change.from) return; // kein No-op-Meilenstein
+    if (frameOperation.notConducted) return;
     await setFrameOperationStatus(tx, id, change.to);
     if (change.to === "closed") {
       for (const incident of await lockOpenIncidents(tx, id)) {

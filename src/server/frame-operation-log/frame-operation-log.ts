@@ -26,6 +26,9 @@ export type FrameOperationLogKind =
   | "fahrzeug-zurück-im-pool"
   | "abschnitt-angelegt"
   | "abschnitt-umbenannt"
+  | "dienst-vorbereitet"
+  | "dienst-eröffnet"
+  | "dienst-nicht-durchgeführt"
   // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
   | "gerätelinks-eingeschaltet"
   | "gerätelinks-ausgeschaltet";

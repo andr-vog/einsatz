@@ -75,6 +75,11 @@ export interface IncidentPanelProps {
   canLead: boolean;
   /** Ein abgeschlossener Rahmeneinsatz ändert sich nicht mehr. */
   readOnly: boolean;
+  /**
+   * Ob sich Einsätze anlegen lassen; in der Vorbereitung nicht, Abschnitte
+   * aber schon.
+   */
+  canCreate?: boolean;
   showClosed: boolean;
   onShowClosedChange: (show: boolean) => void;
   /** Der geöffnete Einsatz; die Lageansicht legt danach das Layout fest. */
@@ -117,6 +122,7 @@ export interface IncidentPanelProps {
 export function IncidentPanel(props: IncidentPanelProps) {
   const { incidents, vehicles, sections, readOnly, showClosed, selectedId } =
     props;
+  const canCreate = props.canCreate ?? true;
   const [creating, setCreating] = useState(false);
   const [editingSections, setEditingSections] = useState(false);
   const [sectionFilter, setSectionFilter] = useState(ALL_SECTIONS);
@@ -184,16 +190,23 @@ export function IncidentPanel(props: IncidentPanelProps) {
               >
                 Abschnitte …
               </Button>
-              <Button
-                size="compact-sm"
-                style={{ flexShrink: 0 }}
-                onClick={() => setCreating(true)}
-              >
-                Neuer Einsatz
-              </Button>
+              {canCreate && (
+                <Button
+                  size="compact-sm"
+                  style={{ flexShrink: 0 }}
+                  onClick={() => setCreating(true)}
+                >
+                  Neuer Einsatz
+                </Button>
+              )}
             </Group>
           )}
         </Group>
+        {!canCreate && (
+          <Text c="dimmed" size="sm">
+            Einsätze lassen sich erst nach „Dienst eröffnen“ anlegen.
+          </Text>
+        )}
         {sections.length > 0 && (
           <Group gap="xs" align="center">
             <Select
