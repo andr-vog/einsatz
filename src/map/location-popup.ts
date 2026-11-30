@@ -10,8 +10,15 @@ import type { LatLng } from "./view";
 export function createLocationPopup(map: L.Map) {
   let popup: L.Popup | null = null;
   let onClose: (() => void) | null = null;
+  let resizeObserver: ResizeObserver | null = null;
+
+  const stopObserving = () => {
+    resizeObserver?.disconnect();
+    resizeObserver = null;
+  };
 
   const closedByUser = () => {
+    stopObserving();
     popup = null;
     const report = onClose;
     onClose = null;
@@ -35,6 +42,13 @@ export function createLocationPopup(map: L.Map) {
         .setLatLng([position.lat, position.lng])
         .setContent(content);
       popup.on("remove", closedByUser);
+      // Wächst der Inhalt (eine Antwort auf „What3Words“), misst Leaflet das
+      // Popup sonst nicht neu und schiebt die Karte nicht nach.
+      resizeObserver =
+        typeof ResizeObserver === "undefined"
+          ? null
+          : new ResizeObserver(() => popup?.update());
+      resizeObserver?.observe(content);
       popup.openOn(map);
       popup
         .getElement()
@@ -43,6 +57,7 @@ export function createLocationPopup(map: L.Map) {
     },
     hide() {
       if (!popup) return;
+      stopObserving();
       popup.off("remove", closedByUser);
       popup.remove();
       popup = null;

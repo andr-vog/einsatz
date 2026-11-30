@@ -64,6 +64,37 @@ describe("createLocationPopup", () => {
     expect(popups()).toHaveLength(1);
   });
 
+  it("measures itself again when its content grows", () => {
+    const observed: { callback?: () => void; target?: Element } = {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observed.callback = callback;
+        }
+        observe(target: Element) {
+          observed.target = target;
+        }
+        disconnect() {
+          observed.callback = undefined;
+        }
+      },
+    );
+    const update = vi.spyOn(L.Popup.prototype, "update");
+    const { popup, content } = setup();
+    popup.show(HERE, content, vi.fn());
+    expect(observed.target).toBe(content);
+    update.mockClear();
+
+    observed.callback?.();
+    expect(update).toHaveBeenCalledTimes(1);
+
+    popup.hide();
+    expect(observed.callback).toBeUndefined();
+    vi.unstubAllGlobals();
+    update.mockRestore();
+  });
+
   it("names its close button in German", () => {
     const { popup, content, popups } = setup();
     popup.show(HERE, content, vi.fn());
