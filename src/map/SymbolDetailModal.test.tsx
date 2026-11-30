@@ -124,6 +124,31 @@ describe("SymbolDetailModal", () => {
     ).toHaveAttribute("data-loading");
   });
 
+  it("says when someone else changed the Kartenzeichen while it is open", async () => {
+    const { rerenderWith } = await openDetail();
+    expect(screen.queryByText("Inzwischen geändert")).toBeNull();
+
+    rerenderWith({
+      symbol: aSymbol({
+        ...rk1(),
+        composition: { ...rk1().composition, text: "RK 2" },
+      }),
+    });
+
+    expect(await screen.findByText("Inzwischen geändert")).toBeInTheDocument();
+    expect(
+      screen.getByText(/hat jemand anderes dieses Kartenzeichen/),
+    ).toBeInTheDocument();
+  });
+
+  it("stays quiet when only the position changed, e.g. by Traccar", async () => {
+    const { rerenderWith } = await openDetail();
+
+    rerenderWith({ symbol: aSymbol({ ...rk1(), lat: 1.5 }) });
+
+    expect(screen.queryByText("Inzwischen geändert")).toBeNull();
+  });
+
   it("closes on Escape", async () => {
     const { props } = await openDetail();
     await userEvent.keyboard("{Escape}");

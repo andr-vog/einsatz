@@ -2,6 +2,7 @@
 
 import {
   ActionIcon,
+  Alert,
   Badge,
   Box,
   Button,
@@ -373,6 +374,30 @@ function changedDetails(
   return changes as IncidentChanges;
 }
 
+/** Die Angaben eines Einsatzes, die das Bearbeiten-Formular zeigt, mit ihrem Namen. */
+const EDITED_FIELDS: [keyof IncidentView, string][] = [
+  ["title", "Bezeichnung"],
+  ["keyword", "Stichwort"],
+  ["address", "Ort"],
+  ["reporter", "Melder"],
+  ["reportedAt", "Meldezeitpunkt"],
+  ["sectionId", "Abschnitt"],
+  ["mapSymbolId", "Einsatzstelle"],
+];
+
+/**
+ * Was ein anderer an einem Einsatz geändert hat, seit das Bearbeiten-Formular
+ * offen ist (Spezifikation 17): die Namen der Angaben, leer wenn nichts.
+ */
+export function changedSinceOpened(
+  opened: IncidentView,
+  current: IncidentView,
+): string[] {
+  return EDITED_FIELDS.filter(([key]) => opened[key] !== current[key]).map(
+    ([, name]) => name,
+  );
+}
+
 /** Filterwerte neben den IDs der Abschnitte. */
 const ALL_SECTIONS = "all";
 const NO_SECTION = "none";
@@ -636,6 +661,14 @@ function IncidentDetail(
         onClose={() => setEditing(null)}
         title={`${label} bearbeiten`}
       >
+        {editing && changedSinceOpened(editing, incident).length > 0 && (
+          <Alert color="orange" mb="sm" title="Inzwischen geändert">
+            Während du bearbeitest, hat jemand anderes{" "}
+            {changedSinceOpened(editing, incident).join(", ")} geändert.
+            Speichern ändert nur, was du selbst geändert hast; schließe das
+            Formular, um den neuen Stand zu sehen.
+          </Alert>
+        )}
         {editing && (
           <IncidentForm
             initial={{
