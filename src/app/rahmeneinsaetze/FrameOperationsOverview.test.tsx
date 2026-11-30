@@ -69,6 +69,31 @@ describe("FrameOperationsOverview", () => {
     expect(screen.queryByText(/Traccar/)).toBeNull();
   });
 
+  it("tells admins that What3Words is not set up", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        isAdmin
+        what3wordsProblem="What3Words ist nicht eingerichtet: W3W_API_KEY fehlt. Alles andere funktioniert ohne."
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "What3Words ist nicht eingerichtet: W3W_API_KEY fehlt.",
+    );
+  });
+
+  it("keeps the What3Words hint from non-admins", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        what3wordsProblem="What3Words ist nicht eingerichtet: W3W_API_KEY fehlt."
+      />,
+    );
+    expect(screen.queryByText(/What3Words/)).toBeNull();
+  });
+
   it("links Admin and Führung to the Stammdaten", () => {
     render(
       <FrameOperationsOverview
