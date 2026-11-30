@@ -153,6 +153,42 @@ describe("LageansichtShell", () => {
       },
     );
 
+    it("changes the geplanter Beginn from the ⋮ menu", async () => {
+      const onChangePlannedStart = vi.fn(
+        async (_: string): Promise<ActionResult> => ({}),
+      );
+      renderShell({
+        status: "planned",
+        plannedStart: "2026-12-05T07:00:00.000Z",
+        onChangePlannedStart,
+      });
+
+      await chooseFromMenu("Geplanten Beginn ändern", "desktop-header");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Geplanten Beginn ändern",
+      });
+      expect(within(dialog).getByLabelText("Geplanter Beginn")).toHaveValue(
+        "2026-12-05T08:00",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Leeren" }),
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Speichern" }),
+      );
+      expect(onChangePlannedStart).toHaveBeenCalledWith("");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("offers no change of the geplanter Beginn once the Dienst is open", async () => {
+      renderShell({ status: "active", onChangePlannedStart: vi.fn() });
+      await openMenu("desktop-header");
+      await screen.findAllByRole("menuitem");
+      expect(
+        screen.queryByRole("menuitem", { name: "Geplanten Beginn ändern" }),
+      ).toBeNull();
+    });
+
     it("offers no „Dienst eröffnen“ unless told how (Mitarbeit)", async () => {
       renderShell({ status: "planned" });
       await openMenu("desktop-header");

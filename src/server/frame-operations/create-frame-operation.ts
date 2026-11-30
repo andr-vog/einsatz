@@ -1,10 +1,16 @@
+import { formatPlannedStart } from "@/frame-operations/planned-start";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { appendEntry } from "@/server/journal/journal";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
-import { trimmedText, ValidationError } from "@/server/validation";
-import { type FrameOperation, insertFrameOperation } from "./frame-operations";
+import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
+import {
+  type FrameOperation,
+  getFrameOperation,
+  insertFrameOperation,
+  lockFrameOperation,
+} from "./frame-operations";
 
 /** Automatischer ETB-Eintrag, der beim Eröffnen eines Rahmeneinsatzes entsteht. */
 export const OPERATION_OPENED_ENTRY_TEXT = "Rahmeneinsatz eröffnet";
@@ -55,13 +61,7 @@ export async function prepareFrameOperation(
   },
 ): Promise<FrameOperation> {
   const { name, description } = requireNameAndDescription(input);
-  const plannedStart = input.plannedStart ?? null;
-  if (
-    plannedStart !== null &&
-    (!(plannedStart instanceof Date) || Number.isNaN(plannedStart.getTime()))
-  ) {
-    throw new ValidationError("Der geplante Beginn ist ungültig.");
-  }
+  const plannedStart = requirePlannedStart(input.plannedStart ?? null);
   return db.transaction(async (tx) => {
     const frameOperation = await insertFrameOperation(tx, {
       name,
@@ -78,6 +78,52 @@ export async function prepareFrameOperation(
     });
     return frameOperation;
   });
+}
+
+/**
+ * Ändert den geplanten Beginn einer Vorbereitung (auch auf keinen) und hält
+ * das im technischen Einsatzprotokoll fest; bleibt er gleich, geschieht
+ * nichts. Nach der Eröffnung lässt er sich nicht mehr ändern.
+ */
+export async function changePlannedStart(
+  db: Db,
+  id: string,
+  plannedStart: Date | null,
+  actor: string,
+): Promise<void> {
+  assertUuid(id);
+  const next = requirePlannedStart(plannedStart);
+  await db.transaction(async (tx) => {
+    if ((await lockFrameOperation(tx, id)) !== "planned") {
+      throw new ValidationError(
+        "Der geplante Beginn lässt sich nur in der Vorbereitung ändern.",
+      );
+    }
+    const before = (await getFrameOperation(tx, id))?.plannedStart ?? null;
+    if (before?.getTime() === next?.getTime()) return;
+    await tx.query(
+      "UPDATE frame_operations SET planned_start = $2 WHERE id = $1",
+      [id, next],
+    );
+    const shown = (time: Date | null) =>
+      time ? formatPlannedStart(time) : "ohne";
+    await appendLogEntry(tx, {
+      frameOperationId: id,
+      kind: "geplanter-beginn-geändert",
+      actor,
+      text: `Geplanter Beginn: ${shown(before)} → ${shown(next)}`,
+    });
+  });
+}
+
+function requirePlannedStart(plannedStart: Date | null): Date | null {
+  if (
+    plannedStart !== null &&
+    (!(plannedStart instanceof Date) || Number.isNaN(plannedStart.getTime()))
+  ) {
+    throw new ValidationError("Der geplante Beginn ist ungültig.");
+  }
+  return plannedStart;
 }
 
 function requireNameAndDescription(input: {

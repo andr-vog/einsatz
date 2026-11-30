@@ -70,6 +70,10 @@ export interface SituationWorkspaceProps
   notConducted?: boolean;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
+  /** Ändert den geplanten Beginn einer Vorbereitung; nur für Admin und Führung. */
+  onChangePlannedStart?:
+    | ((plannedStart: string) => Promise<ActionResult>)
+    | null;
   /** Nutzername des angemeldeten Nutzers; eigene ETB-Einträge zählen nicht als neu. */
   currentUsername: string;
   viewLinks: ViewLinkItem[];
@@ -167,6 +171,7 @@ export function SituationWorkspace({
   plannedStart = null,
   notConducted = false,
   onOpenService = null,
+  onChangePlannedStart = null,
   currentUsername,
   viewLinks,
   onCreateViewLink,
@@ -308,6 +313,7 @@ export function SituationWorkspace({
       plannedStart={plannedStart}
       notConducted={notConducted}
       onOpenService={onOpenService}
+      onChangePlannedStart={onChangePlannedStart}
       viewLinks={viewLinks}
       onCreateViewLink={onCreateViewLink}
       onDeleteViewLink={onDeleteViewLink}
@@ -381,23 +387,23 @@ export function SituationWorkspace({
           }}
           py="sm"
         >
-          {planned ? (
-            <Alert color="orange">
-              Der Dienst ist in Vorbereitung. Stärkemeldungen beginnen mit
-              „Dienst eröffnen“.
+          {planned && (
+            <Alert color="orange" mb="sm">
+              Der Dienst ist in Vorbereitung. Stellen lassen sich schon anlegen;
+              Stärkemeldungen beginnen mit „Dienst eröffnen“.
             </Alert>
-          ) : (
-            <StrengthPanel
-              stations={stations}
-              onCreateStation={onCreateStation}
-              onRenameStation={onRenameStation}
-              onRecordStrengthReport={onRecordStrengthReport}
-              onReportTotalStrength={onReportTotalStrength}
-              onCorrectStrengthReport={onCorrectStrengthReport}
-              onAnnulStrengthReport={onAnnulStrengthReport}
-              now={now}
-            />
           )}
+          <StrengthPanel
+            reportsLocked={planned}
+            stations={stations}
+            onCreateStation={onCreateStation}
+            onRenameStation={onRenameStation}
+            onRecordStrengthReport={onRecordStrengthReport}
+            onReportTotalStrength={onReportTotalStrength}
+            onCorrectStrengthReport={onCorrectStrengthReport}
+            onAnnulStrengthReport={onAnnulStrengthReport}
+            now={now}
+          />
         </Box>
 
         <Box

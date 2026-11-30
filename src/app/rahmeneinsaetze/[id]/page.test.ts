@@ -143,6 +143,7 @@ describe("the Lageansicht page of a Rahmeneinsatz in Vorbereitung", () => {
       plannedStart: "2026-12-05T07:00:00.000Z",
       notConducted: false,
       onOpenService: expect.any(Function),
+      onChangePlannedStart: expect.any(Function),
       members: { readOnly: false },
       vehicles: { deployable: [] },
     });
@@ -156,7 +157,11 @@ describe("the Lageansicht page of a Rahmeneinsatz in Vorbereitung", () => {
 
     const { props } = await visit(op.id);
 
-    expect(props).toMatchObject({ status: "planned", onOpenService: null });
+    expect(props).toMatchObject({
+      status: "planned",
+      onOpenService: null,
+      onChangePlannedStart: null,
+    });
   });
 
   it("offers no „Dienst eröffnen“ once the Dienst is open", async () => {
@@ -169,6 +174,7 @@ describe("the Lageansicht page of a Rahmeneinsatz in Vorbereitung", () => {
     const { props } = await visit(op.id);
 
     expect(props.onOpenService).toBeNull();
+    expect(props.onChangePlannedStart).toBeNull();
   });
 });
 

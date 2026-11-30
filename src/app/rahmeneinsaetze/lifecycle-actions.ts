@@ -2,13 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
+import { plannedStartFromInput } from "@/frame-operations/planned-start";
 import type { Db } from "@/server/db/db";
+import { changePlannedStart } from "@/server/frame-operations/create-frame-operation";
 import {
   closeFrameOperation,
   markFrameOperationNotConducted,
   openPreparedFrameOperation,
   reopenFrameOperation,
 } from "@/server/frame-operations/frame-operation-lifecycle";
+import { ValidationError } from "@/server/validation";
 import { frameOperationAction } from "./[id]/frame-operation-action";
 
 export async function closeFrameOperationAction(
@@ -30,6 +33,23 @@ export async function openPreparedFrameOperationAction(
   return changeStatus(frameOperationId, openPreparedFrameOperation);
 }
 
+/** Ändert den geplanten Beginn einer Vorbereitung („“ für keinen). */
+export async function setPlannedStartAction(
+  frameOperationId: string,
+  plannedStart: string,
+): Promise<ActionResult> {
+  return changeStatus(frameOperationId, async (db, id, actor) => {
+    if (typeof plannedStart !== "string") {
+      throw new ValidationError("Der geplante Beginn muss Text sein.");
+    }
+    const value = plannedStartFromInput(plannedStart);
+    if (value === undefined) {
+      throw new ValidationError("Der geplante Beginn ist ungültig.");
+    }
+    await changePlannedStart(db, id, value, actor);
+  });
+}
+
 /** „Nicht durchgeführt“: schließt eine Vorbereitung ab, ohne sie zu eröffnen. */
 export async function markNotConductedAction(
   frameOperationId: string,
@@ -37,7 +57,7 @@ export async function markNotConductedAction(
   return changeStatus(frameOperationId, markFrameOperationNotConducted);
 }
 
-// Wie jede Rahmeneinsatz-Action, nur zeigt auch die Übersicht den neuen Status.
+// Wie jede Rahmeneinsatz-Action, nur zeigt auch die Übersicht den neuen Stand.
 async function changeStatus(
   frameOperationId: string,
   change: (db: Db, frameOperationId: string, actor: string) => Promise<void>,

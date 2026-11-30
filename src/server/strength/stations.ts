@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NO_ROUTE } from "@/journal/entry-route";
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
+import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
+import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { requireStationName } from "./strength-input";
@@ -25,23 +27,38 @@ const toStation = (row: StationRow): Station => ({
 
 const COLUMNS = "id, frame_operation_id, name";
 
-// Der ETB-Eintrag wird vor der Stelle geschrieben: so sperrt appendEntry die
-// Rahmeneinsatz-Zeile (FOR UPDATE), bevor der Fremdschlüssel sie per FOR KEY SHARE
-// belegt – andersherum verklemmt sich paralleles Anlegen.
+// Die Rahmeneinsatz-Zeile wird vor der Stelle gesperrt (FOR UPDATE), bevor der
+// Fremdschlüssel sie per FOR KEY SHARE belegt – andersherum verklemmt sich
+// paralleles Anlegen. Das gilt auch in der Vorbereitung, die keinen
+// ETB-Eintrag schreibt.
 
+/**
+ * Legt eine Stelle an. Steht im ETB („Stelle angelegt: …“), in der
+ * Vorbereitung stattdessen im technischen Einsatzprotokoll.
+ */
 export async function createStation(
   db: Db,
   input: { frameOperationId: string; name: string; author: string },
 ): Promise<Station> {
+  assertUuid(input.frameOperationId);
   const name = requireStationName(input.name);
   return db.transaction(async (tx) => {
-    await appendEntry(tx, {
-      frameOperationId: input.frameOperationId,
-      text: `Stelle angelegt: ${name}`,
-      type: "stelle-angelegt",
-      author: input.author,
-      route: NO_ROUTE,
-    });
+    if ((await lockFrameOperation(tx, input.frameOperationId)) === "planned") {
+      await appendLogEntry(tx, {
+        frameOperationId: input.frameOperationId,
+        kind: "stelle-angelegt",
+        actor: input.author,
+        text: `Stelle „${name}“ angelegt`,
+      });
+    } else {
+      await appendEntry(tx, {
+        frameOperationId: input.frameOperationId,
+        text: `Stelle angelegt: ${name}`,
+        type: "stelle-angelegt",
+        author: input.author,
+        route: NO_ROUTE,
+      });
+    }
     const { rows } = await rejectingDuplicateName(() =>
       tx.query<StationRow>(
         `INSERT INTO stations (id, frame_operation_id, name)
@@ -54,7 +71,10 @@ export async function createStation(
   });
 }
 
-/** Benennt die Stelle um; liefert die `frameOperationId` ihres Rahmeneinsatzes. */
+/**
+ * Benennt die Stelle um; liefert die `frameOperationId` ihres Rahmeneinsatzes.
+ * Steht im ETB, in der Vorbereitung stattdessen im technischen Protokoll.
+ */
 export async function renameStation(
   db: Db,
   input: { stationId: string; name: string; author: string },
@@ -71,13 +91,25 @@ export async function renameStation(
     if (!rows[0]) throw new ValidationError("Stelle nicht gefunden.");
     const station = toStation(rows[0]);
     if (station.name === name) return station.frameOperationId;
-    await appendEntry(tx, {
-      frameOperationId: station.frameOperationId,
-      text: `Stelle umbenannt: ${station.name} → ${name}`,
-      type: "stelle-umbenannt",
-      author: input.author,
-      route: NO_ROUTE,
-    });
+    // Wie appendEntry: die Rahmeneinsatz-Zeile, auch ohne ETB-Eintrag.
+    if (
+      (await lockFrameOperation(tx, station.frameOperationId)) === "planned"
+    ) {
+      await appendLogEntry(tx, {
+        frameOperationId: station.frameOperationId,
+        kind: "stelle-umbenannt",
+        actor: input.author,
+        text: `Stelle „${station.name}“ umbenannt in „${name}“`,
+      });
+    } else {
+      await appendEntry(tx, {
+        frameOperationId: station.frameOperationId,
+        text: `Stelle umbenannt: ${station.name} → ${name}`,
+        type: "stelle-umbenannt",
+        author: input.author,
+        route: NO_ROUTE,
+      });
+    }
     await rejectingDuplicateName(() =>
       tx.query(
         "UPDATE stations SET name = $2, named_at = now() WHERE id = $1",

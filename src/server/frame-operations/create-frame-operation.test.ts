@@ -5,11 +5,13 @@ import { setOrganizationDefaultView } from "@/server/settings/app-settings";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
+  changePlannedStart,
   createFrameOperation,
   OPERATION_OPENED_ENTRY_TEXT,
   prepareFrameOperation,
 } from "./create-frame-operation";
-import { listFrameOperations } from "./frame-operations";
+import { openPreparedFrameOperation } from "./frame-operation-lifecycle";
+import { getFrameOperation, listFrameOperations } from "./frame-operations";
 
 describe("createFrameOperation", () => {
   it('creates an active frame operation with one automatic "Rahmeneinsatz eröffnet" journal entry', async () => {
@@ -163,5 +165,87 @@ describe("prepareFrameOperation", () => {
       prepareFrameOperation(db, { ...input, actor: "chef" }),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(await listFrameOperations(db)).toHaveLength(0);
+  });
+});
+
+describe("changePlannedStart", () => {
+  const NINE = new Date("2026-12-05T08:00:00Z");
+  const EIGHT = new Date("2026-12-05T07:00:00Z");
+
+  it("changes the geplanter Beginn of a Vorbereitung and records it in the technisches Protokoll", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, {
+      name: "W",
+      plannedStart: EIGHT,
+      actor: "chef",
+    });
+
+    await changePlannedStart(db, op.id, NINE, "anna");
+
+    expect((await getFrameOperation(db, op.id))?.plannedStart).toEqual(NINE);
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "geplanter-beginn-geändert",
+      actor: "anna",
+      text: "Geplanter Beginn: Sa., 05.12.2026, 08:00 → Sa., 05.12.2026, 09:00",
+    });
+    expect(await listEntries(db, op.id)).toEqual([]);
+  });
+
+  it("clears and sets it again", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, {
+      name: "W",
+      plannedStart: EIGHT,
+      actor: "chef",
+    });
+
+    await changePlannedStart(db, op.id, null, "anna");
+    expect((await getFrameOperation(db, op.id))?.plannedStart).toBeNull();
+    await changePlannedStart(db, op.id, NINE, "anna");
+
+    expect(
+      (await listLogEntries(db, op.id)).slice(-2).map((e) => e.text),
+    ).toEqual([
+      "Geplanter Beginn: Sa., 05.12.2026, 08:00 → ohne",
+      "Geplanter Beginn: ohne → Sa., 05.12.2026, 09:00",
+    ]);
+  });
+
+  it("records nothing when the geplanter Beginn stays the same", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, {
+      name: "W",
+      plannedStart: EIGHT,
+      actor: "chef",
+    });
+
+    await changePlannedStart(db, op.id, new Date(EIGHT), "anna");
+
+    expect(await listLogEntries(db, op.id)).toHaveLength(1);
+  });
+
+  it("refuses a change once the Dienst is open, changing nothing", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, {
+      name: "W",
+      plannedStart: EIGHT,
+      actor: "chef",
+    });
+    await openPreparedFrameOperation(db, op.id, "anna");
+
+    await expect(changePlannedStart(db, op.id, NINE, "anna")).rejects.toThrow(
+      new ValidationError(
+        "Der geplante Beginn lässt sich nur in der Vorbereitung ändern.",
+      ),
+    );
+    expect((await getFrameOperation(db, op.id))?.plannedStart).toEqual(EIGHT);
+  });
+
+  it("refuses an invalid geplanter Beginn", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+    await expect(
+      changePlannedStart(db, op.id, new Date("x"), "anna"),
+    ).rejects.toThrow(new ValidationError("Der geplante Beginn ist ungültig."));
   });
 });

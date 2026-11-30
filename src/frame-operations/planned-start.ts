@@ -1,4 +1,4 @@
-import { berlinInstant } from "@/time/berlin-clock";
+import { berlinInstant, berlinParts } from "@/time/berlin-clock";
 
 const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
@@ -37,3 +37,11 @@ const FORMAT = new Intl.DateTimeFormat("de-DE", {
 /** Der geplante Beginn, wie Übersicht und Kopfzeile ihn zeigen: „Sa., 05.12.2026, 08:00“. */
 export const formatPlannedStart = (time: Date | string): string =>
   FORMAT.format(new Date(time));
+
+/** Der geplante Beginn so, wie ihn das Formularfeld zeigt („2026-12-05T08:00“); ohne leer. */
+export function plannedStartInputValue(time: Date | string | null): string {
+  if (time === null) return "";
+  const { year, month, day, hour, minute } = berlinParts(new Date(time));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${two(month)}-${two(day)}T${two(hour)}:${two(minute)}`;
+}

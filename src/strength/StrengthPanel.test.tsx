@@ -61,6 +61,28 @@ const failingOnce = () =>
 describe("StrengthPanel", () => {
   const sum = () => within(screen.getByRole("region", { name: "Summe" }));
 
+  describe("with Stärkemeldungen locked (Vorbereitung)", () => {
+    it("creates and renames Stellen, but offers neither a Summe nor a Stärkemeldung", async () => {
+      const props = setup({ reportsLocked: true });
+
+      expect(screen.queryByRole("region", { name: "Summe" })).toBeNull();
+      await userEvent.click(card("UHSt 3"));
+      expect(
+        screen.queryByRole("button", { name: /Meldung|Melden/ }),
+      ).toBeNull();
+      expect(card("Ziel")).toBeInTheDocument();
+
+      await userEvent.type(await openCreateField(), "Start{Enter}");
+      expect(props.onCreateStation).toHaveBeenCalledWith("Start");
+      await userEvent.clear(await openRenameField("Ziel"));
+      await userEvent.type(
+        screen.getByRole("textbox", { name: "Neuer Name" }),
+        "Ziel Nord{Enter}",
+      );
+      expect(props.onRenameStation).toHaveBeenCalledWith("s2", "Ziel Nord");
+    });
+  });
+
   it("shows the Summe and a card for each Stelle in the given order, both as of now", () => {
     setup({
       stations: [uhst3(report()), { id: "s2", name: "Ziel", reports: [] }],

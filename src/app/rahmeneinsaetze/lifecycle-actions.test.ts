@@ -56,6 +56,7 @@ const {
   markNotConductedAction,
   openPreparedFrameOperationAction,
   reopenFrameOperationAction,
+  setPlannedStartAction,
 } = actions;
 
 const actAs: ActAs = async (caller) => {
@@ -70,6 +71,7 @@ expectEveryActionRequiresLogin(actions, {
     "reopenFrameOperationAction",
     "openPreparedFrameOperationAction",
     "markNotConductedAction",
+    "setPlannedStartAction",
   ],
 });
 
@@ -101,6 +103,21 @@ expectBadCallsRejected(
     openPreparedFrameOperationAction: [
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         openPreparedFrameOperationAction(NOT_A_UUID),
+      ),
+    ],
+    setPlannedStartAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        setPlannedStartAction(NOT_A_UUID, ""),
+      ),
+      rejects(
+        "a geplanter Beginn as a number",
+        "Der geplante Beginn muss Text sein.",
+        (f) => setPlannedStartAction(f.frameOperationId, 7 as Bad),
+      ),
+      rejects(
+        "a geplanter Beginn that is no date",
+        "Der geplante Beginn ist ungültig.",
+        (f) => setPlannedStartAction(f.frameOperationId, "morgen"),
       ),
     ],
     markNotConductedAction: [
@@ -215,5 +232,33 @@ describe("openPreparedFrameOperationAction", () => {
     expect(await listEntries(db, op.id)).toMatchObject([
       { text: "Dienst eröffnet", author: "chefin" },
     ]);
+  });
+});
+
+describe("setPlannedStartAction", () => {
+  it("changes the geplanter Beginn on the Berlin clock, clears it, and refreshes the overview", async () => {
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const db = state.db as Db;
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+
+    expect(await setPlannedStartAction(op.id, "2026-12-05T09:00")).toEqual({});
+    expect((await getFrameOperation(db, op.id))?.plannedStart).toEqual(
+      new Date("2026-12-05T08:00:00Z"),
+    );
+    expect(state.revalidatedPaths).toContain("/rahmeneinsaetze");
+
+    expect(await setPlannedStartAction(op.id, "")).toEqual({});
+    expect((await getFrameOperation(db, op.id))?.plannedStart).toBeNull();
+  });
+
+  it("refuses a change once the Dienst is open", async () => {
+    await actAs("fuehrung");
+    const db = state.db as Db;
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+    await openPreparedFrameOperationAction(op.id);
+
+    expect(await setPlannedStartAction(op.id, "2026-12-05T09:00")).toEqual({
+      error: "Der geplante Beginn lässt sich nur in der Vorbereitung ändern.",
+    });
   });
 });
