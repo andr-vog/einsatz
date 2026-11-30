@@ -99,10 +99,25 @@ export function latitudeBand(lat: number): string | null {
   return BANDS[Math.min(Math.floor((lat - UTM_SOUTH_LIMIT) / 8), 19)];
 }
 
-/** Die südlichste Breite eines Breitenbands, oder null für einen anderen Buchstaben. */
-export function bandSouthLatitude(band: string): number | null {
+/** Süd- und Nordgrenze eines Breitenbands, oder null für einen anderen Buchstaben. */
+export function bandLatitudes(
+  band: string,
+): { south: number; north: number } | null {
   const index = BANDS.indexOf(band);
-  return index < 0 ? null : UTM_SOUTH_LIMIT + index * 8;
+  if (index < 0) return null;
+  const south = UTM_SOUTH_LIMIT + index * 8;
+  return { south, north: band === "X" ? UTM_NORTH_LIMIT : south + 8 };
+}
+
+/**
+ * Ob eine gelesene Breite zum genannten Band passt. Die Mitte eines grob
+ * genannten Quadrats darf knapp über das Band ragen.
+ */
+export function fitsBand(lat: number, band: string): boolean {
+  const limits = bandLatitudes(band);
+  return (
+    limits !== null && lat >= limits.south - 0.5 && lat <= limits.north + 0.5
+  );
 }
 
 /** Der Mittelmeridian einer Zone in Grad. */
@@ -208,4 +223,32 @@ export function fromUtm(
     Math.atan2(sinhEtaPrime, cosXiPrime) / RAD + centralMeridian(zone),
   );
   return { lat, lng };
+}
+
+const UTM_SPACED =
+  /^(\d{1,2})\s*([C-HJ-NP-X])\s+(\d{6}(?:\.\d+)?)\s*[EO]?\s+(\d{1,7}(?:\.\d+)?)\s*N?$/;
+const UTM_JOINED = /^(\d{1,2})([C-HJ-NP-X])(\d{6})(\d{6,7})$/;
+
+/**
+ * Liest eine UTM-Koordinate mit Zone und Breitenband, etwa
+ * „32U 565833 5934035“ (auch mit E/N, ohne Leerzeichen oder mit
+ * Nachkommastellen). Null, wenn der Text keine ist oder der Punkt nicht im
+ * genannten Band liegt.
+ */
+export function parseUtm(text: string): LatLng | null {
+  const normalized = text.trim().toUpperCase();
+  const match = UTM_SPACED.exec(normalized) ?? UTM_JOINED.exec(normalized);
+  if (!match) return null;
+  const [, zoneText, band, eastingText, northingText] = match;
+  const zone = Number(zoneText);
+  if (zone < 1 || zone > 60) return null;
+  const northingValue = Number(northingText);
+  if (northingValue >= FALSE_NORTHING_SOUTH) return null;
+  const position = fromUtm(
+    zone,
+    band >= "N",
+    Number(eastingText),
+    northingValue,
+  );
+  return fitsBand(position.lat, band) ? position : null;
 }

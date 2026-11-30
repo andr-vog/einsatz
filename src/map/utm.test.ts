@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fromUtm, latitudeBand, toUtm, utmZone } from "./utm";
+import {
+  bandLatitudes,
+  fitsBand,
+  fromUtm,
+  latitudeBand,
+  parseUtm,
+  toUtm,
+  utmZone,
+} from "./utm";
 import type { LatLng } from "./view";
 
 /** Reference values from PROJ (pyproj 3.8, WGS 84): lat, lng, zone, E, N. */
@@ -111,6 +119,21 @@ describe("latitudeBand", () => {
   });
 });
 
+describe("bandLatitudes and fitsBand", () => {
+  it("gives eight degrees per band and twelve for X", () => {
+    expect(bandLatitudes("U")).toEqual({ south: 48, north: 56 });
+    expect(bandLatitudes("X")).toEqual({ south: 72, north: 84 });
+    expect(bandLatitudes("I")).toBeNull();
+  });
+
+  it("lets a latitude overhang its band by half a degree", () => {
+    expect(fitsBand(56.4, "U")).toBe(true);
+    expect(fitsBand(56.6, "U")).toBe(false);
+    expect(fitsBand(47.6, "U")).toBe(true);
+    expect(fitsBand(47.4, "U")).toBe(false);
+  });
+});
+
 /** Rough ground distance in metres between two nearby points. */
 function metresBetween(a: LatLng, b: LatLng): number {
   const dLng = ((((b.lng - a.lng + 540) % 360) + 360) % 360) - 180;
@@ -138,5 +161,60 @@ describe("fromUtm", () => {
     const position = fromUtm(1, true, 166000, 0);
     expect(Math.abs(position.lng)).toBeLessThanOrEqual(180);
     expect(Math.abs(position.lng)).toBeCloseTo(179.9998, 4);
+  });
+});
+
+describe("parseUtm", () => {
+  const hamburg = { lat: 53.55108, lng: 9.99368 };
+
+  it("reads zone, band, easting and northing separated by spaces", () => {
+    const position = parseUtm("32U 565833 5934035");
+    expect(metresBetween(hamburg, position!)).toBeLessThan(1);
+  });
+
+  it("reads them with E and N, with the zone apart from the band, in lower case", () => {
+    const expected = parseUtm("32U 565833 5934035");
+    expect(parseUtm("32U 565833E 5934035N")).toEqual(expected);
+    expect(parseUtm("32U 565833 E 5934035 N")).toEqual(expected);
+    expect(parseUtm("32 U 565833 5934035")).toEqual(expected);
+    expect(parseUtm("32u 565833 5934035")).toEqual(expected);
+  });
+
+  it("reads them without spaces", () => {
+    expect(parseUtm("32U5658335934035")).toEqual(
+      parseUtm("32U 565833 5934035"),
+    );
+  });
+
+  it("takes metres with decimals", () => {
+    const position = parseUtm("32U 565833.070 5934035.708");
+    expect(metresBetween(hamburg, position!)).toBeLessThan(0.001);
+  });
+
+  it("puts a band south of N into the southern hemisphere", () => {
+    const position = parseUtm("56H 334901 6252289");
+    expect(
+      metresBetween({ lat: -33.8568, lng: 151.2153 }, position!),
+    ).toBeLessThan(1);
+  });
+
+  it("reads a northing below 1000 km near the equator", () => {
+    expect(parseUtm("31N 166021 100")!.lat).toBeCloseTo(0.0009, 4);
+    expect(parseUtm("31N 166021 0")!.lat).toBeCloseTo(0, 8);
+  });
+
+  it.each([
+    ["", "empty"],
+    ["0U 565833 5934035", "zone 0"],
+    ["61U 565833 5934035", "zone 61"],
+    ["32I 565833 5934035", "band I"],
+    ["32Z 565833 5934035", "polar band Z"],
+    ["32U 56583 5934035", "a five-digit easting"],
+    ["32U 565833 59340351", "an eight-digit northing"],
+    ["32P 565833 5934035", "a band the point does not lie in"],
+    ["32U 565833", "no northing"],
+    ["32U NE 65833 34035", "MGRS"],
+  ])("refuses %j (%s)", (text) => {
+    expect(parseUtm(text)).toBeNull();
   });
 });
