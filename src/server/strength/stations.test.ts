@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_PLANNED,
+  insertFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
@@ -337,3 +340,24 @@ async function namedAt(db: TestDb, stationId: string): Promise<number> {
   );
   return Number(rows[0].micros);
 }
+
+describe("Stellen of a Rahmeneinsatz in Vorbereitung", () => {
+  it("cannot be created, since „Stelle angelegt“ is an ETB entry", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+
+    await expect(
+      createStation(db, {
+        frameOperationId: op.id,
+        name: "UHSt 1",
+        author: "anna",
+      }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_PLANNED));
+    expect(await listStations(db, op.id)).toEqual([]);
+    expect(await listEntries(db, op.id)).toEqual([]);
+  });
+});

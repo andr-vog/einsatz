@@ -25,11 +25,15 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import {
+  createFrameOperation,
+  prepareFrameOperation,
+} from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
 import { createIncident, listIncidents } from "@/server/incidents/incidents";
+import { listEntries } from "@/server/journal/journal";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -47,7 +51,12 @@ import { signIn, signInAs } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import * as actions from "./lifecycle-actions";
 
-const { closeFrameOperationAction, reopenFrameOperationAction } = actions;
+const {
+  closeFrameOperationAction,
+  markNotConductedAction,
+  openPreparedFrameOperationAction,
+  reopenFrameOperationAction,
+} = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -56,7 +65,12 @@ const actAs: ActAs = async (caller) => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["closeFrameOperationAction", "reopenFrameOperationAction"],
+  leadOnly: [
+    "closeFrameOperationAction",
+    "reopenFrameOperationAction",
+    "openPreparedFrameOperationAction",
+    "markNotConductedAction",
+  ],
 });
 
 it("offers no way to delete an Rahmeneinsatz", () => {
@@ -82,6 +96,16 @@ expectBadCallsRejected(
       ),
       rejects("an Rahmeneinsatz-ID of null", INVALID_ID, () =>
         reopenFrameOperationAction(null as Bad),
+      ),
+    ],
+    openPreparedFrameOperationAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        openPreparedFrameOperationAction(NOT_A_UUID),
+      ),
+    ],
+    markNotConductedAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        markNotConductedAction(NOT_A_UUID),
       ),
     ],
   },
@@ -149,5 +173,47 @@ describe("closeFrameOperationAction with an open Einsatz", () => {
       status: "closed",
       closedBy: "chefin",
     });
+  });
+});
+
+describe.each([
+  [
+    "openPreparedFrameOperationAction",
+    openPreparedFrameOperationAction,
+    { status: "active", notConducted: false },
+  ],
+  [
+    "markNotConductedAction",
+    markNotConductedAction,
+    { status: "closed", notConducted: true },
+  ],
+] as const)("%s", (_, change, after) => {
+  it("changes the Vorbereitung, refreshes the Rahmeneinsatz and the overview, and notifies its clients", async () => {
+    await actAs("fuehrung");
+    const db = state.db as Db;
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+
+    const { result, events } = await liveEventsFor(op.id, () => change(op.id));
+
+    expect(result).toEqual({});
+    expect(await getFrameOperation(db, op.id)).toMatchObject(after);
+    expect(state.revalidatedPaths).toEqual(
+      expect.arrayContaining([`/rahmeneinsaetze/${op.id}`, "/rahmeneinsaetze"]),
+    );
+    expect(events).toBe(1);
+  });
+});
+
+describe("openPreparedFrameOperationAction", () => {
+  it("writes „Dienst eröffnet“ in the name of the acting user", async () => {
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const db = state.db as Db;
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+
+    await openPreparedFrameOperationAction(op.id);
+
+    expect(await listEntries(db, op.id)).toMatchObject([
+      { text: "Dienst eröffnet", author: "chefin" },
+    ]);
   });
 });

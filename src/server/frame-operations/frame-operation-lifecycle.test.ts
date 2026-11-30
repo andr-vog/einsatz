@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import { appendEntry, listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
@@ -13,11 +14,15 @@ import { freshDb, raceBehindLock } from "@/test/db";
 import {
   createFrameOperation,
   OPERATION_OPENED_ENTRY_TEXT,
+  prepareFrameOperation,
 } from "./create-frame-operation";
 import {
   closeFrameOperation,
+  markFrameOperationNotConducted,
   OPERATION_CLOSED_ENTRY_TEXT,
+  openPreparedFrameOperation,
   reopenFrameOperation,
+  SERVICE_OPENED_ENTRY_TEXT,
 } from "./frame-operation-lifecycle";
 import { getFrameOperation } from "./frame-operations";
 
@@ -225,4 +230,147 @@ describe("closing a frame operation deletes its Ansichtslinks", () => {
       );
     },
   );
+});
+
+describe("openPreparedFrameOperation („Dienst eröffnen“)", () => {
+  it("makes the Rahmeneinsatz active, starting now, with „Dienst eröffnet“ as first ETB entry", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      plannedStart: new Date("2026-12-05T07:00:00Z"),
+      actor: "chef",
+    });
+    const before = new Date();
+
+    await openPreparedFrameOperation(db, op.id, "anna");
+
+    const opened = await getFrameOperation(db, op.id);
+    expect(opened?.status).toBe("active");
+    expect(opened?.startedAt.getTime()).toBeGreaterThanOrEqual(
+      before.getTime() - 1000,
+    );
+    const entries = await listEntries(db, op.id);
+    expect(entries).toMatchObject([
+      {
+        number: 1,
+        type: "rahmeneinsatz-eröffnet",
+        text: SERVICE_OPENED_ENTRY_TEXT,
+        author: "anna",
+      },
+    ]);
+    expect(entries[0].createdAt.getTime()).toBeGreaterThanOrEqual(
+      opened?.startedAt.getTime() ?? 0,
+    );
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "dienst-eröffnet",
+      actor: "anna",
+      text: "Dienst eröffnet",
+    });
+  });
+
+  it("lets the ETB take entries after the opening", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+    await openPreparedFrameOperation(db, op.id, "anna");
+
+    await db.transaction((tx) =>
+      appendEntry(tx, {
+        frameOperationId: op.id,
+        text: "Lage ruhig",
+        type: "manuell",
+        author: "anna",
+        route: NO_ROUTE,
+      }),
+    );
+
+    expect((await listEntries(db, op.id)).map((e) => e.number)).toEqual([1, 2]);
+  });
+
+  it("does nothing for an active or closed Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const active = await createFrameOperation(db, { name: "Läuft" });
+    const closed = await createFrameOperation(db, { name: "Vorbei" });
+    await closeFrameOperation(db, closed.id);
+
+    await openPreparedFrameOperation(db, active.id, "anna");
+    await openPreparedFrameOperation(db, closed.id, "anna");
+
+    expect(await listEntries(db, active.id)).toHaveLength(1);
+    expect((await getFrameOperation(db, closed.id))?.status).toBe("closed");
+    expect(await listEntries(db, closed.id)).toHaveLength(2);
+  });
+
+  it("opens once when opened twice at once", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+
+    await raceBehindLock(db, "SELECT id FROM frame_operations FOR UPDATE", [
+      () => openPreparedFrameOperation(db, op.id, "anna"),
+      () => openPreparedFrameOperation(db, op.id, "berta"),
+    ]);
+
+    expect(await listEntries(db, op.id)).toHaveLength(1);
+  });
+});
+
+describe("markFrameOperationNotConducted („Nicht durchgeführt“)", () => {
+  it("closes a Vorbereitung as nicht durchgeführt, without any ETB entry", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+
+    await markFrameOperationNotConducted(db, op.id, "anna");
+
+    expect(await getFrameOperation(db, op.id)).toMatchObject({
+      status: "closed",
+      notConducted: true,
+    });
+    expect(await listEntries(db, op.id)).toEqual([]);
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "dienst-nicht-durchgeführt",
+      actor: "anna",
+      text: "Dienst nicht durchgeführt",
+    });
+  });
+
+  it("deletes its Ansichtslinks", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+    await createViewLink(db, { frameOperationId: op.id, label: "Stab" });
+
+    await markFrameOperationNotConducted(db, op.id, "anna");
+
+    expect(await listViewLinks(db, op.id)).toEqual([]);
+  });
+
+  it("does nothing for an active Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Läuft" });
+
+    await markFrameOperationNotConducted(db, op.id, "anna");
+
+    expect(await getFrameOperation(db, op.id)).toMatchObject({
+      status: "active",
+      notConducted: false,
+    });
+  });
+
+  it("cannot be reopened", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+    await markFrameOperationNotConducted(db, op.id, "anna");
+
+    await reopenFrameOperation(db, op.id);
+
+    expect((await getFrameOperation(db, op.id))?.status).toBe("closed");
+    expect(await listEntries(db, op.id)).toEqual([]);
+  });
+
+  it("is not what closing a Vorbereitung does: closing leaves it in Vorbereitung", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+
+    await closeFrameOperation(db, op.id, "anna");
+
+    expect((await getFrameOperation(db, op.id))?.status).toBe("planned");
+  });
 });

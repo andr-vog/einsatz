@@ -21,13 +21,17 @@ export type FrameOperationFormAction = (
 
 export function NewFrameOperationForm({
   action,
+  prepare = false,
 }: {
   action: FrameOperationFormAction;
+  /** „Dienst vorbereiten“: mit geplantem Beginn, ohne ETB bis zur Eröffnung. */
+  prepare?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   // Gesteuert, damit eine abgelehnte Eingabe nach dem Absenden stehen bleibt.
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [plannedStart, setPlannedStart] = useState("");
 
   return (
     <form action={formAction}>
@@ -51,9 +55,18 @@ export function NewFrameOperationForm({
           value={description}
           onChange={(event) => setDescription(event.currentTarget.value)}
         />
+        {prepare && (
+          <TextInput
+            name="plannedStart"
+            label="Geplanter Beginn"
+            type="datetime-local"
+            value={plannedStart}
+            onChange={(event) => setPlannedStart(event.currentTarget.value)}
+          />
+        )}
         <Group justify="flex-end">
           <Button type="submit" loading={pending}>
-            Rahmeneinsatz eröffnen
+            {prepare ? "Dienst vorbereiten" : "Rahmeneinsatz eröffnen"}
           </Button>
         </Group>
       </Stack>

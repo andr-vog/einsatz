@@ -23,7 +23,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { assignMember } from "@/server/auth/frame-operation-members";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  insertFrameOperation,
+  NO_INCIDENTS_WHILE_PLANNED,
+} from "@/server/frame-operations/frame-operations";
 import {
   closeIncident,
   createIncident,
@@ -461,5 +464,27 @@ describe("incident actions", () => {
     state.token = await signInAs(db(), "chef", "fuehrung");
     expect(await updateIncidentAction(incident.id, input)).toEqual({});
     expect((await getIncident(db(), incident.id))?.mapSymbolId).toBeNull();
+  });
+});
+
+describe("createIncidentAction in a Rahmeneinsatz in Vorbereitung", () => {
+  it("is refused, writing nothing", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+
+    expect(
+      await createIncidentAction(op.id, {
+        ...INPUT,
+        site: null,
+        sectionId: null,
+        freeText: null,
+      }),
+    ).toEqual({ error: NO_INCIDENTS_WHILE_PLANNED });
+    expect(await listIncidents(db(), op.id)).toEqual([]);
+    expect(await listEntries(db(), op.id)).toEqual([]);
   });
 });

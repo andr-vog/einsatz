@@ -9,14 +9,20 @@ import {
   ValidationError,
 } from "@/server/validation";
 
-export type FrameOperationStatus = "active" | "closed";
+/** Vorbereitung (`planned`, ohne ETB), aktiv oder abgeschlossen. */
+export type FrameOperationStatus = "planned" | "active" | "closed";
 
 export interface FrameOperation {
   id: string;
   name: string;
   description: string | null;
   status: FrameOperationStatus;
+  /** In der Vorbereitung die Anlage, ab „Dienst eröffnen“ die Eröffnung. */
   startedAt: Date;
+  /** Der geplante Beginn einer Vorbereitung, falls angegeben. */
+  plannedStart: Date | null;
+  /** Abgeschlossen, ohne je eröffnet worden zu sein. */
+  notConducted: boolean;
   defaultView: MapView | null;
 }
 
@@ -26,6 +32,8 @@ interface FrameOperationRow {
   description: string | null;
   status: FrameOperationStatus;
   started_at: string | Date;
+  planned_start: string | Date | null;
+  not_conducted: boolean;
   default_view: MapView | null;
 }
 
@@ -35,10 +43,23 @@ const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
   description: row.description,
   status: row.status,
   startedAt: new Date(row.started_at),
+  plannedStart: row.planned_start ? new Date(row.planned_start) : null,
+  notConducted: row.not_conducted,
   defaultView: row.default_view,
 });
 
-const COLUMNS = "id, name, description, status, started_at, default_view";
+const COLUMNS =
+  "id, name, description, status, started_at, planned_start, not_conducted, default_view";
+
+/** Warum ein Rahmeneinsatz in Vorbereitung keinen ETB-Eintrag annimmt. */
+export const FRAME_OPERATION_PLANNED =
+  "Der Dienst ist in Vorbereitung; das ETB beginnt mit „Dienst eröffnen“.";
+
+/** Warum sich in einer Vorbereitung kein Einsatz anlegen lässt. */
+export const NO_INCIDENTS_WHILE_PLANNED =
+  "Einsätze lassen sich erst nach „Dienst eröffnen“ anlegen.";
+
+const FRAME_OPERATION_CLOSED = "Der Rahmeneinsatz ist abgeschlossen.";
 
 export async function insertFrameOperation(
   db: Queryable,
@@ -46,16 +67,21 @@ export async function insertFrameOperation(
     name: string;
     description: string | null;
     defaultView?: MapView | null;
+    status?: "planned" | "active";
+    plannedStart?: Date | null;
   },
 ): Promise<FrameOperation> {
   const { rows } = await db.query<FrameOperationRow>(
-    `INSERT INTO frame_operations (id, name, description, default_view)
-     VALUES ($1, $2, $3, $4) RETURNING ${COLUMNS}`,
+    `INSERT INTO frame_operations
+       (id, name, description, default_view, status, planned_start)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
     [
       randomUUID(),
       input.name,
       input.description,
       input.defaultView ? JSON.stringify(input.defaultView) : null,
+      input.status ?? "active",
+      input.plannedStart ?? null,
     ],
   );
   return toFrameOperation(rows[0]);
@@ -132,36 +158,67 @@ export async function setDefaultView(
 /**
  * Sperrt die Rahmeneinsatz-Zeile (`FOR UPDATE`) innerhalb einer Transaktion, damit
  * parallele Anhänge bzw. Statusübergänge nicht dieselbe ETB-Nummer oder
- * denselben Meilenstein doppelt vergeben. Nur innerhalb einer Transaktion
- * aufrufen. Wirft, wenn es den Rahmeneinsatz nicht mehr gibt.
+ * denselben Meilenstein doppelt vergeben, und liefert den Status unter der
+ * Sperre. Nur innerhalb einer Transaktion aufrufen. Wirft, wenn es den
+ * Rahmeneinsatz nicht mehr gibt.
  */
 export async function lockFrameOperation(
   tx: Queryable,
   id: string,
-): Promise<void> {
-  const { rows } = await tx.query(
-    "SELECT id FROM frame_operations WHERE id = $1 FOR UPDATE",
+): Promise<FrameOperationStatus> {
+  const { rows } = await tx.query<{ status: FrameOperationStatus }>(
+    "SELECT status FROM frame_operations WHERE id = $1 FOR UPDATE",
     [id],
   );
   if (!rows[0])
     throw new ValidationError("Der Rahmeneinsatz existiert nicht mehr.");
+  return rows[0].status;
 }
 
 /**
- * Sperrt einen aktiven Rahmeneinsatz für eine Änderung (`FOR UPDATE`); einen
- * abgeschlossenen oder unbekannten weist sie ab. Nur in einer Transaktion.
+ * Sperrt einen Rahmeneinsatz für einen ETB-Eintrag wie {@link lockFrameOperation};
+ * einen in Vorbereitung weist sie ab: Sein ETB beginnt erst mit „Dienst
+ * eröffnen“. Ein abgeschlossener nimmt weiter Einträge an.
+ */
+export async function lockJournalOfFrameOperation(
+  tx: Queryable,
+  id: string,
+): Promise<void> {
+  if ((await lockFrameOperation(tx, id)) === "planned") {
+    throw new ValidationError(FRAME_OPERATION_PLANNED);
+  }
+}
+
+/**
+ * Sperrt einen offenen Rahmeneinsatz (in Vorbereitung oder aktiv) für eine
+ * Änderung (`FOR UPDATE`) und liefert seinen Status; einen abgeschlossenen
+ * oder unbekannten weist sie ab. Nur in einer Transaktion.
  */
 export async function lockOpenFrameOperation(
   tx: Queryable,
   frameOperationId: string,
-): Promise<void> {
-  const { rows } = await tx.query<{ status: string }>(
+): Promise<"planned" | "active"> {
+  const { rows } = await tx.query<{ status: FrameOperationStatus }>(
     "SELECT status FROM frame_operations WHERE id = $1 FOR UPDATE",
     [frameOperationId],
   );
   if (!rows[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
-  if (rows[0].status !== "active") {
-    throw new ValidationError("Der Rahmeneinsatz ist abgeschlossen.");
+  const { status } = rows[0];
+  if (status === "closed") throw new ValidationError(FRAME_OPERATION_CLOSED);
+  return status;
+}
+
+/**
+ * Wie {@link lockOpenFrameOperation}, weist aber auch einen Rahmeneinsatz in
+ * Vorbereitung ab, mit `whilePlanned` als Meldung. Nur in einer Transaktion.
+ */
+export async function lockActiveFrameOperation(
+  tx: Queryable,
+  frameOperationId: string,
+  whilePlanned = FRAME_OPERATION_PLANNED,
+): Promise<void> {
+  if ((await lockOpenFrameOperation(tx, frameOperationId)) === "planned") {
+    throw new ValidationError(whilePlanned);
   }
 }
 

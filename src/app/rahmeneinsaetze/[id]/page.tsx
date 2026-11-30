@@ -45,6 +45,7 @@ import {
 } from "@/server/vehicles/frame-operation-vehicles";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
+import { openPreparedFrameOperationAction } from "../lifecycle-actions";
 import { setDefaultViewAction } from "./actions";
 import {
   createAreaAction,
@@ -208,7 +209,7 @@ export default async function LageansichtPage({
         assignable: await listAssignableUsers(db),
         onAssign: assignMemberAction.bind(null, frameOperation.id),
         onUnassign: unassignMemberAction.bind(null, frameOperation.id),
-        readOnly: frameOperation.status !== "active",
+        readOnly: frameOperation.status === "closed",
       }
     : null;
   const frameOperationLog = (await listLogEntries(db, frameOperation.id)).map(
@@ -269,9 +270,10 @@ export default async function LageansichtPage({
     closed: i.status === "closed",
     entries: incidentEntries.filter((e) => e.incidentId === i.id).map(toView),
   }));
-  // Einsetzen nur Admin und Führung, und nur in einem aktiven Rahmeneinsatz.
+  // Einsetzen nur Admin und Führung, und nur in einem offenen Rahmeneinsatz
+  // (aktiv oder in Vorbereitung).
   const deployable =
-    canLead && frameOperation.status === "active"
+    canLead && frameOperation.status !== "closed"
       ? await listDeployableVehicles(db, frameOperation.id)
       : null;
   const { tileUrl, attribution } = mapTileConfig();
@@ -281,6 +283,13 @@ export default async function LageansichtPage({
       frameOperationId={frameOperation.id}
       frameOperationName={frameOperation.name}
       status={frameOperation.status}
+      plannedStart={frameOperation.plannedStart?.toISOString() ?? null}
+      notConducted={frameOperation.notConducted}
+      onOpenService={
+        canLead && frameOperation.status === "planned"
+          ? openPreparedFrameOperationAction.bind(null, frameOperation.id)
+          : null
+      }
       currentUsername={user.username}
       viewLinks={viewLinks}
       canShare={canLead}

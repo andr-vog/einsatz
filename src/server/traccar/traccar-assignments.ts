@@ -155,7 +155,7 @@ const trackerName = (row: TrackerRow) =>
 
 /**
  * Hält im technischen Einsatzprotokoll fest, wenn ein Kartenzeichen laufender
- * Rahmeneinsätze seit mehr als 3 Minuten keine Position von seinem Traccar-Gerät
+ * (aktiver oder vorbereiteter) Rahmeneinsätze seit mehr als 3 Minuten keine Position von seinem Traccar-Gerät
  * bekommen hat; je Wechsel einmal. Liefert die betroffenen Rahmeneinsätze.
  */
 export async function markStaleTrackers(
@@ -167,7 +167,7 @@ export async function markStaleTrackers(
     const { rows } = await tx.query<TrackerRow>(
       `UPDATE map_symbols AS ms SET tracker_stale = true
        FROM frame_operations AS o
-      WHERE o.id = ms.frame_operation_id AND o.status = 'active'
+      WHERE o.id = ms.frame_operation_id AND o.status <> 'closed'
         AND ms.traccar_device_id IS NOT NULL
         AND ms.position_source = 'traccar'
         AND NOT ms.tracker_stale
@@ -222,7 +222,7 @@ export async function applyTraccarPositions(
             frame_operations AS o,
             map_symbols AS before
       WHERE ms.traccar_device_id = p.device_id
-        AND o.id = ms.frame_operation_id AND o.status = 'active'
+        AND o.id = ms.frame_operation_id AND o.status <> 'closed'
         AND before.id = ms.id
         AND (ms.reported_at IS NULL OR ms.reported_at < p.fix_time)
       RETURNING ms.frame_operation_id, ms.composition, ms.traccar_device_id, ms.reported_at,

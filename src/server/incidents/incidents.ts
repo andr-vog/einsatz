@@ -15,7 +15,11 @@ import {
   appendLogEntry,
   type FrameOperationLogKind,
 } from "@/server/frame-operation-log/frame-operation-log";
-import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  lockActiveFrameOperation,
+  lockOpenFrameOperation,
+  NO_INCIDENTS_WHILE_PLANNED,
+} from "@/server/frame-operations/frame-operations";
 import { appendEntry, requireEntryContent } from "@/server/journal/journal";
 import {
   createMapSymbol,
@@ -221,7 +225,11 @@ export async function createIncident(
   const freeText = requireFreeText(input.freeText);
 
   return db.transaction(async (tx) => {
-    await lockOpenFrameOperation(tx, input.frameOperationId);
+    await lockActiveFrameOperation(
+      tx,
+      input.frameOperationId,
+      NO_INCIDENTS_WHILE_PLANNED,
+    );
     const { rows: next } = await tx.query<{ next: number }>(
       `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM incidents
         WHERE frame_operation_id = $1`,

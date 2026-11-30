@@ -342,4 +342,161 @@ describe("FrameOperationsOverview", () => {
     );
     expect(onReopenFrameOperation).toHaveBeenCalledWith("b");
   });
+
+  describe("with Vorbereitungen", () => {
+    const groups = () =>
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const namesIn = (group: string) =>
+      within(screen.getByRole("region", { name: group }))
+        .getAllByRole("link")
+        .map((link) => link.querySelector("p")?.textContent);
+
+    it("groups the Rahmeneinsätze into In Vorbereitung, Aktiv and Abgeschlossen", () => {
+      render(
+        <FrameOperationsOverview
+          frameOperations={[
+            op({ id: "a", name: "Hochwasser", status: "active" }),
+            op({ id: "c", name: "Sturm", status: "closed" }),
+            op({
+              id: "p",
+              name: "Weihnachtsmarkt",
+              status: "planned",
+              plannedStart: "2026-12-05T07:00:00.000Z",
+            }),
+          ]}
+          createAction={noop}
+        />,
+      );
+      expect(groups()).toEqual(["In Vorbereitung", "Aktiv", "Abgeschlossen"]);
+      expect(namesIn("In Vorbereitung")).toEqual(["Weihnachtsmarkt"]);
+      expect(namesIn("Aktiv")).toEqual(["Hochwasser"]);
+      expect(namesIn("Abgeschlossen")).toEqual(["Sturm"]);
+    });
+
+    it("leaves out empty groups", () => {
+      render(
+        <FrameOperationsOverview
+          frameOperations={[op({ status: "active" })]}
+          createAction={noop}
+        />,
+      );
+      expect(groups()).toEqual(["Aktiv"]);
+    });
+
+    it("sorts the Vorbereitungen by geplanter Beginn, those without last", () => {
+      render(
+        <FrameOperationsOverview
+          frameOperations={[
+            op({ id: "1", name: "Ohne", status: "planned" }),
+            op({
+              id: "2",
+              name: "Silvester",
+              status: "planned",
+              plannedStart: "2026-12-31T17:00:00.000Z",
+            }),
+            op({
+              id: "3",
+              name: "Weihnachtsmarkt",
+              status: "planned",
+              plannedStart: "2026-12-05T07:00:00.000Z",
+            }),
+          ]}
+          createAction={noop}
+        />,
+      );
+      expect(namesIn("In Vorbereitung")).toEqual([
+        "Weihnachtsmarkt",
+        "Silvester",
+        "Ohne",
+      ]);
+    });
+
+    it("shows the geplanter Beginn on the Berlin clock and the status", () => {
+      render(
+        <FrameOperationsOverview
+          frameOperations={[
+            op({
+              status: "planned",
+              plannedStart: "2026-12-05T07:00:00.000Z",
+            }),
+          ]}
+          createAction={noop}
+        />,
+      );
+      const group = screen.getByRole("region", { name: "In Vorbereitung" });
+      expect(group).toHaveTextContent("Beginn Sa., 05.12.2026, 08:00");
+      expect(group).toHaveTextContent("in Vorbereitung");
+    });
+
+    it("marks a Rahmeneinsatz that was nicht durchgeführt", () => {
+      render(
+        <FrameOperationsOverview
+          frameOperations={[op({ status: "closed", notConducted: true })]}
+          createAction={noop}
+        />,
+      );
+      const group = screen.getByRole("region", { name: "Abgeschlossen" });
+      expect(group).toHaveTextContent("nicht durchgeführt");
+      expect(group).not.toHaveTextContent(/^abgeschlossen$/);
+    });
+
+    it("lets Admin and Führung prepare a Dienst", async () => {
+      const prepareAction = vi.fn(async () => ({}));
+      render(
+        <FrameOperationsOverview
+          frameOperations={[]}
+          createAction={noop}
+          prepareAction={prepareAction}
+          canLead
+        />,
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Dienst vorbereiten" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Dienst vorbereiten",
+      });
+      expect(within(dialog).getByLabelText(/Geplanter Beginn/)).toBeVisible();
+    });
+
+    it("offers Mitarbeit no way to prepare a Dienst", () => {
+      render(
+        <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
+      );
+      expect(
+        screen.queryByRole("button", { name: "Dienst vorbereiten" }),
+      ).toBeNull();
+    });
+
+    it("opens a Vorbereitung and marks one as nicht durchgeführt from its card menu", async () => {
+      const onOpenService = vi.fn(async () => ({}));
+      const onMarkNotConducted = vi.fn(async () => ({}));
+      render(
+        <FrameOperationsOverview
+          frameOperations={[op({ id: "p", status: "planned" })]}
+          createAction={noop}
+          canLead
+          onOpenService={onOpenService}
+          onMarkNotConducted={onMarkNotConducted}
+        />,
+      );
+      for (const [item, title] of [
+        ["Dienst eröffnen", "Dienst „Hochwasser“ eröffnen"],
+        ["Nicht durchgeführt", "Dienst „Hochwasser“ nicht durchgeführt"],
+      ]) {
+        await userEvent.click(
+          screen.getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
+        );
+        await userEvent.click(
+          await screen.findByRole("menuitem", { name: item }),
+        );
+        const dialog = await screen.findByRole("dialog", { name: title });
+        await userEvent.click(
+          within(dialog).getByRole("button", { name: item }),
+        );
+      }
+      expect(onOpenService).toHaveBeenCalledWith("p");
+      expect(onMarkNotConducted).toHaveBeenCalledWith("p");
+    });
+  });
 });

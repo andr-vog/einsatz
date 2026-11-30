@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import {
+  FRAME_OPERATION_PLANNED,
   insertFrameOperation,
   lockFrameOperation,
+  setFrameOperationStatus,
 } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
@@ -489,3 +491,18 @@ async function whileRenamingUnderLock(
   release();
   await Promise.all([rename, writing]);
 }
+
+describe("a Stärkemeldung in a Rahmeneinsatz in Vorbereitung", () => {
+  it("is refused, writing nothing", async () => {
+    const db = await freshDb();
+    const { op, station } = await aStation(db);
+    const before = await listEntries(db, op.id);
+    await setFrameOperationStatus(db, op.id, "planned");
+
+    await expect(record(db, station.id)).rejects.toThrow(
+      new ValidationError(FRAME_OPERATION_PLANNED),
+    );
+    expect(await listStrengthReports(db, op.id)).toEqual([]);
+    expect(await listEntries(db, op.id)).toEqual(before);
+  });
+});

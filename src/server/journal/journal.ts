@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { EntryContent, EntryRoute } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { Queryable } from "@/server/db/db";
-import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
+import { lockJournalOfFrameOperation } from "@/server/frame-operations/frame-operations";
 import {
   assertObject,
   assertUuid,
@@ -126,7 +126,8 @@ function trimmedRouteValue(value: unknown, field: string): string | null {
  * Nummern laufen je ETB ab 1. Muss innerhalb einer Transaktion laufen; sperrt
  * die Rahmeneinsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
  *
- * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockFrameOperation});
+ * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockJournalOfFrameOperation},
+ * die zugleich jeden Eintrag in einen Rahmeneinsatz in Vorbereitung abweist);
  * der `UNIQUE (frame_operation_id, number)`-Constraint ist der Backstop der DB. Beides
  * ist in `journal.test.ts` gepinnt. Die Uhrzeit wird erst unter dem Lock
  * genommen (`clock_timestamp()`, nicht der Transaktionsbeginn `now()`), damit
@@ -150,7 +151,7 @@ export async function appendEntry(
     text: input.text,
     ...input.route,
   });
-  await lockFrameOperation(tx, input.frameOperationId);
+  await lockJournalOfFrameOperation(tx, input.frameOperationId);
   const { rows: numberRows } = await tx.query<{ next: number }>(
     `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries
       WHERE frame_operation_id = $1 AND incident_id IS NOT DISTINCT FROM $2`,

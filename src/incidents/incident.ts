@@ -1,3 +1,5 @@
+import { berlinInstant, berlinParts } from "@/time/berlin-clock";
+
 /** Kurzform eines Einsatzes auf der Lagekarte und in Listen: „E 3“. */
 export const incidentLabel = (number: number) => `E ${number}`;
 
@@ -81,61 +83,12 @@ export function reportedAtFromTime(time: string, now: Date): string | null {
   const match = /^(\d{2}):(\d{2})$/.exec(time);
   if (!match) return null;
   const today = berlinParts(now);
-  let at = berlinInstant(today.year, today.month, today.day, match);
+  const [, hour, minute] = match.map(Number);
+  let at = berlinInstant(today.year, today.month, today.day, hour, minute);
   if (at > now.getTime()) {
-    at = berlinInstant(today.year, today.month, today.day - 1, match);
+    at = berlinInstant(today.year, today.month, today.day - 1, hour, minute);
   }
   return new Date(at).toISOString();
-}
-
-const BERLIN = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Europe/Berlin",
-  hourCycle: "h23",
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-  hour: "numeric",
-  minute: "numeric",
-});
-
-/** Datum und Uhrzeit eines Zeitpunkts auf der Berliner Uhr. */
-function berlinParts(date: Date) {
-  const part = (type: string) =>
-    Number(BERLIN.formatToParts(date).find((p) => p.type === type)?.value);
-  return {
-    year: part("year"),
-    month: part("month"),
-    day: part("day"),
-    hour: part("hour"),
-    minute: part("minute"),
-  };
-}
-
-/**
- * Der Zeitpunkt, an dem die Berliner Uhr Tag und Uhrzeit zeigt: erst als
- * UTC angenommen, dann um den Abstand der Berliner Uhr berichtigt (zweimal,
- * damit es auch an den Tagen der Zeitumstellung stimmt).
- */
-function berlinInstant(
-  year: number,
-  month: number,
-  day: number,
-  [, hour, minute]: RegExpExecArray,
-): number {
-  const wanted = Date.UTC(year, month - 1, day, Number(hour), Number(minute));
-  let at = wanted;
-  for (let i = 0; i < 2; i++) {
-    const shown = berlinParts(new Date(at));
-    const shownUtc = Date.UTC(
-      shown.year,
-      shown.month - 1,
-      shown.day,
-      shown.hour,
-      shown.minute,
-    );
-    at += wanted - shownUtc;
-  }
-  return at;
 }
 
 /** Wo die Einsatzstelle liegt: neu an einer Position oder ein vorhandenes Kartenzeichen. */

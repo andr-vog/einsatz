@@ -75,4 +75,33 @@ describe("NewFrameOperationForm", () => {
     expect(screen.getByLabelText(/Bezeichnung/)).toHaveValue("Hochwasser");
     expect(screen.getByLabelText(/Beschreibung/)).toHaveValue("Deich Nord");
   });
+
+  describe("for „Dienst vorbereiten“", () => {
+    it("asks for a geplanter Beginn and submits it", async () => {
+      const action = vi.fn<FrameOperationFormAction>(async () => ({}));
+      render(<NewFrameOperationForm action={action} prepare />);
+
+      fireEvent.change(screen.getByLabelText(/Bezeichnung/), {
+        target: { value: "Weihnachtsmarkt" },
+      });
+      const plannedStart = screen.getByLabelText(/Geplanter Beginn/);
+      expect(plannedStart).toHaveAttribute("type", "datetime-local");
+      expect(plannedStart).not.toBeRequired();
+      fireEvent.change(plannedStart, {
+        target: { value: "2026-12-05T08:00" },
+      });
+      await userEvent.click(
+        screen.getByRole("button", { name: "Dienst vorbereiten" }),
+      );
+
+      const formData = action.mock.calls[0][1];
+      expect(formData.get("name")).toBe("Weihnachtsmarkt");
+      expect(formData.get("plannedStart")).toBe("2026-12-05T08:00");
+    });
+  });
+
+  it("asks for no geplanter Beginn for a new Rahmeneinsatz", () => {
+    render(<NewFrameOperationForm action={async () => ({})} />);
+    expect(screen.queryByLabelText(/Geplanter Beginn/)).toBeNull();
+  });
 });

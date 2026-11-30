@@ -3,7 +3,6 @@
 import {
   Alert,
   Anchor,
-  Badge,
   Button,
   Card,
   Group,
@@ -14,7 +13,11 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import Link from "next/link";
+import { type ReactNode, useId } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
+import { formatPlannedStart } from "@/frame-operations/planned-start";
+import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 import { FrameOperationLifecycleActions } from "./FrameOperationLifecycleActions";
 import {
   type FrameOperationFormAction,
@@ -25,10 +28,19 @@ export interface FrameOperationSummary {
   id: string;
   name: string;
   description: string | null;
-  status: "active" | "closed";
+  status: FrameOperationStatus;
+  /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
+  plannedStart?: string | null;
+  /** Abgeschlossen, ohne je eröffnet worden zu sein. */
+  notConducted?: boolean;
   /** Die offenen Einsätze („E 1 …“), die ein Abschluss mit abschließt. */
   openIncidents?: string[];
 }
+
+/** Vorbereitungen nach geplantem Beginn, ohne Beginn zuletzt, dann nach Bezeichnung. */
+const byPlannedStart = (a: FrameOperationSummary, b: FrameOperationSummary) =>
+  (a.plannedStart ?? "\uffff").localeCompare(b.plannedStart ?? "\uffff") ||
+  a.name.localeCompare(b.name, "de");
 
 const noop = async () => {};
 const succeed = async (): Promise<ActionResult> => ({});
@@ -38,6 +50,9 @@ export function FrameOperationsOverview({
   createAction,
   onCloseFrameOperation = succeed,
   onReopenFrameOperation = succeed,
+  onOpenService = succeed,
+  onMarkNotConducted = succeed,
+  prepareAction,
   onLogout = noop,
   isAdmin = false,
   canLead = false,
@@ -47,6 +62,12 @@ export function FrameOperationsOverview({
   createAction: FrameOperationFormAction;
   onCloseFrameOperation?: (frameOperationId: string) => Promise<ActionResult>;
   onReopenFrameOperation?: (frameOperationId: string) => Promise<ActionResult>;
+  /** „Dienst eröffnen“ einer Vorbereitung. */
+  onOpenService?: (frameOperationId: string) => Promise<ActionResult>;
+  /** „Nicht durchgeführt“ einer Vorbereitung. */
+  onMarkNotConducted?: (frameOperationId: string) => Promise<ActionResult>;
+  /** „Dienst vorbereiten“; ohne gibt es den Knopf nicht. */
+  prepareAction?: FrameOperationFormAction;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
   /** Rahmeneinsätze anlegen, abschließen, wieder öffnen und Stammdaten pflegen (Admin und Führung). */
@@ -55,6 +76,74 @@ export function FrameOperationsOverview({
   traccarProblem?: string | null;
 }) {
   const [opened, { open, close }] = useDisclosure(false);
+  const [prepareOpened, prepareDialog] = useDisclosure(false);
+  const groups = [
+    {
+      title: "In Vorbereitung",
+      items: frameOperations
+        .filter((o) => o.status === "planned")
+        .sort(byPlannedStart),
+    },
+    {
+      title: "Aktiv",
+      items: frameOperations.filter((o) => o.status === "active"),
+    },
+    {
+      title: "Abgeschlossen",
+      items: frameOperations.filter((o) => o.status === "closed"),
+    },
+  ].filter((group) => group.items.length > 0);
+  const card = (frameOperation: FrameOperationSummary) => (
+    <Card key={frameOperation.id} withBorder padding="md">
+      <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <Anchor
+          component={Link}
+          href={`/rahmeneinsaetze/${frameOperation.id}`}
+          underline="never"
+          c="inherit"
+          style={{ flex: 1, minWidth: 0 }}
+        >
+          <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+            {frameOperation.name}
+          </Text>
+          {frameOperation.status === "planned" &&
+            frameOperation.plannedStart && (
+              <Text size="sm" mt={2}>
+                Beginn {formatPlannedStart(frameOperation.plannedStart)}
+              </Text>
+            )}
+          {frameOperation.description && (
+            <Text
+              c="dimmed"
+              size="sm"
+              mt={2}
+              style={{ overflowWrap: "anywhere" }}
+            >
+              {frameOperation.description}
+            </Text>
+          )}
+        </Anchor>
+        <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+          <FrameOperationStatusBadge
+            status={frameOperation.status}
+            notConducted={frameOperation.notConducted}
+          />
+          {canLead && (
+            <FrameOperationLifecycleActions
+              name={frameOperation.name}
+              status={frameOperation.status}
+              notConducted={frameOperation.notConducted}
+              openIncidents={frameOperation.openIncidents}
+              onClose={() => onCloseFrameOperation(frameOperation.id)}
+              onReopen={() => onReopenFrameOperation(frameOperation.id)}
+              onOpenService={() => onOpenService(frameOperation.id)}
+              onMarkNotConducted={() => onMarkNotConducted(frameOperation.id)}
+            />
+          )}
+        </Group>
+      </Group>
+    </Card>
+  );
 
   return (
     <Stack>
@@ -85,6 +174,11 @@ export function FrameOperationsOverview({
           <Button variant="subtle" size="sm" onClick={() => onLogout()}>
             Abmelden
           </Button>
+          {canLead && prepareAction && (
+            <Button variant="default" onClick={prepareDialog.open}>
+              Dienst vorbereiten
+            </Button>
+          )}
           {canLead && <Button onClick={open}>Neuer Rahmeneinsatz</Button>}
         </Group>
       </Group>
@@ -102,53 +196,11 @@ export function FrameOperationsOverview({
             : "Du bist noch keinem Rahmeneinsatz zugewiesen."}
         </Text>
       ) : (
-        <Stack>
-          {frameOperations.map((frameOperation) => (
-            <Card key={frameOperation.id} withBorder padding="md">
-              <Group justify="space-between" wrap="nowrap" align="flex-start">
-                <Anchor
-                  component={Link}
-                  href={`/rahmeneinsaetze/${frameOperation.id}`}
-                  underline="never"
-                  c="inherit"
-                  style={{ flex: 1, minWidth: 0 }}
-                >
-                  <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                    {frameOperation.name}
-                  </Text>
-                  {frameOperation.description && (
-                    <Text
-                      c="dimmed"
-                      size="sm"
-                      mt={2}
-                      style={{ overflowWrap: "anywhere" }}
-                    >
-                      {frameOperation.description}
-                    </Text>
-                  )}
-                </Anchor>
-                <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-                  <Badge
-                    color={
-                      frameOperation.status === "active" ? "green" : "gray"
-                    }
-                  >
-                    {frameOperation.status === "active"
-                      ? "aktiv"
-                      : "abgeschlossen"}
-                  </Badge>
-                  {canLead && (
-                    <FrameOperationLifecycleActions
-                      name={frameOperation.name}
-                      status={frameOperation.status}
-                      openIncidents={frameOperation.openIncidents}
-                      onClose={() => onCloseFrameOperation(frameOperation.id)}
-                      onReopen={() => onReopenFrameOperation(frameOperation.id)}
-                    />
-                  )}
-                </Group>
-              </Group>
-            </Card>
+        <Stack gap="lg">
+          {groups.map((group) => (
+            <FrameOperationGroup key={group.title} title={group.title}>
+              {group.items.map(card)}
+            </FrameOperationGroup>
           ))}
         </Stack>
       )}
@@ -160,6 +212,34 @@ export function FrameOperationsOverview({
       >
         <NewFrameOperationForm action={createAction} />
       </Modal>
+
+      {prepareAction && (
+        <Modal
+          opened={prepareOpened}
+          onClose={prepareDialog.close}
+          title="Dienst vorbereiten"
+        >
+          <NewFrameOperationForm action={prepareAction} prepare />
+        </Modal>
+      )}
+    </Stack>
+  );
+}
+
+function FrameOperationGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <Stack component="section" aria-labelledby={id} gap="sm">
+      <Title order={2} size="h4" id={id}>
+        {title}
+      </Title>
+      {children}
     </Stack>
   );
 }

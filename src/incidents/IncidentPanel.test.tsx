@@ -84,6 +84,19 @@ function Selecting(p: IncidentPanelProps) {
 const detail = () => screen.getByRole("region", { name: /^E 1 / });
 
 describe("IncidentPanel", () => {
+  it("offers Abschnitte but no Neuer Einsatz when Einsätze cannot be created yet", () => {
+    render(<IncidentPanel {...props({ incidents: [], canCreate: false })} />);
+    expect(
+      screen.getByRole("button", { name: "Abschnitte …" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Neuer Einsatz" })).toBeNull();
+    expect(
+      screen.getByText(
+        "Einsätze lassen sich erst nach „Dienst eröffnen“ anlegen.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("lists the open Einsätze with their vehicles and status, the closed ones only on request", async () => {
     const p = props({
       incidents: [

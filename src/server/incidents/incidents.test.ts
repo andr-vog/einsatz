@@ -3,6 +3,7 @@ import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import {
   insertFrameOperation,
+  NO_INCIDENTS_WHILE_PLANNED,
   setFrameOperationStatus,
 } from "@/server/frame-operations/frame-operations";
 import { listEntries, listIncidentEntries } from "@/server/journal/journal";
@@ -999,5 +1000,23 @@ describe("the incidents table", () => {
     await expect(db.query("DELETE FROM incidents")).rejects.toThrow(
       /nicht löschen/,
     );
+  });
+});
+
+describe("Einsätze in a Rahmeneinsatz in Vorbereitung", () => {
+  it("cannot be created, writing nothing", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+
+    await expect(
+      create(db, op.id, { site: { lat: 50, lng: 8 } }),
+    ).rejects.toThrow(new ValidationError(NO_INCIDENTS_WHILE_PLANNED));
+    expect(await listIncidents(db, op.id)).toEqual([]);
+    expect(await listMapSymbols(db, op.id)).toEqual([]);
+    expect(await listEntries(db, op.id)).toEqual([]);
   });
 });

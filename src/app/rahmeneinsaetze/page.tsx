@@ -8,13 +8,18 @@ import { listFrameOperations } from "@/server/frame-operations/frame-operations"
 import { listIncidents } from "@/server/incidents/incidents";
 import { traccarProblem } from "@/server/traccar/traccar";
 import { logoutAction } from "../account/actions";
-import { createFrameOperationAction } from "./actions";
+import {
+  createFrameOperationAction,
+  prepareFrameOperationAction,
+} from "./actions";
 import {
   type FrameOperationSummary,
   FrameOperationsOverview,
 } from "./FrameOperationsOverview";
 import {
   closeFrameOperationAction,
+  markNotConductedAction,
+  openPreparedFrameOperationAction,
   reopenFrameOperationAction,
 } from "./lifecycle-actions";
 
@@ -36,6 +41,8 @@ export default async function FrameOperationsPage() {
       name: frameOperation.name,
       description: frameOperation.description,
       status: frameOperation.status,
+      plannedStart: frameOperation.plannedStart?.toISOString() ?? null,
+      notConducted: frameOperation.notConducted,
       // Der Abschluss nennt die offenen Einsätze, die er mit abschließt.
       openIncidents:
         canLead && frameOperation.status === "active"
@@ -51,8 +58,11 @@ export default async function FrameOperationsPage() {
       <FrameOperationsOverview
         frameOperations={summaries}
         createAction={createFrameOperationAction}
+        prepareAction={prepareFrameOperationAction}
         onCloseFrameOperation={closeFrameOperationAction}
         onReopenFrameOperation={reopenFrameOperationAction}
+        onOpenService={openPreparedFrameOperationAction}
+        onMarkNotConducted={markNotConductedAction}
         onLogout={logoutAction}
         isAdmin={user.role === "admin"}
         canLead={canLead}

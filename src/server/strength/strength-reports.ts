@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db, Queryable } from "@/server/db/db";
-import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
+import { lockJournalOfFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry, type JournalEntryState } from "@/server/journal/journal";
 import {
   markEntryAnnulled,
@@ -36,7 +36,7 @@ export async function recordStrengthReport(
   const station = await loadStation(tx, input.stationId);
   // Erst die Rahmeneinsatz-Sperre, dann der Name: eine Umbenennung, die vor dieser
   // Meldung ins ETB kommt, steht so auch in ihrem Text.
-  await lockFrameOperation(tx, station.frameOperationId);
+  await lockJournalOfFrameOperation(tx, station.frameOperationId);
   const { name } = await loadStation(tx, input.stationId);
   const entry = await appendEntry(tx, {
     frameOperationId: station.frameOperationId,
@@ -97,7 +97,7 @@ export async function correctStrengthReport(
       input.reportId,
     );
     // Wie bei der Erfassung: erst die Rahmeneinsatz-Sperre, dann der Name der Stelle.
-    await lockFrameOperation(tx, frameOperationId);
+    await lockJournalOfFrameOperation(tx, frameOperationId);
     const {
       rows: [station],
     } = await tx.query<{ name: string }>(

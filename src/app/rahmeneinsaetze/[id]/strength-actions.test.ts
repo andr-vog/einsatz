@@ -24,7 +24,10 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 import type { ActionResult } from "@/app/action-result";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_PLANNED,
+  insertFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
@@ -455,3 +458,33 @@ async function aStationWithAReport(): Promise<Setting> {
   const [report] = await listStrengthReports(db(), frameOperationId);
   return { frameOperationId, stationId, reportId: report.id };
 }
+
+describe("strength actions in a Rahmeneinsatz in Vorbereitung", () => {
+  const planned = () =>
+    insertFrameOperation(db(), {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+
+  it("refuses to create a Stelle, writing nothing", async () => {
+    await actAs("fuehrung");
+    const op = await planned();
+
+    expect(await createStationAction(op.id, "UHSt 1")).toEqual({
+      error: FRAME_OPERATION_PLANNED,
+    });
+    expect(await listStations(db(), op.id)).toEqual([]);
+    expect(await listEntries(db(), op.id)).toEqual([]);
+  });
+
+  it("refuses „Gesamtstärke melden“, writing nothing", async () => {
+    await actAs("fuehrung");
+    const op = await planned();
+
+    expect(await reportTotalStrengthAction(op.id)).toEqual({
+      error: FRAME_OPERATION_PLANNED,
+    });
+    expect(await listEntries(db(), op.id)).toEqual([]);
+  });
+});

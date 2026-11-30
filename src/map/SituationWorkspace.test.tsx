@@ -91,6 +91,80 @@ describe("SituationWorkspace", () => {
     expect(routerRefresh).toHaveBeenCalled();
   });
 
+  describe("in Vorbereitung", () => {
+    it("shows that ETB and Stärke begin with „Dienst eröffnen“ instead of their forms", async () => {
+      renderWorkspace({ status: "planned", ...PANEL_CONTENT });
+
+      expect(pane("etb")).toHaveTextContent(
+        "Der Dienst ist in Vorbereitung. Das ETB beginnt mit „Dienst eröffnen“.",
+      );
+      expect(within(pane("etb")).queryByLabelText("Neuer Eintrag")).toBeNull();
+      expect(pane("strength")).toHaveTextContent(
+        "Stärkemeldungen beginnen mit „Dienst eröffnen“.",
+      );
+      expect(
+        within(pane("strength")).queryByRole("button", { name: /Stelle/ }),
+      ).toBeNull();
+    });
+
+    it("offers Abschnitte but no Neuer Einsatz", async () => {
+      renderWorkspace({ status: "planned" });
+      await selectMainView("Einsätze");
+
+      const incidents = within(pane("incidents"));
+      expect(
+        incidents.getByRole("button", { name: "Abschnitte …" }),
+      ).toBeInTheDocument();
+      expect(
+        incidents.queryByRole("button", { name: "Neuer Einsatz" }),
+      ).toBeNull();
+      expect(pane("incidents")).toHaveTextContent(
+        "Einsätze lassen sich erst nach „Dienst eröffnen“ anlegen.",
+      );
+    });
+
+    it("lets Admin and Führung deploy vehicles", async () => {
+      const { props } = buildProps({ status: "planned" });
+      props.vehicles.deployable = [
+        {
+          id: "v1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          deployedIn: [],
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+      await selectMainView("Fahrzeuge");
+      expect(
+        within(pane("vehicles")).getByRole("button", { name: /einsetzen/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("hands the shell the geplanter Beginn and „Dienst eröffnen“", async () => {
+      const onOpenService = vi.fn(async () => ({}));
+      renderWorkspace({
+        status: "planned",
+        plannedStart: "2026-12-05T07:00:00.000Z",
+        onOpenService,
+      });
+      const header = within(screen.getByTestId("desktop-header"));
+      expect(header.getByText("in Vorbereitung")).toBeInTheDocument();
+      expect(
+        header.getByText("Beginn Sa., 05.12.2026, 08:00"),
+      ).toBeInTheDocument();
+      await headerMenu("desktop-header");
+      await chooseMenuItem("Dienst eröffnen");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Dienst „Hochwasser“ eröffnen",
+      });
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Dienst eröffnen" }),
+      );
+      expect(onOpenService).toHaveBeenCalled();
+    });
+  });
+
   describe("its notifications when the Lageansicht is left", () => {
     const failing = (onReloadKml: SituationWorkspaceProps["onReloadKml"]) =>
       buildProps({

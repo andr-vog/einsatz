@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -187,5 +190,19 @@ describe("endAssignmentsOf", () => {
         text: "Zuweisung von Nutzer „carla“ entzogen (Konto deaktiviert)",
       });
     }
+  });
+});
+
+describe("Zuweisung in a Rahmeneinsatz in Vorbereitung", () => {
+  it("assigns and unassigns a Mitarbeit like in an active one", async () => {
+    const { db, op } = await setup();
+    await setFrameOperationStatus(db, op.id, "planned");
+    const carla = await aUser(db, "carla");
+
+    await assignMember(db, op.id, carla.id, "anna");
+    expect(await isMember(db, op.id, carla.id)).toBe(true);
+
+    await unassignMember(db, op.id, carla.id, "anna");
+    expect(await isMember(db, op.id, carla.id)).toBe(false);
   });
 });
