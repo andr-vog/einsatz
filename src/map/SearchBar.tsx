@@ -12,8 +12,8 @@ import {
 import { useClickOutside } from "@mantine/hooks";
 import { type FocusEvent, useRef, useState } from "react";
 import type { GeoHit } from "@/server/geocoder/geocoder";
-import { WHAT3WORDS_NOT_RESOLVED } from "./coordinates";
 import { addressResultKey, type ObjectResult } from "./search";
+import type { What3WordsSearch } from "./useMapSearch";
 
 export interface SearchBarProps {
   query: string;
@@ -22,8 +22,8 @@ export interface SearchBarProps {
   addressResults: GeoHit[];
   /** The typed coordinate, listed first; it needs no geocoder. */
   coordinateResult?: GeoHit | null;
-  /** The query looks like a What3Words address. */
-  what3words?: boolean;
+  /** The What3Words address in the query, resolved on request; or none. */
+  what3words?: What3WordsSearch | null;
   attribution: string;
   onChooseAddress: (hit: GeoHit) => void;
   onChooseObject: (result: ObjectResult) => void;
@@ -35,7 +35,7 @@ export function SearchBar({
   objectResults,
   addressResults,
   coordinateResult = null,
-  what3words = false,
+  what3words = null,
   attribution,
   onChooseAddress,
   onChooseObject,
@@ -48,7 +48,7 @@ export function SearchBar({
     objectResults.length === 0 &&
     addressResults.length === 0 &&
     coordinateResult === null &&
-    !what3words;
+    what3words === null;
 
   return (
     <Box
@@ -117,9 +117,44 @@ export function SearchBar({
               </Stack>
             )}
             {what3words && (
-              <Text size="sm" c="dimmed">
-                {WHAT3WORDS_NOT_RESOLVED}
-              </Text>
+              <Stack gap={2}>
+                <Text size="xs" c="dimmed" fw={600}>
+                  What3Words
+                </Text>
+                {what3words.unavailable ? (
+                  <Text size="sm" c="dimmed">
+                    {what3words.unavailable}
+                  </Text>
+                ) : what3words.hit ? (
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    justify="flex-start"
+                    onClick={() => {
+                      setListOpen(false);
+                      if (what3words.hit) onChooseAddress(what3words.hit);
+                    }}
+                  >
+                    {what3words.hit.label}
+                  </Button>
+                ) : (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    justify="flex-start"
+                    loading={what3words.busy}
+                    aria-label="What3Words auflösen"
+                    onClick={() => void what3words.resolve()}
+                  >
+                    Auflösen
+                  </Button>
+                )}
+                {what3words.hint && (
+                  <Text size="sm" c="orange.8">
+                    {what3words.hint}
+                  </Text>
+                )}
+              </Stack>
             )}
             {objectResults.length > 0 && (
               <Stack gap={2}>

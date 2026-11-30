@@ -119,12 +119,77 @@ describe("SearchBar", () => {
       expect(screen.queryByText("Keine Treffer.")).toBeNull();
     });
 
-    it("says that a What3Words address is not resolved yet", async () => {
-      setup({ query: "///gefüllt.kleiner.nachmittag", what3words: true });
+    const W3W = {
+      unavailable: null,
+      busy: false,
+      hit: null,
+      hint: null,
+      resolve: vi.fn(async () => {}),
+    };
+
+    it("offers to resolve three words on request", async () => {
+      const resolve = vi.fn(async () => {});
+      setup({
+        query: "///gefüllt.kleiner.nachmittag",
+        what3words: { ...W3W, resolve },
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(screen.getByText("What3Words")).toBeInTheDocument();
+      expect(resolve).not.toHaveBeenCalled();
+      await userEvent.click(
+        screen.getByRole("button", { name: "What3Words auflösen" }),
+      );
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("Keine Treffer.")).toBeNull();
+    });
+
+    it("lists the resolved square as Suchtreffer „What3Words“ and chooses it like an address", async () => {
+      const hit = {
+        label: "///gefüllt.kleiner.nachmittag (nahe Hamburg)",
+        lat: 53.55108,
+        lng: 9.993684,
+      };
+      const props = setup({
+        query: "///gefüllt.kleiner.nachmittag",
+        what3words: { ...W3W, hit },
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      await userEvent.click(screen.getByRole("button", { name: hit.label }));
+      expect(props.onChooseAddress).toHaveBeenCalledWith(hit);
+      expect(
+        screen.queryByRole("button", { name: "What3Words auflösen" }),
+      ).toBeNull();
+    });
+
+    it("shows what What3Words answered instead", async () => {
+      setup({
+        query: "///gefüllt.kleiner.nachmittag",
+        what3words: {
+          ...W3W,
+          hint: "Diese drei Wörter kennt What3Words nicht.",
+        },
+      });
       await userEvent.click(screen.getByLabelText("Suche"));
       expect(
-        screen.getByText("What3Words-Adressen werden noch nicht aufgelöst."),
+        screen.getByText("Diese drei Wörter kennt What3Words nicht."),
       ).toBeInTheDocument();
+    });
+
+    it("says why the words cannot be resolved, without a button", async () => {
+      setup({
+        query: "///gefüllt.kleiner.nachmittag",
+        what3words: {
+          ...W3W,
+          unavailable: "What3Words ist nicht eingerichtet.",
+        },
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(
+        screen.getByText("What3Words ist nicht eingerichtet."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "What3Words auflösen" }),
+      ).toBeNull();
       expect(screen.queryByText("Keine Treffer.")).toBeNull();
     });
 

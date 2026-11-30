@@ -201,7 +201,12 @@ export function SituationMapView({
   const { focusTarget, jumpTo, returnToDefaultView } = useMapFocus(
     frameOperationDefaultView,
   );
-  const search = useMapSearch(symbols, onGeocode, jumpTo);
+  const search = useMapSearch(
+    symbols,
+    onGeocode,
+    jumpTo,
+    locationServices.what3words?.positionOf ?? null,
+  );
   const areaFlows = useAreaFlows({
     areas,
     mapRef,
