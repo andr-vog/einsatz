@@ -4,7 +4,15 @@ import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import { appendEntry, listEntries } from "@/server/journal/journal";
+import { createVehicle } from "@/server/masterdata/vehicles";
+import { createSection } from "@/server/sections/sections";
+import { createStation } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
+import {
+  deployVehicle,
+  listFrameOperationVehicles,
+  releaseVehicle,
+} from "@/server/vehicles/frame-operation-vehicles";
 import {
   createViewLink,
   listViewLinks,
@@ -310,6 +318,75 @@ describe("openPreparedFrameOperation („Dienst eröffnen“)", () => {
     ]);
 
     expect(await listEntries(db, op.id)).toHaveLength(1);
+  });
+});
+
+describe("the ETB entry „Dienst eröffnet“", () => {
+  async function prepared(db: Db, sections = ["Süd", "Nord"]) {
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+    for (const name of sections) {
+      await createSection(db, { frameOperationId: op.id, name, actor: "a" });
+    }
+    for (const name of ["UHSt 2", "UHSt 1"]) {
+      await createStation(db, { frameOperationId: op.id, name, author: "a" });
+    }
+    for (const [callSign, crew] of [
+      ["RK 85/1", { leaders: 0, subLeaders: 0, crew: 2 }],
+      ["RK 83/1", { leaders: 0, subLeaders: 1, crew: 2 }],
+    ] as const) {
+      const vehicle = await createVehicle(
+        db,
+        {
+          callSign,
+          vehicleType: "RTW",
+          organizationalUnitId: null,
+          defaultCrew: crew,
+          composition: null,
+          traccarDevice: null,
+        },
+        "chef",
+      );
+      await deployVehicle(db, {
+        frameOperationId: op.id,
+        vehicleId: vehicle.id,
+        actor: "a",
+      });
+    }
+    return op;
+  }
+
+  it("records the prepared Abschnitte, Stellen and vehicles with their Besatzung", async () => {
+    const db = await freshDb();
+    const op = await prepared(db);
+
+    await openPreparedFrameOperation(db, op.id, "anna");
+
+    expect((await listEntries(db, op.id))[0].text).toBe(
+      "Dienst eröffnet – Abschnitte: Nord, Süd · Stellen: UHSt 2, UHSt 1 · " +
+        "Fahrzeuge: RK 83/1 (0/1/2/3), RK 85/1 (0/0/2/2), gesamt 0/1/4/5",
+    );
+  });
+
+  it("names only what was prepared, and no total for a single vehicle", async () => {
+    const db = await freshDb();
+    const op = await prepared(db, []);
+    const [first] = await listFrameOperationVehicles(db, op.id);
+    await releaseVehicle(db, { id: first.id, actor: "a" });
+
+    await openPreparedFrameOperation(db, op.id, "anna");
+
+    expect((await listEntries(db, op.id))[0].text).toBe(
+      "Dienst eröffnet – Stellen: UHSt 2, UHSt 1 · Fahrzeuge: RK 85/1 (0/0/2/2)",
+    );
+  });
+
+  it("is just „Dienst eröffnet“ without anything prepared", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
+
+    await openPreparedFrameOperation(db, op.id, "anna");
+
+    expect((await listEntries(db, op.id))[0].text).toBe("Dienst eröffnet");
   });
 });
 

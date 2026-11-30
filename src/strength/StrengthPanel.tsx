@@ -48,6 +48,11 @@ export interface StrengthPanelProps {
   onAnnulStrengthReport: (reportId: string) => Promise<ActionResult>;
   /** Tickender Zeitstempel für die Veraltung der Meldungen. */
   now: number;
+  /**
+   * In der Vorbereitung: Stellen anlegen und umbenennen, aber weder melden
+   * noch die Summe zeigen; Stärkemeldungen beginnen mit „Dienst eröffnen“.
+   */
+  reportsLocked?: boolean;
 }
 
 export function StrengthPanel({
@@ -59,6 +64,7 @@ export function StrengthPanel({
   onCorrectStrengthReport,
   onAnnulStrengthReport,
   now,
+  reportsLocked = false,
 }: StrengthPanelProps) {
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -166,7 +172,7 @@ export function StrengthPanel({
         <TotalHistory stations={stations} onBack={closeForms} />
       ) : (
         <>
-          {stations.length > 0 && (
+          {stations.length > 0 && !reportsLocked && (
             <TotalCard
               stations={stations}
               now={now}
@@ -185,10 +191,13 @@ export function StrengthPanel({
               withBorder
               p="sm"
               style={{
-                cursor: renamingId === station.id ? undefined : "pointer",
+                cursor:
+                  renamingId === station.id || reportsLocked
+                    ? undefined
+                    : "pointer",
               }}
               onClick={
-                renamingId === station.id
+                renamingId === station.id || reportsLocked
                   ? undefined
                   : () => openReport(station.id)
               }

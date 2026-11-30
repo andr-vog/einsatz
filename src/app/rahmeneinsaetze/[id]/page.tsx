@@ -45,7 +45,10 @@ import {
 } from "@/server/vehicles/frame-operation-vehicles";
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
-import { openPreparedFrameOperationAction } from "../lifecycle-actions";
+import {
+  openPreparedFrameOperationAction,
+  setPlannedStartAction,
+} from "../lifecycle-actions";
 import { setDefaultViewAction } from "./actions";
 import {
   createAreaAction,
@@ -288,6 +291,11 @@ export default async function LageansichtPage({
       onOpenService={
         canLead && frameOperation.status === "planned"
           ? openPreparedFrameOperationAction.bind(null, frameOperation.id)
+          : null
+      }
+      onChangePlannedStart={
+        canLead && frameOperation.status === "planned"
+          ? setPlannedStartAction.bind(null, frameOperation.id)
           : null
       }
       currentUsername={user.username}

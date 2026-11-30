@@ -21,6 +21,7 @@ import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { OpenServiceConfirmation } from "@/app/rahmeneinsaetze/FrameOperationLifecycleActions";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
+import { PlannedStartForm } from "@/frame-operations/PlannedStartForm";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
 import {
   type FrameOperationLogItem,
@@ -61,6 +62,7 @@ export function LageansichtShell({
   plannedStart = null,
   notConducted = false,
   onOpenService = null,
+  onChangePlannedStart = null,
   connected = true,
   viewLinks,
   onCreateViewLink,
@@ -81,6 +83,10 @@ export function LageansichtShell({
   notConducted?: boolean;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
+  /** Ändert den geplanten Beginn einer Vorbereitung; nur für Admin und Führung. */
+  onChangePlannedStart?:
+    | ((plannedStart: string) => Promise<ActionResult>)
+    | null;
   /** Ist die Live-Verbindung getrennt, zeigt die Kopfzeile ein Symbol dafür. */
   connected?: boolean;
   viewLinks: ViewLinkItem[];
@@ -104,6 +110,7 @@ export function LageansichtShell({
   const [logOpened, log] = useDisclosure(false);
   const [membersOpened, membersDialog] = useDisclosure(false);
   const [openServiceOpened, openServiceConfirmation] = useDisclosure(false);
+  const [plannedStartOpened, plannedStartDialog] = useDisclosure(false);
   const [setDefaultViewConfirmationOpened, setDefaultViewConfirmation] =
     useDisclosure(false);
   const keyboardOpen = useKeyboardOpen();
@@ -132,6 +139,11 @@ export function LageansichtShell({
         {status === "planned" && onOpenService && (
           <Menu.Item onClick={openServiceConfirmation.open}>
             Dienst eröffnen
+          </Menu.Item>
+        )}
+        {status === "planned" && onChangePlannedStart && (
+          <Menu.Item onClick={plannedStartDialog.open}>
+            Geplanten Beginn ändern
           </Menu.Item>
         )}
         {canShare && <Menu.Item onClick={share.open}>Teilen</Menu.Item>}
@@ -234,6 +246,25 @@ export function LageansichtShell({
           {children}
         </Box>
       </AppShell.Main>
+      {onChangePlannedStart && (
+        <Modal
+          opened={plannedStartOpened}
+          onClose={() => {
+            plannedStartDialog.close();
+            focusMenuButton();
+          }}
+          title="Geplanten Beginn ändern"
+        >
+          <PlannedStartForm
+            plannedStart={plannedStart}
+            onSave={onChangePlannedStart}
+            onSaved={() => {
+              plannedStartDialog.close();
+              focusMenuButton();
+            }}
+          />
+        </Modal>
+      )}
       {onOpenService && (
         <OpenServiceConfirmation
           name={frameOperationName}

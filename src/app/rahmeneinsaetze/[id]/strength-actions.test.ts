@@ -24,6 +24,8 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 import type { ActionResult } from "@/app/action-result";
+import { assignMember } from "@/server/auth/frame-operation-members";
+import { findUserBySessionToken } from "@/server/auth/sessions";
 import {
   FRAME_OPERATION_PLANNED,
   insertFrameOperation,
@@ -467,14 +469,31 @@ describe("strength actions in a Rahmeneinsatz in Vorbereitung", () => {
       status: "planned",
     });
 
-  it("refuses to create a Stelle, writing nothing", async () => {
+  it("creates and renames a Stelle without an ETB entry", async () => {
+    await actAs("mitarbeit");
+    const op = await planned();
+    const me = await findUserBySessionToken(db(), state.token as string);
+    await assignMember(db(), op.id, me!.id, "chef");
+
+    expect(await createStationAction(op.id, "UHSt 1")).toEqual({});
+    const [station] = await listStations(db(), op.id);
+    expect(await renameStationAction(station.id, "UHSt Nord")).toEqual({});
+
+    expect((await listStations(db(), op.id)).map((s) => s.name)).toEqual([
+      "UHSt Nord",
+    ]);
+    expect(await listEntries(db(), op.id)).toEqual([]);
+  });
+
+  it("refuses a Stärkemeldung, writing nothing", async () => {
     await actAs("fuehrung");
     const op = await planned();
+    await createStationAction(op.id, "UHSt 1");
+    const [station] = await listStations(db(), op.id);
 
-    expect(await createStationAction(op.id, "UHSt 1")).toEqual({
+    expect(await recordStrengthReportAction(station.id, SOME_VALUES)).toEqual({
       error: FRAME_OPERATION_PLANNED,
     });
-    expect(await listStations(db(), op.id)).toEqual([]);
     expect(await listEntries(db(), op.id)).toEqual([]);
   });
 

@@ -92,18 +92,22 @@ describe("SituationWorkspace", () => {
   });
 
   describe("in Vorbereitung", () => {
-    it("shows that ETB and Stärke begin with „Dienst eröffnen“ instead of their forms", async () => {
+    it("shows that ETB and Stärkemeldungen begin with „Dienst eröffnen“, while Stellen can be created", async () => {
       renderWorkspace({ status: "planned", ...PANEL_CONTENT });
 
       expect(pane("etb")).toHaveTextContent(
         "Der Dienst ist in Vorbereitung. Das ETB beginnt mit „Dienst eröffnen“.",
       );
       expect(within(pane("etb")).queryByLabelText("Neuer Eintrag")).toBeNull();
+      await selectMainView("Stärke");
       expect(pane("strength")).toHaveTextContent(
         "Stärkemeldungen beginnen mit „Dienst eröffnen“.",
       );
       expect(
-        within(pane("strength")).queryByRole("button", { name: /Stelle/ }),
+        within(pane("strength")).getByRole("button", { name: "+ Stelle" }),
+      ).toBeInTheDocument();
+      expect(
+        within(pane("strength")).queryByRole("region", { name: "Summe" }),
       ).toBeNull();
     });
 

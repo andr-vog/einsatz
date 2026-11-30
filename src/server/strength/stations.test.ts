@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
-import {
-  FRAME_OPERATION_PLANNED,
-  insertFrameOperation,
-} from "@/server/frame-operations/frame-operations";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
@@ -342,22 +340,93 @@ async function namedAt(db: TestDb, stationId: string): Promise<number> {
 }
 
 describe("Stellen of a Rahmeneinsatz in Vorbereitung", () => {
-  it("cannot be created, since „Stelle angelegt“ is an ETB entry", async () => {
-    const db = await freshDb();
-    const op = await insertFrameOperation(db, {
+  const planned = (db: TestDb) =>
+    insertFrameOperation(db, {
       name: "Weihnachtsmarkt",
       description: null,
       status: "planned",
     });
 
+  it("are created without an ETB entry, recorded in the technisches Protokoll", async () => {
+    const db = await freshDb();
+    const op = await planned(db);
+
+    const station = await createStation(db, {
+      frameOperationId: op.id,
+      name: " UHSt 1 ",
+      author: "anna",
+    });
+
+    expect(await listStations(db, op.id)).toEqual([
+      { id: station.id, frameOperationId: op.id, name: "UHSt 1" },
+    ]);
+    expect(await listEntries(db, op.id)).toEqual([]);
+    expect(await listLogEntries(db, op.id)).toMatchObject([
+      {
+        kind: "stelle-angelegt",
+        actor: "anna",
+        text: "Stelle „UHSt 1“ angelegt",
+      },
+    ]);
+  });
+
+  it("are renamed without an ETB entry, recorded in the technisches Protokoll", async () => {
+    const db = await freshDb();
+    const op = await planned(db);
+    const station = await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHSt 1",
+      author: "anna",
+    });
+
+    await renameStation(db, {
+      stationId: station.id,
+      name: "UHSt Nord",
+      author: "ben",
+    });
+
+    expect((await listStations(db, op.id)).map((s) => s.name)).toEqual([
+      "UHSt Nord",
+    ]);
+    expect(await listEntries(db, op.id)).toEqual([]);
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "stelle-umbenannt",
+      actor: "ben",
+      text: "Stelle „UHSt 1“ umbenannt in „UHSt Nord“",
+    });
+  });
+
+  it("still refuse a duplicate name, writing nothing", async () => {
+    const db = await freshDb();
+    const op = await planned(db);
+    await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHSt 1",
+      author: "a",
+    });
+
     await expect(
       createStation(db, {
         frameOperationId: op.id,
-        name: "UHSt 1",
-        author: "anna",
+        name: "uhst 1",
+        author: "a",
       }),
-    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_PLANNED));
-    expect(await listStations(db, op.id)).toEqual([]);
-    expect(await listEntries(db, op.id)).toEqual([]);
+    ).rejects.toThrow("Eine Stelle mit diesem Namen gibt es schon.");
+    expect(await listLogEntries(db, op.id)).toHaveLength(1);
+  });
+
+  it("are created in parallel without deadlock, the Rahmeneinsatz locked first", async () => {
+    const db = await freshDb();
+    const op = await planned(db);
+    const names = Array.from({ length: 10 }, (_, i) => `UHSt ${i + 1}`);
+
+    await Promise.all(
+      names.map((name) =>
+        createStation(db, { frameOperationId: op.id, name, author: "anna" }),
+      ),
+    );
+
+    expect(await listStations(db, op.id)).toHaveLength(10);
+    expect(await listLogEntries(db, op.id)).toHaveLength(10);
   });
 });

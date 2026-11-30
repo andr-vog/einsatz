@@ -29,6 +29,9 @@ export type FrameOperationLogKind =
   | "dienst-vorbereitet"
   | "dienst-eröffnet"
   | "dienst-nicht-durchgeführt"
+  | "stelle-angelegt"
+  | "stelle-umbenannt"
+  | "geplanter-beginn-geändert"
   // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
   | "gerätelinks-eingeschaltet"
   | "gerätelinks-ausgeschaltet";

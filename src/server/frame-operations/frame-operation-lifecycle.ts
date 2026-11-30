@@ -3,8 +3,12 @@ import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { closeLocked, lockOpenIncidents } from "@/server/incidents/incidents";
 import { appendEntry } from "@/server/journal/journal";
+import { listSections } from "@/server/sections/sections";
+import { listStations } from "@/server/strength/stations";
 import { assertUuid } from "@/server/validation";
+import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
 import { deleteAllViewLinks } from "@/server/viewlinks/view-links";
+import { formatStrength } from "@/strength/strength";
 import { OPERATION_OPENED_ENTRY_TEXT } from "./create-frame-operation";
 import {
   getFrameOperation,
@@ -57,7 +61,7 @@ export async function openPreparedFrameOperation(
     );
     await appendEntry(tx, {
       frameOperationId: id,
-      text: SERVICE_OPENED_ENTRY_TEXT,
+      text: await serviceOpenedText(tx, id),
       type: "rahmeneinsatz-eröffnet",
       author: actor,
       route: NO_ROUTE,
@@ -69,6 +73,45 @@ export async function openPreparedFrameOperation(
       text: "Dienst eröffnet",
     });
   });
+}
+
+/**
+ * „Dienst eröffnet“ mit dem vorbereiteten Stand, einzeilig wie jeder
+ * ETB-Text: Abschnitte, Stellen und eingesetzte Fahrzeuge mit Besatzung
+ * (ab zwei Fahrzeugen mit Gesamtbesatzung); ohne Vorbereitetes nur
+ * „Dienst eröffnet“. Einsätze gibt es in der Vorbereitung nicht.
+ */
+async function serviceOpenedText(tx: Queryable, id: string): Promise<string> {
+  const sections = await listSections(tx, id);
+  const stations = await listStations(tx, id);
+  const vehicles = await listFrameOperationVehicles(tx, id);
+  const parts: string[] = [];
+  if (sections.length > 0) {
+    parts.push(`Abschnitte: ${sections.map((s) => s.name).join(", ")}`);
+  }
+  if (stations.length > 0) {
+    parts.push(`Stellen: ${stations.map((s) => s.name).join(", ")}`);
+  }
+  if (vehicles.length > 0) {
+    const list = vehicles.map(
+      (v) => `${v.callSign} (${formatStrength(v.crew)})`,
+    );
+    if (vehicles.length > 1) {
+      const total = vehicles.reduce(
+        (sum, v) => ({
+          leaders: sum.leaders + v.crew.leaders,
+          subLeaders: sum.subLeaders + v.crew.subLeaders,
+          crew: sum.crew + v.crew.crew,
+        }),
+        { leaders: 0, subLeaders: 0, crew: 0 },
+      );
+      list.push(`gesamt ${formatStrength(total)}`);
+    }
+    parts.push(`Fahrzeuge: ${list.join(", ")}`);
+  }
+  return parts.length === 0
+    ? SERVICE_OPENED_ENTRY_TEXT
+    : `${SERVICE_OPENED_ENTRY_TEXT} – ${parts.join(" · ")}`;
 }
 
 /**
