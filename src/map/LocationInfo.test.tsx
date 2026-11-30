@@ -263,6 +263,27 @@ describe("LocationInfo", () => {
       expect(onCreateIncident).toHaveBeenCalledWith(HAMBURG);
     });
 
+    it("keeps its clicks from the map below, even when it closes on them", async () => {
+      const mapClicks = vi.fn();
+      const map = document.createElement("div");
+      map.addEventListener("click", mapClicks);
+      document.body.appendChild(map);
+      const content = map.appendChild(document.createElement("div"));
+      try {
+        render(
+          <LocationInfo position={HAMBURG} onCreateIncident={vi.fn()} />,
+          { container: content },
+        );
+        await userEvent.click(
+          screen.getByRole("button", { name: "Einsatz hier anlegen" }),
+        );
+        await userEvent.click(screen.getByText("Dezimalgrad"));
+        expect(mapClicks).not.toHaveBeenCalled();
+      } finally {
+        map.remove();
+      }
+    });
+
     it("is not offered without it, as in an Ansichtslink", () => {
       render(<LocationInfo position={HAMBURG} />);
       expect(
