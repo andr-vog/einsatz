@@ -74,10 +74,18 @@ const FOUND_TEXT: Record<FoundKind, string> = {
   what3words: "What3Words",
 };
 
-const FOUND_PLACE: Record<FoundKind, string> = {
-  address: "gefundenen Adresse",
-  coordinate: "Koordinate",
-  what3words: "What3Words-Adresse",
+/** Die Wahl der Einsatzstelle am Treffer: beim Anlegen neu, beim Bearbeiten dorthin. */
+const FOUND_OPTION: Record<"create" | "edit", Record<FoundKind, string>> = {
+  create: {
+    address: "Neues Zeichen an der gefundenen Adresse",
+    coordinate: "Neues Zeichen an der Koordinate",
+    what3words: "Neues Zeichen an der What3Words-Adresse",
+  },
+  edit: {
+    address: "Einsatzstelle an die gefundene Adresse",
+    coordinate: "Einsatzstelle an die Koordinate",
+    what3words: "Einsatzstelle an die What3Words-Adresse",
+  },
 };
 
 const NONE = "none";
@@ -88,10 +96,11 @@ const NO_SECTION = "";
 /**
  * Anlegen und Bearbeiten eines Einsatzes. Beim Anlegen gibt es dazu einen
  * Freitext (erster Eintrag im ETB des Einsatzes) und die Wahl einer neuen
- * Einsatzstelle: in der Kartenmitte oder, nur nach „Auf Karte suchen“, an
- * der gefundenen Adresse. Ohne den Knopf wird nichts gesucht. Steht im Ort
- * eine Koordinate, setzt der Knopf die Einsatzstelle genau dorthin, ohne
- * Adresssuche.
+ * Einsatzstelle in der Kartenmitte. „Auf Karte suchen“ (beim Anlegen und
+ * Bearbeiten) setzt die Einsatzstelle an den gefundenen Ort; ohne den Knopf
+ * wird nichts gesucht. Eine Koordinate im Ort braucht keine Suche, eine
+ * What3Words-Adresse wird aufgelöst und der Ort mit Straße und drei Wörtern
+ * vermerkt.
  */
 export function IncidentForm({
   initial,
@@ -137,13 +146,16 @@ export function IncidentForm({
   );
   const [locateHint, setLocateHint] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  // Ohne (gültigen) Treffer: beim Anlegen die Kartenmitte, beim Bearbeiten
+  // die bisherige Einsatzstelle.
+  const withoutHit = creating ? NEW : (currentSiteId ?? NONE);
 
   const changeAddress = (value: string) => {
     setAddress(value);
     // Ein Treffer gilt nur für die Adresse, nach der gesucht wurde.
     if (found) {
       setFound(null);
-      if (site === FOUND) setSite(NEW);
+      if (site === FOUND) setSite(withoutHit);
     }
     setLocateHint(null);
   };
@@ -175,7 +187,7 @@ export function IncidentForm({
         setLocateHint(null);
       } else {
         setFound(null);
-        if (site === FOUND) setSite(NEW);
+        if (site === FOUND) setSite(withoutHit);
         setLocateHint(result.error);
       }
     } finally {
@@ -254,7 +266,7 @@ export function IncidentForm({
             onChange={(e) => changeAddress(e.currentTarget.value)}
             style={{ flex: 1 }}
           />
-          {creating && onLocate && (
+          {onLocate && (
             <Button
               variant="default"
               disabled={!address.trim()}
@@ -287,7 +299,8 @@ export function IncidentForm({
               ? [
                   {
                     value: FOUND,
-                    label: `Neues Zeichen an der ${FOUND_PLACE[found.kind]}`,
+                    label:
+                      FOUND_OPTION[creating ? "create" : "edit"][found.kind],
                   },
                 ]
               : []),
