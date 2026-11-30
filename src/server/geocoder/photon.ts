@@ -38,9 +38,13 @@ export function mapPhotonFeatures(json: {
 export function mapPhotonAddress(json: {
   features?: PhotonFeature[];
 }): GeoHit | null {
-  const [hit] = mapPhotonFeatures(json);
-  const p = json.features?.[0]?.properties;
-  if (!hit || !p) return null;
+  // Beschriftung und Punkt aus demselben Feature: dem ersten mit Punkt.
+  const feature = json.features?.find(
+    (f) => mapPhotonFeatures({ features: [f] }).length > 0,
+  );
+  if (!feature) return null;
+  const [hit] = mapPhotonFeatures({ features: [feature] });
+  const p = feature.properties ?? {};
   const street = p.street ?? (p.type === "street" ? p.name : undefined);
   const line = street
     ? [street, p.housenumber].filter(Boolean).join(" ")
