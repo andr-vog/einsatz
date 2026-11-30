@@ -73,6 +73,13 @@ export function SearchBar({
           setListOpen(true);
           onQueryChange(e.currentTarget.value);
         }}
+        onKeyDown={(e) => {
+          // Eine erkannte Koordinate braucht keine Auswahl: Enter springt hin.
+          if (e.key !== "Enter" || !coordinateResult) return;
+          e.preventDefault();
+          setListOpen(false);
+          onChooseAddress(coordinateResult);
+        }}
         onFocus={() => setListOpen(true)}
         onClick={() => setListOpen(true)}
         rightSection={
