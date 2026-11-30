@@ -6,6 +6,7 @@ import { formatDecimalDegrees, formatDegreesMinutes } from "./coordinates";
 import {
   type LocationServices,
   type NearestAddressResult,
+  SERVER_UNREACHABLE,
   WHAT3WORDS_NOT_CONFIGURED,
   type What3WordsResult,
 } from "./location-services";
@@ -110,6 +111,8 @@ function OnRequest<T extends What3WordsResult | NearestAddressResult>({
           setBusy(true);
           try {
             setAnswer(await ask());
+          } catch {
+            setAnswer({ error: SERVER_UNREACHABLE } as T);
           } finally {
             setBusy(false);
           }

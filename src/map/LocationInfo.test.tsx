@@ -172,6 +172,26 @@ describe("LocationInfo", () => {
       expect(screen.getByRole("button", { name: "What3Words" })).toBeEnabled();
     });
 
+    it("shows a hint when the request itself fails", async () => {
+      const given = services({
+        nearestAddress: vi.fn(async () => {
+          throw new TypeError("Failed to fetch");
+        }),
+      });
+      render(<LocationInfo position={HAMBURG} services={given} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Nächste Adresse" }),
+      );
+      expect(
+        await screen.findByText(
+          "Keine Verbindung zum Server, bitte noch einmal.",
+        ),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Nächste Adresse" }),
+      ).toBeEnabled();
+    });
+
     it("says that What3Words is not set up, with its button disabled", () => {
       const given = services({ what3words: null });
       render(<LocationInfo position={HAMBURG} services={given} />);

@@ -259,6 +259,37 @@ describe("useMapSearch", () => {
       expect(result.current.what3words?.hit).toBeNull();
     });
 
+    it("shows a hint when the request itself fails", async () => {
+      const { result } = renderWith(async () => {
+        throw new TypeError("Failed to fetch");
+      });
+      act(() => result.current.setQuery(W3W));
+      await act(() => result.current.what3words!.resolve());
+      expect(result.current.what3words).toMatchObject({
+        busy: false,
+        hint: "Keine Verbindung zum Server, bitte noch einmal.",
+      });
+    });
+
+    it("is busy only for the words being resolved", async () => {
+      let answer: (r: What3WordsResult) => void = () => {};
+      const { result } = renderWith(
+        () => new Promise<What3WordsResult>((r) => (answer = r)),
+      );
+      act(() => result.current.setQuery(W3W));
+      let pending: Promise<void> = Promise.resolve();
+      act(() => {
+        pending = result.current.what3words!.resolve();
+      });
+      expect(result.current.what3words?.busy).toBe(true);
+      act(() => result.current.setQuery("///index.home.raft"));
+      expect(result.current.what3words?.busy).toBe(false);
+      await act(async () => {
+        answer(SQUARE);
+        await pending;
+      });
+    });
+
     it("forgets the answer when the same words are typed again", async () => {
       const { result } = renderWith(async () => ({
         error: "What3Words ist gerade nicht erreichbar.",
