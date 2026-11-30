@@ -1,6 +1,6 @@
 # Backlog: Fork für DRK Einsatzeinheit / LM Führung
 
-Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuch, Lagekarte und Kräfteübersicht. Schnittstellen zu Fremdsystemen außer Traccar sind bewusst nicht Teil dieses Backlogs.
+Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuch, Lagekarte und Kräfteübersicht. Schnittstellen zu Fremdsystemen außer Traccar sind bewusst nicht Teil dieses Backlogs. Ausnahmen, nur auf Knopfdruck: die Adresssuche (Photon) und What3Words (`14`).
 
 ## Reihenfolge
 
