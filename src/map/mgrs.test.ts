@@ -87,8 +87,7 @@ describe("parseMgrs", () => {
     expect(parseMgrs("32UNE 6583334035")).toEqual(expected);
   });
 
-  it("takes one to five digits each for east and north", () => {
-    expect(parseMgrs("32U NE 6 3")).not.toBeNull();
+  it("takes three to five digits each for east and north, down to 100 m", () => {
     expect(parseMgrs("32U NE 658 340")).not.toBeNull();
     expect(parseMgrs("32U NE 6583 3403")).not.toBeNull();
   });
@@ -119,6 +118,9 @@ describe("parseMgrs", () => {
     ["", "empty"],
     ["32U", "without a square"],
     ["32U NE", "a square of 100 km without digits"],
+    ["32U NE 6 3", "a square of 10 km"],
+    ["32U NE 65 34", "a square of 1 km"],
+    ["32UNE6534", "a square of 1 km without spaces"],
     ["32X NE 65833 34035", "zone 32X, which does not exist"],
     ["34X NE 65833 34035", "zone 34X, which does not exist"],
     ["36X NE 65833 34035", "zone 36X, which does not exist"],
