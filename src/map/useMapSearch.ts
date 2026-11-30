@@ -8,6 +8,7 @@ import {
   parseCoordinates,
 } from "./coordinates";
 import {
+  SERVER_UNREACHABLE,
   WHAT3WORDS_NOT_CONFIGURED,
   type What3WordsResult,
 } from "./location-services";
@@ -72,7 +73,8 @@ export function useMapSearch(
     query: string;
     result: What3WordsResult;
   } | null>(null);
-  const [w3wBusy, setW3wBusy] = useState(false);
+  // Die Eingabe, deren drei Wörter gerade aufgelöst werden.
+  const [w3wPending, setW3wPending] = useState<string | null>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
   const [searchHit, setSearchHit] = useState<LatLng | null>(null);
@@ -117,7 +119,7 @@ export function useMapSearch(
           : resolveWhat3Words === null
             ? WHAT3WORDS_NOT_CONFIGURED
             : null,
-      busy: w3wBusy,
+      busy: w3wPending === query,
       hit:
         answer && !("error" in answer)
           ? {
@@ -132,15 +134,16 @@ export function useMapSearch(
       resolve: async () => {
         if (!resolveWhat3Words) return;
         const asked = query;
-        setW3wBusy(true);
+        setW3wPending(asked);
+        let result: What3WordsResult;
         try {
-          const result = await resolveWhat3Words(asked.trim());
-          // Eine Antwort auf eine ältere Eingabe gilt nicht mehr.
-          if (queryRef.current === asked)
-            setW3wAnswer({ query: asked, result });
-        } finally {
-          setW3wBusy(false);
+          result = await resolveWhat3Words(asked.trim());
+        } catch {
+          result = { error: SERVER_UNREACHABLE };
         }
+        setW3wPending((pending) => (pending === asked ? null : pending));
+        // Eine Antwort auf eine ältere Eingabe gilt nicht mehr.
+        if (queryRef.current === asked) setW3wAnswer({ query: asked, result });
       },
     };
   }
