@@ -233,7 +233,8 @@ describe("nearestAddress", () => {
     expect(geocoder.reverse).not.toHaveBeenCalled();
   });
 
-  it("degrades to a hint when the geocoder fails", async () => {
+  it("degrades to a hint when the geocoder fails, and logs why", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(
       await nearestAddress(
         { lat: 53.5, lng: 9.9 },
@@ -242,5 +243,9 @@ describe("nearestAddress", () => {
         }) as Geocoder,
       ),
     ).toEqual({ error: "Die Adresssuche ist gerade nicht erreichbar." });
+    expect(warned).toHaveBeenCalledWith(
+      "Rückwärtssuche gescheitert: upstream down",
+    );
+    warned.mockRestore();
   });
 });

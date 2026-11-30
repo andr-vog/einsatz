@@ -81,7 +81,11 @@ export async function nearestAddress(
     return address
       ? { address }
       : { error: "Keine Adresse im Umkreis von 100 m." };
-  } catch {
+  } catch (error) {
+    // Photon braucht keinen Schlüssel; die Meldung nennt Status oder Netzfehler.
+    console.warn(
+      `Rückwärtssuche gescheitert: ${error instanceof Error ? error.message : error}`,
+    );
     return { error: "Die Adresssuche ist gerade nicht erreichbar." };
   }
 }
