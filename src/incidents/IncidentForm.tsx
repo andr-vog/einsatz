@@ -12,6 +12,12 @@ import {
 import { type FormEvent, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
+import {
+  formatDecimalDegrees,
+  looksLikeWhat3Words,
+  parseCoordinates,
+  WHAT3WORDS_NOT_RESOLVED,
+} from "@/map/coordinates";
 import { reportedAtFromTime } from "./incident";
 
 /** Die Angaben eines Einsatzes, wie das Formular sie abgibt. */
@@ -67,7 +73,9 @@ const NO_SECTION = "";
  * Anlegen und Bearbeiten eines Einsatzes. Beim Anlegen gibt es dazu einen
  * Freitext (erster Eintrag im ETB des Einsatzes) und die Wahl einer neuen
  * Einsatzstelle: in der Kartenmitte oder, nur nach „Auf Karte suchen“, an
- * der gefundenen Adresse. Ohne den Knopf wird nichts gesucht.
+ * der gefundenen Adresse. Ohne den Knopf wird nichts gesucht. Steht im Ort
+ * eine Koordinate, setzt der Knopf die Einsatzstelle genau dorthin, ohne
+ * Adresssuche.
  */
 export function IncidentForm({
   initial,
@@ -108,7 +116,9 @@ export function IncidentForm({
   );
   const [freeText, setFreeText] = useState("");
   const [sectionId, setSectionId] = useState(initial?.sectionId ?? NO_SECTION);
-  const [found, setFound] = useState<SiteHit | null>(null);
+  const [found, setFound] = useState<
+    (SiteHit & { coordinate: boolean }) | null
+  >(null);
   const [locateHint, setLocateHint] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
 
@@ -124,11 +134,26 @@ export function IncidentForm({
 
   const locate = async () => {
     if (!onLocate || !address.trim()) return;
+    const coordinate = parseCoordinates(address);
+    if (coordinate) {
+      setFound({
+        label: formatDecimalDegrees(coordinate),
+        ...coordinate,
+        coordinate: true,
+      });
+      setSite(FOUND);
+      setLocateHint(null);
+      return;
+    }
+    if (looksLikeWhat3Words(address)) {
+      setLocateHint(WHAT3WORDS_NOT_RESOLVED);
+      return;
+    }
     setLocating(true);
     try {
       const result = await onLocate(address.trim());
       if ("hit" in result) {
-        setFound(result.hit);
+        setFound({ ...result.hit, coordinate: false });
         setSite(FOUND);
         setLocateHint(null);
       } else {
@@ -207,7 +232,7 @@ export function IncidentForm({
         <Group align="flex-end" gap="xs" wrap="nowrap">
           <TextInput
             label="Ort"
-            placeholder="Adresse oder Beschreibung"
+            placeholder="Adresse, Koordinate oder Beschreibung"
             value={address}
             onChange={(e) => changeAddress(e.currentTarget.value)}
             style={{ flex: 1 }}
@@ -225,7 +250,8 @@ export function IncidentForm({
         </Group>
         {found && (
           <Text size="sm" role="status">
-            Gefunden: {found.label}
+            {found.coordinate ? "Koordinate erkannt" : "Gefunden"}:{" "}
+            {found.label}
           </Text>
         )}
         {locateHint && (
@@ -245,7 +271,9 @@ export function IncidentForm({
               ? [
                   {
                     value: FOUND,
-                    label: "Neues Zeichen an der gefundenen Adresse",
+                    label: found.coordinate
+                      ? "Neues Zeichen an der Koordinate"
+                      : "Neues Zeichen an der gefundenen Adresse",
                   },
                 ]
               : []),

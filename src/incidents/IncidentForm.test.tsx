@@ -298,6 +298,54 @@ describe("IncidentForm", () => {
       expect(siteSelect()).toHaveValue("Neues Zeichen in der Kartenmitte");
     });
 
+    it.each([
+      ["Grad und Minuten", "53° 33,065′ N, 9° 59,621′ O"],
+      ["Dezimalgrad mit Komma", "53,55108 9,99368"],
+      ["MGRS", "32U NE 65833 34035"],
+    ])(
+      "places the new Einsatzstelle exactly at a coordinate in %s, without searching",
+      async (_, typed) => {
+        const onLocate = vi.fn(async () => ({ hit: HIT }));
+        const onSubmit = renderSearching(onLocate);
+        await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+        await userEvent.type(screen.getByLabelText("Ort"), typed);
+
+        await search();
+
+        expect(onLocate).not.toHaveBeenCalled();
+        expect(
+          await screen.findByText(
+            /^Koordinate erkannt: 53\.5510[89], 9\.9936[89]$/,
+          ),
+        ).toBeVisible();
+        expect(siteSelect()).toHaveValue("Neues Zeichen an der Koordinate");
+        await userEvent.click(
+          screen.getByRole("button", { name: "Einsatz eröffnen" }),
+        );
+        const { site, address } = submitted(onSubmit);
+        expect(site.lat).toBeCloseTo(53.55108, 4);
+        expect(site.lng).toBeCloseTo(9.99368, 4);
+        expect(address).toBe(typed);
+      },
+    );
+
+    it("does not hand a What3Words address to the search and says so", async () => {
+      const onLocate = vi.fn(async () => ({ hit: HIT }));
+      renderSearching(onLocate);
+      await userEvent.type(
+        screen.getByLabelText("Ort"),
+        "///gefüllt.kleiner.nachmittag",
+      );
+
+      await search();
+
+      expect(onLocate).not.toHaveBeenCalled();
+      expect(
+        screen.getByText("What3Words-Adressen werden noch nicht aufgelöst."),
+      ).toBeVisible();
+      expect(siteSelect()).toHaveValue("Keine");
+    });
+
     it("is not offered when editing", () => {
       render(
         <IncidentForm
