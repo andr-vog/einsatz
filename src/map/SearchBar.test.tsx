@@ -112,6 +112,28 @@ describe("SearchBar", () => {
       expect(props.onChooseAddress).toHaveBeenCalledWith(COORDINATE);
     });
 
+    it("jumps to a typed coordinate with the Enter key and closes the list", async () => {
+      const props = setup({
+        query: "53.55108, 9.99368",
+        coordinateResult: COORDINATE,
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      await userEvent.keyboard("{Enter}");
+      expect(props.onChooseAddress).toHaveBeenCalledWith(COORDINATE);
+      expect(screen.queryByText("Koordinate")).toBeNull();
+    });
+
+    it("does nothing on Enter without a coordinate", async () => {
+      const props = setup({
+        query: "Hamburg",
+        addressResults: [{ label: "Rathaus, Hamburg", lat: 53.55, lng: 9.99 }],
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      await userEvent.keyboard("{Enter}");
+      expect(props.onChooseAddress).not.toHaveBeenCalled();
+      expect(screen.getByText("Adressen")).toBeInTheDocument();
+    });
+
     it("names no geocoder for a coordinate and does not say there are no results", async () => {
       setup({ query: "53.55108, 9.99368", coordinateResult: COORDINATE });
       await userEvent.click(screen.getByLabelText("Suche"));
