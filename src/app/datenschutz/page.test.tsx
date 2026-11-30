@@ -42,8 +42,9 @@ describe("DatenschutzPage", () => {
 
   it("nennt MapTiler-Rechtsträger in der Schweiz mit Angemessenheitsbeschluss", () => {
     render(<DatenschutzPage />);
-    expect(screen.getByText(/MapTiler AG/)).toBeInTheDocument();
-    expect(screen.getByText(/Angemessenheitsbeschluss/)).toBeInTheDocument();
+    expect(
+      paragraphsWith(/MapTiler AG/, /Angemessenheitsbeschluss/),
+    ).not.toHaveLength(0);
   });
 
   it("hält den Grundsatz ohne Personenbezug fest", () => {
@@ -188,9 +189,62 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
-  it("names no external hosts but MapTiler and Photon", () => {
+  it("says what the nearest address sends to Photon, and that it runs only on request", () => {
     render(<DatenschutzPage />);
-    expect(namedHosts()).toEqual(["api.maptiler.com", "photon.komoot.io"]);
+    expect(
+      paragraphsWith(
+        /„Nächste Adresse“/,
+        /Koordinaten/,
+        /photon\.komoot\.io/,
+        /nur auf Knopfdruck/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
+  it("names what3words, what it is sent, that the server sends it and only on request", () => {
+    render(<DatenschutzPage />);
+    expect(
+      screen.getByRole("heading", { name: "10. What3Words" }),
+    ).toBeInTheDocument();
+    expect(
+      paragraphsWith(
+        /what3words limited/,
+        /api\.what3words\.com/,
+        /Koordinaten eines Punkts/,
+        /drei Wörter/,
+        /serverseitig/,
+        /nur auf Knopfdruck/,
+        /Ansichtslink/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
+  it("numbers its sections in order and points to the right ones", () => {
+    render(<DatenschutzPage />);
+    const numbers = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => Number.parseInt(h.textContent ?? "", 10))
+      .filter((n) => !Number.isNaN(n));
+    expect(numbers).toEqual(numbers.map((_, i) => i + 1));
+    expect(
+      paragraphsWith(
+        /Ortssuche \(Abschnitt 9\)/,
+        /What3Words \(Abschnitt 10\)/,
+        /KML-Adressen und -Icons \(Abschnitt 11\)/,
+      ),
+    ).not.toHaveLength(0);
+    expect(paragraphsWith(/ist in Abschnitt 13 beschrieben/)).not.toHaveLength(
+      0,
+    );
+  });
+
+  it("names no external hosts but MapTiler, Photon and What3Words", () => {
+    render(<DatenschutzPage />);
+    expect(namedHosts()).toEqual([
+      "api.maptiler.com",
+      "api.what3words.com",
+      "photon.komoot.io",
+    ]);
     expect(screen.queryByText(/openstreetmap/i)).toBeNull();
     expect(
       paragraphsWith(/photon\.komoot\.io/, /serverseitig/),

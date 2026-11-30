@@ -143,6 +143,7 @@ Einrichtung einer Authenticator-App.
 | `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
 | `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt und die Wiederherstellungscodes als HMAC in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |
 | `TOTP_ISSUER`      | Optional. Name des Eintrags in der Authenticator-App, Standard `Einsatz (DRK)`; als Konto erscheint der Benutzername. |
+| `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
 
 **`AUTH_ENCRYPTION_KEY` unbedingt sichern**, getrennt von den
 Datenbank-Backups. Geht er verloren oder wird er geändert, sind alle
@@ -158,6 +159,26 @@ eigenen Traccar-Benutzer bekommen, nur lesend und nur mit den Geräten, die sie
 braucht. Eine halbe Traccar-Konfiguration (URL ohne Zugangsdaten oder
 umgekehrt) verhindert nie den Start: Traccar bleibt aus, das Log warnt mit
 `Traccar bleibt aus: …` und Admins sehen den Grund auf der Einsatzübersicht.
+
+### What3Words
+
+What3Words stellt Einsatzorganisationen einen kostenlosen Tarif bereit
+(Umwandlung What3Words ↔ Koordinaten). **Jede Einheit beantragt ihren eigenen
+Schlüssel** unter <https://accounts.what3words.com> und setzt ihn als
+`W3W_API_KEY` auf ihrem Server; ein Schlüssel steht nie im Repository und wird
+nicht weitergegeben.
+
+- Der Schlüssel bleibt auf dem Server: Er geht nur im Header `X-Api-Key` an
+  What3Words, nie in einer URL, und erscheint in keinem Log, keiner
+  Fehlermeldung und keiner Antwort an den Browser.
+- Gefragt wird nur auf Knopfdruck angemeldeter Nutzer („What3Words“ in der
+  Standortanzeige, „Auflösen“ in der Kartensuche), mit höchstens vier Anfragen
+  je Sekunde. Ansichtslinks bieten What3Words nicht an.
+- Ohne `W3W_API_KEY` startet der Server wie sonst. Das Log warnt einmal, Admins
+  sehen den Hinweis auf der Einsatzübersicht, und die Oberfläche sagt an den
+  What3Words-Knöpfen „What3Words ist nicht eingerichtet.“
+- Lehnt What3Words eine Anfrage ab (Kontingent, Tarif, Schlüssel), zeigt die
+  Oberfläche einen kurzen Hinweis; das Log nennt nur den Fehlercode.
 
 Jedes Passwort, auch das des ersten Admins, muss 12 Zeichen bis 72 Byte lang
 sein (ein Umlaut zählt als zwei Byte) und darf nicht dem Benutzernamen
