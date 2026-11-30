@@ -26,6 +26,7 @@ vi.mock("@/server/traccar/traccar", () => ({
     state.devices ? { client: { devices: state.devices } } : null,
 }));
 
+import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
 import { listOrganizationalUnits } from "@/server/masterdata/organizational-units";
 import { listVehicles } from "@/server/masterdata/vehicles";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
@@ -193,6 +194,30 @@ describe("createVehicleAction", () => {
   it("needs no Traccar for a Fahrzeug without device", async () => {
     state.devices = null;
     expect(await createVehicleAction(RTW)).toEqual({});
+  });
+});
+
+describe("live to open Lageansichten", () => {
+  it("tells every open Rahmeneinsatz that the Stammdaten changed, so new Fahrzeuge show without reload", async () => {
+    const lageansicht = vi.fn();
+    const unsubscribe = subscribeFrameOperation(UNKNOWN_ID, lageansicht);
+    try {
+      expect(await createVehicleAction(RTW)).toEqual({});
+      expect(lageansicht).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("stays silent when the change is refused", async () => {
+    const lageansicht = vi.fn();
+    const unsubscribe = subscribeFrameOperation(UNKNOWN_ID, lageansicht);
+    try {
+      await createVehicleAction({ ...RTW, callSign: "" });
+      expect(lageansicht).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
   });
 });
 

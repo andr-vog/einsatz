@@ -4,6 +4,7 @@ import {
   assertLastChangeArrivesWithinOneSecond,
 } from "./coalescing.fixtures";
 import {
+  publishAllFrameOperationsChanged,
   publishFrameOperationChanged,
   subscribeFrameOperation,
 } from "./frame-operation-events";
@@ -83,6 +84,37 @@ describe("frame operation events bus", () => {
 
     vi.runAllTimers();
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("publishAllFrameOperationsChanged", () => {
+  it("notifies every Rahmeneinsatz that has subscribers, once each", () => {
+    const a = vi.fn();
+    const b = vi.fn();
+    const b2 = vi.fn();
+    subscribeFrameOperation("op-all-a", a);
+    subscribeFrameOperation("op-all-b", b);
+    subscribeFrameOperation("op-all-b", b2);
+
+    publishAllFrameOperationsChanged();
+
+    expect([a, b, b2].map((l) => l.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+
+  it("coalesces with changes of the Rahmeneinsatz itself", () => {
+    const a = vi.fn();
+    subscribeFrameOperation("op-all-c", a);
+
+    publishFrameOperationChanged("op-all-c");
+    publishAllFrameOperationsChanged();
+    expect(a).toHaveBeenCalledTimes(1);
+
+    vi.runAllTimers();
+    expect(a).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing without subscribers", () => {
+    expect(() => publishAllFrameOperationsChanged()).not.toThrow();
   });
 });
 
