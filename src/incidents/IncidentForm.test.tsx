@@ -1,7 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test/render";
-import { IncidentForm } from "./IncidentForm";
+import { IncidentForm, type LocateResult } from "./IncidentForm";
 
 const SITES = [{ id: "s1", label: "UHSt 3" }];
 
@@ -368,6 +368,27 @@ describe("IncidentForm", () => {
         });
       });
 
+      it("keeps the square when the noted Ort is corrected afterwards", async () => {
+        const onSubmit = renderSearching(async () => RESOLVED);
+        await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+        await userEvent.type(screen.getByLabelText("Ort"), W3W);
+        await search();
+        await screen.findByText(`What3Words: ${W3W}`);
+
+        await userEvent.type(screen.getByLabelText("Ort"), ", Hinterhof");
+
+        expect(siteSelect()).toHaveValue(
+          "Neues Zeichen an der What3Words-Adresse",
+        );
+        await userEvent.click(
+          screen.getByRole("button", { name: "Einsatz eröffnen" }),
+        );
+        expect(submitted(onSubmit)).toMatchObject({
+          address: `${RESOLVED.address}, Hinterhof`,
+          site: { lat: 53.55108, lng: 9.993684 },
+        });
+      });
+
       it("says what went wrong, keeps the input and stays usable", async () => {
         const onSubmit = renderSearching(async () => ({
           error: "What3Words ist nicht eingerichtet.",
@@ -421,9 +442,7 @@ describe("IncidentForm", () => {
       };
 
       function renderEditing(
-        onLocate: (
-          address: string,
-        ) => Promise<typeof RESOLVED | { error: string }>,
+        onLocate: (address: string) => Promise<LocateResult>,
       ) {
         const onSubmit = vi.fn(async () => ({}));
         render(
@@ -482,13 +501,14 @@ describe("IncidentForm", () => {
         expect(siteSelect()).toHaveValue("Einsatzstelle an die Koordinate");
       });
 
-      it("goes back to the current Einsatzstelle when the Ort changes afterwards", async () => {
-        renderEditing(async () => RESOLVED);
+      it("goes back to the current Einsatzstelle when the Ort changes after an address search", async () => {
+        renderEditing(async () => ({ hit: HIT }));
         await userEvent.clear(screen.getByLabelText("Ort"));
-        await userEvent.type(screen.getByLabelText("Ort"), W3W);
+        await userEvent.type(screen.getByLabelText("Ort"), "Hauptstraße 23");
         await search();
+        await screen.findByText("Gefunden: Hauptstraße 23, Hamburg");
 
-        await userEvent.type(screen.getByLabelText("Ort"), "x");
+        await userEvent.type(screen.getByLabelText("Ort"), "a");
 
         expect(siteSelect()).toHaveValue("UHSt 3");
       });
@@ -496,6 +516,36 @@ describe("IncidentForm", () => {
   });
 
   describe("with a given position („Einsatz hier anlegen“)", () => {
+    it("keeps the point when the Ort is replaced by a description", async () => {
+      const onSubmit = vi.fn(async () => ({}));
+      render(
+        <IncidentForm
+          siteOptions={SITES}
+          initialPosition={{ lat: 53.551081, lng: 9.993684 }}
+          submitLabel="Einsatz eröffnen"
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+        />,
+      );
+      await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Läufer");
+      await userEvent.clear(screen.getByLabelText("Ort"));
+      await userEvent.type(
+        screen.getByLabelText("Ort"),
+        "Waldweg hinter der Schule",
+      );
+
+      expect(
+        screen.getByRole("combobox", { name: "Einsatzstelle auf der Karte" }),
+      ).toHaveValue("Neues Zeichen an der Koordinate");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+      expect(submitted(onSubmit)).toMatchObject({
+        address: "Waldweg hinter der Schule",
+        site: { lat: 53.551081, lng: 9.993684 },
+      });
+    });
+
     it("starts with the position as Ort and new Einsatzstelle, asking nothing", async () => {
       const onLocate = vi.fn();
       const onSubmit = vi.fn(async () => ({}));

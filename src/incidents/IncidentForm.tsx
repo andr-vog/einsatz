@@ -88,6 +88,19 @@ const FOUND_OPTION: Record<"create" | "edit", Record<FoundKind, string>> = {
   },
 };
 
+/** Ob ein Treffer bleibt, wenn der Ort danach geändert wird. */
+function keepsOnEdit(
+  found: SiteHit & { kind: FoundKind },
+  initialPosition: { lat: number; lng: number } | undefined,
+): boolean {
+  return (
+    found.kind === "what3words" ||
+    (initialPosition !== undefined &&
+      found.lat === initialPosition.lat &&
+      found.lng === initialPosition.lng)
+  );
+}
+
 const NONE = "none";
 const NEW = "new";
 const FOUND = "found";
@@ -150,6 +163,10 @@ export function IncidentForm({
   );
   const [freeText, setFreeText] = useState("");
   const [sectionId, setSectionId] = useState(initial?.sectionId ?? NO_SECTION);
+  // Ein Treffer der Adresssuche gilt nur für den gesuchten Text. Den Punkt
+  // von „Einsatz hier anlegen“ und eine aufgelöste What3Words-Adresse hat
+  // das Formular selbst in den Ort geschrieben: sie bleiben, wenn der Ort
+  // danach geändert wird.
   const [found, setFound] = useState<(SiteHit & { kind: FoundKind }) | null>(
     initialPosition
       ? {
@@ -168,8 +185,7 @@ export function IncidentForm({
 
   const changeAddress = (value: string) => {
     setAddress(value);
-    // Ein Treffer gilt nur für die Adresse, nach der gesucht wurde.
-    if (found) {
+    if (found && !keepsOnEdit(found, initialPosition)) {
       setFound(null);
       if (site === FOUND) setSite(withoutHit);
     }
