@@ -57,7 +57,10 @@ function LocationDetails({
   ];
   const what3words = services?.what3words;
   return (
-    <Stack gap={6} miw={220}>
+    // Klicks hier gelten nicht der Karte darunter. Schließt ein Knopf die
+    // Anzeige, ist er schon aus dem Popup gelöst, wenn der Klick die Karte
+    // erreicht; Leaflet hielte ihn dann für einen Klick auf freie Fläche.
+    <Stack gap={6} miw={220} onClick={(event) => event.stopPropagation()}>
       {rows.map((row) => (
         <LocationRow key={row.label} label={row.label} value={row.value} />
       ))}
