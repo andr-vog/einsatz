@@ -49,8 +49,14 @@ export interface SiteHit {
   lng: number;
 }
 
-/** Was „Auf Karte suchen“ ergibt: ein Treffer oder ein Hinweis. */
-export type LocateResult = { hit: SiteHit } | { error: string };
+/**
+ * Was „Auf Karte suchen“ ergibt: ein Treffer oder ein Hinweis. Bei einer
+ * What3Words-Adresse dazu der Ort zum Vermerken, etwa
+ * „Mönckebergstraße 7, 20095 Hamburg (///gefüllt.kleiner.nachmittag)“.
+ */
+export type LocateResult =
+  | { hit: SiteHit; what3words?: true; address?: string }
+  | { error: string };
 
 /** Ein Abschnitt zur Wahl. */
 export interface SectionOption {
