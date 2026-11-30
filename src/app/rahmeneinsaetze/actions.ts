@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { plannedStartFromInput } from "@/frame-operations/planned-start";
 import type { LocateResult } from "@/incidents/IncidentForm";
 import { siteHitNear } from "@/incidents/incident";
+import { locateSite } from "@/incidents/locate-site";
 import { FALLBACK_VIEW } from "@/map/view";
 import { requireRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
@@ -11,7 +12,10 @@ import {
   createFrameOperation,
   prepareFrameOperation,
 } from "@/server/frame-operations/create-frame-operation";
-import { geocodeQuery } from "@/server/geocoder/geocode-service";
+import {
+  geocodeQuery,
+  nearestAddress,
+} from "@/server/geocoder/geocode-service";
 import { createSingleIncident } from "@/server/incidents/single-incident";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import {
@@ -20,6 +24,10 @@ import {
   INVALID_FORM_DATA,
   ValidationError,
 } from "@/server/validation";
+import {
+  positionOf,
+  what3wordsClient,
+} from "@/server/what3words/what3words-service";
 import type { IncidentInput } from "./[id]/incident-actions";
 import type { FrameOperationFormState } from "./NewFrameOperationForm";
 
@@ -118,24 +126,41 @@ export async function createSingleIncidentAction(
 
 /**
  * „Auf Karte suchen“ beim Anlegen eines Einzeleinsatzes: der erste Treffer
- * höchstens 25 km von der Mitte des Standardausschnitts der Organisation.
+ * höchstens 25 km von der Mitte des Standardausschnitts der Organisation;
+ * eine What3Words-Adresse genau, mit Straße aus der Rückwärtssuche.
  */
 export async function locateSiteAction(address: string): Promise<LocateResult> {
   await requireRight("einsätze-führen");
   if (typeof address !== "string") return { error: "Ungültige Adresse." };
   const centre = await organizationCentre();
-  let hits: { label: string; lat: number; lng: number }[] = [];
-  try {
-    hits = await geocodeQuery(address, undefined, centre);
-  } catch {
-    hits = [];
-  }
-  const hit = siteHitNear(hits, centre);
-  return hit
-    ? { hit: { label: hit.label, lat: hit.lat, lng: hit.lng } }
-    : {
-        error: `„${address}“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.`,
-      };
+  return locateSite(address, {
+    searchAddress: async (text) => {
+      let hits: { label: string; lat: number; lng: number }[] = [];
+      try {
+        hits = await geocodeQuery(text, undefined, centre);
+      } catch {
+        hits = [];
+      }
+      const hit = siteHitNear(hits, centre);
+      return hit
+        ? { hit: { label: hit.label, lat: hit.lat, lng: hit.lng } }
+        : {
+            error: `„${text}“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.`,
+          };
+    },
+    what3words: what3wordsClient()
+      ? {
+          positionOf: async (words) => {
+            const answer = await positionOf(words);
+            return "square" in answer ? answer.square : answer;
+          },
+          nearestAddress: async (position) => {
+            const answer = await nearestAddress(position);
+            return "address" in answer ? answer.address : answer;
+          },
+        }
+      : null,
+  });
 }
 
 async function organizationCentre(): Promise<{ lat: number; lng: number }> {

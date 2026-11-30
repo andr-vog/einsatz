@@ -22,7 +22,26 @@ vi.mock("@/server/geocoder/photon", () => ({
       query === "Fernweg 1"
         ? [{ label: "Fernweg 1, Hamburg", lat: 53.55, lng: 9.99 }]
         : [{ label: "Marktplatz 1, Großbottwar", lat: 49.0, lng: 9.29 }],
+    reverse: async () => ({
+      label: "Marktplatz 1, 71723 Großbottwar",
+      lat: 49.0,
+      lng: 9.29,
+    }),
   },
+}));
+vi.mock("@/server/what3words/what3words", async (original) => ({
+  ...(await original<object>()),
+  createWhat3WordsApi: () => ({
+    wordsAt: async () => {
+      throw new Error("not used");
+    },
+    positionOf: async (words: string) => ({
+      words,
+      nearestPlace: "Großbottwar",
+      lat: 49.00012,
+      lng: 9.29034,
+    }),
+  }),
 }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -32,9 +51,11 @@ vi.mock("next/navigation", () => ({
 
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
+import { geocodeGate } from "@/server/geocoder/geocode-service";
 import { listEntries } from "@/server/journal/journal";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { setOrganizationDefaultView } from "@/server/settings/app-settings";
+import { what3wordsGate } from "@/server/what3words/what3words-service";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -303,6 +324,35 @@ describe("locateSiteAction", () => {
     expect(await locateSiteAction("Marktplatz 1")).toEqual({
       hit: { label: "Marktplatz 1, Großbottwar", lat: 49.0, lng: 9.29 },
     });
+  });
+
+  it("resolves a What3Words address exactly and notes the address beside it", async () => {
+    vi.stubEnv("W3W_API_KEY", "TESTKEY9");
+    geocodeGate.reset();
+    what3wordsGate.reset();
+
+    const result = await locateSiteAction("///gefüllt.kleiner.nachmittag");
+
+    expect(result).toEqual({
+      hit: {
+        label: "///gefüllt.kleiner.nachmittag",
+        lat: 49.00012,
+        lng: 9.29034,
+      },
+      what3words: true,
+      address:
+        "Marktplatz 1, 71723 Großbottwar (///gefüllt.kleiner.nachmittag)",
+    });
+    expect(JSON.stringify(result)).not.toContain("TESTKEY9");
+    vi.unstubAllEnvs();
+  });
+
+  it("says that What3Words is not set up without a key", async () => {
+    vi.stubEnv("W3W_API_KEY", "");
+    expect(await locateSiteAction("///gefüllt.kleiner.nachmittag")).toEqual({
+      error: "What3Words ist nicht eingerichtet.",
+    });
+    vi.unstubAllEnvs();
   });
 
   it("says so for an address further away", async () => {
