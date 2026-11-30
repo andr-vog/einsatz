@@ -259,6 +259,17 @@ describe("useMapSearch", () => {
       expect(result.current.what3words?.hit).toBeNull();
     });
 
+    it("forgets the answer when the same words are typed again", async () => {
+      const { result } = renderWith(async () => ({
+        error: "What3Words ist gerade nicht erreichbar.",
+      }));
+      act(() => result.current.setQuery(W3W));
+      await act(() => result.current.what3words!.resolve());
+      act(() => result.current.setQuery(""));
+      act(() => result.current.setQuery(W3W));
+      expect(result.current.what3words?.hint).toBeNull();
+    });
+
     it("drops an answer that comes after the query changed", async () => {
       let answer: (r: What3WordsResult) => void = () => {};
       const { result } = renderWith(

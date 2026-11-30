@@ -147,6 +147,8 @@ export function useMapSearch(
 
   const setQuery = (next: string) => {
     setQueryState(next);
+    // Eine What3Words-Antwort gilt nur bis zur nächsten Eingabe.
+    setW3wAnswer(null);
     if (next.trim() === "") setSearchHit(null);
   };
   const chooseAddress = (hit: GeoHit) => {
