@@ -306,7 +306,7 @@ describe("the ETB entry „Dienst eröffnet“", () => {
     await openPreparedFrameOperation(db, op.id, "anna");
 
     expect((await listEntries(db, op.id))[0].text).toBe(
-      "Dienst eröffnet – Abschnitte: Nord, Süd · Stellen: UHSt 2, UHSt 1 · " +
+      "Dienst eröffnet\nAbschnitte: Nord, Süd\nStellen: UHSt 2, UHSt 1\n" +
         "Fahrzeuge: RK 83/1 (0/1/2/3), RK 85/1 (0/0/2/2), gesamt 0/1/4/5",
     );
   });
@@ -320,7 +320,7 @@ describe("the ETB entry „Dienst eröffnet“", () => {
     await openPreparedFrameOperation(db, op.id, "anna");
 
     expect((await listEntries(db, op.id))[0].text).toBe(
-      "Dienst eröffnet – Stellen: UHSt 2, UHSt 1 · Fahrzeuge: RK 85/1 (0/0/2/2)",
+      "Dienst eröffnet\nStellen: UHSt 2, UHSt 1\nFahrzeuge: RK 85/1 (0/0/2/2)",
     );
   });
 

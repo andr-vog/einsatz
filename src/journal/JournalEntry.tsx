@@ -113,7 +113,7 @@ export function JournalEntry({
         // biome-ignore lint/suspicious/noArrayIndexKey: append-only, stable index
         <Box key={`${entry.id}-${index}`} c="dimmed">
           <EntryRouteHeader route={rev} struck />
-          <Text size="sm" mt={4}>
+          <Text size="sm" mt={4} style={KEEP_LINE_BREAKS}>
             <del>{rev.text}</del>
             {rev.author && ` – ${rev.author}, ${berlinTime(rev.createdAt)}`}
           </Text>
@@ -122,11 +122,13 @@ export function JournalEntry({
 
       <EntryRouteHeader route={entry} struck={entry.state === "annulliert"} />
       {entry.state === "annulliert" ? (
-        <Text mt={4}>
+        <Text mt={4} style={KEEP_LINE_BREAKS}>
           <del>{entry.text}</del>
         </Text>
       ) : (
-        <Text mt={4}>{entry.text}</Text>
+        <Text mt={4} style={KEEP_LINE_BREAKS}>
+          {entry.text}
+        </Text>
       )}
 
       {entry.state === "gueltig" && entry.editedAt && (
@@ -139,6 +141,9 @@ export function JournalEntry({
     </Paper>
   );
 }
+
+/** Zeilenumbrüche im Text eines Eintrags bleiben, wie sie eingegeben wurden. */
+const KEEP_LINE_BREAKS = { whiteSpace: "pre-wrap" } as const;
 
 const berlinTime = (iso: string) =>
   new Intl.DateTimeFormat("de-DE", {
