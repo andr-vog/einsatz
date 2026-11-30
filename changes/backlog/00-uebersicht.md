@@ -20,6 +20,9 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 12 | Fahrzeuge aus den Stammdaten im Einsatz | 01, Stammdaten |
 | 13 | Rahmeneinsatz, Abschnitte und Einsätze | 12 |
 | 14 | Koordinaten und What3Words | 13 |
+| 15 | Dienstvorbereitung | 13 |
+| 16 | Einzeleinsatz | 13, 15 |
+| 17 | Mehrfensterbetrieb im ELW | 13 |
 
 ## Zielarchitektur
 
