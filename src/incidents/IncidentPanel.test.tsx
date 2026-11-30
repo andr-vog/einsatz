@@ -289,6 +289,28 @@ describe("IncidentPanel", () => {
     expect(onNewIncidentAtDone).toHaveBeenCalled();
   });
 
+  it("opens „Neuer Einsatz“ empty again after a given point", async () => {
+    const p = props({ newIncidentAt: { lat: 53.55108, lng: 9.99368 } });
+    const { rerender } = render(<IncidentPanel {...p} />);
+    const dialog = await screen.findByRole("dialog", { name: "Neuer Einsatz" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Abbrechen" }),
+    );
+    rerender(<IncidentPanel {...p} newIncidentAt={null} />);
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Neuer Einsatz" }),
+      ).toBeNull(),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Neuer Einsatz" }),
+    );
+
+    const again = await screen.findByRole("dialog", { name: "Neuer Einsatz" });
+    expect(within(again).getByLabelText("Ort")).toHaveValue("");
+  });
+
   it("edits an Einsatz", async () => {
     const p = props({ selectedId: "i1" });
     render(<IncidentPanel {...p} />);

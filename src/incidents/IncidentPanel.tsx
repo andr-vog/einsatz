@@ -288,9 +288,6 @@ export function IncidentPanel(props: IncidentPanelProps) {
         title="Neuer Einsatz"
       >
         <IncidentForm
-          key={
-            newIncidentAt ? `${newIncidentAt.lat},${newIncidentAt.lng}` : "new"
-          }
           siteOptions={props.siteOptions}
           sections={sections}
           initialPosition={newIncidentAt ?? undefined}
