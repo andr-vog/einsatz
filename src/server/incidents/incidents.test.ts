@@ -477,6 +477,27 @@ describe("updateIncident", () => {
       },
     );
 
+    it("refuses to move its own Einsatzstelle while it follows a Traccar device", async () => {
+      const db = await freshDb();
+      const op = await setUp(db);
+      const incident = await create(db, op, { site: { lat: 1, lng: 2 } });
+      await db.query(
+        "UPDATE map_symbols SET traccar_device_id = 7 WHERE id = $1",
+        [incident.mapSymbolId],
+      );
+
+      await expect(
+        updateIncident(db, {
+          id: incident.id,
+          sitePosition: HERE,
+          actor: "bernd",
+        }),
+      ).rejects.toThrow(
+        "Die Einsatzstelle folgt einem Traccar-Gerät; ihre Position kommt von dort.",
+      );
+      expect(await listMapSymbols(db, op)).toMatchObject([{ lat: 1, lng: 2 }]);
+    });
+
     it.each<[string, unknown]>([
       ["a latitude beyond 90°", { lat: 91, lng: 0 }],
       ["text", { lat: "53", lng: "9" }],
