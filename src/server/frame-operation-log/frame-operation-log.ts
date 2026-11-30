@@ -33,6 +33,8 @@ export type FrameOperationLogKind =
   | "stelle-umbenannt"
   | "geplanter-beginn-geändert"
   | "zum-rahmeneinsatz-erweitert"
+  | "archiv-erzeugt"
+  | "archiv-fehlgeschlagen"
   // Nur noch in Einträgen aus der Zeit der Gerätelinks; neue gibt es nicht.
   | "gerätelinks-eingeschaltet"
   | "gerätelinks-ausgeschaltet";

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import {
+  FRAME_OPERATION_CLOSED,
   FRAME_OPERATION_PLANNED,
   insertFrameOperation,
   lockFrameOperation,
@@ -148,14 +149,16 @@ describe("recordStrengthReport", () => {
     expect(reports[1].number).toBeGreaterThan(reports[0].number);
   });
 
-  it("still accepts a report once the Rahmeneinsatz is closed", async () => {
+  it("refuses a report once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
     await closeFrameOperation(db, op.id);
 
-    await record(db, station.id);
+    await expect(record(db, station.id)).rejects.toThrow(
+      new ValidationError(FRAME_OPERATION_CLOSED),
+    );
 
-    expect(await listStrengthReports(db, op.id)).toHaveLength(1);
+    expect(await listStrengthReports(db, op.id)).toEqual([]);
   });
 
   it("names the Stelle as renamed by a rename it had to wait for", async () => {
@@ -323,14 +326,16 @@ describe("correctStrengthReport", () => {
     expect((await listStrengthReports(db, op.id))[0].note).toBe("Streife 3");
   });
 
-  it("still corrects once the Rahmeneinsatz is closed", async () => {
+  it("refuses to correct once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station, report } = await aReport(db);
     await closeFrameOperation(db, op.id);
 
-    await correct(db, report.id, station.id);
+    await expect(correct(db, report.id, station.id)).rejects.toThrow(
+      new ValidationError(FRAME_OPERATION_CLOSED),
+    );
 
-    expect((await listStrengthReports(db, op.id))[0].crew).toBe(5);
+    expect((await listStrengthReports(db, op.id))[0].crew).toBe(report.crew);
   });
 
   it("runs concurrent corrections one after the other; both leave a fassung and the later wins", async () => {

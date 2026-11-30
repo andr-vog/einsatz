@@ -61,6 +61,7 @@ export function LageansichtShell({
   status,
   plannedStart = null,
   notConducted = false,
+  archiveUrl = null,
   onOpenService = null,
   onChangePlannedStart = null,
   single = false,
@@ -83,6 +84,8 @@ export function LageansichtShell({
   plannedStart?: string | null;
   /** Abgeschlossen, ohne je eröffnet worden zu sein. */
   notConducted?: boolean;
+  /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
+  archiveUrl?: string | null;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
   /** Ein Einzeleinsatz: ein Einsatz ohne Rahmeneinsatz. */
@@ -165,16 +168,23 @@ export function LageansichtShell({
             Geplanten Beginn ändern
           </Menu.Item>
         )}
+        {archiveUrl && (
+          <Menu.Item component="a" href={archiveUrl} download>
+            Archiv herunterladen (PDF/A)
+          </Menu.Item>
+        )}
         {canShare && <Menu.Item onClick={share.open}>Teilen</Menu.Item>}
         {members && (
           <Menu.Item onClick={membersDialog.open}>Mitarbeit</Menu.Item>
         )}
-        <Menu.Item
-          disabled={setDefaultViewDisabled}
-          onClick={setDefaultViewConfirmation.open}
-        >
-          Standard-Ausschnitt festlegen
-        </Menu.Item>
+        {status !== "closed" && (
+          <Menu.Item
+            disabled={setDefaultViewDisabled}
+            onClick={setDefaultViewConfirmation.open}
+          >
+            Standard-Ausschnitt festlegen
+          </Menu.Item>
+        )}
         <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
         <Menu.Item component={Link} href="/rahmeneinsaetze">
           Zurück zu Rahmeneinsätze

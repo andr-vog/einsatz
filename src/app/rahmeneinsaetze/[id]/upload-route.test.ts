@@ -19,6 +19,7 @@ import { MAX_KML_BYTES } from "@/kml/kmz";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { MAX_UPLOAD_BYTES } from "@/server/image-overlays/image-upload";
 import { freshDb } from "@/test/db";
@@ -156,6 +157,29 @@ describe("formJson", () => {
       expect(response.status).toBe(403);
       expect(run).not.toHaveBeenCalled();
     }
+  });
+
+  it("refuses with 409 an upload into a closed Rahmeneinsatz, before running anything", async () => {
+    const db = state.db as Db;
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    await closeFrameOperation(db, op.id);
+    const run = vi.fn(async () => op.id);
+
+    const response = await handleUpload(
+      await multipartRequest("POST", new FormData()),
+      op.id,
+      { tooLarge: "zu groß", failed: "fehlgeschlagen" },
+      run,
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: "Der Rahmeneinsatz ist abgeschlossen.",
+    });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("accepts an upload from a Mitarbeit assigned to the Rahmeneinsatz", async () => {

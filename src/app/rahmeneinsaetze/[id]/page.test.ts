@@ -24,8 +24,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { NO_ROUTE } from "@/journal/entry-route";
+import { createArchive } from "@/server/archive/archives";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { addIncidentEntry, createIncident } from "@/server/incidents/incidents";
 import {
@@ -105,6 +108,19 @@ describe("Lageansicht page", () => {
     const { props } = await visit(op.id);
 
     expect(props.members).toMatchObject({ readOnly: true });
+    expect(props.canShare).toBe(false);
+    expect(props.archiveUrl).toBeNull();
+  });
+
+  it("links the archive of a closed Rahmeneinsatz once there is one", async () => {
+    const op = await createFrameOperation(db, { name: "Lage" });
+    await closeFrameOperation(db, op.id, "chef");
+    await createArchive(db, op.id, "chef");
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props.archiveUrl).toBe(`/rahmeneinsaetze/${op.id}/archiv`);
   });
 
   it("offers What3Words in the Standortanzeige only with W3W_API_KEY, never the key itself", async () => {

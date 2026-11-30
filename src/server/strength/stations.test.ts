@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_CLOSED,
+  insertFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
@@ -157,20 +160,20 @@ describe("createStation", () => {
     expect(await listEntries(db, op.id)).toHaveLength(10);
   });
 
-  it("still accepts a Stelle once the Rahmeneinsatz is closed", async () => {
+  it("refuses a Stelle once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     await closeFrameOperation(db, op.id);
 
-    await createStation(db, {
-      frameOperationId: op.id,
-      name: "UHSt 3",
-      author: "anna",
-    });
+    await expect(
+      createStation(db, {
+        frameOperationId: op.id,
+        name: "UHSt 3",
+        author: "anna",
+      }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
 
-    expect((await listStations(db, op.id)).map((s) => s.name)).toEqual([
-      "UHSt 3",
-    ]);
+    expect(await listStations(db, op.id)).toEqual([]);
   });
 });
 
@@ -313,19 +316,21 @@ describe("renameStation", () => {
     ).rejects.toThrow(new ValidationError("Stelle nicht gefunden."));
   });
 
-  it("still renames once the Rahmeneinsatz is closed", async () => {
+  it("refuses to rename once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const { op, station } = await aStation(db);
     await closeFrameOperation(db, op.id);
 
-    await renameStation(db, {
-      stationId: station.id,
-      name: "UHSt 3 Nord",
-      author: "bernd",
-    });
+    await expect(
+      renameStation(db, {
+        stationId: station.id,
+        name: "UHSt 3 Nord",
+        author: "bernd",
+      }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
 
     expect((await listStations(db, op.id)).map((s) => s.name)).toEqual([
-      "UHSt 3 Nord",
+      "UHSt 3",
     ]);
   });
 });

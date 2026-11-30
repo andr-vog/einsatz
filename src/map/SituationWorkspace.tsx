@@ -69,6 +69,8 @@ export interface SituationWorkspaceProps
   plannedStart?: string | null;
   /** Abgeschlossen, ohne je eröffnet worden zu sein. */
   notConducted?: boolean;
+  /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
+  archiveUrl?: string | null;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
   /**
@@ -178,6 +180,7 @@ export function SituationWorkspace({
   status,
   plannedStart = null,
   notConducted = false,
+  archiveUrl = null,
   onOpenService = null,
   onChangePlannedStart = null,
   single = false,
@@ -344,6 +347,7 @@ export function SituationWorkspace({
       status={status}
       plannedStart={plannedStart}
       notConducted={notConducted}
+      archiveUrl={archiveUrl}
       onOpenService={onOpenService}
       onChangePlannedStart={onChangePlannedStart}
       single={single}

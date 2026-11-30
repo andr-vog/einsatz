@@ -4,13 +4,17 @@ import { getCurrentUser } from "@/server/auth/current-user";
 import { mayWorkInFrameOperation } from "@/server/auth/permissions";
 import type { Db } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
+import { FRAME_OPERATION_CLOSED } from "@/server/frame-operations/frame-operations";
 import { BodyTooLargeError, readBody } from "@/server/http/read-body";
 import {
   MAX_UPLOAD_BYTES,
   UPLOAD_TOO_LARGE,
 } from "@/server/image-overlays/image-upload";
 import { ValidationError } from "@/server/validation";
-import { changeFrameOperation } from "./frame-operation-action";
+import {
+  changeFrameOperation,
+  isFrameOperationClosed,
+} from "./frame-operation-action";
 import { IMAGE_EMBED_FAILED } from "./upload-messages";
 
 /** Die größte Datei plus Luft für den Multipart-Rahmen und die übrigen Felder. */
@@ -41,6 +45,9 @@ export async function handleUpload(
   }
   if (!(await mayWorkInFrameOperation(getDb(), user, frameOperationId))) {
     return new Response(null, { status: 403 });
+  }
+  if (await isFrameOperationClosed(getDb(), frameOperationId)) {
+    return Response.json({ error: FRAME_OPERATION_CLOSED }, { status: 409 });
   }
 
   let form: FormData;

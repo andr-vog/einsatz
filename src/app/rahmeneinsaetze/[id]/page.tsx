@@ -13,6 +13,7 @@ import type {
 } from "@/map/SituationMapView";
 import { SituationWorkspace } from "@/map/SituationWorkspace";
 import { mapTileConfig } from "@/map/tiles";
+import { getArchiveInfo } from "@/server/archive/archives";
 import { listAreas } from "@/server/areas/areas";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
 import {
@@ -301,6 +302,10 @@ export default async function LageansichtPage({
     canLead && frameOperation.status !== "closed"
       ? await listDeployableVehicles(db, frameOperation.id)
       : null;
+  const archive =
+    frameOperation.status === "closed"
+      ? await getArchiveInfo(db, frameOperation.id)
+      : null;
   const { tileUrl, attribution } = mapTileConfig();
   // Ein Einzeleinsatz zeigt Rahmen-ETB und ETB seines einzigen Einsatzes als
   // eines; neue Einträge gehen in das des Einsatzes, Fahrzeuge in den Einsatz.
@@ -313,6 +318,9 @@ export default async function LageansichtPage({
       status={frameOperation.status}
       plannedStart={frameOperation.plannedStart?.toISOString() ?? null}
       notConducted={frameOperation.notConducted}
+      archiveUrl={
+        archive ? `/rahmeneinsaetze/${frameOperation.id}/archiv` : null
+      }
       onOpenService={
         canLead && frameOperation.status === "planned"
           ? openPreparedFrameOperationAction.bind(null, frameOperation.id)
@@ -331,7 +339,8 @@ export default async function LageansichtPage({
       }
       currentUsername={user.username}
       viewLinks={viewLinks}
-      canShare={canLead}
+      // Ansichtslinks eines abgeschlossenen funktionieren nicht mehr.
+      canShare={canLead && frameOperation.status !== "closed"}
       members={members}
       onCreateViewLink={createViewLinkAction.bind(null, frameOperation.id)}
       onDeleteViewLink={deleteViewLinkAction.bind(null, frameOperation.id)}

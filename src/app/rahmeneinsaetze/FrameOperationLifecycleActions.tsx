@@ -13,8 +13,11 @@ export interface FrameOperationLifecycleActionsProps {
   notConducted?: boolean;
   /** Die offenen Einsätze („E 1 …“), die der Abschluss mit abschließt. */
   openIncidents?: string[];
+  /** Ob ein abgeschlossener sein Archiv-PDF schon hat. */
+  hasArchive?: boolean;
   onClose: () => Promise<ActionResult>;
-  onReopen: () => Promise<ActionResult>;
+  /** „Archiv erzeugen“, falls es beim Abschluss nicht entstanden ist. */
+  onCreateArchive: () => Promise<ActionResult>;
   onOpenService: () => Promise<ActionResult>;
   onMarkNotConducted: () => Promise<ActionResult>;
 }
@@ -24,8 +27,9 @@ export function FrameOperationLifecycleActions({
   status,
   notConducted = false,
   openIncidents = [],
+  hasArchive = false,
   onClose,
-  onReopen,
+  onCreateArchive,
   onOpenService,
   onMarkNotConducted,
 }: FrameOperationLifecycleActionsProps) {
@@ -33,7 +37,8 @@ export function FrameOperationLifecycleActions({
   const [notConductedConfirmOpen, notConductedConfirm] = useDisclosure(false);
   const [openServiceConfirmOpen, openServiceConfirm] = useDisclosure(false);
 
-  if (status === "closed" && notConducted) return null;
+  // Ein abgeschlossener ist endgültig; zu tun bleibt höchstens sein Archiv.
+  if (status === "closed" && (notConducted || hasArchive)) return null;
 
   return (
     <>
@@ -62,7 +67,9 @@ export function FrameOperationLifecycleActions({
             <Menu.Item onClick={closeConfirm.open}>Abschließen</Menu.Item>
           )}
           {status === "closed" && (
-            <Menu.Item onClick={() => onReopen()}>Wieder öffnen</Menu.Item>
+            <Menu.Item onClick={() => onCreateArchive()}>
+              Archiv erzeugen
+            </Menu.Item>
           )}
         </Menu.Dropdown>
       </Menu>
@@ -75,8 +82,9 @@ export function FrameOperationLifecycleActions({
         onConfirm={onClose}
       >
         <Text>
-          Dabei werden alle Ansichtslinks dieses Rahmeneinsatzes gelöscht. Sie
-          funktionieren auch nach „Wieder öffnen“ nicht mehr.
+          Der Abschluss ist endgültig: Danach lässt sich nichts mehr eintragen
+          oder ändern, und das ETB samt technischem Protokoll wird als PDF/A
+          archiviert. Alle Ansichtslinks dieses Rahmeneinsatzes werden gelöscht.
         </Text>
         {openIncidents.length > 0 && (
           <>

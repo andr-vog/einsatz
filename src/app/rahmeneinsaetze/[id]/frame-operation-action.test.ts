@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const requireFrameOperationRight = vi.fn();
 const revalidatePath = vi.fn();
 const publishFrameOperationChanged = vi.fn();
+const dbState = vi.hoisted(() => ({ db: { tag: "db" } as unknown }));
 
 vi.mock("@/server/auth/current-user", () => ({
   requireFrameOperationRight: (...args: unknown[]) =>
     requireFrameOperationRight(...args),
 }));
-vi.mock("@/server/db/pg", () => ({ getDb: () => ({ tag: "db" }) }));
+vi.mock("@/server/db/pg", () => ({ getDb: () => dbState.db }));
 vi.mock("next/cache", () => ({
   revalidatePath: (p: string) => revalidatePath(p),
 }));
@@ -18,8 +19,15 @@ vi.mock("@/server/events/frame-operation-events", () => ({
 }));
 
 import { redirect } from "next/navigation";
+import type { Db } from "@/server/db/db";
+import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { ValidationError } from "@/server/validation";
-import { frameOperationAction } from "./frame-operation-action";
+import { freshDb } from "@/test/db";
+import {
+  frameOperationAction,
+  isFrameOperationClosed,
+} from "./frame-operation-action";
 
 const A_USER = { id: "u1", username: "anna", role: "fuehrung" as const };
 const SCOPE = {
@@ -29,6 +37,7 @@ const SCOPE = {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  dbState.db = { tag: "db" };
   requireFrameOperationRight.mockReset().mockResolvedValue(A_USER);
   revalidatePath.mockReset();
   publishFrameOperationChanged.mockReset();
@@ -124,5 +133,72 @@ describe("frameOperationAction without the right", () => {
       "NEXT_REDIRECT",
     );
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("a closed Rahmeneinsatz", () => {
+  async function closedOne(): Promise<{ db: Db; id: string }> {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Vorbei" });
+    await closeFrameOperation(db, op.id, "chef");
+    dbState.db = db;
+    return { db, id: op.id };
+  }
+
+  it("is refused before the domain logic runs: it is documentation now", async () => {
+    const { id } = await closedOne();
+    const run = vi.fn(async () => id);
+
+    const result = await frameOperationAction(
+      { right: "einsätze-mitarbeiten", frameOperation: id },
+      run,
+    );
+
+    expect(result).toEqual({ error: "Der Rahmeneinsatz ist abgeschlossen." });
+    expect(run).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("is refused also when the Rahmeneinsatz comes from the changed object", async () => {
+    const { id } = await closedOne();
+    const run = vi.fn(async () => id);
+
+    const result = await frameOperationAction(
+      { right: "einsätze-mitarbeiten", frameOperation: async () => id },
+      run,
+    );
+
+    expect(result).toEqual({ error: "Der Rahmeneinsatz ist abgeschlossen." });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("is let through for an action that says it handles one (`whenClosed`)", async () => {
+    const { id } = await closedOne();
+    const run = vi.fn(async () => id);
+
+    const result = await frameOperationAction(
+      { right: "einsätze-führen", frameOperation: id, whenClosed: true },
+      run,
+    );
+
+    expect(result).toEqual({});
+    expect(run).toHaveBeenCalled();
+  });
+});
+
+describe("isFrameOperationClosed", () => {
+  it("knows closed from active, and takes an unknown or malformed ID as not closed", async () => {
+    const db = await freshDb();
+    const active = await createFrameOperation(db, { name: "Läuft" });
+    const closed = await createFrameOperation(db, { name: "Vorbei" });
+    await closeFrameOperation(db, closed.id);
+
+    expect(await isFrameOperationClosed(db, active.id)).toBe(false);
+    expect(await isFrameOperationClosed(db, closed.id)).toBe(true);
+    expect(
+      await isFrameOperationClosed(db, "00000000-0000-4000-8000-000000000000"),
+    ).toBe(false);
+    expect(await isFrameOperationClosed(db, "op-1")).toBe(false);
+    expect(await isFrameOperationClosed(db, async () => null)).toBe(false);
   });
 });

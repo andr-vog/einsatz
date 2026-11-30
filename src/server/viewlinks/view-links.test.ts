@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  closeFrameOperation,
-  reopenFrameOperation,
-} from "@/server/frame-operations/frame-operation-lifecycle";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
@@ -111,11 +108,6 @@ describe("view links repository", () => {
       label: "Leitstelle",
     });
     expect(await resolveViewAccess(db, link.token)).toBeNull();
-
-    await reopenFrameOperation(db, op.id);
-    expect(await resolveViewAccess(db, link.token)).toEqual({
-      frameOperationId: op.id,
-    });
   });
 
   it("allows a blank label and lists it", async () => {

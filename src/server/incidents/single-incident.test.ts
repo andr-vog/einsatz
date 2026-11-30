@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
-import {
-  closeFrameOperation,
-  reopenFrameOperation,
-} from "@/server/frame-operations/frame-operation-lifecycle";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries, listIncidentEntries } from "@/server/journal/journal";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
@@ -183,22 +180,6 @@ describe("closing and reopening an Einzeleinsatz", () => {
     expect(
       (await listEntries(db, frameOperationId)).slice(1).map((e) => e.text),
     ).toEqual(["Einsatz abgeschlossen: Brand Gartenhaus"]);
-  });
-
-  it("reopens E 1 with it", async () => {
-    const db = await freshDb();
-    const { frameOperationId } = await create(db);
-    await closeFrameOperation(db, frameOperationId, "anna");
-
-    await reopenFrameOperation(db, frameOperationId, "anna");
-
-    expect((await getFrameOperation(db, frameOperationId))?.status).toBe(
-      "active",
-    );
-    expect((await listIncidents(db, frameOperationId))[0].status).toBe("open");
-    expect(
-      (await listEntries(db, frameOperationId)).slice(2).map((e) => e.text),
-    ).toEqual(["Einsatz wieder geöffnet: Brand Gartenhaus"]);
   });
 });
 

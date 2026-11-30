@@ -11,7 +11,7 @@ function setup(over: Partial<FrameOperationLifecycleActionsProps> = {}) {
     name: "Hochwasser",
     status: "active",
     onClose: vi.fn(async () => ({})),
-    onReopen: vi.fn(async () => ({})),
+    onCreateArchive: vi.fn(async () => ({})),
     onOpenService: vi.fn(async () => ({})),
     onMarkNotConducted: vi.fn(async () => ({})),
     ...over,
@@ -39,13 +39,15 @@ describe("FrameOperationLifecycleActions", () => {
     });
   }
 
-  it("closes an active Rahmeneinsatz only after confirming that its links get deleted", async () => {
+  it("closes an active Rahmeneinsatz only after confirming that it is final and its links get deleted", async () => {
     const props = setup({ status: "active" });
 
     const dialog = await askToClose();
 
+    expect(dialog).toHaveTextContent("Der Abschluss ist endgültig");
+    expect(dialog).toHaveTextContent("als PDF/A archiviert");
     expect(dialog).toHaveTextContent(
-      "Dabei werden alle Ansichtslinks dieses Rahmeneinsatzes gelöscht.",
+      "Alle Ansichtslinks dieses Rahmeneinsatzes werden gelöscht.",
     );
     expect(props.onClose).not.toHaveBeenCalled();
     await userEvent.click(
@@ -101,14 +103,22 @@ describe("FrameOperationLifecycleActions", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("reopens a closed Rahmeneinsatz from the menu", async () => {
+  it("offers only „Archiv erzeugen“ for a closed Rahmeneinsatz without archive", async () => {
     const props = setup({ status: "closed" });
     await openMenu();
-    expect(screen.queryByRole("menuitem", { name: /Abschließen/ })).toBeNull();
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: /Wieder öffnen/ }),
-    );
-    expect(props.onReopen).toHaveBeenCalled();
+    const item = await screen.findByRole("menuitem", {
+      name: "Archiv erzeugen",
+    });
+    expect(screen.getAllByRole("menuitem")).toEqual([item]);
+    await userEvent.click(item);
+    expect(props.onCreateArchive).toHaveBeenCalled();
+  });
+
+  it("has nothing to offer for a closed Rahmeneinsatz with its archive: closing is final", () => {
+    setup({ status: "closed", hasArchive: true });
+    expect(
+      screen.queryByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
+    ).toBeNull();
   });
 
   it.each(["active", "closed"] as const)(
@@ -117,7 +127,7 @@ describe("FrameOperationLifecycleActions", () => {
       setup({ status });
       await openMenu();
       await screen.findByRole("menuitem", {
-        name: status === "active" ? /Abschließen/ : /Wieder öffnen/,
+        name: status === "active" ? /Abschließen/ : /Archiv erzeugen/,
       });
       expect(screen.queryByRole("menuitem", { name: /löschen/i })).toBeNull();
     },

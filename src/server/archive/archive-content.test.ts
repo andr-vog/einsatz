@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import { NO_ROUTE } from "@/journal/entry-route";
+import type { Db } from "@/server/db/db";
+import {
+  createFrameOperation,
+  prepareFrameOperation,
+} from "@/server/frame-operations/create-frame-operation";
+import {
+  closeFrameOperation,
+  markFrameOperationNotConducted,
+} from "@/server/frame-operations/frame-operation-lifecycle";
+import { addIncidentEntry, createIncident } from "@/server/incidents/incidents";
+import { createSingleIncident } from "@/server/incidents/single-incident";
+import { appendEntry, listEntries } from "@/server/journal/journal";
+import { annulEntry, correctEntry } from "@/server/journal/journal-history";
+import { createSection } from "@/server/sections/sections";
+import { ValidationError } from "@/server/validation";
+import { freshDb } from "@/test/db";
+import { loadArchiveContent } from "./archive-content";
+
+async function closedWithEverything(db: Db) {
+  const op = await createFrameOperation(db, {
+    name: "Stadtlauf",
+    description: "Sanitätsdienst",
+  });
+  const nord = await createSection(db, {
+    frameOperationId: op.id,
+    name: "Nord",
+    actor: "anna",
+  });
+  const incident = await createIncident(db, {
+    frameOperationId: op.id,
+    title: "Läufer km 23",
+    keyword: "RD 1",
+    address: "Marktplatz 1",
+    reporter: "Posten 4",
+    sectionId: nord.id,
+    actor: "anna",
+  });
+  await addIncidentEntry(db, {
+    incidentId: incident.id,
+    content: { text: "Patient übergeben", ...NO_ROUTE },
+    actor: "bernd",
+  });
+  const entry = await appendEntry(db, {
+    frameOperationId: op.id,
+    text: "Ein Verletzter",
+    type: "manuell",
+    author: "anna",
+    route: NO_ROUTE,
+  });
+  await correctEntry(
+    db,
+    entry.id,
+    { text: "Zwei Verletzte", ...NO_ROUTE },
+    "bernd",
+  );
+  const wrong = await appendEntry(db, {
+    frameOperationId: op.id,
+    text: "Irrtum",
+    type: "manuell",
+    author: "anna",
+    route: NO_ROUTE,
+  });
+  await annulEntry(db, wrong.id);
+  await closeFrameOperation(db, op.id, "chef");
+  return op;
+}
+
+describe("loadArchiveContent", () => {
+  it("holds the head with who closed it and when", async () => {
+    const db = await freshDb();
+    const op = await closedWithEverything(db);
+
+    const content = await loadArchiveContent(db, op.id);
+
+    expect(content).toMatchObject({
+      name: "Stadtlauf",
+      description: "Sanitätsdienst",
+      kind: "frame",
+      startedAt: op.startedAt,
+      closedBy: "chef",
+    });
+    expect(content.closedAt?.getTime()).toBeGreaterThanOrEqual(
+      op.startedAt.getTime(),
+    );
+  });
+
+  it("holds the whole Rahmen-ETB in number order, with versions and annulments", async () => {
+    const db = await freshDb();
+    const op = await closedWithEverything(db);
+
+    const { journal } = await loadArchiveContent(db, op.id);
+
+    expect(
+      journal.map((e) => [e.number, e.state, e.text, e.revisions.length]),
+    ).toEqual(
+      (await listEntries(db, op.id)).map((e) => [
+        String(e.number),
+        e.state,
+        e.text,
+        e.revisions.length,
+      ]),
+    );
+    expect(journal.find((e) => e.text === "Zwei Verletzte")).toMatchObject({
+      revisions: [{ text: "Ein Verletzter", author: "anna" }],
+    });
+    expect(journal.find((e) => e.text === "Irrtum")?.state).toBe("annulliert");
+  });
+
+  it("holds each Einsatz with its head, Abschnitt and own ETB", async () => {
+    const db = await freshDb();
+    const op = await closedWithEverything(db);
+
+    const { incidents } = await loadArchiveContent(db, op.id);
+
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0]).toMatchObject({
+      label: "E 1",
+      title: "Läufer km 23",
+      keyword: "RD 1",
+      address: "Marktplatz 1",
+      reporter: "Posten 4",
+      section: "Nord",
+      openedBy: "anna",
+      closedBy: "chef",
+    });
+    expect(incidents[0].journal.map((e) => e.text)).toContain(
+      "Patient übergeben",
+    );
+  });
+
+  it("holds the technisches Einsatzprotokoll in order", async () => {
+    const db = await freshDb();
+    const op = await closedWithEverything(db);
+
+    const { log } = await loadArchiveContent(db, op.id);
+
+    expect(log.map((e) => e.text)).toContain("Abschnitt „Nord“ angelegt");
+    const times = log.map((e) => e.occurredAt.getTime());
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
+  it("merges the ETB of an Einzeleinsatz by time, with „R“ numbers for the Rahmen-ETB", async () => {
+    const db = await freshDb();
+    const { frameOperationId, incidentId } = await createSingleIncident(db, {
+      title: "Brand Gartenhaus",
+      actor: "anna",
+    });
+    await addIncidentEntry(db, {
+      incidentId,
+      content: { text: "Feuer aus", ...NO_ROUTE },
+      actor: "anna",
+    });
+    await closeFrameOperation(db, frameOperationId, "anna");
+
+    const content = await loadArchiveContent(db, frameOperationId);
+
+    expect(content.kind).toBe("single");
+    expect(content.incidents.map((i) => [i.label, i.journal])).toEqual([
+      ["E 1", []],
+    ]);
+    expect(content.journal.map((e) => e.text)).toContain("Feuer aus");
+    expect(content.journal[0].number).toBe("R 1");
+    const times = content.journal.map((e) => e.createdAt.getTime());
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
+  it("refuses an Rahmeneinsatz that is not closed, and one never conducted", async () => {
+    const db = await freshDb();
+    const active = await createFrameOperation(db, { name: "Läuft" });
+    const prepared = await prepareFrameOperation(db, {
+      name: "Abgesagt",
+      actor: "chef",
+    });
+    await markFrameOperationNotConducted(db, prepared.id, "chef");
+
+    for (const id of [active.id, prepared.id]) {
+      await expect(loadArchiveContent(db, id)).rejects.toThrow(
+        new ValidationError(
+          "Ein Archiv gibt es nur für einen abgeschlossenen Rahmeneinsatz.",
+        ),
+      );
+    }
+  });
+});

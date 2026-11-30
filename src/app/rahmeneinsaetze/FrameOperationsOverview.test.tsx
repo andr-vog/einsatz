@@ -337,14 +337,36 @@ describe("FrameOperationsOverview", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
     );
-    await screen.findByRole("menuitem", { name: /Wieder öffnen/ });
+    await screen.findByRole("menuitem", { name: /Archiv erzeugen/ });
     expect(
       screen.queryByRole("menuitem", { name: /Rahmeneinsatz löschen/ }),
     ).toBeNull();
   });
 
+  it("links the archive of a closed Rahmeneinsatz for download, also for Mitarbeit", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[op({ id: "a", status: "closed", hasArchive: true })]}
+        createAction={noop}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Archiv (PDF/A)" });
+    expect(link).toHaveAttribute("href", "/rahmeneinsaetze/a/archiv");
+    expect(link).toHaveAttribute("download");
+  });
+
+  it("offers no archive before there is one", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[op({ status: "closed" })]}
+        createAction={noop}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Archiv (PDF/A)" })).toBeNull();
+  });
+
   it("routes each card menu to its own Rahmeneinsatz", async () => {
-    const onReopenFrameOperation = vi.fn(async () => ({}));
+    const onCreateArchive = vi.fn(async () => ({}));
     render(
       <FrameOperationsOverview
         frameOperations={[
@@ -353,7 +375,7 @@ describe("FrameOperationsOverview", () => {
         ]}
         createAction={noop}
         canLead
-        onReopenFrameOperation={onReopenFrameOperation}
+        onCreateArchive={onCreateArchive}
       />,
     );
     const sturmCard = screen
@@ -363,9 +385,9 @@ describe("FrameOperationsOverview", () => {
       within(sturmCard).getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
     );
     await userEvent.click(
-      await screen.findByRole("menuitem", { name: /Wieder öffnen/ }),
+      await screen.findByRole("menuitem", { name: /Archiv erzeugen/ }),
     );
-    expect(onReopenFrameOperation).toHaveBeenCalledWith("b");
+    expect(onCreateArchive).toHaveBeenCalledWith("b");
   });
 
   describe("with Vorbereitungen", () => {

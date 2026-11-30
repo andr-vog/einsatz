@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
 const state = vi.hoisted(() => ({
@@ -23,8 +23,15 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
   },
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message === "NEXT_REDIRECT") {
+      throw error;
+    }
+  },
 }));
 
+import * as archivePdf from "@/server/archive/archive-pdf";
+import { ARCHIVE_FAILED, getArchiveInfo } from "@/server/archive/archives";
 import {
   createFrameOperation,
   prepareFrameOperation,
@@ -56,7 +63,7 @@ const {
   closeFrameOperationAction,
   markNotConductedAction,
   openPreparedFrameOperationAction,
-  reopenFrameOperationAction,
+  createArchiveAction,
   setPlannedStartAction,
   expandToFrameOperationAction,
 } = actions;
@@ -70,7 +77,7 @@ expectEveryActionRequiresLogin(actions, {
   actAs,
   leadOnly: [
     "closeFrameOperationAction",
-    "reopenFrameOperationAction",
+    "createArchiveAction",
     "openPreparedFrameOperationAction",
     "markNotConductedAction",
     "setPlannedStartAction",
@@ -95,12 +102,12 @@ expectBadCallsRejected(
         closeFrameOperationAction(7 as Bad),
       ),
     ],
-    reopenFrameOperationAction: [
+    createArchiveAction: [
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
-        reopenFrameOperationAction(NOT_A_UUID),
+        createArchiveAction(NOT_A_UUID),
       ),
       rejects("an Rahmeneinsatz-ID of null", INVALID_ID, () =>
-        reopenFrameOperationAction(null as Bad),
+        createArchiveAction(null as Bad),
       ),
     ],
     openPreparedFrameOperationAction: [
@@ -154,31 +161,60 @@ beforeEach(async () => {
   state.revalidatedPaths = [];
 });
 
-describe.each([
-  ["closeFrameOperationAction", closeFrameOperationAction, "active", "closed"],
-  [
-    "reopenFrameOperationAction",
-    reopenFrameOperationAction,
-    "closed",
-    "active",
-  ],
-] as const)("%s", (_, changeStatus, from, to) => {
-  it("changes the status, refreshes the Rahmeneinsatz and the overview, and notifies the Rahmeneinsatz's clients", async () => {
-    await actAs("fuehrung");
-    const op = await frameOperationWithUpload(from);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("closeFrameOperationAction", () => {
+  it("closes for good, archives the ETB, refreshes the Rahmeneinsatz and the overview, and notifies its clients", async () => {
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const op = await frameOperationWithUpload("active");
     const { result, events } = await liveEventsFor(op.id, () =>
-      changeStatus(op.id),
+      closeFrameOperationAction(op.id),
     );
 
     expect(result).toEqual({});
-
     expect(await getFrameOperation(state.db as Db, op.id)).toMatchObject({
-      status: to,
+      status: "closed",
+    });
+    expect(await getArchiveInfo(state.db as Db, op.id)).toMatchObject({
+      createdBy: "chefin",
     });
     expect(state.revalidatedPaths).toEqual(
       expect.arrayContaining([`/rahmeneinsaetze/${op.id}`, "/rahmeneinsaetze"]),
     );
-    expect(events).toBe(1);
+    expect(events).toBeGreaterThanOrEqual(1);
+  });
+
+  it("stays closed when the archive fails, and says how to make it later", async () => {
+    await actAs("fuehrung");
+    const op = await frameOperationWithUpload("active");
+    vi.spyOn(archivePdf, "renderArchivePdf").mockRejectedValueOnce(
+      new Error("kaputt"),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await closeFrameOperationAction(op.id)).toEqual({
+      error: ARCHIVE_FAILED,
+    });
+
+    expect((await getFrameOperation(state.db as Db, op.id))?.status).toBe(
+      "closed",
+    );
+    expect(await getArchiveInfo(state.db as Db, op.id)).toBeNull();
+    expect(await createArchiveAction(op.id)).toEqual({});
+    expect(await getArchiveInfo(state.db as Db, op.id)).not.toBeNull();
+  });
+});
+
+describe("createArchiveAction", () => {
+  it("refuses an Rahmeneinsatz that is still active", async () => {
+    await actAs("fuehrung");
+    const op = await frameOperationWithUpload("active");
+
+    expect(await createArchiveAction(op.id)).toEqual({
+      error: "Ein Archiv gibt es nur für einen abgeschlossenen Rahmeneinsatz.",
+    });
   });
 });
 
