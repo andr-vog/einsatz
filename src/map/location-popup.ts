@@ -1,4 +1,5 @@
 import L from "leaflet";
+import "./location-popup.css";
 import type { LatLng } from "./view";
 
 /**
