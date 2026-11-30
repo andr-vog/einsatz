@@ -34,6 +34,7 @@ import {
   listIncidents,
 } from "@/server/incidents/incidents";
 import { listEntries, listIncidentEntries } from "@/server/journal/journal";
+import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { createSection } from "@/server/sections/sections";
 import {
   type ActAs,
@@ -188,6 +189,20 @@ expectBadCallsRejected(
       rejects("an Einsatzstelle that is false", "Ungültige ID.", (f) =>
         updateIncidentAction(f.incidentId, { mapSymbolId: false as never }),
       ),
+      rejects("a position beyond 90°", "Ungültige Koordinaten.", (f) =>
+        updateIncidentAction(f.incidentId, {
+          sitePosition: { lat: 91, lng: 0 },
+        }),
+      ),
+      rejects(
+        "a position and a Kartenzeichen at once",
+        "Ungültige Einsatzstelle.",
+        (f) =>
+          updateIncidentAction(f.incidentId, {
+            sitePosition: { lat: 53.5, lng: 9.9 },
+            mapSymbolId: null,
+          }),
+      ),
     ],
     closeIncidentAction: [
       rejects("a non-UUID ID", "Einsatz nicht gefunden.", () =>
@@ -282,6 +297,45 @@ describe("incident actions", () => {
       status: "closed",
       closedBy: "carla",
     });
+  });
+
+  it("puts the Einsatzstelle at a position when editing (also Mitarbeit)", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    state.token = await signInAs(db(), "carla", "mitarbeit");
+    const [carla] = (
+      await db().query<{ id: string }>(
+        "SELECT id FROM users WHERE username = 'carla'",
+      )
+    ).rows;
+    await assignMember(db(), op.id, carla.id, "anna");
+    expect(
+      await createIncidentAction(op.id, {
+        ...INPUT,
+        site: null,
+        freeText: null,
+      }),
+    ).toEqual({});
+    const [incident] = await listIncidents(db(), op.id);
+
+    expect(
+      await updateIncidentAction(incident.id, {
+        address: "Plan 1, 20095 Hamburg (///gefüllt.kleiner.nachmittag)",
+        sitePosition: { lat: 53.55108, lng: 9.993684 },
+      }),
+    ).toEqual({});
+
+    const updated = await getIncident(db(), incident.id);
+    expect(updated).toMatchObject({
+      address: "Plan 1, 20095 Hamburg (///gefüllt.kleiner.nachmittag)",
+      ownsSite: true,
+    });
+    expect(await listMapSymbols(db(), op.id)).toMatchObject([
+      { id: updated?.mapSymbolId, lat: 53.55108, lng: 9.993684 },
+    ]);
   });
 
   it("puts an Einsatz into an Abschnitt of its own Rahmeneinsatz only", async () => {
