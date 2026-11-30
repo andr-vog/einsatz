@@ -11,7 +11,14 @@ export function fakeMapAdapterFactory(
   currentExtent: ViewExtent = { lat: 0, lng: 0, widthM: 4000, heightM: 3000 },
 ) {
   const captured: { options?: CreateMapOptions } = {};
-  const drawn: { searchHit: LatLng | null } = { searchHit: null };
+  const drawn: {
+    searchHit: LatLng | null;
+    location: {
+      position: LatLng;
+      content: HTMLElement;
+      onClose: () => void;
+    } | null;
+  } = { searchHit: null, location: null };
   const adapter = {
     getView: () => currentView,
     getViewExtent: () => currentExtent,
@@ -36,6 +43,17 @@ export function fakeMapAdapterFactory(
     }),
     clearSearchHit: vi.fn(() => {
       drawn.searchHit = null;
+    }),
+    // The content stays in the document, as in a Leaflet popup.
+    showLocation: vi.fn(
+      (position: LatLng, content: HTMLElement, onClose: () => void) => {
+        if (!content.isConnected) document.body.appendChild(content);
+        drawn.location = { position, content, onClose };
+      },
+    ),
+    hideLocation: vi.fn(() => {
+      drawn.location?.content.remove();
+      drawn.location = null;
     }),
     destroy: vi.fn(),
   };
