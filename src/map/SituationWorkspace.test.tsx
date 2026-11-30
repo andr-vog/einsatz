@@ -604,6 +604,62 @@ describe("SituationWorkspace", () => {
     });
   });
 
+  describe("Einsatz hier anlegen", () => {
+    const POINT = { lat: 0.01, lng: 0.02 };
+
+    async function clickMap(over: Partial<SituationWorkspaceProps> = {}) {
+      const built = renderWorkspace(over);
+      await selectMainView("Lagekarte");
+      await waitFor(() => expect(built.captured.options).toBeDefined());
+      act(() => built.captured.options!.onBareMapClick!(POINT));
+      await waitFor(() => expect(built.drawn.location).not.toBeNull());
+      return built;
+    }
+
+    it("opens „Neuer Einsatz“ at the clicked point and puts the Einsatzstelle exactly there", async () => {
+      const { props, drawn } = await clickMap();
+
+      await userEvent.click(
+        within(drawn.location!.content).getByRole("button", {
+          name: "Einsatz hier anlegen",
+        }),
+      );
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "Neuer Einsatz",
+      });
+      expect(drawn.location).toBeNull();
+      expect(within(dialog).getByLabelText("Ort")).toHaveValue(
+        "0.01000, 0.02000",
+      );
+      await userEvent.type(
+        within(dialog).getByLabelText(/Bezeichnung/),
+        "Läufer",
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+
+      expect(props.incidents.onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ address: "0.01000, 0.02000", site: POINT }),
+      );
+      expect(props.onGeocode).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Partial<SituationWorkspaceProps>]>([
+      ["in a Rahmeneinsatz in Vorbereitung", { status: "planned" }],
+      ["in a closed Rahmeneinsatz", { status: "closed" }],
+      ["for an Einzeleinsatz", { single: true }],
+    ])("is not offered %s", async (_, over) => {
+      const { drawn } = await clickMap(over);
+      expect(
+        within(drawn.location!.content).queryByRole("button", {
+          name: "Einsatz hier anlegen",
+        }),
+      ).toBeNull();
+    });
+  });
+
   describe("Standard-Ausschnitt festlegen", () => {
     it("saves the current map view as the default", async () => {
       const onSetDefaultView = vi.fn(async () => ({}));

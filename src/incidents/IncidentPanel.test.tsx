@@ -271,6 +271,24 @@ describe("IncidentPanel", () => {
     );
   });
 
+  it("opens „Neuer Einsatz“ at a given point and reports when it is done", async () => {
+    const onNewIncidentAtDone = vi.fn();
+    const p = props({
+      newIncidentAt: { lat: 53.55108, lng: 9.99368 },
+      onNewIncidentAtDone,
+    });
+    render(<IncidentPanel {...p} />);
+
+    const dialog = await screen.findByRole("dialog", { name: "Neuer Einsatz" });
+    expect(within(dialog).getByLabelText("Ort")).toHaveValue(
+      "53.55108, 9.99368",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Abbrechen" }),
+    );
+    expect(onNewIncidentAtDone).toHaveBeenCalled();
+  });
+
   it("edits an Einsatz", async () => {
     const p = props({ selectedId: "i1" });
     render(<IncidentPanel {...p} />);

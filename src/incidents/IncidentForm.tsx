@@ -107,6 +107,7 @@ export function IncidentForm({
   siteOptions,
   sections = [],
   currentSiteId,
+  initialPosition,
   submitLabel,
   onLocate,
   onSubmit,
@@ -122,6 +123,11 @@ export function IncidentForm({
   sections?: SectionOption[];
   /** Beim Bearbeiten die bisherige Einsatzstelle. */
   currentSiteId?: string | null;
+  /**
+   * Beim Anlegen ein vorgegebener Punkt („Einsatz hier anlegen“): Ort und
+   * neue Einsatzstelle stehen dann schon dort.
+   */
+  initialPosition?: { lat: number; lng: number };
   submitLabel: string;
   /** Sucht die Adresse auf der Karte; ohne gibt es den Knopf nicht. */
   onLocate?: (address: string) => Promise<LocateResult>;
@@ -133,16 +139,26 @@ export function IncidentForm({
   const creating = initial === undefined;
   const [title, setTitle] = useState(initial?.title ?? "");
   const [keyword, setKeyword] = useState(initial?.keyword ?? "");
-  const [address, setAddress] = useState(initial?.address ?? "");
+  const [address, setAddress] = useState(
+    initial?.address ??
+      (initialPosition ? formatDecimalDegrees(initialPosition) : ""),
+  );
   const [reporter, setReporter] = useState(initial?.reporter ?? "");
   const [reportedTime, setReportedTime] = useState(initial?.reportedTime ?? "");
   const [site, setSite] = useState<string>(
-    creating ? NONE : (currentSiteId ?? NONE),
+    creating ? (initialPosition ? FOUND : NONE) : (currentSiteId ?? NONE),
   );
   const [freeText, setFreeText] = useState("");
   const [sectionId, setSectionId] = useState(initial?.sectionId ?? NO_SECTION);
   const [found, setFound] = useState<(SiteHit & { kind: FoundKind }) | null>(
-    null,
+    initialPosition
+      ? {
+          label: formatDecimalDegrees(initialPosition),
+          lat: initialPosition.lat,
+          lng: initialPosition.lng,
+          kind: "coordinate",
+        }
+      : null,
   );
   const [locateHint, setLocateHint] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);

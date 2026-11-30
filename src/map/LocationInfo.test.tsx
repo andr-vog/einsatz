@@ -250,4 +250,24 @@ describe("LocationInfo", () => {
       expect(screen.getByRole("button", { name: "What3Words" })).toBeVisible();
     });
   });
+
+  describe("Einsatz hier anlegen", () => {
+    it("starts a new Einsatz at the point", async () => {
+      const onCreateIncident = vi.fn();
+      render(
+        <LocationInfo position={HAMBURG} onCreateIncident={onCreateIncident} />,
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Einsatz hier anlegen" }),
+      );
+      expect(onCreateIncident).toHaveBeenCalledWith(HAMBURG);
+    });
+
+    it("is not offered without it, as in an Ansichtslink", () => {
+      render(<LocationInfo position={HAMBURG} />);
+      expect(
+        screen.queryByRole("button", { name: "Einsatz hier anlegen" }),
+      ).toBeNull();
+    });
+  });
 });

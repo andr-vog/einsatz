@@ -90,6 +90,13 @@ export interface IncidentPanelProps {
   ) => Promise<ActionResult>;
   onCreateSection: (name: string) => Promise<ActionResult>;
   onRenameSection: (id: string, name: string) => Promise<ActionResult>;
+  /**
+   * „Einsatz hier anlegen“ aus der Standortanzeige: öffnet „Neuer Einsatz“
+   * mit diesem Punkt als Ort und Einsatzstelle; `onNewIncidentAtDone` meldet,
+   * dass das Formular wieder zu ist.
+   */
+  newIncidentAt?: { lat: number; lng: number } | null;
+  onNewIncidentAtDone?: () => void;
   /** „Auf Karte suchen“ im Formular eines Einsatzes (anlegen und bearbeiten). */
   onLocate?: (address: string) => Promise<LocateResult>;
   onUpdate: (
@@ -124,6 +131,11 @@ export function IncidentPanel(props: IncidentPanelProps) {
     props;
   const canCreate = props.canCreate ?? true;
   const [creating, setCreating] = useState(false);
+  const newIncidentAt = props.newIncidentAt ?? null;
+  const closeNewIncident = () => {
+    setCreating(false);
+    props.onNewIncidentAtDone?.();
+  };
   const [editingSections, setEditingSections] = useState(false);
   const [sectionFilter, setSectionFilter] = useState(ALL_SECTIONS);
   const [grouping, setGrouping] = useState(false);
@@ -271,19 +283,23 @@ export function IncidentPanel(props: IncidentPanelProps) {
       )}
 
       <Modal
-        opened={creating}
-        onClose={() => setCreating(false)}
+        opened={creating || newIncidentAt !== null}
+        onClose={closeNewIncident}
         title="Neuer Einsatz"
       >
         <IncidentForm
+          key={
+            newIncidentAt ? `${newIncidentAt.lat},${newIncidentAt.lng}` : "new"
+          }
           siteOptions={props.siteOptions}
           sections={sections}
+          initialPosition={newIncidentAt ?? undefined}
           submitLabel="Einsatz eröffnen"
           onLocate={props.onLocate}
-          onCancel={() => setCreating(false)}
+          onCancel={closeNewIncident}
           onSubmit={async (values) => {
             const result = await props.onCreate(values);
-            if (!result.error) setCreating(false);
+            if (!result.error) closeNewIncident();
             return result;
           }}
         />

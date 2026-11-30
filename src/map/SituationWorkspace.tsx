@@ -56,7 +56,7 @@ import { useMainView } from "./useMainView";
 import { useStalenessClock } from "./useStalenessClock";
 import { useUploads } from "./useUploads";
 import type { ViewLinkItem } from "./ViewLinkPanel";
-import { chooseInitialView, type MapView } from "./view";
+import { chooseInitialView, type LatLng, type MapView } from "./view";
 
 /** Die Uploads baut die Lageansicht selbst; sie laufen über Route Handler. */
 type UploadProps = "onAddKmlFile" | "onAddImage" | "onReplaceImage";
@@ -306,6 +306,15 @@ export function SituationWorkspace({
           }
         : null,
     });
+  // „Einsatz hier anlegen“ aus der Standortanzeige: dieselben Regeln wie
+  // „Neuer Einsatz“ (nicht in Vorbereitung, nicht abgeschlossen, nicht im
+  // Einzeleinsatz); das Formular öffnet sich in der Ansicht „Einsätze“.
+  const [newIncidentAt, setNewIncidentAt] = useState<LatLng | null>(null);
+  const canCreateIncident = !single && !planned && status !== "closed";
+  const createIncidentAt = (position: LatLng) => {
+    selectMainView("incidents");
+    setNewIncidentAt(position);
+  };
   // Ein Klick auf die Stecknadel einer Einsatzstelle öffnet den Einsatz in
   // der Ansicht „Einsätze“ (am Desktop neben der Karte).
   const openIncident = (number: number) => {
@@ -370,6 +379,7 @@ export function SituationWorkspace({
           closeSheetOnPhone={closeSheetOnPhone}
           now={now}
           onOpenIncident={single ? undefined : openIncident}
+          onCreateIncidentAt={canCreateIncident ? createIncidentAt : undefined}
         />
 
         <Box
@@ -508,6 +518,8 @@ export function SituationWorkspace({
             selectedId={selectedIncidentId}
             onSelect={setSelectedIncidentId}
             onLocate={locateIncidentSite}
+            newIncidentAt={newIncidentAt}
+            onNewIncidentAtDone={() => setNewIncidentAt(null)}
             onCreate={({ site, ...values }) =>
               incidents.onCreate({
                 ...values,

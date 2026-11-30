@@ -38,7 +38,7 @@ import { useMapFocus } from "./useMapFocus";
 import { useMapMode } from "./useMapMode";
 import { useMapSearch } from "./useMapSearch";
 import { useSymbolPlacement } from "./useSymbolPlacement";
-import type { MapView, ViewExtent } from "./view";
+import type { LatLng, MapView, ViewExtent } from "./view";
 
 export const MAP_LOADING = "Die Karte lädt noch. Bitte erneut versuchen.";
 
@@ -171,6 +171,7 @@ export function SituationMapView({
   closeSheetOnPhone,
   now,
   onOpenIncident,
+  onCreateIncidentAt,
 }: SituationMapViewProps & {
   mapRef: RefObject<SituationMapHandle | null>;
   isDesktop: boolean | null;
@@ -183,6 +184,8 @@ export function SituationMapView({
   now: number;
   /** Öffnet einen Einsatz – ein Klick auf die Stecknadel seiner Einsatzstelle. */
   onOpenIncident?: (number: number) => void;
+  /** „Einsatz hier anlegen“ in der Standortanzeige; ohne gibt es den Knopf nicht. */
+  onCreateIncidentAt?: (position: LatLng) => void;
 }) {
   const { run: runMapAction, closeError: closeMapError } =
     useNotifyingActionRunner(SITUATION_MAP);
@@ -289,6 +292,7 @@ export function SituationMapView({
             movingCircleId={movingCircleId}
             searchHit={search.searchHit}
             locationServices={locationServices}
+            onCreateIncidentAt={onCreateIncidentAt}
             factory={factory}
           />
           {movingCircleId && (
