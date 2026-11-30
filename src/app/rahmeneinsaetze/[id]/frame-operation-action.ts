@@ -8,9 +8,11 @@ import {
 } from "@/server/auth/current-user";
 import type { Right } from "@/server/auth/permissions";
 import type { AuthenticatedUser } from "@/server/auth/users";
-import type { Db } from "@/server/db/db";
+import type { Db, Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
+import { isUuid } from "@/server/db/uuid";
 import { publishFrameOperationChanged } from "@/server/events/frame-operation-events";
+import { FRAME_OPERATION_CLOSED } from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 
 /**
@@ -26,6 +28,12 @@ export function revalidateFrameOperation(frameOperationId: string): void {
 export interface FrameOperationScope {
   right: Right;
   frameOperation: FrameOperationRef;
+  /**
+   * Ob die Action auch einen abgeschlossenen Rahmeneinsatz annimmt; sonst
+   * weist {@link frameOperationAction} sie ab. Nur für die Übergänge selbst
+   * und das Archiv.
+   */
+  whenClosed?: true;
 }
 
 /**
@@ -50,8 +58,35 @@ export async function frameOperationAction(
     scope.frameOperation,
   );
   const db = getDb();
+  if (
+    !scope.whenClosed &&
+    (await isFrameOperationClosed(db, scope.frameOperation))
+  ) {
+    return { error: FRAME_OPERATION_CLOSED };
+  }
   const { error } = await changeFrameOperation(() => run(db, user), fallback);
   return error === undefined ? {} : { error };
+}
+
+/**
+ * Ob der Rahmeneinsatz abgeschlossen ist: Dann ist er Dokumentation und nimmt
+ * keine Änderung mehr an, gleich, was die Oberfläche anbietet. Ein unbekannter
+ * gilt nicht als abgeschlossen; den weist die Domänenlogik selbst ab.
+ */
+export async function isFrameOperationClosed(
+  db: Queryable,
+  frameOperation: FrameOperationRef,
+): Promise<boolean> {
+  const id =
+    typeof frameOperation === "function"
+      ? await frameOperation(db)
+      : frameOperation;
+  if (id === null || !isUuid(id)) return false;
+  const { rows } = await db.query<{ status: string }>(
+    "SELECT status FROM frame_operations WHERE id = $1",
+    [id],
+  );
+  return rows[0]?.status === "closed";
 }
 
 /**

@@ -30,7 +30,7 @@ export const config = {
   matcher: [
     {
       source:
-        "/((?!_next/static|_next/image|icon\\.svg|manifest\\.webmanifest|(?:rahmeneinsaetze|view)/[^/]+/(?:events|geocode|overlays|kml)(?:/|$)).*)",
+        "/((?!_next/static|_next/image|icon\\.svg|manifest\\.webmanifest|(?:rahmeneinsaetze|view)/[^/]+/(?:events|geocode|overlays|kml|archiv)(?:/|$)).*)",
       missing: [
         { type: "header", key: "next-action" },
         { type: "header", key: "next-router-prefetch" },

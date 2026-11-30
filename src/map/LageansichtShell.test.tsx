@@ -391,6 +391,35 @@ describe("LageansichtShell", () => {
     });
   });
 
+  describe("abgeschlossen", () => {
+    it("offers the archive for download from the menu", async () => {
+      renderShell({
+        status: "closed",
+        archiveUrl: "/rahmeneinsaetze/op-1/archiv",
+      });
+      await openMenu("desktop-header");
+      const item = await screen.findByRole("menuitem", {
+        name: "Archiv herunterladen (PDF/A)",
+      });
+      expect(item).toHaveAttribute("href", "/rahmeneinsaetze/op-1/archiv");
+      expect(item).toHaveAttribute("download");
+    });
+
+    it("offers no Standard-Ausschnitt: nothing changes any more", async () => {
+      renderShell({ status: "closed" });
+      await openMenu("desktop-header");
+      await screen.findByRole("menuitem", { name: "Technisches Protokoll" });
+      expect(
+        screen.queryByRole("menuitem", {
+          name: "Standard-Ausschnitt festlegen",
+        }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("menuitem", { name: /Archiv herunterladen/ }),
+      ).toBeNull();
+    });
+  });
+
   it("has no Teilen button and no Rahmeneinsätze link outside the menu on the desktop", () => {
     renderShell();
     expect(

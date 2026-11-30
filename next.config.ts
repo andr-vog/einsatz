@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
     "pdf-to-png-converter",
     "@napi-rs/canvas",
     "pdfjs-dist",
+    // Liest seine Standardschriften (AFM) zur Laufzeit aus node_modules.
+    "pdfkit",
   ],
   experimental: {
     // Der Proxy (src/proxy.ts) läuft nur für Seitenaufrufe; einen Body tragen

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import {
+  FRAME_OPERATION_CLOSED,
   FRAME_OPERATION_PLANNED,
   insertFrameOperation,
   setFrameOperationStatus,
@@ -127,16 +128,20 @@ describe("reportTotalStrength", () => {
     );
   });
 
-  it("still reports once the Rahmeneinsatz is closed", async () => {
+  it("refuses to report once the Rahmeneinsatz is closed", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
     const nord = await aStation(db, op.id, "UHSt Nord");
     await report(db, nord.id, counts(0, 1, 6, 2));
     await closeFrameOperation(db, op.id);
 
-    await reportTotalStrength(db, { frameOperationId: op.id, author: "clara" });
+    await expect(
+      reportTotalStrength(db, { frameOperationId: op.id, author: "clara" }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
 
-    expect((await lastEntry(db, op.id))?.type).toBe("gesamtstärke-gemeldet");
+    expect((await lastEntry(db, op.id))?.type).toBe(
+      "rahmeneinsatz-geschlossen",
+    );
   });
 
   it("includes a report numbered before it that it had to wait for", async () => {

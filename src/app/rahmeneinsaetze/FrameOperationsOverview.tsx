@@ -46,6 +46,8 @@ export interface FrameOperationSummary {
   notConducted?: boolean;
   /** Die offenen Einsätze („E 1 …“), die ein Abschluss mit abschließt. */
   openIncidents?: string[];
+  /** Ob ein abgeschlossener sein Archiv-PDF hat. */
+  hasArchive?: boolean;
 }
 
 /** Vorbereitungen nach geplantem Beginn, ohne Beginn zuletzt, dann nach Bezeichnung. */
@@ -60,7 +62,7 @@ export function FrameOperationsOverview({
   frameOperations,
   createAction,
   onCloseFrameOperation = succeed,
-  onReopenFrameOperation = succeed,
+  onCreateArchive = succeed,
   onOpenService = succeed,
   onMarkNotConducted = succeed,
   prepareAction,
@@ -75,7 +77,8 @@ export function FrameOperationsOverview({
   frameOperations: FrameOperationSummary[];
   createAction: FrameOperationFormAction;
   onCloseFrameOperation?: (frameOperationId: string) => Promise<ActionResult>;
-  onReopenFrameOperation?: (frameOperationId: string) => Promise<ActionResult>;
+  /** „Archiv erzeugen“ eines abgeschlossenen ohne Archiv-PDF. */
+  onCreateArchive?: (frameOperationId: string) => Promise<ActionResult>;
   /** „Dienst eröffnen“ einer Vorbereitung. */
   onOpenService?: (frameOperationId: string) => Promise<ActionResult>;
   /** „Nicht durchgeführt“ einer Vorbereitung. */
@@ -88,7 +91,7 @@ export function FrameOperationsOverview({
   locateSite?: (address: string) => Promise<LocateResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
-  /** Rahmeneinsätze anlegen, abschließen, wieder öffnen und Stammdaten pflegen (Admin und Führung). */
+  /** Rahmeneinsätze anlegen, abschließen und Stammdaten pflegen (Admin und Führung). */
   canLead?: boolean;
   /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
   traccarProblem?: string | null;
@@ -149,6 +152,16 @@ export function FrameOperationsOverview({
             </Text>
           )}
         </Anchor>
+        {frameOperation.hasArchive && (
+          <Anchor
+            href={`/rahmeneinsaetze/${frameOperation.id}/archiv`}
+            download
+            size="sm"
+            style={{ flexShrink: 0 }}
+          >
+            Archiv (PDF/A)
+          </Anchor>
+        )}
         <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
           <FrameOperationStatusBadge
             status={frameOperation.status}
@@ -160,8 +173,9 @@ export function FrameOperationsOverview({
               status={frameOperation.status}
               notConducted={frameOperation.notConducted}
               openIncidents={frameOperation.openIncidents}
+              hasArchive={frameOperation.hasArchive}
               onClose={() => onCloseFrameOperation(frameOperation.id)}
-              onReopen={() => onReopenFrameOperation(frameOperation.id)}
+              onCreateArchive={() => onCreateArchive(frameOperation.id)}
               onOpenService={() => onOpenService(frameOperation.id)}
               onMarkNotConducted={() => onMarkNotConducted(frameOperation.id)}
             />

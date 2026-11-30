@@ -1,13 +1,7 @@
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
-import {
-  closeLocked,
-  listIncidents,
-  lockIncident,
-  lockOpenIncidents,
-  reopenLocked,
-} from "@/server/incidents/incidents";
+import { closeLocked, lockOpenIncidents } from "@/server/incidents/incidents";
 import { appendEntry } from "@/server/journal/journal";
 import { listSections } from "@/server/sections/sections";
 import { listStations } from "@/server/strength/stations";
@@ -15,12 +9,7 @@ import { assertUuid } from "@/server/validation";
 import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
 import { deleteAllViewLinks } from "@/server/viewlinks/view-links";
 import { formatStrength } from "@/strength/strength";
-import { OPERATION_OPENED_ENTRY_TEXT } from "./create-frame-operation";
-import {
-  getFrameOperation,
-  lockFrameOperation,
-  setFrameOperationStatus,
-} from "./frame-operations";
+import { getFrameOperation, lockFrameOperation } from "./frame-operations";
 
 /** Automatischer ETB-Eintrag beim Abschließen eines Rahmeneinsatzes. */
 export const OPERATION_CLOSED_ENTRY_TEXT = "Rahmeneinsatz geschlossen";
@@ -29,21 +18,40 @@ export const OPERATION_CLOSED_ENTRY_TEXT = "Rahmeneinsatz geschlossen";
 export const SERVICE_OPENED_ENTRY_TEXT = "Dienst eröffnet";
 
 /**
- * Schließt einen aktiven Rahmeneinsatz ab. Offene Einsätze schließt er
- * vorher mit ab (je mit Abschluss im ETB, ihre Fahrzeuge kehren in den Pool
- * zurück); `actor` steht dort als Urheber.
+ * Schließt einen aktiven Rahmeneinsatz endgültig ab; wieder öffnen lässt er
+ * sich nicht. Offene Einsätze schließt er vorher mit ab (je mit Abschluss im
+ * ETB, ihre Fahrzeuge kehren in den Pool zurück); `actor` steht dort als
+ * Urheber und als der, der abgeschlossen hat. Ist er nicht (mehr) aktiv,
+ * geschieht nichts.
  */
 export async function closeFrameOperation(
   db: Db,
   id: string,
   actor: string | null = null,
 ): Promise<void> {
-  await transition(db, id, {
-    from: "active",
-    to: "closed",
-    text: OPERATION_CLOSED_ENTRY_TEXT,
-    type: "rahmeneinsatz-geschlossen",
-    actor,
+  assertUuid(id);
+  await db.transaction(async (tx: Queryable) => {
+    // Rahmeneinsatz-Zeile sperren, damit parallele Abschlüsse nicht denselben
+    // Meilenstein doppelt schreiben (Status prüfen erst nach der Sperre).
+    if ((await lockFrameOperation(tx, id)) !== "active") return;
+    const frameOperation = await getFrameOperation(tx, id);
+    for (const incident of await lockOpenIncidents(tx, id)) {
+      await closeLocked(tx, incident, actor);
+    }
+    await deleteAllViewLinks(tx, id);
+    // Ein Einzeleinsatz ist sein Einsatz: dessen Abschluss ist der einzige
+    // Eintrag im ETB.
+    if (frameOperation?.kind !== "single") {
+      await appendEntry(tx, {
+        frameOperationId: id,
+        text: OPERATION_CLOSED_ENTRY_TEXT,
+        type: "rahmeneinsatz-geschlossen",
+        author: null,
+        route: NO_ROUTE,
+      });
+    }
+    // Erst zuletzt: ein abgeschlossener nimmt keine ETB-Einträge mehr an.
+    await markClosed(tx, id, actor);
   });
 }
 
@@ -134,9 +142,9 @@ export async function markFrameOperationNotConducted(
   assertUuid(id);
   await db.transaction(async (tx) => {
     if ((await lockFrameOperation(tx, id)) !== "planned") return;
+    await markClosed(tx, id, actor);
     await tx.query(
-      `UPDATE frame_operations SET status = 'closed', not_conducted = true
-        WHERE id = $1`,
+      "UPDATE frame_operations SET not_conducted = true WHERE id = $1",
       [id],
     );
     await deleteAllViewLinks(tx, id);
@@ -149,69 +157,15 @@ export async function markFrameOperationNotConducted(
   });
 }
 
-/**
- * Öffnet einen abgeschlossenen Rahmeneinsatz wieder; seine Einsätze bleiben
- * abgeschlossen. Ein Einzeleinsatz öffnet seinen Einsatz mit (`actor` steht
- * dort als Urheber). Ein nicht durchgeführter lässt sich nicht wieder öffnen.
- */
-export async function reopenFrameOperation(
-  db: Db,
+async function markClosed(
+  tx: Queryable,
   id: string,
-  actor: string | null = null,
+  actor: string | null,
 ): Promise<void> {
-  await transition(db, id, {
-    from: "closed",
-    to: "active",
-    text: OPERATION_OPENED_ENTRY_TEXT,
-    type: "rahmeneinsatz-eröffnet",
-    actor,
-  });
-}
-
-async function transition(
-  db: Db,
-  id: string,
-  change: {
-    from: "active" | "closed";
-    to: "active" | "closed";
-    text: string;
-    type: "rahmeneinsatz-geschlossen" | "rahmeneinsatz-eröffnet";
-    actor: string | null;
-  },
-): Promise<void> {
-  assertUuid(id);
-  await db.transaction(async (tx: Queryable) => {
-    // Rahmeneinsatz-Zeile sperren, damit parallele Übergänge nicht denselben
-    // Meilenstein doppelt schreiben (Status prüfen erst nach der Sperre).
-    await lockFrameOperation(tx, id);
-    const frameOperation = await getFrameOperation(tx, id);
-    if (frameOperation?.status !== change.from) return; // kein No-op-Meilenstein
-    if (frameOperation.notConducted) return;
-    await setFrameOperationStatus(tx, id, change.to);
-    if (change.to === "closed") {
-      for (const incident of await lockOpenIncidents(tx, id)) {
-        await closeLocked(tx, incident, change.actor);
-      }
-      // Alte Links dürfen auch nach „Wieder öffnen" nicht mehr funktionieren.
-      await deleteAllViewLinks(tx, id);
-    }
-    // Ein Einzeleinsatz ist sein Einsatz: dessen Abschluss bzw.
-    // Wiedereröffnung ist der einzige Eintrag im ETB.
-    if (frameOperation.kind === "single") {
-      if (change.to === "active") {
-        const [only] = await listIncidents(tx, id);
-        if (only) {
-          await reopenLocked(tx, await lockIncident(tx, only.id), change.actor);
-        }
-      }
-      return;
-    }
-    await appendEntry(tx, {
-      frameOperationId: id,
-      text: change.text,
-      type: change.type,
-      author: null,
-      route: NO_ROUTE,
-    });
-  });
+  await tx.query(
+    `UPDATE frame_operations
+        SET status = 'closed', closed_at = clock_timestamp(), closed_by = $2
+      WHERE id = $1`,
+    [id, actor],
+  );
 }

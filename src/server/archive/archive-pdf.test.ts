@@ -1,0 +1,218 @@
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { describe, expect, it } from "vitest";
+import type { ArchiveContent, ArchiveEntry } from "./archive-content";
+import { ARCHIVE_PDFA, archiveTime, renderArchivePdf } from "./archive-pdf";
+
+const at = (iso: string) => new Date(iso);
+const GENERATED = at("2026-11-30T18:45:00Z");
+
+const entry = (over: Partial<ArchiveEntry> = {}): ArchiveEntry => ({
+  number: "1",
+  createdAt: at("2026-11-30T08:00:00Z"),
+  type: "manuell",
+  state: "gueltig",
+  author: "anna",
+  text: "Lage erkundet",
+  sender: null,
+  recipient: null,
+  channel: null,
+  editedAt: null,
+  revisions: [],
+  ...over,
+});
+
+const content = (over: Partial<ArchiveContent> = {}): ArchiveContent => ({
+  name: "Übung „Nord“",
+  description: "Sanitätsdienst Stadtlauf",
+  kind: "frame",
+  startedAt: at("2026-11-30T07:00:00Z"),
+  closedAt: at("2026-11-30T18:00:00Z"),
+  closedBy: "chef",
+  journal: [entry()],
+  incidents: [],
+  log: [
+    {
+      occurredAt: at("2026-11-30T07:05:00Z"),
+      actor: "chef",
+      text: "Fahrzeug „Rotkreuz Steinheim 83-1“ eingesetzt",
+    },
+  ],
+  ...over,
+});
+
+/** Die Seiten des PDFs als Text, je Seite eine Zeichenkette. */
+async function pagesOf(pdf: Buffer): Promise<string[]> {
+  const doc = await getDocument({ data: new Uint8Array(pdf) }).promise;
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const { items } = await (await doc.getPage(i)).getTextContent();
+    pages.push(
+      items
+        .map((item) => ("str" in item ? item.str : ""))
+        .join(" ")
+        .replace(/\s+/g, " "),
+    );
+  }
+  return pages;
+}
+
+const textOf = async (pdf: Buffer) => (await pagesOf(pdf)).join(" ");
+
+describe("renderArchivePdf", () => {
+  it("declares itself PDF/A-2b with embedded fonts", async () => {
+    const pdf = await renderArchivePdf(content(), GENERATED);
+    const raw = pdf.toString("latin1");
+
+    expect(raw.startsWith("%PDF-1.7")).toBe(true);
+    expect(ARCHIVE_PDFA).toBe("PDF/A-2b");
+    expect(raw).toContain("<pdfaid:part>2</pdfaid:part>");
+    expect(raw).toContain("<pdfaid:conformance>B</pdfaid:conformance>");
+    expect(raw).toContain("/OutputIntents");
+    expect(raw).toContain("/FontFile2");
+    expect(raw).not.toMatch(/\/BaseFont \/Helvetica/);
+  });
+
+  it("opens with the Rahmeneinsatz, its description, start, close and who closed it", async () => {
+    const text = await textOf(await renderArchivePdf(content(), GENERATED));
+
+    expect(text).toContain("Einsatzdokumentation");
+    expect(text).toContain("Rahmeneinsatz „Übung „Nord““");
+    expect(text).toContain("Sanitätsdienst Stadtlauf");
+    expect(text).toContain("Beginn: 30.11.2026, 08:00:00");
+    expect(text).toContain("Abschluss: 30.11.2026, 19:00:00");
+    expect(text).toContain("Abgeschlossen von: chef");
+  });
+
+  it("lists each ETB entry with number, Berlin time, author, type, Von/An/Weg and text", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          journal: [
+            entry({
+              number: "R 3",
+              sender: "ELW",
+              recipient: "Leitstelle",
+              channel: "Funk",
+              text: "Lagemeldung abgesetzt",
+            }),
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+
+    expect(text).toContain("#R 3");
+    expect(text).toContain("30.11.2026, 09:00:00 · anna · manuell");
+    expect(text).toContain("Von ELW an Leitstelle · Weg: Funk");
+    expect(text).toContain("Lagemeldung abgesetzt");
+  });
+
+  it("keeps earlier versions and annulments visible, with who and when", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          journal: [
+            entry({
+              text: "Zwei Verletzte",
+              editedAt: at("2026-11-30T08:10:00Z"),
+              revisions: [
+                {
+                  text: "Ein Verletzter",
+                  author: "bernd",
+                  createdAt: at("2026-11-30T08:00:00Z"),
+                  sender: null,
+                  recipient: null,
+                  channel: null,
+                },
+              ],
+            }),
+            entry({ number: "2", state: "annulliert", text: "Irrtum" }),
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+
+    expect(text).toContain(
+      "Ein Verletzter (Fassung vom 30.11.2026, 09:00:00, bernd)",
+    );
+    expect(text).toContain("Zwei Verletzte korrigiert 30.11.2026, 09:10:00");
+    expect(text).toMatch(/#2 .*ANNULLIERT Irrtum/);
+  });
+
+  it("gives every Einsatz of a Rahmeneinsatz its own part with head and ETB", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          incidents: [
+            {
+              label: "E 3",
+              title: "Läufer km 23",
+              keyword: "RD 1",
+              address: "Marktplatz 1, 71711 Steinheim (///wort.wort.wort)",
+              reporter: "Streckenposten",
+              section: "Nord",
+              reportedAt: at("2026-11-30T09:00:00Z"),
+              openedAt: at("2026-11-30T09:01:00Z"),
+              openedBy: "anna",
+              closedAt: at("2026-11-30T09:30:00Z"),
+              closedBy: "anna",
+              journal: [entry({ text: "Patient übergeben" })],
+            },
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+
+    expect(text).toContain("E 3 Läufer km 23");
+    expect(text).toContain("Stichwort: RD 1");
+    expect(text).toContain(
+      "Ort: Marktplatz 1, 71711 Steinheim (///wort.wort.wort)",
+    );
+    expect(text).toContain("Melder: Streckenposten");
+    expect(text).toContain("Abschnitt: Nord");
+    expect(text).toContain("Eröffnet: 30.11.2026, 10:01:00 von anna");
+    expect(text).toContain("Einsatztagebuch E 3");
+    expect(text).toContain("Patient übergeben");
+  });
+
+  it("ends with the technisches Einsatzprotokoll", async () => {
+    const pages = await pagesOf(await renderArchivePdf(content(), GENERATED));
+
+    expect(pages.at(-1)).toContain("Technisches Einsatzprotokoll");
+    expect(pages.at(-1)).toContain(
+      "30.11.2026, 08:05:00 chef Fahrzeug „Rotkreuz Steinheim 83-1“ eingesetzt",
+    );
+  });
+
+  it("numbers every page and names when the archive was made", async () => {
+    const many = Array.from({ length: 80 }, (_, i) =>
+      entry({ number: String(i + 1) }),
+    );
+    const pages = await pagesOf(
+      await renderArchivePdf(content({ journal: many }), GENERATED),
+    );
+
+    expect(pages.length).toBeGreaterThan(2);
+    pages.forEach((page, i) => {
+      expect(page).toContain(`Seite ${i + 1} von ${pages.length}`);
+      expect(page).toContain("Archiv erzeugt 30.11.2026, 19:45:00");
+    });
+  });
+
+  it("says so when an ETB is empty", async () => {
+    const text = await textOf(
+      await renderArchivePdf(content({ journal: [], log: [] }), GENERATED),
+    );
+    expect(text).toContain("Keine Einträge.");
+  });
+});
+
+describe("archiveTime", () => {
+  it("shows the Berlin clock to the second, also in summer time", () => {
+    expect(archiveTime(at("2026-07-01T10:00:05Z"))).toBe(
+      "01.07.2026, 12:00:05",
+    );
+  });
+});

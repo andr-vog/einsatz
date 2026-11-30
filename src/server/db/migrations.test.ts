@@ -459,4 +459,49 @@ describe("migrate", () => {
     );
     expect(tables).toEqual([{ exists: true }]);
   });
+
+  it("gives already closed Rahmeneinsätze when and by whom they were closed", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter(
+        (m) => m.name < "045_frame_operation_archives.sql",
+      ),
+    );
+    const frame = "00000000-0000-0000-0000-00000000000a";
+    const single = "00000000-0000-0000-0000-00000000000b";
+    const cancelled = "00000000-0000-0000-0000-00000000000c";
+    await db.exec(`
+      INSERT INTO frame_operations (id, name, status) VALUES
+        ('${frame}', 'Marathon', 'closed');
+      INSERT INTO frame_operations (id, name, status, kind) VALUES
+        ('${single}', 'Brand', 'closed', 'single');
+      INSERT INTO frame_operations (id, name, status, not_conducted) VALUES
+        ('${cancelled}', 'Abgesagt', 'closed', true);
+      INSERT INTO journal_entries (id, frame_operation_id, number, text, type, created_at) VALUES
+        (gen_random_uuid(), '${frame}', 1, 'Rahmeneinsatz geschlossen',
+         'rahmeneinsatz-geschlossen', '2026-11-01T10:00:00Z');
+      INSERT INTO incidents (id, frame_operation_id, number, title, reported_at, closed_at, closed_by) VALUES
+        (gen_random_uuid(), '${single}', 1, 'Brand', '2026-11-02T09:00:00Z',
+         '2026-11-02T10:00:00Z', 'anna');
+      INSERT INTO frame_operation_log (id, frame_operation_id, kind, actor, text, occurred_at) VALUES
+        (gen_random_uuid(), '${cancelled}', 'dienst-nicht-durchgeführt', 'chef',
+         'Dienst nicht durchgeführt', '2026-11-03T10:00:00Z');
+    `);
+
+    await migrate(db);
+
+    const { rows } = await db.query<{
+      name: string;
+      closed_at: Date;
+      closed_by: string | null;
+    }>("SELECT name, closed_at, closed_by FROM frame_operations ORDER BY id");
+    expect(
+      rows.map((r) => [r.name, r.closed_at.toISOString(), r.closed_by]),
+    ).toEqual([
+      ["Marathon", "2026-11-01T10:00:00.000Z", null],
+      ["Brand", "2026-11-02T10:00:00.000Z", "anna"],
+      ["Abgesagt", "2026-11-03T10:00:00.000Z", "chef"],
+    ]);
+  });
 });

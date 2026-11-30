@@ -3,28 +3,42 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import { plannedStartFromInput } from "@/frame-operations/planned-start";
+import { ARCHIVE_FAILED, createArchive } from "@/server/archive/archives";
 import type { Db } from "@/server/db/db";
 import { changePlannedStart } from "@/server/frame-operations/create-frame-operation";
 import {
   closeFrameOperation,
   markFrameOperationNotConducted,
   openPreparedFrameOperation,
-  reopenFrameOperation,
 } from "@/server/frame-operations/frame-operation-lifecycle";
 import { expandToFrameOperation } from "@/server/incidents/single-incident";
 import { ValidationError } from "@/server/validation";
 import { frameOperationAction } from "./[id]/frame-operation-action";
 
+/**
+ * Schließt einen Rahmeneinsatz endgültig ab und erzeugt gleich danach sein
+ * Archiv-PDF. Scheitert nur das Archiv, bleibt er abgeschlossen und die
+ * Meldung sagt, dass es sich mit „Archiv erzeugen“ nachholen lässt.
+ */
 export async function closeFrameOperationAction(
   frameOperationId: string,
 ): Promise<ActionResult> {
-  return changeStatus(frameOperationId, closeFrameOperation);
+  const closed = await changeStatus(frameOperationId, closeFrameOperation);
+  if (closed.error) return closed;
+  return createArchiveAction(frameOperationId);
 }
 
-export async function reopenFrameOperationAction(
+/** „Archiv erzeugen“: holt das Archiv-PDF eines abgeschlossenen Rahmeneinsatzes nach. */
+export async function createArchiveAction(
   frameOperationId: string,
 ): Promise<ActionResult> {
-  return changeStatus(frameOperationId, reopenFrameOperation);
+  return changeStatus(
+    frameOperationId,
+    async (db, id, actor) => {
+      await createArchive(db, id, actor);
+    },
+    ARCHIVE_FAILED,
+  );
 }
 
 /** „Dienst eröffnen“: aus der Vorbereitung aktiv, mit dem ersten ETB-Eintrag. */
@@ -66,16 +80,24 @@ export async function markNotConductedAction(
 }
 
 // Wie jede Rahmeneinsatz-Action, nur zeigt auch die Übersicht den neuen Stand.
+// Übergänge prüfen den Status selbst; auch einen abgeschlossenen nehmen sie an
+// (Abschluss ist dann ein No-op, „Archiv erzeugen“ braucht genau ihn).
 async function changeStatus(
   frameOperationId: string,
   change: (db: Db, frameOperationId: string, actor: string) => Promise<void>,
+  fallback?: string,
 ): Promise<ActionResult> {
   const result = await frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    {
+      right: "einsätze-führen",
+      frameOperation: frameOperationId,
+      whenClosed: true,
+    },
     async (db, user) => {
       await change(db, frameOperationId, user.username);
       return frameOperationId;
     },
+    fallback,
   );
   if (!result.error) revalidatePath("/rahmeneinsaetze");
   return result;

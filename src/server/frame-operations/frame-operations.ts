@@ -69,7 +69,8 @@ export const FRAME_OPERATION_PLANNED =
 export const NO_INCIDENTS_WHILE_PLANNED =
   "Einsätze lassen sich erst nach „Dienst eröffnen“ anlegen.";
 
-const FRAME_OPERATION_CLOSED = "Der Rahmeneinsatz ist abgeschlossen.";
+/** Warum ein abgeschlossener Rahmeneinsatz keine Änderung mehr annimmt. */
+export const FRAME_OPERATION_CLOSED = "Der Rahmeneinsatz ist abgeschlossen.";
 
 export async function insertFrameOperation(
   db: Queryable,
@@ -189,16 +190,16 @@ export async function lockFrameOperation(
 
 /**
  * Sperrt einen Rahmeneinsatz für einen ETB-Eintrag wie {@link lockFrameOperation};
- * einen in Vorbereitung weist sie ab: Sein ETB beginnt erst mit „Dienst
- * eröffnen“. Ein abgeschlossener nimmt weiter Einträge an.
+ * einen in Vorbereitung weist sie ab (sein ETB beginnt erst mit „Dienst
+ * eröffnen“), einen abgeschlossenen auch: Sein ETB steht im Archiv.
  */
 export async function lockJournalOfFrameOperation(
   tx: Queryable,
   id: string,
 ): Promise<void> {
-  if ((await lockFrameOperation(tx, id)) === "planned") {
-    throw new ValidationError(FRAME_OPERATION_PLANNED);
-  }
+  const status = await lockFrameOperation(tx, id);
+  if (status === "planned") throw new ValidationError(FRAME_OPERATION_PLANNED);
+  if (status === "closed") throw new ValidationError(FRAME_OPERATION_CLOSED);
 }
 
 /**

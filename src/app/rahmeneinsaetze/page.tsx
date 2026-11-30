@@ -1,5 +1,6 @@
 import { Container } from "@mantine/core";
 import { incidentLabel } from "@/incidents/incident";
+import { getArchiveInfo } from "@/server/archive/archives";
 import { requireUser } from "@/server/auth/current-user";
 import { listFrameOperationIdsOfMember } from "@/server/auth/frame-operation-members";
 import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
@@ -21,9 +22,9 @@ import {
 } from "./FrameOperationsOverview";
 import {
   closeFrameOperationAction,
+  createArchiveAction,
   markNotConductedAction,
   openPreparedFrameOperationAction,
-  reopenFrameOperationAction,
 } from "./lifecycle-actions";
 
 export default async function FrameOperationsPage() {
@@ -47,6 +48,9 @@ export default async function FrameOperationsPage() {
       kind: frameOperation.kind,
       plannedStart: frameOperation.plannedStart?.toISOString() ?? null,
       notConducted: frameOperation.notConducted,
+      hasArchive:
+        frameOperation.status === "closed" &&
+        (await getArchiveInfo(db, frameOperation.id)) !== null,
       // Der Abschluss nennt die offenen Einsätze, die er mit abschließt.
       openIncidents:
         canLead && frameOperation.status === "active"
@@ -66,7 +70,7 @@ export default async function FrameOperationsPage() {
         createSingleAction={createSingleIncidentAction}
         locateSite={locateSiteAction}
         onCloseFrameOperation={closeFrameOperationAction}
-        onReopenFrameOperation={reopenFrameOperationAction}
+        onCreateArchive={createArchiveAction}
         onOpenService={openPreparedFrameOperationAction}
         onMarkNotConducted={markNotConductedAction}
         onLogout={logoutAction}
