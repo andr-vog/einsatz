@@ -346,6 +346,26 @@ describe("IncidentForm", () => {
       expect(siteSelect()).toHaveValue("Keine");
     });
 
+    it("searches three words without /// as an address, which they may be", async () => {
+      const onLocate = vi.fn(async () => ({ hit: HIT }));
+      renderSearching(onLocate);
+      await userEvent.type(screen.getByLabelText("Ort"), "Joh.Seb.Bach");
+
+      await search();
+
+      expect(onLocate).toHaveBeenCalledWith("Joh.Seb.Bach");
+    });
+
+    it("searches whole numbers as an address", async () => {
+      const onLocate = vi.fn(async () => ({ hit: HIT }));
+      renderSearching(onLocate);
+      await userEvent.type(screen.getByLabelText("Ort"), "Hauptstraße 12/3");
+
+      await search();
+
+      expect(onLocate).toHaveBeenCalledWith("Hauptstraße 12/3");
+    });
+
     it("is not offered when editing", () => {
       render(
         <IncidentForm

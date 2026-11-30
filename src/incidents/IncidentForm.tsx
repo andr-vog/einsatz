@@ -14,7 +14,7 @@ import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import {
   formatDecimalDegrees,
-  looksLikeWhat3Words,
+  isMarkedWhat3Words,
   parseCoordinates,
   WHAT3WORDS_NOT_RESOLVED,
 } from "@/map/coordinates";
@@ -145,7 +145,7 @@ export function IncidentForm({
       setLocateHint(null);
       return;
     }
-    if (looksLikeWhat3Words(address)) {
+    if (isMarkedWhat3Words(address)) {
       setLocateHint(WHAT3WORDS_NOT_RESOLVED);
       return;
     }

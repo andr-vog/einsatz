@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatDecimalDegrees,
   formatDegreesMinutes,
+  isMarkedWhat3Words,
   looksLikeWhat3Words,
   MAX_COORDINATE_INPUT_LENGTH,
   parseCoordinates,
@@ -63,17 +64,16 @@ describe("parseCoordinates: Dezimalgrad", () => {
     expectAt("+40.7484, -73.9857", { lat: 40.7484, lng: -73.9857 });
   });
 
-  it("reads whole degrees when they are separated or carry a sign of degrees", () => {
-    expectAt("53, 10", { lat: 53, lng: 10 });
+  it("reads whole degrees only with a sign of degrees or a Himmelsrichtung", () => {
     expectAt("53° 10°", { lat: 53, lng: 10 });
     expectAt("53 N 10 E", { lat: 53, lng: 10 });
   });
 
   it("reads the equator, the prime meridian and the 180th meridian", () => {
-    expectAt("0, 0", { lat: 0, lng: 0 });
+    expectAt("0.0, 0.0", { lat: 0, lng: 0 });
     expectAt("0.0 0.0", { lat: 0, lng: 0 });
-    expectAt("0, 180", { lat: 0, lng: 180 });
-    expectAt("0, -180", { lat: 0, lng: -180 });
+    expectAt("0.0, 180.0", { lat: 0, lng: 180 });
+    expectAt("0.0, -180.0", { lat: 0, lng: -180 });
     expectAt("-0.00001, -0.00001", { lat: -0.00001, lng: -0.00001 });
     expectAt("90 N, 180 W", { lat: 90, lng: -180 });
   });
@@ -148,11 +148,15 @@ describe("parseCoordinates: refuses", () => {
     ["Weg 5 Nord", "words that start with a direction"],
     ["53,5", "one number"],
     ["53 10", "two whole numbers without anything else"],
+    ["53, 10", "two whole numbers with a comma"],
+    ["12/3", "a house number"],
+    ["1;2", "two whole numbers with a semicolon"],
+    ["53.5, 10", "a whole number beside a decimal one"],
     ["112", "a single number"],
     ["53.5, 9.9, 3.1", "three numbers"],
     ["53.5; 9.9; 3.1", "two separators"],
-    ["91, 0", "a latitude beyond 90°"],
-    ["0, 180.5", "a longitude beyond 180°"],
+    ["91.0, 0.0", "a latitude beyond 90°"],
+    ["0.0, 180.5", "a longitude beyond 180°"],
     ["53 N 9 N", "two latitudes"],
     ["53 E 9 O", "two longitudes"],
     ["-53 S, 9 E", "a sign and a Himmelsrichtung"],
@@ -244,6 +248,16 @@ describe("formatDegreesMinutes", () => {
     const position = parseCoordinates(formatDegreesMinutes(HAMBURG))!;
     expect(position.lat).toBeCloseTo(HAMBURG.lat, 4);
     expect(position.lng).toBeCloseTo(HAMBURG.lng, 4);
+  });
+});
+
+describe("isMarkedWhat3Words", () => {
+  it("takes three words only with /// for What3Words for sure", () => {
+    expect(isMarkedWhat3Words("///gefüllt.kleiner.nachmittag")).toBe(true);
+    expect(isMarkedWhat3Words(" ///Filled.Count.Soap ")).toBe(true);
+    expect(isMarkedWhat3Words("gefüllt.kleiner.nachmittag")).toBe(false);
+    expect(isMarkedWhat3Words("Joh.Seb.Bach")).toBe(false);
+    expect(isMarkedWhat3Words("///filled.count")).toBe(false);
   });
 });
 
