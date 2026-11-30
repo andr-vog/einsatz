@@ -25,16 +25,21 @@ export function MainViewBar({
   onSelect,
   newEtbEntries,
   withoutIncidents = false,
+  withoutMap = false,
 }: {
   activeView: MainView;
   onSelect: (view: MainView) => void;
   newEtbEntries: number;
   /** Im Einzeleinsatz gibt es den Hauptbereich „Einsätze“ nicht. */
   withoutIncidents?: boolean;
+  /** Steht die Karte in einem eigenen Kartenfenster, fehlt „Lagekarte“. */
+  withoutMap?: boolean;
 }) {
-  const items = withoutIncidents
-    ? ITEMS.filter((item) => item.view !== "incidents")
-    : ITEMS;
+  const items = ITEMS.filter(
+    (item) =>
+      !(withoutIncidents && item.view === "incidents") &&
+      !(withoutMap && item.view === "map"),
+  );
   return (
     <div className="main-view-bar">
       {items.map(({ view, label, Icon }) => {

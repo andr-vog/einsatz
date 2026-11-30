@@ -32,7 +32,7 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 - Daneben `/rahmeneinsaetze/[id]/karte` für eine feste Karte eines Rahmeneinsatzes (z. B. als Lesezeichen); `/karte` leitet intern dorthin bzw. lädt dessen Inhalt.
 - Inhalt: nur die Lagekarte im Vollbild mit allen Bearbeitungsfunktionen, schmale Kopfzeile (Bezeichnung, Status, Live-Verbindung), Live-Aktualisierung wie die Lageansicht. Gleiche Rechte wie die Lageansicht (Mitarbeit nur in zugewiesenen Rahmeneinsätzen). Ein abgeschlossener Rahmeneinsatz zeigt die Karte nur lesend.
 - Öffnen: Knopf **„Karte“** in der Kopfzeile der Lageansicht (Desktop). Er öffnet `/karte` nur auf Klick in einem benannten Fenster, sodass ein zweiter Klick das vorhandene Kartenfenster nach vorne holt statt ein weiteres zu öffnen. Zusätzlich bekommt das Web-App-Manifest einen Shortcut „Kartenfenster“ (`/karte`) für den Rechtsklick auf das App-Symbol in der Taskleiste. Die installierte Web-App merkt sich Größe und Bildschirm jedes Fensters.
-- Dialoge, die aus der Karte kommen (z. B. „Einsatz hier anlegen“, Kartenzeichen bearbeiten), öffnen im Kartenfenster selbst.
+- Kartenzeichen, Bereiche und Ebenen bearbeitet man im Kartenfenster selbst (Kartenpanel rechts). „Einsatz hier anlegen“ und ein Klick auf eine Stecknadel öffnen Formular bzw. Einsatz im Hauptfenster, wo die Einsätze stehen.
 
 ### Hauptfenster im Zwei-Fenster-Modus
 - Solange an diesem Rechner ein Kartenfenster offen ist, blendet die Lageansicht ihre Karte ganz aus und nutzt die Breite für ETB und Seitenleiste. Schließt das Kartenfenster, kommt die Karte zurück; die Lageansicht funktioniert also auch allein, etwa am Laptop.
@@ -40,8 +40,7 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 
 ### Kopplung der Fenster (je Rechner)
 - Hauptfenster → Karte: Welcher Rahmeneinsatz offen ist, bestimmt das Hauptfenster. Wer einen Einsatz, ein Fahrzeug oder ein Kartenzeichen auswählt, bringt es im Kartenfenster ins Bild, außer das Schloss ist zu.
-- Karte → Hauptfenster: Ein Klick auf eine Stecknadel oder ein Kartenzeichen mit Einsatz öffnet den Einsatz im Hauptfenster. Gibt es kein Hauptfenster, öffnet das Kartenfenster seinen eigenen Dialog.
-- „Einsatz hier anlegen“ im Kartenfenster öffnet das Formular im Kartenfenster. Danach wählt das Hauptfenster den neuen Einsatz aus.
+- Karte → Hauptfenster: Ein Klick auf eine Stecknadel oder ein Kartenzeichen mit Einsatz öffnet den Einsatz im Hauptfenster; „Einsatz hier anlegen“ öffnet dort „Neuer Einsatz“ mit dem Ort. Gibt es kein Hauptfenster, sagt das Kartenfenster das in einer Meldung.
 - Über den Kanal gehen nur IDs und Positionen, keine Daten. Was angezeigt wird, kommt immer vom Server.
 
 ### Karte springt zum eigenen neuen Einsatz
@@ -68,6 +67,12 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 
 - Das Kartenfenster ist eine normale angemeldete Seite mit denselben Prüfungen wie die Lageansicht. Der `BroadcastChannel` bleibt im selben Browser und Ursprung und trägt keine schützenswerten Daten.
 - `/karte` zeigt nur Rahmeneinsätze, die der angemeldete Nutzer sehen darf; eine ID aus dem Kanal wird wie jede Anfrage serverseitig geprüft.
+
+## Umsetzung
+
+- Schritt 1 (Stammdaten live): `feature/stammdaten-live`.
+- Schritt 2 (Kartenfenster, Knopf „Karte“, Kopplung, Manifest-Shortcut): `feature/kartenfenster`.
+- Schritt 3 (Sprung zum eigenen neuen Einsatz, Schloss), Schritt 4 (Konflikthinweis, Betriebsdoku) folgen.
 
 ## Offene Fragen
 

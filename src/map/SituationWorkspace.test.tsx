@@ -10,6 +10,7 @@ import {
   Providers,
   render,
   routerRefresh,
+  routerReplace,
   screen,
   waitFor,
   within,
@@ -18,6 +19,7 @@ import type { MarkerSpec } from "./adapter";
 import { fakeMapAdapterFactory } from "./adapter.fixtures";
 import { aKmlUrlOverlay, anImageOverlay, SYMBOL } from "./map-objects.fixtures";
 import {
+  NO_MAIN_WINDOW,
   SituationWorkspace,
   type SituationWorkspaceProps,
 } from "./SituationWorkspace";
@@ -48,6 +50,7 @@ import {
   setDefaultView,
 } from "./SituationWorkspace.fixtures";
 import { aSymbol } from "./symbol.fixtures";
+import { CHANNEL_NAME, openWindowLink } from "./window-link";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -657,6 +660,226 @@ describe("SituationWorkspace", () => {
           name: "Einsatz hier anlegen",
         }),
       ).toBeNull();
+    });
+  });
+
+  describe("Mehrfensterbetrieb (Spezifikation 17)", () => {
+    /** Das andere Fenster dieses Rechners, wie es über den Kanal spricht. */
+    function otherWindow(role: "main" | "map", frameOperationId = "op-x") {
+      const received: unknown[] = [];
+      const channel = new BroadcastChannel(CHANNEL_NAME);
+      channel.addEventListener("message", (e) => received.push(e.data));
+      const link = openWindowLink({ role, frameOperationId, channel });
+      return { link, received };
+    }
+
+    it("shows only the map with its panel in the map window, without the main views and without „Karte“", async () => {
+      stubMatchMedia(true);
+      renderWorkspace({ windowRole: "map" });
+
+      expect(pane("map")).toBeInTheDocument();
+      expect(mapPanel("Kartenzeichen")).toBeVisible();
+      expect(pane("etb")).toBeNull();
+      expect(pane("incidents")).toBeNull();
+      expect(screen.queryByRole("button", { name: "ETB" })).toBeNull();
+      expect(
+        within(screen.getByTestId("desktop-header")).queryByRole("button", {
+          name: "Karte",
+        }),
+      ).toBeNull();
+    });
+
+    it("opens the map window from „Karte“ in the main window, only on click", async () => {
+      stubMatchMedia(true);
+      const created = { location: { href: "about:blank" }, focus: vi.fn() };
+      const open = vi.fn(() => created);
+      vi.stubGlobal("open", open);
+      renderWorkspace();
+      expect(open).not.toHaveBeenCalled();
+
+      await userEvent.click(
+        within(screen.getByTestId("desktop-header")).getByRole("button", {
+          name: "Karte",
+        }),
+      );
+
+      expect(open).toHaveBeenCalledWith("", "einsatz-karte");
+      expect(created.location.href).toBe("/rahmeneinsaetze/op-x/karte");
+    });
+
+    it("hides its own map and „Lagekarte“ in the main window while a map window is open", async () => {
+      stubMatchMedia(true);
+      renderWorkspace();
+      expect(pane("map")).toBeInTheDocument();
+
+      const map = otherWindow("map");
+
+      await waitFor(() => expect(pane("map")).toBeNull());
+      expect(screen.queryByRole("button", { name: "Lagekarte" })).toBeNull();
+      expect(pane("etb")).toBeVisible();
+      map.link.close();
+    });
+
+    it("keeps its map on a phone even with a map window", async () => {
+      stubMatchMedia(false);
+      renderWorkspace();
+      const map = otherWindow("map");
+      await waitFor(() => expect(map.link.peer().open).toBe(true));
+
+      expect(pane("map")).toBeInTheDocument();
+      map.link.close();
+    });
+
+    it("opens „Neuer Einsatz“ in the main window when the map window asks for an Einsatz there", async () => {
+      stubMatchMedia(true);
+      renderWorkspace();
+      const map = otherWindow("map");
+      await waitFor(() => expect(pane("map")).toBeNull());
+
+      act(() =>
+        map.link.send({
+          kind: "create-incident-at",
+          frameOperationId: "op-x",
+          lat: 0.01,
+          lng: 0.02,
+        }),
+      );
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "Neuer Einsatz",
+      });
+      expect(within(dialog).getByLabelText("Ort")).toHaveValue(
+        "0.01000, 0.02000",
+      );
+      map.link.close();
+    });
+
+    it("sends „Einsatz hier anlegen“ from the map window to the main window", async () => {
+      stubMatchMedia(true);
+      const main = otherWindow("main");
+      const built = renderWorkspace({ windowRole: "map" });
+      await waitFor(() => expect(main.link.peer().open).toBe(true));
+      await waitFor(() => expect(built.captured.options).toBeDefined());
+      act(() =>
+        built.captured.options!.onBareMapClick!({ lat: 0.01, lng: 0.02 }),
+      );
+      await waitFor(() => expect(built.drawn.location).not.toBeNull());
+
+      await userEvent.click(
+        within(built.drawn.location!.content).getByRole("button", {
+          name: "Einsatz hier anlegen",
+        }),
+      );
+
+      await waitFor(() =>
+        expect(main.received).toContainEqual({
+          kind: "create-incident-at",
+          frameOperationId: "op-x",
+          lat: 0.01,
+          lng: 0.02,
+        }),
+      );
+      expect(
+        screen.queryByRole("dialog", { name: "Neuer Einsatz" }),
+      ).toBeNull();
+      main.link.close();
+    });
+
+    it("says so in the map window when there is no main window to send to", async () => {
+      stubMatchMedia(true);
+      const built = renderWorkspace({ windowRole: "map" });
+      await waitFor(() => expect(built.captured.options).toBeDefined());
+      act(() =>
+        built.captured.options!.onBareMapClick!({ lat: 0.01, lng: 0.02 }),
+      );
+      await waitFor(() => expect(built.drawn.location).not.toBeNull());
+
+      await userEvent.click(
+        within(built.drawn.location!.content).getByRole("button", {
+          name: "Einsatz hier anlegen",
+        }),
+      );
+
+      expect(await screen.findByText(NO_MAIN_WINDOW)).toBeInTheDocument();
+    });
+
+    it("brings the Einsatzstelle of an Einsatz opened in the main window into view in the map window", async () => {
+      stubMatchMedia(true);
+      const { props } = buildProps({
+        symbols: [aSymbol({ id: "s1", lat: 48.98, lng: 9.29 })],
+      });
+      props.incidents.incidents = [
+        {
+          id: "i1",
+          number: 1,
+          title: "Läufer km 23",
+          keyword: null,
+          address: null,
+          mapSymbolId: "s1",
+          sectionId: null,
+          reporter: null,
+          reportedAt: "2026-11-30T10:00:00.000Z",
+          openedAt: "2026-11-30T10:00:00.000Z",
+          closedAt: null,
+          closed: false,
+          entries: [],
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+      const map = otherWindow("map");
+      await waitFor(() => expect(pane("map")).toBeNull());
+
+      await selectMainView("Einsätze");
+      await userEvent.click(
+        within(pane("incidents")).getByRole("button", { name: /^E 1 / }),
+      );
+
+      await waitFor(() =>
+        expect(map.received).toContainEqual({
+          kind: "show",
+          frameOperationId: "op-x",
+          lat: 48.98,
+          lng: 9.29,
+        }),
+      );
+      map.link.close();
+    });
+
+    it("jumps in the map window to what the main window shows", async () => {
+      stubMatchMedia(true);
+      const built = renderWorkspace({ windowRole: "map" });
+      const main = otherWindow("main");
+      await waitFor(() => expect(built.captured.options).toBeDefined());
+
+      act(() =>
+        main.link.send({
+          kind: "show",
+          frameOperationId: "op-x",
+          lat: 48.98,
+          lng: 9.29,
+        }),
+      );
+
+      await waitFor(() =>
+        expect(built.adapter.setView).toHaveBeenCalledWith(
+          expect.objectContaining({ lat: 48.98, lng: 9.29 }),
+        ),
+      );
+      main.link.close();
+    });
+
+    it("follows the main window to another Rahmeneinsatz", async () => {
+      stubMatchMedia(true);
+      renderWorkspace({ windowRole: "map" });
+      const replace = vi.mocked(routerReplace);
+      replace.mockClear();
+
+      const main = otherWindow("main", "op-y");
+
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledWith("/rahmeneinsaetze/op-y/karte"),
+      );
+      main.link.close();
     });
   });
 
