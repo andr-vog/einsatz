@@ -412,27 +412,86 @@ describe("IncidentForm", () => {
       expect(onLocate).toHaveBeenCalledWith("Hauptstraße 12/3");
     });
 
-    it("is not offered when editing", () => {
-      render(
-        <IncidentForm
-          initial={{
-            title: "Läufer",
-            keyword: null,
-            address: "Hauptstraße 23",
-            reporter: null,
-            reportedAt: "2026-11-29T13:05:00.000Z",
-            reportedTime: "14:05",
-          }}
-          siteOptions={SITES}
-          submitLabel="Speichern"
-          onLocate={async () => ({ hit: HIT })}
-          onSubmit={async () => ({})}
-          onCancel={() => {}}
-        />,
-      );
-      expect(
-        screen.queryByRole("button", { name: "Auf Karte suchen" }),
-      ).toBeNull();
+    describe("when editing", () => {
+      const W3W = "///gefüllt.kleiner.nachmittag";
+      const RESOLVED = {
+        hit: { label: W3W, lat: 53.55108, lng: 9.993684 },
+        what3words: true as const,
+        address: "Plan 1, 20095 Hamburg (///gefüllt.kleiner.nachmittag)",
+      };
+
+      function renderEditing(
+        onLocate: (
+          address: string,
+        ) => Promise<typeof RESOLVED | { error: string }>,
+      ) {
+        const onSubmit = vi.fn(async () => ({}));
+        render(
+          <IncidentForm
+            initial={{
+              title: "Läufer",
+              keyword: null,
+              address: "Hauptstraße 23",
+              reporter: null,
+              reportedAt: "2026-11-29T13:05:00.000Z",
+              reportedTime: "14:05",
+            }}
+            siteOptions={SITES}
+            currentSiteId="s1"
+            submitLabel="Speichern"
+            onLocate={onLocate}
+            onSubmit={onSubmit}
+            onCancel={() => {}}
+          />,
+        );
+        return onSubmit;
+      }
+
+      it("puts the Einsatzstelle at the What3Words square and notes it in the Ort", async () => {
+        const onLocate = vi.fn(async () => RESOLVED);
+        const onSubmit = renderEditing(onLocate);
+        await userEvent.clear(screen.getByLabelText("Ort"));
+        await userEvent.type(screen.getByLabelText("Ort"), W3W);
+        expect(onLocate).not.toHaveBeenCalled();
+
+        await search();
+
+        expect(await screen.findByText(`What3Words: ${W3W}`)).toBeVisible();
+        expect(screen.getByLabelText("Ort")).toHaveValue(RESOLVED.address);
+        expect(siteSelect()).toHaveValue(
+          "Einsatzstelle an die What3Words-Adresse",
+        );
+        await userEvent.click(
+          screen.getByRole("button", { name: "Speichern" }),
+        );
+        expect(submitted(onSubmit)).toMatchObject({
+          address: RESOLVED.address,
+          site: { lat: 53.55108, lng: 9.993684 },
+        });
+      });
+
+      it("puts it exactly at a coordinate without searching", async () => {
+        const onLocate = vi.fn(async () => RESOLVED);
+        renderEditing(onLocate);
+        await userEvent.clear(screen.getByLabelText("Ort"));
+        await userEvent.type(screen.getByLabelText("Ort"), "53.55108, 9.99368");
+
+        await search();
+
+        expect(onLocate).not.toHaveBeenCalled();
+        expect(siteSelect()).toHaveValue("Einsatzstelle an die Koordinate");
+      });
+
+      it("goes back to the current Einsatzstelle when the Ort changes afterwards", async () => {
+        renderEditing(async () => RESOLVED);
+        await userEvent.clear(screen.getByLabelText("Ort"));
+        await userEvent.type(screen.getByLabelText("Ort"), W3W);
+        await search();
+
+        await userEvent.type(screen.getByLabelText("Ort"), "x");
+
+        expect(siteSelect()).toHaveValue("UHSt 3");
+      });
     });
   });
 });
