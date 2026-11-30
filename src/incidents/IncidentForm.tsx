@@ -12,12 +12,7 @@ import {
 import { type FormEvent, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
-import {
-  formatDecimalDegrees,
-  isMarkedWhat3Words,
-  parseCoordinates,
-  WHAT3WORDS_NOT_RESOLVED,
-} from "@/map/coordinates";
+import { formatDecimalDegrees, parseCoordinates } from "@/map/coordinates";
 import { reportedAtFromTime } from "./incident";
 
 /** Die Angaben eines Einsatzes, wie das Formular sie abgibt. */
@@ -69,6 +64,21 @@ export interface SiteOption {
   id: string;
   label: string;
 }
+
+/** Woher der Treffer von „Auf Karte suchen“ kommt. */
+type FoundKind = "address" | "coordinate" | "what3words";
+
+const FOUND_TEXT: Record<FoundKind, string> = {
+  address: "Gefunden",
+  coordinate: "Koordinate erkannt",
+  what3words: "What3Words",
+};
+
+const FOUND_PLACE: Record<FoundKind, string> = {
+  address: "gefundenen Adresse",
+  coordinate: "Koordinate",
+  what3words: "What3Words-Adresse",
+};
 
 const NONE = "none";
 const NEW = "new";
@@ -122,9 +132,9 @@ export function IncidentForm({
   );
   const [freeText, setFreeText] = useState("");
   const [sectionId, setSectionId] = useState(initial?.sectionId ?? NO_SECTION);
-  const [found, setFound] = useState<
-    (SiteHit & { coordinate: boolean }) | null
-  >(null);
+  const [found, setFound] = useState<(SiteHit & { kind: FoundKind }) | null>(
+    null,
+  );
   const [locateHint, setLocateHint] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
 
@@ -145,21 +155,22 @@ export function IncidentForm({
       setFound({
         label: formatDecimalDegrees(coordinate),
         ...coordinate,
-        coordinate: true,
+        kind: "coordinate",
       });
       setSite(FOUND);
       setLocateHint(null);
-      return;
-    }
-    if (isMarkedWhat3Words(address)) {
-      setLocateHint(WHAT3WORDS_NOT_RESOLVED);
       return;
     }
     setLocating(true);
     try {
       const result = await onLocate(address.trim());
       if ("hit" in result) {
-        setFound({ ...result.hit, coordinate: false });
+        setFound({
+          ...result.hit,
+          kind: result.what3words ? "what3words" : "address",
+        });
+        // Der Vermerk mit Straße und What3Words-Adresse wird der Ort.
+        if (result.address) setAddress(result.address);
         setSite(FOUND);
         setLocateHint(null);
       } else {
@@ -256,8 +267,7 @@ export function IncidentForm({
         </Group>
         {found && (
           <Text size="sm" role="status">
-            {found.coordinate ? "Koordinate erkannt" : "Gefunden"}:{" "}
-            {found.label}
+            {FOUND_TEXT[found.kind]}: {found.label}
           </Text>
         )}
         {locateHint && (
@@ -277,9 +287,7 @@ export function IncidentForm({
               ? [
                   {
                     value: FOUND,
-                    label: found.coordinate
-                      ? "Neues Zeichen an der Koordinate"
-                      : "Neues Zeichen an der gefundenen Adresse",
+                    label: `Neues Zeichen an der ${FOUND_PLACE[found.kind]}`,
                   },
                 ]
               : []),
