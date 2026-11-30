@@ -9,7 +9,11 @@ import { EntryForm } from "@/journal/EntryForm";
 import { DEFAULT_CHANNEL } from "@/journal/EntryRouteFields";
 import { type EntryContent, NO_ROUTE } from "@/journal/entry-route";
 import { isAutomaticEntry } from "@/journal/entry-type";
-import { JournalEntry, type JournalEntryView } from "@/journal/JournalEntry";
+import {
+  JournalEntry,
+  type JournalEntryView,
+  shownNumber,
+} from "@/journal/JournalEntry";
 import { useEntryRouteMemory } from "@/journal/useEntryRouteMemory";
 import { SHOW_END, useScrollToEnd } from "@/journal/useScrollToEnd";
 
@@ -187,7 +191,7 @@ export function JournalPanel({
         <ConfirmationModal
           opened={annulConfirmationOpen}
           onClose={annulConfirmation.close}
-          title={`Eintrag #${annulTarget.number} annullieren`}
+          title={`Eintrag #${shownNumber(annulTarget)} annullieren`}
           confirmLabel="Annullieren"
           onConfirm={() => onAnnul(annulTarget.id)}
         >

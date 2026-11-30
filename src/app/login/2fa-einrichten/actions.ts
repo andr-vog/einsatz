@@ -77,5 +77,5 @@ export async function finishEnrollmentAction(): Promise<void> {
     ip,
     "Passwort und TOTP",
   );
-  redirect("/rahmeneinsaetze");
+  redirect("/");
 }

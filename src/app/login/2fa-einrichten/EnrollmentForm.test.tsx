@@ -43,6 +43,22 @@ describe("EnrollmentForm", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Codes notiert, weiter" }),
-    ).toHaveAttribute("href", "/rahmeneinsaetze");
+    ).toHaveAttribute("href", "/");
+  });
+
+  it("leads on to an explicitly given place instead of the start page", async () => {
+    render(
+      <EnrollmentForm
+        action={async () => ({ recoveryCodes: ["AAAA-BBBB-00"] })}
+        uri={URI}
+        secret="JBSWY3DPEHPK3PXP"
+        next="/account"
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Code aus der App/), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+    expect(
+      await screen.findByRole("link", { name: "Codes notiert, weiter" }),
+    ).toHaveAttribute("href", "/account");
   });
 });

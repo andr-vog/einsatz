@@ -91,7 +91,7 @@ export function expectPageForEinsatzleiterMobil<P>(
  * Registers tests for a step of the login after the password (second factor,
  * setting it up): without a valid Vor-Anmeldung the caller goes back to the
  * login, with one (`withChallenge` sets it up) the page renders, and a
- * signed-in caller goes to the overview.
+ * signed-in caller goes to the start page.
  */
 export function expectPageRequiresLoginChallenge<P>(
   page: (props: P) => unknown,
@@ -110,10 +110,10 @@ export function expectPageRequiresLoginChallenge<P>(
       expect(await visit(page, props)).toBe("rendered");
     });
 
-    it("sends a signed-in caller to the overview", async () => {
+    it("sends a signed-in caller to the start page", async () => {
       await actAs("fuehrung");
       expect(await visit(page, props)).toEqual({
-        redirectTo: "/rahmeneinsaetze",
+        redirectTo: "/",
       });
     });
   });

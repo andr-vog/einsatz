@@ -113,7 +113,8 @@ const commands = {
       .locator("input[name=password]")
       .fill(process.env.DEV_SEED_PASSWORD || "dev-seed-passwort");
     await page.getByRole("button", { name: "Anmelden" }).click();
-    await page.waitForURL(/\/(rahmeneinsaetze|login\/zweiter-faktor)$/, {
+    // Nach der Anmeldung geht es auf die Startseite „/“.
+    await page.waitForURL(/:\d+\/(login\/zweiter-faktor)?$/, {
       timeout: 30_000,
     });
     if (page.url().endsWith("/login/zweiter-faktor")) {
@@ -123,7 +124,7 @@ const commands = {
       }).trim();
       await page.locator("input[name=code]").fill(code);
       await page.getByRole("button", { name: "Bestätigen" }).click();
-      await page.waitForURL("**/rahmeneinsaetze", { timeout: 30_000 });
+      await page.waitForURL(/:\d+\/$/, { timeout: 30_000 });
     }
     return page.url();
   },

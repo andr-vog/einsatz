@@ -148,7 +148,7 @@ timeout 300 node --env-file=.env .claude/skills/run-einsatz/driver.mjs < "${TMPD
 
 | command | what it does |
 |---|---|
-| `login [admin\|fuehrung\|mitarbeit]` | drops cookies, logs in as `<account>@dev.local` (default `admin`), enters the TOTP code from `npm run -s dev:totp` when asked, waits for `/rahmeneinsaetze` |
+| `login [admin\|fuehrung\|mitarbeit]` | drops cookies, logs in as `<account>@dev.local` (default `admin`), enters the TOTP code from `npm run -s dev:totp` when asked, waits for the start page `/` |
 | `nav <path>` | goes to the path, relative to `BASE_URL` |
 | `click <sel>` / `wait-for <sel>` | acts on or waits for the first match (30 s timeout) |
 | `fill <sel> <text>` | fills an input. Quote the selector as `'…'` if it contains spaces |

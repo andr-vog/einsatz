@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { JournalEntryView } from "@/journal/JournalEntry";
-import { mergeJournals } from "@/journal/merged-journal";
+import { labelFrameJournal, mergeJournals } from "@/journal/merged-journal";
 import type { RenderedArea } from "@/map/SituationMap";
 import type {
   WorkspaceImageOverlay,
@@ -335,7 +335,14 @@ export default async function LageansichtPage({
       tileUrl={tileUrl}
       attribution={attribution}
       symbols={symbols}
-      journalEntries={single ? mergeJournals(entries, single.entries) : entries}
+      journalEntries={
+        single
+          ? mergeJournals(entries, single.entries)
+          : // Aus einem Einzeleinsatz erweitert: die Nummern bleiben „R …“.
+            entries.some((e) => e.type === "rahmeneinsatz-erweitert")
+            ? labelFrameJournal(entries)
+            : entries
+      }
       correspondents={correspondents}
       onAddJournalEntry={
         single

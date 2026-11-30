@@ -77,5 +77,5 @@ export async function loginAction(
     redirect("/login/2fa-einrichten");
   }
   await signInBrowser(user, ip, "Passwort");
-  redirect("/rahmeneinsaetze");
+  redirect("/");
 }

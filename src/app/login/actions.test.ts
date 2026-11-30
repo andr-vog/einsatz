@@ -260,6 +260,11 @@ describe("loginAction with a second factor", () => {
     });
   });
 
+  it("sends Mitarbeit without TOTP to the start page", async () => {
+    expect(await loginTo("anna")).toMatchObject({ redirectTo: "/" });
+    expect(state.cookieJar.get("einsatz_session")).toBeDefined();
+  });
+
   it("asks anyone with TOTP for the second factor, Mitarbeit too", async () => {
     await enableTotp(db(), annaId);
     expect(await loginTo("anna")).toMatchObject({
