@@ -31,13 +31,14 @@ Orte werden im Einsatz oft als Koordinaten oder What3Words-Adresse durchgegeben 
   - Grad und Dezimalminuten, Grad/Minuten/Sekunden,
   - MGRS/UTM mit oder ohne Leerzeichen.
 - Eine What3Words-Adresse (drei Wörter mit Punkten, optional mit „///“) wird erkannt und nur auf Knopfdruck aufgelöst; der Treffer erscheint wie ein Adresstreffer als **Suchtreffer**.
-- Beim Anlegen und Bearbeiten eines Einsatzes nimmt das Feld „Ort“ dieselben Formate an. „Auf Karte suchen“ setzt die Einsatzstelle dann exakt an den Punkt; für Koordinaten ohne Netzanfrage, für What3Words über den Dienst.
+- Beim Anlegen und Bearbeiten eines Einsatzes nimmt das Feld „Ort“ dieselben Formate an. „Auf Karte suchen“ setzt die Einsatzstelle dann exakt an den Punkt; für Koordinaten ohne Netzanfrage, für What3Words über den Dienst. Beim Bearbeiten wird eine eigene Einsatzstelle dorthin verschoben (im technischen Protokoll vermerkt), sonst entsteht dort eine neue eigene; ein bisher gewähltes Kartenzeichen bleibt stehen. Drei Wörter ohne „///“ fragen erst What3Words und, wenn es sie nicht kennt oder nicht eingerichtet ist, die Adresssuche („Joh.Seb.Bach“ kann eine Adresse sein). Ohne Schlüssel oder bei einem Fehler gibt es einen Hinweis; Ort und Einsatzstelle bleiben, wie sie sind.
 - Eine What3Words-Adresse wird zusätzlich in Straße und Hausnummer übersetzt und so im Ort des Einsatzes vermerkt, z. B. „Mönckebergstraße 7, Hamburg (///gefüllt.kleiner.nachmittag)“, damit Kräfte ohne What3Words-App den Ort lesen können. What3Words selbst liefert keine vollständige Straßenadresse, nur den nächstgelegenen Ort; Straße und Hausnummer kommen aus der Rückwärtssuche (Photon, `/reverse`) am aufgelösten Punkt.
 
 ### Speicherung und Dokumentation
 - Das Dokumentationsformat für Koordinaten ist **Dezimalgrad (WGS 84)**. Die Anwendung speichert Positionen nur so; Grad/Minuten, MGRS und What3Words werden nur bei der Anzeige umgerechnet.
 - Stammt eine Koordinate aus einer What3Words-Adresse, wird sie nicht über 30 Tage hinaus als Ableitung der What3Words-Adresse zwischengespeichert; gespeichert wird die Koordinate zu Dokumentationszwecken (Einsatzstelle, ETB).
 - Wird zu einer Koordinate die What3Words-Adresse ermittelt, dürfen beide gemeinsam gespeichert werden (z. B. im Ort eines Einsatzes).
+- Beim Ort eines Einsatzes wird die What3Words-Adresse nur im Ort-Text vermerkt, im Format „Straße Hausnummer, Ort (///wort.wort.wort)“; findet die Rückwärtssuche nichts, „nahe <nächster Ort aus What3Words> (///wort.wort.wort)“ oder nur „(///wort.wort.wort)“. Die Einsatzstelle wird wie jede Position als Koordinate gespeichert. Weitere What3Words-Daten (ein Koordinaten-Cache, eine eigene Tabelle) gibt es nicht.
 
 ### Externe Dienste nur auf Knopfdruck
 - What3Words und die Adress-Rückwärtssuche werden, wie die Adresssuche, nur auf ausdrücklichen Knopfdruck angefragt; ohne Klick verlässt kein Ort die Anwendung.
@@ -62,7 +63,7 @@ Orte werden im Einsatz oft als Koordinaten oder What3Words-Adresse durchgegeben 
 
 1. **Koordinaten ohne Netz:** Erkennen und Umrechnen von Dezimalgrad, Grad/Minuten(/Sekunden) und MGRS/UTM als reine Funktionen; Standortanzeige auf der Lagekarte (auch im Ansichtslink) mit Kopieren-Knöpfen; Kartensuche und „Auf Karte suchen“ im Formular eines Einsatzes springen bei Koordinaten ohne Netzanfrage zum Punkt. Eine What3Words-Eingabe wird nur erkannt.
 2. **What3Words-Dienst:** serverseitige Anbindung mit `W3W_API_KEY`, Startprüfung, Rate-Limit und Fehler-Degradierung; What3Words in Standortanzeige und Kartensuche auf Knopfdruck, dazu die Rückwärtssuche.
-3. **Einsatz mit Koordinate oder What3Words als Ort:** Auflösen im Formular eines Einsatzes, Vermerk von Straße und Hausnummer, „Einsatz hier anlegen“ aus der Standortanzeige.
+3. **Einsatz mit Koordinate oder What3Words als Ort:** Auflösen im Formular eines Einsatzes, Vermerk von Straße und Hausnummer, „Einsatz hier anlegen“ aus der Standortanzeige. „Einsatz hier anlegen“ öffnet „Neuer Einsatz“ aus `13` mit dem Punkt als Ort (Dezimalgrad) und neuer Einsatzstelle, ohne Netzanfrage; angeboten wird es, wo auch „Neuer Einsatz“ geht (nicht in Vorbereitung, nicht abgeschlossen, nicht im Einzeleinsatz, nicht im Ansichtslink).
 4. **Datenschutzerklärung und README:** neue Dienste und übertragene Daten, Einrichtung von `W3W_API_KEY`.
 
 ## Akzeptanzkriterien

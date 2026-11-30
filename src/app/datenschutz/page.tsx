@@ -251,9 +251,10 @@ export default function DatenschutzPage() {
           </Text>
           <Text>
             Ebenso nur auf Knopfdruck („Nächste Adresse“ in der Standortanzeige
-            der Lagekarte) übermittelt der Server die Koordinaten des
-            angeklickten Punkts an „photon.komoot.io“, um die nächste Adresse zu
-            ermitteln. Über Ansichtslinks ist das nicht verfügbar.
+            der Lagekarte, oder „Auf Karte suchen“ für eine What3Words-Adresse
+            im Ort eines Einsatzes) übermittelt der Server die Koordinaten des
+            Punkts an „photon.komoot.io“, um die nächste Adresse zu ermitteln.
+            Über Ansichtslinks ist das nicht verfügbar.
           </Text>
         </Stack>
 
@@ -273,11 +274,19 @@ export default function DatenschutzPage() {
             Browser-IP-Adresse, sondern die des Servers übermittelt wird; ohne
             diese Knöpfe, also nur auf Knopfdruck, verlässt kein Ort die
             Anwendung. Über einen Ansichtslink ist What3Words nicht verfügbar.
-            Die Ergebnisse werden nur angezeigt und nicht gespeichert. Für das
-            Vereinigte Königreich besteht ein Angemessenheitsbeschluss der
-            EU-Kommission (Art. 45 DSGVO). Rechtsgrundlage ist unser
+            Für das Vereinigte Königreich besteht ein Angemessenheitsbeschluss
+            der EU-Kommission (Art. 45 DSGVO). Rechtsgrundlage ist unser
             berechtigtes Interesse an einer eindeutigen Ortsangabe im Einsatz
             (Art. 6 Abs. 1 lit. f DSGVO).
+          </Text>
+          <Text>
+            Steht im Ort eines Einsatzes eine What3Words-Adresse, übermittelt
+            der Server die drei Wörter nur auf Knopfdruck („Auf Karte suchen“)
+            an What3Words. Zur Dokumentation des Einsatzes wird der Ort dann mit
+            Straße und What3Words-Adresse vermerkt und mit dem Einsatz
+            gespeichert, die Einsatzstelle als Koordinate. Darüber hinaus werden
+            keine weiteren What3Words-Daten gespeichert; Ergebnisse in der
+            Standortanzeige und der Kartensuche werden nur angezeigt.
           </Text>
         </Stack>
 

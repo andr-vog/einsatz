@@ -219,6 +219,36 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
+  it("says that the Ort of an Einsatz is resolved over What3Words only on request and keeps the address for documentation", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /Ort eines Einsatzes/,
+        /„Auf Karte suchen“/,
+        /drei Wörter/,
+        /nur auf Knopfdruck/,
+        /Dokumentation/,
+        /keine weiteren What3Words-Daten/,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      paragraphsWith(
+        /Die Ergebnisse werden nur angezeigt und nicht gespeichert/,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("names the nearest address for the Ort of an Einsatz too", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /„Nächste Adresse“/,
+        /What3Words-Adresse im Ort eines Einsatzes/,
+        /photon\.komoot\.io/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
   it("numbers its sections in order and points to the right ones", () => {
     render(<DatenschutzPage />);
     const numbers = screen
