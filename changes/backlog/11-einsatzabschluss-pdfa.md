@@ -44,11 +44,19 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 - Empfängeradressen validieren; keine Header-Injection über Betreff oder Namen.
 - Der Versand ist eine Schnittstelle zu einem Fremdsystem (Mailserver). Laut `00-uebersicht.md` sind solche Schnittstellen außer Traccar nicht vorgesehen; diese Ausnahme ist bewusst aufgenommen.
 
-## Offene Fragen
+## Entscheidungen (30.11.2026)
 
-- Bleibt „Wieder öffnen“ erhalten (dann mit neuer PDF-Fassung beim erneuten Abschließen) oder entfällt es, sodass „abgeschlossen“ endgültig ist?
-- Wo liegen die PDFs: in der Datenbank (vgl. `uploads-in-postgres.md`) oder im Uploads-Volume?
-- Welche PDF/A-Bibliothek? Sie muss gepflegt sein und PDF/A-Konformität (eingebettete Schriften, XMP-Metadaten, Farbprofil) sicherstellen; Prüfung mit veraPDF in den Tests oder in der CI.
+- **Abschluss endgültig:** „Wieder öffnen“ für Rahmeneinsätze entfällt; es gibt genau ein Archiv je Rahmeneinsatz, keine Fassungen. Einsätze unter einem aktiven Rahmeneinsatz lassen sich weiter wieder öffnen.
+- **Ablage in der Datenbank** (`frame_operation_archives`, `bytea`), damit das Archiv im Datenbank-Backup liegt; Trigger sperren Ändern, Löschen und Leeren.
+- **Bibliothek:** `pdfkit` mit `subset: "PDF/A-2b"` und eingebetteter Liberation Sans (OFL). veraPDF prüft in der CI ein Beispiel-Archiv (`npm run ci:archive-sample`).
+- **Reihenfolge:** Erst Archiv, Download und Schreibschutz (dieser Schritt); der Versand per E-Mail folgt als eigener Schritt.
+- **Schreibschutz:** zentral in `frameOperationAction` und `handleUpload`, dazu im Domänencode für ETB und Stärke (`lockJournalOfFrameOperation`). Ausnahmen (`whenClosed`) nur für die Übergänge selbst und „Archiv erzeugen“.
+
+## Offen
+
+- Annullierungen speichern heute weder Urheber noch Zeitpunkt; das Archiv zeigt sie daher nur als „ANNULLIERT“. Für die volle Anforderung braucht es eine Migration, die beides beim Annullieren festhält.
+- Optional: Stärkemeldungen mit Summenverlauf und ein Kartenausschnitt zum Abschlusszeitpunkt.
+- Versand per E-Mail (Abschnitt „Versand per E-Mail“).
 
 ## Akzeptanzkriterien
 
