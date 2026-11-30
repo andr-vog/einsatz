@@ -1,6 +1,7 @@
 import {
-  bandSouthLatitude,
+  bandLatitudes,
   centralMeridianNorthing,
+  fitsBand,
   fromUtm,
   toUtm,
 } from "./utm";
@@ -74,18 +75,13 @@ export function parseMgrs(text: string): LatLng | null {
   const easting = (column + 1) * SQUARE + within(eastDigits);
   const northingInCycle = rowIndex * SQUARE + within(northDigits);
 
-  const south = bandSouthLatitude(band);
-  if (south === null) return null;
-  const bandNorth = band === "X" ? 84 : south + 8;
+  const limits = bandLatitudes(band);
+  if (limits === null) return null;
   // Die Zeilenbuchstaben wiederholen sich alle 2000 km; ein Band ist kürzer.
-  const bandMiddle = centralMeridianNorthing((south + bandNorth) / 2);
+  const bandMiddle = centralMeridianNorthing((limits.south + limits.north) / 2);
   const cycles = Math.round((bandMiddle - northingInCycle) / ROW_CYCLE);
   const northing = northingInCycle + cycles * ROW_CYCLE;
 
   const position = fromUtm(zone, band >= "N", easting, northing);
-  // Ein grob genanntes Quadrat darf mit seiner Mitte knapp über das Band ragen.
-  if (position.lat < south - 0.5 || position.lat > bandNorth + 0.5) {
-    return null;
-  }
-  return position;
+  return fitsBand(position.lat, band) ? position : null;
 }
