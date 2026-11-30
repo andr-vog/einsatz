@@ -341,7 +341,9 @@ describe("IncidentForm", () => {
 
       expect(onLocate).not.toHaveBeenCalled();
       expect(
-        screen.getByText("What3Words-Adressen werden noch nicht aufgelöst."),
+        screen.getByText(
+          "What3Words als Ort folgt; in der Kartensuche lässt sich die Adresse schon auflösen.",
+        ),
       ).toBeVisible();
       expect(siteSelect()).toHaveValue("Keine");
     });
