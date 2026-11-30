@@ -59,3 +59,15 @@ jobs:
           exit 1
 
       - run: npm run check
+
+      # Das Archiv eines Rahmeneinsatzes muss PDF/A-2b sein (Backlog 11).
+      # veraPDF ist die Referenzprüfung; es braucht Java und läuft daher hier
+      # im Container statt in Vitest. Das Image ist auf seinen Digest gepinnt.
+      - name: Archiv-PDF mit veraPDF prüfen
+        run: |
+          mkdir -p "$RUNNER_TEMP/archiv"
+          npm run -s ci:archive-sample -- "$RUNNER_TEMP/archiv/beispiel.pdf"
+          docker run --rm -v "$RUNNER_TEMP/archiv:/data" \
+            verapdf/cli@sha256:3252b49319482369382ab44bcc661d5f7ac6f14d0d5d84a62df2d89b936c28c0 \
+            --flavour 2b --format text /data/beispiel.pdf | tee "$RUNNER_TEMP/archiv/verapdf.txt"
+          grep -q '^PASS ' "$RUNNER_TEMP/archiv/verapdf.txt"
