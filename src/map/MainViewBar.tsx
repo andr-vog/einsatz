@@ -24,14 +24,20 @@ export function MainViewBar({
   activeView,
   onSelect,
   newEtbEntries,
+  withoutIncidents = false,
 }: {
   activeView: MainView;
   onSelect: (view: MainView) => void;
   newEtbEntries: number;
+  /** Im Einzeleinsatz gibt es den Hauptbereich „Einsätze“ nicht. */
+  withoutIncidents?: boolean;
 }) {
+  const items = withoutIncidents
+    ? ITEMS.filter((item) => item.view !== "incidents")
+    : ITEMS;
   return (
     <div className="main-view-bar">
-      {ITEMS.map(({ view, label, Icon }) => {
+      {items.map(({ view, label, Icon }) => {
         const count = view === "etb" ? newEtbEntries : 0;
         return (
           <UnstyledButton

@@ -70,6 +70,13 @@ export interface SituationWorkspaceProps
   notConducted?: boolean;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
+  /**
+   * Ein Einzeleinsatz: ein ETB, keine Einsätze-Ansicht, Fahrzeuge werden dem
+   * einen Einsatz hinzugefügt und aus ihm entfernt.
+   */
+  single?: boolean;
+  /** „Zum Rahmeneinsatz erweitern“; nur für Admin und Führung. */
+  onExpand?: (() => Promise<ActionResult>) | null;
   /** Ändert den geplanten Beginn einer Vorbereitung; nur für Admin und Führung. */
   onChangePlannedStart?:
     | ((plannedStart: string) => Promise<ActionResult>)
@@ -172,6 +179,8 @@ export function SituationWorkspace({
   notConducted = false,
   onOpenService = null,
   onChangePlannedStart = null,
+  single = false,
+  onExpand = null,
   currentUsername,
   viewLinks,
   onCreateViewLink,
@@ -303,6 +312,7 @@ export function SituationWorkspace({
       activeView={mainView}
       onSelect={selectMainView}
       newEtbEntries={newEtbEntries}
+      withoutIncidents={single}
     />
   );
 
@@ -314,6 +324,8 @@ export function SituationWorkspace({
       notConducted={notConducted}
       onOpenService={onOpenService}
       onChangePlannedStart={onChangePlannedStart}
+      single={single}
+      onExpand={onExpand}
       viewLinks={viewLinks}
       onCreateViewLink={onCreateViewLink}
       onDeleteViewLink={onDeleteViewLink}
@@ -344,7 +356,7 @@ export function SituationWorkspace({
           onCloseSheet={closeSheet}
           closeSheetOnPhone={closeSheetOnPhone}
           now={now}
-          onOpenIncident={openIncident}
+          onOpenIncident={single ? undefined : openIncident}
         />
 
         <Box
@@ -419,6 +431,7 @@ export function SituationWorkspace({
         >
           <VehiclePanel
             {...vehicles}
+            singleIncident={single}
             vehicles={vehicles.vehicles.map((v) => {
               const symbol = mapProps.symbols.find(
                 (s) => s.id === v.mapSymbolId,
@@ -440,7 +453,7 @@ export function SituationWorkspace({
               const { lat, lng } = symbolPosition();
               return vehicles.onCreateSymbol(id, lat, lng);
             }}
-            incidents={openIncidents.map((i) => ({
+            incidents={(single ? [] : openIncidents).map((i) => ({
               id: i.id,
               number: i.number,
               title: i.title,

@@ -3,6 +3,7 @@ export type JournalEntryType =
   | "manuell"
   | "rahmeneinsatz-eröffnet"
   | "rahmeneinsatz-geschlossen"
+  | "rahmeneinsatz-erweitert"
   | "einsatz-eröffnet"
   | "einsatz-abgeschlossen"
   | "einsatz-wieder-geöffnet"

@@ -11,6 +11,7 @@ import {
   openPreparedFrameOperation,
   reopenFrameOperation,
 } from "@/server/frame-operations/frame-operation-lifecycle";
+import { expandToFrameOperation } from "@/server/incidents/single-incident";
 import { ValidationError } from "@/server/validation";
 import { frameOperationAction } from "./[id]/frame-operation-action";
 
@@ -48,6 +49,13 @@ export async function setPlannedStartAction(
     }
     await changePlannedStart(db, id, value, actor);
   });
+}
+
+/** „Zum Rahmeneinsatz erweitern“: aus dem Einzeleinsatz wird ein Rahmeneinsatz mit E 1. */
+export async function expandToFrameOperationAction(
+  frameOperationId: string,
+): Promise<ActionResult> {
+  return changeStatus(frameOperationId, expandToFrameOperation);
 }
 
 /** „Nicht durchgeführt“: schließt eine Vorbereitung ab, ohne sie zu eröffnen. */

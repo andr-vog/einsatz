@@ -10,6 +10,8 @@ import { traccarProblem } from "@/server/traccar/traccar";
 import { logoutAction } from "../account/actions";
 import {
   createFrameOperationAction,
+  createSingleIncidentAction,
+  locateSiteAction,
   prepareFrameOperationAction,
 } from "./actions";
 import {
@@ -41,6 +43,7 @@ export default async function FrameOperationsPage() {
       name: frameOperation.name,
       description: frameOperation.description,
       status: frameOperation.status,
+      kind: frameOperation.kind,
       plannedStart: frameOperation.plannedStart?.toISOString() ?? null,
       notConducted: frameOperation.notConducted,
       // Der Abschluss nennt die offenen Einsätze, die er mit abschließt.
@@ -59,6 +62,8 @@ export default async function FrameOperationsPage() {
         frameOperations={summaries}
         createAction={createFrameOperationAction}
         prepareAction={prepareFrameOperationAction}
+        createSingleAction={createSingleIncidentAction}
+        locateSite={locateSiteAction}
         onCloseFrameOperation={closeFrameOperationAction}
         onReopenFrameOperation={reopenFrameOperationAction}
         onOpenService={openPreparedFrameOperationAction}

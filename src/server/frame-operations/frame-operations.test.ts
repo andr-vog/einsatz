@@ -142,6 +142,21 @@ describe("frame operations repository", () => {
     });
   });
 
+  it("is a Rahmeneinsatz unless inserted as an Einzeleinsatz", async () => {
+    const db = await freshDb();
+    const frame = await insertFrameOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    const single = await insertFrameOperation(db, {
+      name: "Brand",
+      description: null,
+      kind: "single",
+    });
+    expect(frame.kind).toBe("frame");
+    expect((await getFrameOperation(db, single.id))?.kind).toBe("single");
+  });
+
   it("has no geplanter Beginn unless one is given", async () => {
     const db = await freshDb();
     const created = await insertFrameOperation(db, {

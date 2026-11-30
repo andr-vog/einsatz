@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
-import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  frameOperationKind,
+  lockOpenFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
 
 /**
@@ -44,7 +47,7 @@ export async function createSection(
   assertUuid(input.frameOperationId);
   const name = requireName(input.name);
   return db.transaction(async (tx) => {
-    await lockOpenFrameOperation(tx, input.frameOperationId);
+    await lockSectionsOf(tx, input.frameOperationId);
     const { rows } = await rejectingDuplicateName(() =>
       tx.query<Row>(
         `INSERT INTO sections (id, frame_operation_id, name)
@@ -72,7 +75,7 @@ export async function renameSection(
   return db.transaction(async (tx) => {
     const section = await getSection(tx, input.id);
     if (!section) throw new ValidationError("Abschnitt nicht gefunden.");
-    await lockOpenFrameOperation(tx, section.frameOperationId);
+    await lockSectionsOf(tx, section.frameOperationId);
     // NO KEY: Einsätze verweisen per Fremdschlüssel (FOR KEY SHARE) darauf.
     const { rows: locked } = await tx.query<Row>(
       `SELECT ${COLUMNS} FROM sections WHERE id = $1 FOR NO KEY UPDATE`,
@@ -133,5 +136,20 @@ async function rejectingDuplicateName<T>(write: () => Promise<T>): Promise<T> {
       );
     }
     throw err;
+  }
+}
+
+/** Warum ein Einzeleinsatz keine Abschnitte hat. */
+export const NO_SECTIONS_IN_SINGLE =
+  "Abschnitte gibt es erst nach „Zum Rahmeneinsatz erweitern“.";
+
+/**
+ * Sperrt den offenen Rahmeneinsatz für eine Änderung an seinen Abschnitten;
+ * ein Einzeleinsatz hat keine.
+ */
+async function lockSectionsOf(tx: Queryable, frameOperationId: string) {
+  await lockOpenFrameOperation(tx, frameOperationId);
+  if ((await frameOperationKind(tx, frameOperationId)) === "single") {
+    throw new ValidationError(NO_SECTIONS_IN_SINGLE);
   }
 }

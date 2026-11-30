@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { JournalEntryView } from "@/journal/JournalEntry";
+import { mergeJournals } from "@/journal/merged-journal";
 import type { RenderedArea } from "@/map/SituationMap";
 import type {
   WorkspaceImageOverlay,
@@ -46,6 +47,7 @@ import {
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import type { StationView } from "@/strength/StrengthPanel";
 import {
+  expandToFrameOperationAction,
   openPreparedFrameOperationAction,
   setPlannedStartAction,
 } from "../lifecycle-actions";
@@ -103,11 +105,13 @@ import {
 } from "./traccar-actions";
 import {
   acknowledgeSpeechRequestAction,
+  addVehicleToSingleIncidentAction,
   assignVehicleAction,
   createVehicleSymbolAction,
   deployVehicleAction,
   linkVehicleSymbolAction,
   releaseVehicleAction,
+  removeVehicleFromSingleIncidentAction,
   requestSpeechAction,
   returnVehicleToPoolAction,
   setVehicleCrewAction,
@@ -280,6 +284,9 @@ export default async function LageansichtPage({
       ? await listDeployableVehicles(db, frameOperation.id)
       : null;
   const { tileUrl, attribution } = mapTileConfig();
+  // Ein Einzeleinsatz zeigt Rahmen-ETB und ETB seines einzigen Einsatzes als
+  // eines; neue Einträge gehen in das des Einsatzes, Fahrzeuge in den Einsatz.
+  const single = frameOperation.kind === "single" ? incidents[0] : null;
 
   return (
     <SituationWorkspace
@@ -291,6 +298,12 @@ export default async function LageansichtPage({
       onOpenService={
         canLead && frameOperation.status === "planned"
           ? openPreparedFrameOperationAction.bind(null, frameOperation.id)
+          : null
+      }
+      single={single !== null}
+      onExpand={
+        canLead && single && frameOperation.status === "active"
+          ? expandToFrameOperationAction.bind(null, frameOperation.id)
           : null
       }
       onChangePlannedStart={
@@ -322,9 +335,13 @@ export default async function LageansichtPage({
       tileUrl={tileUrl}
       attribution={attribution}
       symbols={symbols}
-      journalEntries={entries}
+      journalEntries={single ? mergeJournals(entries, single.entries) : entries}
       correspondents={correspondents}
-      onAddJournalEntry={addJournalEntryAction.bind(null, frameOperation.id)}
+      onAddJournalEntry={
+        single
+          ? addIncidentEntryAction.bind(null, single.id)
+          : addJournalEntryAction.bind(null, frameOperation.id)
+      }
       onCorrectJournalEntry={correctEntryAction}
       onAnnulJournalEntry={annulEntryAction}
       onSetDefaultView={setDefaultViewAction.bind(null, frameOperation.id)}
@@ -371,8 +388,13 @@ export default async function LageansichtPage({
         vehicles,
         deployable,
         canLead,
-        onDeploy: deployVehicleAction.bind(null, frameOperation.id),
-        onRelease: releaseVehicleAction,
+        onDeploy: (single
+          ? addVehicleToSingleIncidentAction
+          : deployVehicleAction
+        ).bind(null, frameOperation.id),
+        onRelease: single
+          ? removeVehicleFromSingleIncidentAction
+          : releaseVehicleAction,
         onSetStatus: setVehicleStatusAction,
         onRequestSpeech: requestSpeechAction,
         onAcknowledgeSpeech: acknowledgeSpeechRequestAction,

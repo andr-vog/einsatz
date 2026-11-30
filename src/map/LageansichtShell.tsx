@@ -63,6 +63,8 @@ export function LageansichtShell({
   notConducted = false,
   onOpenService = null,
   onChangePlannedStart = null,
+  single = false,
+  onExpand = null,
   connected = true,
   viewLinks,
   onCreateViewLink,
@@ -83,6 +85,10 @@ export function LageansichtShell({
   notConducted?: boolean;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
+  /** Ein Einzeleinsatz: ein Einsatz ohne Rahmeneinsatz. */
+  single?: boolean;
+  /** „Zum Rahmeneinsatz erweitern“ eines Einzeleinsatzes; nur für Admin und Führung. */
+  onExpand?: (() => Promise<ActionResult>) | null;
   /** Ändert den geplanten Beginn einer Vorbereitung; nur für Admin und Führung. */
   onChangePlannedStart?:
     | ((plannedStart: string) => Promise<ActionResult>)
@@ -111,6 +117,7 @@ export function LageansichtShell({
   const [membersOpened, membersDialog] = useDisclosure(false);
   const [openServiceOpened, openServiceConfirmation] = useDisclosure(false);
   const [plannedStartOpened, plannedStartDialog] = useDisclosure(false);
+  const [expandOpened, expandConfirmation] = useDisclosure(false);
   const [setDefaultViewConfirmationOpened, setDefaultViewConfirmation] =
     useDisclosure(false);
   const keyboardOpen = useKeyboardOpen();
@@ -119,7 +126,14 @@ export function LageansichtShell({
   const menuButton = useRef<HTMLButtonElement | null>(null);
   const focusMenuButton = () => menuButton.current?.focus();
   const statusBadge = (
-    <FrameOperationStatusBadge status={status} notConducted={notConducted} />
+    <>
+      {single && (
+        <Badge color="blue" variant="light" style={{ flexShrink: 0 }}>
+          Einzeleinsatz
+        </Badge>
+      )}
+      <FrameOperationStatusBadge status={status} notConducted={notConducted} />
+    </>
   );
   const menu = (
     <Menu position="bottom-end">
@@ -139,6 +153,11 @@ export function LageansichtShell({
         {status === "planned" && onOpenService && (
           <Menu.Item onClick={openServiceConfirmation.open}>
             Dienst eröffnen
+          </Menu.Item>
+        )}
+        {single && status === "active" && onExpand && (
+          <Menu.Item onClick={expandConfirmation.open}>
+            Zum Rahmeneinsatz erweitern
           </Menu.Item>
         )}
         {status === "planned" && onChangePlannedStart && (
@@ -246,6 +265,25 @@ export function LageansichtShell({
           {children}
         </Box>
       </AppShell.Main>
+      {onExpand && (
+        <ConfirmationModal
+          opened={expandOpened}
+          onClose={() => {
+            expandConfirmation.close();
+            focusMenuButton();
+          }}
+          title="Zum Rahmeneinsatz erweitern"
+          confirmLabel="Erweitern"
+          confirmColor="blue"
+          onConfirm={onExpand}
+        >
+          <Text>
+            Der Einsatz läuft als „Einsatz 1“ unter dem Rahmeneinsatz „
+            {frameOperationName}“ weiter; danach lassen sich Abschnitte und
+            weitere Einsätze anlegen. Nicht umkehrbar.
+          </Text>
+        </ConfirmationModal>
+      )}
       {onChangePlannedStart && (
         <Modal
           opened={plannedStartOpened}

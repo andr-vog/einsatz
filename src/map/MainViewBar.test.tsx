@@ -88,4 +88,17 @@ describe("MainViewBar", () => {
       "0",
     );
   });
+
+  it("leaves out „Einsätze“ in an Einzeleinsatz", () => {
+    render(
+      <MainViewBar
+        activeView="map"
+        onSelect={vi.fn()}
+        newEtbEntries={0}
+        withoutIncidents
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Einsätze" })).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(4);
+  });
 });

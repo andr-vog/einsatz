@@ -6,6 +6,7 @@ import {
   setImageOverlayVisibility,
 } from "@/server/image-overlays/image-overlays";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
+import { createSingleIncident } from "@/server/incidents/single-incident";
 import { createKmlOverlay, setKmlVisibility } from "@/server/kml/kml-overlays";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
@@ -23,6 +24,27 @@ vi.mock("pdf-to-png-converter", () => ({ pdfToPng: vi.fn() }));
 import { loadReadOnlySituationMap } from "./read-only-situation-map";
 
 describe("loadReadOnlySituationMap", () => {
+  it("names the Einsatzstelle of an Einzeleinsatz only as „Einsatz“", async () => {
+    const db = await freshDb();
+    const { frameOperationId } = await createSingleIncident(db, {
+      title: "Brand Gartenhaus",
+      site: { lat: 49, lng: 9 },
+      actor: "chef",
+    });
+
+    const map = await loadReadOnlySituationMap(
+      db,
+      frameOperationId,
+      "/view",
+      "tok",
+    );
+
+    expect(map?.symbols[0].incident).toMatchObject({
+      title: null,
+      single: true,
+    });
+  });
+
   it("serves image overlays through the token route under the base path", async () => {
     const db = await freshDb();
     const op = await insertFrameOperation(db, {
@@ -141,6 +163,7 @@ describe("loadReadOnlySituationMap", () => {
           assigned: false,
           closed: false,
           ownsSite: true,
+          single: false,
         },
       }),
     ]);

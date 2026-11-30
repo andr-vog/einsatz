@@ -33,6 +33,7 @@ import { closeFrameOperation } from "@/server/frame-operations/frame-operation-l
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
 import { createIncident, listIncidents } from "@/server/incidents/incidents";
+import { createSingleIncident } from "@/server/incidents/single-incident";
 import { listEntries } from "@/server/journal/journal";
 import {
   type ActAs,
@@ -57,6 +58,7 @@ const {
   openPreparedFrameOperationAction,
   reopenFrameOperationAction,
   setPlannedStartAction,
+  expandToFrameOperationAction,
 } = actions;
 
 const actAs: ActAs = async (caller) => {
@@ -72,6 +74,7 @@ expectEveryActionRequiresLogin(actions, {
     "openPreparedFrameOperationAction",
     "markNotConductedAction",
     "setPlannedStartAction",
+    "expandToFrameOperationAction",
   ],
 });
 
@@ -118,6 +121,11 @@ expectBadCallsRejected(
         "a geplanter Beginn that is no date",
         "Der geplante Beginn ist ungültig.",
         (f) => setPlannedStartAction(f.frameOperationId, "morgen"),
+      ),
+    ],
+    expandToFrameOperationAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        expandToFrameOperationAction(NOT_A_UUID),
       ),
     ],
     markNotConductedAction: [
@@ -260,5 +268,24 @@ describe("setPlannedStartAction", () => {
     expect(await setPlannedStartAction(op.id, "2026-12-05T09:00")).toEqual({
       error: "Der geplante Beginn lässt sich nur in der Vorbereitung ändern.",
     });
+  });
+});
+
+describe("expandToFrameOperationAction", () => {
+  it("expands an Einzeleinsatz in the name of the acting user and refreshes the overview", async () => {
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const db = state.db as Db;
+    const { frameOperationId } = await createSingleIncident(db, {
+      title: "Brand",
+      actor: "chef",
+    });
+
+    expect(await expandToFrameOperationAction(frameOperationId)).toEqual({});
+
+    expect((await getFrameOperation(db, frameOperationId))?.kind).toBe("frame");
+    expect((await listEntries(db, frameOperationId)).at(-1)?.author).toBe(
+      "chefin",
+    );
+    expect(state.revalidatedPaths).toContain("/rahmeneinsaetze");
   });
 });

@@ -152,3 +152,23 @@ describe("siteHitNear", () => {
     ).not.toBeNull();
   });
 });
+
+describe("the label of an Einzeleinsatz's Einsatzstelle", () => {
+  const site = {
+    number: 1,
+    title: "Brand Gartenhaus",
+    callSigns: [],
+    assigned: false,
+    closed: false,
+    ownsSite: true,
+    single: true,
+  };
+
+  it("names the Einsatz by its Bezeichnung, without „E 1“", () => {
+    expect(incidentSymbolLabel("E 1", site)).toBe("Brand Gartenhaus");
+  });
+
+  it("says only „Einsatz“ on an Ansichtslink", () => {
+    expect(incidentSymbolLabel("E 1", forViewLink(site))).toBe("Einsatz");
+  });
+});

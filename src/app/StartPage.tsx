@@ -1,0 +1,233 @@
+"use client";
+
+import {
+  Anchor,
+  Card,
+  Group,
+  Modal,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+  UnstyledButton,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import {
+  IconAlertTriangle,
+  IconCalendarEvent,
+  IconListDetails,
+} from "@tabler/icons-react";
+import Link from "next/link";
+import { type ReactNode, useId } from "react";
+import type { ActionResult } from "@/app/action-result";
+import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
+import { formatPlannedStart } from "@/frame-operations/planned-start";
+import type { LocateResult } from "@/incidents/IncidentForm";
+import {
+  type NewSingleIncident,
+  NewSingleIncidentForm,
+} from "@/incidents/NewSingleIncidentForm";
+import type {
+  FrameOperationKind,
+  FrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
+import {
+  type FrameOperationFormAction,
+  NewFrameOperationForm,
+} from "./rahmeneinsaetze/NewFrameOperationForm";
+
+/** Ein laufender Einzel- oder Rahmeneinsatz oder eine Vorbereitung. */
+export interface RunningFrameOperation {
+  id: string;
+  name: string;
+  status: FrameOperationStatus;
+  kind: FrameOperationKind;
+  /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
+  plannedStart?: string | null;
+}
+
+export interface StartPageProps {
+  /** Einsatz anlegen und Dienst vorbereiten nur Admin und Führung. */
+  canLead: boolean;
+  running: RunningFrameOperation[];
+  createSingleAction: (incident: NewSingleIncident) => Promise<ActionResult>;
+  locateSite: (address: string) => Promise<LocateResult>;
+  prepareAction: FrameOperationFormAction;
+}
+
+/**
+ * Die Startseite: große Kacheln für das, was die Rolle beginnen darf, und
+ * darunter, was gerade läuft oder vorbereitet ist.
+ */
+export function StartPage({
+  canLead,
+  running,
+  createSingleAction,
+  locateSite,
+  prepareAction,
+}: StartPageProps) {
+  const [singleOpened, singleDialog] = useDisclosure(false);
+  const [prepareOpened, prepareDialog] = useDisclosure(false);
+  const active = running.filter((o) => o.status === "active");
+  const planned = running
+    .filter((o) => o.status === "planned")
+    .sort((a, b) =>
+      (a.plannedStart ?? "￿").localeCompare(b.plannedStart ?? "￿"),
+    );
+
+  return (
+    <Stack gap="xl">
+      <Group justify="space-between">
+        <Title order={1}>Lageführung</Title>
+        <Anchor component={Link} href="/account" size="sm">
+          Konto
+        </Anchor>
+      </Group>
+
+      <SimpleGrid
+        component="nav"
+        aria-label="Schnellstart"
+        cols={{ base: 1, sm: canLead ? 3 : 1 }}
+        spacing="md"
+      >
+        {canLead && (
+          <Tile
+            icon={<IconAlertTriangle size={32} />}
+            title="Einsatz anlegen"
+            text="Ein einzelner Einsatz, sofort mit ETB"
+            onClick={singleDialog.open}
+          />
+        )}
+        {canLead && (
+          <Tile
+            icon={<IconCalendarEvent size={32} />}
+            title="Dienst vorbereiten"
+            text="Vorab planen, ETB ab der Eröffnung"
+            onClick={prepareDialog.open}
+          />
+        )}
+        <Tile
+          icon={<IconListDetails size={32} />}
+          title="Rahmeneinsätze"
+          text="Alle Einsätze, Dienste und Rahmeneinsätze"
+          href="/rahmeneinsaetze"
+        />
+      </SimpleGrid>
+
+      {running.length === 0 ? (
+        <Text c="dimmed">Gerade läuft kein Einsatz.</Text>
+      ) : (
+        <Stack gap="lg">
+          {active.length > 0 && <RunningGroup title="Laufend" items={active} />}
+          {planned.length > 0 && (
+            <RunningGroup title="In Vorbereitung" items={planned} />
+          )}
+        </Stack>
+      )}
+
+      <Modal
+        opened={singleOpened}
+        onClose={singleDialog.close}
+        title="Einsatz anlegen"
+      >
+        <NewSingleIncidentForm
+          onCreate={createSingleAction}
+          onLocate={locateSite}
+          onCancel={singleDialog.close}
+        />
+      </Modal>
+      <Modal
+        opened={prepareOpened}
+        onClose={prepareDialog.close}
+        title="Dienst vorbereiten"
+      >
+        <NewFrameOperationForm action={prepareAction} prepare />
+      </Modal>
+    </Stack>
+  );
+}
+
+/** Eine große Kachel, auf dem Handy über die ganze Breite. */
+function Tile({
+  icon,
+  title,
+  text,
+  onClick,
+  href,
+}: {
+  icon: ReactNode;
+  title: string;
+  text: string;
+  onClick?: () => void;
+  href?: string;
+}) {
+  const content = (
+    <Card withBorder padding="lg" mih={120} h="100%">
+      <Stack gap={6}>
+        <Text c="red.7">{icon}</Text>
+        <Text fw={700} size="lg">
+          {title}
+        </Text>
+        <Text size="sm" c="dimmed">
+          {text}
+        </Text>
+      </Stack>
+    </Card>
+  );
+  return href ? (
+    <UnstyledButton component={Link} href={href}>
+      {content}
+    </UnstyledButton>
+  ) : (
+    <UnstyledButton onClick={onClick}>{content}</UnstyledButton>
+  );
+}
+
+function RunningGroup({
+  title,
+  items,
+}: {
+  title: string;
+  items: RunningFrameOperation[];
+}) {
+  const id = useId();
+  return (
+    <Stack component="section" aria-labelledby={id} gap="sm">
+      <Title order={2} size="h4" id={id}>
+        {title}
+      </Title>
+      {items.map((o) => (
+        <Anchor
+          key={o.id}
+          component={Link}
+          href={`/rahmeneinsaetze/${o.id}`}
+          underline="never"
+          c="inherit"
+        >
+          <Card withBorder padding="md">
+            <Group justify="space-between" wrap="nowrap" align="flex-start">
+              <Stack gap={4} style={{ minWidth: 0 }}>
+                <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                  {o.name}
+                </Text>
+                {o.status === "planned" && o.plannedStart && (
+                  <Text size="sm">
+                    Beginn {formatPlannedStart(o.plannedStart)}
+                  </Text>
+                )}
+              </Stack>
+              <Group gap="xs" wrap="nowrap">
+                {o.kind === "single" && (
+                  <Text size="xs" fw={700} c="blue.7" tt="uppercase">
+                    Einzeleinsatz
+                  </Text>
+                )}
+                <FrameOperationStatusBadge status={o.status} />
+              </Group>
+            </Group>
+          </Card>
+        </Anchor>
+      ))}
+    </Stack>
+  );
+}

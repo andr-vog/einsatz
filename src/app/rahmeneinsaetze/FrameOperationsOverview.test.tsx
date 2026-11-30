@@ -499,4 +499,47 @@ describe("FrameOperationsOverview", () => {
       expect(onMarkNotConducted).toHaveBeenCalledWith("p");
     });
   });
+
+  describe("with Einzeleinsätze", () => {
+    it("marks an Einzeleinsatz", () => {
+      render(
+        <FrameOperationsOverview
+          frameOperations={[
+            op({ id: "s", name: "Brand", kind: "single" }),
+            op({ id: "f", name: "Marathon" }),
+          ]}
+          createAction={noop}
+        />,
+      );
+      expect(
+        within(screen.getByRole("link", { name: /Brand/ })).getByText(
+          "Einzeleinsatz",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("link", { name: /Marathon/ })).queryByText(
+          "Einzeleinsatz",
+        ),
+      ).toBeNull();
+    });
+
+    it("lets Admin and Führung create an Einsatz", async () => {
+      render(
+        <FrameOperationsOverview
+          frameOperations={[]}
+          createAction={noop}
+          createSingleAction={vi.fn(async () => ({}))}
+          locateSite={vi.fn(async () => ({ error: "x" }))}
+          canLead
+        />,
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Einsatz anlegen" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Einsatz anlegen",
+      });
+      expect(within(dialog).getByLabelText(/Bezeichnung/)).toBeVisible();
+    });
+  });
 });

@@ -3,6 +3,7 @@
 import {
   Alert,
   Anchor,
+  Badge,
   Button,
   Card,
   Group,
@@ -17,7 +18,15 @@ import { type ReactNode, useId } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
-import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
+import type { LocateResult } from "@/incidents/IncidentForm";
+import {
+  type NewSingleIncident,
+  NewSingleIncidentForm,
+} from "@/incidents/NewSingleIncidentForm";
+import type {
+  FrameOperationKind,
+  FrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
 import { FrameOperationLifecycleActions } from "./FrameOperationLifecycleActions";
 import {
   type FrameOperationFormAction,
@@ -29,6 +38,8 @@ export interface FrameOperationSummary {
   name: string;
   description: string | null;
   status: FrameOperationStatus;
+  /** Ein Einzeleinsatz (`single`) oder ein Rahmeneinsatz. */
+  kind?: FrameOperationKind;
   /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
   plannedStart?: string | null;
   /** Abgeschlossen, ohne je eröffnet worden zu sein. */
@@ -53,6 +64,8 @@ export function FrameOperationsOverview({
   onOpenService = succeed,
   onMarkNotConducted = succeed,
   prepareAction,
+  createSingleAction,
+  locateSite,
   onLogout = noop,
   isAdmin = false,
   canLead = false,
@@ -68,6 +81,10 @@ export function FrameOperationsOverview({
   onMarkNotConducted?: (frameOperationId: string) => Promise<ActionResult>;
   /** „Dienst vorbereiten“; ohne gibt es den Knopf nicht. */
   prepareAction?: FrameOperationFormAction;
+  /** „Einsatz anlegen“ (Einzeleinsatz); ohne gibt es den Knopf nicht. */
+  createSingleAction?: (incident: NewSingleIncident) => Promise<ActionResult>;
+  /** „Auf Karte suchen“ im Formular „Einsatz anlegen“. */
+  locateSite?: (address: string) => Promise<LocateResult>;
   onLogout?: () => void | Promise<void>;
   isAdmin?: boolean;
   /** Rahmeneinsätze anlegen, abschließen, wieder öffnen und Stammdaten pflegen (Admin und Führung). */
@@ -77,6 +94,7 @@ export function FrameOperationsOverview({
 }) {
   const [opened, { open, close }] = useDisclosure(false);
   const [prepareOpened, prepareDialog] = useDisclosure(false);
+  const [singleOpened, singleDialog] = useDisclosure(false);
   const groups = [
     {
       title: "In Vorbereitung",
@@ -106,6 +124,11 @@ export function FrameOperationsOverview({
           <Text fw={600} style={{ overflowWrap: "anywhere" }}>
             {frameOperation.name}
           </Text>
+          {frameOperation.kind === "single" && (
+            <Badge color="blue" variant="light" mt={4}>
+              Einzeleinsatz
+            </Badge>
+          )}
           {frameOperation.status === "planned" &&
             frameOperation.plannedStart && (
               <Text size="sm" mt={2}>
@@ -174,6 +197,11 @@ export function FrameOperationsOverview({
           <Button variant="subtle" size="sm" onClick={() => onLogout()}>
             Abmelden
           </Button>
+          {canLead && createSingleAction && locateSite && (
+            <Button variant="default" onClick={singleDialog.open}>
+              Einsatz anlegen
+            </Button>
+          )}
           {canLead && prepareAction && (
             <Button variant="default" onClick={prepareDialog.open}>
               Dienst vorbereiten
@@ -212,6 +240,20 @@ export function FrameOperationsOverview({
       >
         <NewFrameOperationForm action={createAction} />
       </Modal>
+
+      {createSingleAction && locateSite && (
+        <Modal
+          opened={singleOpened}
+          onClose={singleDialog.close}
+          title="Einsatz anlegen"
+        >
+          <NewSingleIncidentForm
+            onCreate={createSingleAction}
+            onLocate={locateSite}
+            onCancel={singleDialog.close}
+          />
+        </Modal>
+      )}
 
       {prepareAction && (
         <Modal

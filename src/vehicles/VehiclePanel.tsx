@@ -109,6 +109,11 @@ export interface VehiclePanelProps {
   incidents: IncidentChoice[];
   onAssignIncident: (id: string, incidentId: string) => Promise<ActionResult>;
   onReturnToPool: (id: string) => Promise<ActionResult>;
+  /**
+   * Im Einzeleinsatz: „Fahrzeug hinzufügen“ setzt ein und weist dem Einsatz
+   * zu, „Entfernen“ holt zurück und löst heraus; kein Zuweisen, kein Pool.
+   */
+  singleIncident?: boolean;
 }
 
 type EditKind = "crew" | "symbol" | "incident";
@@ -151,6 +156,7 @@ export function VehiclePanel(props: VehiclePanelProps) {
 
       {canLead && !readOnly && props.deployable && (
         <DeployForm
+          single={props.singleIncident ?? false}
           deployable={props.deployable}
           busy={action.busy}
           onDeploy={(vehicleId, done) =>
@@ -237,6 +243,7 @@ export function VehiclePanel(props: VehiclePanelProps) {
                   run(() => props.onReturnToPool(vehicle.id))
                 }
                 onRelease={() => setReleasing(vehicle)}
+                single={props.singleIncident ?? false}
               />
             ))}
           </Stack>
@@ -246,14 +253,18 @@ export function VehiclePanel(props: VehiclePanelProps) {
       <ConfirmationModal
         opened={releasing !== null}
         onClose={() => setReleasing(null)}
-        title="Fahrzeug herauslösen"
-        confirmLabel="Herauslösen"
+        title={
+          props.singleIncident ? "Fahrzeug entfernen" : "Fahrzeug herauslösen"
+        }
+        confirmLabel={props.singleIncident ? "Entfernen" : "Herauslösen"}
         onConfirm={async () => (releasing ? props.onRelease(releasing.id) : {})}
       >
         <Text size="sm">
-          „{releasing?.callSign}“ aus dem Rahmeneinsatz herauslösen? Es steht
-          danach wieder zum Einsetzen bereit; ETB und technisches Protokoll
-          halten es fest.
+          {props.singleIncident
+            ? `„${releasing?.callSign}“ aus dem Einsatz entfernen? `
+            : `„${releasing?.callSign}“ aus dem Rahmeneinsatz herauslösen? `}
+          Es steht danach wieder zum Einsetzen bereit; ETB und technisches
+          Protokoll halten es fest.
         </Text>
       </ConfirmationModal>
     </Stack>
@@ -360,7 +371,9 @@ function DeployForm({
   deployable,
   busy,
   onDeploy,
+  single,
 }: {
+  single: boolean;
   deployable: DeployableVehicleView[];
   busy: boolean;
   onDeploy: (vehicleId: string, done: () => void) => void;
@@ -370,7 +383,7 @@ function DeployForm({
   if (!open) {
     return (
       <Button variant="light" onClick={() => setOpen(true)}>
-        Fahrzeug einsetzen
+        {single ? "Fahrzeug hinzufügen" : "Fahrzeug einsetzen"}
       </Button>
     );
   }
@@ -413,7 +426,7 @@ function DeployForm({
           })
         }
       >
-        Einsetzen
+        {single ? "Hinzufügen" : "Einsetzen"}
       </Button>
     </Group>
   );
@@ -438,6 +451,7 @@ function VehicleRow({
   onAssignIncident,
   onReturnToPool,
   onRelease,
+  single,
 }: {
   vehicle: VehicleView;
   canLead: boolean;
@@ -457,6 +471,7 @@ function VehicleRow({
   onAssignIncident: (incidentId: string) => void;
   onReturnToPool: () => void;
   onRelease: () => void;
+  single: boolean;
 }) {
   const incident = incidents.find((i) => i.id === vehicle.incidentId);
   const speech = isSpeechRequest(vehicle.speechRequest)
@@ -515,10 +530,12 @@ function VehicleRow({
                   </ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
-                  <Menu.Item onClick={() => onEdit("incident")}>
-                    Einsatz zuweisen …
-                  </Menu.Item>
-                  {vehicle.incidentId && (
+                  {!single && (
+                    <Menu.Item onClick={() => onEdit("incident")}>
+                      Einsatz zuweisen …
+                    </Menu.Item>
+                  )}
+                  {!single && vehicle.incidentId && (
                     <Menu.Item onClick={onReturnToPool}>
                       Zurück in den Pool
                     </Menu.Item>
@@ -543,7 +560,7 @@ function VehicleRow({
                   )}
                   {canLead && (
                     <Menu.Item color="red" onClick={onRelease}>
-                      Herauslösen …
+                      {single ? "Entfernen …" : "Herauslösen …"}
                     </Menu.Item>
                   )}
                 </Menu.Dropdown>

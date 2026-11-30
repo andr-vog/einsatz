@@ -97,6 +97,45 @@ const openActions = (callSign: string) =>
     }),
   );
 
+describe("VehiclePanel in an Einzeleinsatz", () => {
+  it("adds a vehicle instead of deploying it", async () => {
+    const props = setup({ singleIncident: true, incidents: [] });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Fahrzeug hinzufügen" }),
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Fahrzeug" }));
+    await userEvent.click(screen.getByRole("option", { name: /RK 86\/1/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
+    expect(props.onDeploy).toHaveBeenCalledWith("v9");
+  });
+
+  it("removes a vehicle, and offers no Einsatz to assign nor the pool", async () => {
+    const props = setup({
+      singleIncident: true,
+      incidents: [],
+      vehicles: [{ ...RTW, incidentId: "i1" }],
+    });
+    expect(within(row("RK 83/1")).queryByText(/^E 1/)).toBeNull();
+    await openActions("RK 83/1");
+    expect(
+      screen.queryByRole("menuitem", { name: /Einsatz zuweisen/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("menuitem", { name: /Zurück in den Pool/ }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Entfernen …" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Fahrzeug entfernen",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Entfernen" }),
+    );
+    expect(props.onRelease).toHaveBeenCalledWith("ov1");
+  });
+});
+
 describe("VehiclePanel", () => {
   it("lists every vehicle with type, Gliederung, status, Besatzung and the time of its status", () => {
     setup();

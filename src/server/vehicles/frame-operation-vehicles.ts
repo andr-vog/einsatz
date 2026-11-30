@@ -13,6 +13,7 @@ import {
 } from "@/server/frame-operation-log/frame-operation-log";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
 import {
+  frameOperationKind,
   lockFrameOperation,
   lockOpenFrameOperation,
 } from "@/server/frame-operations/frame-operations";
@@ -198,82 +199,92 @@ export async function deployVehicle(
   assertUuid(input.frameOperationId);
   assertUuid(input.vehicleId);
   try {
-    return await db.transaction(async (tx) => {
-      await lockOpenFrameOperation(tx, input.frameOperationId);
-      const { rows: source } = await tx.query<{
-        call_sign: string;
-        vehicle_type: string;
-        unit_name: string | null;
-        composition: SymbolComposition | null;
-        default_leaders: number;
-        default_sub_leaders: number;
-        default_crew: number;
-      }>(
-        `SELECT v.call_sign, v.vehicle_type, u.name AS unit_name, v.composition,
-                v.default_leaders, v.default_sub_leaders, v.default_crew
-           FROM vehicles v
-           LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
-          WHERE v.id = $1 AND v.active`,
-        [input.vehicleId],
-      );
-      const vehicle = source[0];
-      if (!vehicle) {
-        throw new ValidationError("Fahrzeug nicht gefunden oder deaktiviert.");
-      }
-      const { rows: taken } = await tx.query(
-        `SELECT 1 FROM frame_operation_vehicles
-          WHERE frame_operation_id = $1 AND vehicle_id = $2 AND released_at IS NULL`,
-        [input.frameOperationId, input.vehicleId],
-      );
-      if (taken[0]) throw alreadyDeployed(vehicle.call_sign);
-      const { rows } = await tx.query<Row>(
-        `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id, call_sign,
-           vehicle_type, organizational_unit_name, composition, leaders,
-           sub_leaders, crew)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING ${COLUMNS}`,
-        [
-          randomUUID(),
-          input.frameOperationId,
-          input.vehicleId,
-          vehicle.call_sign,
-          vehicle.vehicle_type,
-          vehicle.unit_name,
-          vehicle.composition && JSON.stringify(vehicle.composition),
-          vehicle.default_leaders,
-          vehicle.default_sub_leaders,
-          vehicle.default_crew,
-        ],
-      );
-      const deployed = toFrameOperationVehicle(rows[0]);
-      await record(
-        tx,
-        deployed,
-        input.actor,
-        {
-          journal: ["fahrzeug-eingesetzt", `${deployed.callSign} eingesetzt`],
-          log: [
-            "fahrzeug-eingesetzt",
-            `Fahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
-              `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
-          ],
-        },
-        rahmenEtb(deployed),
-      );
-      return deployed;
-    });
+    return await db.transaction((tx) => deployIn(tx, input));
   } catch (error) {
     // Hat ein gleichzeitiger Aufruf dasselbe Fahrzeug zuerst eingesetzt,
     // greift der eindeutige Index.
-    if (isUniqueViolation(error)) {
-      const { rows } = await db.query<{ call_sign: string }>(
-        "SELECT call_sign FROM vehicles WHERE id = $1",
-        [input.vehicleId],
-      );
-      throw alreadyDeployed(rows[0]?.call_sign ?? "");
-    }
+    if (isUniqueViolation(error))
+      throw await deployConflict(db, input.vehicleId);
     throw error;
   }
+}
+
+/** Das Einsetzen in der Transaktion des Aufrufers, siehe {@link deployVehicle}. */
+async function deployIn(
+  tx: Queryable,
+  input: { frameOperationId: string; vehicleId: string; actor: string },
+): Promise<FrameOperationVehicle> {
+  await lockOpenFrameOperation(tx, input.frameOperationId);
+  const { rows: source } = await tx.query<{
+    call_sign: string;
+    vehicle_type: string;
+    unit_name: string | null;
+    composition: SymbolComposition | null;
+    default_leaders: number;
+    default_sub_leaders: number;
+    default_crew: number;
+  }>(
+    `SELECT v.call_sign, v.vehicle_type, u.name AS unit_name, v.composition,
+            v.default_leaders, v.default_sub_leaders, v.default_crew
+       FROM vehicles v
+       LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
+      WHERE v.id = $1 AND v.active`,
+    [input.vehicleId],
+  );
+  const vehicle = source[0];
+  if (!vehicle) {
+    throw new ValidationError("Fahrzeug nicht gefunden oder deaktiviert.");
+  }
+  const { rows: taken } = await tx.query(
+    `SELECT 1 FROM frame_operation_vehicles
+      WHERE frame_operation_id = $1 AND vehicle_id = $2 AND released_at IS NULL`,
+    [input.frameOperationId, input.vehicleId],
+  );
+  if (taken[0]) throw alreadyDeployed(vehicle.call_sign);
+  const { rows } = await tx.query<Row>(
+    `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id, call_sign,
+       vehicle_type, organizational_unit_name, composition, leaders,
+       sub_leaders, crew)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING ${COLUMNS}`,
+    [
+      randomUUID(),
+      input.frameOperationId,
+      input.vehicleId,
+      vehicle.call_sign,
+      vehicle.vehicle_type,
+      vehicle.unit_name,
+      vehicle.composition && JSON.stringify(vehicle.composition),
+      vehicle.default_leaders,
+      vehicle.default_sub_leaders,
+      vehicle.default_crew,
+    ],
+  );
+  const deployed = toFrameOperationVehicle(rows[0]);
+  await record(
+    tx,
+    deployed,
+    input.actor,
+    {
+      journal: ["fahrzeug-eingesetzt", `${deployed.callSign} eingesetzt`],
+      log: [
+        "fahrzeug-eingesetzt",
+        `Fahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
+          `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
+      ],
+    },
+    rahmenEtb(deployed),
+  );
+  return deployed;
+}
+
+/** Hat ein gleichzeitiger Aufruf dasselbe Fahrzeug zuerst eingesetzt. */
+async function deployConflict(db: Db, vehicleId: string) {
+  const { rows } = await db.query<{ call_sign: string }>(
+    "SELECT call_sign FROM vehicles WHERE id = $1",
+    [vehicleId],
+  );
+  return alreadyDeployed(rows[0]?.call_sign ?? "");
 }
 
 const alreadyDeployed = (callSign: string) =>
@@ -296,23 +307,90 @@ export async function releaseVehicle(
         `„${vehicle.callSign}“ ist ${incidentName(number)} zugewiesen – erst zurück in den Pool.`,
       );
     }
-    await tx.query(
-      "UPDATE frame_operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
-      [vehicle.id],
-    );
-    await record(
-      tx,
-      vehicle,
-      input.actor,
-      {
-        journal: ["fahrzeug-herausgelöst", `${vehicle.callSign} herausgelöst`],
-        log: [
-          "fahrzeug-herausgelöst",
-          `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
-        ],
-      },
-      rahmenEtb(vehicle),
-    );
+    await releaseLocked(tx, vehicle, input.actor);
+    return vehicle.frameOperationId;
+  });
+}
+
+async function releaseLocked(
+  tx: Queryable,
+  vehicle: FrameOperationVehicle,
+  actor: string,
+): Promise<void> {
+  await tx.query(
+    "UPDATE frame_operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
+    [vehicle.id],
+  );
+  await record(
+    tx,
+    vehicle,
+    actor,
+    {
+      journal: ["fahrzeug-herausgelöst", `${vehicle.callSign} herausgelöst`],
+      log: [
+        "fahrzeug-herausgelöst",
+        `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
+      ],
+    },
+    rahmenEtb(vehicle),
+  );
+}
+
+/** Warum es „Fahrzeug hinzufügen“ und „Entfernen“ nur im Einzeleinsatz gibt. */
+const ONLY_IN_SINGLE = "Nur in einem Einzeleinsatz.";
+
+/**
+ * „Fahrzeug hinzufügen“ im Einzeleinsatz: setzt ein Fahrzeug ein und weist es
+ * seinem einzigen Einsatz zu, in einer Transaktion.
+ */
+export async function addVehicleToSingleIncident(
+  db: Db,
+  input: { frameOperationId: string; vehicleId: string; actor: string },
+): Promise<FrameOperationVehicle> {
+  assertUuid(input.frameOperationId);
+  assertUuid(input.vehicleId);
+  try {
+    return await db.transaction(async (tx) => {
+      await lockOpenFrameOperation(tx, input.frameOperationId);
+      if ((await frameOperationKind(tx, input.frameOperationId)) !== "single") {
+        throw new ValidationError(ONLY_IN_SINGLE);
+      }
+      const { rows } = await tx.query<{ id: string }>(
+        `SELECT id FROM incidents WHERE frame_operation_id = $1
+          ORDER BY number LIMIT 1`,
+        [input.frameOperationId],
+      );
+      const deployed = await deployIn(tx, input);
+      return assignLocked(tx, deployed, rows[0].id, input.actor);
+    });
+  } catch (error) {
+    if (isUniqueViolation(error))
+      throw await deployConflict(db, input.vehicleId);
+    throw error;
+  }
+}
+
+/**
+ * „Entfernen“ im Einzeleinsatz: holt das Fahrzeug aus seinem Einsatz zurück
+ * und löst es heraus, in einer Transaktion. Liefert den Rahmeneinsatz.
+ */
+export async function removeVehicleFromSingleIncident(
+  db: Db,
+  input: { id: string; actor: string },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const vehicle = await lockDeployedVehicle(tx, input.id);
+    if ((await frameOperationKind(tx, vehicle.frameOperationId)) !== "single") {
+      throw new ValidationError(ONLY_IN_SINGLE);
+    }
+    if (vehicle.incidentId) {
+      await logReturn(tx, vehicle, input.actor);
+      await tx.query(
+        "UPDATE frame_operation_vehicles SET incident_id = NULL WHERE id = $1",
+        [vehicle.id],
+      );
+    }
+    await releaseLocked(tx, vehicle, input.actor);
     return vehicle.frameOperationId;
   });
 }
@@ -357,40 +435,54 @@ export async function assignVehicle(
   input: { id: string; incidentId: string; actor: string },
 ): Promise<FrameOperationVehicle> {
   assertUuid(input.incidentId);
-  return db.transaction(async (tx) => {
-    const vehicle = await lockDeployedVehicle(tx, input.id);
-    const { rows: incidents } = await tx.query<{
-      number: number;
-      closed_at: Date | null;
-    }>(
-      `SELECT number, closed_at FROM incidents
-        WHERE id = $1 AND frame_operation_id = $2 FOR UPDATE`,
-      [input.incidentId, vehicle.frameOperationId],
+  return db.transaction(async (tx) =>
+    assignLocked(
+      tx,
+      await lockDeployedVehicle(tx, input.id),
+      input.incidentId,
+      input.actor,
+    ),
+  );
+}
+
+/** Die Zuweisung eines schon gesperrten Fahrzeugs, siehe {@link assignVehicle}. */
+async function assignLocked(
+  tx: Queryable,
+  vehicle: FrameOperationVehicle,
+  incidentId: string,
+  actor: string,
+): Promise<FrameOperationVehicle> {
+  const { rows: incidents } = await tx.query<{
+    number: number;
+    closed_at: Date | null;
+  }>(
+    `SELECT number, closed_at FROM incidents
+      WHERE id = $1 AND frame_operation_id = $2 FOR UPDATE`,
+    [incidentId, vehicle.frameOperationId],
+  );
+  const incident = incidents[0];
+  if (!incident) throw new ValidationError("Einsatz nicht gefunden.");
+  if (incident.closed_at) {
+    throw new ValidationError(
+      `${incidentName(incident.number)} ist abgeschlossen.`,
     );
-    const incident = incidents[0];
-    if (!incident) throw new ValidationError("Einsatz nicht gefunden.");
-    if (incident.closed_at) {
-      throw new ValidationError(
-        `${incidentName(incident.number)} ist abgeschlossen.`,
-      );
-    }
-    if (vehicle.incidentId === input.incidentId) return vehicle;
-    if (vehicle.incidentId) {
-      await logReturn(tx, vehicle, input.actor);
-    }
-    const { rows } = await tx.query<Row>(
-      `UPDATE frame_operation_vehicles SET incident_id = $2 WHERE id = $1
-       RETURNING ${COLUMNS}`,
-      [vehicle.id, input.incidentId],
-    );
-    await appendLogEntry(tx, {
-      frameOperationId: vehicle.frameOperationId,
-      kind: "fahrzeug-zugewiesen",
-      actor: input.actor,
-      text: `Fahrzeug „${vehicle.callSign}“ ${incidentName(incident.number)} zugewiesen`,
-    });
-    return toFrameOperationVehicle(rows[0]);
+  }
+  if (vehicle.incidentId === incidentId) return vehicle;
+  if (vehicle.incidentId) {
+    await logReturn(tx, vehicle, actor);
+  }
+  const { rows } = await tx.query<Row>(
+    `UPDATE frame_operation_vehicles SET incident_id = $2 WHERE id = $1
+     RETURNING ${COLUMNS}`,
+    [vehicle.id, incidentId],
+  );
+  await appendLogEntry(tx, {
+    frameOperationId: vehicle.frameOperationId,
+    kind: "fahrzeug-zugewiesen",
+    actor: actor,
+    text: `Fahrzeug „${vehicle.callSign}“ ${incidentName(incident.number)} zugewiesen`,
   });
+  return toFrameOperationVehicle(rows[0]);
 }
 
 /** Holt ein zugewiesenes Fahrzeug in den Pool zurück; nur im technischen Protokoll. */

@@ -1,0 +1,114 @@
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@/test/render";
+import { StartPage, type StartPageProps } from "./StartPage";
+
+function setup(over: Partial<StartPageProps> = {}) {
+  const props: StartPageProps = {
+    canLead: true,
+    running: [],
+    createSingleAction: vi.fn(async () => ({})),
+    locateSite: vi.fn(async () => ({ error: "x" })),
+    prepareAction: vi.fn(async () => ({})),
+    ...over,
+  };
+  render(<StartPage {...props} />);
+  return props;
+}
+
+const tiles = () =>
+  within(screen.getByRole("navigation", { name: "Schnellstart" }))
+    .getAllByRole("button")
+    .concat(
+      within(
+        screen.getByRole("navigation", { name: "Schnellstart" }),
+      ).getAllByRole("link"),
+    )
+    .map((tile) => tile.textContent);
+
+describe("StartPage", () => {
+  it("offers Admin and Führung all three tiles", () => {
+    setup();
+    expect(tiles()).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Einsatz anlegen"),
+        expect.stringContaining("Dienst vorbereiten"),
+        expect.stringContaining("Rahmeneinsätze"),
+      ]),
+    );
+    expect(
+      screen.getByRole("link", { name: /Rahmeneinsätze/ }),
+    ).toHaveAttribute("href", "/rahmeneinsaetze");
+  });
+
+  it("offers Mitarbeit only the Rahmeneinsätze", () => {
+    setup({ canLead: false });
+    expect(
+      screen.queryByRole("button", { name: /Einsatz anlegen/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Dienst vorbereiten/ }),
+    ).toBeNull();
+    expect(screen.getByRole("link", { name: /Rahmeneinsätze/ })).toBeVisible();
+  });
+
+  it("opens „Einsatz anlegen“ and „Dienst vorbereiten“ in a dialog", async () => {
+    setup();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Einsatz anlegen/ }),
+    );
+    const single = await screen.findByRole("dialog", {
+      name: "Einsatz anlegen",
+    });
+    expect(within(single).getByLabelText("Stichwort")).toBeVisible();
+    await userEvent.click(
+      within(single).getByRole("button", { name: "Abbrechen" }),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Dienst vorbereiten/ }),
+    );
+    const prepare = await screen.findByRole("dialog", {
+      name: "Dienst vorbereiten",
+    });
+    expect(within(prepare).getByLabelText(/Geplanter Beginn/)).toBeVisible();
+  });
+
+  it("lists the running Einzel- and Rahmeneinsätze and the Vorbereitungen as links", () => {
+    setup({
+      running: [
+        { id: "a", name: "Brand Gartenhaus", status: "active", kind: "single" },
+        { id: "b", name: "Marathon", status: "active", kind: "frame" },
+        {
+          id: "c",
+          name: "Weihnachtsmarkt",
+          status: "planned",
+          kind: "frame",
+          plannedStart: "2026-12-05T07:00:00.000Z",
+        },
+      ],
+    });
+
+    const running = within(screen.getByRole("region", { name: "Laufend" }));
+    expect(
+      running.getByRole("link", { name: /Brand Gartenhaus/ }),
+    ).toHaveAttribute("href", "/rahmeneinsaetze/a");
+    expect(
+      within(running.getByRole("link", { name: /Brand Gartenhaus/ })).getByText(
+        "Einzeleinsatz",
+      ),
+    ).toBeInTheDocument();
+    expect(running.getByRole("link", { name: /Marathon/ })).toBeInTheDocument();
+    const planned = within(
+      screen.getByRole("region", { name: "In Vorbereitung" }),
+    );
+    expect(
+      planned.getByRole("link", { name: /Weihnachtsmarkt/ }),
+    ).toHaveTextContent("Beginn Sa., 05.12.2026, 08:00");
+  });
+
+  it("says when nothing is running", () => {
+    setup();
+    expect(screen.getByText("Gerade läuft kein Einsatz.")).toBeInTheDocument();
+  });
+});
