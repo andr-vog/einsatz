@@ -83,6 +83,12 @@ function Selecting(p: IncidentPanelProps) {
 
 const detail = () => screen.getByRole("region", { name: /^E 1 / });
 
+/** Die Einsätze einer Liste, wie sie dort stehen („E 3 Sturz“). */
+const rows = (container: HTMLElement = document.body) =>
+  within(container)
+    .getAllByRole("button", { name: /^E \d/ })
+    .map((b) => b.getAttribute("aria-label"));
+
 describe("IncidentPanel", () => {
   it("offers Abschnitte but no Neuer Einsatz when Einsätze cannot be created yet", () => {
     render(<IncidentPanel {...props({ incidents: [], canCreate: false })} />);
@@ -124,6 +130,41 @@ describe("IncidentPanel", () => {
     expect(
       screen.getByRole("button", { name: "E 2 Kreislauf" }),
     ).toBeInTheDocument();
+  });
+
+  it("lists unerledigte, then laufende, then abgeschlossene Einsätze, each colored like its Stecknadel", () => {
+    render(
+      <IncidentPanel
+        {...props({
+          showClosed: true,
+          incidents: [
+            incident(),
+            incident({ id: "i2", number: 2, title: "Kreislauf" }),
+            incident({ id: "i3", number: 3, title: "Sturz", closed: true }),
+            incident({ id: "i4", number: 4, title: "Wespenstich" }),
+          ],
+        })}
+      />,
+    );
+
+    const groups = screen.getAllByRole("region");
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
+      "Unerledigt",
+      "Laufend",
+      "Abgeschlossen",
+    ]);
+    expect(within(groups[0]).getByText("Unerledigt (2)")).toBeInTheDocument();
+    expect(rows(groups[0])).toEqual(["E 2 Kreislauf", "E 4 Wespenstich"]);
+    expect(rows(groups[1])).toEqual(["E 1 Verletzter Läufer km 23"]);
+    expect(rows(groups[2])).toEqual(["E 3 Sturz"]);
+    for (const [group, state, color] of [
+      [groups[0], "unerledigt", "#a51d1d"],
+      [groups[1], "laufend", "#1b2f7a"],
+      [groups[2], "abgeschlossen", "#5c636a"],
+    ] as const) {
+      const badge = within(group).getAllByTitle(state)[0];
+      expect(badge.getAttribute("style")).toContain(`--badge-bg: ${color}`);
+    }
   });
 
   it("opens an Einsatz with its details, vehicles and ETB, and goes back", async () => {
@@ -468,11 +509,6 @@ describe("IncidentPanel", () => {
           incident({ id: "i3", number: 3, title: "Sturz", sectionId: "a2" }),
         ],
       });
-    const rows = (container: HTMLElement = document.body) =>
-      within(container)
-        .getAllByRole("button", { name: /^E \d/ })
-        .map((b) => b.getAttribute("aria-label"));
-
     it("names the Abschnitt of an Einsatz in its row", () => {
       render(<IncidentPanel {...grouped()} />);
       expect(
@@ -494,9 +530,10 @@ describe("IncidentPanel", () => {
         "Abschnitt Süd",
         "Ohne Abschnitt",
       ]);
+      // Innerhalb eines Abschnitts unerledigt (E 3) vor laufend (E 1).
       expect(rows(groups[0])).toEqual([
-        "E 1 Verletzter Läufer km 23",
         "E 3 Sturz",
+        "E 1 Verletzter Läufer km 23",
       ]);
       expect(rows(groups[1])).toEqual(["E 2 Kreislauf"]);
       expect(within(groups[0]).queryByText(/^Süd ·/)).toBeNull();
@@ -510,7 +547,7 @@ describe("IncidentPanel", () => {
       expect(filter()).toHaveValue("Alle Abschnitte");
       await userEvent.click(filter());
       await userEvent.click(screen.getByRole("option", { name: "Süd" }));
-      expect(rows()).toEqual(["E 1 Verletzter Läufer km 23", "E 3 Sturz"]);
+      expect(rows()).toEqual(["E 3 Sturz", "E 1 Verletzter Läufer km 23"]);
 
       await userEvent.click(filter());
       await userEvent.click(

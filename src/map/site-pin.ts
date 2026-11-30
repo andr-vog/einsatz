@@ -6,7 +6,9 @@ import type { SymbolIncident } from "@/incidents/incident";
  */
 export type SitePinState = "unerledigt" | "laufend" | "abgeschlossen";
 
-export function sitePinState(incident: SymbolIncident): SitePinState {
+export function sitePinState(
+  incident: Pick<SymbolIncident, "closed" | "assigned">,
+): SitePinState {
   if (incident.closed) return "abgeschlossen";
   return incident.assigned ? "laufend" : "unerledigt";
 }

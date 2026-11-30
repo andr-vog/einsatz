@@ -23,6 +23,13 @@ import { useActionRunner } from "@/app/useActionRunner";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
+import {
+  SITE_PIN_COLOR,
+  SITE_PIN_STATES,
+  SITE_PIN_TEXT,
+  type SitePinState,
+  sitePinState,
+} from "@/map/site-pin";
 import { berlinTimeOfDay } from "@/strength/strength";
 import {
   StatusBadge,
@@ -153,23 +160,47 @@ export function IncidentPanel(props: IncidentPanelProps) {
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
   const open = incidents.filter((i) => !i.closed);
   const grouped = grouping && sections.length > 0;
+  const stateOf = (incident: IncidentView) =>
+    sitePinState({
+      closed: incident.closed,
+      assigned: vehicles.some((v) => v.incidentId === incident.id),
+    });
+  // Wie in der Liste von EDP: unerledigt vor laufend vor abgeschlossen,
+  // innerhalb eines Zustands in der Reihenfolge der Nummern.
+  const byState = (items: IncidentView[]) =>
+    SITE_PIN_STATES.flatMap((state) =>
+      items.filter((i) => stateOf(i) === state),
+    );
   const groups = grouped
     ? [
-        ...sections.map((s) => ({ name: s.name, id: s.id })),
-        { name: "Ohne Abschnitt", id: NO_SECTION },
+        ...sections.map((s) => ({ name: s.name, id: s.id, label: null })),
+        { name: "Ohne Abschnitt", id: NO_SECTION, label: null },
       ]
         .map((g) => ({
           ...g,
-          items: shown.filter((i) => (i.sectionId ?? NO_SECTION) === g.id),
+          label: g.id === NO_SECTION ? "Ohne Abschnitt" : `Abschnitt ${g.name}`,
+          items: byState(
+            shown.filter((i) => (i.sectionId ?? NO_SECTION) === g.id),
+          ),
         }))
         .filter((g) => g.items.length > 0)
-    : [{ name: null, id: ALL_SECTIONS, items: shown }];
+    : SITE_PIN_STATES.map((state) => {
+        const items = shown.filter((i) => stateOf(i) === state);
+        const name = STATE_HEADINGS[state];
+        return {
+          name: `${name} (${items.length})`,
+          id: state,
+          label: name,
+          items,
+        };
+      }).filter((g) => g.items.length > 0);
   const list = (items: IncidentView[]) => (
     <Stack gap="xs" component="ul" p={0} m={0} style={{ listStyle: "none" }}>
       {items.map((incident) => (
         <IncidentRow
           key={incident.id}
           incident={incident}
+          state={stateOf(incident)}
           sectionName={
             grouped || !incident.sectionId
               ? null
@@ -250,17 +281,13 @@ export function IncidentPanel(props: IncidentPanelProps) {
                 ? "Kein offener Einsatz."
                 : "Noch kein Einsatz."}
           </Text>
-        ) : grouped ? (
+        ) : (
           groups.map((group) => (
             <Stack
               key={group.id}
               gap={4}
               component="section"
-              aria-label={
-                group.id === NO_SECTION
-                  ? "Ohne Abschnitt"
-                  : `Abschnitt ${group.name}`
-              }
+              aria-label={group.label}
             >
               <Text fw={600} size="sm" c="dimmed">
                 {group.name}
@@ -268,8 +295,6 @@ export function IncidentPanel(props: IncidentPanelProps) {
               {list(group.items)}
             </Stack>
           ))
-        ) : (
-          list(shown)
         )}
       </Stack>
 
@@ -352,14 +377,24 @@ function changedDetails(
 const ALL_SECTIONS = "all";
 const NO_SECTION = "none";
 
+/** Die Überschriften der Liste, wenn sie nicht nach Abschnitt gruppiert ist. */
+const STATE_HEADINGS: Record<SitePinState, string> = {
+  unerledigt: "Unerledigt",
+  laufend: "Laufend",
+  abgeschlossen: "Abgeschlossen",
+};
+
 function IncidentRow({
   incident,
+  state,
   sectionName,
   vehicles,
   selected,
   onSelect,
 }: {
   incident: IncidentView;
+  /** Unerledigt, laufend oder abgeschlossen; färbt „E 3“ wie die Stecknadel. */
+  state: SitePinState;
   /** Der Abschnitt, wenn die Liste nicht schon danach gruppiert ist. */
   sectionName: string | null;
   vehicles: IncidentVehicleView[];
@@ -382,7 +417,11 @@ function IncidentRow({
         aria-current={selected ? "true" : undefined}
       >
         <Group gap="xs" wrap="nowrap" align="flex-start">
-          <Badge variant="filled" color={incident.closed ? "gray" : "red"}>
+          <Badge
+            variant="filled"
+            color={SITE_PIN_COLOR[state]}
+            title={SITE_PIN_TEXT[state]}
+          >
             {incidentLabel(incident.number)}
           </Badge>
           <Box style={{ minWidth: 0, flex: 1 }}>
