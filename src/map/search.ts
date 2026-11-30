@@ -1,4 +1,5 @@
 import type { GeoHit } from "@/server/geocoder/geocoder";
+import { looksLikeWhat3Words, parseCoordinates } from "./coordinates";
 
 /** Ein Kartenzeichen, wie die Suche es braucht: Bezeichnung und Position. */
 export interface SearchableSymbol {
@@ -11,8 +12,17 @@ export interface SearchableSymbol {
 /** Ab wann eine Adresssuche sinnvoll ist (zu kurze Anfragen werden unterdrückt). */
 const MIN_GEOCODE_QUERY_LENGTH = 3;
 
+/**
+ * Ob eine Anfrage an die Adresssuche geht: nicht zu kurz und weder eine
+ * Koordinate (die findet die Karte selbst) noch eine What3Words-Adresse.
+ */
 export function shouldGeocode(query: string): boolean {
-  return query.trim().length >= MIN_GEOCODE_QUERY_LENGTH;
+  const q = query.trim();
+  return (
+    q.length >= MIN_GEOCODE_QUERY_LENGTH &&
+    parseCoordinates(q) === null &&
+    !looksLikeWhat3Words(q)
+  );
 }
 
 export interface ObjectResult {

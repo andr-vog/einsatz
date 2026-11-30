@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 import {
+  formatDecimalDegrees,
+  looksLikeWhat3Words,
+  parseCoordinates,
+} from "./coordinates";
+import {
   addressResultKey,
   type ObjectResult,
   type SearchableSymbol,
@@ -17,17 +22,22 @@ export interface MapSearch {
   setQuery: (query: string) => void;
   objectResults: ObjectResult[];
   addressResults: GeoHit[];
-  /** The chosen address, marked on the map until the search is emptied. */
+  /** The typed coordinate, found without any service; labelled in Dezimalgrad. */
+  coordinateResult: GeoHit | null;
+  /** The query looks like a What3Words address, which is not resolved yet. */
+  what3words: boolean;
+  /** The chosen address or coordinate, marked on the map until the search is emptied. */
   searchHit: LatLng | null;
-  /** Marks the address as Suchtreffer and jumps there. */
+  /** Marks the address or coordinate as Suchtreffer and jumps there. */
   chooseAddress: (hit: GeoHit) => void;
   /** Removes the Suchtreffer and jumps to the Einsatzobjekt. */
   chooseObject: (result: ObjectResult) => void;
 }
 
 /**
- * Karten-Suche: lokale Objektsuche über die Bezeichnung (sofort) und debouncte
- * Adress-Geocodierung über den übergebenen `geocode`. Von Führungsansicht und
+ * Karten-Suche: lokale Objektsuche über die Bezeichnung (sofort), Koordinaten
+ * ohne Netzanfrage und debouncte Adress-Geocodierung über den übergebenen
+ * `geocode`. Von Führungsansicht und
  * Ansichtslink geteilt; der Unterschied liegt nur in der `geocode`-Quelle.
  */
 export function useMapSearch(
@@ -59,6 +69,11 @@ export function useMapSearch(
   }, [query, geocode]);
 
   const objectResults = searchFrameOperationObjects(query, symbols);
+  const coordinate = parseCoordinates(query);
+  const coordinateResult = coordinate && {
+    label: formatDecimalDegrees(coordinate),
+    ...coordinate,
+  };
 
   const setQuery = (next: string) => {
     setQueryState(next);
@@ -78,6 +93,8 @@ export function useMapSearch(
     setQuery,
     objectResults,
     addressResults,
+    coordinateResult,
+    what3words: looksLikeWhat3Words(query),
     searchHit,
     chooseAddress,
     chooseObject,

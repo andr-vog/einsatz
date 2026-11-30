@@ -44,6 +44,16 @@ describe("geocodeQuery", () => {
     expect(geocoder.geocode).not.toHaveBeenCalled();
   });
 
+  it.each(["53.55108, 9.99368", "32U NE 65833 34035", "///filled.count.soap"])(
+    "skips the geocoder for %j, a coordinate or What3Words",
+    async (query) => {
+      const geocoder: Geocoder = { geocode: vi.fn() };
+      expect(await geocodeQuery(query, geocoder)).toEqual([]);
+      expect(await geocodeQueryForTokenLink(query, geocoder)).toEqual([]);
+      expect(geocoder.geocode).not.toHaveBeenCalled();
+    },
+  );
+
   it("skips the geocoder when the rate gate is exhausted", async () => {
     const geocoder: Geocoder = {
       geocode: vi.fn(async () => [{ label: "Hamburg", lat: 53.55, lng: 9.99 }]),

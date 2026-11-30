@@ -291,6 +291,8 @@ export function SituationMapView({
                 onQueryChange={search.setQuery}
                 objectResults={search.objectResults}
                 addressResults={search.addressResults}
+                coordinateResult={search.coordinateResult}
+                what3words={search.what3words}
                 attribution={geocoderAttribution}
                 onChooseAddress={search.chooseAddress}
                 onChooseObject={search.chooseObject}

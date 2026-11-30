@@ -154,6 +154,31 @@ describe("ReadOnlySituationMap", () => {
     expect(drawn.searchHit).toEqual({ lat: 53.55, lng: 9.99 });
   });
 
+  it("finds a typed coordinate without the geocoder or any request, marks it and jumps there", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      const onGeocode = vi.fn(async () => []);
+      const { adapter, drawn } = renderMap({ onGeocode });
+      fireEvent.change(screen.getByLabelText("Suche"), {
+        target: { value: "32U NE 65833 34035" },
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      await userEvent.click(
+        screen.getByRole("button", { name: "53.55108, 9.99369" }),
+      );
+      expect(onGeocode).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(drawn.searchHit?.lat).toBeCloseTo(53.55108, 5);
+      expect(adapter.setView).toHaveBeenLastCalledWith(
+        expect.objectContaining({ zoom: 16 }),
+      );
+    } finally {
+      fetchSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("shows a connection-lost hint when the live stream is disconnected", () => {
     renderMap({ eventsHook: () => ({ connected: false }) });
     expect(screen.getByText(/Verbindung getrennt/i)).toBeInTheDocument();
