@@ -58,6 +58,11 @@ function SymbolDetail({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteAsked, setDeleteAsked] = useState(false);
+  // Der Stand beim Öffnen: Ändert ein anderer das Kartenzeichen inzwischen,
+  // sagt der Dialog das (Spezifikation 17), statt still darüber zu speichern.
+  const [opened] = useState(symbol.composition);
+  const changedMeanwhile =
+    JSON.stringify(opened) !== JSON.stringify(symbol.composition);
 
   const save = async (composition: SymbolComposition) => {
     setBusy(true);
@@ -83,6 +88,13 @@ function SymbolDetail({
 
   return (
     <Stack>
+      {changedMeanwhile && (
+        <Alert color="orange" title="Inzwischen geändert">
+          Während du bearbeitest, hat jemand anderes dieses Kartenzeichen
+          geändert. Speichern überschreibt seine Änderung; schließe den Dialog,
+          um den neuen Stand zu sehen.
+        </Alert>
+      )}
       {error && (
         <Alert color="red" role="alert">
           {error}

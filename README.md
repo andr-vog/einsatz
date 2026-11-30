@@ -263,6 +263,50 @@ Upload-Volume muss daher UID 1000 gehören. Ein neues Volume tut das
 automatisch: Das Image legt `/data/uploads` mit Besitzer `node` an, und Docker
 übernimmt das beim ersten Einhängen in ein leeres Volume.
 
+### Reverse-Proxy: HTTP/2 und Live-Verbindungen
+
+Jede offene Lageansicht und jedes Kartenfenster hält eine Live-Verbindung
+(Server-Sent Events) zum Server offen. Über HTTP/1.1 erlauben Browser nur sechs
+Verbindungen je Server; mit Haupt- und Kartenfenster und ein paar weiteren Tabs
+blockiert das sonst normale Anfragen. Der Reverse-Proxy vor der App muss daher
+**HTTP/2** sprechen und die Antworten der Live-Verbindungen **nicht puffern**.
+Mit Caddy genügt:
+
+```caddy
+lage.example.org {
+	reverse_proxy app:3000 {
+		flush_interval -1
+	}
+}
+```
+
+Caddy spricht HTTP/2 über TLS von selbst; `flush_interval -1` reicht jedes
+Ereignis sofort durch. Andere Proxys brauchen das Gleiche (bei nginx etwa
+`http2 on;` und `proxy_buffering off;` für `/rahmeneinsaetze/*/events`).
+
+### Betrieb im ELW: zwei Plätze, je zwei Bildschirme
+
+Spezifikation 17 ([changes/backlog/17-mehrfensterbetrieb-elw.md](changes/backlog/17-mehrfensterbetrieb-elw.md)):
+
+1. Die App an jedem Platz in Edge oder Chrome installieren („App
+   installieren“). Sie läuft dann ohne Browserleiste und merkt sich Größe und
+   Bildschirm jedes Fensters.
+2. Jede Person meldet sich mit dem **eigenen Konto** an; beide Fenster eines
+   Platzes teilen die Anmeldung. Ein gemeinsames ELW-Konto ist nicht
+   vorgesehen, denn der Urheber im ETB muss stimmen.
+3. Rahmeneinsatz öffnen und **„Karte“** oben in der Lageansicht klicken (oder
+   Rechtsklick auf das App-Symbol → „Kartenfenster“). Das Kartenfenster auf den
+   zweiten Bildschirm legen; es folgt dem Rahmeneinsatz des Hauptfensters.
+   Solange es offen ist, zeigt das Hauptfenster ETB, Stärke, Fahrzeuge und
+   Einsätze in voller Breite.
+4. Ein im Hauptfenster geöffneter oder angelegter Einsatz erscheint in der
+   Karte dieses Platzes; das **Schloss** in den Kartenknöpfen hält den
+   Ausschnitt fest. Der andere Platz behält seinen Ausschnitt, sieht die
+   Änderungen aber live.
+
+Fenster eines Platzes verständigen sich nur im Browser (`BroadcastChannel`),
+nicht über den Server.
+
 ### Kontosperre im Notfall aufheben
 
 Nach 10 Fehlversuchen in 15 Minuten ist die Passwort-Anmeldung eines Kontos

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { entry } from "@/journal/JournalEntry.fixtures";
 import { render, screen, within } from "@/test/render";
 import {
+  changedSinceOpened,
   IncidentPanel,
   type IncidentPanelProps,
   type IncidentVehicleView,
@@ -369,6 +370,27 @@ describe("IncidentPanel", () => {
     expect(p.onUpdate).toHaveBeenCalledWith("i1", { keyword: "RD 2" });
   });
 
+  it("says in the open form what someone else changed meanwhile", async () => {
+    const p = props({ selectedId: "i1" });
+    const { rerender } = render(<IncidentPanel {...p} />);
+    await userEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 bearbeiten",
+    });
+    expect(within(dialog).queryByText("Inzwischen geändert")).toBeNull();
+
+    rerender(
+      <IncidentPanel
+        {...p}
+        incidents={[incident({ title: "Läufer km 24", address: "Weg 1" })]}
+      />,
+    );
+
+    const hint = await within(dialog).findByText(/hat jemand anderes/);
+    expect(hint).toHaveTextContent("Bezeichnung, Ort geändert");
+    expect(within(dialog).getByText("Inzwischen geändert")).toBeInTheDocument();
+  });
+
   it("sends only what was changed in the form, keeping what others changed meanwhile", async () => {
     const sections = [{ id: "a1", name: "Nord" }];
     const p = props({ selectedId: "i1", sections });
@@ -634,5 +656,22 @@ describe("IncidentPanel", () => {
     expect(
       screen.queryByRole("combobox", { name: "Fahrzeug zuweisen" }),
     ).toBeNull();
+  });
+});
+
+describe("changedSinceOpened", () => {
+  it("names the fields of the form that differ, in form order", () => {
+    expect(
+      changedSinceOpened(
+        incident(),
+        incident({ mapSymbolId: null, keyword: "RD 2", entries: [] }),
+      ),
+    ).toEqual(["Stichwort", "Einsatzstelle"]);
+  });
+
+  it("ignores what the form does not show, like new ETB entries", () => {
+    expect(
+      changedSinceOpened(incident(), incident({ closed: true, entries: [] })),
+    ).toEqual([]);
   });
 });
