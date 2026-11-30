@@ -2,8 +2,11 @@ import L from "leaflet";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ImageOverlaySpec, MapAdapter } from "./adapter";
 import { imageOverlayCorners, imageOverlayHandles } from "./image-overlay";
-import { imageSignature } from "./leaflet-image-overlays";
-import { mountLeafletMap } from "./leaflet-map.fixtures";
+import {
+  createImageOverlayLayers,
+  imageSignature,
+} from "./leaflet-image-overlays";
+import { mountLeafletMap, mountPlainLeafletMap } from "./leaflet-map.fixtures";
 
 const saved: ImageOverlaySpec = {
   imageUrl: "/img/i1",
@@ -170,5 +173,27 @@ describe("imageSignature", () => {
         image({ placement: { ...saved.placement, rotationDeg: 90 } }),
       ),
     );
+  });
+});
+
+describe("covers", () => {
+  const centre = L.latLng(53.55, 9.99);
+  const beside = L.latLng(53.55, 10.05);
+
+  it("tells whether a point lies on a shown image", () => {
+    const layers = createImageOverlayLayers(mountPlainLeafletMap().map);
+    expect(layers.covers(centre)).toBe(false);
+    layers.set("i1", saved);
+    expect(layers.covers(centre)).toBe(true);
+    expect(layers.covers(beside)).toBe(false);
+  });
+
+  it("ignores a hidden or removed image", () => {
+    const layers = createImageOverlayLayers(mountPlainLeafletMap().map);
+    layers.set("i1", { ...saved, visible: false });
+    expect(layers.covers(centre)).toBe(false);
+    layers.set("i2", saved);
+    layers.remove("i2");
+    expect(layers.covers(centre)).toBe(false);
   });
 });

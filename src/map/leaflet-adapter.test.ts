@@ -133,3 +133,130 @@ describe("view extent", () => {
     within5Percent(adapter.getViewExtent().widthM, 2560 * metersPerPixel(0, 1));
   });
 });
+
+describe("click on the Lagekarte", () => {
+  const KML_LINE = `<?xml version="1.0"?>
+    <kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+      <Placemark><LineString><coordinates>9.98,53.55,0 10.0,53.55,0</coordinates></LineString></Placemark>
+    </Document></kml>`;
+
+  function mountClickable() {
+    const onMapClick = vi.fn();
+    const onBareMapClick = vi.fn();
+    const mounted = mountLeafletMap(HAMBURG, undefined, {
+      onMapClick,
+      onBareMapClick,
+    });
+    return { ...mounted, onMapClick, onBareMapClick };
+  }
+
+  /** A click in the middle of the 800 × 600 map, on HAMBURG. */
+  const clickMiddle = (target: Element) =>
+    target.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, clientX: 400, clientY: 300 }),
+    );
+
+  it("reports a click on the bare map with its position, also as a click", () => {
+    const { container, onMapClick, onBareMapClick } = mountClickable();
+    clickMiddle(container);
+
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+    expect(onBareMapClick).toHaveBeenCalledTimes(1);
+    const [position] = onBareMapClick.mock.calls[0];
+    expect(position.lat).toBeCloseTo(HAMBURG.lat, 4);
+    expect(position.lng).toBeCloseTo(HAMBURG.lng, 4);
+  });
+
+  it("reports a click on a Bereich only as a click, for placing", () => {
+    const { adapter, container, onMapClick, onBareMapClick } = mountClickable();
+    adapter.setArea("a1", {
+      geometry: {
+        shape: "circle",
+        center: { lat: HAMBURG.lat, lng: HAMBURG.lng },
+        radius: 300,
+      },
+      color: "#e2001a",
+      opacity: 0.4,
+      label: "",
+    });
+    clickMiddle(container.querySelector("path.leaflet-interactive")!);
+
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+    expect(onBareMapClick).not.toHaveBeenCalled();
+  });
+
+  it("reports a click on a KML-Ebene only as a click", () => {
+    const { adapter, container, onMapClick, onBareMapClick } = mountClickable();
+    adapter.setKmlOverlay("k1", { content: KML_LINE, visible: true });
+    clickMiddle(container.querySelector("path.leaflet-interactive")!);
+
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+    expect(onBareMapClick).not.toHaveBeenCalled();
+  });
+
+  it("reports a click on a Bild-Overlay only as a click", () => {
+    const { adapter, container, onMapClick, onBareMapClick } = mountClickable();
+    adapter.setImageOverlay("i1", {
+      imageUrl: "/img/i1",
+      placement: {
+        centerLat: HAMBURG.lat,
+        centerLng: HAMBURG.lng,
+        scaleM: 300,
+        rotationDeg: 0,
+        opacity: 1,
+      },
+      aspect: 1,
+      visible: true,
+    });
+    clickMiddle(container);
+
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+    expect(onBareMapClick).not.toHaveBeenCalled();
+  });
+
+  it("does not take a click on the Bezeichnung of a Kartenzeichen for the bare map", () => {
+    const { adapter, container, onBareMapClick } = mountClickable();
+    adapter.setMarker("s1", {
+      lat: HAMBURG.lat,
+      lng: HAMBURG.lng + 0.001,
+      iconUrl: "data:image/svg+xml,A",
+      label: "83/1",
+    });
+    const label = container.querySelector<HTMLElement>(".leaflet-tooltip")!;
+    vi.spyOn(label, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 380, y: 290, width: 40, height: 20 }),
+    );
+    clickMiddle(container);
+
+    expect(onBareMapClick).not.toHaveBeenCalled();
+  });
+
+  it("does not report a click on a Kartenzeichen at all", () => {
+    const { adapter, container, onMapClick, onBareMapClick } = mountClickable();
+    adapter.setMarker("s1", {
+      lat: HAMBURG.lat,
+      lng: HAMBURG.lng,
+      iconUrl: null,
+      label: "83/1",
+      onClick: () => {},
+    });
+    clickMiddle(container.querySelector(".leaflet-marker-icon")!);
+
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(onBareMapClick).not.toHaveBeenCalled();
+  });
+
+  it("shows the Standortanzeige at a point and hides it again", () => {
+    const { adapter, container } = mountLeafletMap();
+    const content = document.createElement("div");
+    const onClose = vi.fn();
+
+    adapter.showLocation(HAMBURG, content, onClose);
+    expect(container.querySelector(".location-popup")?.contains(content)).toBe(
+      true,
+    );
+    adapter.hideLocation();
+    expect(container.querySelector(".location-popup")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

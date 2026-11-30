@@ -1,7 +1,11 @@
 import L from "leaflet";
 import "leaflet-imageoverlay-rotated";
 import type { ImageOverlaySpec } from "./adapter";
-import { type ImagePlacement, imageOverlayCorners } from "./image-overlay";
+import {
+  type ImagePlacement,
+  imageOverlayCorners,
+  imageOverlayCovers,
+} from "./image-overlay";
 import { createImageOverlayHandles } from "./leaflet-image-overlay-handles";
 
 /** Vom Plugin ergänzt: platziert ein (dreh-/scherbares) Bild über drei Ecken. */
@@ -94,6 +98,16 @@ export function createImageOverlayLayers(map: L.Map) {
       if (!spec) return;
       imageSigs.delete(id);
       set(id, spec);
+    },
+    /** Ob der Punkt auf einem gezeigten Bild liegt. */
+    covers(point: L.LatLng): boolean {
+      for (const id of imageLayers.keys()) {
+        const spec = imageSpecs.get(id);
+        if (spec && imageOverlayCovers(spec.placement, spec.aspect, point)) {
+          return true;
+        }
+      }
+      return false;
     },
     startEdit(id: string, onChange: (placement: ImagePlacement) => void) {
       editing = { id, onChange };

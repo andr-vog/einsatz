@@ -112,6 +112,17 @@ export interface MapAdapter {
    */
   setSearchHit(position: LatLng): void;
   clearSearchHit(): void;
+  /**
+   * Shows `content` as the Standortanzeige at the point; `onClose` reports
+   * that the user closed it. Calling it again moves the one Standortanzeige.
+   */
+  showLocation(
+    position: LatLng,
+    content: HTMLElement,
+    onClose: () => void,
+  ): void;
+  /** Hides the Standortanzeige without reporting it as closed. */
+  hideLocation(): void;
   destroy(): void;
 }
 
@@ -121,6 +132,12 @@ export interface CreateMapOptions {
   attribution: string;
   onViewChange?: (view: MapView) => void;
   onMapClick?: (pos: LatLng) => void;
+  /**
+   * A click on the bare map: not on a Kartenzeichen or its Bezeichnung, a
+   * Bereich, a KML-Ebene or a Bild-Overlay. Such a click is also reported by
+   * `onMapClick`.
+   */
+  onBareMapClick?: (pos: LatLng) => void;
 }
 
 export interface MapAdapterFactory {

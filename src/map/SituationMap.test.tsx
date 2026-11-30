@@ -512,4 +512,83 @@ describe("SituationMap", () => {
       expect(drawn.searchHit).toBeNull();
     });
   });
+
+  describe("Standortanzeige", () => {
+    const HAMBURG = { lat: 53.55108, lng: 9.99368 };
+    const NEXT = { lat: 53.56, lng: 10.01 };
+
+    async function clickBareMap(over: Props = {}, position = HAMBURG) {
+      const map = renderMap(over);
+      await map.ready();
+      act(() => map.captured.options!.onBareMapClick!(position));
+      return map;
+    }
+
+    it("shows the point in all formats where the bare map is clicked", async () => {
+      const { drawn } = await clickBareMap();
+      await waitFor(() => expect(drawn.location?.position).toEqual(HAMBURG));
+      const content = drawn.location!.content;
+      expect(content).toHaveTextContent("53.55108, 9.99368");
+      expect(content).toHaveTextContent("53° 33,065′ N, 9° 59,621′ O");
+      expect(content).toHaveTextContent("32U NE 65833 34035");
+    });
+
+    it("asks no service for it", async () => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      try {
+        const { drawn } = await clickBareMap();
+        await waitFor(() => expect(drawn.location).not.toBeNull());
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it("shows it on the read-only map of an Ansichtslink too", async () => {
+      const { drawn } = await clickBareMap({ readOnly: true });
+      await waitFor(() => expect(drawn.location?.position).toEqual(HAMBURG));
+    });
+
+    it("moves to the next click", async () => {
+      const { captured, drawn } = await clickBareMap();
+      await waitFor(() => expect(drawn.location).not.toBeNull());
+      act(() => captured.options!.onBareMapClick!(NEXT));
+      await waitFor(() => expect(drawn.location?.position).toEqual(NEXT));
+      expect(drawn.location!.content).toHaveTextContent("53.56000, 10.01000");
+    });
+
+    it("is gone once the user closes it", async () => {
+      const { drawn } = await clickBareMap();
+      await waitFor(() => expect(drawn.location).not.toBeNull());
+      const { content, onClose } = drawn.location!;
+      act(() => onClose());
+      await waitFor(() => expect(content).toBeEmptyDOMElement());
+    });
+
+    it.each<[string, Props]>([
+      [
+        "placing a Kartenzeichen",
+        { armedComposition: { grundzeichen: "fahrzeug" } },
+      ],
+      ["drawing a Bereich", { drawShape: "polygon" }],
+      ["editing a Bild-Overlay", { editingImageId: "i1" }],
+      ["moving a circle", { movingCircleId: "a1" }],
+    ])("does not show while %s", async (_, over) => {
+      const { adapter } = await clickBareMap(over);
+      expect(adapter.showLocation).not.toHaveBeenCalled();
+    });
+
+    it("hides once placing starts", async () => {
+      const { drawn, update } = await clickBareMap();
+      await waitFor(() => expect(drawn.location).not.toBeNull());
+      update({ armedComposition: { grundzeichen: "fahrzeug" } });
+      await waitFor(() => expect(drawn.location).toBeNull());
+    });
+
+    it("shows none on a freshly loaded map", async () => {
+      const { adapter, ready } = renderMap();
+      await ready();
+      expect(adapter.showLocation).not.toHaveBeenCalled();
+    });
+  });
 });

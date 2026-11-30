@@ -1,0 +1,84 @@
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@/test/render";
+import { LocationInfo } from "./LocationInfo";
+
+const HAMBURG = { lat: 53.55108, lng: 9.99368 };
+
+const writeText = vi.fn();
+const provideClipboard = () =>
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+const removeClipboard = () => {
+  writeText.mockReset();
+  delete (navigator as { clipboard?: unknown }).clipboard;
+};
+
+describe("LocationInfo", () => {
+  beforeEach(removeClipboard);
+  afterEach(removeClipboard);
+
+  it("shows the point in Dezimalgrad, Grad/Minuten and MGRS", () => {
+    render(<LocationInfo position={HAMBURG} />);
+    expect(screen.getByText("53.55108, 9.99368")).toBeVisible();
+    expect(screen.getByText("53° 33,065′ N, 9° 59,621′ O")).toBeVisible();
+    expect(screen.getByText("32U NE 65833 34035")).toBeVisible();
+  });
+
+  it.each([
+    ["Dezimalgrad", "53.55108, 9.99368"],
+    ["Grad/Minuten", "53° 33,065′ N, 9° 59,621′ O"],
+    ["MGRS", "32U NE 65833 34035"],
+  ])("copies %s and confirms it", async (label, value) => {
+    writeText.mockResolvedValue(undefined);
+    provideClipboard();
+    render(<LocationInfo position={HAMBURG} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: `${label} kopieren` }),
+    );
+
+    expect(writeText).toHaveBeenCalledWith(value);
+    expect(
+      screen.getByRole("button", { name: `${label} kopieren` }),
+    ).toHaveTextContent("kopiert");
+  });
+
+  it("says when copying is not possible, leaving the value to mark by hand", async () => {
+    render(<LocationInfo position={HAMBURG} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "MGRS kopieren" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Kopieren nicht möglich – bitte von Hand markieren.",
+    );
+    expect(screen.getByText("32U NE 65833 34035")).toHaveStyle({
+      userSelect: "all",
+    });
+  });
+
+  it("has no MGRS beyond 84° N, and nothing to copy for it", () => {
+    render(<LocationInfo position={{ lat: 85, lng: 10 }} />);
+    expect(screen.getByText("nur von 80° S bis 84° N")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "MGRS kopieren" })).toBeNull();
+  });
+
+  it("asks no service, not even when copying", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      writeText.mockResolvedValue(undefined);
+      provideClipboard();
+      render(<LocationInfo position={HAMBURG} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Dezimalgrad kopieren" }),
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+});

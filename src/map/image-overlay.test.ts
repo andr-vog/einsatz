@@ -3,6 +3,7 @@ import {
   defaultImagePlacement,
   type ImagePlacement,
   imageOverlayCorners,
+  imageOverlayCovers,
   imageOverlayHandles,
   rotationFromHandle,
   scaleMFromCorner,
@@ -151,5 +152,31 @@ describe("rotationFromHandle", () => {
     expect(
       rotationFromHandle(p, imageOverlayHandles(p, 1.5).rotate),
     ).toBeCloseTo(35, 3);
+  });
+});
+
+describe("imageOverlayCovers", () => {
+  // 200 m wide, 100 m high, turned by 90°: 100 m east-west, 200 m north-south.
+  const placement = {
+    centerLat: 53.55,
+    centerLng: 9.99,
+    scaleM: 200,
+    rotationDeg: 90,
+    opacity: 1,
+  };
+  const offset = (north: number, east: number) => ({
+    lat: 53.55 + north / 111320,
+    lng: 9.99 + east / (111320 * Math.cos((53.55 * Math.PI) / 180)),
+  });
+
+  it("covers its middle and points inside its turned frame", () => {
+    expect(imageOverlayCovers(placement, 2, offset(0, 0))).toBe(true);
+    expect(imageOverlayCovers(placement, 2, offset(95, 45))).toBe(true);
+    expect(imageOverlayCovers(placement, 2, offset(-95, -45))).toBe(true);
+  });
+
+  it("does not cover points beside it", () => {
+    expect(imageOverlayCovers(placement, 2, offset(0, 55))).toBe(false);
+    expect(imageOverlayCovers(placement, 2, offset(105, 0))).toBe(false);
   });
 });

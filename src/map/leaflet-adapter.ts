@@ -8,6 +8,7 @@ import { createAreaLayers } from "./leaflet-areas";
 import { createImageOverlayLayers } from "./leaflet-image-overlays";
 import { createKmlOverlayLayers } from "./leaflet-kml-overlays";
 import { createMarkerLayers } from "./leaflet-markers";
+import { createLocationPopup } from "./location-popup";
 import { createSearchHitPin } from "./search-hit-pin";
 import { MAX_TILE_ZOOM, type MapView, type ViewExtent } from "./view";
 
@@ -73,18 +74,32 @@ export const leafletMapAdapterFactory: MapAdapterFactory = {
     const emitViewChange = () => options.onViewChange?.(currentView());
     map.on("moveend", emitViewChange);
     map.on("zoomend", emitViewChange);
-    const { onMapClick } = options;
-    if (onMapClick) {
-      map.on("click", (e) =>
-        onMapClick({ lat: e.latlng.lat, lng: e.latlng.lng }),
-      );
-    }
-
     const markers = createMarkerLayers(map);
     const areas = createAreaLayers(map);
     const kmlOverlays = createKmlOverlayLayers(map);
     const imageOverlays = createImageOverlayLayers(map);
     const searchHitPin = createSearchHitPin(map);
+    const locationPopup = createLocationPopup(map);
+
+    // Kartenzeichen fangen ihre Klicks selbst ab; Bereiche und KML-Ebenen
+    // reichen sie an die Karte weiter (Platzieren auf einem Bereich), Bild-
+    // Overlays und Bezeichnungen lassen sie durch.
+    const onBareMap = (e: L.LeafletMouseEvent) => {
+      const target = e.originalEvent.target;
+      if (target instanceof Element && target.closest(".leaflet-interactive")) {
+        return false;
+      }
+      if (hitsLabel(container, e.originalEvent)) return false;
+      return !imageOverlays.covers(e.latlng);
+    };
+    const { onMapClick, onBareMapClick } = options;
+    if (onMapClick || onBareMapClick) {
+      map.on("click", (e) => {
+        const position = { lat: e.latlng.lat, lng: e.latlng.lng };
+        onMapClick?.(position);
+        if (onBareMapClick && onBareMap(e)) onBareMapClick(position);
+      });
+    }
 
     const adapter: MapAdapter = {
       getView: currentView,
@@ -109,6 +124,8 @@ export const leafletMapAdapterFactory: MapAdapterFactory = {
       stopCirclePreview: areas.stopCirclePreview,
       setSearchHit: searchHitPin.set,
       clearSearchHit: searchHitPin.clear,
+      showLocation: locationPopup.show,
+      hideLocation: locationPopup.hide,
       destroy: () => {
         imageOverlays.stopEdit();
         resizeObserver?.disconnect();
@@ -120,3 +137,20 @@ export const leafletMapAdapterFactory: MapAdapterFactory = {
     return adapter;
   },
 };
+
+/** Whether the click lands on a Bezeichnung, which lets clicks through. */
+function hitsLabel(container: HTMLElement, event: MouseEvent): boolean {
+  for (const label of container.querySelectorAll(".leaflet-tooltip")) {
+    const box = label.getBoundingClientRect();
+    if (
+      box.width > 0 &&
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom
+    ) {
+      return true;
+    }
+  }
+  return false;
+}

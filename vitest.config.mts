@@ -9,6 +9,7 @@ const browserTestsInTs = [
   "src/journal/use*.test.ts",
   "src/map/leaflet-*.test.ts",
   "src/map/search-hit-pin.test.ts",
+  "src/map/location-popup.test.ts",
   "src/map/symbol-label.test.ts",
   "src/map/kml-layer.test.ts",
   "src/map/last-view-storage.test.ts",

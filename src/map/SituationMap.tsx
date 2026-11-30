@@ -9,10 +9,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import type { MapAdapter, MapAdapterFactory } from "./adapter";
 import type { AreaGeometry, AreaShape } from "./area";
 import type { SymbolComposition } from "./composition";
 import type { ImagePlacement } from "./image-overlay";
+import { LocationInfo } from "./LocationInfo";
 import { readLastView, writeLastView } from "./last-view-storage";
 import type { LiveState } from "./live-state";
 import type { SitePinState } from "./site-pin";
@@ -158,6 +160,20 @@ export function SituationMap({
   const onDrawCompleteRef = useRef(onDrawComplete);
   onDrawCompleteRef.current = onDrawComplete;
   const [ready, setReady] = useState(false);
+  // Die Standortanzeige: der zuletzt auf freier Kartenfläche angeklickte
+  // Punkt, gerendert in ein Element, das der Adapter als Popup zeigt.
+  const [location, setLocation] = useState<LatLng | null>(null);
+  const [locationElement] = useState(() =>
+    typeof document === "undefined" ? null : document.createElement("div"),
+  );
+  // Beim Platzieren, Zeichnen und Bearbeiten gehört der Klick dem Werkzeug.
+  const busy =
+    armedComposition !== null ||
+    drawShape !== null ||
+    editingImageId !== null ||
+    movingCircleId !== null;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
   useImperativeHandle(ref, () => ({
     getView: () => adapterRef.current?.getView() ?? null,
@@ -203,6 +219,9 @@ export function SituationMap({
         onPlaceRef.current?.(armedRef.current, pos.lat, pos.lng);
       }
     };
+    const handleBareMapClick = (pos: LatLng) => {
+      if (!busyRef.current) setLocation(pos);
+    };
 
     const start = async () => {
       const resolved =
@@ -214,6 +233,7 @@ export function SituationMap({
         attribution: attributionRef.current,
         onViewChange: (view) => writeLastView(frameOperationId, view),
         onMapClick: handleMapClick,
+        onBareMapClick: handleBareMapClick,
       });
       setReady(true);
     };
@@ -228,6 +248,7 @@ export function SituationMap({
       knownKmlIds.current = new Set();
       knownImageIds.current = new Set();
       setReady(false);
+      setLocation(null);
     };
   }, [frameOperationId, factory]);
 
@@ -362,6 +383,20 @@ export function SituationMap({
     else adapter.clearSearchHit();
   }, [ready, searchHit]);
 
+  useEffect(() => {
+    if (busy) setLocation(null);
+  }, [busy]);
+
+  useEffect(() => {
+    const adapter = adapterRef.current;
+    if (!ready || !adapter || !locationElement) return;
+    if (location) {
+      adapter.showLocation(location, locationElement, () => setLocation(null));
+    } else {
+      adapter.hideLocation();
+    }
+  }, [ready, location, locationElement]);
+
   // Bearbeiten-Modus: Griffe fürs gewählte Overlay zeigen und Platzierungs-Gesten melden.
   useEffect(() => {
     const adapter = adapterRef.current;
@@ -382,7 +417,14 @@ export function SituationMap({
     return () => adapter.cancelDrawing();
   }, [ready, drawShape]);
 
-  return <Box ref={containerRef} h="100%" w="100%" />;
+  return (
+    <>
+      <Box ref={containerRef} h="100%" w="100%" />
+      {location &&
+        locationElement &&
+        createPortal(<LocationInfo position={location} />, locationElement)}
+    </>
+  );
 }
 
 /**

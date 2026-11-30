@@ -92,6 +92,19 @@ export function imageOverlayCorners(
   };
 }
 
+/** Ob der Punkt auf dem (gedrehten) Bild liegt. */
+export function imageOverlayCovers(
+  placement: ImagePlacement,
+  aspect: number,
+  point: LatLng,
+): boolean {
+  const { x, y } = toImageFrame(placement, point);
+  return (
+    Math.abs(x) <= placement.scaleM / 2 &&
+    Math.abs(y) <= placement.scaleM / aspect / 2
+  );
+}
+
 export interface ImageOverlayHandles {
   topLeft: LatLng;
   topRight: LatLng;

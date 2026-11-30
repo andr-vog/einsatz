@@ -1,6 +1,6 @@
 import L from "leaflet";
 import { onTestFinished } from "vitest";
-import type { MapAdapter } from "./adapter";
+import type { CreateMapOptions, MapAdapter } from "./adapter";
 import { leafletMapAdapterFactory } from "./leaflet-adapter";
 import type { MapView } from "./view";
 
@@ -9,11 +9,12 @@ export const HAMBURG: MapView = { lat: 53.55, lng: 9.99, zoom: 13 };
 /**
  * A real Leaflet map in a container of the given size (jsdom measures
  * nothing by itself), destroyed and removed when the test finishes unless
- * `unmount` did that before.
+ * `unmount` did that before. `options` adds callbacks such as `onMapClick`.
  */
 export function mountLeafletMap(
   view: MapView = HAMBURG,
   size = { width: 800, height: 600 },
+  options: Pick<CreateMapOptions, "onMapClick" | "onBareMapClick"> = {},
 ): { adapter: MapAdapter; container: HTMLDivElement; unmount: () => void } {
   const container = document.createElement("div");
   Object.defineProperty(container, "clientWidth", { value: size.width });
@@ -23,6 +24,7 @@ export function mountLeafletMap(
     initialView: view,
     tileUrl: "https://tiles.example/{z}/{x}/{y}.png",
     attribution: "©",
+    ...options,
   });
   let mounted = true;
   const unmount = () => {
