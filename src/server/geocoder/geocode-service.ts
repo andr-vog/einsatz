@@ -57,6 +57,35 @@ export async function geocodeQueryForTokenLink(
   return geocodeQuery(query, geocoder);
 }
 
+/** Antwort der Rückwärtssuche: die nächste Adresse oder ein kurzer Hinweis. */
+export type NearestAddressAnswer = { address: GeoHit } | { error: string };
+
+/**
+ * Die nächste Adresse zu einem Punkt (Rückwärtssuche), mit Prüfung des
+ * Punkts, dem Rate-Limit der Adresssuche (derselbe Dienst) und
+ * Fehler-Degradierung.
+ */
+export async function nearestAddress(
+  position: unknown,
+  geocoder: Geocoder = photonGeocoder,
+): Promise<NearestAddressAnswer> {
+  const point = validPoint(position);
+  if (!point) return { error: "Ungültige Koordinaten." };
+  if (!geocodeGate.tryAcquire()) {
+    return {
+      error: "Adresssuche: zu viele Anfragen, bitte gleich noch einmal.",
+    };
+  }
+  try {
+    const address = await geocoder.reverse(point);
+    return address
+      ? { address }
+      : { error: "Keine Adresse im Umkreis von 100 m." };
+  } catch {
+    return { error: "Die Adresssuche ist gerade nicht erreichbar." };
+  }
+}
+
 /** Ein Punkt aus der Action-Grenze, nur wenn er gültig ist; sonst keiner. */
 function validPoint(value: unknown): { lat: number; lng: number } | undefined {
   if (typeof value !== "object" || value === null) return undefined;

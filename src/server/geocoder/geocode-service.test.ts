@@ -3,12 +3,14 @@ import {
   geocodeGate,
   geocodeQuery,
   geocodeQueryForTokenLink,
+  nearestAddress,
   tokenLinkGeocodeGate,
 } from "./geocode-service";
 import type { Geocoder } from "./geocoder";
 
 const hamburg = () => ({
   geocode: vi.fn(async () => [{ label: "Hamburg", lat: 53.55, lng: 9.99 }]),
+  reverse: vi.fn(async () => null),
 });
 
 describe("geocodeQuery", () => {
@@ -17,6 +19,7 @@ describe("geocodeQuery", () => {
   it("returns the geocoder hits for a query worth geocoding", async () => {
     const geocoder: Geocoder = {
       geocode: vi.fn(async () => [{ label: "Hamburg", lat: 53.55, lng: 9.99 }]),
+      reverse: vi.fn(),
     };
     expect(await geocodeQuery("Hamburg", geocoder)).toEqual([
       { label: "Hamburg", lat: 53.55, lng: 9.99 },
@@ -39,7 +42,7 @@ describe("geocodeQuery", () => {
   });
 
   it("skips the geocoder for a too-short query", async () => {
-    const geocoder: Geocoder = { geocode: vi.fn() };
+    const geocoder: Geocoder = { geocode: vi.fn(), reverse: vi.fn() };
     expect(await geocodeQuery("ab", geocoder)).toEqual([]);
     expect(geocoder.geocode).not.toHaveBeenCalled();
   });
@@ -47,7 +50,7 @@ describe("geocodeQuery", () => {
   it.each(["53.55108, 9.99368", "32U NE 65833 34035", "///filled.count.soap"])(
     "skips the geocoder for %j, a coordinate or What3Words",
     async (query) => {
-      const geocoder: Geocoder = { geocode: vi.fn() };
+      const geocoder: Geocoder = { geocode: vi.fn(), reverse: vi.fn() };
       expect(await geocodeQuery(query, geocoder)).toEqual([]);
       expect(await geocodeQueryForTokenLink(query, geocoder)).toEqual([]);
       expect(geocoder.geocode).not.toHaveBeenCalled();
@@ -57,6 +60,7 @@ describe("geocodeQuery", () => {
   it("skips the geocoder when the rate gate is exhausted", async () => {
     const geocoder: Geocoder = {
       geocode: vi.fn(async () => [{ label: "Hamburg", lat: 53.55, lng: 9.99 }]),
+      reverse: vi.fn(),
     };
     await geocodeQuery("Hamburg", geocoder); // first call acquires the gate
     expect(await geocodeQuery("Hamburg", geocoder)).toEqual([]); // gate blocks
@@ -68,6 +72,7 @@ describe("geocodeQuery", () => {
       geocode: vi.fn(async () => {
         throw new Error("upstream down");
       }),
+      reverse: vi.fn(),
     };
     expect(await geocodeQuery("Hamburg", geocoder)).toEqual([]);
   });
@@ -140,6 +145,7 @@ describe("geocodeQueryForTokenLink", () => {
         calledAt.push(Date.now());
         return [{ label: "Hamburg", lat: 53.55, lng: 9.99 }];
       },
+      reverse: async () => null,
     };
     const tokenHitsAt: number[] = [];
     const loggedInHitsAt: number[] = [];
@@ -173,3 +179,68 @@ describe("geocodeQueryForTokenLink", () => {
 function gaps(times: number[]): number[] {
   return times.slice(1).map((t, i) => t - times[i]);
 }
+
+describe("nearestAddress", () => {
+  const PLAN = { label: "Plan, 20095 Hamburg", lat: 53.5511, lng: 9.9937 };
+  const reverser = (answer: () => Promise<unknown>) => ({
+    geocode: vi.fn(),
+    reverse: vi.fn(answer),
+  });
+  beforeEach(() => geocodeGate.reset());
+
+  it("gives the address the geocoder finds near the point", async () => {
+    const geocoder = reverser(async () => PLAN);
+    expect(
+      await nearestAddress(
+        { lat: 53.55108, lng: 9.99368 },
+        geocoder as Geocoder,
+      ),
+    ).toEqual({ address: PLAN });
+    expect(geocoder.reverse).toHaveBeenCalledWith({
+      lat: 53.55108,
+      lng: 9.99368,
+    });
+  });
+
+  it("says when there is none within 100 m", async () => {
+    expect(
+      await nearestAddress(
+        { lat: 53.5, lng: 9.9 },
+        reverser(async () => null) as Geocoder,
+      ),
+    ).toEqual({ error: "Keine Adresse im Umkreis von 100 m." });
+  });
+
+  it.each<[unknown]>([[{ lat: 91, lng: 0 }], [{ lat: "53", lng: 9 }], [null]])(
+    "asks nothing for %j",
+    async (position) => {
+      const geocoder = reverser(async () => PLAN);
+      expect(await nearestAddress(position, geocoder as Geocoder)).toEqual({
+        error: "Ungültige Koordinaten.",
+      });
+      expect(geocoder.reverse).not.toHaveBeenCalled();
+    },
+  );
+
+  it("shares the address search's rate limit", async () => {
+    const geocoder = reverser(async () => PLAN);
+    geocodeGate.tryAcquire();
+    expect(
+      await nearestAddress({ lat: 53.5, lng: 9.9 }, geocoder as Geocoder),
+    ).toEqual({
+      error: "Adresssuche: zu viele Anfragen, bitte gleich noch einmal.",
+    });
+    expect(geocoder.reverse).not.toHaveBeenCalled();
+  });
+
+  it("degrades to a hint when the geocoder fails", async () => {
+    expect(
+      await nearestAddress(
+        { lat: 53.5, lng: 9.9 },
+        reverser(async () => {
+          throw new Error("upstream down");
+        }) as Geocoder,
+      ),
+    ).toEqual({ error: "Die Adresssuche ist gerade nicht erreichbar." });
+  });
+});

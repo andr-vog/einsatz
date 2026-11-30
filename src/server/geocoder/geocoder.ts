@@ -11,6 +11,8 @@ export interface Geocoder {
     query: string,
     near?: { lat: number; lng: number },
   ): Promise<GeoHit[]>;
+  /** Die nächste Adresse (Haus oder Straße) zu einem Punkt, oder keine. */
+  reverse(position: { lat: number; lng: number }): Promise<GeoHit | null>;
 }
 
 /**
