@@ -179,7 +179,7 @@ export default function DatenschutzPage() {
             Dokumentation. Rechtsgrundlage ist insoweit unser berechtigtes
             Interesse an einer nachvollziehbaren Einsatzdokumentation (Art. 6
             Abs. 1 lit. f DSGVO). Wie lange ein Rahmeneinsatz aufbewahrt wird,
-            ist in Abschnitt 12 beschrieben.
+            ist in Abschnitt 13 beschrieben.
           </Text>
         </Stack>
 
@@ -226,8 +226,9 @@ export default function DatenschutzPage() {
           <Text>
             MapTiler ist der einzige externe Dienst, den Ihr Browser bei der
             Nutzung der Anwendung kontaktiert; alle übrigen Inhalte lädt er von
-            der Anwendung selbst. Die Ortssuche (Abschnitt 9) und der Abruf von
-            KML-Adressen und -Icons (Abschnitt 10) erfolgen über den Server.
+            der Anwendung selbst. Die Ortssuche (Abschnitt 9), What3Words
+            (Abschnitt 10) und der Abruf von KML-Adressen und -Icons (Abschnitt
+            11) erfolgen über den Server.
           </Text>
         </Stack>
 
@@ -248,11 +249,41 @@ export default function DatenschutzPage() {
             Rechtsgrundlage ist unser berechtigtes Interesse an einer
             funktionsfähigen Ortssuche (Art. 6 Abs. 1 lit. f DSGVO).
           </Text>
+          <Text>
+            Ebenso nur auf Knopfdruck („Nächste Adresse“ in der Standortanzeige
+            der Lagekarte) übermittelt der Server die Koordinaten des
+            angeklickten Punkts an „photon.komoot.io“, um die nächste Adresse zu
+            ermitteln. Über Ansichtslinks ist das nicht verfügbar.
+          </Text>
         </Stack>
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            10. Abruf von KML-Adressen und -Icons
+            10. What3Words
+          </Title>
+          <Text>
+            Auf ausdrücklichen Knopfdruck ermittelt die Anwendung über den
+            Dienst What3Words der what3words limited (London, Vereinigtes
+            Königreich; Domain „api.what3words.com“) die What3Words-Adresse
+            eines Punkts oder den Punkt zu einer What3Words-Adresse. Übertragen
+            werden dabei die Koordinaten eines Punkts (Knopf „What3Words“ in der
+            Standortanzeige) bzw. die drei Wörter einer What3Words-Adresse
+            (Knopf „Auflösen“ in der Kartensuche). Die Anfrage wird serverseitig
+            durch die Anwendung weitergeleitet, sodass nicht Ihre
+            Browser-IP-Adresse, sondern die des Servers übermittelt wird; ohne
+            diese Knöpfe, also nur auf Knopfdruck, verlässt kein Ort die
+            Anwendung. Über einen Ansichtslink ist What3Words nicht verfügbar.
+            Die Ergebnisse werden nur angezeigt und nicht gespeichert. Für das
+            Vereinigte Königreich besteht ein Angemessenheitsbeschluss der
+            EU-Kommission (Art. 45 DSGVO). Rechtsgrundlage ist unser
+            berechtigtes Interesse an einer eindeutigen Ortsangabe im Einsatz
+            (Art. 6 Abs. 1 lit. f DSGVO).
+          </Text>
+        </Stack>
+
+        <Stack gap="xs">
+          <Title order={2} size="h4">
+            11. Abruf von KML-Adressen und -Icons
           </Title>
           <Text>
             Wird eine KML-Ebene über eine Adresse (URL) eingebunden oder neu
@@ -271,7 +302,7 @@ export default function DatenschutzPage() {
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            11. Datei-Uploads (Lagepläne und Overlays)
+            12. Datei-Uploads (Lagepläne und Overlays)
           </Title>
           <Text>
             Hochgeladene Bild- und Lageplan-Dateien werden serverseitig
@@ -279,13 +310,13 @@ export default function DatenschutzPage() {
             können personenbezogene Inhalte enthalten, soweit sie durch die
             Nutzenden hochgeladen werden. Zweck ist die Darstellung als Overlay
             auf der Lagekarte. Die Dateien werden zusammen mit dem Rahmeneinsatz
-            aufbewahrt (Abschnitt 12).
+            aufbewahrt (Abschnitt 13).
           </Text>
         </Stack>
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            12. Speicherdauer und Löschung
+            13. Speicherdauer und Löschung
           </Title>
           <Text>
             Ein Rahmeneinsatz wird mit seinem Einsatztagebuch einschließlich
@@ -303,7 +334,7 @@ export default function DatenschutzPage() {
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            13. Keine automatisierte Entscheidungsfindung, kein Tracking
+            14. Keine automatisierte Entscheidungsfindung, kein Tracking
           </Title>
           <Text>
             Es findet keine automatisierte Entscheidungsfindung einschließlich
