@@ -24,12 +24,15 @@ export interface SymbolIncident {
   closed: boolean;
   /** Ob der Einsatz das Kartenzeichen als Einsatzstelle selbst angelegt hat. */
   ownsSite: boolean;
+  /** Der einzige Einsatz eines Einzeleinsatzes: ohne „E 1“ beschriftet. */
+  single?: boolean;
 }
 
 /**
  * Die Bezeichnung eines Kartenzeichens mit seinem Einsatz: an der eigenen
  * Einsatzstelle „E 3 Bezeichnung“, an einem anderen Kartenzeichen dahinter
- * („UHSt 3 · E 3 …“); ohne Titel (Ansichtslink) nur „E 3“.
+ * („UHSt 3 · E 3 …“); ohne Titel (Ansichtslink) nur „E 3“. Im Einzeleinsatz
+ * ohne Nummer: die Bezeichnung, auf dem Ansichtslink „Einsatz“.
  */
 export function incidentSymbolLabel(
   text: string | undefined,
@@ -37,7 +40,11 @@ export function incidentSymbolLabel(
 ): string | undefined {
   if (!incident) return text;
   const label = incidentLabel(incident.number);
-  const tag = incident.title ? `${label} ${incident.title}` : label;
+  const tag = incident.single
+    ? (incident.title ?? "Einsatz")
+    : incident.title
+      ? `${label} ${incident.title}`
+      : label;
   return text && text !== label ? `${text} · ${tag}` : tag;
 }
 

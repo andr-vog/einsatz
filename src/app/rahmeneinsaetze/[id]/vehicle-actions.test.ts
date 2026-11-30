@@ -26,6 +26,7 @@ import { assignMember } from "@/server/auth/frame-operation-members";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createIncident } from "@/server/incidents/incidents";
+import { createSingleIncident } from "@/server/incidents/single-incident";
 import { listEntries } from "@/server/journal/journal";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
@@ -47,6 +48,8 @@ import * as actions from "./vehicle-actions";
 
 const {
   acknowledgeSpeechRequestAction,
+  addVehicleToSingleIncidentAction,
+  removeVehicleFromSingleIncidentAction,
   assignVehicleAction,
   createVehicleSymbolAction,
   deployVehicleAction,
@@ -71,7 +74,12 @@ beforeEach(async () => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["deployVehicleAction", "releaseVehicleAction"],
+  leadOnly: [
+    "deployVehicleAction",
+    "releaseVehicleAction",
+    "addVehicleToSingleIncidentAction",
+    "removeVehicleFromSingleIncidentAction",
+  ],
 });
 
 expectBadCallsRejected(
@@ -202,6 +210,24 @@ expectBadCallsRejected(
         (f) => returnVehicleToPoolAction(f.frameOperationVehicleId),
       ),
     ],
+    addVehicleToSingleIncidentAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, (f) =>
+        addVehicleToSingleIncidentAction(NOT_A_UUID, f.vehicleId),
+      ),
+      rejects("a Rahmeneinsatz", "Nur in einem Einzeleinsatz.", (f) =>
+        addVehicleToSingleIncidentAction(f.frameOperationId, f.vehicleId),
+      ),
+    ],
+    removeVehicleFromSingleIncidentAction: [
+      rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
+        removeVehicleFromSingleIncidentAction(NOT_A_UUID),
+      ),
+      rejects(
+        "a vehicle of a Rahmeneinsatz",
+        "Nur in einem Einzeleinsatz.",
+        (f) => removeVehicleFromSingleIncidentAction(f.frameOperationVehicleId),
+      ),
+    ],
     acknowledgeSpeechRequestAction: [
       rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", () =>
         acknowledgeSpeechRequestAction(NOT_A_UUID),
@@ -229,6 +255,9 @@ expectForeignObjectsRejected(
     createVehicleSymbolAction: "takes no Rahmeneinsatz-ID",
     assignVehicleAction: "takes no Rahmeneinsatz-ID",
     returnVehicleToPoolAction: "takes no Rahmeneinsatz-ID",
+    addVehicleToSingleIncidentAction:
+      "takes the Rahmeneinsatz-ID and Stammdaten",
+    removeVehicleFromSingleIncidentAction: "takes no Rahmeneinsatz-ID",
   },
   { db, actAs },
 );
@@ -490,5 +519,41 @@ describe("vehicle actions", () => {
       "fahrzeug-zugewiesen",
       "fahrzeug-zurück-im-pool",
     ]);
+  });
+});
+
+describe("vehicles of an Einzeleinsatz", () => {
+  it("are added to E 1 and removed again in the name of the logged-in user", async () => {
+    state.token = await signInAs(db(), "anna", "fuehrung");
+    const { frameOperationId, incidentId } = await createSingleIncident(db(), {
+      title: "Brand",
+      actor: "chef",
+    });
+    const vehicle = await createVehicle(
+      db(),
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+
+    expect(
+      await addVehicleToSingleIncidentAction(frameOperationId, vehicle.id),
+    ).toEqual({});
+    const [added] = await listFrameOperationVehicles(db(), frameOperationId);
+    expect(added).toMatchObject({ incidentId });
+
+    expect(await removeVehicleFromSingleIncidentAction(added.id)).toEqual({});
+    expect(await listFrameOperationVehicles(db(), frameOperationId)).toEqual(
+      [],
+    );
+    expect(
+      (await listEntries(db(), frameOperationId)).map((e) => e.author),
+    ).toEqual(["chef", "anna", "anna"]);
   });
 });

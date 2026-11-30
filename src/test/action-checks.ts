@@ -46,7 +46,8 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
  * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
- * Traccar, the Zuweisung of Mitarbeit, deploying and releasing vehicles and
+ * Traccar, the Zuweisung of Mitarbeit, deploying and releasing vehicles (also
+ * adding them to and removing them from an Einzeleinsatz) and
  * reopening an Einsatz.
  */
 const LEAD_ONLY: ReadonlySet<unknown> = new Set([
@@ -58,6 +59,8 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(memberActions),
   vehicleActions.deployVehicleAction,
   vehicleActions.releaseVehicleAction,
+  vehicleActions.addVehicleToSingleIncidentAction,
+  vehicleActions.removeVehicleFromSingleIncidentAction,
   incidentActions.reopenIncidentAction,
 ]);
 

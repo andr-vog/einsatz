@@ -16,6 +16,14 @@ vi.mock("next/headers", () => ({
     delete: () => {},
   }),
 }));
+vi.mock("@/server/geocoder/photon", () => ({
+  photonGeocoder: {
+    geocode: async (query: string) =>
+      query === "Fernweg 1"
+        ? [{ label: "Fernweg 1, Hamburg", lat: 53.55, lng: 9.99 }]
+        : [{ label: "Marktplatz 1, Großbottwar", lat: 49.0, lng: 9.29 }],
+  },
+}));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
@@ -25,6 +33,8 @@ vi.mock("next/navigation", () => ({
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
+import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { setOrganizationDefaultView } from "@/server/settings/app-settings";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -43,9 +53,24 @@ import { freshDb } from "@/test/db";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./actions";
 
-const { createFrameOperationAction, prepareFrameOperationAction } = actions;
+const {
+  createFrameOperationAction,
+  createSingleIncidentAction,
+  locateSiteAction,
+  prepareFrameOperationAction,
+} = actions;
 
 let db: Db;
+
+const SINGLE = {
+  title: "Brand Gartenhaus",
+  keyword: null,
+  address: null,
+  reporter: null,
+  reportedAt: null,
+  site: null,
+  freeText: null,
+};
 
 const actAs: ActAs = async (caller) => {
   state.token = caller === "anonymous" ? undefined : await signIn(db, caller);
@@ -59,7 +84,12 @@ beforeEach(async () => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["createFrameOperationAction", "prepareFrameOperationAction"],
+  leadOnly: [
+    "createFrameOperationAction",
+    "prepareFrameOperationAction",
+    "createSingleIncidentAction",
+    "locateSiteAction",
+  ],
 });
 
 expectBadCallsRejected(
@@ -94,6 +124,36 @@ expectBadCallsRejected(
             {},
             form({ name: "Lage", description: text(2001) }),
           ),
+      ),
+    ],
+    createSingleIncidentAction: [
+      rejects("no object", "Ungültige Angaben zum Einsatz.", () =>
+        createSingleIncidentAction("x" as Bad),
+      ),
+      rejects(
+        "a blank Bezeichnung",
+        "Die Bezeichnung darf nicht leer sein.",
+        () => createSingleIncidentAction({ ...SINGLE, title: " " }),
+      ),
+      rejects("an existing Kartenzeichen", "Ungültige Einsatzstelle.", () =>
+        createSingleIncidentAction({
+          ...SINGLE,
+          site: { mapSymbolId: "00000000-0000-4000-8000-000000000000" } as Bad,
+        }),
+      ),
+      rejects(
+        "a reporting time in the future",
+        "Der Meldezeitpunkt liegt in der Zukunft.",
+        () =>
+          createSingleIncidentAction({
+            ...SINGLE,
+            reportedAt: new Date(Date.now() + 3_600_000).toISOString(),
+          }),
+      ),
+    ],
+    locateSiteAction: [
+      rejects("an address that is no text", "Ungültige Adresse.", () =>
+        locateSiteAction(7 as Bad),
       ),
     ],
     prepareFrameOperationAction: [
@@ -191,6 +251,70 @@ describe("prepareFrameOperationAction", () => {
     expect(frameOperation).toMatchObject({
       status: "planned",
       plannedStart: null,
+    });
+  });
+});
+
+describe("createSingleIncidentAction", () => {
+  it("creates an Einzeleinsatz with E 1 and opens it", async () => {
+    const redirect = await createSingleIncidentAction({
+      ...SINGLE,
+      keyword: "B 1",
+      freeText: "Rauch sichtbar",
+      site: { lat: 49.1, lng: 9.2 },
+    }).catch((error: { redirectTo?: string }) => error.redirectTo);
+
+    const [frameOperation] = await listFrameOperations(db);
+    expect(frameOperation).toMatchObject({
+      name: "Brand Gartenhaus",
+      kind: "single",
+      status: "active",
+      defaultView: { lat: 49.1, lng: 9.2, zoom: 16 },
+    });
+    expect(redirect).toBe(`/rahmeneinsaetze/${frameOperation.id}`);
+  });
+
+  it("puts a new Einsatzstelle in the middle of the organisation's Standardausschnitt", async () => {
+    await setOrganizationDefaultView(
+      db,
+      { lat: 49, lng: 9.3, zoom: 13 },
+      "chef",
+    );
+
+    await createSingleIncidentAction({ ...SINGLE, site: "new" }).catch(
+      () => {},
+    );
+
+    const [frameOperation] = await listFrameOperations(db);
+    expect(await listMapSymbols(db, frameOperation.id)).toMatchObject([
+      { lat: 49, lng: 9.3 },
+    ]);
+  });
+});
+
+describe("locateSiteAction", () => {
+  it("finds the address within 25 km of the organisation's Standardausschnitt", async () => {
+    await setOrganizationDefaultView(
+      db,
+      { lat: 49, lng: 9.3, zoom: 13 },
+      "chef",
+    );
+
+    expect(await locateSiteAction("Marktplatz 1")).toEqual({
+      hit: { label: "Marktplatz 1, Großbottwar", lat: 49.0, lng: 9.29 },
+    });
+  });
+
+  it("says so for an address further away", async () => {
+    await setOrganizationDefaultView(
+      db,
+      { lat: 49, lng: 9.3, zoom: 13 },
+      "chef",
+    );
+
+    expect(await locateSiteAction("Fernweg 1")).toEqual({
+      error:
+        "„Fernweg 1“ nicht im Umkreis von 25 km um die Kartenmitte gefunden.",
     });
   });
 });

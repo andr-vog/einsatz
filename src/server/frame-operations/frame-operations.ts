@@ -9,6 +9,9 @@ import {
   ValidationError,
 } from "@/server/validation";
 
+/** Rahmeneinsatz (`frame`) oder Einzeleinsatz (`single`, genau ein Einsatz). */
+export type FrameOperationKind = "frame" | "single";
+
 /** Vorbereitung (`planned`, ohne ETB), aktiv oder abgeschlossen. */
 export type FrameOperationStatus = "planned" | "active" | "closed";
 
@@ -17,6 +20,7 @@ export interface FrameOperation {
   name: string;
   description: string | null;
   status: FrameOperationStatus;
+  kind: FrameOperationKind;
   /** In der Vorbereitung die Anlage, ab „Dienst eröffnen“ die Eröffnung. */
   startedAt: Date;
   /** Der geplante Beginn einer Vorbereitung, falls angegeben. */
@@ -31,6 +35,7 @@ interface FrameOperationRow {
   name: string;
   description: string | null;
   status: FrameOperationStatus;
+  kind: FrameOperationKind;
   started_at: string | Date;
   planned_start: string | Date | null;
   not_conducted: boolean;
@@ -42,6 +47,7 @@ const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
   name: row.name,
   description: row.description,
   status: row.status,
+  kind: row.kind,
   startedAt: new Date(row.started_at),
   plannedStart: row.planned_start ? new Date(row.planned_start) : null,
   notConducted: row.not_conducted,
@@ -49,7 +55,7 @@ const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
 });
 
 const COLUMNS =
-  "id, name, description, status, started_at, planned_start, not_conducted, default_view";
+  "id, name, description, status, kind, started_at, planned_start, not_conducted, default_view";
 
 /** Warum ein Rahmeneinsatz in Vorbereitung keinen ETB-Eintrag annimmt. */
 export const FRAME_OPERATION_PLANNED =
@@ -69,12 +75,13 @@ export async function insertFrameOperation(
     defaultView?: MapView | null;
     status?: "planned" | "active";
     plannedStart?: Date | null;
+    kind?: FrameOperationKind;
   },
 ): Promise<FrameOperation> {
   const { rows } = await db.query<FrameOperationRow>(
     `INSERT INTO frame_operations
-       (id, name, description, default_view, status, planned_start)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
+       (id, name, description, default_view, status, planned_start, kind)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
     [
       randomUUID(),
       input.name,
@@ -82,6 +89,7 @@ export async function insertFrameOperation(
       input.defaultView ? JSON.stringify(input.defaultView) : null,
       input.status ?? "active",
       input.plannedStart ?? null,
+      input.kind ?? "frame",
     ],
   );
   return toFrameOperation(rows[0]);
@@ -231,4 +239,17 @@ export async function setFrameOperationStatus(
     id,
     status,
   ]);
+}
+
+/** Die Art eines Rahmeneinsatzes; wirft, wenn es ihn nicht gibt. */
+export async function frameOperationKind(
+  db: Queryable,
+  id: string,
+): Promise<FrameOperationKind> {
+  const { rows } = await db.query<{ kind: FrameOperationKind }>(
+    "SELECT kind FROM frame_operations WHERE id = $1",
+    [id],
+  );
+  if (!rows[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
+  return rows[0].kind;
 }

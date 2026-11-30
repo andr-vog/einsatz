@@ -10,6 +10,7 @@ import {
   createIncident,
   reopenIncident,
 } from "@/server/incidents/incidents";
+import { createSingleIncident } from "@/server/incidents/single-incident";
 import { listEntries, listIncidentEntries } from "@/server/journal/journal";
 import {
   createMapSymbol,
@@ -22,6 +23,7 @@ import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
   acknowledgeSpeechRequest,
+  addVehicleToSingleIncident,
   assignVehicle,
   createVehicleSymbol,
   deployVehicle,
@@ -30,6 +32,7 @@ import {
   listFrameOperationVehicles,
   listSymbolVehicles,
   releaseVehicle,
+  removeVehicleFromSingleIncident,
   requestSpeech,
   returnVehicleToPool,
   setVehicleCrew,
@@ -1267,5 +1270,100 @@ describe("vehicles in a Rahmeneinsatz in Vorbereitung", () => {
       callSign: "RK 83/1",
       deployedIn: ["Weihnachtsmarkt"],
     });
+  });
+});
+
+describe("vehicles of an Einzeleinsatz", () => {
+  async function single(db: Db) {
+    const { rtw } = await setUp(db);
+    const created = await createSingleIncident(db, {
+      title: "Brand",
+      actor: "chef",
+    });
+    return { ...created, rtw };
+  }
+
+  it("are deployed and assigned to E 1 in one step", async () => {
+    const db = await freshDb();
+    const { frameOperationId, incidentId, rtw } = await single(db);
+
+    const added = await addVehicleToSingleIncident(db, {
+      frameOperationId,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+
+    expect(added).toMatchObject({ callSign: "RK 83/1", incidentId });
+    expect((await logOf(db, frameOperationId)).map(([kind]) => kind)).toEqual(
+      expect.arrayContaining(["fahrzeug-eingesetzt", "fahrzeug-zugewiesen"]),
+    );
+  });
+
+  it("write their status into the ETB of E 1", async () => {
+    const db = await freshDb();
+    const { frameOperationId, incidentId, rtw } = await single(db);
+    const added = await addVehicleToSingleIncident(db, {
+      frameOperationId,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+
+    await setVehicleStatus(db, { id: added.id, status: 3, actor: "anna" });
+
+    expect(
+      (await listIncidentEntries(db, incidentId)).map((e) => e.type),
+    ).toEqual(["fahrzeugstatus"]);
+  });
+
+  it("are returned and released in one step", async () => {
+    const db = await freshDb();
+    const { frameOperationId, rtw } = await single(db);
+    const added = await addVehicleToSingleIncident(db, {
+      frameOperationId,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+
+    expect(
+      await removeVehicleFromSingleIncident(db, {
+        id: added.id,
+        actor: "anna",
+      }),
+    ).toBe(frameOperationId);
+
+    expect(await listFrameOperationVehicles(db, frameOperationId)).toEqual([]);
+    expect((await journalTexts(db, frameOperationId)).map(([t]) => t)).toEqual([
+      "einsatz-eröffnet",
+      "fahrzeug-eingesetzt",
+      "fahrzeug-herausgelöst",
+    ]);
+  });
+
+  it("cannot be added this way to a Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+
+    await expect(
+      addVehicleToSingleIncident(db, {
+        frameOperationId: op.id,
+        vehicleId: rtw.id,
+        actor: "anna",
+      }),
+    ).rejects.toThrow(new ValidationError("Nur in einem Einzeleinsatz."));
+    expect(await listFrameOperationVehicles(db, op.id)).toEqual([]);
+  });
+
+  it("cannot be removed this way from a Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    const deployed = await deployVehicle(db, {
+      frameOperationId: op.id,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+
+    await expect(
+      removeVehicleFromSingleIncident(db, { id: deployed.id, actor: "anna" }),
+    ).rejects.toThrow(new ValidationError("Nur in einem Einzeleinsatz."));
   });
 });

@@ -26,6 +26,9 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 - **Rahmeneinsätze** mit eigener Lagekarte und eigenem ETB (früher „Einsätze“,
   Route `/rahmeneinsaetze`). Rahmeneinsätze lassen sich nicht löschen, auch nicht in der Datenbank; versehentlich angelegte werden leer
   abgeschlossen.
+- **Einzeleinsatz**: Ein einzelner Einsatz lässt sich über „Einsatz anlegen“
+  (auch auf der Startseite) ohne Rahmeneinsatz anlegen und führen, mit einem
+  ETB, und bei Bedarf zum Rahmeneinsatz erweitern.
 - **Dienstvorbereitung**: Ein Dienst lässt sich vorab mit geplantem Beginn
   vorbereiten (Lagekarte, Abschnitte, Fahrzeuge, Ansichtslinks), ohne dass ein
   ETB läuft; bis „Dienst eröffnen“ geht alles ins technische Protokoll. Eine

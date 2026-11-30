@@ -27,6 +27,10 @@ import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createIncident } from "@/server/incidents/incidents";
+import {
+  createSingleIncident,
+  expandToFrameOperation,
+} from "@/server/incidents/single-incident";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import {
   assignVehicle,
@@ -178,6 +182,60 @@ describe("the Lageansicht page of a Rahmeneinsatz in Vorbereitung", () => {
   });
 });
 
+describe("the Lageansicht page of an Einzeleinsatz", () => {
+  it("shows one ETB of the Rahmen-ETB and that of E 1, and offers Führung the expansion", async () => {
+    const { frameOperationId } = await createSingleIncident(db, {
+      title: "Brand",
+      freeText: "Rauch sichtbar",
+      actor: "chef",
+    });
+    await actAs("fuehrung");
+
+    const { props } = await visit(frameOperationId);
+
+    expect(props).toMatchObject({
+      single: true,
+      onExpand: expect.any(Function),
+    });
+    expect(
+      (props.journalEntries as { number: number; text: string }[]).map((e) => [
+        e.number,
+        e.text,
+      ]),
+    ).toEqual([
+      [1, "Einsatz eröffnet: Brand"],
+      [2, "Rauch sichtbar"],
+    ]);
+  });
+
+  it("offers an assigned Mitarbeit no expansion", async () => {
+    const { frameOperationId } = await createSingleIncident(db, {
+      title: "Brand",
+      actor: "chef",
+    });
+    await actAs("mitarbeit");
+    const me = await findUserBySessionToken(db, state.token as string);
+    await assignMember(db, frameOperationId, me!.id, "anna");
+
+    const { props } = await visit(frameOperationId);
+
+    expect(props).toMatchObject({ single: true, onExpand: null });
+  });
+
+  it("is a Rahmeneinsatz page again once expanded", async () => {
+    const { frameOperationId } = await createSingleIncident(db, {
+      title: "Brand",
+      actor: "chef",
+    });
+    await expandToFrameOperation(db, frameOperationId, "chef");
+    await actAs("fuehrung");
+
+    const { props } = await visit(frameOperationId);
+
+    expect(props).toMatchObject({ single: false, onExpand: null });
+  });
+});
+
 describe("the vehicles on the Lageansicht page", () => {
   async function withVehicles() {
     const op = await insertFrameOperation(db, {
@@ -278,6 +336,7 @@ describe("the vehicles on the Lageansicht page", () => {
           assigned: false,
           closed: false,
           ownsSite: true,
+          single: false,
         },
       }),
     ]);

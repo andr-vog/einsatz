@@ -199,6 +199,40 @@ describe("LageansichtShell", () => {
     });
   });
 
+  describe("in an Einzeleinsatz", () => {
+    it("says so beside the status on both header sizes", () => {
+      renderShell({ single: true });
+      for (const testId of HEADER_TEST_IDS) {
+        expect(header(testId).getByText("Einzeleinsatz")).toBeInTheDocument();
+      }
+    });
+
+    it("expands it to a Rahmeneinsatz from the ⋮ menu, after confirming", async () => {
+      const onExpand = vi.fn(async (): Promise<ActionResult> => ({}));
+      renderShell({ single: true, onExpand });
+
+      await chooseFromMenu("Zum Rahmeneinsatz erweitern", "mobile-header");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Zum Rahmeneinsatz erweitern",
+      });
+      expect(dialog).toHaveTextContent("Nicht umkehrbar");
+      expect(onExpand).not.toHaveBeenCalled();
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Erweitern" }),
+      );
+      expect(onExpand).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers no expansion unless told how (Mitarbeit)", async () => {
+      renderShell({ single: true });
+      await openMenu("desktop-header");
+      await screen.findAllByRole("menuitem");
+      expect(
+        screen.queryByRole("menuitem", { name: "Zum Rahmeneinsatz erweitern" }),
+      ).toBeNull();
+    });
+  });
+
   it("marks a Rahmeneinsatz that was nicht durchgeführt", () => {
     renderShell({ status: "closed", notConducted: true });
     expect(

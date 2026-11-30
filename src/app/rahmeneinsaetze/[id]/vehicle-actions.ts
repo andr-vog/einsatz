@@ -5,11 +5,13 @@ import type { Crew } from "@/masterdata/master-data";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
 import {
   acknowledgeSpeechRequest,
+  addVehicleToSingleIncident,
   assignVehicle,
   createVehicleSymbol,
   deployVehicle,
   linkVehicleSymbol,
   releaseVehicle,
+  removeVehicleFromSingleIncident,
   requestSpeech,
   returnVehicleToPool,
   setVehicleCrew,
@@ -46,6 +48,41 @@ export async function releaseVehicleAction(
     },
     (db, user) =>
       releaseVehicle(db, { id: frameOperationVehicleId, actor: user.username }),
+  );
+}
+
+/** „Fahrzeug hinzufügen“ im Einzeleinsatz: einsetzen und E 1 zuweisen (Führung, Admin). */
+export async function addVehicleToSingleIncidentAction(
+  frameOperationId: string,
+  vehicleId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
+    async (db, user) => {
+      await addVehicleToSingleIncident(db, {
+        frameOperationId,
+        vehicleId,
+        actor: user.username,
+      });
+      return frameOperationId;
+    },
+  );
+}
+
+/** „Entfernen“ im Einzeleinsatz: aus E 1 zurück und herauslösen (Führung, Admin). */
+export async function removeVehicleFromSingleIncidentAction(
+  frameOperationVehicleId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-führen",
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
+    },
+    (db, user) =>
+      removeVehicleFromSingleIncident(db, {
+        id: frameOperationVehicleId,
+        actor: user.username,
+      }),
   );
 }
 

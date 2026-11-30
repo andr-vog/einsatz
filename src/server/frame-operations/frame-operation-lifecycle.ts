@@ -1,7 +1,13 @@
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
-import { closeLocked, lockOpenIncidents } from "@/server/incidents/incidents";
+import {
+  closeLocked,
+  listIncidents,
+  lockIncident,
+  lockOpenIncidents,
+  reopenLocked,
+} from "@/server/incidents/incidents";
 import { appendEntry } from "@/server/journal/journal";
 import { listSections } from "@/server/sections/sections";
 import { listStations } from "@/server/strength/stations";
@@ -143,14 +149,22 @@ export async function markFrameOperationNotConducted(
   });
 }
 
-/** Ein nicht durchgeführter Rahmeneinsatz lässt sich nicht wieder öffnen. */
-export async function reopenFrameOperation(db: Db, id: string): Promise<void> {
+/**
+ * Öffnet einen abgeschlossenen Rahmeneinsatz wieder; seine Einsätze bleiben
+ * abgeschlossen. Ein Einzeleinsatz öffnet seinen Einsatz mit (`actor` steht
+ * dort als Urheber). Ein nicht durchgeführter lässt sich nicht wieder öffnen.
+ */
+export async function reopenFrameOperation(
+  db: Db,
+  id: string,
+  actor: string | null = null,
+): Promise<void> {
   await transition(db, id, {
     from: "closed",
     to: "active",
     text: OPERATION_OPENED_ENTRY_TEXT,
     type: "rahmeneinsatz-eröffnet",
-    actor: null,
+    actor,
   });
 }
 
@@ -180,6 +194,17 @@ async function transition(
       }
       // Alte Links dürfen auch nach „Wieder öffnen" nicht mehr funktionieren.
       await deleteAllViewLinks(tx, id);
+    }
+    // Ein Einzeleinsatz ist sein Einsatz: dessen Abschluss bzw.
+    // Wiedereröffnung ist der einzige Eintrag im ETB.
+    if (frameOperation.kind === "single") {
+      if (change.to === "active") {
+        const [only] = await listIncidents(tx, id);
+        if (only) {
+          await reopenLocked(tx, await lockIncident(tx, only.id), change.actor);
+        }
+      }
+      return;
     }
     await appendEntry(tx, {
       frameOperationId: id,

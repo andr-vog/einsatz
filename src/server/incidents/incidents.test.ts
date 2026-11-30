@@ -921,6 +921,7 @@ describe("listSymbolIncidents", () => {
       assigned: true,
       closed: false,
       ownsSite: true,
+      single: false,
     });
     expect(map.get(uhst.id)).toEqual({
       number: 2,
@@ -929,6 +930,7 @@ describe("listSymbolIncidents", () => {
       assigned: false,
       closed: false,
       ownsSite: false,
+      single: false,
     });
   });
 

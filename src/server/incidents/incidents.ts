@@ -16,6 +16,8 @@ import {
   type FrameOperationLogKind,
 } from "@/server/frame-operation-log/frame-operation-log";
 import {
+  type FrameOperationKind,
+  frameOperationKind,
   lockActiveFrameOperation,
   lockOpenFrameOperation,
   NO_INCIDENTS_WHILE_PLANNED,
@@ -219,87 +221,122 @@ export async function createIncident(
   },
 ): Promise<Incident> {
   assertUuid(input.frameOperationId);
-  const sectionId = optionalId(input.sectionId) ?? null;
-  const details = requireDetails(input);
-  const site = requireSite(input.site);
-  const freeText = requireFreeText(input.freeText);
+  const checked = requireNewIncident(input);
+  return db.transaction((tx) => openIncident(tx, input, checked));
+}
 
-  return db.transaction(async (tx) => {
-    await lockActiveFrameOperation(
-      tx,
-      input.frameOperationId,
-      NO_INCIDENTS_WHILE_PLANNED,
-    );
-    const { rows: next } = await tx.query<{ next: number }>(
-      `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM incidents
-        WHERE frame_operation_id = $1`,
-      [input.frameOperationId],
-    );
-    const number = next[0].next;
-    const sectionName = sectionId
-      ? await requireSectionName(tx, input.frameOperationId, sectionId)
-      : null;
+/** Was ein neuer Einsatz angibt, geprüft an der Action-Grenze. */
+export interface NewIncident {
+  sectionId: string | null;
+  details: Details;
+  site: IncidentSite | null;
+  freeText: string | null;
+}
 
-    let mapSymbolId: string | null = null;
-    const ownsSite = site !== null && !("mapSymbolId" in site);
-    if (site && "mapSymbolId" in site) {
-      await requireFreeSite(tx, input.frameOperationId, site.mapSymbolId, null);
-      mapSymbolId = site.mapSymbolId;
-    } else if (site) {
-      const symbol = await createMapSymbol(tx, {
-        frameOperationId: input.frameOperationId,
-        composition: {
-          ...INCIDENT_SITE_COMPOSITION,
-          text: incidentLabel(number),
-        },
-        lat: site.lat,
-        lng: site.lng,
-      });
-      mapSymbolId = symbol.id;
-    }
+/** Prüft die Angaben eines neuen Einsatzes, bevor eine Transaktion beginnt. */
+export function requireNewIncident(
+  input: IncidentDetails & {
+    site?: IncidentSite | null;
+    sectionId?: string | null;
+    freeText?: string | null;
+  },
+): NewIncident {
+  return {
+    sectionId: optionalId(input.sectionId) ?? null,
+    details: requireDetails(input),
+    site: requireSite(input.site),
+    freeText: requireFreeText(input.freeText),
+  };
+}
 
-    // Ohne abweichenden Meldezeitpunkt gilt die Eröffnung als Meldung.
-    const { rows } = await tx.query<Row>(
-      `INSERT INTO incidents (id, frame_operation_id, number, title, keyword,
-         address, map_symbol_id, reporter, reported_at, opened_at, opened_by,
-         owns_site, section_id)
-       SELECT $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, t), t, $10, $11, $12
-         FROM (SELECT clock_timestamp() AS t) AS now
-       RETURNING ${COLUMNS}`,
-      [
-        randomUUID(),
-        input.frameOperationId,
-        number,
-        details.title,
-        details.keyword,
-        details.address,
-        mapSymbolId,
-        details.reporter,
-        details.reportedAt,
-        input.actor,
-        ownsSite,
-        sectionId,
-      ],
-    );
-    const incident = toIncident(rows[0]);
+/**
+ * Legt einen Einsatz in der Transaktion des Aufrufers an ({@link createIncident},
+ * oder mit dem Einzeleinsatz zusammen). Ein Einzeleinsatz hat genau einen.
+ */
+export async function openIncident(
+  tx: Queryable,
+  input: { frameOperationId: string; actor: string },
+  checked: NewIncident,
+): Promise<Incident> {
+  const { sectionId, details, site, freeText } = checked;
+  await lockActiveFrameOperation(
+    tx,
+    input.frameOperationId,
+    NO_INCIDENTS_WHILE_PLANNED,
+  );
+  const kind = await frameOperationKind(tx, input.frameOperationId);
+  const { rows: next } = await tx.query<{ next: number }>(
+    `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM incidents
+      WHERE frame_operation_id = $1`,
+    [input.frameOperationId],
+  );
+  const number = next[0].next;
+  if (kind === "single" && number > 1) {
+    throw new ValidationError(MORE_INCIDENTS_AFTER_EXPANDING);
+  }
+  const sectionName = sectionId
+    ? await requireSectionName(tx, input.frameOperationId, sectionId)
+    : null;
 
-    await milestone(tx, incident, input.actor, {
-      type: "einsatz-eröffnet",
-      kind: "einsatz-eröffnet",
-      text: openingText(incident, details.reportedAt !== null, sectionName),
+  let mapSymbolId: string | null = null;
+  const ownsSite = site !== null && !("mapSymbolId" in site);
+  if (site && "mapSymbolId" in site) {
+    await requireFreeSite(tx, input.frameOperationId, site.mapSymbolId, null);
+    mapSymbolId = site.mapSymbolId;
+  } else if (site) {
+    const symbol = await createMapSymbol(tx, {
+      frameOperationId: input.frameOperationId,
+      composition: {
+        ...INCIDENT_SITE_COMPOSITION,
+        text: incidentLabel(number),
+      },
+      lat: site.lat,
+      lng: site.lng,
     });
-    if (freeText) {
-      await appendEntry(tx, {
-        frameOperationId: incident.frameOperationId,
-        incidentId: incident.id,
-        text: freeText,
-        type: "manuell",
-        author: input.actor,
-        route: NO_ROUTE,
-      });
-    }
-    return incident;
+    mapSymbolId = symbol.id;
+  }
+
+  // Ohne abweichenden Meldezeitpunkt gilt die Eröffnung als Meldung.
+  const { rows } = await tx.query<Row>(
+    `INSERT INTO incidents (id, frame_operation_id, number, title, keyword,
+       address, map_symbol_id, reporter, reported_at, opened_at, opened_by,
+       owns_site, section_id)
+     SELECT $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, t), t, $10, $11, $12
+       FROM (SELECT clock_timestamp() AS t) AS now
+     RETURNING ${COLUMNS}`,
+    [
+      randomUUID(),
+      input.frameOperationId,
+      number,
+      details.title,
+      details.keyword,
+      details.address,
+      mapSymbolId,
+      details.reporter,
+      details.reportedAt,
+      input.actor,
+      ownsSite,
+      sectionId,
+    ],
+  );
+  const incident = toIncident(rows[0]);
+
+  await milestone(tx, incident, input.actor, {
+    type: "einsatz-eröffnet",
+    kind: "einsatz-eröffnet",
+    text: openingText(incident, details.reportedAt !== null, sectionName, kind),
   });
+  if (freeText) {
+    await appendEntry(tx, {
+      frameOperationId: incident.frameOperationId,
+      incidentId: incident.id,
+      text: freeText,
+      type: "manuell",
+      author: input.actor,
+      route: NO_ROUTE,
+    });
+  }
+  return incident;
 }
 
 /**
@@ -340,9 +377,10 @@ function openingText(
   incident: Incident,
   reportedLater: boolean,
   sectionName: string | null,
+  kind: FrameOperationKind,
 ): string {
   const parts = [
-    `${incidentName(incident.number)} eröffnet: ${incident.title}`,
+    `${nameIn(kind, incident.number)} eröffnet: ${incident.title}`,
   ];
   if (incident.keyword) parts.push(`Stichwort ${incident.keyword}`);
   if (incident.address) parts.push(`Ort: ${incident.address}`);
@@ -570,10 +608,11 @@ export async function closeLocked(
     [incident.id, actor],
   );
   const closed = toIncident(rows[0]);
+  const kind = await frameOperationKind(tx, closed.frameOperationId);
   await milestone(tx, closed, actor, {
     type: "einsatz-abgeschlossen",
     kind: "einsatz-abgeschlossen",
-    text: `${incidentName(closed.number)} abgeschlossen: ${closed.title}`,
+    text: `${nameIn(kind, closed.number)} abgeschlossen: ${closed.title}`,
   });
   return closed;
 }
@@ -586,38 +625,50 @@ export async function reopenIncident(
   db: Db,
   input: { id: string; actor: string },
 ): Promise<Incident> {
-  return db.transaction(async (tx) => {
-    const incident = await lockIncident(tx, input.id);
-    if (incident.status !== "closed") {
+  return db.transaction(async (tx) =>
+    reopenLocked(tx, await lockIncident(tx, input.id), input.actor),
+  );
+}
+
+/**
+ * Öffnet einen schon gesperrten, abgeschlossenen Einsatz wieder. Auch für das
+ * Wiederöffnen eines Einzeleinsatzes, das seinen Einsatz mitnimmt.
+ */
+export async function reopenLocked(
+  tx: Queryable,
+  incident: Incident,
+  actor: string | null,
+): Promise<Incident> {
+  if (incident.status !== "closed") {
+    throw new ValidationError(
+      `${incidentName(incident.number)} ist nicht abgeschlossen.`,
+    );
+  }
+  let rows: Row[];
+  try {
+    ({ rows } = await tx.query<Row>(
+      `UPDATE incidents SET closed_at = NULL, closed_by = NULL
+        WHERE id = $1
+        RETURNING ${COLUMNS}`,
+      [incident.id],
+    ));
+  } catch (error) {
+    // Seine Einsatzstelle ist inzwischen die eines anderen offenen Einsatzes.
+    if (isUniqueViolation(error)) {
       throw new ValidationError(
-        `${incidentName(incident.number)} ist nicht abgeschlossen.`,
+        "Die Einsatzstelle gehört inzwischen zu einem anderen offenen Einsatz.",
       );
     }
-    let rows: Row[];
-    try {
-      ({ rows } = await tx.query<Row>(
-        `UPDATE incidents SET closed_at = NULL, closed_by = NULL
-          WHERE id = $1
-          RETURNING ${COLUMNS}`,
-        [incident.id],
-      ));
-    } catch (error) {
-      // Seine Einsatzstelle ist inzwischen die eines anderen offenen Einsatzes.
-      if (isUniqueViolation(error)) {
-        throw new ValidationError(
-          "Die Einsatzstelle gehört inzwischen zu einem anderen offenen Einsatz.",
-        );
-      }
-      throw error;
-    }
-    const reopened = toIncident(rows[0]);
-    await milestone(tx, reopened, input.actor, {
-      type: "einsatz-wieder-geöffnet",
-      kind: "einsatz-wieder-geöffnet",
-      text: `${incidentName(reopened.number)} wieder geöffnet: ${reopened.title}`,
-    });
-    return reopened;
+    throw error;
+  }
+  const reopened = toIncident(rows[0]);
+  const kind = await frameOperationKind(tx, reopened.frameOperationId);
+  await milestone(tx, reopened, actor, {
+    type: "einsatz-wieder-geöffnet",
+    kind: "einsatz-wieder-geöffnet",
+    text: `${nameIn(kind, reopened.number)} wieder geöffnet: ${reopened.title}`,
   });
+  return reopened;
 }
 
 /**
@@ -683,11 +734,14 @@ export async function listSymbolIncidents(
     title: string;
     closed: boolean;
     owns_site: boolean;
+    single: boolean;
     call_signs: string[];
   }>(
     `SELECT DISTINCT ON (i.map_symbol_id)
             i.map_symbol_id, i.number, i.title, i.closed_at IS NOT NULL AS closed,
             i.owns_site,
+            (SELECT o.kind = 'single' FROM frame_operations o
+              WHERE o.id = i.frame_operation_id) AS single,
             ARRAY(SELECT v.call_sign FROM frame_operation_vehicles v
                    WHERE v.incident_id = i.id AND v.released_at IS NULL
                    ORDER BY lower(v.call_sign), v.id) AS call_signs
@@ -707,6 +761,7 @@ export async function listSymbolIncidents(
         assigned: r.call_signs.length > 0,
         closed: r.closed,
         ownsSite: r.owns_site,
+        single: r.single,
       },
     ]),
   );
@@ -782,6 +837,17 @@ async function requireFreeSite(
     );
   }
 }
+
+/** Warum ein Einzeleinsatz keinen zweiten Einsatz annimmt. */
+export const MORE_INCIDENTS_AFTER_EXPANDING =
+  "Weitere Einsätze gibt es erst nach „Zum Rahmeneinsatz erweitern“.";
+
+/**
+ * Wie ein Einsatz in den Texten seiner Eröffnung, seines Abschlusses und
+ * seiner Wiedereröffnung heißt: „Einsatz 3“, im Einzeleinsatz ohne Nummer.
+ */
+const nameIn = (kind: FrameOperationKind, number: number) =>
+  kind === "single" ? "Einsatz" : incidentName(number);
 
 /** Eröffnung, Abschluss, Wiedereröffnung: ins Rahmen-ETB und ins Protokoll. */
 async function milestone(

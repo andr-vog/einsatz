@@ -91,6 +91,47 @@ describe("SituationWorkspace", () => {
     expect(routerRefresh).toHaveBeenCalled();
   });
 
+  describe("in an Einzeleinsatz", () => {
+    it("has no main view „Einsätze“ and offers adding a vehicle to the Einsatz", async () => {
+      const { props } = buildProps({ single: true });
+      props.vehicles.deployable = [
+        {
+          id: "v1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          deployedIn: [],
+        },
+      ];
+      render(<SituationWorkspace {...props} />);
+
+      expect(screen.queryByText("Einsätze")).toBeNull();
+      await selectMainView("Fahrzeuge");
+      expect(
+        within(pane("vehicles")).getByRole("button", {
+          name: "Fahrzeug hinzufügen",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("hands the shell the kind and „Zum Rahmeneinsatz erweitern“", async () => {
+      const onExpand = vi.fn(async () => ({}));
+      renderWorkspace({ single: true, onExpand });
+      expect(
+        within(screen.getByTestId("desktop-header")).getByText("Einzeleinsatz"),
+      ).toBeInTheDocument();
+      await headerMenu("desktop-header");
+      await chooseMenuItem("Zum Rahmeneinsatz erweitern");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Zum Rahmeneinsatz erweitern",
+      });
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Erweitern" }),
+      );
+      expect(onExpand).toHaveBeenCalled();
+    });
+  });
+
   describe("in Vorbereitung", () => {
     it("shows that ETB and Stärkemeldungen begin with „Dienst eröffnen“, while Stellen can be created", async () => {
       renderWorkspace({ status: "planned", ...PANEL_CONTENT });
