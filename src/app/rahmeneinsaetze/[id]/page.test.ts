@@ -257,6 +257,29 @@ describe("the Lageansicht page of an Einzeleinsatz", () => {
     expect(props).toMatchObject({ single: true, onExpand: null });
   });
 
+  it("keeps the numbers whatever the entry of the expansion says", async () => {
+    const { frameOperationId } = await createSingleIncident(db, {
+      title: "Brand",
+      actor: "chef",
+    });
+    await expandToFrameOperation(db, frameOperationId, "chef");
+    await actAs("fuehrung");
+    const shownNumbers = async () =>
+      ((await visit(frameOperationId)).props.journalEntries as Shown[]).map(
+        shown,
+      );
+    const before = await shownNumbers();
+
+    await db.query(
+      `UPDATE journal_entries SET text = 'Erweitert', type = 'manuell'
+        WHERE frame_operation_id = $1 AND type = 'rahmeneinsatz-erweitert'`,
+      [frameOperationId],
+    );
+
+    expect(before).toEqual(["R 1", "R 2"]);
+    expect(await shownNumbers()).toEqual(before);
+  });
+
   it("is a Rahmeneinsatz page again once expanded", async () => {
     const { frameOperationId } = await createSingleIncident(db, {
       title: "Brand",

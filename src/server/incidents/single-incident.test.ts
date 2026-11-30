@@ -209,7 +209,9 @@ describe("expandToFrameOperation", () => {
 
     await expandToFrameOperation(db, frameOperationId, "anna");
 
-    expect((await getFrameOperation(db, frameOperationId))?.kind).toBe("frame");
+    const expanded = await getFrameOperation(db, frameOperationId);
+    expect(expanded?.kind).toBe("frame");
+    expect(expanded?.expandedAt).toBeInstanceOf(Date);
     expect((await listEntries(db, frameOperationId)).at(-1)).toMatchObject({
       type: "rahmeneinsatz-erweitert",
       text: EXPANDED_ENTRY_TEXT,
@@ -269,5 +271,30 @@ describe("expandToFrameOperation", () => {
     expect((await getFrameOperation(db, frameOperationId))?.kind).toBe(
       "single",
     );
+  });
+});
+
+describe("the mark of an expansion", () => {
+  it("is not set on an Einzeleinsatz or a Rahmeneinsatz created as one", async () => {
+    const db = await freshDb();
+    const { frameOperationId } = await create(db);
+    const frame = await createFrameOperation(db, { name: "Marathon" });
+
+    expect(
+      (await getFrameOperation(db, frameOperationId))?.expandedAt,
+    ).toBeNull();
+    expect((await getFrameOperation(db, frame.id))?.expandedAt).toBeNull();
+  });
+
+  it("is set together with the kind, not before", async () => {
+    const db = await freshDb();
+    const { frameOperationId } = await create(db);
+
+    await expect(
+      db.query(
+        "UPDATE frame_operations SET expanded_at = now() WHERE id = $1",
+        [frameOperationId],
+      ),
+    ).rejects.toThrow(/frame_operations_expanded_check/);
   });
 });

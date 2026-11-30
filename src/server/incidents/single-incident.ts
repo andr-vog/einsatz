@@ -73,9 +73,11 @@ export async function expandToFrameOperation(
   await db.transaction(async (tx) => {
     await lockOpenFrameOperation(tx, id);
     if ((await frameOperationKind(tx, id)) !== "single") return;
-    await tx.query("UPDATE frame_operations SET kind = 'frame' WHERE id = $1", [
-      id,
-    ]);
+    await tx.query(
+      `UPDATE frame_operations SET kind = 'frame', expanded_at = clock_timestamp()
+        WHERE id = $1`,
+      [id],
+    );
     await appendEntry(tx, {
       frameOperationId: id,
       text: EXPANDED_ENTRY_TEXT,

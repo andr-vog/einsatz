@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { entry } from "./JournalEntry.fixtures";
-import { labelFrameJournal, mergeJournals } from "./merged-journal";
+import { mergeJournals } from "./merged-journal";
 
 describe("mergeJournals", () => {
   const frame = [
@@ -12,21 +12,28 @@ describe("mergeJournals", () => {
     entry({ id: "i2", number: 2, createdAt: "2026-11-30T10:07:00.000Z" }),
   ];
 
-  it("shows two ETBs as one, by time", () => {
+  it("shows two ETBs as one, by time, keeping the numbers they show", () => {
+    expect(
+      mergeJournals(
+        [entry({ id: "f", number: 1, numberLabel: "R 1" })],
+        [
+          entry({
+            id: "i",
+            number: 1,
+            numberLabel: "1",
+            createdAt: "2099-01-01T00:00:00.000Z",
+          }),
+        ],
+      ).map((e) => e.numberLabel),
+    ).toEqual(["R 1", "1"]);
+  });
+
+  it("orders two ETBs by time", () => {
     expect(mergeJournals(frame, incident).map((e) => e.id)).toEqual([
       "f1",
       "i1",
       "f2",
       "i2",
-    ]);
-  });
-
-  it("shows the stored numbers: those of the Einsatz plain, those of the Rahmen-ETB as „R …“", () => {
-    expect(mergeJournals(frame, incident).map((e) => e.numberLabel)).toEqual([
-      "R 1",
-      "1",
-      "R 2",
-      "2",
     ]);
   });
 
@@ -44,18 +51,5 @@ describe("mergeJournals", () => {
         [entry({ id: "i1", number: 1, createdAt: at })],
       ).map((e) => e.id),
     ).toEqual(["f1", "i1"]);
-  });
-});
-
-describe("labelFrameJournal", () => {
-  it("marks the numbers of a Rahmen-ETB with „R“", () => {
-    expect(
-      labelFrameJournal([entry({ number: 3 }), entry({ number: 4 })]).map(
-        (e) => [e.number, e.numberLabel],
-      ),
-    ).toEqual([
-      [3, "R 3"],
-      [4, "R 4"],
-    ]);
   });
 });
