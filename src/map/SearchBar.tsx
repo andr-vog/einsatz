@@ -12,6 +12,7 @@ import {
 import { useClickOutside } from "@mantine/hooks";
 import { type FocusEvent, useRef, useState } from "react";
 import type { GeoHit } from "@/server/geocoder/geocoder";
+import { WHAT3WORDS_NOT_RESOLVED } from "./coordinates";
 import { addressResultKey, type ObjectResult } from "./search";
 
 export interface SearchBarProps {
@@ -19,6 +20,10 @@ export interface SearchBarProps {
   onQueryChange: (query: string) => void;
   objectResults: ObjectResult[];
   addressResults: GeoHit[];
+  /** The typed coordinate, listed first; it needs no geocoder. */
+  coordinateResult?: GeoHit | null;
+  /** The query looks like a What3Words address. */
+  what3words?: boolean;
   attribution: string;
   onChooseAddress: (hit: GeoHit) => void;
   onChooseObject: (result: ObjectResult) => void;
@@ -29,6 +34,8 @@ export function SearchBar({
   onQueryChange,
   objectResults,
   addressResults,
+  coordinateResult = null,
+  what3words = false,
   attribution,
   onChooseAddress,
   onChooseObject,
@@ -37,7 +44,11 @@ export function SearchBar({
   const boxRef = useClickOutside<HTMLDivElement>(() => setListOpen(false));
   const fieldRef = useRef<HTMLInputElement>(null);
   const open = listOpen && query.trim().length > 0;
-  const nothing = objectResults.length === 0 && addressResults.length === 0;
+  const nothing =
+    objectResults.length === 0 &&
+    addressResults.length === 0 &&
+    coordinateResult === null &&
+    !what3words;
 
   return (
     <Box
@@ -56,7 +67,7 @@ export function SearchBar({
       <TextInput
         ref={fieldRef}
         aria-label="Suche"
-        placeholder="Objekte und Adressen suchen …"
+        placeholder="Objekte, Adressen, Koordinaten …"
         value={query}
         onChange={(e) => {
           setListOpen(true);
@@ -87,6 +98,29 @@ export function SearchBar({
           style={{ zIndex: 600 }}
         >
           <Stack gap="xs">
+            {coordinateResult && (
+              <Stack gap={2}>
+                <Text size="xs" c="dimmed" fw={600}>
+                  Koordinate
+                </Text>
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  justify="flex-start"
+                  onClick={() => {
+                    setListOpen(false);
+                    onChooseAddress(coordinateResult);
+                  }}
+                >
+                  {coordinateResult.label}
+                </Button>
+              </Stack>
+            )}
+            {what3words && (
+              <Text size="sm" c="dimmed">
+                {WHAT3WORDS_NOT_RESOLVED}
+              </Text>
+            )}
             {objectResults.length > 0 && (
               <Stack gap={2}>
                 <Text size="xs" c="dimmed" fw={600}>

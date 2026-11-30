@@ -11,6 +11,20 @@ describe("shouldGeocode", () => {
     expect(shouldGeocode("  ha  ")).toBe(false);
     expect(shouldGeocode("ham")).toBe(true);
   });
+
+  it.each([
+    "53.55108, 9.99368",
+    "53° 33,065′ N, 9° 59,621′ O",
+    "32U NE 65833 34035",
+    "32U 565833 5934035",
+  ])("leaves the coordinate %j to the map, without the geocoder", (q) => {
+    expect(shouldGeocode(q)).toBe(false);
+  });
+
+  it("does not hand a What3Words address to the geocoder", () => {
+    expect(shouldGeocode("///gefüllt.kleiner.nachmittag")).toBe(false);
+    expect(shouldGeocode("gefüllt.kleiner.nachmittag")).toBe(false);
+  });
 });
 
 const symbols: SearchableSymbol[] = [

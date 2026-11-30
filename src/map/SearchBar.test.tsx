@@ -91,6 +91,52 @@ describe("SearchBar", () => {
     expect(props.onChooseObject).not.toHaveBeenCalled();
   });
 
+  describe("Koordinaten", () => {
+    const COORDINATE = {
+      label: "53.55108, 9.99368",
+      lat: 53.55108,
+      lng: 9.99368,
+    };
+
+    it("lists a typed coordinate first and chooses it like an address", async () => {
+      const props = setup({
+        query: "53.55108, 9.99368",
+        coordinateResult: COORDINATE,
+        objectResults: [{ id: "s1", label: "RK 83/1", lat: 1, lng: 2 }],
+      });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(screen.getByText("Koordinate")).toBeInTheDocument();
+      const buttons = screen.getAllByRole("button");
+      expect(buttons[1]).toHaveAccessibleName("53.55108, 9.99368");
+      await userEvent.click(buttons[1]);
+      expect(props.onChooseAddress).toHaveBeenCalledWith(COORDINATE);
+    });
+
+    it("names no geocoder for a coordinate and does not say there are no results", async () => {
+      setup({ query: "53.55108, 9.99368", coordinateResult: COORDINATE });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(screen.queryByText(/OpenStreetMap/)).toBeNull();
+      expect(screen.queryByText("Keine Treffer.")).toBeNull();
+    });
+
+    it("says that a What3Words address is not resolved yet", async () => {
+      setup({ query: "///gefüllt.kleiner.nachmittag", what3words: true });
+      await userEvent.click(screen.getByLabelText("Suche"));
+      expect(
+        screen.getByText("What3Words-Adressen werden noch nicht aufgelöst."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Keine Treffer.")).toBeNull();
+    });
+
+    it("offers coordinates in the placeholder", () => {
+      setup();
+      expect(screen.getByLabelText("Suche")).toHaveAttribute(
+        "placeholder",
+        "Objekte, Adressen, Koordinaten …",
+      );
+    });
+  });
+
   describe("result list", () => {
     const OBJECT = { id: "s1", label: "RK 83/1", lat: 1, lng: 2 };
     const ADDRESS = { label: "Rathaus, Hamburg", lat: 53.55, lng: 9.99 };

@@ -97,6 +97,99 @@ describe("useMapSearch", () => {
     }
   });
 
+  describe("Koordinaten", () => {
+    it("offers a typed coordinate as a result without asking the geocoder", async () => {
+      vi.useFakeTimers();
+      try {
+        const geocode = vi.fn(async () => []);
+        const { result } = renderHook(() =>
+          useMapSearch(symbols, geocode, vi.fn()),
+        );
+        act(() => result.current.setQuery("53° 33,065′ N, 9° 59,621′ O"));
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+        expect(geocode).not.toHaveBeenCalled();
+        expect(result.current.addressResults).toEqual([]);
+        expect(result.current.coordinateResult?.label).toBe(
+          "53.55108, 9.99368",
+        );
+        expect(result.current.coordinateResult?.lat).toBeCloseTo(53.55108, 5);
+        expect(result.current.coordinateResult?.lng).toBeCloseTo(9.99368, 5);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("offers an MGRS reference the same way", () => {
+      const geocode = vi.fn(async () => []);
+      const { result } = renderHook(() =>
+        useMapSearch(symbols, geocode, vi.fn()),
+      );
+      act(() => result.current.setQuery("32U NE 65833 34035"));
+      // The middle of the square of a metre the reference names.
+      expect(result.current.coordinateResult?.label).toBe("53.55108, 9.99369");
+    });
+
+    it("offers none for an address", () => {
+      const geocode = vi.fn(async () => []);
+      const { result } = renderHook(() =>
+        useMapSearch(symbols, geocode, vi.fn()),
+      );
+      act(() => result.current.setQuery("Hamburg"));
+      expect(result.current.coordinateResult).toBeNull();
+      expect(result.current.what3words).toBe(false);
+    });
+
+    it("drops the address results of the previous query", async () => {
+      vi.useFakeTimers();
+      try {
+        const geocode = vi.fn(async () => [
+          { label: "Hamburg", lat: 53.55, lng: 9.99 },
+        ]);
+        const { result } = renderHook(() =>
+          useMapSearch(symbols, geocode, vi.fn()),
+        );
+        act(() => result.current.setQuery("Hamburg"));
+        await act(() => vi.advanceTimersByTimeAsync(300));
+        act(() => result.current.setQuery("53.55108, 9.99368"));
+        expect(result.current.addressResults).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("marks the chosen coordinate as Suchtreffer, and the map jumps there", () => {
+      const geocode = vi.fn(async () => []);
+      const jumpTo = vi.fn();
+      const { result } = renderHook(() =>
+        useMapSearch(symbols, geocode, jumpTo),
+      );
+      act(() => result.current.setQuery("-33.8568, 151.2153"));
+      act(() => result.current.chooseAddress(result.current.coordinateResult!));
+      expect(result.current.searchHit).toEqual({
+        lat: -33.8568,
+        lng: 151.2153,
+      });
+      expect(jumpTo).toHaveBeenCalledWith(-33.8568, 151.2153);
+    });
+
+    it("recognises a What3Words address without resolving it", async () => {
+      vi.useFakeTimers();
+      try {
+        const geocode = vi.fn(async () => []);
+        const { result } = renderHook(() =>
+          useMapSearch(symbols, geocode, vi.fn()),
+        );
+        act(() => result.current.setQuery("///gefüllt.kleiner.nachmittag"));
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+        expect(result.current.what3words).toBe(true);
+        expect(result.current.coordinateResult).toBeNull();
+        expect(geocode).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe("Suchtreffer", () => {
     const RATHAUS = { label: "Rathaus, Hamburg", lat: 53.55, lng: 9.99 };
     const HAFEN = { label: "Hafen, Hamburg", lat: 53.54, lng: 9.97 };
