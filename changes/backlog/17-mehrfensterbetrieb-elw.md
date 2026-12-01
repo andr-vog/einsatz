@@ -23,6 +23,8 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 - **Zwei Plätze, je zwei Bildschirme:** Die Kopplung der Fenster gilt **je Rechner und Browser**. Ein Platz folgt nicht dem anderen. Die Live-Aktualisierung bleibt für alle gleich.
 - **Karte springt nur am anlegenden Platz:** Legt ein Nutzer einen Einsatz mit Einsatzstelle an, springt nur sein eigenes Kartenfenster dorthin. Die Karten der anderen Plätze behalten ihren Ausschnitt.
 - **Schloss auf der Karte:** Ein Schloss-Knopf sperrt die Karte. Gesperrt springt und folgt sie nicht mehr, auch nicht bei eigenen neuen Einsätzen oder Auswahl im Hauptfenster; sie behält ihren Ausschnitt, bis das Schloss wieder geöffnet wird.
+- **Kartenfenster steht nicht allein (01.12.):** Schließt das Hauptfenster, schließt sich das Kartenfenster mit. Wechselt das Hauptfenster nur die Seite (z. B. zur Übersicht), bleibt es offen.
+- **Hauptfenster vor versehentlichem Schließen schützen (01.12.):** Solange der Rahmeneinsatz läuft, fragt der Browser vor dem Schließen oder Neuladen der Lageansicht nach.
 - **Kein eigener Windows-Client:** Die App läuft als installierte Web-App in Edge oder Chrome.
 
 ## Anforderungen
@@ -50,6 +52,13 @@ Im ELW arbeiten zwei Plätze mit je zwei Bildschirmen gleichzeitig im selben Rah
 ### Schloss
 - Das Kartenfenster (und die Karte der Lageansicht) hat einen Schloss-Knopf. Geschlossen springt die Karte nicht und folgt keiner Auswahl im Hauptfenster; Verschieben, Zoomen und Bearbeiten von Hand bleiben möglich. Offen gilt wieder alles oben.
 - Das Schloss ist sichtbar (geschlossen/offen) und gilt je Fenster; es überlebt ein Neuladen des Fensters (`localStorage` je Rahmeneinsatz), nicht den Wechsel des Rahmeneinsatzes.
+
+### Kartenfenster an das Hauptfenster gebunden
+- Jede Seite der App im Hauptfenster (nicht das Kartenfenster und keine Ansichtslinks) sendet ein Lebenszeichen, nicht nur die Lageansicht. Das Kartenfenster bleibt also offen, während das Hauptfenster die Übersicht oder die Stammdaten zeigt, und folgt erst wieder, wenn dort ein Rahmeneinsatz offen ist.
+- Bleibt das Lebenszeichen aus (Hauptfenster geschlossen), schließt sich das Kartenfenster. Der Browser erlaubt das nur einem Fenster, das die App selbst geöffnet hat (Knopf „Karte“). Ein anders geöffnetes Kartenfenster (Taskleiste, Lesezeichen) und eines, das gar kein Hauptfenster findet, deckt seine Karte mit „Kein Hauptfenster“ ab, bis wieder eines da ist, und bietet „Fenster schließen“.
+
+### Schutz des Hauptfensters
+- Die Lageansicht eines laufenden Rahmeneinsatzes (Vorbereitung oder aktiv) fragt vor dem Schließen oder Neuladen des Fensters nach (`beforeunload`). Den Text bestimmt der Browser; er fragt erst, wenn im Fenster schon geklickt oder getippt wurde. Navigation innerhalb der App und Downloads lösen keine Frage aus; ein abgeschlossener Rahmeneinsatz und das Kartenfenster fragen nicht.
 
 ### Kartenausschnitt
 - Den zuletzt genutzten Ausschnitt eines Rahmeneinsatzes führt das Kartenfenster. Die ausgeblendete Karte des Hauptfensters schreibt ihn nicht.
