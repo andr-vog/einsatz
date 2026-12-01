@@ -50,6 +50,7 @@ import {
   setDefaultView,
 } from "./SituationWorkspace.fixtures";
 import { aSymbol } from "./symbol.fixtures";
+import { ALONE_AFTER_MS } from "./useBoundToMainWindow";
 import { CHANNEL_NAME, openWindowLink } from "./window-link";
 
 afterEach(() => {
@@ -1016,6 +1017,46 @@ describe("SituationWorkspace", () => {
         ),
       );
       main.link.close();
+    });
+
+    it("covers the map window when it has no main window", async () => {
+      stubMatchMedia(true);
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        renderWorkspace({ windowRole: "map" });
+        expect(
+          screen.queryByRole("dialog", { name: "Kein Hauptfenster" }),
+        ).toBeNull();
+
+        await act(() => vi.advanceTimersByTimeAsync(ALONE_AFTER_MS));
+
+        expect(
+          screen.getByRole("dialog", { name: "Kein Hauptfenster" }),
+        ).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("asks before the main window of a running Rahmeneinsatz is closed or reloaded", () => {
+      renderWorkspace();
+      const leave = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(leave);
+      expect(leave.defaultPrevented).toBe(true);
+    });
+
+    it("lets the map window and a closed Rahmeneinsatz go without asking", () => {
+      const map = buildProps({ windowRole: "map" });
+      const { unmount } = render(<SituationWorkspace {...map.props} />);
+      const fromMap = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(fromMap);
+      expect(fromMap.defaultPrevented).toBe(false);
+      unmount();
+
+      renderWorkspace({ status: "closed" });
+      const fromClosed = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(fromClosed);
+      expect(fromClosed.defaultPrevented).toBe(false);
     });
 
     it("follows the main window to another Rahmeneinsatz", async () => {

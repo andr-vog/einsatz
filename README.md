@@ -299,6 +299,9 @@ Spezifikation 17 ([changes/backlog/17-mehrfensterbetrieb-elw.md](changes/backlog
    zweiten Bildschirm legen; es folgt dem Rahmeneinsatz des Hauptfensters.
    Solange es offen ist, zeigt das Hauptfenster ETB, Stärke, Fahrzeuge und
    Einsätze in voller Breite.
+   Das Kartenfenster gehört zum Hauptfenster: Schließt man das Hauptfenster,
+   schließt es sich mit. Das Hauptfenster fragt vor dem Schließen oder
+   Neuladen nach, solange der Rahmeneinsatz läuft.
 4. Ein im Hauptfenster geöffneter oder angelegter Einsatz erscheint in der
    Karte dieses Platzes; das **Schloss** in den Kartenknöpfen hält den
    Ausschnitt fest. Der andere Platz behält seinen Ausschnitt, sieht die

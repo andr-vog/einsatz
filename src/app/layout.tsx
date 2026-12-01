@@ -7,6 +7,7 @@ import {
   mantineHtmlProps,
 } from "@mantine/core";
 import { headers } from "next/headers";
+import { MainWindowBeacon } from "@/map/MainWindowBeacon";
 import { ActionNotifications } from "./ActionNotifications";
 import { AppFooter } from "./AppFooter";
 import { theme } from "./theme";
@@ -31,6 +32,7 @@ export default async function RootLayout({
       <body>
         <MantineProvider theme={theme} defaultColorScheme="light">
           <ActionNotifications />
+          <MainWindowBeacon />
           {children}
           <AppFooter />
         </MantineProvider>

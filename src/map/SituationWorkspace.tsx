@@ -40,11 +40,14 @@ import {
 } from "./lageansicht-sizes";
 import { liveState } from "./live-state";
 import { MainViewBar } from "./MainViewBar";
+import { MainWindowMissing } from "./MainWindowMissing";
 import type { MemberPanelProps } from "./MemberPanel";
 import {
   closeLageansichtNotifications,
   SITUATION_MAP,
 } from "./notification-sources";
+import { useBoundToMainWindow } from "./useBoundToMainWindow";
+import { useLeaveGuard } from "./useLeaveGuard";
 import { useMapLock } from "./useMapLock";
 import { useWindowLink } from "./useWindowLink";
 import { openMapWindow, type WindowRole } from "./window-link";
@@ -365,6 +368,11 @@ export function SituationWorkspace({
       }
     },
   });
+  // Kartenfenster: steht nicht allein, schließt sich mit dem Hauptfenster.
+  const { alone } = useBoundToMainWindow(!mapWindow || link.peer.open);
+  // Hauptfenster: fragt vor dem Schließen oder Neuladen, solange der
+  // Rahmeneinsatz läuft.
+  useLeaveGuard(!mapWindow && status !== "closed");
   // Hauptfenster: Steht die Karte in einem Kartenfenster (nur am Desktop),
   // zeigt es selbst keine Karte und keinen Eintrag „Lagekarte“.
   const mapElsewhere = !mapWindow && isDesktop === true && link.peer.open;
@@ -671,6 +679,7 @@ export function SituationWorkspace({
             <Box className="sidebar-bar">{mainViewBar}</Box>
           </>
         )}
+        {mapWindow && alone && <MainWindowMissing />}
       </Box>
     </LageansichtShell>
   );
