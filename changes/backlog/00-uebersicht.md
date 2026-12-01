@@ -23,6 +23,8 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 15 | Dienstvorbereitung | 13 |
 | 16 | Einzeleinsatz | 13, 15 |
 | 17 | Mehrfensterbetrieb im ELW | 13 |
+| 18 | Hauptfenster als Raster | 17 |
+| 19 | Bereitstellungsraum | 13, 18 |
 
 ## Zielarchitektur
 

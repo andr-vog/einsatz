@@ -1,0 +1,65 @@
+# Feature: Bereitstellungsraum
+
+Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Stelle, Fahrzeug, Einheit, Gliederung). Bezug: Spezifikation 18 (Reiter „Bereitstellung“).
+
+## Ziel
+
+Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und gibt sie an Einsätze oder in die Entlassung ab. Die Erfassung macht oft eine Kraft vor Ort am Smartphone oder Tablet; die Einsatzleitung sieht im Hauptfenster, was im Raum steht.
+
+## Entscheidungen (01.12.2026)
+
+- Angenommene Fahrzeuge, die nicht in den Stammdaten stehen, werden als **Fremdfahrzeuge dem Rahmeneinsatz zugeordnet**: Sie sind eingesetzt (Pool) und lassen sich Einsätzen zuweisen wie eigene.
+- Der Bereitstellungsraum hat eine **eigene, kompakte Ansicht ohne Karte**, nur für die Fahrzeugannahme, gut bedienbar am Smartphone und Tablet. Perspektivisch bekommen UHS eine ähnliche Ansicht.
+- Für den normalen Anwender erscheint der Raum im Hauptfenster als Reiter „Bereitstellung“ (Spezifikation 18).
+
+## Begriffe
+
+- **Bereitstellungsraum**: eine Stelle des Rahmeneinsatzes (wie eine UHS), Art „Bereitstellungsraum“, mit Name und optional Kartenzeichen. In der Vorbereitung anlegbar.
+- **Fremdfahrzeug**: ein Fahrzeug im Rahmeneinsatz ohne Eintrag in den Stammdaten (z. B. Feuerwehr, anderer Kreisverband). Existiert nur in diesem Rahmeneinsatz.
+- **Annahme / Abgang**: Eintreffen eines Fahrzeugs im Raum bzw. sein Verlassen.
+
+## Anforderungen
+
+### Annahme
+- Felder: **Funkrufname** (Pflicht), **Fahrzeugart** (Pflicht, Auswahl der bekannten Typen oder Freitext), **Organisation/Gliederung** (Freitext mit Vorschlägen aus den Stammdaten), **Besatzung** F/UF/E (G gerechnet), **Eintreffen** (vorbelegt mit jetzt, änderbar, Europe/Berlin), **Fahrzeugführer/Ansprechpartner** und **Telefon** (optional), **Bemerkung** (optional).
+- Steht der Funkrufname in den Stammdaten, schlägt die Maske das Fahrzeug vor und übernimmt Typ, Gliederung und Standardbesatzung; es wird dann als eigenes Fahrzeug eingesetzt, nicht als Fremdfahrzeug.
+- Ist das Fahrzeug schon im Rahmeneinsatz eingesetzt (z. B. aus einem Einsatz zurück), wird es nicht doppelt angelegt, sondern nur als „im Raum“ angenommen.
+- Annahme legt (falls nötig) das Fahrzeug im Rahmeneinsatz an, setzt es in den Pool mit Status 2 und vermerkt **„Rotkreuz Steinheim 83-1 im Bereitstellungsraum Nord eingetroffen“** im ETB des Rahmeneinsatzes; Details ins technische Protokoll.
+
+### Abgang
+- Je Fahrzeug im Raum: **„Abgang“** mit Zeit (vorbelegt jetzt) und Ziel: **an Einsatz** (Auswahl „E 3 …“, weist das Fahrzeug zu), **in anderen Bereitstellungsraum**, **aus dem Einsatz entlassen** (löst das Fahrzeug aus dem Rahmeneinsatz heraus) oder Freitext.
+- Weist die Einsatzleitung ein Fahrzeug im Raum einem Einsatz zu, gilt das als Abgang an diesen Einsatz.
+- ETB-Eintrag je Abgang, z. B. „… Bereitstellungsraum Nord verlassen, an Einsatz 3“.
+
+### Ansicht des Raums (Smartphone, Tablet)
+- Eigene Seite je Bereitstellungsraum, ohne Karte: oben **„Fahrzeug annehmen“** (Formular, groß, wenige Felder sichtbar, Rest aufklappbar), darunter **„Im Raum“** mit Verweildauer und Besatzung, darunter **„Abgerückt“** (einklappbar).
+- Kopf: Name des Raums, Anzahl Fahrzeuge und Stärke im Raum (0/1/3/4).
+- Zugriff für Admin, Führung und Mitarbeit (zugewiesen). Ein Konto ohne weitere Rechte nur für einen Raum ist offen (siehe Fragen).
+
+### Im Hauptfenster
+- Reiter „Bereitstellung“ (Spezifikation 18): je Raum die Fahrzeuge im Raum mit Eintreffen und Verweildauer, Annehmen und Abgang auch von hier. Fahrzeuge im Raum sind in der Disposition als „im BR Nord“ gekennzeichnet und lassen sich per Ziehen einem Einsatz zuweisen.
+- Auf der Lagekarte trägt das Kartenzeichen des Raums die Zahl der Fahrzeuge im Raum.
+
+### Datenmodell (Skizze)
+- `operation_vehicles.vehicle_id` wird nullable: Fremdfahrzeuge haben keine Stammdaten; Funkrufname, Typ, Gliederung und Besatzung stehen schon als Momentaufnahme in der Zeile. Eindeutigkeit des Funkrufnamens je Rahmeneinsatz unter den eingesetzten Fahrzeugen.
+- Neue Tabelle `staging_stays` (Aufenthalt): Raum (Stelle), Fahrzeug im Rahmeneinsatz, eingetroffen, abgegangen, Ziel (Art + Einsatz/Raum/Freitext), Ansprechpartner, Telefon, Bemerkung, Urheber. Nicht löschbar wie alles andere.
+- Stellen bekommen eine Art (`uhs`, `bereitstellungsraum`, …).
+
+## Sicherheit und Datenschutz
+
+- Telefonnummer und Name des Ansprechpartners erscheinen nicht in Ansichtslinks und nicht im ETB-Text, nur in der Raumansicht und im Archiv.
+- Eingaben mit denselben Prüfungen wie andere Actions; Abgang und Annahme sind serverseitig gegen Doppelungen gesichert.
+
+## Akzeptanzkriterien
+
+- Ein Fremdfahrzeug lässt sich am Smartphone in wenigen Schritten annehmen; danach steht es im Pool des Rahmeneinsatzes, im Raum und im ETB.
+- Ein Fahrzeug aus den Stammdaten wird beim Annehmen erkannt und nicht als Fremdfahrzeug angelegt.
+- Abgang an einen Einsatz weist das Fahrzeug zu; „entlassen“ löst es heraus.
+- Das PDF/A-Archiv enthält je Bereitstellungsraum die Liste der Aufenthalte.
+- Tests für Annahme (Stammdaten, Fremdfahrzeug, schon eingesetzt), Abgang (alle Ziele), Rechte, Raumansicht am schmalen Bildschirm und ETB-Einträge.
+
+## Offene Fragen
+
+- Darf eine Kraft im Raum ohne volles Konto erfassen (eigenes Konto nur für diesen Raum, Gerätelink oder QR)? Hängt am zurückgestellten Helfer-Zugang (04).
+- Welche Fahrzeugarten stehen in der Auswahl (Liste aus den Stammdaten plus feste Liste nach DV 102?)
+- Soll ein Abgang „in anderen Bereitstellungsraum“ dort automatisch als Annahme erscheinen?
