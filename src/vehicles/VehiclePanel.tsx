@@ -258,7 +258,13 @@ export function VehiclePanel(props: VehiclePanelProps) {
 
       {vehicles.length === 0 ? (
         <Text c="dimmed" size="sm">
-          Noch kein Fahrzeug eingesetzt.
+          {canLead && !readOnly && props.deployable
+            ? `Noch kein Fahrzeug eingesetzt. Mit „${
+                props.singleIncident
+                  ? "Fahrzeug hinzufügen"
+                  : "Fahrzeug einsetzen"
+              }“ eines aus den Stammdaten einsetzen.`
+            : "Noch kein Fahrzeug eingesetzt."}
         </Text>
       ) : (
         <>

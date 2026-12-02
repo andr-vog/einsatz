@@ -181,6 +181,10 @@ describe("SectionsModal", () => {
 
   it("says when there is no Abschnitt yet", () => {
     renderModal({ sections: [] });
-    expect(screen.getByText("Noch kein Abschnitt.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Noch kein Abschnitt. Abschnitte gliedern die Einsätze, etwa nach Ort oder Strecke; unten einen anlegen.",
+      ),
+    ).toBeInTheDocument();
   });
 });

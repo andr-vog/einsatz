@@ -50,7 +50,8 @@ function Sections({ sections, onCreate, onRename }: SectionsProps) {
       <ErrorAlert error={action.error} onClose={() => action.setError(null)} />
       {sections.length === 0 ? (
         <Text c="dimmed" size="sm">
-          Noch kein Abschnitt.
+          Noch kein Abschnitt. Abschnitte gliedern die Einsätze, etwa nach Ort
+          oder Strecke; unten einen anlegen.
         </Text>
       ) : (
         sections.map((section) => (

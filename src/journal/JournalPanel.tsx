@@ -130,6 +130,12 @@ export function JournalPanel({
       />
 
       <Stack gap="sm" className="journal-entries">
+        {hideAuto && shown.length === 0 && entries.length > 0 && (
+          <Text c="dimmed" size="sm">
+            Nur automatische Einträge. Zum Zeigen „Automatische ausblenden“
+            abwählen.
+          </Text>
+        )}
         {shown.map((entry) => (
           <JournalEntry
             key={entry.id}

@@ -189,6 +189,13 @@ export function StrengthPanel({
             />
           )}
 
+          {stations.length === 0 && !creating && (
+            <Text c="dimmed" size="sm">
+              Noch keine Stelle. Stellen sind Orte mit eigener Stärke, etwa eine
+              UHS oder ein Bereitstellungsraum.
+            </Text>
+          )}
+
           {stations.map((station) => (
             <Paper
               key={station.id}
