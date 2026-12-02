@@ -183,15 +183,71 @@ describe("VehiclePanel", () => {
     expect(sums).not.toHaveTextContent("Einsatzbereit");
   });
 
-  it("shows the Gesamtstärke of all vehicles once, beside the Stellen, never into one sum", () => {
+  it("counts the vehicles beside the Stellen, never into one sum", () => {
     setup();
     const sums = screen.getByRole("region", { name: "Summen" });
-    expect(sums).toHaveTextContent(/Fahrzeuge: 2 \(0\/1\/4\/5\)/);
-    expect(within(sums).getByText("5", { selector: "u" })).toBeVisible();
+    expect(sums).toHaveTextContent(/Fahrzeuge: 2/);
     expect(sums).toHaveTextContent(
       /Stellen: 2 \(1\/2\/6\/9, \+0 zusätzlich, 9 Personen\)/,
     );
     expect(sums).not.toHaveTextContent("0/1/2/3");
+  });
+
+  describe("Stärke unter den Fahrzeugen", () => {
+    const strength = () => screen.getByRole("region", { name: "Stärke" });
+
+    it("shows the Stärke of all vehicles while none is chosen", () => {
+      setup();
+
+      expect(strength()).toHaveTextContent("Alle 2 Fahrzeuge: 0/1/4/5");
+      expect(
+        within(strength()).queryByRole("button", { name: "Auswahl aufheben" }),
+      ).toBeNull();
+    });
+
+    it("shows the Stärke of the vehicles ticked and clears the choice", async () => {
+      setup();
+
+      await userEvent.click(
+        screen.getByRole("checkbox", { name: "RK 83/1 auswählen" }),
+      );
+      expect(strength()).toHaveTextContent("1 ausgewählt: 0/1/2/3");
+      await userEvent.click(
+        screen.getByRole("checkbox", { name: "RK 85/1 auswählen" }),
+      );
+      expect(strength()).toHaveTextContent("2 ausgewählt: 0/1/4/5");
+
+      await userEvent.click(
+        within(strength()).getByRole("button", { name: "Auswahl aufheben" }),
+      );
+      expect(strength()).toHaveTextContent("Alle 2 Fahrzeuge: 0/1/4/5");
+      expect(
+        screen.getByRole("checkbox", { name: "RK 83/1 auswählen" }),
+      ).not.toBeChecked();
+    });
+
+    it("chooses a vehicle with Strg+Klick or Cmd+Klick on its card", async () => {
+      setup();
+      const user = userEvent.setup();
+
+      await user.keyboard("{Control>}");
+      await user.click(row("RK 85/1"));
+      await user.keyboard("{/Control}");
+      expect(strength()).toHaveTextContent("1 ausgewählt: 0/0/2/2");
+
+      await user.keyboard("{Meta>}");
+      await user.click(row("RK 85/1"));
+      await user.keyboard("{/Meta}");
+      expect(strength()).toHaveTextContent("Alle 2 Fahrzeuge");
+    });
+
+    it("chooses nothing on a plain click on the card", async () => {
+      setup();
+
+      await userEvent.click(row("RK 85/1"));
+
+      expect(strength()).toHaveTextContent("Alle 2 Fahrzeuge");
+    });
   });
 
   it("counts the additional personnel of the Stellen as the Stärke view does", () => {
