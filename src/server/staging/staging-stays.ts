@@ -6,7 +6,9 @@ import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
-import { requireCrew } from "@/server/masterdata/vehicles";
+import { listOrganizationalUnits } from "@/server/masterdata/organizational-units";
+import { activeVehicleTypeNames } from "@/server/masterdata/vehicle-types";
+import { listVehicles, requireCrew } from "@/server/masterdata/vehicles";
 import {
   assertObject,
   assertUuid,
@@ -481,4 +483,52 @@ export function listStagingStays(
 ): Promise<StagingStay[]> {
   assertUuid(frameOperationId);
   return listStays(db, frameOperationId);
+}
+
+/** Was die Annahme vorschlägt: Fahrzeugarten, Fahrzeuge und Gliederungen der Stammdaten. */
+export async function arrivalChoices(db: Queryable): Promise<{
+  vehicleTypes: string[];
+  knownVehicles: {
+    callSign: string;
+    vehicleType: string;
+    organizationalUnitName: string | null;
+    crew: Crew;
+  }[];
+  organizationalUnitNames: string[];
+}> {
+  const units = await listOrganizationalUnits(db);
+  const unitName = new Map(units.map((u) => [u.id, u.name]));
+  return {
+    vehicleTypes: await activeVehicleTypeNames(db),
+    knownVehicles: (await listVehicles(db))
+      .filter((v) => v.active)
+      .map((v) => ({
+        callSign: v.callSign,
+        vehicleType: v.vehicleType,
+        organizationalUnitName: v.organizationalUnitId
+          ? (unitName.get(v.organizationalUnitId) ?? null)
+          : null,
+        crew: v.defaultCrew,
+      })),
+    organizationalUnitNames: units.filter((u) => u.active).map((u) => u.name),
+  };
+}
+
+/** Ein Aufenthalt für die Oberfläche: Zeiten als ISO-Text. */
+export function stayView(stay: StagingStay) {
+  return {
+    id: stay.id,
+    stationId: stay.stationId,
+    callSign: stay.callSign,
+    vehicleType: stay.vehicleType,
+    organizationalUnitName: stay.organizationalUnitName,
+    crew: stay.crew,
+    foreign: stay.foreign,
+    arrivedAt: stay.arrivedAt.toISOString(),
+    contactName: stay.contactName,
+    contactPhone: stay.contactPhone,
+    note: stay.note,
+    departedAt: stay.departedAt?.toISOString() ?? null,
+    departure: stay.departure,
+  };
 }

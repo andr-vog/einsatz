@@ -1252,6 +1252,39 @@ describe("SituationWorkspace", () => {
       map.close();
     });
 
+    it("offers the tab Bereitstellung only while there is a Bereitstellungsraum", async () => {
+      const map = await renderBesideMapWindow();
+      expect(
+        screen.queryByRole("button", { name: "Bereitstellung" }),
+      ).toBeNull();
+      map.close();
+    });
+
+    it("shows the Bereitstellungsräume in their tab", async () => {
+      const map = await renderBesideMapWindow({
+        staging: {
+          rooms: [{ id: "r1", name: "BR Nord" }],
+          stays: [],
+          vehicleTypes: [],
+          knownVehicles: [],
+          organizationalUnitNames: [],
+          onAccept: vi.fn(async () => ({})),
+          onDepart: vi.fn(async () => ({})),
+        },
+      });
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Bereitstellung" }),
+      );
+
+      expect(pane("staging")).toBeVisible();
+      expect(
+        within(pane("staging")).getByRole("region", { name: "BR Nord" }),
+      ).toHaveTextContent("0 Fahrzeuge im Raum");
+      expect(pane("etb")).not.toBeVisible();
+      map.close();
+    });
+
     it("keeps the single views without a map window", () => {
       stubMatchMedia(true);
       renderWorkspace();

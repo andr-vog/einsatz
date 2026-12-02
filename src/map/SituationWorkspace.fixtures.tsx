@@ -121,7 +121,7 @@ export const selectMainView = (
 ) => userEvent.click(screen.getAllByText(name)[0]);
 
 export const pane = (
-  view: "etb" | "map" | "strength" | "vehicles" | "incidents",
+  view: "etb" | "map" | "strength" | "vehicles" | "incidents" | "staging",
 ) => document.querySelector(`[data-view="${view}"]`) as HTMLElement;
 
 export const returnButton = () =>

@@ -116,4 +116,25 @@ describe("MainViewBar", () => {
       "Stärke",
     ]);
   });
+
+  it("offers Bereitstellung only where asked for", () => {
+    const { rerender } = render(
+      <MainViewBar activeView="etb" onSelect={vi.fn()} newEtbEntries={0} />,
+    );
+    expect(screen.queryByRole("button", { name: "Bereitstellung" })).toBeNull();
+
+    rerender(
+      <MainViewBar
+        activeView="etb"
+        onSelect={vi.fn()}
+        newEtbEntries={0}
+        views={["etb", "strength", "staging"]}
+      />,
+    );
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "ETB",
+      "Stärke",
+      "Bereitstellung",
+    ]);
+  });
 });

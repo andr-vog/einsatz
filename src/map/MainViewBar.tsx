@@ -6,11 +6,18 @@ import {
   IconAmbulance,
   IconMap,
   IconNotebook,
+  IconTruckLoading,
   IconUsersGroup,
 } from "@tabler/icons-react";
 import "./main-view-bar.css";
 
-export type MainView = "map" | "etb" | "strength" | "vehicles" | "incidents";
+export type MainView =
+  | "map"
+  | "etb"
+  | "strength"
+  | "vehicles"
+  | "incidents"
+  | "staging";
 
 const ITEMS: { view: MainView; label: string; Icon: typeof IconMap }[] = [
   { view: "map", label: "Lagekarte", Icon: IconMap },
@@ -18,6 +25,8 @@ const ITEMS: { view: MainView; label: string; Icon: typeof IconMap }[] = [
   { view: "strength", label: "Stärke", Icon: IconUsersGroup },
   { view: "vehicles", label: "Fahrzeuge", Icon: IconAmbulance },
   { view: "incidents", label: "Einsätze", Icon: IconAlertTriangle },
+  // Nur als Reiter im Raster und nur, wenn es einen Bereitstellungsraum gibt.
+  { view: "staging", label: "Bereitstellung", Icon: IconTruckLoading },
 ];
 
 export function MainViewBar({
@@ -40,7 +49,7 @@ export function MainViewBar({
 }) {
   const items = ITEMS.filter(
     (item) =>
-      (!views || views.includes(item.view)) &&
+      (views ? views.includes(item.view) : item.view !== "staging") &&
       !(withoutIncidents && item.view === "incidents") &&
       !(withoutMap && item.view === "map"),
   );

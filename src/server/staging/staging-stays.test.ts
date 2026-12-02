@@ -7,6 +7,7 @@ import {
 } from "@/server/frame-operations/frame-operations";
 import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
+import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { createStation } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
@@ -19,8 +20,10 @@ import { freshDb } from "@/test/db";
 import {
   type ArrivalInput,
   acceptVehicle,
+  arrivalChoices,
   departVehicle,
   listStagingStays,
+  stayView,
 } from "./staging-stays";
 
 async function setUp(db: Db) {
@@ -413,6 +416,56 @@ describe("dispatching from the room elsewhere", () => {
 
     expect((await listStagingStays(db, op.id))[0]).toMatchObject({
       departure: "entlassen",
+    });
+  });
+});
+
+describe("arrivalChoices", () => {
+  it("offers the active Fahrzeugarten, vehicles and Gliederungen of the Stammdaten", async () => {
+    const db = await freshDb();
+    const unit = await createOrganizationalUnit(
+      db,
+      { name: "OV Steinheim", kind: "ortsverein" },
+      "chef",
+    );
+    await createVehicle(
+      db,
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: unit.id,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+
+    const choices = await arrivalChoices(db);
+
+    expect(choices.vehicleTypes).toContain("RTW");
+    expect(choices.knownVehicles).toEqual([
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitName: "OV Steinheim",
+        crew: { leaders: 0, subLeaders: 1, crew: 2 },
+      },
+    ]);
+    expect(choices.organizationalUnitNames).toEqual(["OV Steinheim"]);
+  });
+});
+
+describe("stayView", () => {
+  it("turns the times into ISO text", async () => {
+    const db = await freshDb();
+    const { op, nord } = await setUp(db);
+    const stay = await accept(db, op.id, nord.id);
+
+    expect(stayView(stay)).toMatchObject({
+      stationId: nord.id,
+      arrivedAt: stay.arrivedAt.toISOString(),
+      departedAt: null,
     });
   });
 });

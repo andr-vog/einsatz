@@ -59,6 +59,8 @@ export interface VehicleView {
   incidentId?: string | null;
   /** Der Live-Punkt des verknüpften Kartenzeichens; ohne eines grau. */
   live?: LiveState;
+  /** Steht in einem Bereitstellungsraum (Spezifikation 19): dessen Name. */
+  stagingRoomName?: string | null;
 }
 
 /** Ein offener Einsatz, zur Wahl für die Zuweisung. */
@@ -712,6 +714,18 @@ function VehicleRow({
                         </span>
                       </>
                     )}
+                  </Badge>
+                )}
+                {vehicle.stagingRoomName && (
+                  <Badge
+                    component="span"
+                    ml={6}
+                    color="gray"
+                    variant="light"
+                    size="sm"
+                    style={{ textTransform: "none" }}
+                  >
+                    im {vehicle.stagingRoomName}
                   </Badge>
                 )}
               </Text>

@@ -36,6 +36,8 @@ import {
   expandToFrameOperation,
 } from "@/server/incidents/single-incident";
 import { createVehicle } from "@/server/masterdata/vehicles";
+import { acceptVehicle } from "@/server/staging/staging-stays";
+import { createStation } from "@/server/strength/stations";
 import {
   assignVehicle,
   createVehicleSymbol,
@@ -74,6 +76,49 @@ describe("Lageansicht page", () => {
     const { props } = await visit(op.id);
 
     expect(props.windowRole).toBe("main");
+  });
+
+  it("passes the Bereitstellungsräume and marks the vehicles in them", async () => {
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db, { name: "Lage" });
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    await acceptVehicle(db, {
+      frameOperationId: op.id,
+      stationId: room.id,
+      arrival: {
+        callSign: "Florian 1/44",
+        vehicleType: "LF 20",
+        organizationalUnitName: null,
+        crew: { leaders: 1, subLeaders: 1, crew: 7 },
+        arrivedAt: null,
+        contactName: null,
+        contactPhone: null,
+        note: null,
+      },
+      actor: "anna",
+    });
+
+    const { props } = await visit(op.id);
+
+    expect(props.staging).toMatchObject({
+      rooms: [{ id: room.id, name: "BR Nord" }],
+      stays: [{ callSign: "Florian 1/44", stationId: room.id }],
+    });
+    expect(props.vehicles).toMatchObject({
+      vehicles: [{ callSign: "Florian 1/44", stagingRoomName: "BR Nord" }],
+    });
+  });
+
+  it("passes no Bereitstellung without a Bereitstellungsraum", async () => {
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db, { name: "Lage" });
+
+    expect((await visit(op.id)).props.staging).toBeUndefined();
   });
 
   it("is not found for an id that is not a UUID", async () => {

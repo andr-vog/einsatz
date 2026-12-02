@@ -143,11 +143,6 @@ export function StagingRoomView(props: StagingRoomViewProps) {
   eventsHook(`/rahmeneinsaetze/${props.frameOperationId}/events`, () =>
     router.refresh(),
   );
-  const now = useNow();
-  const inRoom = props.stays.filter((s) => !s.departedAt);
-  const departed = props.stays.filter((s) => s.departedAt).toReversed();
-  const [showDeparted, setShowDeparted] = useState(false);
-  const [leaving, setLeaving] = useState<StayView | null>(null);
 
   return (
     <Container size="sm" px="sm" py="md">
@@ -163,16 +158,69 @@ export function StagingRoomView(props: StagingRoomViewProps) {
           <Title order={1} size="h2">
             {props.room.name}
           </Title>
-          <Text size="sm" c="dimmed">
-            {inRoom.length === 1
-              ? "1 Fahrzeug im Raum"
-              : `${inRoom.length} Fahrzeuge im Raum`}
-            {" · "}
-            <StrengthFigures counts={sum(inRoom)} />
-          </Text>
+          <RoomSummary stays={props.stays} />
         </Stack>
+        <StagingRoom {...props} />
+      </Stack>
+    </Container>
+  );
+}
 
-        {!props.readOnly && <ArrivalForm {...props} />}
+/** „2 Fahrzeuge im Raum · 1/2/8/11“. */
+export function RoomSummary({ stays }: { stays: StayView[] }) {
+  const inRoom = stays.filter((s) => !s.departedAt);
+  return (
+    <Text size="sm" c="dimmed">
+      {inRoom.length === 1
+        ? "1 Fahrzeug im Raum"
+        : `${inRoom.length} Fahrzeuge im Raum`}
+      {" · "}
+      <StrengthFigures counts={sum(inRoom)} />
+    </Text>
+  );
+}
+
+/** Was eine Raumansicht ohne Seitenrahmen braucht; auch für den Reiter „Bereitstellung“. */
+export type StagingRoomProps = Omit<
+  StagingRoomViewProps,
+  "frameOperationId" | "frameOperationName" | "eventsHook"
+> & {
+  /** Die Annahme erst auf Knopfdruck, wie im Reiter des Hauptfensters. */
+  arrivalFolded?: boolean;
+};
+
+/**
+ * Annahme, Fahrzeuge im Raum mit Abgang und die abgerückten eines
+ * Bereitstellungsraums.
+ */
+export function StagingRoom(props: StagingRoomProps) {
+  const now = useNow();
+  const inRoom = props.stays.filter((s) => !s.departedAt);
+  const departed = props.stays.filter((s) => s.departedAt).toReversed();
+  const [showDeparted, setShowDeparted] = useState(false);
+  const [leaving, setLeaving] = useState<StayView | null>(null);
+  const [accepting, setAccepting] = useState(!props.arrivalFolded);
+
+  return (
+    <>
+      <Stack gap="md">
+        {!props.readOnly &&
+          (accepting ? (
+            <ArrivalForm
+              {...props}
+              onCancel={
+                props.arrivalFolded ? () => setAccepting(false) : undefined
+              }
+            />
+          ) : (
+            <Button
+              variant="default"
+              w="fit-content"
+              onClick={() => setAccepting(true)}
+            >
+              Fahrzeug annehmen
+            </Button>
+          ))}
 
         <Stack gap="xs" component="section" aria-label="Im Raum">
           <Title order={2} size="h4">
@@ -303,11 +351,11 @@ export function StagingRoomView(props: StagingRoomViewProps) {
           />
         )}
       </Modal>
-    </Container>
+    </>
   );
 }
 
-function ArrivalForm(props: StagingRoomViewProps) {
+function ArrivalForm(props: StagingRoomProps & { onCancel?: () => void }) {
   const [callSign, setCallSign] = useState("");
   const [vehicleType, setVehicleType] = useState("");
   const [unit, setUnit] = useState("");
@@ -466,9 +514,16 @@ function ArrivalForm(props: StagingRoomViewProps) {
             error={submit.error}
             onClose={() => submit.setError(null)}
           />
-          <Button type="submit" size="md" loading={submit.busy}>
-            Annehmen
-          </Button>
+          <Group gap="xs" grow>
+            <Button type="submit" size="md" loading={submit.busy}>
+              Annehmen
+            </Button>
+            {props.onCancel && (
+              <Button size="md" variant="default" onClick={props.onCancel}>
+                Schließen
+              </Button>
+            )}
+          </Group>
         </Stack>
       </form>
     </Paper>
@@ -476,7 +531,7 @@ function ArrivalForm(props: StagingRoomViewProps) {
 }
 
 function DepartureForm(
-  props: StagingRoomViewProps & { stay: StayView; onDone: () => void },
+  props: StagingRoomProps & { stay: StayView; onDone: () => void },
 ) {
   const [kind, setKind] = useState<DepartureValues["kind"]>(
     props.incidents.length > 0 ? "einsatz" : "entlassen",
