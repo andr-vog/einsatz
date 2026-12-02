@@ -26,6 +26,7 @@ export function MainViewBar({
   newEtbEntries,
   withoutIncidents = false,
   withoutMap = false,
+  views,
 }: {
   activeView: MainView;
   onSelect: (view: MainView) => void;
@@ -34,9 +35,12 @@ export function MainViewBar({
   withoutIncidents?: boolean;
   /** Steht die Karte in einem eigenen Kartenfenster, fehlt „Lagekarte“. */
   withoutMap?: boolean;
+  /** Nur diese Ansichten, etwa als Reiter im Raster des Hauptfensters. */
+  views?: MainView[];
 }) {
   const items = ITEMS.filter(
     (item) =>
+      (!views || views.includes(item.view)) &&
       !(withoutIncidents && item.view === "incidents") &&
       !(withoutMap && item.view === "map"),
   );

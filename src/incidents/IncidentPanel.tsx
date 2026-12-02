@@ -135,15 +135,79 @@ export interface IncidentPanelProps {
  * des gewählten Einsatzes mit Ort, Fahrzeugen und seinem ETB.
  */
 export function IncidentPanel(props: IncidentPanelProps) {
-  const { incidents, vehicles, sections, readOnly, showClosed, selectedId } =
-    props;
-  const canCreate = props.canCreate ?? true;
+  const { incidents, selectedId } = props;
   const [creating, setCreating] = useState(false);
   const newIncidentAt = props.newIncidentAt ?? null;
   const closeNewIncident = () => {
     setCreating(false);
     props.onNewIncidentAtDone?.();
   };
+  const selected = incidents.find((i) => i.id === selectedId) ?? null;
+
+  return (
+    <Box className="incident-panel" data-detail={selected ? "" : undefined}>
+      <IncidentList {...props} onNew={() => setCreating(true)} />
+
+      {selected && (
+        <IncidentDetail
+          key={selected.id}
+          {...props}
+          incident={selected}
+          openIncidents={incidents.filter((i) => !i.closed)}
+        />
+      )}
+
+      <Modal
+        opened={creating || newIncidentAt !== null}
+        onClose={closeNewIncident}
+        title="Neuer Einsatz"
+      >
+        <NewIncidentForm {...props} onDone={closeNewIncident} />
+      </Modal>
+    </Box>
+  );
+}
+
+/** „Neuer Einsatz“: das Formular, mit dem Punkt aus „Einsatz hier anlegen“. */
+export function NewIncidentForm(
+  props: Pick<
+    IncidentPanelProps,
+    "siteOptions" | "sections" | "newIncidentAt" | "onLocate" | "onCreate"
+  > & { onDone: () => void },
+) {
+  return (
+    <IncidentForm
+      siteOptions={props.siteOptions}
+      sections={props.sections}
+      initialPosition={props.newIncidentAt ?? undefined}
+      submitLabel="Einsatz eröffnen"
+      onLocate={props.onLocate}
+      onCancel={props.onDone}
+      onSubmit={async (values) => {
+        const result = await props.onCreate(values);
+        if (!result.error) props.onDone();
+        return result;
+      }}
+    />
+  );
+}
+
+/**
+ * Die Liste der Einsätze mit Filter, Abschnitten und „Neuer Einsatz“; im
+ * Raster des Hauptfensters (Spezifikation 18) als Einsatzleiste unten, die
+ * Zustände nebeneinander.
+ */
+export function IncidentList(
+  props: Omit<IncidentPanelProps, "onCreate"> & {
+    /** „Neuer Einsatz“; ohne fehlt der Knopf (das Raster legt in der Maske an). */
+    onNew?: () => void;
+    /** Unerledigt, laufend und abgeschlossen nebeneinander statt untereinander. */
+    columns?: boolean;
+  },
+) {
+  const { incidents, vehicles, sections, readOnly, showClosed, selectedId } =
+    props;
+  const canCreate = props.canCreate ?? true;
   const [editingSections, setEditingSections] = useState(false);
   const [sectionFilter, setSectionFilter] = useState(ALL_SECTIONS);
   const [grouping, setGrouping] = useState(false);
@@ -158,7 +222,6 @@ export function IncidentPanel(props: IncidentPanelProps) {
   const shown = withoutFilter.filter(
     (i) => filter === ALL_SECTIONS || (i.sectionId ?? NO_SECTION) === filter,
   );
-  const selected = incidents.find((i) => i.id === selectedId) ?? null;
   const open = incidents.filter((i) => !i.closed);
   const grouped = grouping && sections.length > 0;
   const stateOf = (incident: IncidentView) =>
@@ -216,74 +279,78 @@ export function IncidentPanel(props: IncidentPanelProps) {
   );
 
   return (
-    <Box className="incident-panel" data-detail={selected ? "" : undefined}>
-      <Stack className="incident-list" gap="sm">
-        <Group justify="space-between" gap="xs">
-          <Switch
-            label="Abgeschlossene zeigen"
-            checked={showClosed}
-            onChange={(e) => props.onShowClosedChange(e.currentTarget.checked)}
-          />
-          {!readOnly && (
-            <Group gap="xs" wrap="nowrap">
+    <Stack
+      className="incident-list"
+      gap="sm"
+      data-columns={props.columns ? "" : undefined}
+    >
+      <Group justify="space-between" gap="xs">
+        <Switch
+          label="Abgeschlossene zeigen"
+          checked={showClosed}
+          onChange={(e) => props.onShowClosedChange(e.currentTarget.checked)}
+        />
+        {!readOnly && (
+          <Group gap="xs" wrap="nowrap">
+            <Button
+              size="compact-sm"
+              variant="default"
+              style={{ flexShrink: 0 }}
+              onClick={() => setEditingSections(true)}
+            >
+              Abschnitte …
+            </Button>
+            {canCreate && props.onNew && (
               <Button
                 size="compact-sm"
-                variant="default"
                 style={{ flexShrink: 0 }}
-                onClick={() => setEditingSections(true)}
+                onClick={props.onNew}
               >
-                Abschnitte …
+                Neuer Einsatz
               </Button>
-              {canCreate && (
-                <Button
-                  size="compact-sm"
-                  style={{ flexShrink: 0 }}
-                  onClick={() => setCreating(true)}
-                >
-                  Neuer Einsatz
-                </Button>
-              )}
-            </Group>
-          )}
-        </Group>
-        {!canCreate && (
-          <Text c="dimmed" size="sm">
-            Einsätze lassen sich erst nach „Dienst eröffnen“ anlegen.
-          </Text>
-        )}
-        {sections.length > 0 && (
-          <Group gap="xs" align="center">
-            <Select
-              aria-label="Abschnitt zeigen"
-              size="xs"
-              allowDeselect={false}
-              data={[
-                { value: ALL_SECTIONS, label: "Alle Abschnitte" },
-                ...sections.map((s) => ({ value: s.id, label: s.name })),
-                { value: NO_SECTION, label: "Ohne Abschnitt" },
-              ]}
-              value={filter}
-              onChange={(value) => setSectionFilter(value ?? ALL_SECTIONS)}
-              comboboxProps={{ withinPortal: false }}
-              style={{ flex: 1, minWidth: 140 }}
-            />
-            <Switch
-              label="Nach Abschnitt gruppieren"
-              checked={grouping}
-              onChange={(e) => setGrouping(e.currentTarget.checked)}
-            />
+            )}
           </Group>
         )}
-        {shown.length === 0 ? (
-          <Text c="dimmed" size="sm">
-            {withoutFilter.length > 0
-              ? "Kein Einsatz in diesem Abschnitt."
-              : open.length === 0 && incidents.length > 0
-                ? "Kein offener Einsatz."
-                : "Noch kein Einsatz."}
-          </Text>
-        ) : (
-          groups.map((group) => (
+      </Group>
+      {!canCreate && props.onNew && (
+        <Text c="dimmed" size="sm">
+          Einsätze lassen sich erst nach „Dienst eröffnen“ anlegen.
+        </Text>
+      )}
+      {sections.length > 0 && (
+        <Group gap="xs" align="center">
+          <Select
+            aria-label="Abschnitt zeigen"
+            size="xs"
+            allowDeselect={false}
+            data={[
+              { value: ALL_SECTIONS, label: "Alle Abschnitte" },
+              ...sections.map((s) => ({ value: s.id, label: s.name })),
+              { value: NO_SECTION, label: "Ohne Abschnitt" },
+            ]}
+            value={filter}
+            onChange={(value) => setSectionFilter(value ?? ALL_SECTIONS)}
+            comboboxProps={{ withinPortal: false }}
+            style={{ flex: 1, minWidth: 140 }}
+          />
+          <Switch
+            label="Nach Abschnitt gruppieren"
+            checked={grouping}
+            onChange={(e) => setGrouping(e.currentTarget.checked)}
+          />
+        </Group>
+      )}
+      {shown.length === 0 ? (
+        <Text c="dimmed" size="sm">
+          {withoutFilter.length > 0
+            ? "Kein Einsatz in diesem Abschnitt."
+            : open.length === 0 && incidents.length > 0
+              ? "Kein offener Einsatz."
+              : "Noch kein Einsatz."}
+        </Text>
+      ) : (
+        <Box className="incident-groups">
+          {groups.map((group) => (
             <Stack
               key={group.id}
               gap={4}
@@ -295,38 +362,9 @@ export function IncidentPanel(props: IncidentPanelProps) {
               </Text>
               {list(group.items)}
             </Stack>
-          ))
-        )}
-      </Stack>
-
-      {selected && (
-        <IncidentDetail
-          key={selected.id}
-          {...props}
-          incident={selected}
-          openIncidents={open}
-        />
+          ))}
+        </Box>
       )}
-
-      <Modal
-        opened={creating || newIncidentAt !== null}
-        onClose={closeNewIncident}
-        title="Neuer Einsatz"
-      >
-        <IncidentForm
-          siteOptions={props.siteOptions}
-          sections={sections}
-          initialPosition={newIncidentAt ?? undefined}
-          submitLabel="Einsatz eröffnen"
-          onLocate={props.onLocate}
-          onCancel={closeNewIncident}
-          onSubmit={async (values) => {
-            const result = await props.onCreate(values);
-            if (!result.error) closeNewIncident();
-            return result;
-          }}
-        />
-      </Modal>
 
       <SectionsModal
         opened={editingSections}
@@ -335,7 +373,7 @@ export function IncidentPanel(props: IncidentPanelProps) {
         onCreate={props.onCreateSection}
         onRename={props.onRenameSection}
       />
-    </Box>
+    </Stack>
   );
 }
 
@@ -480,10 +518,13 @@ function IncidentRow({
   );
 }
 
-function IncidentDetail(
+/** Ein Einsatz: Angaben, Fahrzeuge und sein ETB. */
+export function IncidentDetail(
   props: IncidentPanelProps & {
     incident: IncidentView;
     openIncidents: IncidentView[];
+    /** Ohne den Pfeil zurück; die Einsatzmaske hat ihren eigenen. */
+    hideBack?: boolean;
   },
 ) {
   const { incident, vehicles, readOnly, canLead } = props;
@@ -520,13 +561,15 @@ function IncidentDetail(
       aria-label={`${label} ${incident.title}`}
     >
       <Group gap="xs" wrap="nowrap" align="flex-start">
-        <ActionIcon
-          variant="subtle"
-          aria-label="Zurück zu den Einsätzen"
-          onClick={() => props.onSelect(null)}
-        >
-          <IconArrowLeft size={18} />
-        </ActionIcon>
+        {!props.hideBack && (
+          <ActionIcon
+            variant="subtle"
+            aria-label="Zurück zu den Einsätzen"
+            onClick={() => props.onSelect(null)}
+          >
+            <IconArrowLeft size={18} />
+          </ActionIcon>
+        )}
         <Box style={{ minWidth: 0, flex: 1 }}>
           <Text fw={700}>
             {label} · {incident.title}

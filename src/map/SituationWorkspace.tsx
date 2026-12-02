@@ -2,16 +2,25 @@
 
 import "./situation-workspace.css";
 import { Alert, Box } from "@mantine/core";
+import { useLocalStorage } from "@mantine/hooks";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { showActionError } from "@/app/action-notification";
 import type { ActionResult } from "@/app/action-result";
 import type {
   IncidentFormValues,
   LocateResult,
 } from "@/incidents/IncidentForm";
+import { IncidentMask } from "@/incidents/IncidentMask";
 import {
+  IncidentList,
   IncidentPanel,
   type IncidentPanelProps,
   type IncidentView,
@@ -39,13 +48,14 @@ import {
   WIDE_SIDEBAR_WIDTH,
 } from "./lageansicht-sizes";
 import { liveState } from "./live-state";
-import { MainViewBar } from "./MainViewBar";
+import { type MainView, MainViewBar } from "./MainViewBar";
 import { MainWindowMissing } from "./MainWindowMissing";
 import type { MemberPanelProps } from "./MemberPanel";
 import {
   closeLageansichtNotifications,
   SITUATION_MAP,
 } from "./notification-sources";
+import { RowSplitter } from "./RowSplitter";
 import { useBoundToMainWindow } from "./useBoundToMainWindow";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { useMapLock } from "./useMapLock";
@@ -72,6 +82,12 @@ import { useStalenessClock } from "./useStalenessClock";
 import { useUploads } from "./useUploads";
 import type { ViewLinkItem } from "./ViewLinkPanel";
 import { chooseInitialView, type LatLng, type MapView } from "./view";
+
+/** Die Reiter rechts im Raster des Hauptfensters (Spezifikation 18). */
+const GRID_TABS: MainView[] = ["etb", "strength"];
+
+/** Die Höhe der Einsatzleiste im Raster, in px; verstellbar, je Browser gemerkt. */
+const INCIDENT_STRIP = { initial: 240, min: 120, max: 640 };
 
 /** Die Uploads baut die Lageansicht selbst; sie laufen über Route Handler. */
 type UploadProps = "onAddKmlFile" | "onAddImage" | "onReplaceImage";
@@ -341,7 +357,7 @@ export function SituationWorkspace({
   const [newIncidentAt, setNewIncidentAt] = useState<LatLng | null>(null);
   const canCreateIncident = !single && !planned && status !== "closed";
   const createIncidentAt = (position: LatLng) => {
-    selectMainView("incidents");
+    if (!grid) selectMainView("incidents");
     setNewIncidentAt(position);
   };
   // Ein Klick auf die Stecknadel einer Einsatzstelle öffnet den Einsatz in
@@ -350,7 +366,7 @@ export function SituationWorkspace({
     const incident = incidents.incidents.find((i) => i.number === number);
     if (!incident) return;
     setSelectedIncidentId(incident.id);
-    selectMainView("incidents");
+    if (!grid) selectMainView("incidents");
   };
   // Kopplung mit dem anderen Fenster dieses Rechners (Spezifikation 17).
   const [focusRequest, setFocusRequest] = useState<LatLng | null>(null);
@@ -376,9 +392,21 @@ export function SituationWorkspace({
   // Hauptfenster: Steht die Karte in einem Kartenfenster (nur am Desktop),
   // zeigt es selbst keine Karte und keinen Eintrag „Lagekarte“.
   const mapElsewhere = !mapWindow && isDesktop === true && link.peer.open;
+  // Dann steht das Hauptfenster (außer im Einzeleinsatz) als Raster wie in
+  // EDP (Spezifikation 18): Einsatzmaske, Fahrzeuge und rechts ETB oder
+  // Stärke nebeneinander, darunter die Einsätze.
+  const grid = mapElsewhere && !single;
   useEffect(() => {
-    if (mapElsewhere && mainView === "map") selectMainView("etb");
-  }, [mapElsewhere, mainView, selectMainView]);
+    const away = grid ? !GRID_TABS.includes(mainView) : mainView === "map";
+    if (mapElsewhere && away) selectMainView("etb");
+  }, [mapElsewhere, grid, mainView, selectMainView]);
+  const [stripHeight, setStripHeight] = useLocalStorage({
+    key: "einsatz:einsatzleiste-hoehe",
+    defaultValue: INCIDENT_STRIP.initial,
+  });
+  const paneShown = (view: MainView) =>
+    view === mainView ||
+    (grid && (view === "vehicles" || view === "incidents"));
   // Kartenfenster: folgt dem Rahmeneinsatz, den das Hauptfenster zeigt.
   const followed =
     mapWindow && link.peer.open ? link.peer.frameOperationId : null;
@@ -439,6 +467,51 @@ export function SituationWorkspace({
     return onSetDefaultView(view);
   };
 
+  const stationsTotal = totalOf(stations.map((s) => s.reports));
+  // Die Einsätze, wie Einsatzpanel, Einsatzleiste und Einsatzmaske sie zeigen.
+  const incidentProps: IncidentPanelProps = {
+    ...incidents,
+    vehicles: vehicles.vehicles.map((v) => ({
+      ...v,
+      incidentId: v.incidentId ?? null,
+    })),
+    siteOptions: mapProps.symbols.map((s) => ({
+      id: s.id,
+      label: symbolChoiceLabel(s),
+    })),
+    correspondents,
+    readOnly: status === "closed",
+    canCreate: !planned,
+    showClosed: showClosedIncidents,
+    onShowClosedChange: setShowClosedIncidents,
+    selectedId: selectedIncidentId,
+    onSelect: selectIncident,
+    onLocate: locateIncidentSite,
+    newIncidentAt,
+    onNewIncidentAtDone: () => setNewIncidentAt(null),
+    onCreate: async ({ site, ...values }) => {
+      // Ohne Suche kommt eine neue Einsatzstelle wie ein neues
+      // Kartenzeichen eines Fahrzeugs in die Kartenmitte; ein Treffer der
+      // Suche wird unverändert übernommen.
+      const chosen =
+        site === "none" ? null : site === "new" ? symbolPosition() : site;
+      const result = await incidents.onCreate({ ...values, site: chosen });
+      // Die Karte dieses Platzes springt zur neuen Einsatzstelle (im
+      // Kartenfenster, sonst die eigene); andere Plätze nicht.
+      const position =
+        chosen === null
+          ? null
+          : "mapSymbolId" in chosen
+            ? (mapProps.symbols.find((s) => s.id === chosen.mapSymbolId) ??
+              null)
+            : chosen;
+      if (!result.error && position) {
+        showOnMap({ lat: position.lat, lng: position.lng });
+      }
+      return result;
+    },
+  };
+
   const mainViewBar = mapWindow ? null : (
     <MainViewBar
       activeView={mainView}
@@ -469,7 +542,7 @@ export function SituationWorkspace({
       members={members}
       onSetDefaultView={saveDefaultView}
       setDefaultViewDisabled={!mapShown}
-      navigation={mainViewBar}
+      navigation={grid ? null : mainViewBar}
       connected={connected}
     >
       <Box
@@ -478,6 +551,14 @@ export function SituationWorkspace({
         data-layout={isDesktop === null ? "unknown" : undefined}
         data-window={mapWindow ? "map" : undefined}
         data-map-elsewhere={mapElsewhere ? "" : undefined}
+        data-grid={grid ? "" : undefined}
+        style={
+          grid
+            ? ({
+                "--incident-strip-height": `${stripHeight}px`,
+              } as CSSProperties)
+            : undefined
+        }
       >
         {!mapElsewhere && (
           <SituationMapView
@@ -512,7 +593,7 @@ export function SituationWorkspace({
               style={{
                 flex: 1,
                 minHeight: 0,
-                display: mainView === "etb" ? undefined : "none",
+                display: paneShown("etb") ? undefined : "none",
               }}
               py="sm"
             >
@@ -542,7 +623,7 @@ export function SituationWorkspace({
                 flex: 1,
                 minHeight: 0,
                 overflow: "auto",
-                display: mainView === "strength" ? undefined : "none",
+                display: paneShown("strength") ? undefined : "none",
               }}
               py="sm"
             >
@@ -572,7 +653,7 @@ export function SituationWorkspace({
                 flex: 1,
                 minHeight: 0,
                 overflow: "auto",
-                display: mainView === "vehicles" ? undefined : "none",
+                display: paneShown("vehicles") ? undefined : "none",
               }}
               py="sm"
             >
@@ -595,7 +676,7 @@ export function SituationWorkspace({
                   id: s.id,
                   label: symbolChoiceLabel(s),
                 }))}
-                stationsTotal={totalOf(stations.map((s) => s.reports))}
+                stationsTotal={stationsTotal}
                 onCreateSymbol={(id) => {
                   const { lat, lng } = symbolPosition();
                   return vehicles.onCreateSymbol(id, lat, lng);
@@ -620,63 +701,46 @@ export function SituationWorkspace({
                 flex: 1,
                 minHeight: 0,
                 overflow: "auto",
-                display: mainView === "incidents" ? undefined : "none",
+                display: paneShown("incidents") ? undefined : "none",
               }}
               py="sm"
             >
-              <IncidentPanel
-                {...incidents}
-                vehicles={vehicles.vehicles.map((v) => ({
-                  ...v,
-                  incidentId: v.incidentId ?? null,
-                }))}
-                siteOptions={mapProps.symbols.map((s) => ({
-                  id: s.id,
-                  label: symbolChoiceLabel(s),
-                }))}
-                correspondents={correspondents}
-                readOnly={status === "closed"}
-                canCreate={!planned}
-                showClosed={showClosedIncidents}
-                onShowClosedChange={setShowClosedIncidents}
-                selectedId={selectedIncidentId}
-                onSelect={selectIncident}
-                onLocate={locateIncidentSite}
-                newIncidentAt={newIncidentAt}
-                onNewIncidentAtDone={() => setNewIncidentAt(null)}
-                onCreate={async ({ site, ...values }) => {
-                  // Ohne Suche kommt eine neue Einsatzstelle wie ein neues
-                  // Kartenzeichen eines Fahrzeugs in die Kartenmitte; ein
-                  // Treffer der Suche wird unverändert übernommen.
-                  const chosen =
-                    site === "none"
-                      ? null
-                      : site === "new"
-                        ? symbolPosition()
-                        : site;
-                  const result = await incidents.onCreate({
-                    ...values,
-                    site: chosen,
-                  });
-                  // Die Karte dieses Platzes springt zur neuen Einsatzstelle
-                  // (im Kartenfenster, sonst die eigene); andere Plätze nicht.
-                  const position =
-                    chosen === null
-                      ? null
-                      : "mapSymbolId" in chosen
-                        ? (mapProps.symbols.find(
-                            (s) => s.id === chosen.mapSymbolId,
-                          ) ?? null)
-                        : chosen;
-                  if (!result.error && position) {
-                    showOnMap({ lat: position.lat, lng: position.lng });
-                  }
-                  return result;
-                }}
-              />
+              {grid ? (
+                <IncidentList {...incidentProps} columns />
+              ) : (
+                <IncidentPanel {...incidentProps} />
+              )}
             </Box>
 
-            <Box className="sidebar-bar">{mainViewBar}</Box>
+            {grid ? (
+              <>
+                <Box className="mask-pane" data-view="mask" py="sm">
+                  <IncidentMask
+                    {...incidentProps}
+                    frameOperationName={frameOperationName}
+                    status={status}
+                    total={stationsTotal}
+                  />
+                </Box>
+                <RowSplitter
+                  label="Höhe der Einsatzleiste"
+                  height={stripHeight}
+                  min={INCIDENT_STRIP.min}
+                  max={INCIDENT_STRIP.max}
+                  onChange={setStripHeight}
+                />
+                <Box className="grid-tabs">
+                  <MainViewBar
+                    activeView={mainView}
+                    onSelect={selectMainView}
+                    newEtbEntries={newEtbEntries}
+                    views={GRID_TABS}
+                  />
+                </Box>
+              </>
+            ) : (
+              <Box className="sidebar-bar">{mainViewBar}</Box>
+            )}
           </>
         )}
         {mapWindow && alone && <MainWindowMissing />}
