@@ -5,27 +5,31 @@ import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log
 import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
 import { assertUuid, ValidationError } from "@/server/validation";
-import { requireStationName } from "./strength-input";
+import { STATION_KINDS, type StationKind } from "@/strength/strength";
+import { requireStationKind, requireStationName } from "./strength-input";
 
 export interface Station {
   id: string;
   frameOperationId: string;
   name: string;
+  kind: StationKind;
 }
 
 interface StationRow {
   id: string;
   frame_operation_id: string;
   name: string;
+  kind: StationKind;
 }
 
 const toStation = (row: StationRow): Station => ({
   id: row.id,
   frameOperationId: row.frame_operation_id,
   name: row.name,
+  kind: row.kind,
 });
 
-const COLUMNS = "id, frame_operation_id, name";
+const COLUMNS = "id, frame_operation_id, name, kind";
 
 // Die Rahmeneinsatz-Zeile wird vor der Stelle gesperrt (FOR UPDATE), bevor der
 // Fremdschlüssel sie per FOR KEY SHARE belegt – andersherum verklemmt sich
@@ -38,22 +42,32 @@ const COLUMNS = "id, frame_operation_id, name";
  */
 export async function createStation(
   db: Db,
-  input: { frameOperationId: string; name: string; author: string },
+  input: {
+    frameOperationId: string;
+    name: string;
+    /** Ohne Angabe eine allgemeine Stelle. */
+    kind?: StationKind;
+    author: string;
+  },
 ): Promise<Station> {
   assertUuid(input.frameOperationId);
   const name = requireStationName(input.name);
+  const kind = requireStationKind(input.kind);
+  // „BR Nord (Bereitstellungsraum)“; eine allgemeine Stelle ohne Zusatz.
+  const described =
+    kind === "stelle" ? name : `${name} (${STATION_KINDS[kind]})`;
   return db.transaction(async (tx) => {
     if ((await lockFrameOperation(tx, input.frameOperationId)) === "planned") {
       await appendLogEntry(tx, {
         frameOperationId: input.frameOperationId,
         kind: "stelle-angelegt",
         actor: input.author,
-        text: `Stelle „${name}“ angelegt`,
+        text: `Stelle „${described}“ angelegt`,
       });
     } else {
       await appendEntry(tx, {
         frameOperationId: input.frameOperationId,
-        text: `Stelle angelegt: ${name}`,
+        text: `Stelle angelegt: ${described}`,
         type: "stelle-angelegt",
         author: input.author,
         route: NO_ROUTE,
@@ -61,10 +75,10 @@ export async function createStation(
     }
     const { rows } = await rejectingDuplicateName(() =>
       tx.query<StationRow>(
-        `INSERT INTO stations (id, frame_operation_id, name)
-         VALUES ($1, $2, $3)
+        `INSERT INTO stations (id, frame_operation_id, name, kind)
+         VALUES ($1, $2, $3, $4)
          RETURNING ${COLUMNS}`,
-        [randomUUID(), input.frameOperationId, name],
+        [randomUUID(), input.frameOperationId, name, kind],
       ),
     );
     return toStation(rows[0]);

@@ -73,7 +73,7 @@ describe("StrengthPanel", () => {
       expect(card("Ziel")).toBeInTheDocument();
 
       await userEvent.type(await openCreateField(), "Start{Enter}");
-      expect(props.onCreateStation).toHaveBeenCalledWith("Start");
+      expect(props.onCreateStation).toHaveBeenCalledWith("Start", "stelle");
       await userEvent.clear(await openRenameField("Ziel"));
       await userEvent.type(
         screen.getByRole("textbox", { name: "Neuer Name" }),
@@ -151,10 +151,26 @@ describe("StrengthPanel", () => {
       );
       await userEvent.click(screen.getByRole("button", { name: "Anlegen" }));
 
-      expect(onCreateStation).toHaveBeenCalledWith("UHSt 4");
+      expect(onCreateStation).toHaveBeenCalledWith("UHSt 4", "stelle");
       expect(
         screen.queryByRole("textbox", { name: "Name der Stelle" }),
       ).toBeNull();
+    });
+
+    it("creates it with the chosen Art", async () => {
+      const { onCreateStation } = setup();
+
+      await userEvent.type(await openCreateField(), "BR Nord");
+      await userEvent.click(screen.getByRole("combobox", { name: "Art" }));
+      await userEvent.click(
+        screen.getByRole("option", { name: "Bereitstellungsraum" }),
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Anlegen" }));
+
+      expect(onCreateStation).toHaveBeenCalledWith(
+        "BR Nord",
+        "bereitstellungsraum",
+      );
     });
 
     it("discards the typed name on Abbrechen", async () => {

@@ -28,8 +28,45 @@ describe("createStation", () => {
     });
 
     expect(await listStations(db, op.id)).toEqual([
-      { id: created.id, frameOperationId: op.id, name: "UHSt 3" },
+      {
+        id: created.id,
+        frameOperationId: op.id,
+        name: "UHSt 3",
+        kind: "stelle",
+      },
     ]);
+  });
+
+  it("keeps the Art of a Stelle and names it in the ETB", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+
+    await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+
+    expect((await listStations(db, op.id))[0].kind).toBe("bereitstellungsraum");
+    expect((await listEntries(db, op.id))[0].text).toBe(
+      "Stelle angelegt: BR Nord (Bereitstellungsraum)",
+    );
+  });
+
+  it("rejects an unknown Art without writing anything", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+
+    await expect(
+      createStation(db, {
+        frameOperationId: op.id,
+        name: "BR Nord",
+        kind: "zelt" as never,
+        author: "anna",
+      }),
+    ).rejects.toThrow(new ValidationError("Ungültige Art der Stelle."));
+    expect(await listStations(db, op.id)).toEqual([]);
   });
 
   it("records „Stelle angelegt: …“ in the ETB with its author", async () => {
@@ -200,7 +237,12 @@ describe("renameStation", () => {
 
     expect(frameOperationId).toBe(op.id);
     expect(await listStations(db, op.id)).toEqual([
-      { id: station.id, frameOperationId: op.id, name: "UHSt 3 Nord" },
+      {
+        id: station.id,
+        frameOperationId: op.id,
+        name: "UHSt 3 Nord",
+        kind: "stelle",
+      },
     ]);
     expect((await listEntries(db, op.id)).at(-1)).toMatchObject({
       text: "Stelle umbenannt: UHSt 3 → UHSt 3 Nord",
@@ -363,7 +405,12 @@ describe("Stellen of a Rahmeneinsatz in Vorbereitung", () => {
     });
 
     expect(await listStations(db, op.id)).toEqual([
-      { id: station.id, frameOperationId: op.id, name: "UHSt 1" },
+      {
+        id: station.id,
+        frameOperationId: op.id,
+        name: "UHSt 1",
+        kind: "stelle",
+      },
     ]);
     expect(await listEntries(db, op.id)).toEqual([]);
     expect(await listLogEntries(db, op.id)).toMatchObject([

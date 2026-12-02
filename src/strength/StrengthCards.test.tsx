@@ -224,3 +224,30 @@ describe("TotalCard", () => {
     );
   });
 });
+
+describe("StationCard with an Art", () => {
+  it("names the Art of an UHS or Bereitstellungsraum, but not of a general Stelle", () => {
+    const { rerender } = render(
+      <StationCard
+        station={{
+          id: "s1",
+          name: "BR Nord",
+          kind: "bereitstellungsraum",
+          reports: [],
+        }}
+        now={0}
+        onRename={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Bereitstellungsraum")).toBeVisible();
+
+    rerender(
+      <StationCard
+        station={{ id: "s1", name: "Zelt 2", kind: "stelle", reports: [] }}
+        now={0}
+        onRename={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("Stelle")).toBeNull();
+  });
+});

@@ -39,7 +39,7 @@ describe("NameForm", () => {
     await userEvent.type(field, " Nord");
     await submit();
 
-    expect(onSubmit).toHaveBeenCalledWith("UHSt 3 Nord");
+    expect(onSubmit).toHaveBeenCalledWith("UHSt 3 Nord", "stelle");
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
@@ -48,7 +48,7 @@ describe("NameForm", () => {
 
     await userEvent.type(field, " Nord{Enter}");
 
-    expect(onSubmit).toHaveBeenCalledWith("UHSt 3 Nord");
+    expect(onSubmit).toHaveBeenCalledWith("UHSt 3 Nord", "stelle");
   });
 
   it("shows a returned error at the field, keeping the typed name and not saved", async () => {
@@ -124,5 +124,33 @@ describe("NameForm", () => {
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("offers the Art of the Stelle only when asked to", async () => {
+    const onSubmit = vi.fn(async () => ({}));
+    const { rerender } = render(
+      <NameForm
+        label="Name der Stelle"
+        initial=""
+        submitLabel="Anlegen"
+        onSubmit={onSubmit}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("combobox", { name: "Art" })).toBeNull();
+
+    rerender(
+      <NameForm
+        label="Name der Stelle"
+        initial=""
+        submitLabel="Anlegen"
+        withKind
+        onSubmit={onSubmit}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("combobox", { name: "Art" })).toHaveValue("Stelle");
   });
 });

@@ -1350,7 +1350,7 @@ describe("SituationWorkspace", () => {
       ["e1", expect.objectContaining({ text: "Deich hält" })],
     ],
     ["onAnnulJournalEntry", annulJournalEntry, ["e1"]],
-    ["onCreateStation", createStation, ["Ziel"]],
+    ["onCreateStation", createStation, ["Ziel", "stelle"]],
     ["onRenameStation", renameStation, ["st1", "UHSt 3 Nord"]],
     [
       "onRecordStrengthReport",

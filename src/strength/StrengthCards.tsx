@@ -2,6 +2,7 @@
 
 import {
   ActionIcon,
+  Badge,
   Button,
   Group,
   Paper,
@@ -20,6 +21,7 @@ import type { StationView } from "./StrengthPanel";
 import {
   berlinTimeOfDay,
   latestValidReport,
+  STATION_KINDS,
   type StrengthCounts,
   totalPersonsOf,
 } from "./strength";
@@ -105,6 +107,11 @@ export function StationCard({
           <UnstyledButton fw="inherit" fz="inherit">
             {station.name}
           </UnstyledButton>
+          {station.kind && station.kind !== "stelle" && (
+            <Badge ml="xs" size="sm" variant="light" color="gray">
+              {STATION_KINDS[station.kind]}
+            </Badge>
+          )}
         </Title>
         <Group gap="xs" wrap="nowrap">
           {latest && (

@@ -12,12 +12,13 @@ import {
   recordStrengthReport,
 } from "@/server/strength/strength-reports";
 import { reportTotalStrength } from "@/server/strength/total-strength";
-import type { StrengthValues } from "@/strength/strength";
+import type { StationKind, StrengthValues } from "@/strength/strength";
 import { frameOperationAction } from "./frame-operation-action";
 
 export async function createStationAction(
   frameOperationId: string,
   name: string,
+  kind?: StationKind,
 ): Promise<ActionResult> {
   return frameOperationAction(
     { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
@@ -25,6 +26,7 @@ export async function createStationAction(
       await createStation(db, {
         frameOperationId,
         name,
+        kind,
         author: user.username,
       });
       return frameOperationId;
