@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { createSection } from "@/server/sections/sections";
+import { acceptVehicle } from "@/server/staging/staging-stays";
+import { createStation } from "@/server/strength/stations";
 import {
   deployVehicle,
   releaseVehicle,
@@ -12,6 +14,7 @@ import {
   frameOperationOfEntry,
   frameOperationOfIncident,
   frameOperationOfSection,
+  frameOperationOfStagingStay,
   frameOperationOfStation,
   frameOperationOfStrengthReport,
   frameOperationOfVehicle,
@@ -37,6 +40,7 @@ describe("the Rahmeneinsatz of an object", () => {
       frameOperationOfEntry,
       frameOperationOfIncident,
       frameOperationOfSection,
+      frameOperationOfStagingStay,
       frameOperationOfStation,
       frameOperationOfStrengthReport,
       frameOperationOfVehicle,
@@ -104,5 +108,33 @@ describe("the Rahmeneinsatz of an Abschnitt", () => {
       actor: "anna",
     });
     expect(await frameOperationOfSection(section.id)(db)).toBe(op.id);
+  });
+
+  it("is found from a stay in a Bereitstellungsraum", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, { name: "A", description: null });
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    const stay = await acceptVehicle(db, {
+      frameOperationId: op.id,
+      stationId: room.id,
+      arrival: {
+        callSign: "Florian 1/44",
+        vehicleType: "LF 20",
+        organizationalUnitName: null,
+        crew: { leaders: 1, subLeaders: 1, crew: 7 },
+        arrivedAt: null,
+        contactName: null,
+        contactPhone: null,
+        note: null,
+      },
+      actor: "anna",
+    });
+
+    expect(await frameOperationOfStagingStay(stay.id)(db)).toBe(op.id);
   });
 });

@@ -20,6 +20,7 @@ import {
 import { appendEntry } from "@/server/journal/journal";
 import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
 import { requireCrew } from "@/server/masterdata/vehicles";
+import { closeOpenStay } from "@/server/staging/stay-close";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { formatStrength } from "@/strength/strength";
 import {
@@ -30,11 +31,15 @@ import {
 } from "@/vehicles/fms";
 import { vehicleSymbolComposition } from "@/vehicles/vehicle-symbol";
 
-/** Ein Fahrzeug der Stammdaten, eingesetzt in einen Rahmeneinsatz (Backlog 06). */
+/**
+ * Ein Fahrzeug, eingesetzt in einen Rahmeneinsatz (Backlog 06): aus den
+ * Stammdaten oder, ohne `vehicleId`, ein Fremdfahrzeug aus einem
+ * Bereitstellungsraum (Spezifikation 19).
+ */
 export interface FrameOperationVehicle {
   id: string;
   frameOperationId: string;
-  vehicleId: string;
+  vehicleId: string | null;
   callSign: string;
   vehicleType: string;
   organizationalUnitName: string | null;
@@ -53,7 +58,7 @@ export interface FrameOperationVehicle {
 interface Row {
   id: string;
   frame_operation_id: string;
-  vehicle_id: string;
+  vehicle_id: string | null;
   call_sign: string;
   vehicle_type: string;
   organizational_unit_name: string | null;
@@ -209,10 +214,15 @@ export async function deployVehicle(
   }
 }
 
-/** Das Einsetzen in der Transaktion des Aufrufers, siehe {@link deployVehicle}. */
-async function deployIn(
+/**
+ * Das Einsetzen in der Transaktion des Aufrufers, siehe {@link deployVehicle}.
+ * Mit `journal: false` nur ins technische Protokoll, etwa wenn die Annahme im
+ * Bereitstellungsraum selbst ins ETB schreibt.
+ */
+export async function deployIn(
   tx: Queryable,
   input: { frameOperationId: string; vehicleId: string; actor: string },
+  options: { journal?: boolean } = {},
 ): Promise<FrameOperationVehicle> {
   await lockOpenFrameOperation(tx, input.frameOperationId);
   const { rows: source } = await tx.query<{
@@ -273,9 +283,94 @@ async function deployIn(
           `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
       ],
     },
-    rahmenEtb(deployed),
+    options.journal === false ? null : rahmenEtb(deployed),
   );
   return deployed;
+}
+
+/**
+ * Setzt ein Fremdfahrzeug ohne Stammdaten ein (Spezifikation 19), mit Status
+ * 2 in den Pool. Nur ins technische Protokoll; die Annahme im
+ * Bereitstellungsraum schreibt ins ETB. Der Rahmeneinsatz ist vom Aufrufer
+ * gesperrt, der Funkrufname noch frei.
+ */
+export async function deployForeignVehicle(
+  tx: Queryable,
+  input: {
+    frameOperationId: string;
+    callSign: string;
+    vehicleType: string;
+    organizationalUnitName: string | null;
+    crew: Crew;
+    actor: string;
+  },
+): Promise<FrameOperationVehicle> {
+  const { rows } = await tx.query<Row>(
+    `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id,
+       call_sign, vehicle_type, organizational_unit_name, leaders, sub_leaders,
+       crew)
+     VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8)
+     RETURNING ${COLUMNS}`,
+    [
+      randomUUID(),
+      input.frameOperationId,
+      input.callSign,
+      input.vehicleType,
+      input.organizationalUnitName,
+      input.crew.leaders,
+      input.crew.subLeaders,
+      input.crew.crew,
+    ],
+  );
+  const deployed = toFrameOperationVehicle(rows[0]);
+  await appendLogEntry(tx, {
+    frameOperationId: deployed.frameOperationId,
+    kind: "fahrzeug-eingesetzt",
+    actor: input.actor,
+    text:
+      `Fremdfahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
+      `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
+  });
+  return deployed;
+}
+
+/** Das eingesetzte Fahrzeug mit diesem Funkrufnamen, gesperrt; sonst `null`. */
+export async function lockDeployedByCallSign(
+  tx: Queryable,
+  frameOperationId: string,
+  callSign: string,
+): Promise<FrameOperationVehicle | null> {
+  const { rows } = await tx.query<Row>(
+    `SELECT ${COLUMNS} FROM frame_operation_vehicles
+      WHERE frame_operation_id = $1 AND lower(call_sign) = lower($2)
+        AND released_at IS NULL
+      FOR UPDATE`,
+    [frameOperationId, callSign],
+  );
+  return rows[0] ? toFrameOperationVehicle(rows[0]) : null;
+}
+
+/** Ändert die Besatzung eines gesperrten Fahrzeugs; nur ins technische Protokoll. */
+export async function setCrewLocked(
+  tx: Queryable,
+  vehicle: FrameOperationVehicle,
+  crew: Crew,
+  actor: string,
+): Promise<void> {
+  const before = formatStrength(vehicle.crew);
+  const after = formatStrength(crew);
+  if (before === after) return;
+  await tx.query(
+    `UPDATE frame_operation_vehicles SET leaders = $2, sub_leaders = $3, crew = $4
+      WHERE id = $1`,
+    [vehicle.id, crew.leaders, crew.subLeaders, crew.crew],
+  );
+  await appendLogEntry(tx, {
+    frameOperationId: vehicle.frameOperationId,
+    kind: "besatzung-geändert",
+    actor,
+    text: `Fahrzeug „${vehicle.callSign}“: Besatzung ${before} → ${after}`,
+  });
 }
 
 /** Hat ein gleichzeitiger Aufruf dasselbe Fahrzeug zuerst eingesetzt. */
@@ -312,11 +407,18 @@ export async function releaseVehicle(
   });
 }
 
-async function releaseLocked(
+export async function releaseLocked(
   tx: Queryable,
   vehicle: FrameOperationVehicle,
   actor: string,
+  options: { journal?: boolean } = {},
 ): Promise<void> {
+  // Herauslösen aus einem Bereitstellungsraum heraus ist dessen Abgang.
+  await closeOpenStay(tx, {
+    vehicle,
+    departure: { kind: "entlassen" },
+    actor,
+  });
   await tx.query(
     "UPDATE frame_operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
     [vehicle.id],
@@ -332,7 +434,7 @@ async function releaseLocked(
         `Fahrzeug „${vehicle.callSign}“ herausgelöst`,
       ],
     },
-    rahmenEtb(vehicle),
+    options.journal === false ? null : rahmenEtb(vehicle),
   );
 }
 
@@ -446,7 +548,7 @@ export async function assignVehicle(
 }
 
 /** Die Zuweisung eines schon gesperrten Fahrzeugs, siehe {@link assignVehicle}. */
-async function assignLocked(
+export async function assignLocked(
   tx: Queryable,
   vehicle: FrameOperationVehicle,
   incidentId: string,
@@ -482,6 +584,16 @@ async function assignLocked(
     actor: actor,
     text: `Fahrzeug „${vehicle.callSign}“ ${incidentName(incident.number)} zugewiesen`,
   });
+  // Aus einem Bereitstellungsraum heraus zugewiesen: der Abgang an den Einsatz.
+  await closeOpenStay(tx, {
+    vehicle,
+    departure: {
+      kind: "einsatz",
+      incidentId,
+      incidentNumber: incident.number,
+    },
+    actor,
+  });
   return toFrameOperationVehicle(rows[0]);
 }
 
@@ -495,13 +607,22 @@ export async function returnVehicleToPool(
     if (!vehicle.incidentId) {
       throw new ValidationError("Das Fahrzeug ist keinem Einsatz zugewiesen.");
     }
-    await logReturn(tx, vehicle, input.actor);
-    await tx.query(
-      "UPDATE frame_operation_vehicles SET incident_id = NULL WHERE id = $1",
-      [vehicle.id],
-    );
+    await returnToPoolLocked(tx, vehicle, input.actor);
     return vehicle.frameOperationId;
   });
+}
+
+/** Holt ein gesperrtes, zugewiesenes Fahrzeug in den Pool zurück. */
+export async function returnToPoolLocked(
+  tx: Queryable,
+  vehicle: FrameOperationVehicle,
+  actor: string,
+): Promise<void> {
+  await logReturn(tx, vehicle, actor);
+  await tx.query(
+    "UPDATE frame_operation_vehicles SET incident_id = NULL WHERE id = $1",
+    [vehicle.id],
+  );
 }
 
 async function logReturn(
@@ -815,7 +936,7 @@ async function symbolOf(
  * erst den Rahmeneinsatz (wie jeder ETB-Eintrag), dann das Fahrzeug, damit
  * gleichzeitige Änderungen nacheinander laufen. Nur in einer Transaktion.
  */
-async function lockDeployedVehicle(
+export async function lockDeployedVehicle(
   tx: Queryable,
   id: string,
 ): Promise<FrameOperationVehicle> {

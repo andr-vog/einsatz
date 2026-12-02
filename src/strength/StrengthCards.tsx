@@ -2,6 +2,7 @@
 
 import {
   ActionIcon,
+  Anchor,
   Badge,
   Button,
   Group,
@@ -13,6 +14,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconPencil } from "@tabler/icons-react";
+import Link from "next/link";
 import { useId } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
@@ -142,6 +144,17 @@ export function StationCard({
         <Text size="sm" c="dimmed">
           noch keine Meldung
         </Text>
+      )}
+      {station.roomHref && (
+        <Anchor
+          component={Link}
+          href={station.roomHref}
+          size="sm"
+          w="fit-content"
+          onClick={(e) => e.stopPropagation()}
+        >
+          Raumansicht öffnen
+        </Anchor>
       )}
     </Stack>
   );

@@ -40,3 +40,8 @@ export const frameOperationOfIncident = lookup(
 export const frameOperationOfSection = lookup(
   "SELECT frame_operation_id FROM sections WHERE id = $1",
 );
+
+/** Ein Aufenthalt in einem Bereitstellungsraum (Spezifikation 19). */
+export const frameOperationOfStagingStay = lookup(
+  "SELECT frame_operation_id FROM staging_stays WHERE id = $1",
+);

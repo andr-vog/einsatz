@@ -133,6 +133,8 @@ export interface MapObjects {
   frameOperationVehicleId: string;
   /** Ein offener Einsatz (Nummer 1) ohne Einsatzstelle, ohne ETB-Eintrag angelegt. */
   incidentId: string;
+  /** Ein Bereitstellungsraum „BR Nord“, ohne ETB-Eintrag angelegt. */
+  stagingRoomId: string;
   /** Ein Abschnitt „Nord“, ohne Protokolleintrag angelegt. */
   sectionId: string;
 }
@@ -186,7 +188,22 @@ export async function oneOfEachIn(
     frameOperationVehicleId: await aDeployedVehicleIn(db, frameOperationId),
     incidentId: await anIncidentIn(db, frameOperationId),
     sectionId: await aSectionIn(db, frameOperationId),
+    stagingRoomId: await aStagingRoomIn(db, frameOperationId),
   };
+}
+
+/** Ein Bereitstellungsraum, direkt in der Tabelle angelegt: ohne ETB-Eintrag. */
+async function aStagingRoomIn(
+  db: Db,
+  frameOperationId: string,
+): Promise<string> {
+  const id = randomUUID();
+  await db.query(
+    `INSERT INTO stations (id, frame_operation_id, name, kind)
+     VALUES ($1, $2, 'BR Nord', 'bereitstellungsraum')`,
+    [id, frameOperationId],
+  );
+  return id;
 }
 
 /** Ein offener Einsatz, direkt in der Tabelle angelegt: ohne ETB-Eintrag. */

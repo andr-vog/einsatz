@@ -38,6 +38,8 @@ const TYPE_LABELS: Record<JournalEntryType, string> = {
   sprechwunsch: "automatisch: Sprechwunsch",
   "sprechwunsch-quittiert": "automatisch: Sprechwunsch",
   "besatzung-geändert": "automatisch: Besatzung",
+  "fahrzeug-angenommen": "automatisch: Bereitstellungsraum",
+  "fahrzeug-abgegangen": "automatisch: Bereitstellungsraum",
 };
 
 const BERLIN = new Intl.DateTimeFormat("de-DE", {
