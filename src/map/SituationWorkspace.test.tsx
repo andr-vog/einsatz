@@ -667,9 +667,12 @@ describe("SituationWorkspace", () => {
   describe("Mehrfensterbetrieb (Spezifikation 17)", () => {
     type Built = ReturnType<typeof buildProps>;
 
-    /** „Neuer Einsatz“ mit Ort aus der Karte ausfüllen und eröffnen. */
-    async function submitNewIncident() {
-      const dialog = await screen.findByRole("dialog", {
+    /**
+     * „Neuer Einsatz“ mit Ort aus der Karte ausfüllen und eröffnen: als
+     * Dialog, im Raster des Hauptfensters in der Einsatzmaske.
+     */
+    async function submitNewIncident(role: "dialog" | "region" = "dialog") {
+      const dialog = await screen.findByRole(role, {
         name: "Neuer Einsatz",
       });
       await userEvent.type(
@@ -763,7 +766,7 @@ describe("SituationWorkspace", () => {
       map.link.close();
     });
 
-    it("opens „Neuer Einsatz“ in the main window when the map window asks for an Einsatz there", async () => {
+    it("opens „Neuer Einsatz“ in the Einsatzmaske of the main window when the map window asks for an Einsatz there", async () => {
       stubMatchMedia(true);
       renderWorkspace();
       const map = otherWindow("map");
@@ -778,12 +781,13 @@ describe("SituationWorkspace", () => {
         }),
       );
 
-      const dialog = await screen.findByRole("dialog", {
+      const form = await screen.findByRole("region", {
         name: "Neuer Einsatz",
       });
-      expect(within(dialog).getByLabelText("Ort")).toHaveValue(
+      expect(within(form).getByLabelText("Ort")).toHaveValue(
         "0.01000, 0.02000",
       );
+      expect(screen.queryByRole("dialog")).toBeNull();
       map.link.close();
     });
 
@@ -862,7 +866,6 @@ describe("SituationWorkspace", () => {
       const map = otherWindow("map");
       await waitFor(() => expect(pane("map")).toBeNull());
 
-      await selectMainView("Einsätze");
       await userEvent.click(
         within(pane("incidents")).getByRole("button", { name: /^E 1 / }),
       );
@@ -926,7 +929,7 @@ describe("SituationWorkspace", () => {
           lng: 9.29,
         }),
       );
-      await submitNewIncident();
+      await submitNewIncident("region");
 
       expect(built.props.incidents.onCreate).toHaveBeenCalled();
       await waitFor(() =>
@@ -1071,6 +1074,147 @@ describe("SituationWorkspace", () => {
         expect(replace).toHaveBeenCalledWith("/rahmeneinsaetze/op-y/karte"),
       );
       main.link.close();
+    });
+  });
+
+  describe("Raster im Hauptfenster (Spezifikation 18)", () => {
+    const anIncident = {
+      id: "i1",
+      number: 1,
+      title: "Läufer km 23",
+      keyword: null,
+      address: null,
+      mapSymbolId: null,
+      sectionId: null,
+      reporter: null,
+      reportedAt: "2026-11-30T10:00:00.000Z",
+      openedAt: "2026-11-30T10:00:00.000Z",
+      closedAt: null,
+      closed: false,
+      entries: [],
+    };
+
+    /** Das Hauptfenster mit offenem Kartenfenster daneben. */
+    async function renderBesideMapWindow(
+      over: Partial<SituationWorkspaceProps> = {},
+    ) {
+      stubMatchMedia(true);
+      const { props } = buildProps(over);
+      props.incidents.incidents = [anIncident];
+      render(<SituationWorkspace {...props} />);
+      const channel = new BroadcastChannel(CHANNEL_NAME);
+      const map = openWindowLink({
+        role: "map",
+        frameOperationId: "op-x",
+        channel,
+      });
+      await waitFor(() => expect(pane("map")).toBeNull());
+      return Object.assign(map, { props });
+    }
+
+    const mask = () =>
+      document.querySelector('[data-view="mask"]') as HTMLElement;
+
+    it("shows Einsatzmaske, Fahrzeuge, ETB and the Einsätze side by side while a map window is open", async () => {
+      const map = await renderBesideMapWindow();
+
+      expect(
+        within(mask()).getByRole("region", { name: "Rahmeneinsatz" }),
+      ).toBeVisible();
+      expect(pane("vehicles")).toBeVisible();
+      expect(pane("etb")).toBeVisible();
+      expect(pane("incidents")).toBeVisible();
+      expect(
+        within(pane("incidents")).getByRole("button", { name: /^E 1 / }),
+      ).toBeVisible();
+      map.close();
+    });
+
+    it("switches the right column between ETB and Stärke and offers no other view there", async () => {
+      const map = await renderBesideMapWindow();
+
+      expect(
+        screen
+          .getAllByRole("button", { name: /^(ETB|Stärke|Fahrzeuge|Einsätze)$/ })
+          .map((b) => b.textContent),
+      ).toEqual(["ETB", "Stärke"]);
+      await selectMainView("Stärke");
+
+      expect(pane("strength")).toBeVisible();
+      expect(pane("etb")).not.toBeVisible();
+      expect(pane("vehicles")).toBeVisible();
+      map.close();
+    });
+
+    it("opens a chosen Einsatz in the Einsatzmaske and returns to the Rahmeneinsatz", async () => {
+      const map = await renderBesideMapWindow();
+
+      await userEvent.click(
+        within(pane("incidents")).getByRole("button", { name: /^E 1 / }),
+      );
+
+      expect(
+        within(mask()).getByRole("region", { name: "E 1 Läufer km 23" }),
+      ).toBeVisible();
+      expect(pane("incidents")).toBeVisible();
+      await userEvent.click(
+        within(mask()).getByRole("button", { name: "Rahmeneinsatz" }),
+      );
+      expect(
+        within(mask()).getByRole("region", { name: "Rahmeneinsatz" }),
+      ).toBeVisible();
+      map.close();
+    });
+
+    it("creates a new Einsatz from the Einsatzmaske", async () => {
+      const map = await renderBesideMapWindow();
+
+      await userEvent.click(
+        within(mask()).getByRole("button", { name: "Neuer Einsatz" }),
+      );
+      const form = within(mask()).getByRole("region", {
+        name: "Neuer Einsatz",
+      });
+      await userEvent.type(within(form).getByLabelText(/Bezeichnung/), "Sturz");
+      await userEvent.click(
+        within(form).getByRole("button", { name: "Einsatz eröffnen" }),
+      );
+
+      expect(
+        within(mask()).getByRole("region", { name: "Rahmeneinsatz" }),
+      ).toBeVisible();
+      expect(map.props.incidents.onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Sturz" }),
+      );
+      map.close();
+    });
+
+    it("keeps the single views without a map window", () => {
+      stubMatchMedia(true);
+      renderWorkspace();
+
+      expect(mask()).toBeNull();
+      expect(
+        screen.getAllByRole("button", { name: "Einsätze" })[0],
+      ).toBeVisible();
+    });
+
+    it("keeps the single views in an Einzeleinsatz even with a map window", async () => {
+      stubMatchMedia(true);
+      renderWorkspace({ single: true });
+      const channel = new BroadcastChannel(CHANNEL_NAME);
+      const map = openWindowLink({
+        role: "map",
+        frameOperationId: "op-x",
+        channel,
+      });
+      await waitFor(() => expect(pane("map")).toBeNull());
+
+      expect(mask()).toBeNull();
+      expect(
+        screen.getAllByRole("button", { name: "Fahrzeuge" })[0],
+      ).toBeVisible();
+      map.close();
     });
   });
 

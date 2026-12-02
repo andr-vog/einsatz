@@ -221,6 +221,54 @@
   .journal-new-entry {
     flex: none;
   }
+
+  /* Raster im Hauptfenster neben einem Kartenfenster (Spezifikation 18):
+     Einsatzmaske | Fahrzeuge | Reiter (ETB, Stärke), darunter über die ganze
+     Breite die Einsatzleiste, ihre Höhe am Trenner verstellbar. Jede Zelle
+     scrollt für sich. */
+  .situation-workspace[data-map-elsewhere][data-grid] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows:
+      auto minmax(0, 1fr) 6px
+      var(--incident-strip-height, 240px);
+    grid-template-areas:
+      "mask vehicles tabs"
+      "mask vehicles right"
+      "split split split"
+      "incidents incidents incidents";
+  }
+
+  [data-grid] .mask-pane {
+    grid-area: mask;
+    min-height: 0;
+    overflow: auto;
+    padding-inline: 16px;
+    border-right: 1px solid var(--mantine-color-default-border);
+  }
+
+  [data-grid] .vehicles-pane {
+    grid-area: vehicles;
+    border-right: 1px solid var(--mantine-color-default-border);
+  }
+
+  [data-grid] .grid-tabs {
+    grid-area: tabs;
+    height: 52px;
+    border-bottom: 1px solid var(--mantine-color-default-border);
+  }
+
+  [data-grid] .etb-pane,
+  [data-grid] .strength-pane {
+    grid-area: right;
+  }
+
+  [data-grid] .row-splitter {
+    grid-area: split;
+  }
+
+  [data-grid] .incidents-pane {
+    grid-area: incidents;
+  }
 }
 
 /* Suche oben auf der Karte: am Handy volle Breite abzüglich Rand. Liegt über
@@ -295,4 +343,20 @@
   height: 100%;
   width: 2px;
   margin-left: -1px;
+}
+
+/* Der Trenner über der Einsatzleiste: eine Linie, beim Überfahren und mit
+   Fokus kräftiger. */
+.row-splitter {
+  cursor: row-resize;
+  touch-action: none;
+  background: var(--mantine-color-default-border);
+  background-clip: content-box;
+  padding-block: 2px;
+}
+
+.row-splitter:hover,
+.row-splitter:focus-visible {
+  background-color: var(--mantine-color-blue-6);
+  outline: none;
 }

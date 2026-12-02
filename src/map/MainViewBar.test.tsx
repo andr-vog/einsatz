@@ -101,4 +101,19 @@ describe("MainViewBar", () => {
     expect(screen.queryByRole("button", { name: "Einsätze" })).toBeNull();
     expect(screen.getAllByRole("button")).toHaveLength(4);
   });
+
+  it("offers only the given views, as the tabs of the grid do", () => {
+    render(
+      <MainViewBar
+        activeView="etb"
+        onSelect={vi.fn()}
+        newEtbEntries={0}
+        views={["etb", "strength"]}
+      />,
+    );
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "ETB",
+      "Stärke",
+    ]);
+  });
 });

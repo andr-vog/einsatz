@@ -5,6 +5,7 @@ import { entry } from "@/journal/JournalEntry.fixtures";
 import { render, screen, within } from "@/test/render";
 import {
   changedSinceOpened,
+  IncidentList,
   IncidentPanel,
   type IncidentPanelProps,
   type IncidentVehicleView,
@@ -673,5 +674,41 @@ describe("changedSinceOpened", () => {
     expect(
       changedSinceOpened(incident(), incident({ closed: true, entries: [] })),
     ).toEqual([]);
+  });
+
+  describe("IncidentList", () => {
+    it("lists the Einsätze by state without „Neuer Einsatz“ when nobody creates from it", () => {
+      render(
+        <IncidentList
+          {...props({
+            incidents: [
+              incident(),
+              incident({ id: "i2", number: 2, title: "Sturz" }),
+            ],
+          })}
+          columns
+        />,
+      );
+
+      expect(screen.getByRole("region", { name: "Laufend" })).toBeVisible();
+      expect(screen.getByRole("region", { name: "Unerledigt" })).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Neuer Einsatz" }),
+      ).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Abschnitte …" }),
+      ).toBeInTheDocument();
+    });
+
+    it("offers „Neuer Einsatz“ when given somewhere to create", async () => {
+      const onNew = vi.fn();
+      render(<IncidentList {...props()} onNew={onNew} />);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Neuer Einsatz" }),
+      );
+
+      expect(onNew).toHaveBeenCalled();
+    });
   });
 });
