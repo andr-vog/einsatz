@@ -95,6 +95,9 @@ expectBadCallsRejected(
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         createStationAction(NOT_A_UUID, "UHSt 2"),
       ),
+      rejects("an unknown Art", "Ungültige Art der Stelle.", (f) =>
+        createStationAction(f.frameOperationId, "BR Nord", "zelt" as never),
+      ),
       ...stationNameCalls((f, name) =>
         createStationAction(f.frameOperationId, name),
       ),
@@ -152,6 +155,20 @@ expectForeignObjectsRejected(
 );
 
 describe("strength actions", () => {
+  it("creates a Stelle of the given Art", async () => {
+    state.token = await signInAs(db(), "anna");
+    const op = await aFrameOperation();
+
+    expect(
+      await createStationAction(op.id, "BR Nord", "bereitstellungsraum"),
+    ).toEqual({});
+
+    expect((await listStations(db(), op.id))[0]).toMatchObject({
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+    });
+  });
+
   it("creates a Stelle in the name of the logged-in user", async () => {
     state.token = await signInAs(db(), "anna");
     const op = await aFrameOperation();

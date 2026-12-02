@@ -251,6 +251,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   ).map((s) => ({
     id: s.id,
     name: s.name,
+    kind: s.kind,
     reports: reports
       .filter((r) => r.stationId === s.id)
       .map((r) => ({

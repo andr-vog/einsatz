@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "@/server/validation";
-import { requireStationName, requireStrengthValues } from "./strength-input";
+import {
+  requireStationKind,
+  requireStationName,
+  requireStrengthValues,
+} from "./strength-input";
 
 const VALUES = {
   leaders: 1,
@@ -23,6 +27,19 @@ describe("requireStationName", () => {
   it("rejects null as no text", () => {
     expect(() => requireStationName(null)).toThrow(
       new ValidationError("Der Name der Stelle muss Text sein."),
+    );
+  });
+});
+
+describe("requireStationKind", () => {
+  it("takes a known Art and a general Stelle without one", () => {
+    expect(requireStationKind("uhs")).toBe("uhs");
+    expect(requireStationKind(undefined)).toBe("stelle");
+  });
+
+  it.each(["zelt", "toString", null, 3])("rejects %j", (raw) => {
+    expect(() => requireStationKind(raw)).toThrow(
+      new ValidationError("Ungültige Art der Stelle."),
     );
   });
 });

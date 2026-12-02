@@ -68,3 +68,12 @@ export const berlinTimeOfDay = (time: Date | string) =>
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(time));
+
+/** Die Arten einer Stelle (Spezifikation 19) mit ihrer Bezeichnung. */
+export const STATION_KINDS = {
+  stelle: "Stelle",
+  uhs: "UHS",
+  bereitstellungsraum: "Bereitstellungsraum",
+} as const;
+
+export type StationKind = keyof typeof STATION_KINDS;

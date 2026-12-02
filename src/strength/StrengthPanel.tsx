@@ -11,6 +11,7 @@ import { CorrectionForm, ReportForm, valuesOf } from "./ReportForms";
 import { runAction } from "./run-action";
 import { StationCard, TotalCard } from "./StrengthCards";
 import { StationHistory, TotalHistory } from "./StrengthHistories";
+import type { StationKind } from "./strength";
 import {
   berlinTimeOfDay,
   latestValidReport,
@@ -28,12 +29,14 @@ export interface StrengthReportView extends StrengthValues {
 export interface StationView {
   id: string;
   name: string;
+  /** Ohne Angabe eine allgemeine Stelle. */
+  kind?: StationKind;
   reports: StrengthReportView[];
 }
 
 export interface StrengthPanelProps {
   stations: StationView[];
-  onCreateStation: (name: string) => Promise<ActionResult>;
+  onCreateStation: (name: string, kind: StationKind) => Promise<ActionResult>;
   onRenameStation: (id: string, name: string) => Promise<ActionResult>;
   onRecordStrengthReport: (
     stationId: string,
@@ -229,6 +232,7 @@ export function StrengthPanel({
               <NameForm
                 label="Name der Stelle"
                 initial=""
+                withKind
                 submitLabel="Anlegen"
                 onSubmit={onCreateStation}
                 onSaved={() => setCreating(false)}
