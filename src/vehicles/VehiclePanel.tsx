@@ -5,6 +5,7 @@ import {
   Badge,
   Box,
   Button,
+  Checkbox,
   Group,
   Menu,
   NumberInput,
@@ -15,7 +16,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { IconDots } from "@tabler/icons-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type MouseEvent, useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
@@ -139,6 +140,14 @@ export function VehiclePanel(props: VehiclePanelProps) {
   const [filter, setFilter] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [releasing, setReleasing] = useState<VehicleView | null>(null);
+  // Markierte Fahrzeuge, deren Stärke unten steht; ohne: alle.
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const choose = (id: string) =>
+    setChosen((before) => {
+      const next = new Set(before);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const run = (call: () => Promise<ActionResult>, done?: () => void) =>
     action.run(call).then((result) => {
       if (result && !result.error) done?.();
@@ -215,6 +224,8 @@ export function VehiclePanel(props: VehiclePanelProps) {
           onReturnToPool={() => run(() => props.onReturnToPool(vehicle.id))}
           onRelease={() => setReleasing(vehicle)}
           single={props.singleIncident ?? false}
+          chosen={chosen.has(vehicle.id)}
+          onChoose={() => choose(vehicle.id)}
           draggable={dragging}
           elsewhere={
             dispatch !== undefined &&
@@ -325,6 +336,11 @@ export function VehiclePanel(props: VehiclePanelProps) {
           ) : (
             list(shown)
           )}
+          <ChosenStrength
+            vehicles={vehicles}
+            chosen={chosen}
+            onClear={() => setChosen(new Set())}
+          />
         </>
       )}
 
@@ -346,6 +362,47 @@ export function VehiclePanel(props: VehiclePanelProps) {
         </Text>
       </ConfirmationModal>
     </Stack>
+  );
+}
+
+/**
+ * Die Stärke unter den Fahrzeugen: die der markierten, ohne Auswahl die aller
+ * eingesetzten Fahrzeuge.
+ */
+function ChosenStrength({
+  vehicles,
+  chosen,
+  onClear,
+}: {
+  vehicles: VehicleView[];
+  chosen: ReadonlySet<string>;
+  onClear: () => void;
+}) {
+  const marked = vehicles.filter((v) => chosen.has(v.id));
+  const counted = marked.length > 0 ? marked : vehicles;
+  return (
+    <Group
+      component="section"
+      aria-label="Stärke"
+      className="chosen-strength"
+      gap="xs"
+      justify="space-between"
+      wrap="nowrap"
+    >
+      <Text size="sm" c="dimmed">
+        {marked.length > 0
+          ? `${marked.length} ausgewählt`
+          : vehicles.length === 1
+            ? "1 Fahrzeug"
+            : `Alle ${vehicles.length} Fahrzeuge`}
+        : <StrengthFigures counts={vehicleTotals(counted).total.crew} />
+      </Text>
+      {marked.length > 0 && (
+        <Button size="compact-xs" variant="subtle" onClick={onClear}>
+          Auswahl aufheben
+        </Button>
+      )}
+    </Group>
   );
 }
 
@@ -422,8 +479,7 @@ function Sums({
         )}
         <Group gap="md" wrap="wrap">
           <Text size="sm" fw={600} style={{ whiteSpace: "nowrap" }}>
-            Fahrzeuge: {totals.total.vehicles} (
-            <StrengthFigures counts={totals.total.crew} />)
+            Fahrzeuge: {totals.total.vehicles}
           </Text>
           {/* Die Stellen nur, wenn welche gemeldet sind; getrennt, nie addiert. */}
           {stationsTotal.stationCount > 0 && (
@@ -571,6 +627,8 @@ function VehicleRow({
   single,
   draggable = false,
   elsewhere = false,
+  chosen = false,
+  onChoose,
 }: {
   vehicle: VehicleView;
   canLead: boolean;
@@ -595,6 +653,9 @@ function VehicleRow({
   draggable?: boolean;
   /** Gehört zu einem anderen als dem gewählten Einsatz: gedimmt. */
   elsewhere?: boolean;
+  /** Für die Stärke unter den Fahrzeugen markiert. */
+  chosen?: boolean;
+  onChoose?: () => void;
 }) {
   const incident = incidents.find((i) => i.id === vehicle.incidentId);
   const speech = isSpeechRequest(vehicle.speechRequest)
@@ -608,34 +669,53 @@ function VehicleRow({
       aria-label={vehicle.callSign}
       className="vehicle-row"
       data-elsewhere={elsewhere ? "" : undefined}
+      data-chosen={chosen ? "" : undefined}
       {...vehicleDragProps(vehicle.id, draggable)}
+      // Strg+Klick (Cmd+Klick am Mac) markiert wie das Häkchen.
+      onClick={(e: MouseEvent) => {
+        if (onChoose && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          onChoose();
+        }
+      }}
     >
       <Stack gap={4}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Box style={{ minWidth: 0 }}>
-            <Text fw={600}>
-              <LiveDot state={vehicle.live ?? "none"} />
-              {vehicle.callSign}
-              {incident && (
-                <Badge
-                  component="span"
-                  ml={6}
-                  color="red"
-                  variant="filled"
-                  size="sm"
-                >
-                  {incidentLabel(incident.number)}
-                  {incident.sectionName && (
-                    <>
-                      {" · "}
-                      <span style={{ textTransform: "none" }}>
-                        {incident.sectionName}
-                      </span>
-                    </>
-                  )}
-                </Badge>
+            <Group gap={6} wrap="nowrap" align="center">
+              {onChoose && (
+                <Checkbox
+                  size="xs"
+                  aria-label={`${vehicle.callSign} auswählen`}
+                  checked={chosen}
+                  onChange={onChoose}
+                  onClick={(e) => e.stopPropagation()}
+                />
               )}
-            </Text>
+              <Text fw={600}>
+                <LiveDot state={vehicle.live ?? "none"} />
+                {vehicle.callSign}
+                {incident && (
+                  <Badge
+                    component="span"
+                    ml={6}
+                    color="red"
+                    variant="filled"
+                    size="sm"
+                  >
+                    {incidentLabel(incident.number)}
+                    {incident.sectionName && (
+                      <>
+                        {" · "}
+                        <span style={{ textTransform: "none" }}>
+                          {incident.sectionName}
+                        </span>
+                      </>
+                    )}
+                  </Badge>
+                )}
+              </Text>
+            </Group>
             <Text size="xs" c="dimmed">
               {[vehicle.vehicleType, vehicle.organizationalUnitName]
                 .filter(Boolean)
