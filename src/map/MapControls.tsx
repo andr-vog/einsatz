@@ -1,7 +1,8 @@
 "use client";
 
-import { ActionIcon, Stack } from "@mantine/core";
+import { Stack } from "@mantine/core";
 import { IconHome, IconLock, IconLockOpen } from "@tabler/icons-react";
+import { IconButton } from "@/app/IconButton";
 
 /**
  * Die Kartenknöpfe unten rechts: das Schloss (falls die Karte von sich aus
@@ -28,12 +29,12 @@ export function MapControls({
       className="map-controls"
     >
       {onToggleLock && (
-        <ActionIcon
+        <IconButton
           variant={locked ? "filled" : "default"}
           size="lg"
-          aria-label={locked ? "Karte entsperren" : "Karte sperren"}
+          label={locked ? "Karte entsperren" : "Karte sperren"}
           aria-pressed={locked}
-          title={
+          hint={
             locked
               ? "Gesperrt: Die Karte springt nicht von sich aus."
               : "Sperren: Die Karte springt nicht mehr von sich aus."
@@ -41,17 +42,17 @@ export function MapControls({
           onClick={onToggleLock}
         >
           {locked ? <IconLock size={18} /> : <IconLockOpen size={18} />}
-        </ActionIcon>
+        </IconButton>
       )}
-      <ActionIcon
+      <IconButton
         variant="default"
         size="lg"
-        aria-label="Zum Standard-Ausschnitt zurück"
+        label="Zum Standard-Ausschnitt zurück"
         disabled={!canReturnToDefault}
         onClick={onReturnToDefault}
       >
         <IconHome size={18} />
-      </ActionIcon>
+      </IconButton>
     </Stack>
   );
 }

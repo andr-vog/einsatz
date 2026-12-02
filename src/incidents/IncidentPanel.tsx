@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ActionIcon,
   Alert,
   Badge,
   Box,
@@ -20,6 +19,7 @@ import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
+import { IconButton } from "@/app/IconButton";
 import { useActionRunner } from "@/app/useActionRunner";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
@@ -586,13 +586,13 @@ export function IncidentDetail(
     >
       <Group gap="xs" wrap="nowrap" align="flex-start">
         {!props.hideBack && (
-          <ActionIcon
+          <IconButton
             variant="subtle"
-            aria-label="Zurück zu den Einsätzen"
+            label="Zurück zu den Einsätzen"
             onClick={() => props.onSelect(null)}
           >
             <IconArrowLeft size={18} />
-          </ActionIcon>
+          </IconButton>
         )}
         <Box style={{ minWidth: 0, flex: 1 }}>
           <Text fw={700}>

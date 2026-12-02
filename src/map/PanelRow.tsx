@@ -1,6 +1,7 @@
-import { ActionIcon, Group, Text, UnstyledButton } from "@mantine/core";
+import { Group, Text, UnstyledButton } from "@mantine/core";
 import { IconCopy, IconPencil } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { IconButton } from "@/app/IconButton";
 
 /**
  * Eine Zeile im Kartenzeichen- bzw. Bereichs-Panel: ein Tap auf die Zeile
@@ -45,23 +46,23 @@ export function PanelRow({
           {meta}
         </Group>
       </UnstyledButton>
-      <ActionIcon
+      <IconButton
         variant="subtle"
         color="gray"
-        aria-label={`${name} bearbeiten`}
+        label={`${name} bearbeiten`}
         onClick={onEdit}
       >
         <IconPencil size={18} />
-      </ActionIcon>
+      </IconButton>
       {onCopy && (
-        <ActionIcon
+        <IconButton
           variant="subtle"
           color="gray"
-          aria-label={`${name} kopieren`}
+          label={`${name} kopieren`}
           onClick={onCopy}
         >
           <IconCopy size={18} />
-        </ActionIcon>
+        </IconButton>
       )}
     </Group>
   );

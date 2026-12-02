@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ActionIcon,
   AppShell,
   Badge,
   Box,
@@ -20,6 +19,7 @@ import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import { IconButton } from "@/app/IconButton";
 import { OpenServiceConfirmation } from "@/app/rahmeneinsaetze/FrameOperationLifecycleActions";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { PlannedStartForm } from "@/frame-operations/PlannedStartForm";
@@ -42,13 +42,13 @@ function ConnectionIndicator() {
   return (
     <Popover position="bottom" withArrow>
       <Popover.Target>
-        <ActionIcon
+        <IconButton
           color="orange"
           variant="light"
-          aria-label={CONNECTION_LOST_LABEL}
+          label={CONNECTION_LOST_LABEL}
         >
           <IconWifiOff size={18} />
-        </ActionIcon>
+        </IconButton>
       </Popover.Target>
       <Popover.Dropdown>
         <Text size="sm">{CONNECTION_LOST_LABEL}</Text>
@@ -148,16 +148,16 @@ export function LageansichtShell({
   const menu = (
     <Menu position="bottom-end">
       <Menu.Target>
-        <ActionIcon
+        <IconButton
           variant="subtle"
           color="gray"
-          aria-label="Menü"
+          label="Menü"
           onClick={(event) => {
             menuButton.current = event.currentTarget;
           }}
         >
           ⋮
-        </ActionIcon>
+        </IconButton>
       </Menu.Target>
       <Menu.Dropdown>
         {status === "planned" && onOpenService && (

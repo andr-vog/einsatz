@@ -1,15 +1,8 @@
 "use client";
 
-import {
-  ActionIcon,
-  Badge,
-  Box,
-  Group,
-  Menu,
-  Paper,
-  Text,
-} from "@mantine/core";
+import { Badge, Box, Group, Menu, Paper, Text } from "@mantine/core";
 import type { ReactNode } from "react";
+import { IconButton } from "@/app/IconButton";
 import { EntryRouteHeader } from "@/journal/EntryRouteHeader";
 import type { EntryRoute } from "@/journal/entry-route";
 import {
@@ -84,13 +77,13 @@ export function JournalEntry({
           {canAnnul && !correction && !readOnly && (
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>
-                <ActionIcon
+                <IconButton
                   variant="subtle"
                   color="gray"
-                  aria-label={`Aktionen für Eintrag #${shownNumber(entry)}`}
+                  label={`Aktionen für Eintrag #${shownNumber(entry)}`}
                 >
                   ⋯
-                </ActionIcon>
+                </IconButton>
               </Menu.Target>
               <Menu.Dropdown>
                 {canCorrect && (

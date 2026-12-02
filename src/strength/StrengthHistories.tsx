@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  ActionIcon,
-  Button,
-  Group,
-  Menu,
-  Stack,
-  Table,
-  Title,
-} from "@mantine/core";
+import { Button, Group, Menu, Stack, Table, Title } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Fragment, useId } from "react";
+import { IconButton } from "@/app/IconButton";
 import { StrengthFigures } from "./StrengthFigures";
 import type { StationView, StrengthReportView } from "./StrengthPanel";
 import {
@@ -55,13 +48,13 @@ export function StationHistory({
                   {/* Kein Fokus zurück auf „⋯": Korrigieren fokussiert das Formular oben im Bereich. */}
                   <Menu position="bottom-end" withinPortal returnFocus={false}>
                     <Menu.Target>
-                      <ActionIcon
+                      <IconButton
                         variant="subtle"
                         color="gray"
-                        aria-label={`Aktionen für Meldung ${berlinTimeOfDay(report.reportedAt)} (#${report.number})`}
+                        label={`Aktionen für Meldung ${berlinTimeOfDay(report.reportedAt)} (#${report.number})`}
                       >
                         ⋯
-                      </ActionIcon>
+                      </IconButton>
                     </Menu.Target>
                     <Menu.Dropdown>
                       <Menu.Item onClick={() => onCorrect(report.id)}>
