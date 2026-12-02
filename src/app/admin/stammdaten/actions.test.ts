@@ -28,6 +28,7 @@ vi.mock("@/server/traccar/traccar", () => ({
 
 import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
 import { listOrganizationalUnits } from "@/server/masterdata/organizational-units";
+import { listVehicleTypes } from "@/server/masterdata/vehicle-types";
 import { listVehicles } from "@/server/masterdata/vehicles";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import {
@@ -48,10 +49,13 @@ import * as actions from "./actions";
 
 const {
   createOrganizationalUnitAction,
+  createVehicleTypeAction,
   createVehicleAction,
   setOrganizationalUnitActiveAction,
+  setVehicleTypeActiveAction,
   setVehicleActiveAction,
   updateOrganizationalUnitAction,
+  updateVehicleTypeAction,
   updateVehicleAction,
 } = actions;
 
@@ -93,6 +97,9 @@ expectEveryActionRequiresLogin(actions, {
     "createVehicleAction",
     "updateVehicleAction",
     "setVehicleActiveAction",
+    "createVehicleTypeAction",
+    "updateVehicleTypeAction",
+    "setVehicleTypeActiveAction",
   ],
   actAs,
 });
@@ -122,6 +129,27 @@ expectBadCallsRejected(
       ),
       rejects("a setting as text", "Ungültige Einstellung.", () =>
         setOrganizationalUnitActiveAction(UNKNOWN_ID, "nein" as Bad),
+      ),
+    ],
+    createVehicleTypeAction: [
+      rejects("a Fahrzeugart of null", "Ungültige Fahrzeugart.", () =>
+        createVehicleTypeAction(null as Bad),
+      ),
+    ],
+    updateVehicleTypeAction: [
+      rejects("a non-UUID id", INVALID_ID, () =>
+        updateVehicleTypeAction(NOT_A_UUID, { name: "RTW-I" }),
+      ),
+      rejects("an unknown id", "Fahrzeugart nicht gefunden.", () =>
+        updateVehicleTypeAction(UNKNOWN_ID, { name: "RTW-I" }),
+      ),
+    ],
+    setVehicleTypeActiveAction: [
+      rejects("a non-UUID id", INVALID_ID, () =>
+        setVehicleTypeActiveAction(NOT_A_UUID, false),
+      ),
+      rejects("a setting as text", "Ungültige Einstellung.", () =>
+        setVehicleTypeActiveAction(UNKNOWN_ID, "nein" as Bad),
       ),
     ],
     createVehicleAction: [
@@ -262,5 +290,28 @@ describe("Gliederungen", () => {
     expect(await listOrganizationalUnits(db)).toMatchObject([
       { name: "OV Nord", active: false },
     ]);
+  });
+});
+
+describe("Fahrzeugarten", () => {
+  it("creates, renames and deactivates one", async () => {
+    expect(await createVehicleTypeAction({ name: "RTW-I" })).toEqual({});
+    const created = (await listVehicleTypes(db)).find(
+      (t) => t.name === "RTW-I",
+    );
+    if (!created) throw new Error("nicht angelegt");
+    expect(
+      await updateVehicleTypeAction(created.id, { name: "RTW-Intensiv" }),
+    ).toEqual({});
+    expect(await setVehicleTypeActiveAction(created.id, false)).toEqual({});
+    expect(
+      (await listVehicleTypes(db)).find((t) => t.id === created.id),
+    ).toMatchObject({ name: "RTW-Intensiv", active: false });
+  });
+
+  it("answers a refusal as a message", async () => {
+    expect(await createVehicleTypeAction({ name: "rtw" })).toEqual({
+      error: "Die Fahrzeugart „rtw“ gibt es schon.",
+    });
   });
 });

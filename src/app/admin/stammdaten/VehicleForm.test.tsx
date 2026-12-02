@@ -11,6 +11,7 @@ function setup(over: Partial<VehicleFormProps> = {}) {
   const props: VehicleFormProps = {
     initial: null,
     units: [OV, OLD_OV],
+    vehicleTypes: ["KTW", "RTW", "RTW-I"],
     traccarDevices: [
       { id: 7, label: "GPS RTW (ID 7)" },
       { id: 8, label: "GPS KTW (ID 8)" },
@@ -132,5 +133,27 @@ describe("VehicleForm", () => {
     expect(screen.getByRole("textbox", { name: "Funkrufname" })).toHaveValue(
       "X",
     );
+  });
+
+  it("offers the Fahrzeugarten from the Stammdaten and keeps a deactivated one", async () => {
+    setup({
+      initial: {
+        callSign: "Rotkreuz 83/1",
+        vehicleType: "GW-San alt",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDeviceId: null,
+      },
+    });
+
+    await userEvent.click(screen.getByRole("combobox", { name: "Typ" }));
+
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "KTW",
+      "RTW",
+      "RTW-I",
+      "GW-San alt (deaktiviert)",
+    ]);
   });
 });

@@ -18,11 +18,7 @@ import { useActionRunner } from "@/app/useActionRunner";
 import { AdvancedSymbolForm } from "@/map/AdvancedSymbolForm";
 import type { SymbolComposition } from "@/map/composition";
 import { hasTacticalSign, renderSymbolDataUrl } from "@/map/tactical-symbol";
-import {
-  type Crew,
-  VEHICLE_TYPES,
-  type VehicleType,
-} from "@/masterdata/master-data";
+import type { Crew } from "@/masterdata/master-data";
 import type { VehicleFormValues } from "./actions";
 
 export interface UnitOption {
@@ -39,6 +35,8 @@ export interface DeviceOption {
 export interface VehicleFormProps {
   initial: VehicleFormValues | null;
   units: UnitOption[];
+  /** Die aktiven Fahrzeugarten aus den Stammdaten. */
+  vehicleTypes: string[];
   /** Die Geräte aus Traccar; ohne eingerichtetes Traccar `null`. */
   traccarDevices: DeviceOption[] | null;
   submitLabel: string;
@@ -57,14 +55,24 @@ const CREW_FIELDS = [
 export function VehicleForm({
   initial,
   units,
+  vehicleTypes,
   traccarDevices,
   submitLabel,
   onSubmit,
 }: VehicleFormProps) {
   const [callSign, setCallSign] = useState(initial?.callSign ?? "");
-  const [vehicleType, setVehicleType] = useState<VehicleType>(
-    initial?.vehicleType ?? "RTW",
+  const [vehicleType, setVehicleType] = useState(
+    initial?.vehicleType ??
+      (vehicleTypes.includes("RTW") ? "RTW" : (vehicleTypes[0] ?? "")),
   );
+  // Eine inzwischen deaktivierte Art behält das Fahrzeug, bis sie geändert wird.
+  const typeOptions = vehicleTypes.map((t) => ({ value: t, label: t }));
+  if (initial && !vehicleTypes.includes(initial.vehicleType)) {
+    typeOptions.push({
+      value: initial.vehicleType,
+      label: `${initial.vehicleType} (deaktiviert)`,
+    });
+  }
   const [unitId, setUnitId] = useState(initial?.organizationalUnitId ?? null);
   const [defaultCrew, setDefaultCrew] = useState<Crew>(
     initial?.defaultCrew ?? NO_CREW,
@@ -118,9 +126,9 @@ export function VehicleForm({
       />
       <Select
         label="Typ"
-        data={[...VEHICLE_TYPES]}
+        data={typeOptions}
         value={vehicleType}
-        onChange={(value) => value && setVehicleType(value as VehicleType)}
+        onChange={(value) => value && setVehicleType(value)}
         allowDeselect={false}
         comboboxProps={{ withinPortal: false }}
       />

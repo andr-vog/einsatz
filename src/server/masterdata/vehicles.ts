@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SymbolComposition } from "@/map/composition";
-import {
-  type Crew,
-  VEHICLE_TYPES,
-  type VehicleType,
-} from "@/masterdata/master-data";
+import type { Crew } from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { assertComposition } from "@/server/mapsymbols/map-symbols";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
@@ -15,10 +11,11 @@ import {
   ValidationError,
 } from "@/server/validation";
 import { formatStrength } from "@/strength/strength";
+import { assertVehicleTypeUsable } from "./vehicle-types";
 
 export interface VehicleInput {
   callSign: string;
-  vehicleType: VehicleType;
+  vehicleType: string;
   organizationalUnitId: string | null;
   defaultCrew: Crew;
   composition: SymbolComposition | null;
@@ -29,7 +26,7 @@ export interface VehicleInput {
 export interface Vehicle {
   id: string;
   callSign: string;
-  vehicleType: VehicleType;
+  vehicleType: string;
   organizationalUnitId: string | null;
   defaultCrew: Crew;
   composition: SymbolComposition | null;
@@ -41,7 +38,7 @@ export interface Vehicle {
 interface Row {
   id: string;
   call_sign: string;
-  vehicle_type: VehicleType;
+  vehicle_type: string;
   organizational_unit_id: string | null;
   default_leaders: number;
   default_sub_leaders: number;
@@ -94,7 +91,8 @@ function requireInput(input: unknown): VehicleInput {
   if (!callSign) {
     throw new ValidationError("Der Funkrufname darf nicht leer sein.");
   }
-  if (!VEHICLE_TYPES.includes(input.vehicleType as VehicleType)) {
+  // Ob es die Art in den Stammdaten gibt, prüft die Transaktion.
+  if (typeof input.vehicleType !== "string") {
     throw new ValidationError("Ungültiger Fahrzeugtyp.");
   }
   if (input.organizationalUnitId !== null) {
@@ -106,7 +104,7 @@ function requireInput(input: unknown): VehicleInput {
   }
   return {
     callSign,
-    vehicleType: input.vehicleType as VehicleType,
+    vehicleType: input.vehicleType,
     organizationalUnitId: input.organizationalUnitId as string | null,
     defaultCrew,
     composition: input.composition as SymbolComposition | null,
@@ -215,6 +213,7 @@ export async function createVehicle(
   const input = requireInput(raw);
   return db.transaction(async (tx) => {
     await lockVehicles(tx);
+    await assertVehicleTypeUsable(tx, input.vehicleType);
     const unitName = await checkAgainstOthers(tx, input, null);
     const { rows } = await tx.query<Row>(
       `INSERT INTO vehicles (id, call_sign, vehicle_type, organizational_unit_id,
@@ -249,6 +248,7 @@ export async function updateVehicle(
   await db.transaction(async (tx) => {
     await lockVehicles(tx);
     const before = toVehicle(await lockVehicle(tx, id));
+    await assertVehicleTypeUsable(tx, input.vehicleType, before.vehicleType);
     const unitName = await checkAgainstOthers(tx, input, {
       id,
       unitId: before.organizationalUnitId,

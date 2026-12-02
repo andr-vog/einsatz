@@ -5,22 +5,27 @@ import { requireRight } from "@/server/auth/current-user";
 import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { listOrganizationalUnits } from "@/server/masterdata/organizational-units";
+import { listVehicleTypes } from "@/server/masterdata/vehicle-types";
 import { listVehicles } from "@/server/masterdata/vehicles";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { traccar } from "@/server/traccar/traccar";
 import {
   createOrganizationalUnitAction,
   createVehicleAction,
+  createVehicleTypeAction,
   setOrganizationalUnitActiveAction,
   setVehicleActiveAction,
+  setVehicleTypeActiveAction,
   updateOrganizationalUnitAction,
   updateVehicleAction,
+  updateVehicleTypeAction,
 } from "./actions";
 import { DefaultViewPanel } from "./DefaultViewPanel";
 import { setOrganizationDefaultViewAction } from "./default-view-actions";
 import { OrganizationalUnitsPanel } from "./OrganizationalUnitsPanel";
 import type { DeviceOption } from "./VehicleForm";
 import { VehiclesPanel } from "./VehiclesPanel";
+import { VehicleTypesPanel } from "./VehicleTypesPanel";
 
 /** Die Geräte aus Traccar; `null` ohne Traccar, leer und mit Hinweis, wenn es nicht antwortet. */
 async function traccarDevices(): Promise<{
@@ -53,6 +58,7 @@ export default async function MasterDataPage() {
     : null;
   const units = await listOrganizationalUnits(db);
   const vehicles = await listVehicles(db);
+  const vehicleTypes = await listVehicleTypes(db);
   const { devices, unreachable } = await traccarDevices();
 
   return (
@@ -70,10 +76,17 @@ export default async function MasterDataPage() {
         <VehiclesPanel
           vehicles={vehicles}
           units={units}
+          vehicleTypes={vehicleTypes.filter((t) => t.active).map((t) => t.name)}
           traccarDevices={devices}
           onCreate={createVehicleAction}
           onUpdate={updateVehicleAction}
           onSetActive={setVehicleActiveAction}
+        />
+        <VehicleTypesPanel
+          types={vehicleTypes}
+          onCreate={createVehicleTypeAction}
+          onUpdate={updateVehicleTypeAction}
+          onSetActive={setVehicleTypeActiveAction}
         />
         <OrganizationalUnitsPanel
           units={units}
