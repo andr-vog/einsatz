@@ -39,6 +39,8 @@ import {
   speechRequestText,
 } from "./fms";
 import { vehicleTotals } from "./totals";
+import { useVehicleDrop, vehicleDragProps } from "./vehicle-drag";
+import "./vehicle-panel.css";
 
 /** Ein eingesetztes Fahrzeug, wie die Übersicht es zeigt. */
 export interface VehicleView {
@@ -114,6 +116,13 @@ export interface VehiclePanelProps {
    * zu, „Entfernen“ holt zurück und löst heraus; kein Zuweisen, kein Pool.
    */
   singleIncident?: boolean;
+  /**
+   * Als Fahrzeugdisposition im Raster des Hauptfensters (Spezifikation 18):
+   * oben die Fahrzeuge des gewählten Einsatzes, darunter der Rahmeneinsatz;
+   * Ziehen und Ablegen dazwischen weist zu, disponiert um oder gibt zurück
+   * in den Pool.
+   */
+  dispatch?: { incident: IncidentChoice | null };
 }
 
 type EditKind = "crew" | "symbol" | "incident";
@@ -146,6 +155,75 @@ export function VehiclePanel(props: VehiclePanelProps) {
     : vehicles;
   const linkedSymbols = new Map(
     vehicles.flatMap((v) => (v.mapSymbolId ? [[v.mapSymbolId, v.id]] : [])),
+  );
+  const { dispatch } = props;
+  // Ziehen nur in der Disposition eines laufenden Rahmeneinsatzes.
+  const dragging = dispatch !== undefined && !readOnly;
+  const currentId = dispatch?.incident?.id;
+  const inCurrent = shown.filter(
+    (v) => currentId !== undefined && v.incidentId === currentId,
+  );
+  // Darunter erst der Pool, dann die Fahrzeuge anderer Einsätze.
+  const rest = shown
+    .filter((v) => currentId === undefined || v.incidentId !== currentId)
+    .sort((a, b) => Number(!!a.incidentId) - Number(!!b.incidentId));
+  const list = (items: VehicleView[]) => (
+    <Stack gap="xs" component="ul" p={0} m={0} style={{ listStyle: "none" }}>
+      {items.map((vehicle) => (
+        <VehicleRow
+          key={vehicle.id}
+          vehicle={vehicle}
+          canLead={canLead}
+          readOnly={readOnly}
+          busy={action.busy}
+          symbolLabel={
+            props.symbols.find((s) => s.id === vehicle.mapSymbolId)?.label ??
+            null
+          }
+          editing={editing?.id === vehicle.id ? editing.what : null}
+          freeSymbols={props.symbols.filter((s) => !linkedSymbols.has(s.id))}
+          onEdit={(what) => setEditing(what ? { id: vehicle.id, what } : null)}
+          onSetStatus={(status) =>
+            run(() => props.onSetStatus(vehicle.id, status))
+          }
+          onRequestSpeech={(request) =>
+            run(() => props.onRequestSpeech(vehicle.id, request))
+          }
+          onAcknowledgeSpeech={() =>
+            run(() => props.onAcknowledgeSpeech(vehicle.id))
+          }
+          onSetCrew={(crew) =>
+            run(
+              () => props.onSetCrew(vehicle.id, crew),
+              () => setEditing(null),
+            )
+          }
+          onLinkSymbol={(mapSymbolId) =>
+            run(
+              () => props.onLinkSymbol(vehicle.id, mapSymbolId),
+              () => setEditing(null),
+            )
+          }
+          onCreateSymbol={() => run(() => props.onCreateSymbol(vehicle.id))}
+          incidents={props.incidents}
+          onAssignIncident={(incidentId) =>
+            run(
+              () => props.onAssignIncident(vehicle.id, incidentId),
+              () => setEditing(null),
+            )
+          }
+          onReturnToPool={() => run(() => props.onReturnToPool(vehicle.id))}
+          onRelease={() => setReleasing(vehicle)}
+          single={props.singleIncident ?? false}
+          draggable={dragging}
+          elsewhere={
+            dispatch !== undefined &&
+            !!vehicle.incidentId &&
+            vehicle.incidentId !== dispatch.incident?.id
+          }
+        />
+      ))}
+    </Stack>
   );
 
   return (
@@ -183,70 +261,70 @@ export function VehiclePanel(props: VehiclePanelProps) {
             onChange={setFilter}
             comboboxProps={{ withinPortal: false }}
           />
-          <Stack
-            gap="xs"
-            component="ul"
-            p={0}
-            m={0}
-            style={{ listStyle: "none" }}
-          >
-            {shown.map((vehicle) => (
-              <VehicleRow
-                key={vehicle.id}
-                vehicle={vehicle}
-                canLead={canLead}
-                readOnly={readOnly}
-                busy={action.busy}
-                symbolLabel={
-                  props.symbols.find((s) => s.id === vehicle.mapSymbolId)
-                    ?.label ?? null
+          {dispatch ? (
+            <>
+              <DispatchSection
+                label="Aktueller Einsatz"
+                heading={
+                  dispatch.incident
+                    ? `${incidentLabel(dispatch.incident.number)} ${dispatch.incident.title}`
+                    : null
                 }
-                editing={editing?.id === vehicle.id ? editing.what : null}
-                freeSymbols={props.symbols.filter(
-                  (s) => !linkedSymbols.has(s.id),
+                onDrop={
+                  dragging && dispatch.incident
+                    ? (id) => {
+                        const target = dispatch.incident;
+                        const vehicle = vehicles.find((v) => v.id === id);
+                        if (
+                          target &&
+                          vehicle &&
+                          vehicle.incidentId !== target.id
+                        )
+                          run(() => props.onAssignIncident(id, target.id));
+                      }
+                    : null
+                }
+              >
+                {!dispatch.incident ? (
+                  <Text c="dimmed" size="sm">
+                    Einsatz in der Einsatzleiste wählen.
+                  </Text>
+                ) : inCurrent.length === 0 ? (
+                  <Text c="dimmed" size="sm">
+                    Kein Fahrzeug zugewiesen
+                    {dragging
+                      ? " – aus dem Rahmeneinsatz hierher ziehen."
+                      : "."}
+                  </Text>
+                ) : (
+                  list(inCurrent)
                 )}
-                onEdit={(what) =>
-                  setEditing(what ? { id: vehicle.id, what } : null)
+              </DispatchSection>
+              <DispatchSection
+                label="Rahmeneinsatz"
+                heading="Pool und andere Einsätze"
+                onDrop={
+                  dragging
+                    ? (id) => {
+                        const vehicle = vehicles.find((v) => v.id === id);
+                        if (vehicle?.incidentId)
+                          run(() => props.onReturnToPool(id));
+                      }
+                    : null
                 }
-                onSetStatus={(status) =>
-                  run(() => props.onSetStatus(vehicle.id, status))
-                }
-                onRequestSpeech={(request) =>
-                  run(() => props.onRequestSpeech(vehicle.id, request))
-                }
-                onAcknowledgeSpeech={() =>
-                  run(() => props.onAcknowledgeSpeech(vehicle.id))
-                }
-                onSetCrew={(crew) =>
-                  run(
-                    () => props.onSetCrew(vehicle.id, crew),
-                    () => setEditing(null),
-                  )
-                }
-                onLinkSymbol={(mapSymbolId) =>
-                  run(
-                    () => props.onLinkSymbol(vehicle.id, mapSymbolId),
-                    () => setEditing(null),
-                  )
-                }
-                onCreateSymbol={() =>
-                  run(() => props.onCreateSymbol(vehicle.id))
-                }
-                incidents={props.incidents}
-                onAssignIncident={(incidentId) =>
-                  run(
-                    () => props.onAssignIncident(vehicle.id, incidentId),
-                    () => setEditing(null),
-                  )
-                }
-                onReturnToPool={() =>
-                  run(() => props.onReturnToPool(vehicle.id))
-                }
-                onRelease={() => setReleasing(vehicle)}
-                single={props.singleIncident ?? false}
-              />
-            ))}
-          </Stack>
+              >
+                {rest.length === 0 ? (
+                  <Text c="dimmed" size="sm">
+                    Kein weiteres Fahrzeug.
+                  </Text>
+                ) : (
+                  list(rest)
+                )}
+              </DispatchSection>
+            </>
+          ) : (
+            list(shown)
+          )}
         </>
       )}
 
@@ -268,6 +346,45 @@ export function VehiclePanel(props: VehiclePanelProps) {
         </Text>
       </ConfirmationModal>
     </Stack>
+  );
+}
+
+/** Ein Teil der Disposition, in den sich Fahrzeuge ziehen lassen. */
+function DispatchSection({
+  label,
+  heading,
+  onDrop,
+  children,
+}: {
+  label: string;
+  heading: string | null;
+  onDrop: ((vehicleId: string) => void) | null;
+  children: React.ReactNode;
+}) {
+  const drop = useVehicleDrop(onDrop);
+  return (
+    <Paper
+      withBorder
+      p="xs"
+      component="section"
+      aria-label={label}
+      className="dispatch-section"
+      data-drop-over={drop.over ? "" : undefined}
+      {...drop.props}
+    >
+      <Stack gap="xs">
+        <Text size="sm" fw={600} c="dimmed">
+          {label}
+          {heading && (
+            <Text span size="sm" fw={600} c="var(--mantine-color-text)">
+              {": "}
+              {heading}
+            </Text>
+          )}
+        </Text>
+        {children}
+      </Stack>
+    </Paper>
   );
 }
 
@@ -452,6 +569,8 @@ function VehicleRow({
   onReturnToPool,
   onRelease,
   single,
+  draggable = false,
+  elsewhere = false,
 }: {
   vehicle: VehicleView;
   canLead: boolean;
@@ -472,13 +591,25 @@ function VehicleRow({
   onReturnToPool: () => void;
   onRelease: () => void;
   single: boolean;
+  /** Lässt sich in der Disposition ziehen. */
+  draggable?: boolean;
+  /** Gehört zu einem anderen als dem gewählten Einsatz: gedimmt. */
+  elsewhere?: boolean;
 }) {
   const incident = incidents.find((i) => i.id === vehicle.incidentId);
   const speech = isSpeechRequest(vehicle.speechRequest)
     ? vehicle.speechRequest
     : null;
   return (
-    <Paper withBorder p="xs" component="li" aria-label={vehicle.callSign}>
+    <Paper
+      withBorder
+      p="xs"
+      component="li"
+      aria-label={vehicle.callSign}
+      className="vehicle-row"
+      data-elsewhere={elsewhere ? "" : undefined}
+      {...vehicleDragProps(vehicle.id, draggable)}
+    >
       <Stack gap={4}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Box style={{ minWidth: 0 }}>

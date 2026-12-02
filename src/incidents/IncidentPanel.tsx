@@ -37,6 +37,7 @@ import {
   StatusControl,
   type VehicleView,
 } from "@/vehicles/VehiclePanel";
+import { useVehicleDrop } from "@/vehicles/vehicle-drag";
 import {
   IncidentForm,
   type IncidentFormValues,
@@ -203,8 +204,11 @@ export function IncidentList(
     onNew?: () => void;
     /** Unerledigt, laufend und abgeschlossen nebeneinander statt untereinander. */
     columns?: boolean;
+    /** Ein auf einen offenen Einsatz gezogenes Fahrzeug wird ihm zugewiesen. */
+    acceptsVehicles?: boolean;
   },
 ) {
+  const action = useActionRunner();
   const { incidents, vehicles, sections, readOnly, showClosed, selectedId } =
     props;
   const canCreate = props.canCreate ?? true;
@@ -273,6 +277,15 @@ export function IncidentList(
           vehicles={vehicles.filter((v) => v.incidentId === incident.id)}
           selected={incident.id === selectedId}
           onSelect={() => props.onSelect(incident.id)}
+          onDropVehicle={
+            props.acceptsVehicles && !readOnly && !incident.closed
+              ? (vehicleId) => {
+                  const vehicle = vehicles.find((v) => v.id === vehicleId);
+                  if (vehicle && vehicle.incidentId !== incident.id)
+                    action.run(() => props.onAssign(vehicleId, incident.id));
+                }
+              : null
+          }
         />
       ))}
     </Stack>
@@ -284,6 +297,7 @@ export function IncidentList(
       gap="sm"
       data-columns={props.columns ? "" : undefined}
     >
+      <ErrorAlert error={action.error} onClose={() => action.setError(null)} />
       <Group justify="space-between" gap="xs">
         <Switch
           label="Abgeschlossene zeigen"
@@ -454,6 +468,7 @@ function IncidentRow({
   vehicles,
   selected,
   onSelect,
+  onDropVehicle,
 }: {
   incident: IncidentView;
   /** Unerledigt, laufend oder abgeschlossen; färbt „E 3“ wie die Stecknadel. */
@@ -463,7 +478,10 @@ function IncidentRow({
   vehicles: IncidentVehicleView[];
   selected: boolean;
   onSelect: () => void;
+  /** Ein hierher gezogenes Fahrzeug; ohne nimmt die Zeile keins an. */
+  onDropVehicle: ((vehicleId: string) => void) | null;
 }) {
+  const drop = useVehicleDrop(onDropVehicle);
   return (
     <Paper
       withBorder
@@ -471,6 +489,8 @@ function IncidentRow({
       className="incident-row"
       data-closed={incident.closed ? "" : undefined}
       data-selected={selected ? "" : undefined}
+      data-drop-over={drop.over ? "" : undefined}
+      {...drop.props}
     >
       <UnstyledButton
         p="xs"

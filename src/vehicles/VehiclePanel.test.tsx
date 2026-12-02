@@ -1,7 +1,8 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ActionResult } from "@/app/action-result";
-import { render, screen, within } from "@/test/render";
+import { dataTransfer } from "@/test/data-transfer";
+import { fireEvent, render, screen, waitFor, within } from "@/test/render";
 import {
   VehiclePanel,
   type VehiclePanelProps,
@@ -520,5 +521,116 @@ describe("VehiclePanel", () => {
   it("says so when no vehicle is deployed yet", () => {
     setup({ vehicles: [] });
     expect(screen.getByText("Noch kein Fahrzeug eingesetzt.")).toBeVisible();
+  });
+});
+
+describe("VehiclePanel als Fahrzeugdisposition (Raster)", () => {
+  const NEF: VehicleView = {
+    ...RTW,
+    id: "ov3",
+    callSign: "RK 86/1",
+    vehicleType: "NEF",
+    incidentId: "i2",
+  };
+  const vehicles = [RTW, { ...KTW, incidentId: "i1" }, NEF];
+  const current = { id: "i1", number: 1, title: "Verletzter Läufer" };
+  const section = (name: string) => screen.getByRole("region", { name });
+  const drag = async (callSign: string, to: string) => {
+    const transfer = dataTransfer();
+    fireEvent.dragStart(row(callSign), { dataTransfer: transfer });
+    fireEvent.dragEnter(section(to), { dataTransfer: transfer });
+    fireEvent.dragOver(section(to), { dataTransfer: transfer });
+    fireEvent.drop(section(to), { dataTransfer: transfer });
+    // Die Aktion läuft weiter; abwarten, bis sie fertig ist.
+    await waitFor(() =>
+      expect(within(section(to)).queryAllByRole("alert")).toEqual([]),
+    );
+  };
+
+  it("splits the vehicles into the chosen Einsatz and the Rahmeneinsatz, the pool first", () => {
+    setup({ vehicles, dispatch: { incident: current } });
+
+    expect(section("Aktueller Einsatz")).toHaveTextContent(
+      "Aktueller Einsatz: E 1 Verletzter Läufer",
+    );
+    expect(
+      within(section("Aktueller Einsatz"))
+        .getAllByRole("listitem")
+        .map((li) => li.getAttribute("aria-label")),
+    ).toEqual(["RK 85/1"]);
+    expect(
+      within(section("Rahmeneinsatz"))
+        .getAllByRole("listitem")
+        .map((li) => li.getAttribute("aria-label")),
+    ).toEqual(["RK 83/1", "RK 86/1"]);
+    expect(row("RK 86/1")).toHaveAttribute("data-elsewhere");
+    expect(row("RK 83/1")).not.toHaveAttribute("data-elsewhere");
+  });
+
+  it("asks to choose an Einsatz while none is chosen and lists everything below", () => {
+    setup({ vehicles, dispatch: { incident: null } });
+
+    expect(
+      within(section("Aktueller Einsatz")).getByText(
+        "Einsatz in der Einsatzleiste wählen.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(section("Rahmeneinsatz")).getAllByRole("listitem"),
+    ).toHaveLength(3);
+  });
+
+  it("assigns a vehicle from the pool dropped onto the chosen Einsatz", async () => {
+    const props = setup({ vehicles, dispatch: { incident: current } });
+
+    await drag("RK 83/1", "Aktueller Einsatz");
+
+    expect(props.onAssignIncident).toHaveBeenCalledWith("ov1", "i1");
+  });
+
+  it("dispatches a vehicle of another Einsatz anew when dropped onto the chosen one", async () => {
+    const props = setup({ vehicles, dispatch: { incident: current } });
+
+    await drag("RK 86/1", "Aktueller Einsatz");
+
+    expect(props.onAssignIncident).toHaveBeenCalledWith("ov3", "i1");
+  });
+
+  it("returns a vehicle of the chosen Einsatz to the pool when dropped onto the Rahmeneinsatz", async () => {
+    const props = setup({ vehicles, dispatch: { incident: current } });
+
+    await drag("RK 85/1", "Rahmeneinsatz");
+
+    expect(props.onReturnToPool).toHaveBeenCalledWith("ov2");
+  });
+
+  it("changes nothing when a vehicle is dropped where it already is", async () => {
+    const props = setup({ vehicles, dispatch: { incident: current } });
+
+    await drag("RK 85/1", "Aktueller Einsatz");
+    await drag("RK 83/1", "Rahmeneinsatz");
+
+    expect(props.onAssignIncident).not.toHaveBeenCalled();
+    expect(props.onReturnToPool).not.toHaveBeenCalled();
+  });
+
+  it("offers no dragging once the Rahmeneinsatz is closed", () => {
+    setup({ vehicles, readOnly: true, dispatch: { incident: current } });
+
+    expect(row("RK 83/1")).not.toHaveAttribute("draggable");
+  });
+
+  it("keeps the click way: assigning from the menu", async () => {
+    const props = setup({ vehicles, dispatch: { incident: current } });
+
+    await openActions("RK 83/1");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Einsatz zuweisen …" }),
+    );
+
+    expect(
+      within(row("RK 83/1")).getByRole("combobox", { name: "Einsatz" }),
+    ).toBeVisible();
+    expect(props.onAssignIncident).not.toHaveBeenCalled();
   });
 });

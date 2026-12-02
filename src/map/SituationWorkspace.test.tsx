@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entry } from "@/journal/JournalEntry.fixtures";
 import { report } from "@/strength/StrengthPanel.fixtures";
+import { dataTransfer } from "@/test/data-transfer";
 import { stubMatchMedia } from "@/test/match-media";
 import {
   act,
@@ -1101,6 +1102,20 @@ describe("SituationWorkspace", () => {
       stubMatchMedia(true);
       const { props } = buildProps(over);
       props.incidents.incidents = [anIncident];
+      props.vehicles.vehicles = [
+        {
+          id: "v1",
+          callSign: "RK 83/1",
+          vehicleType: "RTW",
+          organizationalUnitName: null,
+          crew: { leaders: 0, subLeaders: 1, crew: 2 },
+          status: 2,
+          statusChangedAt: "2026-11-30T10:00:00.000Z",
+          speechRequest: null,
+          mapSymbolId: null,
+          incidentId: null,
+        },
+      ];
       render(<SituationWorkspace {...props} />);
       const channel = new BroadcastChannel(CHANNEL_NAME);
       const map = openWindowLink({
@@ -1185,6 +1200,54 @@ describe("SituationWorkspace", () => {
       ).toBeVisible();
       expect(map.props.incidents.onCreate).toHaveBeenCalledWith(
         expect.objectContaining({ title: "Sturz" }),
+      );
+      map.close();
+    });
+
+    it("assigns a vehicle dragged from the Rahmeneinsatz onto the chosen Einsatz", async () => {
+      const map = await renderBesideMapWindow();
+      const dispatch = (name: string) =>
+        within(pane("vehicles")).getByRole("region", { name });
+      expect(dispatch("Aktueller Einsatz")).toHaveTextContent(
+        "Einsatz in der Einsatzleiste wählen.",
+      );
+
+      await userEvent.click(
+        within(pane("incidents")).getByRole("button", { name: /^E 1 / }),
+      );
+      const transfer = dataTransfer();
+      fireEvent.dragStart(
+        within(dispatch("Rahmeneinsatz")).getByRole("listitem", {
+          name: "RK 83/1",
+        }),
+        { dataTransfer: transfer },
+      );
+      fireEvent.dragOver(dispatch("Aktueller Einsatz"), {
+        dataTransfer: transfer,
+      });
+      fireEvent.drop(dispatch("Aktueller Einsatz"), { dataTransfer: transfer });
+
+      await waitFor(() =>
+        expect(map.props.incidents.onAssign).toHaveBeenCalledWith("v1", "i1"),
+      );
+      map.close();
+    });
+
+    it("assigns a vehicle dropped onto an Einsatz in the Einsatzleiste", async () => {
+      const map = await renderBesideMapWindow();
+      const transfer = dataTransfer();
+      fireEvent.dragStart(
+        within(pane("vehicles")).getByRole("listitem", { name: "RK 83/1" }),
+        { dataTransfer: transfer },
+      );
+      const row = within(pane("incidents"))
+        .getByRole("button", { name: /^E 1 / })
+        .closest("li") as HTMLElement;
+      fireEvent.dragOver(row, { dataTransfer: transfer });
+      fireEvent.drop(row, { dataTransfer: transfer });
+
+      await waitFor(() =>
+        expect(map.props.incidents.onAssign).toHaveBeenCalledWith("v1", "i1"),
       );
       map.close();
     });

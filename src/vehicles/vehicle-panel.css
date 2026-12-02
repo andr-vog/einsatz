@@ -1,0 +1,17 @@
+/* Fahrzeugdisposition im Raster (Spezifikation 18): Fahrzeuge anderer
+   Einsätze gedimmt, ziehbare Fahrzeuge mit Greif-Zeiger, das Ziel unter dem
+   gezogenen Fahrzeug blau umrandet. */
+.vehicle-row[data-elsewhere] {
+  opacity: 0.6;
+}
+
+.vehicle-row[draggable="true"] {
+  cursor: grab;
+}
+
+.dispatch-section[data-drop-over],
+.incident-row[data-drop-over] {
+  outline: 2px solid var(--mantine-color-blue-6);
+  outline-offset: -2px;
+  background-color: var(--mantine-color-blue-light);
+}
