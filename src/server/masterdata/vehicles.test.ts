@@ -8,6 +8,7 @@ import {
   createOrganizationalUnit,
   setOrganizationalUnitActive,
 } from "./organizational-units";
+import { createVehicleType, setVehicleTypeActive } from "./vehicle-types";
 import {
   createVehicle,
   listVehicles,
@@ -300,5 +301,46 @@ describe("a Fahrzeug in the database", () => {
       await expect(db.query(sql)).rejects.toThrow(/nicht löschen/);
     }
     expect(await listVehicles(db)).toHaveLength(1);
+  });
+});
+
+describe("Fahrzeugart aus den Stammdaten", () => {
+  it("takes a Fahrzeugart created in the Stammdaten", async () => {
+    const db = await freshDb();
+    await createVehicleType(db, { name: "RTW-I" }, "admin");
+
+    const vehicle = await createVehicle(
+      db,
+      { ...RTW, vehicleType: "RTW-I" },
+      "admin",
+    );
+
+    expect(vehicle.vehicleType).toBe("RTW-I");
+  });
+
+  it("refuses a deactivated Fahrzeugart for a new vehicle, but lets a vehicle keep it", async () => {
+    const db = await freshDb();
+    const type = await createVehicleType(db, { name: "RTW-I" }, "admin");
+    const vehicle = await createVehicle(
+      db,
+      { ...RTW, vehicleType: "RTW-I" },
+      "admin",
+    );
+    await setVehicleTypeActive(db, type.id, false, "admin");
+
+    await expect(
+      createVehicle(
+        db,
+        { ...RTW, callSign: "Rotkreuz 83/2", vehicleType: "RTW-I" },
+        "admin",
+      ),
+    ).rejects.toThrow(new ValidationError("Ungültiger Fahrzeugtyp."));
+    await updateVehicle(
+      db,
+      vehicle.id,
+      { ...RTW, vehicleType: "RTW-I", callSign: "Rotkreuz 83/9" },
+      "admin",
+    );
+    expect((await listVehicles(db))[0].callSign).toBe("Rotkreuz 83/9");
   });
 });

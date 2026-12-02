@@ -12,6 +12,12 @@ import {
   updateOrganizationalUnit,
 } from "@/server/masterdata/organizational-units";
 import {
+  createVehicleType,
+  setVehicleTypeActive,
+  updateVehicleType,
+  type VehicleTypeInput,
+} from "@/server/masterdata/vehicle-types";
+import {
   createVehicle,
   listVehicles,
   setVehicleActive,
@@ -137,4 +143,24 @@ export async function setOrganizationalUnitActiveAction(
   return guarded((actor) =>
     setOrganizationalUnitActive(getDb(), id, active, actor),
   );
+}
+
+export async function createVehicleTypeAction(
+  input: VehicleTypeInput,
+): Promise<ActionResult> {
+  return guarded((actor) => createVehicleType(getDb(), input, actor));
+}
+
+export async function updateVehicleTypeAction(
+  id: string,
+  input: VehicleTypeInput,
+): Promise<ActionResult> {
+  return guarded((actor) => updateVehicleType(getDb(), id, input, actor));
+}
+
+export async function setVehicleTypeActiveAction(
+  id: string,
+  active: boolean,
+): Promise<ActionResult> {
+  return guarded((actor) => setVehicleTypeActive(getDb(), id, active, actor));
 }

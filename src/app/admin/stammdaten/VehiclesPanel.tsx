@@ -15,7 +15,7 @@ import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { useActionRunner } from "@/app/useActionRunner";
 import type { SymbolComposition } from "@/map/composition";
-import type { Crew, VehicleType } from "@/masterdata/master-data";
+import type { Crew } from "@/masterdata/master-data";
 import { StrengthFigures } from "@/strength/StrengthFigures";
 import type { VehicleFormValues } from "./actions";
 import { type DeviceOption, type UnitOption, VehicleForm } from "./VehicleForm";
@@ -23,7 +23,7 @@ import { type DeviceOption, type UnitOption, VehicleForm } from "./VehicleForm";
 export interface VehicleItem {
   id: string;
   callSign: string;
-  vehicleType: VehicleType;
+  vehicleType: string;
   organizationalUnitId: string | null;
   defaultCrew: Crew;
   composition: SymbolComposition | null;
@@ -35,6 +35,8 @@ export interface VehicleItem {
 export interface VehiclesPanelProps {
   vehicles: VehicleItem[];
   units: UnitOption[];
+  /** Die aktiven Fahrzeugarten aus den Stammdaten. */
+  vehicleTypes: string[];
   /** Die Geräte aus Traccar; ohne eingerichtetes Traccar `null`. */
   traccarDevices: DeviceOption[] | null;
   onCreate: (values: VehicleFormValues) => Promise<ActionResult>;
@@ -60,6 +62,7 @@ const formValues = (vehicle: VehicleItem): VehicleFormValues => ({
 export function VehiclesPanel({
   vehicles,
   units,
+  vehicleTypes,
   traccarDevices,
   onCreate,
   onUpdate,
@@ -171,6 +174,7 @@ export function VehiclesPanel({
           <VehicleForm
             initial={current && formValues(current)}
             units={units}
+            vehicleTypes={vehicleTypes}
             traccarDevices={devicesFor(current)}
             submitLabel={editing === "new" ? "Anlegen" : "Speichern"}
             onSubmit={async (values) => {

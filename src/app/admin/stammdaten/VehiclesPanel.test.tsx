@@ -34,6 +34,7 @@ function setup(over: Partial<VehiclesPanelProps> = {}) {
   const props: VehiclesPanelProps = {
     vehicles: [RTW, KTW],
     units: [{ id: "u1", name: "OV Musterstadt", active: true }],
+    vehicleTypes: ["KTW", "RTW"],
     traccarDevices: [{ id: 7, label: "GPS RTW (ID 7)" }],
     onCreate: vi.fn(async (): Promise<ActionResult> => ({})),
     onUpdate: vi.fn(async (): Promise<ActionResult> => ({})),

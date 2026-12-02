@@ -1,17 +1,5 @@
 /** Die festen Listen der Stammdaten; im Browser wie auf dem Server gültig. */
 
-export const VEHICLE_TYPES = [
-  "KTW",
-  "RTW",
-  "NEF",
-  "GW-San",
-  "ELW",
-  "MTW",
-  "sonstiges",
-] as const;
-
-export type VehicleType = (typeof VEHICLE_TYPES)[number];
-
 export const ORGANIZATIONAL_UNIT_KINDS = {
   ortsverein: "Ortsverein",
   bereitschaft: "Bereitschaft",
