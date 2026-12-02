@@ -12,6 +12,12 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 - Der Bereitstellungsraum hat eine **eigene, kompakte Ansicht ohne Karte**, nur für die Fahrzeugannahme, gut bedienbar am Smartphone und Tablet. Perspektivisch bekommen UHS eine ähnliche Ansicht.
 - Für den normalen Anwender erscheint der Raum im Hauptfenster als Reiter „Bereitstellung“ (Spezifikation 18).
 
+## Entscheidungen (02.12.2026)
+
+- Eine Kraft im Raum darf **ohne volles Konto** erfassen: über ein **Raumkonto**, das nur diesen Bereitstellungsraum sieht und bedient, angemeldet per QR-Code. Das zieht einen schmalen Teil des Helfer-Zugangs (04) vor.
+- **Fahrzeugarten werden in den Stammdaten gepflegt**; bei der Annahme ist zusätzlich **freie Eingabe** möglich.
+- **Abgang und Zugang werden einzeln protokolliert.** Ein Abgang „in anderen Bereitstellungsraum“ legt dort keine Annahme an; der andere Raum nimmt das Fahrzeug bei Eintreffen selbst an.
+
 ## Begriffe
 
 - **Bereitstellungsraum**: eine Stelle des Rahmeneinsatzes (wie eine UHS), Art „Bereitstellungsraum“, mit Name und optional Kartenzeichen. In der Vorbereitung anlegbar.
@@ -21,20 +27,26 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 ## Anforderungen
 
 ### Annahme
-- Felder: **Funkrufname** (Pflicht), **Fahrzeugart** (Pflicht, Auswahl der bekannten Typen oder Freitext), **Organisation/Gliederung** (Freitext mit Vorschlägen aus den Stammdaten), **Besatzung** F/UF/E (G gerechnet), **Eintreffen** (vorbelegt mit jetzt, änderbar, Europe/Berlin), **Fahrzeugführer/Ansprechpartner** und **Telefon** (optional), **Bemerkung** (optional).
+- Felder: **Funkrufname** (Pflicht), **Fahrzeugart** (Pflicht, Auswahl aus den Fahrzeugarten der Stammdaten oder freie Eingabe), **Organisation/Gliederung** (Freitext mit Vorschlägen aus den Stammdaten), **Besatzung** F/UF/E (G gerechnet), **Eintreffen** (vorbelegt mit jetzt, änderbar, Europe/Berlin), **Fahrzeugführer/Ansprechpartner** und **Telefon** (optional), **Bemerkung** (optional).
 - Steht der Funkrufname in den Stammdaten, schlägt die Maske das Fahrzeug vor und übernimmt Typ, Gliederung und Standardbesatzung; es wird dann als eigenes Fahrzeug eingesetzt, nicht als Fremdfahrzeug.
 - Ist das Fahrzeug schon im Rahmeneinsatz eingesetzt (z. B. aus einem Einsatz zurück), wird es nicht doppelt angelegt, sondern nur als „im Raum“ angenommen.
 - Annahme legt (falls nötig) das Fahrzeug im Rahmeneinsatz an, setzt es in den Pool mit Status 2 und vermerkt **„Rotkreuz Steinheim 83-1 im Bereitstellungsraum Nord eingetroffen“** im ETB des Rahmeneinsatzes; Details ins technische Protokoll.
 
 ### Abgang
-- Je Fahrzeug im Raum: **„Abgang“** mit Zeit (vorbelegt jetzt) und Ziel: **an Einsatz** (Auswahl „E 3 …“, weist das Fahrzeug zu), **in anderen Bereitstellungsraum**, **aus dem Einsatz entlassen** (löst das Fahrzeug aus dem Rahmeneinsatz heraus) oder Freitext.
+- Je Fahrzeug im Raum: **„Abgang“** mit Zeit (vorbelegt jetzt) und Ziel: **an Einsatz** (Auswahl „E 3 …“, weist das Fahrzeug zu), **in anderen Bereitstellungsraum** (nur Vermerk, der Zielraum nimmt selbst an), **aus dem Einsatz entlassen** (löst das Fahrzeug aus dem Rahmeneinsatz heraus) oder Freitext.
 - Weist die Einsatzleitung ein Fahrzeug im Raum einem Einsatz zu, gilt das als Abgang an diesen Einsatz.
 - ETB-Eintrag je Abgang, z. B. „… Bereitstellungsraum Nord verlassen, an Einsatz 3“.
 
 ### Ansicht des Raums (Smartphone, Tablet)
 - Eigene Seite je Bereitstellungsraum, ohne Karte: oben **„Fahrzeug annehmen“** (Formular, groß, wenige Felder sichtbar, Rest aufklappbar), darunter **„Im Raum“** mit Verweildauer und Besatzung, darunter **„Abgerückt“** (einklappbar).
 - Kopf: Name des Raums, Anzahl Fahrzeuge und Stärke im Raum (0/1/3/4).
-- Zugriff für Admin, Führung und Mitarbeit (zugewiesen). Ein Konto ohne weitere Rechte nur für einen Raum ist offen (siehe Fragen).
+- Zugriff für Admin, Führung und Mitarbeit (zugewiesen) sowie für das Raumkonto dieses Raums.
+
+### Raumkonto
+- Führung oder Admin erzeugt je Bereitstellungsraum ein Raumkonto und zeigt dessen **QR-Code** an; Scannen meldet das Gerät an und öffnet direkt die Raumansicht.
+- Das Raumkonto sieht nur diesen Raum: annehmen, Abgang erfassen, Liste im Raum. Keine Lagekarte, kein ETB, keine anderen Einsätze; als Abgangsziel „an Einsatz“ nur Nummer und Stichwort.
+- Der QR-Code lässt sich neu erzeugen (alter verfällt) und das Konto sperren; mit dem Abschluss des Rahmeneinsatzes erlischt es.
+- ETB-Einträge des Raumkontos tragen den Raum als Urheber („BR Nord“), das technische Protokoll zusätzlich das Gerät.
 
 ### Im Hauptfenster
 - Reiter „Bereitstellung“ (Spezifikation 18): je Raum die Fahrzeuge im Raum mit Eintreffen und Verweildauer, Annehmen und Abgang auch von hier. Fahrzeuge im Raum sind in der Disposition als „im BR Nord“ gekennzeichnet und lassen sich per Ziehen einem Einsatz zuweisen.
@@ -44,9 +56,12 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 - `operation_vehicles.vehicle_id` wird nullable: Fremdfahrzeuge haben keine Stammdaten; Funkrufname, Typ, Gliederung und Besatzung stehen schon als Momentaufnahme in der Zeile. Eindeutigkeit des Funkrufnamens je Rahmeneinsatz unter den eingesetzten Fahrzeugen.
 - Neue Tabelle `staging_stays` (Aufenthalt): Raum (Stelle), Fahrzeug im Rahmeneinsatz, eingetroffen, abgegangen, Ziel (Art + Einsatz/Raum/Freitext), Ansprechpartner, Telefon, Bemerkung, Urheber. Nicht löschbar wie alles andere.
 - Stellen bekommen eine Art (`uhs`, `bereitstellungsraum`, …).
+- Fahrzeugarten werden eine Stammdatenliste (`vehicle_types`) statt der festen Liste im CHECK von `vehicles.vehicle_type`; bestehende Werte werden übernommen. Die Momentaufnahme in `operation_vehicles` bleibt Text, damit freie Eingaben möglich sind.
+- Raumkonten: an Rahmeneinsatz und Stelle gebunden, Anmeldung per Einmal-Token aus dem QR-Code, eigene Sitzung mit eng begrenzter Rolle.
 
 ## Sicherheit und Datenschutz
 
+- Das Raumkonto ist serverseitig auf seinen Raum beschränkt (jede Action und Route prüft das), nicht nur in der Oberfläche. Der QR-Token ist lang, nur einmal einlösbar und läuft ab.
 - Telefonnummer und Name des Ansprechpartners erscheinen nicht in Ansichtslinks und nicht im ETB-Text, nur in der Raumansicht und im Archiv.
 - Eingaben mit denselben Prüfungen wie andere Actions; Abgang und Annahme sind serverseitig gegen Doppelungen gesichert.
 
@@ -56,10 +71,10 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 - Ein Fahrzeug aus den Stammdaten wird beim Annehmen erkannt und nicht als Fremdfahrzeug angelegt.
 - Abgang an einen Einsatz weist das Fahrzeug zu; „entlassen“ löst es heraus.
 - Das PDF/A-Archiv enthält je Bereitstellungsraum die Liste der Aufenthalte.
+- Ein Raumkonto meldet sich per QR an, nimmt Fahrzeuge an und erfasst Abgänge, kommt aber an nichts anderes im Rahmeneinsatz heran.
+- Fahrzeugarten lassen sich in den Stammdaten pflegen; die Annahme bietet sie an und erlaubt freie Eingabe.
 - Tests für Annahme (Stammdaten, Fremdfahrzeug, schon eingesetzt), Abgang (alle Ziele), Rechte, Raumansicht am schmalen Bildschirm und ETB-Einträge.
 
 ## Offene Fragen
 
-- Darf eine Kraft im Raum ohne volles Konto erfassen (eigenes Konto nur für diesen Raum, Gerätelink oder QR)? Hängt am zurückgestellten Helfer-Zugang (04).
-- Welche Fahrzeugarten stehen in der Auswahl (Liste aus den Stammdaten plus feste Liste nach DV 102?)
-- Soll ein Abgang „in anderen Bereitstellungsraum“ dort automatisch als Annahme erscheinen?
+- keine
