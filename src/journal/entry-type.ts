@@ -16,7 +16,9 @@ export type JournalEntryType =
   | "fahrzeugstatus"
   | "sprechwunsch"
   | "sprechwunsch-quittiert"
-  | "besatzung-geändert";
+  | "besatzung-geändert"
+  | "fahrzeug-angenommen"
+  | "fahrzeug-abgegangen";
 
 /**
  * Automatische Einträge lassen sich im ETB ausblenden. Eröffnung, Abschluss

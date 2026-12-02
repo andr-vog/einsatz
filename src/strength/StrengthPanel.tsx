@@ -31,6 +31,8 @@ export interface StationView {
   name: string;
   /** Ohne Angabe eine allgemeine Stelle. */
   kind?: StationKind;
+  /** Bei einem Bereitstellungsraum: die Adresse seiner Raumansicht. */
+  roomHref?: string;
   reports: StrengthReportView[];
 }
 

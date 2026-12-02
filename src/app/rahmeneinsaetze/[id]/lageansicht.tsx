@@ -252,6 +252,10 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     id: s.id,
     name: s.name,
     kind: s.kind,
+    roomHref:
+      s.kind === "bereitstellungsraum"
+        ? `/rahmeneinsaetze/${frameOperation.id}/bereitstellung/${s.id}`
+        : undefined,
     reports: reports
       .filter((r) => r.stationId === s.id)
       .map((r) => ({

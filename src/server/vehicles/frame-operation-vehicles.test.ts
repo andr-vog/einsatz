@@ -1167,9 +1167,14 @@ describe("the database", () => {
     await expect(
       db.query("DELETE FROM frame_operation_vehicles"),
     ).rejects.toThrow("Eingesetzte Fahrzeuge lassen sich nicht löschen");
+    // Seit den Aufenthalten im Bereitstellungsraum hält schon deren
+    // Fremdschlüssel TRUNCATE auf; mit CASCADE greift die Sperre.
     await expect(db.query("TRUNCATE frame_operation_vehicles")).rejects.toThrow(
-      "Eingesetzte Fahrzeuge lassen sich nicht löschen",
+      /referenced in a foreign key/,
     );
+    await expect(
+      db.query("TRUNCATE frame_operation_vehicles CASCADE"),
+    ).rejects.toThrow(/lassen sich nicht löschen/);
   });
 
   it("keeps the vehicle deployed when its Kartenzeichen is deleted", async () => {

@@ -251,3 +251,33 @@ describe("StationCard with an Art", () => {
     expect(screen.queryByText("Stelle")).toBeNull();
   });
 });
+
+describe("StationCard of a Bereitstellungsraum", () => {
+  it("links to its Raumansicht without opening a Stärkemeldung", async () => {
+    const onClick = vi.fn();
+    render(
+      // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: steht für die Karte, die einen Klick fängt
+      <div onClick={onClick}>
+        <StationCard
+          station={{
+            id: "s1",
+            name: "BR Nord",
+            kind: "bereitstellungsraum",
+            roomHref: "/rahmeneinsaetze/op1/bereitstellung/s1",
+            reports: [],
+          }}
+          now={0}
+          onRename={vi.fn()}
+        />
+      </div>,
+    );
+
+    const link = screen.getByRole("link", { name: "Raumansicht öffnen" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/rahmeneinsaetze/op1/bereitstellung/s1",
+    );
+    await userEvent.click(link);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});

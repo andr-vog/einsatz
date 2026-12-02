@@ -24,6 +24,8 @@ export type FrameOperationLogKind =
   | "einsatz-wieder-geöffnet"
   | "fahrzeug-zugewiesen"
   | "fahrzeug-zurück-im-pool"
+  | "fahrzeug-angenommen"
+  | "fahrzeug-abgegangen"
   | "abschnitt-angelegt"
   | "abschnitt-umbenannt"
   | "dienst-vorbereitet"
