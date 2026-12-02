@@ -468,6 +468,12 @@ export function SituationWorkspace({
   };
 
   const stationsTotal = totalOf(stations.map((s) => s.reports));
+  // Der in der Einsatzmaske gewählte Einsatz, solange er offen ist: oben in
+  // der Fahrzeugdisposition des Rasters.
+  const chosenOpen = openIncidents.find((i) => i.id === selectedIncidentId);
+  const currentIncident = chosenOpen
+    ? { id: chosenOpen.id, number: chosenOpen.number, title: chosenOpen.title }
+    : null;
   // Die Einsätze, wie Einsatzpanel, Einsatzleiste und Einsatzmaske sie zeigen.
   const incidentProps: IncidentPanelProps = {
     ...incidents,
@@ -691,6 +697,7 @@ export function SituationWorkspace({
                 }))}
                 onAssignIncident={incidents.onAssign}
                 onReturnToPool={incidents.onReturnToPool}
+                dispatch={grid ? { incident: currentIncident } : undefined}
               />
             </Box>
 
@@ -706,7 +713,7 @@ export function SituationWorkspace({
               py="sm"
             >
               {grid ? (
-                <IncidentList {...incidentProps} columns />
+                <IncidentList {...incidentProps} columns acceptsVehicles />
               ) : (
                 <IncidentPanel {...incidentProps} />
               )}

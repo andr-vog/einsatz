@@ -2,7 +2,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { entry } from "@/journal/JournalEntry.fixtures";
-import { render, screen, within } from "@/test/render";
+import { dataTransfer } from "@/test/data-transfer";
+import { fireEvent, render, screen, waitFor, within } from "@/test/render";
 import {
   changedSinceOpened,
   IncidentList,
@@ -709,6 +710,39 @@ describe("changedSinceOpened", () => {
       );
 
       expect(onNew).toHaveBeenCalled();
+    });
+
+    it("assigns a vehicle dropped onto an open Einsatz, but not onto a closed one", async () => {
+      const onAssign = vi.fn(async () => ({}));
+      render(
+        <IncidentList
+          {...props({
+            incidents: [
+              incident(),
+              incident({ id: "i2", number: 2, title: "Sturz", closed: true }),
+            ],
+            vehicles: [vehicle({ incidentId: null })],
+            onAssign,
+            showClosed: true,
+          })}
+          columns
+          acceptsVehicles
+        />,
+      );
+      const dropOn = (name: RegExp) => {
+        const target = screen.getByRole("button", { name }).closest("li");
+        if (!target) throw new Error("keine Zeile");
+        const transfer = dataTransfer();
+        transfer.setData("application/x-einsatz-fahrzeug", "v1");
+        fireEvent.dragOver(target, { dataTransfer: transfer });
+        fireEvent.drop(target, { dataTransfer: transfer });
+      };
+
+      dropOn(/^E 2 /);
+      dropOn(/^E 1 /);
+
+      await waitFor(() => expect(onAssign).toHaveBeenCalledTimes(1));
+      expect(onAssign).toHaveBeenCalledWith("v1", "i1");
     });
   });
 });
