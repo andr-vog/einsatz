@@ -574,8 +574,26 @@ describe("VehiclePanel", () => {
     ).toBeVisible();
   });
 
-  it("says so when no vehicle is deployed yet", () => {
+  it("names the next step when no vehicle is deployed yet", () => {
     setup({ vehicles: [] });
+    expect(
+      screen.getByText(
+        "Noch kein Fahrzeug eingesetzt. Mit „Fahrzeug einsetzen“ eines aus den Stammdaten einsetzen.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("names the button of a Einzeleinsatz in the hint", () => {
+    setup({ vehicles: [], singleIncident: true });
+    expect(
+      screen.getByText(
+        "Noch kein Fahrzeug eingesetzt. Mit „Fahrzeug hinzufügen“ eines aus den Stammdaten einsetzen.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("only says so when the user cannot deploy a vehicle", () => {
+    setup({ vehicles: [], canLead: false });
     expect(screen.getByText("Noch kein Fahrzeug eingesetzt.")).toBeVisible();
   });
 });

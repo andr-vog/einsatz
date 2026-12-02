@@ -106,6 +106,20 @@ describe("IncidentPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the next step when there is no Einsatz yet", () => {
+    render(<IncidentPanel {...props({ incidents: [] })} />);
+    expect(
+      screen.getByText(
+        "Noch kein Einsatz. Mit „Neuer Einsatz“ den ersten anlegen.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("only says so when no Einsatz can be created", () => {
+    render(<IncidentPanel {...props({ incidents: [], readOnly: true })} />);
+    expect(screen.getByText("Noch kein Einsatz.")).toBeVisible();
+  });
+
   it("lists the open Einsätze with their vehicles and status, the closed ones only on request", async () => {
     const p = props({
       incidents: [

@@ -121,6 +121,16 @@ describe("StrengthPanel", () => {
 
     expect(screen.queryByRole("region", { name: "Summe" })).toBeNull();
     expect(screen.getByRole("button", { name: "+ Stelle" })).toBeVisible();
+    expect(
+      screen.getByText(
+        "Noch keine Stelle. Stellen sind Orte mit eigener Stärke, etwa eine UHS oder ein Bereitstellungsraum.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("drops the hint once there is a Stelle", () => {
+    setup({ stations: [uhst3(report())] });
+    expect(screen.queryByText(/^Noch keine Stelle/)).toBeNull();
   });
 
   it("shows the Summenverlauf in place of the Stellen and goes back", async () => {

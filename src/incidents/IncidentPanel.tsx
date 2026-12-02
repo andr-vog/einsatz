@@ -360,7 +360,9 @@ export function IncidentList(
             ? "Kein Einsatz in diesem Abschnitt."
             : open.length === 0 && incidents.length > 0
               ? "Kein offener Einsatz."
-              : "Noch kein Einsatz."}
+              : canCreate && !readOnly
+                ? "Noch kein Einsatz. Mit „Neuer Einsatz“ den ersten anlegen."
+                : "Noch kein Einsatz."}
         </Text>
       ) : (
         <Box className="incident-groups">

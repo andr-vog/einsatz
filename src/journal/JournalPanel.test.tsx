@@ -134,6 +134,26 @@ describe("JournalPanel", () => {
     ]);
   });
 
+  it("says how to show the entries when all of them are hidden as automatic", async () => {
+    setup({
+      entries: [
+        entry({
+          id: "a",
+          number: 1,
+          type: "rahmeneinsatz-eröffnet",
+          text: "eröffnet",
+        }),
+      ],
+    });
+    const hint =
+      "Nur automatische Einträge. Zum Zeigen „Automatische ausblenden“ abwählen.";
+    expect(screen.queryByText(hint)).toBeNull();
+
+    await userEvent.click(screen.getByLabelText(/automatische ausblenden/i));
+
+    expect(screen.getByText(hint)).toBeVisible();
+  });
+
   it("hands out the Neuer Eintrag field through newEntryRef", () => {
     const newEntryRef = createRef<HTMLTextAreaElement>();
     setup({ newEntryRef });
