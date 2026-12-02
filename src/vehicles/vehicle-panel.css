@@ -26,8 +26,12 @@
    am unteren Rand der Spalte sichtbar. */
 .chosen-strength {
   position: sticky;
-  bottom: 0;
-  padding-block: 6px;
+  /* Bis über den unteren Innenabstand der Spalte, sonst scheint die Liste
+     darunter durch. */
+  bottom: calc(var(--mantine-spacing-sm) * -1);
+  padding-top: 6px;
+  padding-bottom: calc(6px + var(--mantine-spacing-sm));
+  margin-bottom: calc(var(--mantine-spacing-sm) * -1);
   background-color: var(--mantine-color-body);
   border-top: 1px solid var(--mantine-color-default-border);
 }

@@ -4,10 +4,11 @@ import { getDb } from "@/server/db/pg";
 import { isUuid } from "@/server/db/uuid";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
-import { listOrganizationalUnits } from "@/server/masterdata/organizational-units";
-import { activeVehicleTypeNames } from "@/server/masterdata/vehicle-types";
-import { listVehicles } from "@/server/masterdata/vehicles";
-import { listStagingStays } from "@/server/staging/staging-stays";
+import {
+  arrivalChoices,
+  listStagingStays,
+  stayView,
+} from "@/server/staging/staging-stays";
 import { listStations } from "@/server/strength/stations";
 import { StagingRoomView } from "@/staging/StagingRoomView";
 import {
@@ -37,8 +38,6 @@ export default async function BereitstellungsraumPage({
   const room = rooms.find((s) => s.id === stationId);
   if (!room) notFound();
 
-  const units = await listOrganizationalUnits(db);
-  const unitName = new Map(units.map((u) => [u.id, u.name]));
   const stays = (await listStagingStays(db, id)).filter(
     (s) => s.stationId === room.id,
   );
@@ -49,38 +48,14 @@ export default async function BereitstellungsraumPage({
       frameOperationName={frameOperation.name}
       room={{ id: room.id, name: room.name }}
       readOnly={frameOperation.status === "closed"}
-      stays={stays.map((s) => ({
-        id: s.id,
-        callSign: s.callSign,
-        vehicleType: s.vehicleType,
-        organizationalUnitName: s.organizationalUnitName,
-        crew: s.crew,
-        foreign: s.foreign,
-        arrivedAt: s.arrivedAt.toISOString(),
-        contactName: s.contactName,
-        contactPhone: s.contactPhone,
-        note: s.note,
-        departedAt: s.departedAt?.toISOString() ?? null,
-        departure: s.departure,
-      }))}
+      stays={stays.map(stayView)}
       incidents={(await listIncidents(db, id))
         .filter((i) => !i.closedAt)
         .map((i) => ({ id: i.id, number: i.number, title: i.title }))}
       otherRooms={rooms
         .filter((r) => r.id !== room.id)
         .map((r) => ({ id: r.id, name: r.name }))}
-      vehicleTypes={await activeVehicleTypeNames(db)}
-      knownVehicles={(await listVehicles(db))
-        .filter((v) => v.active)
-        .map((v) => ({
-          callSign: v.callSign,
-          vehicleType: v.vehicleType,
-          organizationalUnitName: v.organizationalUnitId
-            ? (unitName.get(v.organizationalUnitId) ?? null)
-            : null,
-          crew: v.defaultCrew,
-        }))}
-      organizationalUnitNames={units.filter((u) => u.active).map((u) => u.name)}
+      {...(await arrivalChoices(db))}
       onAccept={acceptVehicleAction.bind(null, id, room.id)}
       onDepart={departVehicleAction}
     />

@@ -690,3 +690,12 @@ describe("VehiclePanel als Fahrzeugdisposition (Raster)", () => {
     expect(props.onAssignIncident).not.toHaveBeenCalled();
   });
 });
+
+describe("VehiclePanel with a Bereitstellungsraum", () => {
+  it("marks a vehicle that stands in a Bereitstellungsraum", () => {
+    setup({ vehicles: [{ ...RTW, stagingRoomName: "BR Nord" }, KTW] });
+
+    expect(within(row("RK 83/1")).getByText("im BR Nord")).toBeVisible();
+    expect(within(row("RK 85/1")).queryByText(/^im /)).toBeNull();
+  });
+});

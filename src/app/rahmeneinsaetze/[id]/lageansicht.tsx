@@ -42,6 +42,11 @@ import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { listSections } from "@/server/sections/sections";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
+import {
+  arrivalChoices,
+  listStagingStays,
+  stayView,
+} from "@/server/staging/staging-stays";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { traccar } from "@/server/traccar/traccar";
@@ -102,6 +107,7 @@ import {
 } from "./map-symbol-actions";
 import { assignMemberAction, unassignMemberAction } from "./member-actions";
 import { createSectionAction, renameSectionAction } from "./section-actions";
+import { acceptVehicleAction, departVehicleAction } from "./staging-actions";
 import {
   annulStrengthReportAction,
   correctStrengthReportAction,
@@ -270,6 +276,19 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         number: r.number,
       })),
   }));
+  // Bereitstellungsräume (Spezifikation 19): Reiter im Raster und „im BR
+  // Nord“ an den Fahrzeugen.
+  const rooms = (await listStations(db, frameOperation.id))
+    .filter((s) => s.kind === "bereitstellungsraum")
+    .map((s) => ({ id: s.id, name: s.name }));
+  const stays =
+    rooms.length > 0 ? await listStagingStays(db, frameOperation.id) : [];
+  const roomName = new Map(rooms.map((r) => [r.id, r.name]));
+  const roomOfVehicle = new Map(
+    stays
+      .filter((s) => !s.departedAt)
+      .map((s) => [s.vehicleId, roomName.get(s.stationId) ?? null]),
+  );
   const vehicles = (
     await listFrameOperationVehicles(db, frameOperation.id)
   ).map((v) => ({
@@ -283,6 +302,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     speechRequest: v.speechRequest,
     mapSymbolId: v.mapSymbolId,
     incidentId: v.incidentId,
+    stagingRoomName: roomOfVehicle.get(v.id) ?? null,
   }));
   const incidentEntries = await listIncidentEntriesOf(db, frameOperation.id);
   const incidents = (await listIncidents(db, frameOperation.id)).map((i) => ({
@@ -345,6 +365,17 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
           : null
       }
       currentUsername={user.username}
+      staging={
+        rooms.length > 0
+          ? {
+              rooms,
+              stays: stays.map(stayView),
+              ...(await arrivalChoices(db)),
+              onAccept: acceptVehicleAction.bind(null, frameOperation.id),
+              onDepart: departVehicleAction,
+            }
+          : undefined
+      }
       viewLinks={viewLinks}
       // Ansichtslinks eines abgeschlossenen funktionieren nicht mehr.
       canShare={canLead && frameOperation.status !== "closed"}

@@ -36,6 +36,7 @@ import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 import type { GeoHit } from "@/server/geocoder/geocoder";
+import { StagingPanel, type StagingPanelProps } from "@/staging/StagingPanel";
 import { type StationView, StrengthPanel } from "@/strength/StrengthPanel";
 import type { StrengthValues } from "@/strength/strength";
 import { totalOf } from "@/strength/total";
@@ -85,6 +86,8 @@ import { chooseInitialView, type LatLng, type MapView } from "./view";
 
 /** Die Reiter rechts im Raster des Hauptfensters (Spezifikation 18). */
 const GRID_TABS: MainView[] = ["etb", "strength"];
+/** Mit Bereitstellungsraum dazu der Reiter „Bereitstellung“. */
+const GRID_TABS_WITH_STAGING: MainView[] = ["etb", "strength", "staging"];
 
 /** Die Höhe der Einsatzleiste im Raster, in px; verstellbar, je Browser gemerkt. */
 const INCIDENT_STRIP = { initial: 240, min: 120, max: 640 };
@@ -120,6 +123,11 @@ export interface SituationWorkspaceProps
   onChangePlannedStart?:
     | ((plannedStart: string) => Promise<ActionResult>)
     | null;
+  /**
+   * Die Bereitstellungsräume mit ihren Aufenthalten (Spezifikation 19); der
+   * Reiter „Bereitstellung“ erscheint im Raster nur, wenn es einen gibt.
+   */
+  staging?: Omit<StagingPanelProps, "readOnly" | "incidents">;
   /** Nutzername des angemeldeten Nutzers; eigene ETB-Einträge zählen nicht als neu. */
   currentUsername: string;
   viewLinks: ViewLinkItem[];
@@ -223,6 +231,7 @@ export function SituationWorkspace({
   single = false,
   onExpand = null,
   currentUsername,
+  staging,
   viewLinks,
   onCreateViewLink,
   onDeleteViewLink,
@@ -396,10 +405,17 @@ export function SituationWorkspace({
   // EDP (Spezifikation 18): Einsatzmaske, Fahrzeuge und rechts ETB oder
   // Stärke nebeneinander, darunter die Einsätze.
   const grid = mapElsewhere && !single;
+  const gridTabs =
+    (staging?.rooms.length ?? 0) > 0 ? GRID_TABS_WITH_STAGING : GRID_TABS;
   useEffect(() => {
-    const away = grid ? !GRID_TABS.includes(mainView) : mainView === "map";
+    // Ohne Raster gibt es keinen Reiter „Bereitstellung“.
+    if (!grid && mainView === "staging") {
+      selectMainView("etb");
+      return;
+    }
+    const away = grid ? !gridTabs.includes(mainView) : mainView === "map";
     if (mapElsewhere && away) selectMainView("etb");
-  }, [mapElsewhere, grid, mainView, selectMainView]);
+  }, [mapElsewhere, grid, gridTabs, mainView, selectMainView]);
   const [stripHeight, setStripHeight] = useLocalStorage({
     key: "einsatz:einsatzleiste-hoehe",
     defaultValue: INCIDENT_STRIP.initial,
@@ -652,6 +668,30 @@ export function SituationWorkspace({
               />
             </Box>
 
+            {grid && staging && (
+              <Box
+                className="staging-pane"
+                data-view="staging"
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflow: "auto",
+                  display: mainView === "staging" ? undefined : "none",
+                }}
+                py="sm"
+              >
+                <StagingPanel
+                  {...staging}
+                  readOnly={status === "closed"}
+                  incidents={openIncidents.map((i) => ({
+                    id: i.id,
+                    number: i.number,
+                    title: i.title,
+                  }))}
+                />
+              </Box>
+            )}
+
             <Box
               className="vehicles-pane"
               data-view="vehicles"
@@ -741,7 +781,7 @@ export function SituationWorkspace({
                     activeView={mainView}
                     onSelect={selectMainView}
                     newEtbEntries={newEtbEntries}
-                    views={GRID_TABS}
+                    views={gridTabs}
                   />
                 </Box>
               </>

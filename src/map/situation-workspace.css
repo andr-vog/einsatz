@@ -39,6 +39,7 @@
    klebt. */
 .etb-pane,
 .strength-pane,
+.staging-pane,
 .vehicles-pane,
 .incidents-pane {
   padding-inline: 16px;
@@ -258,7 +259,8 @@
   }
 
   [data-grid] .etb-pane,
-  [data-grid] .strength-pane {
+  [data-grid] .strength-pane,
+  [data-grid] .staging-pane {
     grid-area: right;
   }
 
