@@ -20,6 +20,7 @@ import { type FormEvent, type MouseEvent, useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
+import { IconButton } from "@/app/IconButton";
 import { useActionRunner } from "@/app/useActionRunner";
 import { incidentLabel } from "@/incidents/incident";
 import { LiveDot } from "@/map/LiveDot";
@@ -753,12 +754,12 @@ function VehicleRow({
             {!readOnly && (
               <Menu position="bottom-end" withinPortal={false}>
                 <Menu.Target>
-                  <ActionIcon
+                  <IconButton
                     variant="subtle"
-                    aria-label={`Aktionen für ${vehicle.callSign}`}
+                    label={`Aktionen für ${vehicle.callSign}`}
                   >
                     <IconDots size={18} />
-                  </ActionIcon>
+                  </IconButton>
                 </Menu.Target>
                 <Menu.Dropdown>
                   {!single && (

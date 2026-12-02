@@ -1,9 +1,10 @@
 "use client";
 
-import { ActionIcon, List, Menu, Text } from "@mantine/core";
+import { List, Menu, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import { IconButton } from "@/app/IconButton";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 
 export interface FrameOperationLifecycleActionsProps {
@@ -44,13 +45,13 @@ export function FrameOperationLifecycleActions({
     <>
       <Menu position="bottom-end" withinPortal>
         <Menu.Target>
-          <ActionIcon
+          <IconButton
             variant="subtle"
             color="gray"
-            aria-label="Rahmeneinsatz-Aktionen"
+            label="Rahmeneinsatz-Aktionen"
           >
             ⋯
-          </ActionIcon>
+          </IconButton>
         </Menu.Target>
         <Menu.Dropdown>
           {status === "planned" && (

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ActionIcon,
   Anchor,
   Badge,
   Button,
@@ -18,6 +17,7 @@ import Link from "next/link";
 import { useId } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import { IconButton } from "@/app/IconButton";
 import { StrengthFigures } from "./StrengthFigures";
 import type { StationView } from "./StrengthPanel";
 import {
@@ -122,17 +122,17 @@ export function StationCard({
               stale={isReportStale(latest, now)}
             />
           )}
-          <ActionIcon
+          <IconButton
             variant="subtle"
             color="gray"
-            aria-label={`${station.name} umbenennen`}
+            label={`${station.name} umbenennen`}
             onClick={(e) => {
               e.stopPropagation();
               onRename();
             }}
           >
             <IconPencil size={16} />
-          </ActionIcon>
+          </IconButton>
         </Group>
       </Group>
       {latest ? (

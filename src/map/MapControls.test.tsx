@@ -27,6 +27,16 @@ describe("MapControls", () => {
     ).toEqual(["Zum Standard-Ausschnitt zurück"]);
   });
 
+  it("says on hover what the lock does", async () => {
+    renderControls({ onToggleLock: vi.fn() });
+    await userEvent.hover(
+      screen.getByRole("button", { name: "Karte sperren" }),
+    );
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Sperren: Die Karte springt nicht mehr von sich aus.",
+    );
+  });
+
   it("returns to the default view", async () => {
     const { onReturnToDefault } = renderControls();
     await userEvent.click(

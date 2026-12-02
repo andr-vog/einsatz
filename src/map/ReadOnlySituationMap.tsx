@@ -1,9 +1,10 @@
 "use client";
 
-import { ActionIcon, Badge, Box } from "@mantine/core";
+import { Badge, Box } from "@mantine/core";
 import { IconHome } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useMemo } from "react";
+import { IconButton } from "@/app/IconButton";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 import type { MapAdapterFactory } from "./adapter";
 import { type StatefulSymbol, toPlacedSymbols } from "./placed-symbols";
@@ -162,20 +163,20 @@ export function ReadOnlySituationMap({
           Verbindung getrennt
         </Badge>
       )}
-      <ActionIcon
+      <IconButton
         pos="absolute"
         bottom={homeButtonBottom}
         right={16}
         size="xl"
         radius="xl"
         variant="default"
-        aria-label="Zum Standard-Ausschnitt zurück"
+        label="Zum Standard-Ausschnitt zurück"
         disabled={!frameOperationDefaultView}
         style={{ zIndex: 500, boxShadow: "var(--mantine-shadow-md)" }}
         onClick={returnToDefaultView}
       >
         <IconHome size={22} />
-      </ActionIcon>
+      </IconButton>
       {children}
     </Box>
   );
