@@ -80,6 +80,7 @@ export function IncidentMask(props: IncidentMaskProps) {
           incident={selected}
           openIncidents={incidents.filter((i) => !i.closed)}
           hideBack
+          hideVehicles
         />
       </Stack>
     );

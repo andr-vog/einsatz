@@ -201,4 +201,11 @@ describe("IncidentMask", () => {
 
     expect(screen.queryByRole("button", { name: "Neuer Einsatz" })).toBeNull();
   });
+
+  it("leaves the vehicles of the chosen Einsatz to the Fahrzeugdisposition beside it", () => {
+    render(<IncidentMask {...props({ selectedId: "i1" })} />);
+
+    expect(screen.queryByRole("region", { name: "Fahrzeuge" })).toBeNull();
+    expect(screen.queryByText("Fahrzeug zuweisen")).toBeNull();
+  });
 });

@@ -545,6 +545,8 @@ export function IncidentDetail(
     openIncidents: IncidentView[];
     /** Ohne den Pfeil zurück; die Einsatzmaske hat ihren eigenen. */
     hideBack?: boolean;
+    /** Ohne Fahrzeuge; im Raster disponiert die Fahrzeugdisposition daneben. */
+    hideVehicles?: boolean;
   },
 ) {
   const { incident, vehicles, readOnly, canLead } = props;
@@ -652,56 +654,58 @@ export function IncidentDetail(
         </Group>
       )}
 
-      <Stack gap="xs" component="section" aria-label="Fahrzeuge">
-        <Text fw={600} size="sm">
-          Fahrzeuge
-        </Text>
-        {assigned.length === 0 ? (
-          <Text c="dimmed" size="sm">
-            Kein Fahrzeug zugewiesen.
+      {!props.hideVehicles && (
+        <Stack gap="xs" component="section" aria-label="Fahrzeuge">
+          <Text fw={600} size="sm">
+            Fahrzeuge
           </Text>
-        ) : (
-          assigned.map((v) => (
-            <Group key={v.id} justify="space-between" wrap="nowrap">
-              <Text size="sm">{v.callSign}</Text>
-              <Group gap={4} wrap="nowrap">
-                <StatusControl
-                  status={v.status}
-                  readOnly={readOnly}
-                  busy={action.busy}
-                  onSetStatus={(status) =>
-                    run(() => props.onSetStatus(v.id, status))
-                  }
-                  onRequestSpeech={(request) =>
-                    run(() => props.onRequestSpeech(v.id, request))
-                  }
-                />
-                {changeable && (
-                  <Button
-                    size="compact-xs"
-                    variant="light"
-                    disabled={action.busy}
-                    aria-label={`${v.callSign} zurück in den Pool`}
-                    onClick={() => run(() => props.onReturnToPool(v.id))}
-                  >
-                    Zurück in den Pool
-                  </Button>
-                )}
+          {assigned.length === 0 ? (
+            <Text c="dimmed" size="sm">
+              Kein Fahrzeug zugewiesen.
+            </Text>
+          ) : (
+            assigned.map((v) => (
+              <Group key={v.id} justify="space-between" wrap="nowrap">
+                <Text size="sm">{v.callSign}</Text>
+                <Group gap={4} wrap="nowrap">
+                  <StatusControl
+                    status={v.status}
+                    readOnly={readOnly}
+                    busy={action.busy}
+                    onSetStatus={(status) =>
+                      run(() => props.onSetStatus(v.id, status))
+                    }
+                    onRequestSpeech={(request) =>
+                      run(() => props.onRequestSpeech(v.id, request))
+                    }
+                  />
+                  {changeable && (
+                    <Button
+                      size="compact-xs"
+                      variant="light"
+                      disabled={action.busy}
+                      aria-label={`${v.callSign} zurück in den Pool`}
+                      onClick={() => run(() => props.onReturnToPool(v.id))}
+                    >
+                      Zurück in den Pool
+                    </Button>
+                  )}
+                </Group>
               </Group>
-            </Group>
-          ))
-        )}
-        {changeable && (
-          <AssignSelect
-            vehicles={vehicles.filter((v) => v.incidentId !== incident.id)}
-            openIncidents={props.openIncidents}
-            busy={action.busy}
-            onAssign={(vehicleId) =>
-              run(() => props.onAssign(vehicleId, incident.id))
-            }
-          />
-        )}
-      </Stack>
+            ))
+          )}
+          {changeable && (
+            <AssignSelect
+              vehicles={vehicles.filter((v) => v.incidentId !== incident.id)}
+              openIncidents={props.openIncidents}
+              busy={action.busy}
+              onAssign={(vehicleId) =>
+                run(() => props.onAssign(vehicleId, incident.id))
+              }
+            />
+          )}
+        </Stack>
+      )}
 
       <Stack gap="xs" component="section" aria-label={`ETB ${label}`}>
         <Text fw={600} size="sm">
