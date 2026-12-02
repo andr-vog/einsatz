@@ -7,7 +7,8 @@ export const SHOW_END: ScrollIntoViewOptions = { block: "end" };
 /**
  * Hält das ETB am letzten Eintrag wie einen Chat: beim Sichtbarwerden, nach
  * `scrollToEnd` und bei einem neuen Eintrag, solange das Listenende zu sehen
- * war. Wer hochgescrollt hat, bleibt, wo er ist.
+ * war, und wenn sich die Größe der Liste ändert, solange es am Ende war. Wer
+ * hochgescrollt hat, bleibt, wo er ist.
  */
 export function useScrollToEnd(
   visible: boolean,
@@ -24,7 +25,19 @@ export function useScrollToEnd(
       endInView.current = observations.at(-1)?.isIntersecting ?? false;
     });
     observer.observe(endRef.current);
-    return () => observer.disconnect();
+    // Ändert die Liste ihre Größe (etwa das Raster des Hauptfensters macht
+    // sie kürzer), bleibt sie am Ende, wenn sie vorher dort war. Der
+    // ResizeObserver meldet vor dem IntersectionObserver, `endInView` gilt
+    // also noch für die alte Größe.
+    const list = endRef.current.parentElement;
+    const resized = new ResizeObserver(() => {
+      if (endInView.current) scrollToEnd(endRef.current, newEntryRef.current);
+    });
+    if (list) resized.observe(list);
+    return () => {
+      observer.disconnect();
+      resized.disconnect();
+    };
   }, []);
 
   useEffect(() => {

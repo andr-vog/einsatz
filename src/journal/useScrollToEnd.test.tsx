@@ -34,6 +34,8 @@ describe("useScrollToEnd", () => {
   let scrollIntoView: MockInstance<Element["scrollIntoView"]>;
   /** Meldet Beobachtungen des Listenendes, älteste zuerst, in einem Aufruf. */
   let reportEndVisible: (...visible: boolean[]) => void;
+  /** Meldet, dass die Liste ihre Größe geändert hat. */
+  let reportResize: () => void;
 
   beforeEach(() => {
     scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
@@ -51,6 +53,17 @@ describe("useScrollToEnd", () => {
                 this as unknown as IntersectionObserver,
               ),
             );
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          reportResize = () =>
+            act(() => callback([], this as unknown as ResizeObserver));
         }
         observe() {}
         disconnect() {}
@@ -134,6 +147,27 @@ describe("useScrollToEnd", () => {
     scrollIntoView.mockClear();
 
     rerender(<Journal lastEntryId="e2" />);
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  // Etwa wenn das Raster des Hauptfensters das ETB nach dem Öffnen kürzer macht.
+  it("stays at the end when the list changes size while its end was in view", () => {
+    render(<Journal />);
+    reportEndVisible(true);
+    scrollIntoView.mockClear();
+
+    reportResize();
+
+    expectScrolledToEnd();
+  });
+
+  it("stays where it was scrolled to when the list changes size", () => {
+    render(<Journal />);
+    reportEndVisible(false);
+    scrollIntoView.mockClear();
+
+    reportResize();
 
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
