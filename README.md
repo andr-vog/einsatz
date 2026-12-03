@@ -145,7 +145,7 @@ Einrichtung einer Authenticator-App.
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
 | `BACKUP_DIR`       | Optional. Ablage der Sicherungen von `npm run backup`; Standard `data/backups`, im Container `/data/backups`. |
 | `BACKUP_KEEP`      | Optional. Wie viele Sicherungen `npm run backup` behält, Standard 14. |
-| `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`. Ohne sie sind die Traccar-Funktionen ausgeblendet. |
+| `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`, ohne Zugangsdaten oder Query. Ohne sie sind die Traccar-Funktionen ausgeblendet. `http://` nur im abgeschotteten internen Netz; in Produktion warnt der Start sonst. Traccar nimmt den Token für die Sitzung nur als Query-Parameter an (`/api/session?token=…`); Zugriffslogs auf dem Weg dorthin sollten Query-Strings daher nicht mitschreiben. |
 | `TRACCAR_TOKEN`    | Traccar-Zugriffstoken. Nötig mit `TRACCAR_URL`, außer `TRACCAR_USER` und `TRACCAR_PASSWORD` sind gesetzt. |
 | `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
 | `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt und die Wiederherstellungscodes als HMAC in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |

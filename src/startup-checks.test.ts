@@ -4,6 +4,7 @@ import {
   checkProxySettings,
   refuseToStartWithoutAuthKey,
   refuseToStartWithoutTiles,
+  warnAboutPlainTraccar,
   warnWithoutWhat3Words,
 } from "./startup-checks";
 
@@ -115,5 +116,44 @@ describe("checkProxySettings", () => {
     checkProxySettings();
     expect(exit).toHaveBeenCalledWith(1);
     expect(String(logged.mock.calls[0])).toMatch(/TRUSTED_PROXY_HOPS/);
+  });
+});
+
+describe("warnAboutPlainTraccar", () => {
+  function traccarAt(url: string) {
+    vi.stubEnv("TRACCAR_URL", url);
+    vi.stubEnv("TRACCAR_TOKEN", "SECRET42");
+    vi.stubEnv("TRACCAR_USER", "");
+    vi.stubEnv("TRACCAR_PASSWORD", "");
+  }
+
+  it("warns in production about a Traccar reached over http://, without the token", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    traccarAt("http://traccar:8082");
+    warnAboutPlainTraccar();
+    expect(exit).not.toHaveBeenCalled();
+    expect(String(warned.mock.calls[0])).toMatch(/TRACCAR_URL/);
+    expect(String(warned.mock.calls[0])).not.toMatch(/SECRET42/);
+  });
+
+  it.each([
+    ["over https://", "production", "https://traccar.example"],
+    ["in development", "development", "http://traccar:8082"],
+    ["without Traccar", "production", ""],
+  ])("says nothing %s", (_, nodeEnv, url) => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", nodeEnv);
+    traccarAt(url);
+    if (!url) vi.stubEnv("TRACCAR_TOKEN", "");
+    warnAboutPlainTraccar();
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("leaves a broken configuration to the Traccar start, which reports it", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    traccarAt("kaputt");
+    warnAboutPlainTraccar();
+    expect(exit).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalled();
   });
 });

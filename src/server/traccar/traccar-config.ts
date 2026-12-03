@@ -24,14 +24,20 @@ export function traccarConfig(): TraccarConfig | null {
       "TRACCAR_URL ist nicht gesetzt, aber Traccar-Zugangsdaten sind es.",
     );
   }
+  // Die Meldungen wiederholen die URL nicht: Sie könnte ein Geheimnis tragen.
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    throw new Error(`TRACCAR_URL ist keine gültige URL: ${url}`);
+    throw new Error("TRACCAR_URL ist keine gültige URL.");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("TRACCAR_URL muss mit http:// oder https:// beginnen.");
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error(
+      "TRACCAR_URL ist nur die Basis-URL; Zugangsdaten gehören in TRACCAR_TOKEN bzw. TRACCAR_USER und TRACCAR_PASSWORD.",
+    );
   }
   const base = url.replace(/\/+$/, "");
   if (token) return { url: base, credentials: { token } };
@@ -41,4 +47,14 @@ export function traccarConfig(): TraccarConfig | null {
       ? "TRACCAR_USER ist gesetzt, TRACCAR_PASSWORD fehlt."
       : "Für Traccar fehlt TRACCAR_TOKEN oder TRACCAR_USER mit TRACCAR_PASSWORD.",
   );
+}
+
+/**
+ * Warnung für eine Traccar-Anbindung über `http://`: Token bzw. Passwort,
+ * Sitzungs-Cookie und alle Positionen gehen dann unverschlüsselt über das
+ * Netz. Vertretbar nur in einem abgeschotteten internen Netz; sonst `null`.
+ */
+export function plainTraccarWarning(config: TraccarConfig): string | null {
+  if (!config.url.startsWith("http:")) return null;
+  return "TRACCAR_URL nutzt http://: Zugangsdaten und Positionen gehen unverschlüsselt über das Netz. Das ist nur in einem abgeschotteten internen Netz vertretbar (etwa im selben Docker-Netz); sonst https:// verwenden.";
 }
