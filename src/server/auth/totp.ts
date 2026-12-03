@@ -8,6 +8,7 @@ import {
   deleteChallenge,
   hashChallengeToken,
 } from "./login-challenges";
+import { passkeysRemovedNote, removeAllPasskeys } from "./passkeys";
 import {
   countRecoveryCodes,
   deleteRecoveryCodes,
@@ -430,7 +431,7 @@ async function usernameOf(db: Queryable, userId: string): Promise<string> {
 
 /**
  * Setzt die Zwei-Faktor-Anmeldung eines anderen Kontos zurück (Admin):
- * TOTP und Wiederherstellungscodes werden gelöscht, alle Sitzungen und
+ * TOTP, Wiederherstellungscodes und Passkeys werden gelöscht, alle Sitzungen und
  * Vor-Anmeldungen enden. Wo der zweite Faktor Pflicht ist, wird er bei der
  * nächsten Anmeldung neu eingerichtet.
  */
@@ -458,10 +459,11 @@ export async function resetTwoFactor(
     }
     const username = await clearTotp(tx, id);
     await revokeLoginsOfUser(tx, id);
+    const removed = await removeAllPasskeys(tx, id);
     await appendSystemLogEntry(tx, {
       kind: "2fa-zurückgesetzt",
       actor: actor.username,
-      text: `Zwei-Faktor-Anmeldung von „${username}“ zurückgesetzt`,
+      text: `Zwei-Faktor-Anmeldung von „${username}“ zurückgesetzt${passkeysRemovedNote(removed)}`,
     });
   });
 }

@@ -5,12 +5,14 @@ import type { Db } from "@/server/db/db";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
+import { enrollPasskey } from "@/test/passkey";
 import { enableTotp } from "@/test/totp";
 import {
   CHALLENGE_TTL_MS,
   createChallenge,
   findConfirmedEnrollment,
 } from "./login-challenges";
+import { listPasskeys } from "./passkeys";
 import { countRecoveryCodes } from "./recovery-codes";
 import { insertSession } from "./sessions";
 import {
@@ -472,6 +474,19 @@ describe("resetTwoFactor", () => {
       kind: "2fa-zurückgesetzt",
       actor: "chef",
       text: "Zwei-Faktor-Anmeldung von „anna“ zurückgesetzt",
+    });
+  });
+
+  it("removes the account's passkeys as well", async () => {
+    const db = await freshDb();
+    const { user } = await enrolledAnna(db);
+    await enrollPasskey(db, { id: user.id, username: "anna" });
+
+    await resetTwoFactor(db, user.id, CHEF);
+
+    expect(await listPasskeys(db, user.id)).toEqual([]);
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      text: "Zwei-Faktor-Anmeldung von „anna“ zurückgesetzt, 1 Passkey entfernt",
     });
   });
 

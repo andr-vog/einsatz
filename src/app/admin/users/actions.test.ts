@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { listPasskeys } from "@/server/auth/passkeys";
 import { findUserByUsername } from "@/server/auth/users";
 import {
   type ActAs,
@@ -35,6 +36,7 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
+import { enrollPasskey } from "@/test/passkey";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./actions";
 
@@ -72,6 +74,7 @@ expectEveryActionRequiresLogin(actions, {
     "unlockAccountAction",
     "resetTwoFactorAction",
     "createSetupLinkAction",
+    "removePasskeyAction",
   ],
   actAs,
 });
@@ -144,6 +147,20 @@ expectBadCallsRejected(
         (f) => actions.createSetupLinkAction(f.userId),
       ),
     ],
+    removePasskeyAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        actions.removePasskeyAction(NOT_A_UUID, NOT_A_UUID),
+      ),
+      rejects("a non-UUID Passkey-ID", INVALID_ID, (f) =>
+        actions.removePasskeyAction(f.userId, NOT_A_UUID),
+      ),
+      rejects("a passkey that does not exist", "Passkey nicht gefunden.", (f) =>
+        actions.removePasskeyAction(
+          f.userId,
+          "00000000-0000-4000-8000-000000000000",
+        ),
+      ),
+    ],
     setAccountActiveAction: [
       rejects("a non-UUID Konto-ID", INVALID_ID, () =>
         setAccountActiveAction(NOT_A_UUID, false),
@@ -178,6 +195,17 @@ describe("Einsatzleiter mobil", () => {
       token: expect.stringMatching(/^[\w-]{43}$/),
       expiresAt: expect.any(String),
     });
+  });
+});
+
+describe("removePasskeyAction", () => {
+  it("removes another account's passkey in the admin's name", async () => {
+    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    const bob = (await findUserByUsername(db, "bob"))!;
+    const passkey = await enrollPasskey(db, bob);
+
+    expect(await actions.removePasskeyAction(bob.id, passkey.id)).toEqual({});
+    expect(await listPasskeys(db, bob.id)).toEqual([]);
   });
 });
 
