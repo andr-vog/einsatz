@@ -18,6 +18,20 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 - **Fahrzeugarten werden in den Stammdaten gepflegt**; bei der Annahme ist zusätzlich **freie Eingabe** möglich.
 - **Abgang und Zugang werden einzeln protokolliert.** Ein Abgang „in anderen Bereitstellungsraum“ legt dort keine Annahme an; der andere Raum nimmt das Fahrzeug bei Eintreffen selbst an.
 
+## Entscheidungen (03.12.2026): Raumkonto
+
+- **Ein QR-Code meldet genau ein Gerät an.** Er ist nur einmal einlösbar und verfällt nach 30 Minuten ungenutzt; ein zweites Smartphone braucht einen neuen Code. Ein neuer Code macht nur den alten, noch nicht eingelösten ungültig, angemeldete Geräte bleiben angemeldet.
+- **Urheber ist nur der Raum.** ETB-Einträge eines Raumgeräts tragen „BR Nord“; das technische Protokoll nennt zusätzlich das Gerät („BR Nord · Raumgerät 2“).
+- **Angemeldet bis Sperren oder Abschluss.** Kein Zeitlimit; „Raumgeräte abmelden“ meldet alle Geräte des Raums ab, der Abschluss des Rahmeneinsatzes alle Geräte des Rahmeneinsatzes.
+
+## Ablauf Raumkonto
+
+1. Führung oder Admin wählt am Raum (Reiter „Stärke“ bzw. „Bereitstellung“) **„Raum-Smartphone anmelden“**. Ein Dialog zeigt den QR-Code, darunter den Link zum Abtippen und „gilt 30 Minuten, für ein Gerät“.
+2. Das Smartphone öffnet den Link (`/raum/anmelden/<code>`) und sieht „Als Raum-Smartphone für BR Nord anmelden?“ mit einem Knopf. Erst der Knopf löst den Code ein – Link-Vorschauen in Messengern verbrauchen ihn nicht.
+3. Danach steht im Browser des Geräts ein eigenes Sitzungs-Cookie (nur Pfad `/raum`, getrennt von Nutzer-Sitzungen), und es landet in der **Raumansicht** `/raum`: Liste im Raum, „Fahrzeug annehmen“, „Abgang“. Kein Weg zur Lageansicht, zu Stammdaten oder anderen Rahmeneinsätzen. Abgangsziel „an Einsatz“ zeigt nur Nummer und Stichwort; „in anderen Raum“ nur die Namen der Räume.
+4. Am Raum listet die Führung die Raumgeräte („Raumgerät 2 · angemeldet 09:12 · zuletzt 10:03“) und kann **alle abmelden**. Abmelden, ein ungültiger Code oder ein abgeschlossener Rahmeneinsatz führen das Gerät auf „Nicht mehr angemeldet“ mit dem Hinweis, einen neuen QR-Code zu holen.
+5. Das technische Protokoll hält fest: Code erzeugt (von wem), Gerät angemeldet, Geräte abgemeldet.
+
 ## Begriffe
 
 - **Bereitstellungsraum**: eine Stelle des Rahmeneinsatzes (wie eine UHS), Art „Bereitstellungsraum“, mit Name und optional Kartenzeichen. In der Vorbereitung anlegbar.
@@ -57,7 +71,7 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 - Neue Tabelle `staging_stays` (Aufenthalt): Raum (Stelle), Fahrzeug im Rahmeneinsatz, eingetroffen, abgegangen, Ziel (Art + Einsatz/Raum/Freitext), Ansprechpartner, Telefon, Bemerkung, Urheber. Nicht löschbar wie alles andere.
 - Stellen bekommen eine Art (`uhs`, `bereitstellungsraum`, …).
 - Fahrzeugarten werden eine Stammdatenliste (`vehicle_types`) statt der festen Liste im CHECK von `vehicles.vehicle_type`; bestehende Werte werden übernommen. Die Momentaufnahme in `operation_vehicles` bleibt Text, damit freie Eingaben möglich sind.
-- Raumkonten: an Rahmeneinsatz und Stelle gebunden, Anmeldung per Einmal-Token aus dem QR-Code, eigene Sitzung mit eng begrenzter Rolle.
+- Raumkonten: Tabelle `room_devices` je Stelle: Hash des Einmal-Codes mit Ablauf, nach dem Einlösen Hash des Sitzungs-Tokens, laufende Nummer („Raumgerät 2“), angelegt von/um, angemeldet um, zuletzt benutzt, abgemeldet von/um. Keine Nutzerzeile, keine Rolle in `users`; jede Raum-Action prüft Sitzung, Raum und Status des Rahmeneinsatzes selbst. Nicht löschbar.
 
 ## Sicherheit und Datenschutz
 
