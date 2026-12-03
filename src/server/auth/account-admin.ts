@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
@@ -34,9 +35,16 @@ export async function createAccount(
   );
   if (!username)
     throw new ValidationError("Der Nutzername darf nicht leer sein.");
-  assertPasswordText(input.password);
-  assertPasswordPolicy(input.password, username);
-  const passwordHash = await hashPassword(input.password);
+  // Einsatzleiter mobil meldet sich nur per Passkey an: ein Passwort, das
+  // niemand kennt, statt eines Start-Passworts.
+  const passkeyOnly = input.role === "einsatzleiter_mobil";
+  if (!passkeyOnly) {
+    assertPasswordText(input.password);
+    assertPasswordPolicy(input.password, username);
+  }
+  const passwordHash = await hashPassword(
+    passkeyOnly ? randomBytes(32).toString("base64url") : input.password,
+  );
   try {
     return await db.transaction(async (tx) => {
       const user = await insertUser(tx, {
@@ -267,15 +275,7 @@ function assertPasswordText(password: unknown): asserts password is string {
   }
 }
 
-/**
- * Eine Rolle, die sich vergeben lässt. Einsatzleiter mobil meldet sich nur
- * per Passkey an; bis es die gibt (Backlog 02, Schritt 3), bleibt sie zu.
- */
+/** Eine Rolle, die sich vergeben lässt. */
 function assertRole(role: unknown): asserts role is Role {
   if (!isRole(role)) throw new ValidationError("Unbekannte Rolle.");
-  if (role === "einsatzleiter_mobil") {
-    throw new ValidationError(
-      "Die Rolle Einsatzleiter mobil lässt sich erst mit der Anmeldung per Passkey vergeben.",
-    );
-  }
 }

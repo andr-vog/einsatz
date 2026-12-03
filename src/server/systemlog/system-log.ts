@@ -27,6 +27,7 @@ export type SystemLogKind =
   | "nutzer-entsperrt"
   | "nutzer-passkey-hinzugefügt"
   | "nutzer-passkey-entfernt"
+  | "nutzer-einrichtungslink-erzeugt"
   | "2fa-eingerichtet"
   | "2fa-abgeschaltet"
   | "2fa-zurückgesetzt"

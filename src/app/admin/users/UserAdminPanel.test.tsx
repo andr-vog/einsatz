@@ -53,6 +53,10 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
     onSetActive: vi.fn(async () => ({})),
     onUnlock: vi.fn(async () => ({})),
     onResetTwoFactor: vi.fn(async () => ({})),
+    onCreateSetupLink: vi.fn(async () => ({
+      token: "tok-123",
+      expiresAt: "2026-12-04T18:00:00Z",
+    })),
     ...over,
   };
   render(<UserAdminPanel {...props} />);
@@ -108,13 +112,99 @@ describe("UserAdminPanel", () => {
     );
   });
 
-  it("offers Admin, Führung and Mitarbeit, not yet Einsatzleiter mobil", () => {
+  it("offers every role, Einsatzleiter mobil too", () => {
     setup();
     expect(
       [...(screen.getByLabelText("Rolle") as HTMLSelectElement).options].map(
         (o) => o.text,
       ),
-    ).toEqual(["Admin", "Führung", "Mitarbeit"]);
+    ).toEqual(["Admin", "Führung", "Mitarbeit", "Einsatzleiter mobil"]);
+  });
+
+  describe("Einsatzleiter mobil", () => {
+    const EL: AccountSummary = {
+      id: "m1",
+      username: "el-nord",
+      role: "einsatzleiter_mobil",
+      active: true,
+      lockedUntil: null,
+      twoFactor: false,
+    };
+
+    it("is created without a start password", async () => {
+      const props = setup();
+      fireEvent.change(screen.getByLabelText(/Nutzername/), {
+        target: { value: "el-nord" },
+      });
+      await userEvent.selectOptions(
+        screen.getByLabelText("Rolle"),
+        "Einsatzleiter mobil",
+      );
+      expect(screen.queryByLabelText(/Start-Passwort/)).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Konto anlegen" }),
+      );
+      expect(props.onCreate).toHaveBeenCalledWith(
+        "el-nord",
+        "",
+        "einsatzleiter_mobil",
+      );
+    });
+
+    it("gets a setup link with a QR code instead of a password reset", async () => {
+      const props = setup({ accounts: [...accounts, EL] });
+      const row = rowOf("el-nord");
+      expect(
+        within(row).queryByRole("button", { name: "Passwort zurücksetzen" }),
+      ).toBeNull();
+      await userEvent.click(
+        within(row).getByRole("button", { name: "Einrichtungslink" }),
+      );
+
+      expect(props.onCreateSetupLink).toHaveBeenCalledWith("m1");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Einrichtungslink für el-nord",
+      });
+      expect(dialog).toHaveTextContent(
+        `${window.location.origin}/einrichten/tok-123`,
+      );
+      expect(dialog).toHaveTextContent("bis 04.12.26, 19:00");
+      expect(
+        within(dialog).getByRole("img", { name: "QR-Code Einrichtungslink" }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows why no setup link came", async () => {
+      setup({
+        accounts: [...accounts, EL],
+        onCreateSetupLink: vi.fn(async () => ({
+          error: "Das Konto ist deaktiviert.",
+        })),
+      });
+      await userEvent.click(
+        within(rowOf("el-nord")).getByRole("button", {
+          name: "Einrichtungslink",
+        }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Das Konto ist deaktiviert.",
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("says what changes when a role becomes Einsatzleiter mobil", async () => {
+      setup();
+      await userEvent.selectOptions(
+        screen.getByLabelText("Rolle von anna"),
+        "Einsatzleiter mobil",
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Rolle ändern",
+      });
+      expect(dialog).toHaveTextContent(
+        "Danach meldet sich anna nur noch per Passkey an",
+      );
+    });
   });
 
   it("names the password rules under the start password", () => {
@@ -344,6 +434,7 @@ describe("UserAdminPanel", () => {
             onSetActive={vi.fn()}
             onUnlock={vi.fn()}
             onResetTwoFactor={vi.fn()}
+            onCreateSetupLink={vi.fn()}
           />
         </MantineProvider>,
       );

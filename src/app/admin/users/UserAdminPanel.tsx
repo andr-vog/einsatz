@@ -17,6 +17,7 @@ import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import type { Role } from "@/server/auth/users";
+import { SetupLinkModal } from "./SetupLinkModal";
 
 export interface AccountSummary {
   id: string;
@@ -41,6 +42,9 @@ export interface UserAdminPanelProps {
   onSetActive: (id: string, active: boolean) => Promise<ActionResult>;
   onUnlock: (id: string) => Promise<ActionResult>;
   onResetTwoFactor: (id: string) => Promise<ActionResult>;
+  onCreateSetupLink: (
+    id: string,
+  ) => Promise<ActionResult & { token?: string; expiresAt?: string }>;
   /** Das eigene Konto lässt sich nicht deaktivieren. */
   currentUserId?: string;
 }
@@ -52,11 +56,15 @@ const ROLE_LABELS: Record<Role, string> = {
   einsatzleiter_mobil: "Einsatzleiter mobil",
 };
 
-/**
- * Was sich wählen lässt. Einsatzleiter mobil meldet sich nur per Passkey an
- * und kommt mit Schritt 3 von Backlog 02 dazu.
- */
-const SELECTABLE_ROLES: Role[] = ["admin", "fuehrung", "mitarbeit"];
+const SELECTABLE_ROLES: Role[] = [
+  "admin",
+  "fuehrung",
+  "mitarbeit",
+  "einsatzleiter_mobil",
+];
+
+/** Einsatzleiter mobil meldet sich nur per Passkey an, ohne Passwort. */
+const PASSKEY_ONLY: Role = "einsatzleiter_mobil";
 
 const berlinTime = (iso: string) =>
   new Intl.DateTimeFormat("de-DE", {
@@ -78,6 +86,7 @@ export function UserAdminPanel({
   onSetActive,
   onUnlock,
   onResetTwoFactor,
+  onCreateSetupLink,
   currentUserId,
 }: UserAdminPanelProps) {
   const [error, setError] = useState<string | null>(null);
@@ -100,8 +109,15 @@ export function UserAdminPanel({
   const [resetTarget, setResetTarget] = useState<AccountSummary | null>(null);
   const [resetAsked, setResetAsked] = useState(false);
   const [pending, setPending] = useState(false);
+  const [setupLink, setSetupLink] = useState<{
+    username: string;
+    token: string;
+    expiresAt: string;
+  } | null>(null);
 
-  const run = async (action: Promise<ActionResult>): Promise<ActionResult> => {
+  const run = async <T extends ActionResult>(
+    action: Promise<T>,
+  ): Promise<T> => {
     setPending(true);
     try {
       const result = await action;
@@ -112,8 +128,21 @@ export function UserAdminPanel({
     }
   };
 
+  const createSetupLink = async (account: AccountSummary) => {
+    const result = await run(onCreateSetupLink(account.id));
+    if (result.token && result.expiresAt) {
+      setSetupLink({
+        username: account.username,
+        token: result.token,
+        expiresAt: result.expiresAt,
+      });
+    }
+  };
+
   const create = async () => {
-    const result = await run(onCreate(username, password, role));
+    const result = await run(
+      onCreate(username, role === PASSKEY_ONLY ? "" : password, role),
+    );
     if (!result.error) {
       setUsername("");
       setPassword("");
@@ -146,19 +175,26 @@ export function UserAdminPanel({
             onChange={(e) => setUsername(e.currentTarget.value)}
             required
           />
-          <PasswordInput
-            label="Start-Passwort"
-            description="12 Zeichen bis 72 Byte, nicht der Nutzername."
-            value={password}
-            onChange={(e) => setPassword(e.currentTarget.value)}
-            required
-          />
           <NativeSelect
             label="Rolle"
             data={roleOptions()}
             value={role}
             onChange={(e) => setRole(e.currentTarget.value as Role)}
           />
+          {role === PASSKEY_ONLY ? (
+            <Text size="sm" c="dimmed">
+              Ohne Passwort: Einsatzleiter mobil meldet sich nur per Passkey an.
+              Nach dem Anlegen einen Einrichtungslink erzeugen.
+            </Text>
+          ) : (
+            <PasswordInput
+              label="Start-Passwort"
+              description="12 Zeichen bis 72 Byte, nicht der Nutzername."
+              value={password}
+              onChange={(e) => setPassword(e.currentTarget.value)}
+              required
+            />
+          )}
           <Button onClick={create} w="fit-content" disabled={pending}>
             Konto anlegen
           </Button>
@@ -238,17 +274,30 @@ export function UserAdminPanel({
                     Sperre aufheben
                   </Button>
                 )}
-                <Button
-                  size="xs"
-                  variant="light"
-                  disabled={pending}
-                  onClick={() => {
-                    setResettingId(account.id);
-                    setResetValue("");
-                  }}
-                >
-                  Passwort zurücksetzen
-                </Button>
+                {account.role === PASSKEY_ONLY ? (
+                  account.active && (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      disabled={pending}
+                      onClick={() => createSetupLink(account)}
+                    >
+                      Einrichtungslink
+                    </Button>
+                  )
+                ) : (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    disabled={pending}
+                    onClick={() => {
+                      setResettingId(account.id);
+                      setResetValue("");
+                    }}
+                  >
+                    Passwort zurücksetzen
+                  </Button>
+                )}
                 {account.id === currentUserId ? null : account.active ? (
                   <Button
                     size="xs"
@@ -319,6 +368,19 @@ export function UserAdminPanel({
                 neu zugewiesen werden.
               </Text>
             )}
+            {roleChange.role === PASSKEY_ONLY && (
+              <Text style={{ overflowWrap: "anywhere" }}>
+                Danach meldet sich {roleChange.account.username} nur noch per
+                Passkey an; das Passwort gilt nicht mehr. Den ersten Passkey
+                legt ein Einrichtungslink an.
+              </Text>
+            )}
+            {roleChange.account.role === PASSKEY_ONLY && (
+              <Text style={{ overflowWrap: "anywhere" }}>
+                {roleChange.account.username} hat kein bekanntes Passwort:
+                danach „Passwort zurücksetzen“.
+              </Text>
+            )}
             {roleChange.account.id === currentUserId && (
               <Text fw={600}>
                 Das ist dein eigenes Konto: Du wirst sofort abgemeldet und hast
@@ -328,6 +390,12 @@ export function UserAdminPanel({
           </Stack>
         )}
       </ConfirmationModal>
+
+      <SetupLinkModal
+        username={setupLink?.username ?? ""}
+        link={setupLink}
+        onClose={() => setSetupLink(null)}
+      />
 
       <ConfirmationModal
         opened={resetAsked}

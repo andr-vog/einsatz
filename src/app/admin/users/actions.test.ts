@@ -71,6 +71,7 @@ expectEveryActionRequiresLogin(actions, {
     "setAccountActiveAction",
     "unlockAccountAction",
     "resetTwoFactorAction",
+    "createSetupLinkAction",
   ],
   actAs,
 });
@@ -133,6 +134,16 @@ expectBadCallsRejected(
         (f) => unlockAccountAction(f.userId),
       ),
     ],
+    createSetupLinkAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        actions.createSetupLinkAction(NOT_A_UUID),
+      ),
+      rejects(
+        "an account of another role",
+        "Einrichtungslinks gibt es nur für die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
+        (f) => actions.createSetupLinkAction(f.userId),
+      ),
+    ],
     setAccountActiveAction: [
       rejects("a non-UUID Konto-ID", INVALID_ID, () =>
         setAccountActiveAction(NOT_A_UUID, false),
@@ -154,6 +165,20 @@ describe("createAccountAction", () => {
       expect(await findUserByUsername(db, "bob")).toMatchObject({ role });
     },
   );
+});
+
+describe("Einsatzleiter mobil", () => {
+  it("is created without a start password and gets a setup link", async () => {
+    expect(await createAccountAction("el", "", "einsatzleiter_mobil")).toEqual(
+      {},
+    );
+    const el = await findUserByUsername(db, "el");
+    const link = await actions.createSetupLinkAction(el!.id);
+    expect(link).toEqual({
+      token: expect.stringMatching(/^[\w-]{43}$/),
+      expiresAt: expect.any(String),
+    });
+  });
 });
 
 describe("setAccountActiveAction", () => {

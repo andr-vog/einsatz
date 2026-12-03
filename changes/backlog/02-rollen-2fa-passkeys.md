@@ -78,5 +78,5 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 
 ## Offene Punkte
 
-- Schritt 3: Einsatzleiter mobil erreicht die Kontoseite nicht (`requireUser` leitet nach `/m`). Gilt „2FA für alle“, richtet die Rolle TOTP zwar bei der Anmeldung ein, kann aber weder ihren Status sehen noch neue Wiederherstellungscodes erzeugen. Mit der Passkey-Anmeldung klären, ob sie überhaupt TOTP braucht oder eine eigene Kontoverwaltung unter `/m` bekommt.
+- ~~Schritt 3: Einsatzleiter mobil erreicht die Kontoseite nicht.~~ Geklärt: Einsatzleiter mobil hat kein bekanntes Passwort und keine Passwort-Anmeldung, braucht also kein TOTP. Weitere Passkeys legt ein neuer Einrichtungslink an; eine eigene Kontoverwaltung unter `/m` kommt mit `05`, falls nötig.
 - Die Datenschutzseite muss die neuen Verarbeitungen beschreiben: Anmeldeereignisse im Systemprotokoll (Nutzername, Zeitpunkt, gekürzte IP-Adresse) und gespeicherte Passkeys.

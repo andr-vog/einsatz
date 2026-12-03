@@ -261,26 +261,24 @@ describe("setRole (last-admin protection)", () => {
     ).toHaveLength(1);
   });
 
-  it("refuses Einsatzleiter mobil until it can log in with a passkey", async () => {
+  it("creates Einsatzleiter mobil without a start password, so only a passkey logs in", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const el = await createAccount(
+      db,
+      { username: "el", password: "", role: "einsatzleiter_mobil" },
+      "chef",
+    );
+    expect(el.role).toBe("einsatzleiter_mobil");
+    expect(await verifyPassword("", el.passwordHash)).toBe(false);
+  });
+
+  it("changes a role to Einsatzleiter mobil", async () => {
     const db = await freshDb();
     await seedAdmin(db);
     const anna = await createAnna(db);
-    const refusal = new ValidationError(
-      "Die Rolle Einsatzleiter mobil lässt sich erst mit der Anmeldung per Passkey vergeben.",
-    );
-
-    await expect(
-      setRole(db, anna.id, "einsatzleiter_mobil", "chef"),
-    ).rejects.toThrow(refusal);
-    await expect(
-      createAccount(db, {
-        username: "el",
-        password: "a-good-password",
-        role: "einsatzleiter_mobil",
-      }),
-    ).rejects.toThrow(refusal);
-    expect((await findUserById(db, anna.id))?.role).toBe("fuehrung");
-    expect(await findUserByUsername(db, "el")).toBeNull();
+    await setRole(db, anna.id, "einsatzleiter_mobil", "chef");
+    expect((await findUserById(db, anna.id))?.role).toBe("einsatzleiter_mobil");
   });
 
   it("refuses an unknown role", async () => {
