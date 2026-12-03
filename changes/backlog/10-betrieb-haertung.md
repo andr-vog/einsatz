@@ -34,7 +34,7 @@ Der Fork läuft betriebssicher auf eigener Infrastruktur, mit klarer Trennung zw
 
 ## Qualität
 
-- CI: `npm run check`, Abhängigkeits-Scan (`npm audit`), Dependabot für npm und Docker-Basis-Image.
+- CI: `npm run check`, Abhängigkeits-Scan (`npm audit --omit=dev`, umgesetzt), Dependabot für npm und Docker-Basis-Image.
 - Container weiterhin als unprivilegierter Benutzer, Basis-Image regelmäßig aktualisieren.
 - Vor dem ersten Realeinsatz: Code-Review der sicherheitsrelevanten Teile (`02` bis `05`) und Erprobung bei einer Übung.
 
