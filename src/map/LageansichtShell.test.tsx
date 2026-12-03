@@ -67,6 +67,15 @@ describe("LageansichtShell", () => {
     expect(screen.getByText("Karte")).toBeInTheDocument();
   });
 
+  it("puts the help into both headers", () => {
+    renderShell({ help: <button type="button">Kurzhilfe</button> });
+    for (const id of ["desktop-header", "mobile-header"] as const) {
+      expect(
+        header(id).getByRole("button", { name: "Kurzhilfe" }),
+      ).toBeInTheDocument();
+    }
+  });
+
   it("shows the navigation only in the phone bar, not in a left bar", () => {
     renderShell({ navigation: <div>Leiste</div> });
     expect(screen.queryByRole("navigation")).toBeNull();

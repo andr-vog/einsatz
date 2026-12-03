@@ -58,6 +58,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const shortHelp = async (testId = "desktop-header") => {
+  await userEvent.click(
+    within(screen.getByTestId(testId)).getByRole("button", {
+      name: "Kurzhilfe",
+    }),
+  );
+  const dialog = within(
+    await screen.findByRole("dialog", { name: "Kurzhilfe" }),
+  );
+  return dialog
+    .getAllByRole("button")
+    .filter((b) => b.hasAttribute("aria-expanded"))
+    .map(
+      (b) =>
+        `${b.textContent}${b.getAttribute("aria-expanded") === "true" ? " (offen)" : ""}`,
+    );
+};
+
 describe("SituationWorkspace", () => {
   it("hands the shell the frame operation, its view links and the live connection", async () => {
     let fire: () => void = () => {};
@@ -266,6 +284,19 @@ describe("SituationWorkspace", () => {
       expect(pane("strength").style.display).toBe("");
       expect(pane("etb").style.display).toBe("none");
       expect(pane("map").style.display).toBe("none");
+    });
+
+    it("offers the Kurzhilfe for the main views, the current one first and unfolded", async () => {
+      renderWorkspace();
+      await selectMainView("Stärke");
+
+      expect(await shortHelp()).toEqual([
+        "Stärke (offen)",
+        "Lagekarte",
+        "ETB",
+        "Fahrzeuge",
+        "Einsätze",
+      ]);
     });
 
     it("shows the vehicles of the Rahmeneinsatz under „Fahrzeuge“, with the Stellen beside them", async () => {
@@ -1249,6 +1280,19 @@ describe("SituationWorkspace", () => {
       await waitFor(() =>
         expect(map.props.incidents.onAssign).toHaveBeenCalledWith("v1", "i1"),
       );
+      map.close();
+    });
+
+    it("explains the Aufteilung first in the Kurzhilfe", async () => {
+      const map = await renderBesideMapWindow();
+
+      expect(await shortHelp()).toEqual([
+        "Aufteilung (offen)",
+        "ETB",
+        "Stärke",
+        "Fahrzeuge",
+        "Einsätze",
+      ]);
       map.close();
     });
 

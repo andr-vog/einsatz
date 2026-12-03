@@ -79,6 +79,17 @@ describe("StagingRoomView", () => {
     expect(screen.getByText(/1 Fahrzeug im Raum/)).toHaveTextContent("1/1/7/9");
   });
 
+  it("offers a Kurzhilfe for the room", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "Kurzhilfe" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Kurzhilfe" }),
+    );
+    expect(
+      dialog.getByRole("button", { name: "Bereitstellungsraum" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("lists the vehicles in the room with how long they wait and their contact", () => {
     setup();
 

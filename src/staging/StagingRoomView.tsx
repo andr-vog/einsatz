@@ -27,6 +27,7 @@ import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { useActionRunner } from "@/app/useActionRunner";
 import { incidentLabel, reportedAtFromTime } from "@/incidents/incident";
+import { ShortHelp } from "@/map/ShortHelp";
 import {
   type LiveConnection,
   useFrameOperationEvents,
@@ -155,9 +156,12 @@ export function StagingRoomView(props: StagingRoomViewProps) {
           >
             ← {props.frameOperationName}
           </Anchor>
-          <Title order={1} size="h2">
-            {props.room.name}
-          </Title>
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <Title order={1} size="h2">
+              {props.room.name}
+            </Title>
+            <ShortHelp topics={["room"]} current="room" />
+          </Group>
           <RoomSummary stays={props.stays} />
         </Stack>
         <StagingRoom {...props} />
