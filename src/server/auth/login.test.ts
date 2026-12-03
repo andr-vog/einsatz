@@ -128,8 +128,12 @@ describe("attemptLogin", () => {
     const db = await freshDb();
     await seedAnna(db);
     const limiter = new LoginRateLimiter(1, 1, 60_000);
-    const down: Queryable = {
-      query: () => Promise.reject(new Error("database down")),
+    const fail = () => Promise.reject(new Error("database down"));
+    const down: Db = {
+      query: fail,
+      exec: fail,
+      transaction: fail,
+      close: () => Promise.resolve(),
     };
     await expect(
       attemptLogin(down, limiter, IP, "anna", "a-good-password"),
@@ -254,11 +258,7 @@ describe("attemptLogin with the Kontosperre", () => {
   /** Großzügig, damit nur die Kontosperre greift. */
   const generous = () => new LoginRateLimiter(1000, 1000, 60_000);
 
-  async function failTimes(
-    db: Queryable,
-    limiter: LoginRateLimiter,
-    n: number,
-  ) {
+  async function failTimes(db: Db, limiter: LoginRateLimiter, n: number) {
     for (let i = 0; i < n; i++) {
       await attemptLogin(db, limiter, IP, "anna", "falsch-falsch");
     }
@@ -311,6 +311,50 @@ describe("attemptLogin with the Kontosperre", () => {
         "a-good-password",
       ),
     ).toMatchObject({ status: "ok" });
+  });
+
+  it("checks at most 10 of many simultaneous wrong passwords and locks the account once", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    const limiter = generous();
+
+    const results = await Promise.all(
+      Array.from({ length: 30 }, () =>
+        attemptLogin(db, limiter, IP, "anna", "falsch-falsch"),
+      ),
+    );
+
+    expect(results.filter((r) => r.status === "invalid")).toHaveLength(10);
+    expect(results.filter((r) => r.status === "rate-limited")).toHaveLength(20);
+    const entries = await listSystemLogEntries(db);
+    expect(
+      entries.filter((e) => e.kind === "anmeldung-fehlgeschlagen"),
+    ).toHaveLength(10);
+    expect(entries.filter((e) => e.kind === "anmeldung-gesperrt")).toHaveLength(
+      1,
+    );
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password"),
+    ).toEqual({ status: "rate-limited" });
+  });
+
+  it("does not count a right password among simultaneous attempts", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    const limiter = generous();
+
+    const results = await Promise.all([
+      ...Array.from({ length: 9 }, () =>
+        attemptLogin(db, limiter, IP, "anna", "falsch-falsch"),
+      ),
+      attemptLogin(db, limiter, IP, "anna", "a-good-password"),
+    ]);
+
+    expect(results.filter((r) => r.status === "ok")).toHaveLength(1);
+    const { rows } = await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM login_failures WHERE username_lower = 'anna'",
+    );
+    expect(rows[0].count).toBe(9);
   });
 
   it("locks an unknown Nutzername as well, without recording the lock", async () => {

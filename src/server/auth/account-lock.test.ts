@@ -5,11 +5,14 @@ import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
   clearFailures,
+  confirmFailure,
   LOCK_AFTER_FAILURES,
   LOCK_DURATION_MS,
   lockedUntil,
   pruneExpiredFailures,
   recordFailure,
+  releaseFailure,
+  reserveFailure,
   unlockAccount,
   unlockAccountByName,
 } from "./account-lock";
@@ -153,6 +156,54 @@ describe("unlockAccountByName", () => {
     await expect(unlockAccountByName(db, "anna")).rejects.toThrow(
       "Das Konto ist nicht gesperrt.",
     );
+  });
+});
+
+describe("reserveFailure", () => {
+  const failureCount = async (db: Db) =>
+    (
+      await db.query<{ count: number }>(
+        "SELECT count(*)::int AS count FROM login_failures",
+      )
+    ).rows[0].count;
+
+  it("counts an attempt before it is checked, and lets 10 through at most", async () => {
+    const db = await freshDb();
+    const reservations = await Promise.all(
+      Array.from({ length: 25 }, () => reserveFailure(db, "Anna", T0)),
+    );
+
+    const granted = reservations.filter((r) => r !== null);
+    expect(granted.map((r) => r.count).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: LOCK_AFTER_FAILURES }, (_, i) => i + 1),
+    );
+    expect(await failureCount(db)).toBe(LOCK_AFTER_FAILURES);
+  });
+
+  it("takes back the attempt of a right password", async () => {
+    const db = await freshDb();
+    await fail(db, "anna", 3);
+    const reservation = await reserveFailure(db, "anna", T0);
+    if (!reservation) throw new Error("expected a reservation");
+
+    await releaseFailure(db, reservation);
+
+    expect(await failureCount(db)).toBe(3);
+  });
+
+  it("keeps the attempt of a wrong password and locks at the tenth", async () => {
+    const db = await freshDb();
+    await fail(db, "anna", 8);
+    const ninth = await reserveFailure(db, "anna", T0);
+    const tenth = await reserveFailure(db, "anna", T0);
+    if (!ninth || !tenth) throw new Error("expected reservations");
+
+    expect(await confirmFailure(db, ninth, T0)).toEqual({ lockedNow: false });
+    expect(await confirmFailure(db, tenth, T0)).toEqual({ lockedNow: true });
+    expect(await lockedUntil(db, "anna", T0)).toEqual(
+      new Date(T0.getTime() + LOCK_DURATION_MS),
+    );
+    expect(await reserveFailure(db, "anna", minutes(1))).toBeNull();
   });
 });
 
