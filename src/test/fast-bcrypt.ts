@@ -15,3 +15,18 @@ vi.mock("bcryptjs", async (importOriginal) => {
   };
   return { ...fast, default: fast };
 });
+
+// Passwort-Hashes rechnen zur Laufzeit in Worker-Threads, die den Mock oben
+// nicht sehen; im Test rechnet der schnelle bcryptjs im selben Thread. Die
+// echten Worker prüft `bcrypt-worker.test.ts`.
+vi.mock("@/server/auth/bcrypt-worker", async () => {
+  const { default: bcrypt } = await import("bcryptjs");
+  return {
+    bcryptHash: vi.fn((password: string, cost: number) =>
+      bcrypt.hash(password, cost),
+    ),
+    bcryptCompare: vi.fn((password: string, hash: string) =>
+      bcrypt.compare(password, hash),
+    ),
+  };
+});
