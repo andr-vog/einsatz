@@ -17,8 +17,12 @@ const uploadsDir = (): string =>
 /** Längste Kante des gespeicherten Overlays; darüber wird verkleinert (fürs Feld). */
 const MAX_EDGE_PX = 3000;
 
-/** Größere Bilder werden abgelehnt statt dekodiert (Speicher). */
-const MAX_INPUT_PIXELS = 100_000_000;
+/**
+ * Größere Bilder werden abgelehnt statt dekodiert (Speicher). 40 Megapixel
+ * reichen für jeden Lageplan, das gespeicherte Overlay misst ohnehin höchstens
+ * {@link MAX_EDGE_PX}.
+ */
+const MAX_INPUT_PIXELS = 40_000_000;
 
 /**
  * Bereitet die Bildquelle eines Bild-Overlays fürs Feld auf: PDF wird
@@ -50,6 +54,9 @@ export async function prepareOverlayImage(
   }
 }
 
+/** Keine XFA-Formulare: Ein Lageplan braucht sie nicht, pdf.js wird schlanker. */
+const PDF_OPTIONS = { enableXfa: false } as const;
+
 const PDF_NOT_CONVERTED = "Die PDF-Datei konnte nicht umgewandelt werden.";
 
 /**
@@ -63,7 +70,11 @@ export async function renderPdfFirstPageToPng(pdf: Buffer): Promise<Buffer> {
     pdf,
     await measurePdfFirstPage(pdf),
   );
-  const [page] = await pdfToPng(pdf, { pagesToProcess: [1], viewportScale });
+  const [page] = await pdfToPng(pdf, {
+    ...PDF_OPTIONS,
+    pagesToProcess: [1],
+    viewportScale,
+  });
   if (!page?.content) throw new ValidationError(PDF_NOT_CONVERTED);
   return page.content;
 }
@@ -142,6 +153,7 @@ async function pageSizeAt(
 ): Promise<{ width: number; height: number } | null> {
   try {
     const [page] = await pdfToPng(pdf, {
+      ...PDF_OPTIONS,
       pagesToProcess: [1],
       returnMetadataOnly: true,
       viewportScale: scale,

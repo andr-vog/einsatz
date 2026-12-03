@@ -14,12 +14,9 @@ import {
   IMAGE_OVERLAY_NOT_FOUND,
   replaceImageOverlayFile,
 } from "./image-overlays";
-import {
-  deleteOverlayFiles,
-  prepareOverlayImage,
-  storeOverlayImage,
-} from "./image-storage";
+import { deleteOverlayFiles, storeOverlayImage } from "./image-storage";
 import { classifyUpload, enforceUploadSize } from "./image-upload";
+import { prepareOverlayImageIsolated } from "./isolated-image";
 
 /**
  * Bindet eine PDF-/PNG-Datei als Bild-Overlay ein, mittig im Kartenausschnitt
@@ -103,5 +100,8 @@ const isPositiveLength = (m: unknown): boolean =>
 async function prepareUpload(file: File) {
   const buffer = Buffer.from(await file.arrayBuffer());
   enforceUploadSize(buffer.byteLength);
-  return prepareOverlayImage(classifyUpload(file.type, file.name), buffer);
+  return prepareOverlayImageIsolated(
+    classifyUpload(file.type, file.name),
+    buffer,
+  );
 }
