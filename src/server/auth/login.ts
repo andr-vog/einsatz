@@ -4,10 +4,14 @@ import { truncatedIp } from "@/server/http/ip-address";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import {
   clearFailures,
+  confirmFailure,
+  type FailureReservation,
   LOCK_AFTER_FAILURES,
   LOCK_DURATION_MS,
   lockedUntil,
   recordFailure,
+  releaseFailure,
+  reserveFailure,
 } from "./account-lock";
 import {
   type Challenge,
@@ -69,7 +73,7 @@ export type LoginAttempt =
  * es das Konto gibt.
  */
 export async function attemptLogin(
-  db: Queryable,
+  db: Db,
   limiter: LoginRateLimiter,
   ip: string,
   username: string,
@@ -79,32 +83,33 @@ export async function attemptLogin(
   // damit die Sperre nicht verrät, ob es das Konto gibt. Der Versuch zählt
   // trotzdem gegen das IP-Limit, damit eine einzelne Adresse ein Konto nicht
   // dauerhaft gesperrt halten kann.
-  let locked = false;
+  let reservation: FailureReservation | null = null;
   let deactivated = false;
   const attempt = await limiter.attempt(ip, username, async () => {
-    if (await lockedUntil(db, username)) {
-      locked = true;
-      return null;
-    }
+    reservation = await reserveFailure(db, username);
+    if (!reservation) return null;
     const checked = await checkCredentials(db, username, password);
     deactivated = checked.deactivated;
     return checked.user;
   });
-  if (attempt.status === "rate-limited" || locked) {
+  if (attempt.status === "rate-limited" || !reservation) {
     return { status: "rate-limited" };
   }
   // Ein richtiges Passwort allein ist noch keine Anmeldung: Protokoll und
   // Zurücksetzen der Fehlversuche folgen erst mit completeLogin.
-  if (attempt.result) return { status: "ok", user: attempt.result };
+  if (attempt.result) {
+    await releaseFailure(db, reservation);
+    return { status: "ok", user: attempt.result };
+  }
   const known = await findUserByUsername(db, username);
-  await recordLoginFailure(
+  await logLoginFailure(
     db,
-    username,
     known?.username ?? null,
     known
       ? `Anmeldung von „${known.username}“ fehlgeschlagen${deactivated ? " (Konto deaktiviert)" : ""}`
       : "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen",
     ip,
+    await confirmFailure(db, reservation),
   );
   return { status: "invalid" };
 }
@@ -120,13 +125,25 @@ async function recordLoginFailure(
   text: string,
   ip: string,
 ): Promise<{ lockedNow: boolean }> {
+  const counted = await recordFailure(db, typedUsername);
+  await logLoginFailure(db, knownUsername, text, ip, counted);
+  return counted;
+}
+
+/** Fehlversuch und eine dadurch ausgelöste Sperre ins Systemprotokoll. */
+async function logLoginFailure(
+  db: Queryable,
+  knownUsername: string | null,
+  text: string,
+  ip: string,
+  { lockedNow }: { lockedNow: boolean },
+): Promise<void> {
   await appendSystemLogEntry(db, {
     kind: "anmeldung-fehlgeschlagen",
     actor: knownUsername,
     text,
     ip: truncatedIp(ip),
   });
-  const { lockedNow } = await recordFailure(db, typedUsername);
   if (lockedNow && knownUsername) {
     await appendSystemLogEntry(db, {
       kind: "anmeldung-gesperrt",
@@ -135,7 +152,6 @@ async function recordLoginFailure(
       ip: truncatedIp(ip),
     });
   }
-  return { lockedNow };
 }
 
 /** Womit sich jemand angemeldet hat, wie es im Systemprotokoll steht. */

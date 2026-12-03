@@ -1,4 +1,4 @@
-import type { Queryable } from "@/server/db/db";
+import type { Db, Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { findUserById, findUserByUsername } from "./users";
@@ -35,9 +35,93 @@ export async function recordFailure(
   username: string,
   now: Date = new Date(),
 ): Promise<{ lockedNow: boolean }> {
+  // In einer Transaktion gilt die Reihenfolge je Nutzername wie beim
+  // Vormerken (siehe {@link reserveFailure}) bis zu ihrem Ende.
+  await lockUsername(db, key(username));
+  const { count } = await countFailure(db, key(username), now);
+  return lockIfDue(db, key(username), count, now);
+}
+
+/** Ein vorab gezählter Versuch der Passwort-Anmeldung. */
+export interface FailureReservation {
+  username: string;
+  id: string;
+  count: number;
+}
+
+/**
+ * Zählt einen Versuch der Passwort-Anmeldung schon **vor** der Prüfung des
+ * Passworts als Fehlversuch, nacheinander je Nutzername. So kommen auch viele
+ * gleichzeitige Versuche nicht an der Sperre vorbei: Höchstens zehn werden
+ * geprüft. `null` heißt gesperrt oder schon zehn Versuche unterwegs; der
+ * Versuch wird dann nicht geprüft und nicht gezählt.
+ */
+export async function reserveFailure(
+  db: Db,
+  username: string,
+  now: Date = new Date(),
+): Promise<FailureReservation | null> {
   const name = key(username);
-  await db.query(
-    "INSERT INTO login_failures (username_lower, failed_at) VALUES ($1, $2)",
+  return oneAtATime(db, name, async (tx) => {
+    if (await lockedUntil(tx, name, now)) return null;
+    const counted = await countFailure(tx, name, now);
+    if (counted.count > LOCK_AFTER_FAILURES) {
+      await releaseFailure(tx, counted);
+      return null;
+    }
+    return { username: name, ...counted };
+  });
+}
+
+/** Ein richtiges Passwort: Der vorab gezählte Versuch zählt doch nicht. */
+export async function releaseFailure(
+  db: Queryable,
+  reservation: { id: string },
+): Promise<void> {
+  await db.query("DELETE FROM login_failures WHERE id = $1", [reservation.id]);
+}
+
+/**
+ * Ein falsches Passwort: Der vorab gezählte Versuch bleibt; war es der
+ * zehnte, beginnt die Sperre.
+ */
+export async function confirmFailure(
+  db: Db,
+  reservation: FailureReservation,
+  now: Date = new Date(),
+): Promise<{ lockedNow: boolean }> {
+  // Wie das Vormerken nacheinander je Nutzername: Ein gleichzeitiges
+  // Vormerken soll die Sperre entweder vorfinden oder mitgezählt werden,
+  // nicht zwischen Sperre und Verfallen der Versuche fallen.
+  return oneAtATime(db, reservation.username, (tx) =>
+    lockIfDue(tx, reservation.username, reservation.count, now),
+  );
+}
+
+function oneAtATime<T>(
+  db: Db,
+  name: string,
+  fn: (tx: Queryable) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await lockUsername(tx, name);
+    return fn(tx);
+  });
+}
+
+async function lockUsername(db: Queryable, name: string): Promise<void> {
+  await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+    `login:${name}`,
+  ]);
+}
+
+async function countFailure(
+  db: Queryable,
+  name: string,
+  now: Date,
+): Promise<{ id: string; count: number }> {
+  const inserted = await db.query<{ id: string }>(
+    "INSERT INTO login_failures (username_lower, failed_at) VALUES ($1, $2) RETURNING id",
     [name, now.toISOString()],
   );
   const { rows } = await db.query<{ count: number }>(
@@ -45,7 +129,16 @@ export async function recordFailure(
       WHERE username_lower = $1 AND failed_at > $2`,
     [name, new Date(now.getTime() - FAILURE_WINDOW_MS).toISOString()],
   );
-  if (rows[0].count < LOCK_AFTER_FAILURES) return { lockedNow: false };
+  return { id: String(inserted.rows[0].id), count: rows[0].count };
+}
+
+async function lockIfDue(
+  db: Queryable,
+  name: string,
+  count: number,
+  now: Date,
+): Promise<{ lockedNow: boolean }> {
+  if (count < LOCK_AFTER_FAILURES) return { lockedNow: false };
   // Nur wer die Sperre tatsächlich setzt, meldet sie; ein gleichzeitiger
   // zweiter Versuch findet sie schon vor.
   const locked = await db.query(
