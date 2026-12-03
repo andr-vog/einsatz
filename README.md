@@ -143,6 +143,8 @@ Einrichtung einer Authenticator-App.
 | `ADMIN_PASSWORD`   | Passwort des ersten Admins. Nur nötig, solange es keine Benutzer gibt. Passwortregeln siehe unten. |
 | `MAPTILER_API_KEY` | MapTiler-Schlüssel für die Kartenkacheln. In Produktion Pflicht, sonst startet die App nicht. In der Entwicklung wird der öffentliche OSM-Kachelserver verwendet. |
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
+| `BACKUP_DIR`       | Optional. Ablage der Sicherungen von `npm run backup`; Standard `data/backups`, im Container `/data/backups`. |
+| `BACKUP_KEEP`      | Optional. Wie viele Sicherungen `npm run backup` behält, Standard 14. |
 | `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`. Ohne sie sind die Traccar-Funktionen ausgeblendet. |
 | `TRACCAR_TOKEN`    | Traccar-Zugriffstoken. Nötig mit `TRACCAR_URL`, außer `TRACCAR_USER` und `TRACCAR_PASSWORD` sind gesetzt. |
 | `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
@@ -309,6 +311,55 @@ Spezifikation 17 ([changes/backlog/17-mehrfensterbetrieb-elw.md](changes/backlog
 
 Fenster eines Platzes verständigen sich nur im Browser (`BroadcastChannel`),
 nicht über den Server.
+
+### Sicherung und Wiederherstellung
+
+`npm run backup` sichert **Datenbank und Uploads** in ein Verzeichnis
+`einsatz-<Zeit>` unter `BACKUP_DIR` (im Container das Volume `backups`):
+`datenbank.dump` (pg_dump, Custom-Format), `uploads.tar.gz` und
+`sicherung.json` mit Zeitpunkt, Migrationsstand und SHA-256 der beiden
+Dateien. Danach bleiben nur die `BACKUP_KEEP` neuesten. Eine abgebrochene
+Sicherung bleibt als `….unfertig` liegen und zählt nie. Die Archiv-PDFs
+abgeschlossener Rahmeneinsätze liegen in der Datenbank und sind damit dabei.
+
+**Nicht** in der Sicherung: die `.env` und vor allem **`AUTH_ENCRYPTION_KEY`**.
+Beides getrennt aufbewahren, etwa im Passwort-Manager der Einheit – eine
+Sicherung ohne den Schlüssel stellt zwar alle Daten wieder her, aber keine
+Zwei-Faktor-Anmeldung (siehe Konfiguration).
+
+```sh
+# Sicherung anlegen (z. B. per cron/systemd-Timer stündlich während eines Einsatzes)
+docker compose -f compose.prod.yaml exec -T app npm run -s backup
+# Sicherungen auflisten, die neueste (oder eine benannte) prüfen
+docker compose -f compose.prod.yaml exec -T app npm run -s backup -- list
+docker compose -f compose.prod.yaml exec -T app npm run -s backup -- verify
+```
+
+Mit `17 * * * *` im cron des Hosts und `BACKUP_KEEP=48` liegen die letzten zwei
+Tage stündlich vor. **Die Sicherungen gehören zusätzlich weg vom Server**
+(z. B. restic oder rsync auf ein anderes System; das Volume liegt unter
+`/var/lib/docker/volumes/einsatz_backups/_data`): Ein Backup auf derselben
+Platte hilft nicht, wenn der Server ausfällt.
+
+**Zurückspielen** geht nur in eine **leere** Datenbank und ein leeres
+Upload-Volume – so mischt sich nie ein alter mit einem neuen Stand:
+
+1. App anhalten: `docker compose -f compose.prod.yaml stop app`.
+2. Neue, leere Datenbank anlegen (z. B. `createdb einsatz_wieder`) und
+   `DATABASE_URL` in der `.env` darauf zeigen lassen; bei Bedarf ein neues,
+   leeres Upload-Volume.
+3. Sicherung prüfen und zurückspielen:
+   ```sh
+   docker compose -f compose.prod.yaml run --rm --no-deps --entrypoint npm app run -s backup -- restore einsatz-2026-12-03T113012Z --ja
+   ```
+4. App starten: `docker compose -f compose.prod.yaml up -d --wait`. Beim Start
+   bringen die Migrationen eine ältere Sicherung auf den aktuellen Stand.
+5. Mit dem gesicherten `AUTH_ENCRYPTION_KEY` funktioniert die
+   Zwei-Faktor-Anmeldung wie vorher.
+
+Einmal im Quartal und vor jedem größeren Update eine Sicherung probeweise in
+eine Wegwerf-Datenbank zurückspielen: Eine Sicherung, die nie zurückgespielt
+wurde, ist nur eine Hoffnung.
 
 ### Kontosperre im Notfall aufheben
 
