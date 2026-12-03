@@ -15,6 +15,7 @@ vi.mock("./pinned-fetch", () => ({
   pinnedFetch: (...args: unknown[]) => pinnedFetch(...args),
 }));
 
+import { KML_QUOTA_EXHAUSTED } from "./kml-fetch-quota";
 import { addKmlFile, loadKmlFromUrl, resolveKmlFile } from "./kml-import";
 
 const MAIN_URL = "http://93.184.216.34/karte.kml";
@@ -53,7 +54,11 @@ const serve25Links = () =>
     body: url === MAIN_URL ? kmlWithLinks(25) : kmlWith("<Placemark/>"),
   }));
 
+/** Je Test ein neuer Nutzer: sein KML-Kontingent ist unberührt. */
+let user: string;
+
 beforeEach(() => {
+  user = randomUUID();
   pinnedFetch.mockReset();
   requested.length = 0;
 });
@@ -62,7 +67,9 @@ describe("loadKmlFromUrl", () => {
   it("embeds the icons of the fetched KML", async () => {
     serveKmlAndPng(kmlWithIcon(PIN));
 
-    expect(await loadKmlFromUrl(MAIN_URL)).toBe(kmlWithIcon(PNG_DATA_URI));
+    expect(await loadKmlFromUrl(MAIN_URL, user)).toBe(
+      kmlWithIcon(PNG_DATA_URI),
+    );
   });
 
   it("embeds the icons of a Google „Meine Karten“ layer behind a NetworkLink, fetching each once", async () => {
@@ -80,7 +87,7 @@ describe("loadKmlFromUrl", () => {
       return png;
     });
 
-    const kml = await loadKmlFromUrl(MAIN_URL);
+    const kml = await loadKmlFromUrl(MAIN_URL, user);
 
     expect(requested).toEqual([MAIN_URL, LAYER_URL, PIN, FLAG]);
     expect(kml).not.toMatch(/<href>http/);
@@ -101,7 +108,7 @@ describe("loadKmlFromUrl", () => {
       return png;
     });
 
-    const kml = await loadKmlFromUrl(MAIN_URL);
+    const kml = await loadKmlFromUrl(MAIN_URL, user);
 
     expect(requested).toHaveLength(20);
     expect(embeddedCount(kml)).toBe(9);
@@ -111,8 +118,8 @@ describe("loadKmlFromUrl", () => {
   it("gives every load a fresh budget of 20 addresses", async () => {
     serve25Links();
 
-    await loadKmlFromUrl(MAIN_URL);
-    await loadKmlFromUrl(MAIN_URL);
+    await loadKmlFromUrl(MAIN_URL, user);
+    await loadKmlFromUrl(MAIN_URL, user);
 
     expect(requested).toHaveLength(40);
   });
@@ -122,7 +129,7 @@ describe("resolveKmlFile", () => {
   it("embeds the icons of the file", async () => {
     serve(() => png);
 
-    expect(await resolveKmlFile(kmlWithIcon(PIN))).toBe(
+    expect(await resolveKmlFile(kmlWithIcon(PIN), user)).toBe(
       kmlWithIcon(PNG_DATA_URI),
     );
   });
@@ -135,7 +142,7 @@ describe("resolveKmlFile", () => {
       `<Document>${" ".repeat(MAX_KML_BYTES - kml.length)}`,
     );
 
-    expect(embeddedCount(await resolveKmlFile(padded))).toBe(1);
+    expect(embeddedCount(await resolveKmlFile(padded, user))).toBe(1);
   });
 
   it("keeps the address of an icon that no longer fits into the 20 MB its NetworkLinks left", async () => {
@@ -151,7 +158,7 @@ describe("resolveKmlFile", () => {
           },
     );
 
-    const kml = await resolveKmlFile(kmlWithLinks(1));
+    const kml = await resolveKmlFile(kmlWithLinks(1), user);
 
     expect(requested).toEqual([linkUrl(1), icon]);
     expect(embeddedCount(kml)).toBe(0);
@@ -160,10 +167,34 @@ describe("resolveKmlFile", () => {
   it("gives every load a fresh budget of 20 addresses", async () => {
     serve25Links();
 
-    await resolveKmlFile(kmlWithLinks(25));
-    await resolveKmlFile(kmlWithLinks(25));
+    await resolveKmlFile(kmlWithLinks(25), user);
+    await resolveKmlFile(kmlWithLinks(25), user);
 
     expect(requested).toHaveLength(40);
+  });
+});
+
+describe("the KML quota of a user", () => {
+  it("refuses further loads once 100 addresses are fetched, fetching nothing more", async () => {
+    serve25Links();
+    for (let i = 0; i < 3; i++) await loadKmlFromUrl(MAIN_URL, user);
+    for (let i = 0; i < 2; i++) await resolveKmlFile(kmlWithLinks(25), user);
+    requested.length = 0;
+
+    await expect(loadKmlFromUrl(MAIN_URL, user)).rejects.toThrow(
+      KML_QUOTA_EXHAUSTED,
+    );
+    await expect(resolveKmlFile(kmlWithLinks(1), user)).rejects.toThrow(
+      KML_QUOTA_EXHAUSTED,
+    );
+    expect(requested).toEqual([]);
+  });
+
+  it("leaves other users their own quota", async () => {
+    serve25Links();
+    for (let i = 0; i < 5; i++) await loadKmlFromUrl(MAIN_URL, user);
+
+    await loadKmlFromUrl(MAIN_URL, randomUUID());
   });
 });
 
@@ -174,6 +205,7 @@ describe("addKmlFile", () => {
 
     await expect(
       addKmlFile(db, {
+        userId: user,
         frameOperationId: randomUUID(),
         name: "Karte",
         content: kmlWithLinks(1),
@@ -192,6 +224,7 @@ describe("addKmlFile", () => {
     serve(() => png);
 
     await addKmlFile(db, {
+      userId: user,
       frameOperationId: frameOperation.id,
       name: " Karte ",
       content: kmlWithIcon(PIN),
@@ -221,6 +254,7 @@ describe("addKmlFile", () => {
 
       await expect(
         addKmlFile(db, {
+          userId: user,
           frameOperationId: frameOperation.id,
           name: "Karte",
           content,
@@ -240,6 +274,7 @@ describe("addKmlFile", () => {
 
     await expect(
       addKmlFile(db, {
+        userId: user,
         frameOperationId: frameOperation.id,
         name: "x".repeat(201),
         content: kmlWith(),

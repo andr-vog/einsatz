@@ -22,12 +22,12 @@ export async function addKmlUrlAction(
 ): Promise<ActionResult> {
   return frameOperationAction(
     { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
-    async (db) => {
+    async (db, user) => {
       assertText(url, "Die KML-URL", MAX_KML_URL_LENGTH);
       const source = url.trim();
       if (!source) throw new ValidationError("Bitte eine KML-URL angeben.");
       await requireFrameOperation(db, frameOperationId);
-      const content = await loadKmlFromUrl(source);
+      const content = await loadKmlFromUrl(source, user.id);
       await createKmlOverlay(db, {
         frameOperationId,
         sourceType: "url",
@@ -61,8 +61,10 @@ export async function reloadKmlAction(
 ): Promise<ActionResult> {
   return frameOperationAction(
     { right: "einsätze-mitarbeiten", frameOperation: frameOperationId },
-    async (db) => {
-      await reloadKmlOverlay(db, frameOperationId, id, loadKmlFromUrl);
+    async (db, user) => {
+      await reloadKmlOverlay(db, frameOperationId, id, (url) =>
+        loadKmlFromUrl(url, user.id),
+      );
       return frameOperationId;
     },
     KML_LOAD_FAILED,
