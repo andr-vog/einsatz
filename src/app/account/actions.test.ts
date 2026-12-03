@@ -149,11 +149,6 @@ expectBadCallsRejected(
         "Das aktuelle Passwort muss Text sein.",
         () => actions.passkeyRegistrationOptionsAction(42 as Bad),
       ),
-      rejects(
-        "a wrong current password",
-        "Das aktuelle Passwort ist nicht korrekt.",
-        () => actions.passkeyRegistrationOptionsAction("not-my-password"),
-      ),
     ],
     addPasskeyAction: [
       rejects(
@@ -170,10 +165,22 @@ expectBadCallsRejected(
     ],
     deletePasskeyAction: [
       rejects("a non-UUID ID", INVALID_ID, () =>
-        actions.deletePasskeyAction(NOT_A_UUID),
+        actions.deletePasskeyAction(NOT_A_UUID, FIXTURE_PASSWORD),
+      ),
+      rejects(
+        "a current password that is not text",
+        "Das aktuelle Passwort muss Text sein.",
+        () =>
+          actions.deletePasskeyAction(
+            "00000000-0000-4000-8000-000000000000",
+            42 as Bad,
+          ),
       ),
       rejects("an unknown ID", "Passkey nicht gefunden.", () =>
-        actions.deletePasskeyAction("00000000-0000-4000-8000-000000000000"),
+        actions.deletePasskeyAction(
+          "00000000-0000-4000-8000-000000000000",
+          FIXTURE_PASSWORD,
+        ),
       ),
     ],
   },
@@ -410,7 +417,17 @@ describe("adding and deleting a passkey", () => {
     state.forwardedFor = "198.51.100.74";
     await addPasskey(PASSWORD);
     const [passkey] = await listPasskeys(db, anna.id);
-    expect(await actions.deletePasskeyAction(passkey.id)).toEqual({});
+    expect(await actions.deletePasskeyAction(passkey.id, PASSWORD)).toEqual({});
     expect(await listPasskeys(db, anna.id)).toEqual([]);
+  });
+
+  it("keeps the passkey without the current password", async () => {
+    state.forwardedFor = "198.51.100.75";
+    await addPasskey(PASSWORD);
+    const [passkey] = await listPasskeys(db, anna.id);
+    expect(
+      await actions.deletePasskeyAction(passkey.id, "not-my-password"),
+    ).toEqual({ error: "Das aktuelle Passwort ist nicht korrekt." });
+    expect(await listPasskeys(db, anna.id)).toHaveLength(1);
   });
 });

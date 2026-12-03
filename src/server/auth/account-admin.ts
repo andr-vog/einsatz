@@ -1,7 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
+import { truncatedIp } from "@/server/http/ip-address";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
+import {
+  confirmFailure,
+  type FailureReservation,
+  LOCK_AFTER_FAILURES,
+  LOCK_DURATION_MS,
+  releaseFailure,
+  reserveFailure,
+} from "./account-lock";
 import { endAssignmentsOf } from "./frame-operation-members";
 import {
   deletePasskey,
@@ -210,11 +219,13 @@ export async function changePassword(
 
 /**
  * Prüft das aktuelle Passwort des eigenen Kontos vor einer Änderung daran,
- * gezählt gegen dasselbe Login-Limit wie die Anmeldung. Wirft mit einer
- * Meldung für den Nutzer, wenn es nicht stimmt; sonst liefert es das Konto.
+ * gezählt gegen dasselbe Login-Limit wie die Anmeldung und, wie dort, gegen
+ * die Kontosperre: Wer eine fremde Sitzung hat, kann das Passwort so nicht
+ * öfter raten als an der Anmeldung. Wirft mit einer Meldung für den Nutzer,
+ * wenn es nicht stimmt; sonst liefert es das Konto.
  */
 export async function confirmCurrentPassword(
-  db: Queryable,
+  db: Db,
   limiter: LoginRateLimiter,
   ip: string,
   id: string,
@@ -222,14 +233,36 @@ export async function confirmCurrentPassword(
 ): Promise<User> {
   const user = await findUserById(db, id);
   if (!user) throw new ValidationError(WRONG_CURRENT_PASSWORD);
-  const attempt = await limiter.attempt(ip, user.username, () =>
-    verifyPassword(currentPassword, user.passwordHash),
-  );
-  if (attempt.status === "rate-limited") {
+  let reservation: FailureReservation | null = null;
+  const attempt = await limiter.attempt(ip, user.username, async () => {
+    reservation = await reserveFailure(db, user.username);
+    return reservation
+      ? verifyPassword(currentPassword, user.passwordHash)
+      : false;
+  });
+  if (attempt.status === "rate-limited" || !reservation) {
     throw new ValidationError(RATE_LIMITED_MESSAGE);
   }
-  if (!attempt.result) throw new ValidationError(WRONG_CURRENT_PASSWORD);
-  return user;
+  if (attempt.result) {
+    await releaseFailure(db, reservation);
+    return user;
+  }
+  const { lockedNow } = await confirmFailure(db, reservation);
+  await appendSystemLogEntry(db, {
+    kind: "anmeldung-fehlgeschlagen",
+    actor: user.username,
+    text: `Bestätigung des Passworts von „${user.username}“ fehlgeschlagen`,
+    ip: truncatedIp(ip),
+  });
+  if (lockedNow) {
+    await appendSystemLogEntry(db, {
+      kind: "anmeldung-gesperrt",
+      actor: user.username,
+      text: `Passwort-Anmeldung von „${user.username}“ nach ${LOCK_AFTER_FAILURES} Fehlversuchen für ${LOCK_DURATION_MS / 60_000} Minuten gesperrt`,
+      ip: truncatedIp(ip),
+    });
+  }
+  throw new ValidationError(WRONG_CURRENT_PASSWORD);
 }
 
 export const WRONG_CURRENT_PASSWORD =
