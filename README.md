@@ -365,7 +365,10 @@ Mit `17 * * * *` im cron des Hosts und `BACKUP_KEEP=48` liegen die letzten zwei
 Tage stündlich vor. **Die Sicherungen gehören zusätzlich weg vom Server**
 (z. B. restic oder rsync auf ein anderes System; das Volume liegt unter
 `/var/lib/docker/volumes/einsatz_backups/_data`): Ein Backup auf derselben
-Platte hilft nicht, wenn der Server ausfällt.
+Platte hilft nicht, wenn der Server ausfällt. Die Sicherungen selbst sind
+**unverschlüsselt** (Lage, ETB, Kontodaten): Für die Ablage woanders deshalb
+ein Werkzeug nehmen, das verschlüsselt (restic tut das immer), oder das Ziel
+selbst verschlüsseln.
 
 **Zurückspielen** geht nur in eine **leere** Datenbank und ein leeres
 Upload-Volume – so mischt sich nie ein alter mit einem neuen Stand:

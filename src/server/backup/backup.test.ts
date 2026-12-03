@@ -18,6 +18,7 @@ import {
   createBackup,
   listBackups,
   type PgTools,
+  pgConnectionEnv,
   restoreBackup,
   verifyBackup,
 } from "./backup";
@@ -26,6 +27,16 @@ import {
  * pg_dump/pg_restore in der Version des Servers (18), wie im App-Container;
  * hier über das Postgres-Image, das auch die Testdatenbank stellt.
  */
+/** Reicht die Verbindung aus der Umgebung in den Container durch. */
+const PG_ENV_FLAGS = [
+  "PGHOST",
+  "PGPORT",
+  "PGUSER",
+  "PGPASSWORD",
+  "PGDATABASE",
+  "PGSSLMODE",
+].flatMap((name) => ["-e", name]);
+
 const DOCKER_PG: PgTools = {
   dump: [
     "docker",
@@ -34,6 +45,7 @@ const DOCKER_PG: PgTools = {
     "-i",
     "--network",
     "host",
+    ...PG_ENV_FLAGS,
     "postgres:18-alpine",
     "pg_dump",
   ],
@@ -44,6 +56,7 @@ const DOCKER_PG: PgTools = {
     "-i",
     "--network",
     "host",
+    ...PG_ENV_FLAGS,
     "postgres:18-alpine",
     "pg_restore",
   ],
@@ -73,6 +86,58 @@ async function aBackup() {
   });
   return { db, dir, backupDir };
 }
+
+describe("pgConnectionEnv", () => {
+  it("splits the URL into the PG variables, decoding user and password", () => {
+    expect(
+      pgConnectionEnv(
+        "postgres://ein%40satz:p%3Ass%20w@db.example:5433/lage?sslmode=require",
+      ),
+    ).toEqual({
+      PGHOST: "db.example",
+      PGPORT: "5433",
+      PGUSER: "ein@satz",
+      PGPASSWORD: "p:ss w",
+      PGDATABASE: "lage",
+      PGSSLMODE: "require",
+    });
+  });
+
+  it("leaves out what the URL does not name", () => {
+    expect(pgConnectionEnv("postgresql://einsatz@localhost/einsatz")).toEqual({
+      PGHOST: "localhost",
+      PGUSER: "einsatz",
+      PGDATABASE: "einsatz",
+    });
+  });
+});
+
+describe("handing pg_dump the connection", () => {
+  it("passes the password only in the environment, never as an argument", {
+    timeout: 60_000,
+  }, async () => {
+    const db = await freshDb();
+    const record = join(await tempDir(), "aufruf.json");
+    const fakeDump = [
+      process.execPath,
+      "-e",
+      `require("fs").writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(1), password: process.env.PGPASSWORD }))`,
+      "--",
+    ];
+    await createBackup({
+      db,
+      databaseUrl: "postgres://einsatz:geheim-123@db.example:5432/lage",
+      uploadsDir: join(await tempDir(), "uploads"),
+      backupDir: await tempDir(),
+      keep: 1,
+      tools: { dump: fakeDump, restore: ["pg_restore"] },
+    });
+
+    const call = JSON.parse(await readFile(record, "utf8"));
+    expect(call.password).toBe("geheim-123");
+    expect(JSON.stringify(call.argv)).not.toContain("geheim-123");
+  });
+});
 
 describe("backupName", () => {
   it("sorts by time and has no colon", () => {
