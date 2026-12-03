@@ -23,3 +23,25 @@ export function classifyUpload(
   if (ct === "application/pdf" || name.endsWith(".pdf")) return "pdf";
   throw new ValidationError("Nur PDF- oder PNG-Dateien werden unterstützt.");
 }
+
+export const CONTENT_MISMATCH = "Der Inhalt der Datei ist kein PDF oder PNG.";
+
+const PNG_SIGNATURE = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
+
+/** PDF-Leser suchen den Kopf `%PDF-` in den ersten 1024 Byte. */
+const PDF_HEADER_WINDOW = 1024;
+
+/**
+ * Prüft, ob der Inhalt zur angegebenen Art passt: PNG an seiner Signatur,
+ * PDF an seinem Kopf. So bekommt die Bildbibliothek nur PNG zu sehen, nicht
+ * jedes Format, das sie sonst noch dekodieren könnte.
+ */
+export function assertUploadContent(kind: UploadKind, buffer: Buffer): void {
+  const matches =
+    kind === "png"
+      ? buffer.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
+      : buffer.subarray(0, PDF_HEADER_WINDOW).includes("%PDF-");
+  if (!matches) throw new ValidationError(CONTENT_MISMATCH);
+}

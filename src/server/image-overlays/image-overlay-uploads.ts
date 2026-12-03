@@ -15,7 +15,11 @@ import {
   replaceImageOverlayFile,
 } from "./image-overlays";
 import { deleteOverlayFiles, storeOverlayImage } from "./image-storage";
-import { classifyUpload, enforceUploadSize } from "./image-upload";
+import {
+  assertUploadContent,
+  classifyUpload,
+  enforceUploadSize,
+} from "./image-upload";
 import { prepareOverlayImageIsolated } from "./isolated-image";
 
 /**
@@ -100,8 +104,7 @@ const isPositiveLength = (m: unknown): boolean =>
 async function prepareUpload(file: File) {
   const buffer = Buffer.from(await file.arrayBuffer());
   enforceUploadSize(buffer.byteLength);
-  return prepareOverlayImageIsolated(
-    classifyUpload(file.type, file.name),
-    buffer,
-  );
+  const kind = classifyUpload(file.type, file.name);
+  assertUploadContent(kind, buffer);
+  return prepareOverlayImageIsolated(kind, buffer);
 }
