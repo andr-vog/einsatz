@@ -7,6 +7,7 @@ import {
   type JournalEntryType,
 } from "@/journal/entry-type";
 import type { Db, Queryable } from "@/server/db/db";
+import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { type JournalEntry, loadEntry, requireEntryContent } from "./journal";
 
@@ -53,6 +54,7 @@ export async function reviseEntry(
   author: string,
 ): Promise<JournalEntry> {
   const { text, sender, recipient, channel } = requireEntryContent(content);
+  await lockOpenFrameOperationOfEntry(tx, entryId);
   const entry = await loadEntry(tx, entryId, true);
   assertValid(entry);
   await assertIncidentOpen(tx, entry);
@@ -130,6 +132,7 @@ export async function markEntryAnnulled(
   entryId: string,
   actor: string,
 ): Promise<JournalEntry> {
+  await lockOpenFrameOperationOfEntry(tx, entryId);
   const entry = await loadEntry(tx, entryId, true);
   assertValid(entry);
   await assertIncidentOpen(tx, entry);
@@ -142,6 +145,23 @@ export async function markEntryAnnulled(
   const updated = await loadEntry(tx, entryId);
   if (!updated) throw new Error("Eintrag nach Aktualisierung nicht gefunden.");
   return updated;
+}
+
+/**
+ * Sperrt den Rahmeneinsatz des Eintrags wie jeder neue ETB-Eintrag, und vor
+ * dem Eintrag selbst: So wartet eine Änderung auf ein gleichzeitiges
+ * Abschließen und wird danach abgewiesen; das ETB im Archiv bleibt, wie es
+ * war. Einen unbekannten Eintrag meldet erst {@link assertValid}.
+ */
+async function lockOpenFrameOperationOfEntry(
+  tx: Queryable,
+  entryId: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ frame_operation_id: string }>(
+    "SELECT frame_operation_id FROM journal_entries WHERE id = $1",
+    [entryId],
+  );
+  if (rows[0]) await lockOpenFrameOperation(tx, rows[0].frame_operation_id);
 }
 
 /** Wirft, wenn der Eintrag fehlt oder bereits annulliert ist. */

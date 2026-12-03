@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_CLOSED,
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -331,3 +335,37 @@ async function anOverlayIn(db: Db) {
   });
   return { frameOperationId: op.id, overlayId: overlay.id };
 }
+
+describe("a closed Rahmeneinsatz", () => {
+  it("refuses to add, place, hide or delete a Bild-Overlay", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const input = {
+      frameOperationId: op.id,
+      filePath: "op/x/plan.png",
+      name: "Lageplan",
+      widthPx: 1200,
+      heightPx: 800,
+      placement: A_PLACEMENT,
+    };
+    const overlay = await createImageOverlay(db, input);
+    await setFrameOperationStatus(db, op.id, "closed");
+    const before = await listImageOverlays(db, op.id);
+
+    for (const change of [
+      () => createImageOverlay(db, input),
+      () =>
+        updateImagePlacement(db, op.id, overlay.id, {
+          ...A_PLACEMENT,
+          scaleM: 900,
+        }),
+      () => setImageOverlayVisibility(db, op.id, overlay.id, false),
+      () => deleteImageOverlay(db, op.id, overlay.id),
+    ]) {
+      await expect(change()).rejects.toThrow(
+        new ValidationError(FRAME_OPERATION_CLOSED),
+      );
+    }
+    expect(await listImageOverlays(db, op.id)).toEqual(before);
+  });
+});

@@ -433,14 +433,16 @@ describe("annulStrengthReport", () => {
     ).rejects.toThrow(new ValidationError("Meldung nicht gefunden."));
   });
 
-  it("still annuls once the Rahmeneinsatz is closed", async () => {
+  it("refuses once the Rahmeneinsatz is closed, leaving the report valid", async () => {
     const db = await freshDb();
     const { op, report } = await aReport(db);
     await closeFrameOperation(db, op.id);
 
-    await annulStrengthReport(db, report.id, "bernd");
+    await expect(annulStrengthReport(db, report.id, "bernd")).rejects.toThrow(
+      new ValidationError(FRAME_OPERATION_CLOSED),
+    );
 
-    expect((await listStrengthReports(db, op.id))[0].state).toBe("annulliert");
+    expect((await listStrengthReports(db, op.id))[0].state).toBe("gueltig");
   });
 });
 

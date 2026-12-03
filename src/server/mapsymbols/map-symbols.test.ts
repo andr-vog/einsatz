@@ -6,14 +6,18 @@ import {
 } from "@/map/composition";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_CLOSED,
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
 import { createIncident, getIncident } from "@/server/incidents/incidents";
 import {
   applyTraccarPositions,
   assignTraccarDevice,
 } from "@/server/traccar/traccar-assignments";
 import { ValidationError } from "@/server/validation";
-import { freshDb } from "@/test/db";
+import { freshDb, raceBehindLock } from "@/test/db";
 import {
   createMapSymbol,
   deleteMapSymbol,
@@ -375,6 +379,24 @@ describe.each(changes)("$name", ({ change }) => {
     expect(await listMapSymbols(db, frameOperationId)).toEqual(before);
   });
 
+  it("refuses a change once the Rahmeneinsatz is closed, even while closing is in flight", async () => {
+    const db = await freshDb();
+    const { frameOperationId, symbolId } = await aSymbolIdIn(db);
+    const before = await listMapSymbols(db, frameOperationId);
+
+    const [result] = await raceBehindLock(
+      db,
+      `UPDATE frame_operations SET status = 'closed' WHERE id = '${frameOperationId}'`,
+      [() => change(db, frameOperationId, symbolId)],
+    );
+
+    expect(result).toEqual({
+      status: "rejected",
+      reason: new ValidationError(FRAME_OPERATION_CLOSED),
+    });
+    expect(await listMapSymbols(db, frameOperationId)).toEqual(before);
+  });
+
   it("reports a Kartenzeichen that no longer exists", async () => {
     const db = await freshDb();
     const { frameOperationId, symbolId } = await aSymbolIdIn(db);
@@ -383,5 +405,23 @@ describe.each(changes)("$name", ({ change }) => {
     await expect(change(db, frameOperationId, symbolId)).rejects.toThrow(
       new ValidationError("Kartenzeichen nicht gefunden."),
     );
+  });
+});
+
+describe("createMapSymbol in a closed Rahmeneinsatz", () => {
+  it("refuses the new Kartenzeichen", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    await setFrameOperationStatus(db, op.id, "closed");
+
+    await expect(
+      createMapSymbol(db, {
+        frameOperationId: op.id,
+        composition,
+        lat: 1,
+        lng: 2,
+      }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
+    expect(await listMapSymbols(db, op.id)).toEqual([]);
   });
 });
