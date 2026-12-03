@@ -28,6 +28,8 @@ export type FrameOperationLogKind =
   | "fahrzeug-abgegangen"
   | "stelle-verknüpft"
   | "stelle-verknüpfung-gelöst"
+  | "ansichtslink-erzeugt"
+  | "ansichtslink-widerrufen"
   | "raumcode-erzeugt"
   | "raumgerät-angemeldet"
   | "raumgeräte-abgemeldet"

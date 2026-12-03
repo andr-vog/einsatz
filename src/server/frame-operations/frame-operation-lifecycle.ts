@@ -7,7 +7,7 @@ import { listSections } from "@/server/sections/sections";
 import { listStations } from "@/server/strength/stations";
 import { assertUuid } from "@/server/validation";
 import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
-import { deleteAllViewLinks } from "@/server/viewlinks/view-links";
+import { revokeAllViewLinks } from "@/server/viewlinks/view-links";
 import { formatStrength } from "@/strength/strength";
 import { getFrameOperation, lockFrameOperation } from "./frame-operations";
 
@@ -38,7 +38,7 @@ export async function closeFrameOperation(
     for (const incident of await lockOpenIncidents(tx, id)) {
       await closeLocked(tx, incident, actor);
     }
-    await deleteAllViewLinks(tx, id);
+    await revokeAllViewLinks(tx, id, actor);
     // Ein Einzeleinsatz ist sein Einsatz: dessen Abschluss ist der einzige
     // Eintrag im ETB.
     if (frameOperation?.kind !== "single") {
@@ -130,7 +130,7 @@ async function serviceOpenedText(tx: Queryable, id: string): Promise<string> {
 
 /**
  * „Nicht durchgeführt“: schließt einen Rahmeneinsatz in Vorbereitung ab, ohne
- * ihn zu eröffnen und ohne ETB-Eintrag; seine Ansichtslinks werden gelöscht.
+ * ihn zu eröffnen und ohne ETB-Eintrag; seine Ansichtslinks werden widerrufen.
  * Wieder öffnen lässt er sich nicht. Ist er nicht (mehr) in Vorbereitung,
  * geschieht nichts.
  */
@@ -147,7 +147,7 @@ export async function markFrameOperationNotConducted(
       "UPDATE frame_operations SET not_conducted = true WHERE id = $1",
       [id],
     );
-    await deleteAllViewLinks(tx, id);
+    await revokeAllViewLinks(tx, id, actor);
     await appendLogEntry(tx, {
       frameOperationId: id,
       kind: "dienst-nicht-durchgeführt",

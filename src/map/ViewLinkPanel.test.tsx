@@ -13,14 +13,19 @@ import {
   within,
 } from "@/test/render";
 import { ViewLinkPanel, type ViewLinkPanelProps } from "./ViewLinkPanel";
+import { viewLinkItem } from "./ViewLinkPanel.fixtures";
 
-const leitstelle = { id: "1", label: "Leitstelle", token: "tok-a" };
+const leitstelle = viewLinkItem({
+  id: "1",
+  label: "Leitstelle",
+  token: "tok-a",
+});
 
 function setup(over: Partial<ViewLinkPanelProps> = {}) {
   const props: ViewLinkPanelProps = {
     links: [],
     onCreate: vi.fn(async () => ({})),
-    onDelete: vi.fn(async () => ({})),
+    onRevoke: vi.fn(async () => ({})),
     ...over,
   };
   const { rerender } = render(<ViewLinkPanel {...props} />);
@@ -37,17 +42,17 @@ async function createLeitstelle() {
   await userEvent.click(createButton());
 }
 
-async function askToDelete(name = "Leitstelle") {
+async function askToRevoke(name = "Leitstelle") {
   await userEvent.click(
-    screen.getByRole("button", { name: `${name} löschen` }),
+    screen.getByRole("button", { name: `${name} widerrufen` }),
   );
   return screen.findByRole("dialog", {
-    name: `Ansichtslink „${name}“ löschen`,
+    name: `Ansichtslink „${name}“ widerrufen`,
   });
 }
 
 const confirmButton = (dialog: HTMLElement) =>
-  within(dialog).getByRole("button", { name: "Endgültig löschen" });
+  within(dialog).getByRole("button", { name: "Widerrufen" });
 
 describe("ViewLinkPanel", () => {
   it("shows an empty-state hint when there are no view links", () => {
@@ -58,7 +63,7 @@ describe("ViewLinkPanel", () => {
   it("creates a named view link and clears the field", async () => {
     const props = setup();
     await createLeitstelle();
-    expect(props.onCreate).toHaveBeenCalledWith("Leitstelle");
+    expect(props.onCreate).toHaveBeenCalledWith("Leitstelle", 168);
     expect(screen.getByLabelText(/Bezeichnung/i)).toHaveValue("");
   });
 
@@ -141,10 +146,10 @@ describe("ViewLinkPanel", () => {
         );
       }
 
-      it("goes away when the delete confirmation opens", async () => {
+      it("goes away when the revoke confirmation opens", async () => {
         await setupWithFailure();
 
-        await askToDelete();
+        await askToRevoke();
 
         expect(screen.queryByRole("alert")).toBeNull();
       });
@@ -176,11 +181,88 @@ describe("ViewLinkPanel", () => {
     });
   });
 
+  it("creates a link for the chosen Gültigkeit", async () => {
+    const props = setup();
+    await userEvent.click(screen.getByRole("combobox", { name: "Gültig" }));
+    await userEvent.click(
+      await screen.findByRole("option", { name: "12 Stunden" }),
+    );
+
+    await createLeitstelle();
+
+    expect(props.onCreate).toHaveBeenCalledWith("Leitstelle", 12);
+  });
+
+  it("offers copy and QR only for a link just created here, saying to pass it on now", async () => {
+    const onCreate = vi.fn(async () => ({ id: "9", token: "tok-neu" }));
+    const { rerender } = render(
+      <ViewLinkPanel
+        links={[viewLinkItem()]}
+        onCreate={onCreate}
+        onRevoke={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /kopieren/ })).toBeNull();
+
+    await createLeitstelle();
+    rerender(
+      <ViewLinkPanel
+        links={[viewLinkItem(), viewLinkItem({ id: "9", label: "Presse" })]}
+        onCreate={onCreate}
+        onRevoke={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Presse kopieren" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Leitstelle kopieren" }),
+    ).toBeNull();
+    expect(
+      screen.getByText(/Später lässt sich dieser Link nicht mehr anzeigen/),
+    ).toBeInTheDocument();
+  });
+
+  it("tells until when a link is valid and who made it, and when and by whom it was revoked", () => {
+    setup({
+      links: [
+        viewLinkItem({ expiresAt: "2099-12-04T10:00:00Z" }),
+        viewLinkItem({
+          id: "2",
+          label: "Presse",
+          revokedAt: "2026-12-03T18:00:00Z",
+          revokedBy: "bernd",
+        }),
+        viewLinkItem({
+          id: "3",
+          label: "Stab",
+          expiresAt: "2026-12-01T10:00:00Z",
+        }),
+      ],
+    });
+
+    expect(screen.getByText("gültig bis 04.12.99, 11:00 · anna")).toBeVisible();
+    expect(
+      screen.getByText("widerrufen 03.12.26, 19:00 · bernd"),
+    ).toBeVisible();
+    expect(screen.getByText("abgelaufen 01.12.26, 11:00 · anna")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Leitstelle widerrufen" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Presse widerrufen" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Stab widerrufen" }),
+    ).toBeNull();
+  });
+
   it("lists links with their label and shows a fallback for a blank one", () => {
     setup({
       links: [
-        { id: "1", label: "Leitstelle", token: "tok-a" },
-        { id: "2", label: "", token: "tok-b" },
+        viewLinkItem({ id: "1", label: "Leitstelle", token: "tok-a" }),
+        viewLinkItem({ id: "2", label: "", token: "tok-b" }),
       ],
     });
     expect(screen.getByText("Leitstelle")).toBeInTheDocument();
@@ -265,21 +347,25 @@ describe("ViewLinkPanel", () => {
 
   it("reveals a QR code on demand", async () => {
     setup({ links: [leitstelle] });
-    expect(document.querySelector("svg")).toBeNull();
+    expect(
+      screen.queryByRole("img", { name: "QR-Code Leitstelle" }),
+    ).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /Leitstelle QR/i }),
     );
-    expect(document.querySelector("svg")).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "QR-Code Leitstelle" }),
+    ).toBeInTheDocument();
   });
 
-  describe("deleting a link", () => {
-    it("asks in a dialog, not inline in the row, and deletes only once confirmed", async () => {
-      const onDelete = vi.fn(async () => ({}));
-      setup({ links: [leitstelle], onDelete });
+  describe("revoking a link", () => {
+    it("asks in a dialog, not inline in the row, and revokes only once confirmed", async () => {
+      const onRevoke = vi.fn(async () => ({}));
+      setup({ links: [leitstelle], onRevoke });
 
-      const dialog = await askToDelete();
+      const dialog = await askToRevoke();
 
-      expect(onDelete).not.toHaveBeenCalled();
+      expect(onRevoke).not.toHaveBeenCalled();
       expect(dialog).toHaveTextContent(
         "Wer diesen Link hat, sieht die Lage sofort nicht mehr.",
       );
@@ -290,15 +376,17 @@ describe("ViewLinkPanel", () => {
 
       await userEvent.click(confirmButton(dialog));
 
-      expect(onDelete).toHaveBeenCalledWith("1");
-      expect(onDelete).toHaveBeenCalledTimes(1);
+      expect(onRevoke).toHaveBeenCalledWith("1");
+      expect(onRevoke).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 
     it("names a link without a label „Ansichtslink“ in the title", async () => {
-      setup({ links: [{ id: "2", label: "  ", token: "tok-b" }] });
+      setup({
+        links: [viewLinkItem({ id: "2", label: "  ", token: "tok-b" })],
+      });
 
-      expect(await askToDelete("Ansichtslink")).toBeInTheDocument();
+      expect(await askToRevoke("Ansichtslink")).toBeInTheDocument();
     });
 
     it.each([
@@ -311,15 +399,15 @@ describe("ViewLinkPanel", () => {
       ],
       ["on Escape", () => userEvent.keyboard("{Escape}")],
       ["on a click beside the confirmation", () => clickModalOverlay()],
-    ])("does not delete when cancelled %s", async (_, cancel) => {
-      const onDelete = vi.fn(async () => ({}));
-      setup({ links: [leitstelle], onDelete });
-      const dialog = await askToDelete();
+    ])("does not revoke when cancelled %s", async (_, cancel) => {
+      const onRevoke = vi.fn(async () => ({}));
+      setup({ links: [leitstelle], onRevoke });
+      const dialog = await askToRevoke();
 
       await cancel(dialog);
 
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect(onDelete).not.toHaveBeenCalled();
+      expect(onRevoke).not.toHaveBeenCalled();
       expect(screen.getByText("Leitstelle")).toBeInTheDocument();
     });
 
@@ -338,9 +426,9 @@ describe("ViewLinkPanel", () => {
       ],
     ])(
       "shows %s in the open confirmation and keeps the link",
-      async (_, onDelete, message) => {
-        setup({ links: [leitstelle], onDelete });
-        const dialog = await askToDelete();
+      async (_, onRevoke, message) => {
+        setup({ links: [leitstelle], onRevoke });
+        const dialog = await askToRevoke();
 
         await userEvent.click(confirmButton(dialog));
 
@@ -355,10 +443,10 @@ describe("ViewLinkPanel", () => {
       },
     );
 
-    it("stays locked while deleting", async () => {
-      const onDelete = vi.fn(() => new Promise<ActionResult>(() => {}));
-      setup({ links: [leitstelle], onDelete });
-      const dialog = await askToDelete();
+    it("stays locked while revoking", async () => {
+      const onRevoke = vi.fn(() => new Promise<ActionResult>(() => {}));
+      setup({ links: [leitstelle], onRevoke });
+      const dialog = await askToRevoke();
 
       await userEvent.click(confirmButton(dialog));
       await userEvent.keyboard("{Escape}");
@@ -369,7 +457,7 @@ describe("ViewLinkPanel", () => {
         within(dialog).getByRole("button", { name: "Abbrechen" }),
       ).toBeDisabled();
       expect(screen.getByRole("dialog")).toBe(dialog);
-      expect(onDelete).toHaveBeenCalledTimes(1);
+      expect(onRevoke).toHaveBeenCalledTimes(1);
     });
 
     describe("while a creation that fails runs behind it", () => {
@@ -382,7 +470,7 @@ describe("ViewLinkPanel", () => {
           ),
         });
         await createLeitstelle();
-        const dialog = await askToDelete();
+        const dialog = await askToRevoke();
         await act(async () => fail({ error: "Rahmeneinsatz zu." }));
         return dialog;
       }
@@ -403,7 +491,7 @@ describe("ViewLinkPanel", () => {
         expect(screen.getByRole("dialog")).toBe(dialog);
       });
 
-      it("closes the notification once the deletion is confirmed", async () => {
+      it("closes the notification once the revocation is confirmed", async () => {
         const dialog = await failCreationBehindConfirmation();
 
         await userEvent.click(confirmButton(dialog));

@@ -26,13 +26,12 @@ describe("snapshotDb", () => {
       "a row is changed",
       (db) => db.query("UPDATE frame_operations SET name = 'B'"),
     ],
-    ["a row is deleted", (db) => db.query("DELETE FROM view_links")],
+    ["a row is deleted", (db) => db.query("DELETE FROM login_failures")],
   ])("differs when %s", async (_, write) => {
     const db = await freshDb();
     await addFrameOperation(db, "Lage");
     await db.query(
-      `INSERT INTO view_links (id, frame_operation_id, token, label)
-       SELECT gen_random_uuid(), id, 'tok', 'Leitstelle' FROM frame_operations`,
+      "INSERT INTO login_failures (username_lower, failed_at) VALUES ('anna', now())",
     );
     const before = await snapshotDb(db);
 

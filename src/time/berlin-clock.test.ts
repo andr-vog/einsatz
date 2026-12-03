@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { berlinInstant, berlinParts } from "./berlin-clock";
+import { berlinInstant, berlinParts, formatBerlinShort } from "./berlin-clock";
 
 describe("berlinParts", () => {
   it("reads a moment on the Berlin clock, in winter and in summer", () => {
@@ -43,5 +43,14 @@ describe("berlinInstant", () => {
     expect(new Date(berlinInstant(2026, 1, 0, 9, 0)).toISOString()).toBe(
       "2025-12-31T08:00:00.000Z",
     );
+  });
+});
+
+describe("formatBerlinShort", () => {
+  it("shows date and time on the Berlin clock as in the ETB", () => {
+    expect(formatBerlinShort(new Date("2026-12-03T18:12:00Z"))).toBe(
+      "03.12.26, 19:12",
+    );
+    expect(formatBerlinShort("2026-07-01T22:15:00Z")).toBe("02.07.26, 00:15");
   });
 });

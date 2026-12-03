@@ -9,6 +9,7 @@ import {
   SituationWorkspace,
   type SituationWorkspaceProps,
 } from "./SituationWorkspace";
+import { viewLinkItem } from "./ViewLinkPanel.fixtures";
 
 export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
   const fake = fakeMapAdapterFactory();
@@ -20,7 +21,7 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
     viewLinks: [],
     canShare: true,
     onCreateViewLink: vi.fn(succeed),
-    onDeleteViewLink: vi.fn(succeed),
+    onRevokeViewLink: vi.fn(succeed),
     frameOperationLog: [],
     frameOperationDefaultView: null,
     organizationDefaultView: null,
@@ -113,7 +114,7 @@ export const PANEL_CONTENT = {
   journalEntries: [entry({ author: null })],
   correspondents: ["EAL"],
   stations: [{ id: "st1", name: "UHSt 3", reports: [report({ number: 3 })] }],
-  viewLinks: [{ id: "1", label: "Leitstelle", token: "tok-a" }],
+  viewLinks: [viewLinkItem({ id: "1", label: "Leitstelle", token: "tok-a" })],
 } satisfies Partial<SituationWorkspaceProps>;
 
 export const selectMainView = (
@@ -236,11 +237,11 @@ export async function createViewLink() {
   await click("Ansichtslink erzeugen");
 }
 
-export async function deleteViewLink() {
+export async function revokeViewLink() {
   await headerMenu("desktop-header");
   await chooseMenuItem("Teilen");
-  await click("Leitstelle löschen");
-  await confirm("Endgültig löschen", "Ansichtslink „Leitstelle“ löschen");
+  await click("Leitstelle widerrufen");
+  await confirm("Widerrufen", "Ansichtslink „Leitstelle“ widerrufen");
 }
 
 const click = async (name: string) =>

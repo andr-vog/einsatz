@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { resolveViewAccess } from "@/server/viewlinks/view-links";
 import { emptyDb } from "@/test/db";
 import type { Db } from "./db";
 import { loadMigrations, migrate } from "./migrations";
@@ -355,10 +357,14 @@ describe("migrate", () => {
       expect(rows, table).toEqual([{ id: op }]);
     }
     const { rows: links } = await db.query(
-      "SELECT token FROM view_links WHERE frame_operation_id = $1",
+      "SELECT token_hash FROM view_links WHERE frame_operation_id = $1",
       [op],
     );
-    expect(links).toEqual([{ token: "geheimer-token" }]);
+    expect(links).toEqual([
+      {
+        token_hash: createHash("sha256").update("geheimer-token").digest("hex"),
+      },
+    ]);
     const { rows: vehicles } = await db.query(
       "SELECT call_sign, map_symbol_id FROM frame_operation_vehicles",
     );
@@ -458,6 +464,37 @@ describe("migrate", () => {
       "SELECT to_regclass('incidents') IS NOT NULL AS exists",
     );
     expect(tables).toEqual([{ exists: true }]);
+  });
+
+  it("keeps existing Ansichtslinks working for 7 days, holding only the hash of their token", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "053_view_link_lifecycle.sql"),
+    );
+    const op = "00000000-0000-0000-0000-00000000000a";
+    await db.exec(`
+      INSERT INTO frame_operations (id, name) VALUES ('${op}', 'Marathon');
+      INSERT INTO view_links (id, frame_operation_id, token, label)
+        VALUES (gen_random_uuid(), '${op}', 'alter-token', 'Leitstelle');
+    `);
+
+    await migrate(db);
+
+    const { rows } = await db.query<Record<string, unknown>>(
+      "SELECT * FROM view_links",
+    );
+    expect(JSON.stringify(rows)).not.toContain("alter-token");
+    expect(await resolveViewAccess(db, "alter-token")).toEqual({
+      frameOperationId: op,
+    });
+    const { rows: expiry } = await db.query<{ days: number }>(
+      "SELECT round(extract(epoch FROM expires_at - now()) / 86400)::int AS days FROM view_links",
+    );
+    expect(expiry).toEqual([{ days: 7 }]);
+    await expect(db.query("DELETE FROM view_links")).rejects.toThrow(
+      "Ansichtslinks lassen sich nicht löschen, nur widerrufen.",
+    );
   });
 
   it("gives already closed Rahmeneinsätze when and by whom they were closed", async () => {

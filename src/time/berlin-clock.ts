@@ -48,3 +48,16 @@ export function berlinInstant(
   }
   return at;
 }
+
+const SHORT = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin",
+  day: "2-digit",
+  month: "2-digit",
+  year: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Kurz wie im ETB: „03.12.26, 19:12“. */
+export const formatBerlinShort = (date: Date | string): string =>
+  SHORT.format(new Date(date));
