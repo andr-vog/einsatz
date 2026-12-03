@@ -16,7 +16,10 @@ import {
   passkeyLoginOptions,
 } from "@/server/auth/passkeys";
 import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
-import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
+import {
+  loginRateLimiter,
+  passkeyOptionsLimiter,
+} from "@/server/auth/rate-limit-instance";
 import { hasTotp } from "@/server/auth/totp";
 import { twoFactorRequired } from "@/server/auth/two-factor";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
@@ -92,10 +95,21 @@ const PASSKEY_LOGIN_FAILED =
 
 const PASSKEYS_OFF = "Passkeys sind auf diesem Server nicht eingerichtet.";
 
-/** Die Abfrage für eine Anmeldung per Passkey; null, wenn Passkeys aus sind. */
-export async function passkeyLoginOptionsAction(): Promise<PublicKeyCredentialRequestOptionsJSON | null> {
+const TOO_MANY_PASSKEY_STARTS =
+  "Zu viele Anmeldeversuche. Bitte einen Moment warten.";
+
+/** Die Abfrage für eine Anmeldung per Passkey, höchstens 30 je Adresse in fünf Minuten. */
+export async function passkeyLoginOptionsAction(): Promise<
+  ActionResult & { options?: PublicKeyCredentialRequestOptionsJSON }
+> {
   const config = webauthnConfig();
-  return config ? passkeyLoginOptions(getDb(), config) : null;
+  if (!config) return { error: PASSKEYS_OFF };
+  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  if (!passkeyOptionsLimiter.tryReserve(ip, "passkey-anmeldung")) {
+    return { error: TOO_MANY_PASSKEY_STARTS };
+  }
+  const options = await passkeyLoginOptions(getDb(), config);
+  return options ? { options } : { error: TOO_MANY_PASSKEY_STARTS };
 }
 
 /**

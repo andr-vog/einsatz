@@ -30,6 +30,13 @@ export const PASSKEY_CHALLENGE_TTL_MS = 5 * 60_000;
 
 export const MAX_PASSKEY_NAME_LENGTH = 100;
 
+/**
+ * Höchstens so viele Anmelde-Abfragen sind zugleich offen. Sie entstehen ohne
+ * Anmeldung; die Grenze hält die Tabelle klein, auch wenn jemand sie von
+ * vielen Adressen aus flutet.
+ */
+export const MAX_OPEN_LOGIN_CHALLENGES = 1000;
+
 /** Höchstens so viele Passkeys je Konto. */
 export const MAX_PASSKEYS_PER_USER = 20;
 
@@ -232,12 +239,19 @@ export const passkeysRemovedNote = (count: number): string =>
 
 /**
  * Optionen für `navigator.credentials.get()` bei der Anmeldung: ohne
- * Nutzername, das Gerät bietet seine Passkeys für diese Seite an.
+ * Nutzername, das Gerät bietet seine Passkeys für diese Seite an. `null`,
+ * solange {@link MAX_OPEN_LOGIN_CHALLENGES} Abfragen offen sind.
  */
 export async function passkeyLoginOptions(
   db: Queryable,
   config: WebAuthnConfig,
-): Promise<PublicKeyCredentialRequestOptionsJSON> {
+): Promise<PublicKeyCredentialRequestOptionsJSON | null> {
+  await db.query("DELETE FROM webauthn_challenges WHERE expires_at <= now()");
+  const { rows } = await db.query<{ open: number }>(
+    `SELECT count(*)::int AS open FROM webauthn_challenges
+      WHERE purpose = 'anmeldung'`,
+  );
+  if ((rows[0]?.open ?? 0) >= MAX_OPEN_LOGIN_CHALLENGES) return null;
   const options = await generateAuthenticationOptions({
     rpID: config.rpId,
     timeout: PASSKEY_CHALLENGE_TTL_MS,

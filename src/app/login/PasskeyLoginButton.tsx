@@ -22,7 +22,9 @@ export function PasskeyLoginButton({
   onOptions,
   onLogin,
 }: {
-  onOptions: () => Promise<PublicKeyCredentialRequestOptionsJSON | null>;
+  onOptions: () => Promise<
+    ActionResult & { options?: PublicKeyCredentialRequestOptionsJSON }
+  >;
   onLogin: (response: AuthenticationResponseJSON) => Promise<ActionResult>;
 }) {
   const [supported, setSupported] = useState(false);
@@ -33,16 +35,16 @@ export function PasskeyLoginButton({
   if (!supported) return null;
 
   const logIn = async () => {
+    let options: PublicKeyCredentialRequestOptionsJSON | undefined;
     const started = await run(async () => {
-      const options = await onOptions();
-      return options ? { options } : { error: "Passkeys sind aus." };
+      const result = await onOptions();
+      options = result.options;
+      return result;
     });
-    if (!started || !("options" in started)) return;
+    if (!started || !options) return;
     let response: AuthenticationResponseJSON;
     try {
-      response = await startAuthentication({
-        optionsJSON: started.options as PublicKeyCredentialRequestOptionsJSON,
-      });
+      response = await startAuthentication({ optionsJSON: options });
     } catch {
       setError(NO_PASSKEY_CHOSEN);
       return;

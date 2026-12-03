@@ -15,7 +15,7 @@ const RESPONSE = { id: "cred-1" };
 
 function setup(over: Partial<Parameters<typeof PasskeyLoginButton>[0]> = {}) {
   const props = {
-    onOptions: vi.fn(async () => OPTIONS),
+    onOptions: vi.fn(async () => ({ options: OPTIONS })),
     onLogin: vi.fn(async () => ({})),
     ...over,
   };
@@ -33,6 +33,16 @@ beforeEach(() => {
 });
 
 describe("PasskeyLoginButton", () => {
+  it("shows why no login could start", async () => {
+    const props = setup({
+      onOptions: vi.fn(async () => ({ error: "Zu viele Versuche." })),
+    });
+    await userEvent.click(await button());
+    expect(await screen.findByText("Zu viele Versuche.")).toBeInTheDocument();
+    expect(browser.startAuthentication).not.toHaveBeenCalled();
+    expect(props.onLogin).not.toHaveBeenCalled();
+  });
+
   it("hands the device's answer to the login", async () => {
     const props = setup();
     await userEvent.click(await button());
