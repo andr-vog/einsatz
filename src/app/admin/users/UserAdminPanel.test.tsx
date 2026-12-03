@@ -321,6 +321,35 @@ describe("UserAdminPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("marks active admins without a passkey, since only a passkey gets past a lock", () => {
+    setup({
+      accounts: [
+        ...accounts,
+        {
+          id: "a2",
+          username: "berta",
+          role: "admin",
+          active: true,
+          lockedUntil: null,
+          twoFactor: true,
+          passkeys: [
+            {
+              id: "p1",
+              name: "iPhone",
+              createdAt: "2026-11-01T10:00:00Z",
+              lastUsedAt: null,
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      within(rowOf("chef")).getByText("ohne Passkey", NOT_OPTIONS),
+    ).toBeInTheDocument();
+    expect(within(rowOf("berta")).queryByText("ohne Passkey")).toBeNull();
+    expect(within(rowOf("anna")).queryByText("ohne Passkey")).toBeNull();
+  });
+
   describe("a locked account", () => {
     const LOCKED = "2026-11-28T12:35:00Z";
     const withLocked = (id: string) =>

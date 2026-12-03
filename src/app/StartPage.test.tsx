@@ -27,6 +27,16 @@ const tiles = () =>
     .map((tile) => tile.textContent);
 
 describe("StartPage", () => {
+  it("shows an admin the notices it is given", () => {
+    setup({ adminNotices: { locked: [], ownPasskeyMissing: true } });
+    expect(screen.getByText("Noch kein Passkey")).toBeVisible();
+  });
+
+  it("shows no notices without them", () => {
+    setup();
+    expect(screen.queryByText("Noch kein Passkey")).toBeNull();
+  });
+
   it("offers Admin and Führung all three tiles", () => {
     setup();
     expect(tiles()).toEqual(

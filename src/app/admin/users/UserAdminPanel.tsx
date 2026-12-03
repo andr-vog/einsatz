@@ -240,6 +240,13 @@ export function UserAdminPanel({
                     2FA aktiv
                   </Badge>
                 )}
+                {account.role === "admin" &&
+                  account.active &&
+                  account.passkeys.length === 0 && (
+                    <Badge color="gray" variant="light">
+                      ohne Passkey
+                    </Badge>
+                  )}
                 {account.lockedUntil && (
                   <Badge color="orange" variant="light">
                     gesperrt bis {berlinTime(account.lockedUntil)}

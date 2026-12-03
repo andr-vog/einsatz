@@ -31,6 +31,7 @@ import type {
   FrameOperationKind,
   FrameOperationStatus,
 } from "@/server/frame-operations/frame-operations";
+import { AdminNotices, type AdminNoticesView } from "./AdminNotices";
 import {
   type FrameOperationFormAction,
   NewFrameOperationForm,
@@ -53,6 +54,8 @@ export interface StartPageProps {
   createSingleAction: (incident: NewSingleIncident) => Promise<ActionResult>;
   locateSite: (address: string) => Promise<LocateResult>;
   prepareAction: FrameOperationFormAction;
+  /** Hinweise nur für Admins: gesperrte Konten, fehlender eigener Passkey. */
+  adminNotices?: AdminNoticesView | null;
 }
 
 /**
@@ -65,6 +68,7 @@ export function StartPage({
   createSingleAction,
   locateSite,
   prepareAction,
+  adminNotices,
 }: StartPageProps) {
   const [singleOpened, singleDialog] = useDisclosure(false);
   const [prepareOpened, prepareDialog] = useDisclosure(false);
@@ -83,6 +87,8 @@ export function StartPage({
           Konto
         </Anchor>
       </Group>
+
+      {adminNotices && <AdminNotices notices={adminNotices} />}
 
       <SimpleGrid
         component="nav"

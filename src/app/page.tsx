@@ -1,4 +1,5 @@
 import { Container } from "@mantine/core";
+import { adminNotices } from "@/server/auth/admin-notices";
 import { requireUser } from "@/server/auth/current-user";
 import { listFrameOperationIdsOfMember } from "@/server/auth/frame-operation-members";
 import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
@@ -31,6 +32,7 @@ export default async function Home() {
       kind: o.kind,
       plannedStart: o.plannedStart?.toISOString() ?? null,
     }));
+  const notices = await adminNotices(db, user);
 
   return (
     <Container py="lg">
@@ -40,6 +42,15 @@ export default async function Home() {
         createSingleAction={createSingleIncidentAction}
         locateSite={locateSiteAction}
         prepareAction={prepareFrameOperationAction}
+        adminNotices={
+          notices && {
+            locked: notices.locked.map((a) => ({
+              username: a.username,
+              lockedUntil: a.lockedUntil.toISOString(),
+            })),
+            ownPasskeyMissing: notices.ownPasskeyMissing,
+          }
+        }
       />
     </Container>
   );
