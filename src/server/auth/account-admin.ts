@@ -65,6 +65,9 @@ export async function createAccount(
         username,
         passwordHash,
         role: input.role,
+        // Ein Start-Passwort kennt der Admin; der Nutzer ersetzt es bei der
+        // ersten Anmeldung, noch bevor er den zweiten Faktor einrichtet.
+        passwordChangeRequired: !passkeyOnly,
       });
       await appendSystemLogEntry(tx, {
         kind: "nutzer-angelegt",
@@ -156,6 +159,7 @@ export async function resetPassword(
     kind: "nutzer-passwort-zurückgesetzt",
     actor,
     removePasskeys: true,
+    changeRequired: true,
     text: (username) => `Passwort von „${username}“ zurückgesetzt`,
   });
 }
@@ -169,6 +173,8 @@ async function setPassword(
     actor: string;
     /** Bei der Rücksetzung durch einen Admin, nicht beim eigenen Wechsel. */
     removePasskeys?: boolean;
+    /** Ob der Nutzer das Passwort bei der nächsten Anmeldung ersetzen muss. */
+    changeRequired?: boolean;
     text: (username: string) => string;
   },
 ): Promise<void> {
@@ -179,7 +185,12 @@ async function setPassword(
   assertPasswordPolicy(newPassword, user.username);
   const passwordHash = await hashPassword(newPassword);
   await db.transaction(async (tx) => {
-    await updateUserPasswordHash(tx, id, passwordHash);
+    await updateUserPasswordHash(
+      tx,
+      id,
+      passwordHash,
+      log.changeRequired ?? false,
+    );
     await revokeLoginsOfUser(tx, id);
     const removed = log.removePasskeys ? await removeAllPasskeys(tx, id) : 0;
     await appendSystemLogEntry(tx, {
@@ -214,6 +225,36 @@ export async function changePassword(
     kind: "nutzer-passwort-geändert",
     actor: user.username,
     text: (username) => `Passwort von „${username}“ selbst geändert`,
+  });
+}
+
+/**
+ * Ersetzt ein Start-Passwort (vom Admin vergeben) durch das eigene des
+ * Nutzers, bei der Anmeldung nach dem richtigen Start-Passwort. Das neue muss
+ * sich davon unterscheiden; ist das Passwort schon das eigene, weist sie ab.
+ */
+export async function replaceStartPassword(
+  db: Db,
+  id: string,
+  newPassword: string,
+): Promise<void> {
+  assertUuid(id);
+  assertPasswordText(newPassword);
+  const user = await findUserById(db, id);
+  if (!user) throw userNotFound();
+  if (!user.passwordChangeRequired) {
+    throw new ValidationError("Das Passwort wurde schon geändert.");
+  }
+  if (await verifyPassword(newPassword, user.passwordHash)) {
+    throw new ValidationError(
+      "Das neue Passwort muss sich vom Start-Passwort unterscheiden.",
+    );
+  }
+  await setPassword(db, id, newPassword, {
+    kind: "nutzer-passwort-geändert",
+    actor: user.username,
+    text: (username) =>
+      `Start-Passwort von „${username}“ durch ein eigenes ersetzt`,
   });
 }
 

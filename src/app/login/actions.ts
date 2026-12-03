@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/app/action-result";
 import { MAX_USERNAME_LENGTH } from "@/server/auth/account-admin";
+import { continueAfterPassword } from "@/server/auth/after-password";
 import {
   setLoginChallengeCookie,
   signInBrowser,
@@ -71,23 +72,17 @@ export async function loginAction(
   }
 
   const { user } = result;
-  // Mit TOTP: erst den zweiten Faktor. Ohne, aber mit Pflicht: erst einrichten.
-  if (await hasTotp(db, user.id)) {
+  // Ein Start-Passwort ersetzt der Nutzer zuerst durch ein eigenes, noch vor
+  // dem zweiten Faktor: Wer nur das Start-Passwort kennt, richtet ihn so
+  // nicht ein.
+  if (user.passwordChangeRequired) {
     await setLoginChallengeCookie(
-      await createChallenge(db, user.id, "zweiter-faktor"),
-      "zweiter-faktor",
+      await createChallenge(db, user.id, "passwort-aendern"),
+      "passwort-aendern",
     );
-    redirect("/login/zweiter-faktor");
+    redirect("/login/passwort-aendern");
   }
-  if (await twoFactorRequired(db, user.role)) {
-    await setLoginChallengeCookie(
-      await createChallenge(db, user.id, "einrichtung"),
-      "einrichtung",
-    );
-    redirect("/login/2fa-einrichten");
-  }
-  await signInBrowser(user, ip, "Passwort");
-  redirect("/");
+  return continueAfterPassword(db, user, ip);
 }
 
 const PASSKEY_LOGIN_FAILED =

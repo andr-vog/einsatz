@@ -282,6 +282,25 @@ describe("loginAction with a second factor", () => {
     expect(state.cookieJar.get("einsatz_session")).toBeDefined();
   });
 
+  it.each(["admin", "mitarbeit"] as const)(
+    "sends %s with a start password to choose an own one first, before any second factor",
+    async (role) => {
+      const bert = await insertUser(db(), {
+        username: "bert",
+        passwordHash: await hashPassword(PASSWORD),
+        role,
+        passwordChangeRequired: true,
+      });
+      await enableTotp(db(), bert.id);
+
+      expect(await loginTo("bert")).toMatchObject({
+        redirectTo: "/login/passwort-aendern",
+      });
+      expect(challengeCookie()?.options).toMatchObject({ maxAge: 15 * 60 });
+      expect(state.cookieJar.get("einsatz_session")).toBeUndefined();
+    },
+  );
+
   it("asks anyone with TOTP for the second factor, Mitarbeit too", async () => {
     await enableTotp(db(), annaId);
     expect(await loginTo("anna")).toMatchObject({

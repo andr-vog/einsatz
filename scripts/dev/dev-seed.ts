@@ -27,7 +27,12 @@ import {
   pendingTotpEnrollment,
 } from "@/server/auth/totp";
 import { twoFactorRequired } from "@/server/auth/two-factor";
-import { findUserByUsername, type Role, type User } from "@/server/auth/users";
+import {
+  findUserByUsername,
+  keepPasswordAsOwn,
+  type Role,
+  type User,
+} from "@/server/auth/users";
 import type { Db, Queryable } from "@/server/db/db";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import {
@@ -267,9 +272,12 @@ async function ensureAccount(
       report.push(`Sperre von ${spec.username} aufgehoben.`);
     }
   }
-  const user = await findUserByUsername(db, spec.username);
-  if (!user) throw new Error(`Konto ${spec.username} fehlt.`);
-  return user;
+  const found = await findUserByUsername(db, spec.username);
+  if (!found) throw new Error(`Konto ${spec.username} fehlt.`);
+  // Das feste Test-Passwort gilt als gewählt; sonst verlangte die Login-Seite
+  // bei jeder Anmeldung erst ein eigenes.
+  if (found.passwordChangeRequired) await keepPasswordAsOwn(db, found.id);
+  return { ...found, passwordChangeRequired: false };
 }
 
 /**

@@ -105,8 +105,11 @@ describe("users repository", () => {
     expect(await countAdmins(db)).toBe(0);
     await updateUserRole(db, u.id, "admin");
     expect(await countAdmins(db)).toBe(1);
-    await updateUserPasswordHash(db, u.id, "newhash");
-    expect((await findUserById(db, u.id))?.passwordHash).toBe("newhash");
+    await updateUserPasswordHash(db, u.id, "newhash", true);
+    expect(await findUserById(db, u.id)).toMatchObject({
+      passwordHash: "newhash",
+      passwordChangeRequired: true,
+    });
   });
 
   it("deactivates and reactivates a user, and counts only active admins", async () => {
