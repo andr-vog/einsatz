@@ -2,10 +2,12 @@ import { join } from "node:path";
 import PDFDocument from "pdfkit";
 import { formatEntryRoute } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
+import { formatStrength } from "@/strength/strength";
 import type {
   ArchiveContent,
   ArchiveEntry,
   ArchiveIncident,
+  ArchiveStagingRoom,
 } from "./archive-content";
 
 /** Die PDF/A-Stufe des Archivs: Schriften eingebettet, Farbprofil, XMP. */
@@ -111,6 +113,11 @@ export async function renderArchivePdf(
       journal(doc, incident.journal);
     }
   }
+  if (content.stagingRooms.length > 0) {
+    doc.addPage();
+    heading(doc, "Bereitstellungsräume");
+    for (const room of content.stagingRooms) stagingRoom(doc, room);
+  }
   doc.addPage();
   heading(doc, "Technisches Einsatzprotokoll");
   if (content.log.length === 0) dimmed(doc, "Keine Einträge.");
@@ -181,9 +188,50 @@ function incidentDetails(
   ]);
 }
 
+function stagingRoom(doc: PDFKit.PDFDocument, room: ArchiveStagingRoom): void {
+  heading(doc, room.name, 12);
+  if (room.stays.length === 0) dimmed(doc, "Keine Fahrzeuge.");
+  for (const stay of room.stays) {
+    doc
+      .font(BOLD)
+      .fontSize(10)
+      .fillColor(BLACK)
+      .text(
+        [
+          stay.callSign,
+          stay.vehicleType,
+          stay.organizationalUnitName,
+          formatStrength(stay.crew),
+          stay.foreign ? "Fremdfahrzeug" : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+    const contact = [stay.contactName, stay.contactPhone]
+      .filter(Boolean)
+      .join(", ");
+    fields(
+      doc,
+      [
+        ["Eingetroffen", `${archiveTime(stay.arrivedAt)} (${stay.acceptedBy})`],
+        ["Ansprechpartner", contact || null],
+        ["Bemerkung", stay.note],
+        [
+          "Abgang",
+          stay.departedAt
+            ? `${archiveTime(stay.departedAt)}${stay.departure ? ` ${stay.departure}` : ""}`
+            : "bei Abschluss noch im Raum",
+        ],
+      ],
+      0.5,
+    );
+  }
+}
+
 function fields(
   doc: PDFKit.PDFDocument,
   rows: [label: string, value: string | null][],
+  after = 0.8,
 ): void {
   for (const [label, value] of rows) {
     if (value === null) continue;
@@ -195,7 +243,7 @@ function fields(
       .font(REGULAR)
       .text(value);
   }
-  doc.moveDown(0.8);
+  doc.moveDown(after);
 }
 
 function heading(doc: PDFKit.PDFDocument, text: string, size = 14): void {
