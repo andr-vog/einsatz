@@ -26,6 +26,8 @@
     "@mantine/core": "9.6.3",
     "@mantine/hooks": "9.6.3",
     "@mantine/notifications": "9.6.3",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "@tabler/icons-react": "^3.44.0",
     "@taktische-zeichen/core": "0.11.0",
     "@tmcw/togeojson": "7.1.2",

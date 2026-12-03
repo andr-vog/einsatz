@@ -158,12 +158,15 @@ async function logLoginFailure(
 export type LoginMethod =
   | "Passwort"
   | "Passwort und TOTP"
-  | "Wiederherstellungscode";
+  | "Wiederherstellungscode"
+  | "Passkey";
 
 /**
  * Schließt eine Anmeldung ab: Die Fehlversuche verfallen, das
  * Systemprotokoll hält Anmeldung und Verfahren fest, und eine Sitzung
- * entsteht.
+ * entsteht. Eine Anmeldung per Passkey lässt Fehlversuche und Kontosperre
+ * stehen: Sie gelten der Passwort-Anmeldung, die womöglich jemand anderes
+ * gerade errät.
  */
 export async function completeLogin(
   db: Db,
@@ -171,7 +174,7 @@ export async function completeLogin(
   ip: string,
   method: LoginMethod,
 ): Promise<{ token: string; expiresAt: Date }> {
-  await clearFailures(db, user.username);
+  if (method !== "Passkey") await clearFailures(db, user.username);
   await appendSystemLogEntry(db, {
     kind: "anmeldung-erfolgreich",
     actor: user.username,

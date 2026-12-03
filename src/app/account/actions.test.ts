@@ -1,6 +1,7 @@
 import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attemptLogin, authenticate, createSession } from "@/server/auth/login";
+import { listPasskeys, PASSKEY_NOT_ADDED } from "@/server/auth/passkeys";
 import { hashPassword } from "@/server/auth/password";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken } from "@/server/auth/sessions";
@@ -18,7 +19,11 @@ import {
   type BadCall,
   form,
   INVALID_FORM_DATA,
+  INVALID_ID,
+  NOT_A_UUID,
   rejects,
+  text,
+  tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import {
@@ -26,6 +31,7 @@ import {
   type Fixture,
 } from "@/test/frame-operation-fixture";
 import { signIn } from "@/test/sign-in";
+import { SoftAuthenticator } from "@/test/soft-authenticator";
 
 // The limiter is process-wide and never reset: each test uses its own address.
 const state = vi.hoisted(() => ({
@@ -137,6 +143,39 @@ expectBadCallsRejected(
       actions.regenerateRecoveryCodesAction,
     ),
     disableTotpAction: codeCalls(actions.disableTotpAction),
+    passkeyRegistrationOptionsAction: [
+      rejects(
+        "a current password that is not text",
+        "Das aktuelle Passwort muss Text sein.",
+        () => actions.passkeyRegistrationOptionsAction(42 as Bad),
+      ),
+      rejects(
+        "a wrong current password",
+        "Das aktuelle Passwort ist nicht korrekt.",
+        () => actions.passkeyRegistrationOptionsAction("not-my-password"),
+      ),
+    ],
+    addPasskeyAction: [
+      rejects(
+        "a name that is not text",
+        "Die Bezeichnung muss Text sein.",
+        () => actions.addPasskeyAction(aFile() as Bad, {}),
+      ),
+      rejects("a name too long", tooLong("Die Bezeichnung", "100"), () =>
+        actions.addPasskeyAction(text(101), {}),
+      ),
+      rejects("no answer of a device", PASSKEY_NOT_ADDED, () =>
+        actions.addPasskeyAction("iPhone", null),
+      ),
+    ],
+    deletePasskeyAction: [
+      rejects("a non-UUID ID", INVALID_ID, () =>
+        actions.deletePasskeyAction(NOT_A_UUID),
+      ),
+      rejects("an unknown ID", "Passkey nicht gefunden.", () =>
+        actions.deletePasskeyAction("00000000-0000-4000-8000-000000000000"),
+      ),
+    ],
   },
   { db: () => db, actAs },
 );
@@ -336,5 +375,42 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
     vi.useRealTimers();
     expect(await hasTotp(db, anna.id)).toBe(false);
     expect(await findUserBySessionToken(db, other.token)).toBeNull();
+  });
+});
+
+describe("adding and deleting a passkey", () => {
+  async function addPasskey(password: string) {
+    const started = await actions.passkeyRegistrationOptionsAction(password);
+    if (!started.options) return started;
+    const device = new SoftAuthenticator();
+    return actions.addPasskeyAction("iPhone", device.register(started.options));
+  }
+
+  it("adds a passkey after the current password", async () => {
+    state.forwardedFor = "198.51.100.71";
+    expect(await addPasskey(PASSWORD)).toEqual({});
+    expect(await listPasskeys(db, anna.id)).toMatchObject([{ name: "iPhone" }]);
+  });
+
+  it("asks the device nothing without the current password", async () => {
+    state.forwardedFor = "198.51.100.72";
+    expect(await addPasskey("not-my-password")).toEqual({
+      error: "Das aktuelle Passwort ist nicht korrekt.",
+    });
+    expect(await listPasskeys(db, anna.id)).toEqual([]);
+  });
+
+  it("counts wrong passwords against the login limit", async () => {
+    state.forwardedFor = "198.51.100.73";
+    for (let i = 0; i < 5; i++) await addPasskey("not-my-password");
+    expect(await addPasskey(PASSWORD)).toEqual({ error: RATE_LIMITED });
+  });
+
+  it("deletes the account's own passkey", async () => {
+    state.forwardedFor = "198.51.100.74";
+    await addPasskey(PASSWORD);
+    const [passkey] = await listPasskeys(db, anna.id);
+    expect(await actions.deletePasskeyAction(passkey.id)).toEqual({});
+    expect(await listPasskeys(db, anna.id)).toEqual([]);
   });
 });

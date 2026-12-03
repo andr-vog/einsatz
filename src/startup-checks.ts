@@ -1,5 +1,6 @@
 import { mapTileConfig } from "@/map/tiles";
 import { authEncryptionKey } from "@/server/auth/secret-box";
+import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { what3wordsProblem } from "@/server/what3words/what3words-service";
 
 /**
@@ -22,6 +23,22 @@ export function refuseToStartWithoutTiles() {
 export function refuseToStartWithoutAuthKey() {
   try {
     authEncryptionKey();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}
+
+/**
+ * Stops the server on a malformed WEBAUTHN_RP_ID or WEBAUTHN_ORIGINS, rather
+ * than letting the login page fail; without them passkeys are only off, so
+ * that just warns.
+ */
+export function checkPasskeySettings() {
+  try {
+    if (!webauthnConfig()) {
+      console.warn("WEBAUTHN_RP_ID fehlt; die Anmeldung per Passkey ist aus.");
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

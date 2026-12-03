@@ -153,6 +153,14 @@ export default function DatenschutzPage() {
             Sitzung sofort; mit „Überall abmelden" beenden Sie alle Ihre anderen
             Sitzungen, etwa auf anderen Geräten.
           </Text>
+          <Text>
+            Wer sich mit einem Passkey anmeldet, für den speichert die Anwendung
+            je Passkey nur dessen öffentlichen Schlüssel, eine Kennung, einen
+            Nutzungszähler, die selbst gewählte Bezeichnung sowie wann er
+            hinzugefügt und zuletzt genutzt wurde. Fingerabdruck, Gesichtsbild
+            oder Geräte-PIN verlassen das Gerät nicht. Ein Passkey wird
+            gelöscht, sobald Sie ihn auf der Kontoseite entfernen.
+          </Text>
         </Stack>
 
         <Stack gap="xs">

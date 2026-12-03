@@ -150,6 +150,8 @@ Einrichtung einer Authenticator-App.
 | `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
 | `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt und die Wiederherstellungscodes als HMAC in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |
 | `TOTP_ISSUER`      | Optional. Name des Eintrags in der Authenticator-App, Standard `Einsatz (DRK)`; als Konto erscheint der Benutzername. |
+| `WEBAUTHN_RP_ID`   | Optional. Domain, an die Passkeys gebunden sind, ohne Schema und Port, z. B. `einsatz.example.org`. Ohne sie sind Passkeys in Produktion aus; in der Entwicklung gilt `localhost`. Ändert sich die Domain, gelten bisherige Passkeys nicht mehr. |
+| `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`. Standard `https://<WEBAUTHN_RP_ID>`. |
 | `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
 
 **`AUTH_ENCRYPTION_KEY` unbedingt sichern**, getrennt von den

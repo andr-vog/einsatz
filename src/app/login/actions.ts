@@ -1,7 +1,9 @@
 "use server";
 
+import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import type { ActionResult } from "@/app/action-result";
 import { MAX_USERNAME_LENGTH } from "@/server/auth/account-admin";
 import {
   setLoginChallengeCookie,
@@ -9,10 +11,15 @@ import {
 } from "@/server/auth/current-user";
 import { attemptLogin } from "@/server/auth/login";
 import { createChallenge } from "@/server/auth/login-challenges";
+import {
+  attemptPasskeyLogin,
+  passkeyLoginOptions,
+} from "@/server/auth/passkeys";
 import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { hasTotp } from "@/server/auth/totp";
 import { twoFactorRequired } from "@/server/auth/two-factor";
+import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import { clientIpFromForwardedFor } from "@/server/http/client-ip";
 import {
@@ -77,5 +84,39 @@ export async function loginAction(
     redirect("/login/2fa-einrichten");
   }
   await signInBrowser(user, ip, "Passwort");
+  redirect("/");
+}
+
+const PASSKEY_LOGIN_FAILED =
+  "Anmeldung mit Passkey fehlgeschlagen. Ist der Passkey hier hinterlegt?";
+
+const PASSKEYS_OFF = "Passkeys sind auf diesem Server nicht eingerichtet.";
+
+/** Die Abfrage für eine Anmeldung per Passkey; null, wenn Passkeys aus sind. */
+export async function passkeyLoginOptionsAction(): Promise<PublicKeyCredentialRequestOptionsJSON | null> {
+  const config = webauthnConfig();
+  return config ? passkeyLoginOptions(getDb(), config) : null;
+}
+
+/**
+ * Meldet mit der Antwort des Geräts auf {@link passkeyLoginOptionsAction} an:
+ * Der Passkey ersetzt Passwort und zweiten Faktor.
+ */
+export async function passkeyLoginAction(
+  response: unknown,
+): Promise<ActionResult> {
+  const config = webauthnConfig();
+  if (!config) return { error: PASSKEYS_OFF };
+  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const result = await attemptPasskeyLogin(
+    getDb(),
+    loginRateLimiter,
+    ip,
+    response,
+    config,
+  );
+  if (result.status === "rate-limited") return { error: RATE_LIMITED_MESSAGE };
+  if (result.status === "invalid") return { error: PASSKEY_LOGIN_FAILED };
+  await signInBrowser(result.user, ip, "Passkey");
   redirect("/");
 }

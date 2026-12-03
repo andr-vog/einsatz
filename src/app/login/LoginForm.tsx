@@ -10,7 +10,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useActionState, useState } from "react";
+import { type ReactNode, useActionState, useState } from "react";
 
 export interface LoginState {
   error?: string;
@@ -21,7 +21,14 @@ export type LoginAction = (
   formData: FormData,
 ) => Promise<LoginState>;
 
-export function LoginForm({ action }: { action: LoginAction }) {
+export function LoginForm({
+  action,
+  passkeyLogin,
+}: {
+  action: LoginAction;
+  /** Die Anmeldung per Passkey unter dem Formular, wo der Server sie anbietet. */
+  passkeyLogin?: ReactNode;
+}) {
   const [state, formAction, pending] = useActionState(action, {});
   // Gesteuert, damit der Nutzername nach einer abgelehnten Anmeldung stehen bleibt.
   const [username, setUsername] = useState("");
@@ -61,6 +68,7 @@ export function LoginForm({ action }: { action: LoginAction }) {
         <Button type="submit" loading={pending} fullWidth>
           Anmelden
         </Button>
+        {passkeyLogin}
         <Text size="xs" c="dimmed">
           Du bleibst rund 30 Tage angemeldet.
         </Text>
