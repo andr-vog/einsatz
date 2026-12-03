@@ -79,6 +79,35 @@ describe("StagingRoomView", () => {
     expect(screen.getByText(/1 Fahrzeug im Raum/)).toHaveTextContent("1/1/7/9");
   });
 
+  it("leads back to the Lageansicht and listens to its events", () => {
+    const eventsHook = vi.fn(() => ({ connected: true }));
+    setup({ eventsHook });
+    expect(screen.getByRole("link", { name: /Stadtlauf/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/rahmeneinsaetze\//),
+    );
+    expect(eventsHook).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/rahmeneinsaetze\/.+\/events$/),
+      expect.any(Function),
+    );
+  });
+
+  it("offers a Raumgerät no way out of the room and listens under /raum", () => {
+    const eventsHook = vi.fn(() => ({ connected: true }));
+    setup({ eventsHook, device: { label: "Raumgerät 2" } });
+    expect(screen.queryByRole("link", { name: /Stadtlauf/ })).toBeNull();
+    expect(
+      screen
+        .queryAllByRole("link")
+        .filter((l) => !l.getAttribute("href")?.startsWith("tel:")),
+    ).toEqual([]);
+    expect(screen.getByText("Raumgerät 2")).toBeVisible();
+    expect(eventsHook).toHaveBeenCalledWith(
+      "/raum/events",
+      expect.any(Function),
+    );
+  });
+
   it("offers a Kurzhilfe for the room", async () => {
     setup();
     await userEvent.click(screen.getByRole("button", { name: "Kurzhilfe" }));

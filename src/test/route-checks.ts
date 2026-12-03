@@ -91,6 +91,28 @@ export function expectRouteRequiresToken(
   });
 }
 
+/**
+ * Registers tests that `calls` names exactly the methods `route` exports, and
+ * that each method answers 403 to a caller without a signed-in Raumgerät
+ * (`src/app/raum/`); `signOut` drops it from the test file's cookie state.
+ */
+export function expectRouteRequiresRoomDevice(
+  route: RouteModule,
+  calls: Partial<Record<Method, { send: () => Promise<Response> }>>,
+  options: { signOut: () => Promise<void> },
+): void {
+  describe("Raumgerät required", () => {
+    itNamesEveryMethod(route, calls);
+
+    for (const [method, { send }] of entries(calls)) {
+      it(`refuses ${method} without a Raumgerät`, async () => {
+        await options.signOut();
+        expect(await answerOf(send)).toEqual({ status: 403 });
+      });
+    }
+  });
+}
+
 /** A call with an object id that is not a UUID, and what is stored around it. */
 export interface NonUuidCall extends RouteCall {
   stored: () => Promise<unknown>;

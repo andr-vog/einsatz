@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { LinkClosed } from "@/map/LinkClosed";
 import type { Role } from "@/server/auth/users";
+import { RoomCodeInvalid, RoomSignedOut } from "@/staging/RoomDevicePages";
 import type { ActAs } from "./action-checks";
 
 /**
@@ -132,6 +133,40 @@ export function expectPageRequiresToken(
         params: Promise.resolve({ token: "no-such-link" }),
       });
       expect(shown).toEqual(createElement(LinkClosed));
+    });
+  });
+}
+
+/**
+ * Registers a test that a page of the Raumgerät (`src/app/raum/`) shows only
+ * the signed-out page to a caller without a signed-in Raumgerät, whatever
+ * user session it has.
+ */
+export function expectPageRequiresRoomDevice(
+  page: () => unknown,
+  options: { signOut: () => Promise<void> },
+): void {
+  describe("Raumgerät required", () => {
+    it("shows only the signed-out page without a Raumgerät", async () => {
+      await options.signOut();
+      expect(await page()).toEqual(createElement(RoomSignedOut));
+    });
+  });
+}
+
+/**
+ * Registers a test that the sign-in page of a Raumgerät shows only the page
+ * of an invalid QR code for a code that is none.
+ */
+export function expectPageRequiresRoomCode(
+  page: (props: { params: Promise<{ code: string }> }) => unknown,
+): void {
+  describe("valid QR code required", () => {
+    it("shows only the invalid-code page for a code that is none", async () => {
+      const shown = await page({
+        params: Promise.resolve({ code: "no-such-code" }),
+      });
+      expect(shown).toEqual(createElement(RoomCodeInvalid));
     });
   });
 }

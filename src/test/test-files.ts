@@ -174,7 +174,11 @@ function requiredChecks(
 
 function actionChecks(source: string): RequiredChecks {
   const helpers = [
-    ["expectEveryActionRequiresLogin"],
+    [
+      source.startsWith(ROOM_AREA)
+        ? "expectEveryActionRequiresRoomDevice"
+        : "expectEveryActionRequiresLogin",
+    ],
     ["expectBadCallsRejected"],
   ];
   if (source.startsWith("src/app/rahmeneinsaetze/[id]/")) {
@@ -188,7 +192,9 @@ function routeChecks(source: string, content: string): RequiredChecks {
     [
       tokenArea(source)
         ? "expectRouteRequiresToken"
-        : "expectRouteRequiresLogin",
+        : source.startsWith(ROOM_AREA)
+          ? "expectRouteRequiresRoomDevice"
+          : "expectRouteRequiresLogin",
     ],
   ];
   if (hasObjectIdInPath(source)) helpers.push(["expectNonUuidObjectIdRefused"]);
@@ -209,6 +215,19 @@ function pageChecks(source: string): RequiredChecks {
       definedIn,
       helpers: [["expectPageRequiresToken"]],
       publicRefusedIn: linkArea,
+    };
+  }
+  if (source.startsWith(ROOM_AREA)) {
+    return {
+      definedIn,
+      helpers: [
+        [
+          source.startsWith(`${ROOM_AREA}anmelden/`)
+            ? "expectPageRequiresRoomCode"
+            : "expectPageRequiresRoomDevice",
+        ],
+      ],
+      publicRefusedIn: ROOM_AREA,
     };
   }
   if (source.startsWith(ADMIN_AREA)) {
@@ -232,6 +251,9 @@ function pageChecks(source: string): RequiredChecks {
 }
 
 const ADMIN_AREA = "src/app/admin/";
+
+/** Pages, routes and actions of the Raumgerät (Spezifikation 19), not of a user. */
+const ROOM_AREA = "src/app/raum/";
 
 /** The area under `src/app/` whose routes and pages are opened by a link token. */
 function tokenArea(source: string): string | undefined {

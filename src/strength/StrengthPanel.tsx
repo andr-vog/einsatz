@@ -6,6 +6,11 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
+import {
+  type RoomCodeResult,
+  type RoomDeviceItem,
+  RoomDevicesDialog,
+} from "@/staging/RoomDevicesDialog";
 import { NameForm } from "./NameForm";
 import { CorrectionForm, ReportForm, valuesOf } from "./ReportForms";
 import { runAction } from "./run-action";
@@ -76,6 +81,11 @@ export interface StrengthPanelProps {
     stationId: string,
     mapSymbolId: string | null,
   ) => Promise<ActionResult>;
+  /** Die angemeldeten Raumgeräte aller Räume (Raumkonto). */
+  roomDevices?: (RoomDeviceItem & { stationId: string })[];
+  /** Nur für die Führung: QR-Code für ein Raumgerät; ohne gibt es sie nicht. */
+  onCreateRoomCode?: (stationId: string) => Promise<RoomCodeResult>;
+  onSignOutRoomDevices?: (stationId: string) => Promise<ActionResult>;
 }
 
 export function StrengthPanel({
@@ -90,7 +100,11 @@ export function StrengthPanel({
   reportsLocked = false,
   symbols = [],
   onLinkStationSymbol,
+  roomDevices = [],
+  onCreateRoomCode,
+  onSignOutRoomDevices,
 }: StrengthPanelProps) {
+  const [devicesOf, setDevicesOf] = useState<StationView | null>(null);
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [linkingId, setLinkingId] = useState<string | null>(null);
@@ -283,6 +297,18 @@ export function StrengthPanel({
                         }
                       : undefined
                   }
+                  devices={
+                    onCreateRoomCode &&
+                    onSignOutRoomDevices &&
+                    station.kind === "bereitstellungsraum"
+                      ? {
+                          count: roomDevices.filter(
+                            (d) => d.stationId === station.id,
+                          ).length,
+                          onManage: () => setDevicesOf(station),
+                        }
+                      : undefined
+                  }
                 />
               )}
             </Paper>
@@ -313,6 +339,17 @@ export function StrengthPanel({
             </Button>
           )}
         </>
+      )}
+
+      {devicesOf && onCreateRoomCode && onSignOutRoomDevices && (
+        <RoomDevicesDialog
+          opened
+          onClose={() => setDevicesOf(null)}
+          roomName={devicesOf.name}
+          devices={roomDevices.filter((d) => d.stationId === devicesOf.id)}
+          onCreateCode={() => onCreateRoomCode(devicesOf.id)}
+          onSignOutAll={() => onSignOutRoomDevices(devicesOf.id)}
+        />
       )}
 
       {annulTarget && (
