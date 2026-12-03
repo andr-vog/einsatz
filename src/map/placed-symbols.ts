@@ -26,7 +26,15 @@ export interface StatefulSymbol {
   vehicle?: SymbolVehicle | null;
   /** Der Einsatz, dessen Einsatzstelle das Kartenzeichen ist. */
   incident?: SymbolIncident | null;
+  /** Der Bereitstellungsraum, dessen Kartenzeichen es ist (Spezifikation 19). */
+  stagingRoom?: { vehicles: number } | null;
 }
+
+/** „3 Fahrzeuge im Raum“ unter dem Kartenzeichen eines Bereitstellungsraums. */
+const roomDetail = (room: { vehicles: number }) =>
+  room.vehicles === 0
+    ? "kein Fahrzeug im Raum"
+    : `${room.vehicles} ${room.vehicles === 1 ? "Fahrzeug" : "Fahrzeuge"} im Raum`;
 
 /**
  * Bildet Kartenzeichen auf darstellbare Marker ab: Icon aus der Komposition,
@@ -51,7 +59,9 @@ export function toPlacedSymbols(
       iconUrl: pin ? sitePinDataUrl(pin) : renderSymbolDataUrl(s.composition),
       pin,
       label: incidentSymbolLabel(s.composition.text, s.incident),
-      detail: incidentSymbolDetail(s.incident),
+      detail:
+        incidentSymbolDetail(s.incident) ??
+        (s.stagingRoom ? roomDetail(s.stagingRoom) : undefined),
       opacity: stale || (!pin && s.incident?.closed) ? STALE_OPACITY : 1,
       live: liveState(s.positionSource, s.reportedAt, now),
       vehicle: s.vehicle ?? null,

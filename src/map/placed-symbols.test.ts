@@ -95,6 +95,15 @@ describe("toPlacedSymbols", () => {
     expect(toPlacedSymbols([symbol()], NOW)[0].vehicle).toBeNull();
   });
 
+  it("puts the number of vehicles under the Kartenzeichen of a Bereitstellungsraum", () => {
+    const detailOf = (vehicles: number) =>
+      toPlacedSymbols([symbol({ stagingRoom: { vehicles } })], NOW)[0].detail;
+    expect(detailOf(3)).toBe("3 Fahrzeuge im Raum");
+    expect(detailOf(1)).toBe("1 Fahrzeug im Raum");
+    expect(detailOf(0)).toBe("kein Fahrzeug im Raum");
+    expect(toPlacedSymbols([symbol()], NOW)[0].detail).toBeUndefined();
+  });
+
   it("labels an Einsatzstelle with its Einsatz and lists its vehicles below", () => {
     const [placed] = toPlacedSymbols(
       [

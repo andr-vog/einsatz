@@ -35,9 +35,10 @@ import {
   createSingleIncident,
   expandToFrameOperation,
 } from "@/server/incidents/single-incident";
+import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { acceptVehicle } from "@/server/staging/staging-stays";
-import { createStation } from "@/server/strength/stations";
+import { createStation, linkStationSymbol } from "@/server/strength/stations";
 import {
   assignVehicle,
   createVehicleSymbol,
@@ -112,6 +113,55 @@ describe("Lageansicht page", () => {
     expect(props.vehicles).toMatchObject({
       vehicles: [{ callSign: "Florian 1/44", stagingRoomName: "BR Nord" }],
     });
+  });
+
+  it("puts the number of vehicles in the room on its Kartenzeichen and passes the link", async () => {
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db, { name: "Lage" });
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op.id,
+      composition: { grundzeichen: "stelle", text: "BR N" },
+      lat: 48.98,
+      lng: 9.28,
+    });
+    await linkStationSymbol(db, {
+      stationId: room.id,
+      mapSymbolId: symbol.id,
+      actor: "anna",
+    });
+    for (const callSign of ["Florian 1/44", "Florian 2/11"]) {
+      await acceptVehicle(db, {
+        frameOperationId: op.id,
+        stationId: room.id,
+        arrival: {
+          callSign,
+          vehicleType: "LF 20",
+          organizationalUnitName: null,
+          crew: { leaders: 0, subLeaders: 1, crew: 5 },
+          arrivedAt: null,
+          contactName: null,
+          contactPhone: null,
+          note: null,
+        },
+        actor: "anna",
+      });
+    }
+
+    const { props } = await visit(op.id);
+
+    expect(props.symbols).toEqual([
+      expect.objectContaining({ id: symbol.id, stagingRoom: { vehicles: 2 } }),
+    ]);
+    expect(props.stations).toEqual([
+      expect.objectContaining({ id: room.id, mapSymbolId: symbol.id }),
+    ]);
+    expect(props.onLinkStationSymbol).toBeTypeOf("function");
   });
 
   it("passes no Bereitstellung without a Bereitstellungsraum", async () => {

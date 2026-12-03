@@ -112,6 +112,7 @@ import {
   annulStrengthReportAction,
   correctStrengthReportAction,
   createStationAction,
+  linkStationSymbolAction,
   recordStrengthReportAction,
   renameStationAction,
   reportTotalStrengthAction,
@@ -186,6 +187,25 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   const correspondents = await listCorrespondents(db, frameOperation.id);
   const symbolVehicles = await listSymbolVehicles(db, frameOperation.id);
   const symbolIncidents = await listSymbolIncidents(db, frameOperation.id);
+  // Am Kartenzeichen eines Bereitstellungsraums die Fahrzeuge im Raum.
+  const allStations = await listStations(db, frameOperation.id);
+  const linkedRooms = allStations.filter(
+    (s) => s.kind === "bereitstellungsraum" && s.mapSymbolId,
+  );
+  const openStays =
+    linkedRooms.length > 0
+      ? (await listStagingStays(db, frameOperation.id)).filter(
+          (s) => !s.departedAt,
+        )
+      : [];
+  const symbolRooms = new Map(
+    linkedRooms.map((room) => [
+      room.mapSymbolId as string,
+      {
+        vehicles: openStays.filter((s) => s.stationId === room.id).length,
+      },
+    ]),
+  );
   const symbols: WorkspaceSymbol[] = (
     await listMapSymbols(db, frameOperation.id)
   ).map((s) => ({
@@ -198,6 +218,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     traccarDeviceId: s.traccarDeviceId,
     vehicle: symbolVehicles.get(s.id) ?? null,
     incident: symbolIncidents.get(s.id) ?? null,
+    stagingRoom: symbolRooms.get(s.id) ?? null,
   }));
   const areas: RenderedArea[] = (await listAreas(db, frameOperation.id)).map(
     (a) => ({
@@ -252,12 +273,11 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     }),
   );
   const reports = await listStrengthReports(db, frameOperation.id);
-  const stations: StationView[] = (
-    await listStations(db, frameOperation.id)
-  ).map((s) => ({
+  const stations: StationView[] = allStations.map((s) => ({
     id: s.id,
     name: s.name,
     kind: s.kind,
+    mapSymbolId: s.mapSymbolId,
     roomHref:
       s.kind === "bereitstellungsraum"
         ? `/rahmeneinsaetze/${frameOperation.id}/bereitstellung/${s.id}`
@@ -278,7 +298,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   }));
   // Bereitstellungsräume (Spezifikation 19): Reiter im Raster und „im BR
   // Nord“ an den Fahrzeugen.
-  const rooms = (await listStations(db, frameOperation.id))
+  const rooms = allStations
     .filter((s) => s.kind === "bereitstellungsraum")
     .map((s) => ({ id: s.id, name: s.name }));
   const stays =
@@ -454,6 +474,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       stations={stations}
       onCreateStation={createStationAction.bind(null, frameOperation.id)}
       onRenameStation={renameStationAction}
+      onLinkStationSymbol={linkStationSymbolAction}
       onRecordStrengthReport={recordStrengthReportAction}
       onReportTotalStrength={reportTotalStrengthAction.bind(
         null,

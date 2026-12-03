@@ -541,3 +541,81 @@ describe("StrengthPanel", () => {
     });
   });
 });
+
+describe("StrengthPanel – Kartenzeichen eines Bereitstellungsraums", () => {
+  const room = (mapSymbolId: string | null = null) => ({
+    id: "br1",
+    name: "BR Nord",
+    kind: "bereitstellungsraum" as const,
+    mapSymbolId,
+    reports: [],
+  });
+  const symbols = [
+    { id: "sy1", label: "BR N" },
+    { id: "sy2", label: "ELW 1" },
+  ];
+
+  it("links the room with a Kartenzeichen", async () => {
+    const onLinkStationSymbol = vi.fn(async () => ({}));
+    setup({ stations: [room()], symbols, onLinkStationSymbol });
+
+    expect(
+      within(card("BR Nord")).getByText("Kartenzeichen: keins"),
+    ).toBeVisible();
+    await userEvent.click(
+      within(card("BR Nord")).getByRole("button", {
+        name: "Kartenzeichen von BR Nord ändern",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Kartenzeichen" }),
+    );
+    await userEvent.click(await screen.findByRole("option", { name: "BR N" }));
+    await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+    expect(onLinkStationSymbol).toHaveBeenCalledWith("br1", "sy1");
+    expect(
+      screen.queryByRole("combobox", { name: "Kartenzeichen" }),
+    ).toBeNull();
+  });
+
+  it("names the linked Kartenzeichen and dissolves the link", async () => {
+    const onLinkStationSymbol = vi.fn(async () => ({}));
+    setup({ stations: [room("sy1")], symbols, onLinkStationSymbol });
+
+    expect(
+      within(card("BR Nord")).getByText("Kartenzeichen: BR N"),
+    ).toBeVisible();
+    await userEvent.click(
+      within(card("BR Nord")).getByRole("button", {
+        name: "Kartenzeichen von BR Nord ändern",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Verknüpfung lösen" }),
+    );
+
+    expect(onLinkStationSymbol).toHaveBeenCalledWith("br1", null);
+  });
+
+  it("does not open the Meldung when changing the Kartenzeichen", async () => {
+    setup({ stations: [room()], symbols, onLinkStationSymbol: vi.fn() });
+    await userEvent.click(
+      within(card("BR Nord")).getByRole("button", {
+        name: "Kartenzeichen von BR Nord ändern",
+      }),
+    );
+    expect(heading(/neue Meldung/)).toBeNull();
+  });
+
+  it("offers it only for a Bereitstellungsraum and only with the action", () => {
+    setup({
+      stations: [
+        { id: "s1", name: "UHSt 3", kind: "uhs", reports: [] },
+        room(),
+      ],
+      symbols,
+    });
+    expect(screen.queryByText(/^Kartenzeichen:/)).toBeNull();
+  });
+});

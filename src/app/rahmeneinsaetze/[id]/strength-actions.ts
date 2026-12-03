@@ -5,7 +5,11 @@ import {
   frameOperationOfStation,
   frameOperationOfStrengthReport,
 } from "@/server/frame-operations/frame-operation-of";
-import { createStation, renameStation } from "@/server/strength/stations";
+import {
+  createStation,
+  linkStationSymbol,
+  renameStation,
+} from "@/server/strength/stations";
 import {
   annulStrengthReport,
   correctStrengthReport,
@@ -44,6 +48,21 @@ export async function renameStationAction(
       frameOperation: frameOperationOfStation(stationId),
     },
     (db, user) => renameStation(db, { stationId, name, author: user.username }),
+  );
+}
+
+/** Verknüpft die Stelle mit einem Kartenzeichen; `null` löst die Verknüpfung. */
+export async function linkStationSymbolAction(
+  stationId: string,
+  mapSymbolId: string | null,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfStation(stationId),
+    },
+    (db, user) =>
+      linkStationSymbol(db, { stationId, mapSymbolId, actor: user.username }),
   );
 }
 

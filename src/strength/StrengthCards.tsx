@@ -95,10 +95,13 @@ export function StationCard({
   station,
   now,
   onRename,
+  symbol,
 }: {
   station: StationView;
   now: number;
   onRename: () => void;
+  /** Das Kartenzeichen eines Bereitstellungsraums, zum Ändern. */
+  symbol?: { label: string | null; onChange: () => void };
 }) {
   const latest = latestValidReport(station.reports);
   return (
@@ -155,6 +158,24 @@ export function StationCard({
         >
           Raumansicht öffnen
         </Anchor>
+      )}
+      {symbol && (
+        <Group gap={4} wrap="nowrap">
+          <Text size="sm" c="dimmed">
+            {`Kartenzeichen: ${symbol.label ?? "keins"}`}
+          </Text>
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            aria-label={`Kartenzeichen von ${station.name} ändern`}
+            onClick={(e) => {
+              e.stopPropagation();
+              symbol.onChange();
+            }}
+          >
+            ändern
+          </Button>
+        </Group>
       )}
     </Stack>
   );

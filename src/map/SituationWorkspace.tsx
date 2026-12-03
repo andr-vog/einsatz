@@ -152,6 +152,11 @@ export interface SituationWorkspaceProps
   stations: StationView[];
   onCreateStation: (name: string) => Promise<ActionResult>;
   onRenameStation: (id: string, name: string) => Promise<ActionResult>;
+  /** Verknüpft einen Bereitstellungsraum mit einem Kartenzeichen (Spezifikation 19). */
+  onLinkStationSymbol?: (
+    stationId: string,
+    mapSymbolId: string | null,
+  ) => Promise<ActionResult>;
   onRecordStrengthReport: (
     stationId: string,
     values: StrengthValues,
@@ -248,6 +253,7 @@ export function SituationWorkspace({
   stations,
   onCreateStation,
   onRenameStation,
+  onLinkStationSymbol,
   onRecordStrengthReport,
   onReportTotalStrength,
   onCorrectStrengthReport,
@@ -693,6 +699,13 @@ export function SituationWorkspace({
                 onCorrectStrengthReport={onCorrectStrengthReport}
                 onAnnulStrengthReport={onAnnulStrengthReport}
                 now={now}
+                symbols={mapProps.symbols.map((s) => ({
+                  id: s.id,
+                  label: symbolChoiceLabel(s),
+                }))}
+                onLinkStationSymbol={
+                  status === "closed" ? undefined : onLinkStationSymbol
+                }
               />
             </Box>
 
