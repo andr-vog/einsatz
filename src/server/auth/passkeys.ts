@@ -163,11 +163,34 @@ export async function listPasskeys(
   return rows.map(toPasskey);
 }
 
-/** Löscht einen Passkey des eigenen Kontos; das Gerät meldet sich damit nicht mehr an. */
+/**
+ * Die Passkeys aller Konten je Nutzer-ID, älteste zuerst; Konten ohne
+ * Passkey fehlen.
+ */
+export async function listPasskeysByUser(
+  db: Queryable,
+): Promise<Map<string, Passkey[]>> {
+  const { rows } = await db.query<PasskeyRow & { user_id: string }>(
+    `SELECT ${COLUMNS}, user_id FROM passkeys ORDER BY created_at, id`,
+  );
+  const byUser = new Map<string, Passkey[]>();
+  for (const row of rows) {
+    const list = byUser.get(row.user_id) ?? [];
+    list.push(toPasskey(row));
+    byUser.set(row.user_id, list);
+  }
+  return byUser;
+}
+
+/**
+ * Löscht einen Passkey eines Kontos; das Gerät meldet sich damit nicht mehr
+ * an. `actor` ist, wer ihn entfernt: das Konto selbst oder ein Admin.
+ */
 export async function deletePasskey(
   db: Db,
   user: { id: string; username: string },
   id: unknown,
+  actor: string = user.username,
 ): Promise<void> {
   assertUuid(id);
   await db.transaction(async (tx) => {
@@ -178,11 +201,34 @@ export async function deletePasskey(
     if (!rows[0]) throw new ValidationError("Passkey nicht gefunden.");
     await appendSystemLogEntry(tx, {
       kind: "nutzer-passkey-entfernt",
-      actor: user.username,
+      actor,
       text: `Passkey „${rows[0].name}“ von „${user.username}“ entfernt`,
     });
   });
 }
+
+/**
+ * Löscht alle Passkeys eines Kontos, wenn ein Admin Passwort, zweiten Faktor
+ * oder Rolle zurücksetzt: Ein Gerät, das jemand anderes hinterlegt hat, meldet
+ * sich danach nicht mehr an. Liefert, wie viele es waren; das Systemprotokoll
+ * schreibt der Aufrufer.
+ */
+export async function removeAllPasskeys(
+  db: Queryable,
+  userId: string,
+): Promise<number> {
+  const { rows } = await db.query(
+    "DELETE FROM passkeys WHERE user_id = $1 RETURNING id",
+    [userId],
+  );
+  return rows.length;
+}
+
+/** Zusatz für das Systemprotokoll, wenn Passkeys entfernt wurden. */
+export const passkeysRemovedNote = (count: number): string =>
+  count === 0
+    ? ""
+    : `, ${count} ${count === 1 ? "Passkey" : "Passkeys"} entfernt`;
 
 /**
  * Optionen für `navigator.credentials.get()` bei der Anmeldung: ohne

@@ -25,6 +25,7 @@ const accounts: AccountSummary[] = [
     active: true,
     lockedUntil: null,
     twoFactor: false,
+    passkeys: [],
   },
   {
     id: "u1",
@@ -33,6 +34,7 @@ const accounts: AccountSummary[] = [
     active: true,
     lockedUntil: null,
     twoFactor: false,
+    passkeys: [],
   },
   {
     id: "u2",
@@ -41,6 +43,7 @@ const accounts: AccountSummary[] = [
     active: false,
     lockedUntil: null,
     twoFactor: false,
+    passkeys: [],
   },
 ];
 
@@ -53,6 +56,7 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
     onSetActive: vi.fn(async () => ({})),
     onUnlock: vi.fn(async () => ({})),
     onResetTwoFactor: vi.fn(async () => ({})),
+    onRemovePasskey: vi.fn(async () => ({})),
     onCreateSetupLink: vi.fn(async () => ({
       token: "tok-123",
       expiresAt: "2026-12-04T18:00:00Z",
@@ -129,6 +133,7 @@ describe("UserAdminPanel", () => {
       active: true,
       lockedUntil: null,
       twoFactor: false,
+      passkeys: [],
     };
 
     it("is created without a start password", async () => {
@@ -262,6 +267,7 @@ describe("UserAdminPanel", () => {
             active: true,
             lockedUntil: null,
             twoFactor: false,
+            passkeys: [],
           },
         ],
       });
@@ -387,6 +393,68 @@ describe("UserAdminPanel", () => {
     });
   });
 
+  describe("passkeys of an account", () => {
+    const PASSKEY = {
+      id: "p1",
+      name: "Diensthandy",
+      createdAt: "2026-12-01T08:00:00Z",
+      lastUsedAt: null,
+    };
+    const annaWithPasskey = () =>
+      accounts.map((a) =>
+        a.id === "u1" ? { ...a, twoFactor: true, passkeys: [PASSKEY] } : a,
+      );
+
+    it("shows them and removes one", async () => {
+      const props = setup({ accounts: annaWithPasskey() });
+      expect(
+        within(rowOf("chef")).queryByRole("button", { name: /Passkeys/ }),
+      ).toBeNull();
+      await userEvent.click(
+        within(rowOf("anna")).getByRole("button", { name: "Passkeys (1)" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Passkeys von anna",
+      });
+      await userEvent.click(
+        within(dialog).getByRole("button", {
+          name: "Passkey Diensthandy entfernen",
+        }),
+      );
+      expect(props.onRemovePasskey).toHaveBeenCalledWith("u1", "p1");
+    });
+
+    it("says that a reset of password, 2FA or role removes them", async () => {
+      setup({ accounts: annaWithPasskey() });
+      const REMOVED = "Die Passkeys von anna werden entfernt.";
+
+      await userEvent.click(
+        within(rowOf("anna")).getByRole("button", { name: "2FA zurücksetzen" }),
+      );
+      expect(
+        await screen.findByRole("dialog", {
+          name: "Zwei-Faktor-Anmeldung zurücksetzen",
+        }),
+      ).toHaveTextContent(REMOVED);
+      await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+
+      fireEvent.change(screen.getByLabelText("Rolle von anna"), {
+        target: { value: "mitarbeit" },
+      });
+      expect(
+        await screen.findByRole("dialog", { name: "Rolle ändern" }),
+      ).toHaveTextContent(REMOVED);
+      await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+
+      await userEvent.click(
+        within(rowOf("anna")).getByRole("button", {
+          name: /Passwort zurücksetzen/,
+        }),
+      );
+      expect(rowOf("anna")).toHaveTextContent(REMOVED);
+    });
+  });
+
   it("offers no way to delete an account", () => {
     setup();
     expect(screen.queryByRole("button", { name: /Löschen/ })).toBeNull();
@@ -434,6 +502,7 @@ describe("UserAdminPanel", () => {
             onSetActive={vi.fn()}
             onUnlock={vi.fn()}
             onResetTwoFactor={vi.fn()}
+            onRemovePasskey={vi.fn()}
             onCreateSetupLink={vi.fn()}
           />
         </MantineProvider>,

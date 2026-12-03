@@ -9,10 +9,12 @@ import {
   attemptPasskeyLogin,
   deletePasskey,
   listPasskeys,
+  listPasskeysByUser,
   MAX_PASSKEYS_PER_USER,
   PASSKEY_NOT_ADDED,
   passkeyLoginOptions,
   passkeyRegistrationOptions,
+  removeAllPasskeys,
 } from "./passkeys";
 import { hashPassword } from "./password";
 import { LoginRateLimiter } from "./rate-limit";
@@ -226,6 +228,59 @@ describe("deleting a passkey", () => {
       new ValidationError("Passkey nicht gefunden."),
     );
     expect(await listPasskeys(db, anna.id)).toHaveLength(1);
+  });
+
+  it("is logged with the admin who removed it", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    const { passkey } = await registered(db, anna);
+
+    await deletePasskey(db, anna, passkey.id, "chef");
+
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "nutzer-passkey-entfernt",
+      actor: "chef",
+      text: "Passkey „iPhone“ von „anna“ entfernt",
+    });
+  });
+});
+
+describe("removing all passkeys of an account", () => {
+  it("removes only that account's passkeys and counts them", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    const bernd = await insertUser(db, {
+      username: "bernd",
+      passwordHash: await hashPassword("another-password"),
+      role: "mitarbeit",
+    });
+    const { device } = await registered(db, anna, "iPhone");
+    await registered(db, anna, "Laptop");
+    await registered(db, bernd);
+
+    expect(await removeAllPasskeys(db, anna.id)).toBe(2);
+
+    expect(await listPasskeys(db, anna.id)).toEqual([]);
+    expect(await listPasskeys(db, bernd.id)).toHaveLength(1);
+    expect(await logIn(db, device)).toEqual({ status: "invalid" });
+    expect(await removeAllPasskeys(db, anna.id)).toBe(0);
+  });
+});
+
+describe("listing the passkeys of all accounts", () => {
+  it("groups them by account, oldest first", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    await registered(db, anna, "iPhone");
+    await registered(db, anna, "Laptop");
+
+    const byUser = await listPasskeysByUser(db);
+
+    expect(byUser.get(anna.id)?.map((p) => p.name)).toEqual([
+      "iPhone",
+      "Laptop",
+    ]);
+    expect(byUser.size).toBe(1);
   });
 });
 

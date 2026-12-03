@@ -1,11 +1,13 @@
 import { Container, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireAdmin } from "@/server/auth/current-user";
+import { listPasskeysByUser } from "@/server/auth/passkeys";
 import { listUsers } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import {
   createAccountAction,
   createSetupLinkAction,
+  removePasskeyAction,
   resetPasswordAction,
   resetTwoFactorAction,
   setAccountActiveAction,
@@ -16,13 +18,21 @@ import { type AccountSummary, UserAdminPanel } from "./UserAdminPanel";
 
 export default async function UsersAdminPage() {
   const admin = await requireAdmin();
-  const accounts: AccountSummary[] = (await listUsers(getDb())).map((u) => ({
+  const db = getDb();
+  const passkeys = await listPasskeysByUser(db);
+  const accounts: AccountSummary[] = (await listUsers(db)).map((u) => ({
     id: u.id,
     username: u.username,
     role: u.role,
     active: u.active,
     lockedUntil: u.lockedUntil?.toISOString() ?? null,
     twoFactor: u.twoFactor,
+    passkeys: (passkeys.get(u.id) ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      createdAt: p.createdAt.toISOString(),
+      lastUsedAt: p.lastUsedAt?.toISOString() ?? null,
+    })),
   }));
 
   return (
@@ -38,6 +48,7 @@ export default async function UsersAdminPage() {
           onSetActive={setAccountActiveAction}
           onUnlock={unlockAccountAction}
           onResetTwoFactor={resetTwoFactorAction}
+          onRemovePasskey={removePasskeyAction}
           onCreateSetupLink={createSetupLinkAction}
           currentUserId={admin.id}
         />

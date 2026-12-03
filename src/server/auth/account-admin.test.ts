@@ -8,16 +8,19 @@ import { appendEntry, listEntries } from "@/server/journal/journal";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
 import { freshDb, raceBehindLock } from "@/test/db";
+import { enrollPasskey } from "@/test/passkey";
 import { POLICY_USERNAME, REFUSED_PASSWORDS } from "@/test/refused-passwords";
 import {
   changePassword,
   createAccount,
+  removePasskeyOf,
   resetPassword,
   setAccountActive,
   setRole,
 } from "./account-admin";
 import { assignMember, isMember } from "./frame-operation-members";
 import { createChallenge } from "./login-challenges";
+import { listPasskeys } from "./passkeys";
 import { hashPassword, verifyPassword } from "./password";
 import { LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
 import { findUserBySessionToken, insertSession } from "./sessions";
@@ -291,6 +294,67 @@ describe("setRole (last-admin protection)", () => {
   });
 });
 
+describe("setRole and passkeys", () => {
+  it("removes the account's passkeys, so the new role starts without devices added under the old one", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const anna = await createAnna(db);
+    await enrollPasskey(db, anna);
+
+    await setRole(db, anna.id, "admin", "chef");
+
+    expect(await listPasskeys(db, anna.id)).toEqual([]);
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "nutzer-rolle-geändert",
+      text: "Rolle von „anna“ von Führung auf Admin geändert, 1 Passkey entfernt",
+    });
+  });
+});
+
+describe("removePasskeyOf (admin)", () => {
+  it("removes one passkey, ends the account's sessions and logs the admin", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    const lost = await enrollPasskey(db, anna, "Diensthandy");
+    await enrollPasskey(db, anna, "Laptop");
+    await insertSession(db, {
+      token: "anna-session",
+      userId: anna.id,
+      expiresAt: inAnHour(),
+    });
+
+    await removePasskeyOf(db, anna.id, lost.id, "chef");
+
+    expect((await listPasskeys(db, anna.id)).map((p) => p.name)).toEqual([
+      "Laptop",
+    ]);
+    expect(await findUserBySessionToken(db, "anna-session")).toBeNull();
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "nutzer-passkey-entfernt",
+      actor: "chef",
+      text: "Passkey „Diensthandy“ von „anna“ entfernt",
+    });
+  });
+
+  it("refuses a passkey of another account and an unknown account", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    const chef = await seedAdmin(db);
+    const passkey = await enrollPasskey(db, anna);
+
+    await expect(
+      removePasskeyOf(db, chef.id, passkey.id, "chef"),
+    ).rejects.toThrow(new ValidationError("Passkey nicht gefunden."));
+    await expect(
+      removePasskeyOf(db, randomUUID(), passkey.id, "chef"),
+    ).rejects.toThrow(new ValidationError("Nutzer nicht gefunden."));
+    await expect(
+      removePasskeyOf(db, "kein-uuid", passkey.id, "chef"),
+    ).rejects.toThrow(new ValidationError("Ungültige ID."));
+    expect(await listPasskeys(db, anna.id)).toHaveLength(1);
+  });
+});
+
 describe("resetPassword", () => {
   it("sets a new hashed password", async () => {
     const db = await freshDb();
@@ -347,6 +411,21 @@ describe("resetPassword", () => {
 
     expect(await findUserBySessionToken(db, "anna-session")).toBeNull();
   });
+
+  it("removes the account's passkeys, so a device someone else added no longer logs in", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    await enrollPasskey(db, anna, "iPhone");
+    await enrollPasskey(db, anna, "Laptop");
+
+    await resetPassword(db, anna.id, "brand-new-pass", "chef");
+
+    expect(await listPasskeys(db, anna.id)).toEqual([]);
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "nutzer-passwort-zurückgesetzt",
+      text: "Passwort von „anna“ zurückgesetzt, 2 Passkeys entfernt",
+    });
+  });
 });
 
 describe("changePassword (self-service)", () => {
@@ -371,6 +450,23 @@ describe("changePassword (self-service)", () => {
     const stored = (await findUserById(db, anna.id))!.passwordHash;
     expect(await verifyPassword("brand-new-pass", stored)).toBe(true);
     expect(await findUserBySessionToken(db, "anna-session")).toBeNull();
+  });
+
+  it("keeps the own passkeys", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    await enrollPasskey(db, anna);
+
+    await changePassword(
+      db,
+      new LoginRateLimiter(),
+      "10.0.0.1",
+      anna.id,
+      "a-good-password",
+      "brand-new-pass",
+    );
+
+    expect(await listPasskeys(db, anna.id)).toHaveLength(1);
   });
 
   it("rejects a wrong current password and leaves password and sessions intact", async () => {

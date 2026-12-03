@@ -14,9 +14,11 @@ import {
   Title,
 } from "@mantine/core";
 import { useState } from "react";
+import type { PasskeyView } from "@/app/account/PasskeyPanel";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import type { Role } from "@/server/auth/users";
+import { AccountPasskeysModal } from "./AccountPasskeysModal";
 import { SetupLinkModal } from "./SetupLinkModal";
 
 export interface AccountSummary {
@@ -28,6 +30,7 @@ export interface AccountSummary {
   lockedUntil: string | null;
   /** Ob die Zwei-Faktor-Anmeldung eingerichtet ist. */
   twoFactor: boolean;
+  passkeys: PasskeyView[];
 }
 
 export interface UserAdminPanelProps {
@@ -42,6 +45,7 @@ export interface UserAdminPanelProps {
   onSetActive: (id: string, active: boolean) => Promise<ActionResult>;
   onUnlock: (id: string) => Promise<ActionResult>;
   onResetTwoFactor: (id: string) => Promise<ActionResult>;
+  onRemovePasskey: (id: string, passkeyId: string) => Promise<ActionResult>;
   onCreateSetupLink: (
     id: string,
   ) => Promise<ActionResult & { token?: string; expiresAt?: string }>;
@@ -72,6 +76,10 @@ const berlinTime = (iso: string) =>
     timeStyle: "short",
   }).format(new Date(iso));
 
+/** Passwort-, 2FA- und Rollen-Rücksetzung löschen die Passkeys des Kontos. */
+const passkeysRemoved = (account: AccountSummary) =>
+  `Die Passkeys von ${account.username} werden entfernt.`;
+
 const roleOptions = (current?: Role) =>
   (current && !SELECTABLE_ROLES.includes(current)
     ? [...SELECTABLE_ROLES, current]
@@ -86,6 +94,7 @@ export function UserAdminPanel({
   onSetActive,
   onUnlock,
   onResetTwoFactor,
+  onRemovePasskey,
   onCreateSetupLink,
   currentUserId,
 }: UserAdminPanelProps) {
@@ -109,6 +118,9 @@ export function UserAdminPanel({
   const [resetTarget, setResetTarget] = useState<AccountSummary | null>(null);
   const [resetAsked, setResetAsked] = useState(false);
   const [pending, setPending] = useState(false);
+  // Nur die ID: Nach dem Entfernen kommt die Liste frisch vom Server.
+  const [passkeysOf, setPasskeysOf] = useState<string | null>(null);
+  const passkeyAccount = accounts.find((a) => a.id === passkeysOf) ?? null;
   const [setupLink, setSetupLink] = useState<{
     username: string;
     token: string;
@@ -264,6 +276,19 @@ export function UserAdminPanel({
                     2FA zurücksetzen
                   </Button>
                 )}
+                {account.passkeys.length > 0 && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    disabled={pending}
+                    onClick={() => {
+                      setError(null);
+                      setPasskeysOf(account.id);
+                    }}
+                  >
+                    Passkeys ({account.passkeys.length})
+                  </Button>
+                )}
                 {account.lockedUntil && account.id !== currentUserId && (
                   <Button
                     size="xs"
@@ -326,6 +351,11 @@ export function UserAdminPanel({
             </Group>
             {resettingId === account.id && (
               <Group mt="xs" gap="xs">
+                {account.passkeys.length > 0 && (
+                  <Text size="sm" w="100%">
+                    {passkeysRemoved(account)}
+                  </Text>
+                )}
                 <PasswordInput
                   aria-label="Neues Passwort"
                   value={resetValue}
@@ -381,6 +411,11 @@ export function UserAdminPanel({
                 danach „Passwort zurücksetzen“.
               </Text>
             )}
+            {roleChange.account.passkeys.length > 0 && (
+              <Text style={{ overflowWrap: "anywhere" }}>
+                {passkeysRemoved(roleChange.account)}
+              </Text>
+            )}
             {roleChange.account.id === currentUserId && (
               <Text fw={600}>
                 Das ist dein eigenes Konto: Du wirst sofort abgemeldet und hast
@@ -390,6 +425,16 @@ export function UserAdminPanel({
           </Stack>
         )}
       </ConfirmationModal>
+
+      <AccountPasskeysModal
+        account={passkeyAccount}
+        onRemove={(passkeyId) =>
+          passkeysOf
+            ? onRemovePasskey(passkeysOf, passkeyId)
+            : Promise.resolve({})
+        }
+        onClose={() => setPasskeysOf(null)}
+      />
 
       <SetupLinkModal
         username={setupLink?.username ?? ""}
@@ -406,12 +451,19 @@ export function UserAdminPanel({
           resetTarget ? onResetTwoFactor(resetTarget.id) : {}
         }
       >
-        <Text style={{ overflowWrap: "anywhere" }}>
-          TOTP und Wiederherstellungscodes von{" "}
-          <strong>{resetTarget?.username}</strong> werden gelöscht, alle
-          Sitzungen enden. Ist der zweite Faktor Pflicht, wird er bei der
-          nächsten Anmeldung neu eingerichtet.
-        </Text>
+        <Stack gap="xs">
+          <Text style={{ overflowWrap: "anywhere" }}>
+            TOTP und Wiederherstellungscodes von{" "}
+            <strong>{resetTarget?.username}</strong> werden gelöscht, alle
+            Sitzungen enden. Ist der zweite Faktor Pflicht, wird er bei der
+            nächsten Anmeldung neu eingerichtet.
+          </Text>
+          {resetTarget && resetTarget.passkeys.length > 0 && (
+            <Text style={{ overflowWrap: "anywhere" }}>
+              {passkeysRemoved(resetTarget)}
+            </Text>
+          )}
+        </Stack>
       </ConfirmationModal>
 
       <ConfirmationModal

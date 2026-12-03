@@ -3,6 +3,11 @@ import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, trimmedText, ValidationError } from "@/server/validation";
 import { endAssignmentsOf } from "./frame-operation-members";
+import {
+  deletePasskey,
+  passkeysRemovedNote,
+  removeAllPasskeys,
+} from "./passkeys";
 import { assertPasswordPolicy, hashPassword, verifyPassword } from "./password";
 import { isRole, roleLabel } from "./permissions";
 import { type LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
@@ -92,6 +97,7 @@ export async function setRole(
     }
     await updateUserRole(tx, id, role);
     await revokeLoginsOfUser(tx, id);
+    const removed = await removeAllPasskeys(tx, id);
     // Zuweisungen gelten nur für Mitarbeit; kommt die Rolle zurück, muss
     // Führung neu zuweisen.
     if (user.role === "mitarbeit") {
@@ -100,7 +106,7 @@ export async function setRole(
     await appendSystemLogEntry(tx, {
       kind: "nutzer-rolle-geändert",
       actor,
-      text: `Rolle von „${user.username}“ von ${roleLabel(user.role)} auf ${roleLabel(role)} geändert`,
+      text: `Rolle von „${user.username}“ von ${roleLabel(user.role)} auf ${roleLabel(role)} geändert${passkeysRemovedNote(removed)}`,
     });
   });
 }
@@ -108,8 +114,28 @@ export async function setRole(
 const userNotFound = () => new ValidationError("Nutzer nicht gefunden.");
 
 /**
+ * Entfernt einen Passkey eines anderen Kontos (Admin), etwa wenn ein Gerät
+ * verloren ging. Alle Sitzungen des Kontos enden, damit auch eine Anmeldung
+ * auf dem verlorenen Gerät nicht weiterläuft.
+ */
+export async function removePasskeyOf(
+  db: Db,
+  userId: unknown,
+  passkeyId: unknown,
+  actor: string,
+): Promise<void> {
+  assertUuid(userId);
+  const user = await findUserById(db, userId);
+  if (!user) throw userNotFound();
+  await deletePasskey(db, user, passkeyId, actor);
+  await revokeLoginsOfUser(db, userId);
+}
+
+/**
  * Setzt das Passwort neu und widerruft alle bestehenden Sessions des Nutzers,
- * damit ein zurückgesetztes Passwort auch offene Anmeldungen beendet.
+ * damit ein zurückgesetztes Passwort auch offene Anmeldungen beendet. Die
+ * Passkeys des Kontos werden gelöscht: Wer das Konto übernommen und ein
+ * eigenes Gerät hinterlegt hat, ist danach ausgesperrt.
  */
 export async function resetPassword(
   db: Db,
@@ -120,6 +146,7 @@ export async function resetPassword(
   await setPassword(db, id, newPassword, {
     kind: "nutzer-passwort-zurückgesetzt",
     actor,
+    removePasskeys: true,
     text: (username) => `Passwort von „${username}“ zurückgesetzt`,
   });
 }
@@ -131,6 +158,8 @@ async function setPassword(
   log: {
     kind: "nutzer-passwort-zurückgesetzt" | "nutzer-passwort-geändert";
     actor: string;
+    /** Bei der Rücksetzung durch einen Admin, nicht beim eigenen Wechsel. */
+    removePasskeys?: boolean;
     text: (username: string) => string;
   },
 ): Promise<void> {
@@ -143,10 +172,11 @@ async function setPassword(
   await db.transaction(async (tx) => {
     await updateUserPasswordHash(tx, id, passwordHash);
     await revokeLoginsOfUser(tx, id);
+    const removed = log.removePasskeys ? await removeAllPasskeys(tx, id) : 0;
     await appendSystemLogEntry(tx, {
       kind: log.kind,
       actor: log.actor,
-      text: log.text(user.username),
+      text: log.text(user.username) + passkeysRemovedNote(removed),
     });
   });
 }

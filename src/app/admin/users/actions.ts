@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import {
   createAccount,
+  removePasskeyOf,
   resetPassword,
   setAccountActive,
   setRole,
@@ -71,6 +72,16 @@ export async function unlockAccountAction(id: string): Promise<ActionResult> {
 
 export async function resetTwoFactorAction(id: string): Promise<ActionResult> {
   return guarded((admin) => resetTwoFactor(getDb(), id, admin));
+}
+
+/** Entfernt einen Passkey eines Kontos, etwa nach Verlust des Geräts. */
+export async function removePasskeyAction(
+  userId: string,
+  passkeyId: string,
+): Promise<ActionResult> {
+  return guarded((admin) =>
+    removePasskeyOf(getDb(), userId, passkeyId, admin.username),
+  );
 }
 
 /**
