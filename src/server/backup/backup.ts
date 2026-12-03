@@ -53,13 +53,38 @@ interface Manifest {
   dateien: Record<string, string>;
 }
 
+/**
+ * Die Verbindung aus `DATABASE_URL` als `PG*`-Umgebungsvariablen für
+ * pg_dump und pg_restore. Als Argument stünde das Passwort in der
+ * Prozessliste, für jeden auf dem Host lesbar.
+ */
+export function pgConnectionEnv(databaseUrl: string): Record<string, string> {
+  const url = new URL(databaseUrl);
+  const env: Record<string, string> = {};
+  const set = (name: string, value: string | null) => {
+    if (value) env[name] = value;
+  };
+  set("PGHOST", url.searchParams.get("host") ?? url.hostname);
+  set("PGPORT", url.port);
+  set("PGUSER", decodeURIComponent(url.username));
+  set("PGPASSWORD", decodeURIComponent(url.password));
+  set("PGDATABASE", decodeURIComponent(url.pathname.slice(1)));
+  set("PGSSLMODE", url.searchParams.get("sslmode"));
+  return env;
+}
+
 /** Startet einen Befehl; stdin/stdout optional aus/in eine Datei. */
 async function run(
   command: string[],
-  io: { stdinFile?: string; stdoutFile?: string } = {},
+  io: {
+    stdinFile?: string;
+    stdoutFile?: string;
+    env?: Record<string, string>;
+  } = {},
 ): Promise<void> {
   const [bin, ...args] = command;
   const child = spawn(bin, args, {
+    env: io.env ? { ...process.env, ...io.env } : process.env,
     stdio: [
       io.stdinFile ? "pipe" : "ignore",
       io.stdoutFile ? "pipe" : "ignore",
@@ -129,14 +154,11 @@ export async function createBackup(input: {
 
   const migration = await latestMigration(input.db);
   await run(
-    [
-      ...tools.dump,
-      "--format=custom",
-      "--no-owner",
-      "--no-privileges",
-      input.databaseUrl,
-    ],
-    { stdoutFile: join(partial, DUMP) },
+    [...tools.dump, "--format=custom", "--no-owner", "--no-privileges"],
+    {
+      stdoutFile: join(partial, DUMP),
+      env: pgConnectionEnv(input.databaseUrl),
+    },
   );
   await run([
     "tar",
@@ -257,10 +279,15 @@ export async function restoreBackup(input: {
       "--no-owner",
       "--no-privileges",
       "--exit-on-error",
+      // Ohne --dbname schriebe pg_restore SQL nach stdout; der Name allein
+      // verrät nichts, der Rest kommt aus der Umgebung.
       "--dbname",
-      input.databaseUrl,
+      pgConnectionEnv(input.databaseUrl).PGDATABASE ?? "",
     ],
-    { stdinFile: join(input.dir, DUMP) },
+    {
+      stdinFile: join(input.dir, DUMP),
+      env: pgConnectionEnv(input.databaseUrl),
+    },
   );
   await mkdir(input.uploadsDir, { recursive: true });
   await run(["tar", "-xzf", join(input.dir, UPLOADS), "-C", input.uploadsDir]);
