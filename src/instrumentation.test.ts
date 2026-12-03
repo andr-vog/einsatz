@@ -46,6 +46,13 @@ describe("server start-up", () => {
     expect(exit).toHaveBeenCalledWith(1);
   });
 
+  it("stops on a malformed TRUSTED_PROXY_HOPS", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "0");
+    await register();
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
   it("starts the Traccar feed in Node.js", async () => {
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     await register();

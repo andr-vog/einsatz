@@ -1,20 +1,57 @@
+/** Höchstens so viele Proxys dürfen vor der App stehen. */
+const MAX_PROXY_HOPS = 10;
+
 /**
- * Ermittelt die Client-IP aus dem X-Forwarded-For-Header. Caddy hängt die real
- * verbundene Peer-IP rechts an einen vom Client evtl. gefälschten Header an;
- * daher zählt der letzte Eintrag, nicht der (fälschbare) erste.
- *
- * **Deploy-Invariante:** Diese Korrektheit setzt zwingend voraus, dass die App
- * hinter einem vertrauenswürdigen Reverse-Proxy (dem dokumentierten Caddy) läuft,
- * der `X-Forwarded-For` setzt bzw. bereinigt. Ohne diesen Proxy kontrolliert der
- * Client den gesamten Header und kann den rechtesten Eintrag frei wählen – dann
- * bricht das Rate-Limit ({@link ../auth/rate-limit}) zusammen (jede Anfrage sähe
- * wie eine neue IP aus). Die App darf daher **nicht** direkt aus dem Internet
- * erreichbar sein.
+ * Wie viele vertrauenswürdige Reverse-Proxys vor der App stehen
+ * (`TRUSTED_PROXY_HOPS`, Standard 1: nur Caddy). Mit einem Gateway oder
+ * Tunnel davor sind es 2.
  */
-export function clientIpFromForwardedFor(forwardedFor: string | null): string {
+export function trustedProxyHops(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = env.TRUSTED_PROXY_HOPS?.trim();
+  if (!raw) return 1;
+  const hops = Number(raw);
+  if (!Number.isInteger(hops) || hops < 1 || hops > MAX_PROXY_HOPS) {
+    throw new Error(
+      `TRUSTED_PROXY_HOPS muss eine ganze Zahl von 1 bis ${MAX_PROXY_HOPS} sein, nicht „${raw}“.`,
+    );
+  }
+  return hops;
+}
+
+/**
+ * Ermittelt die Client-IP aus dem X-Forwarded-For-Header. Jeder Proxy hängt
+ * die Adresse, von der er die Anfrage bekam, rechts an einen vom Client evtl.
+ * gefälschten Header an. Bei `hops` vertrauenswürdigen Proxys ist daher der
+ * `hops`-te Eintrag von rechts die echte Client-IP; alles links davon kann
+ * der Client frei wählen.
+ *
+ * **Deploy-Invariante:** Das stimmt nur, wenn die App ausschließlich über
+ * genau diese Proxys erreichbar ist und `TRUSTED_PROXY_HOPS` ihre Zahl nennt.
+ * Ist die App direkt erreichbar, wählt der Client den Eintrag selbst und
+ * umgeht das Rate-Limit ({@link ../auth/rate-limit}). Fehlt der Header oder
+ * ist er kürzer als die Proxykette, teilen sich alle Anfragen den Eimer
+ * `"local"`.
+ */
+export function clientIpFromForwardedFor(
+  forwardedFor: string | null,
+  hops = 1,
+): string {
   const parts = (forwardedFor ?? "")
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
-  return parts.at(-1) ?? "local";
+  return parts.length >= hops ? parts[parts.length - hops] : "local";
+}
+
+/** Die Client-IP einer Anfrage, nach `TRUSTED_PROXY_HOPS`. */
+export function clientIp(headers: Headers): string {
+  const forwardedFor = headers.get("x-forwarded-for");
+  if (!forwardedFor && process.env.NODE_ENV === "production") {
+    console.warn(
+      "Anfrage ohne X-Forwarded-For: Läuft die App ohne Reverse-Proxy? Das Anmelde-Limit gilt dann für alle gemeinsam.",
+    );
+  }
+  return clientIpFromForwardedFor(forwardedFor, trustedProxyHops());
 }

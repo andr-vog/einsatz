@@ -25,6 +25,7 @@ services:
       - TOTP_ISSUER=$TOTP_ISSUER
       - WEBAUTHN_RP_ID=$WEBAUTHN_RP_ID
       - WEBAUTHN_ORIGINS=$WEBAUTHN_ORIGINS
+      - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1}
       - BACKUP_KEEP=${BACKUP_KEEP:-14}
     networks:
       database_network:

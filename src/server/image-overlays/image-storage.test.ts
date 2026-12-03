@@ -100,17 +100,17 @@ describe("prepareOverlayImage", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it("refuses a PNG over 100 megapixels", async () => {
+  it("refuses a PNG over 40 megapixels", async () => {
     await expect(
-      prepareOverlayImage("png", grayPng(10_001, 10_000)),
+      prepareOverlayImage("png", grayPng(8_001, 5_000)),
     ).rejects.toThrow(
       new ValidationError("Das Bild konnte nicht verarbeitet werden."),
     );
   });
 
-  it("accepts a PNG of exactly 100 megapixels", async () => {
-    const result = await prepareOverlayImage("png", grayPng(10_000, 10_000));
-    expect(result).toMatchObject({ width: 3000, height: 3000 });
+  it("accepts a PNG of exactly 40 megapixels", async () => {
+    const result = await prepareOverlayImage("png", grayPng(8_000, 5_000));
+    expect(result).toMatchObject({ width: 3000, height: 1875 });
   });
 });
 
@@ -178,6 +178,30 @@ describe("renderPdfFirstPageToPng", () => {
     await expect(renderPdfFirstPageToPng(Buffer.from("pdf"))).rejects.toBe(
       canvasBroken,
     );
+  });
+});
+
+describe("rendering a PDF without XFA forms", () => {
+  afterEach(() => {
+    vi.mocked(pdfToPng).mockReset();
+  });
+
+  it("switches XFA off for measuring and rendering", async () => {
+    vi.mocked(pdfToPng).mockImplementation(
+      async (_, options) =>
+        [
+          options?.returnMetadataOnly
+            ? { width: 600, height: 800 }
+            : { width: 600, height: 800, content: Buffer.from("png") },
+        ] as Awaited<ReturnType<typeof pdfToPng>>,
+    );
+
+    await renderPdfFirstPageToPng(Buffer.from("pdf"));
+
+    expect(vi.mocked(pdfToPng).mock.calls.length).toBeGreaterThan(1);
+    for (const [, options] of vi.mocked(pdfToPng).mock.calls) {
+      expect(options).toMatchObject({ enableXfa: false });
+    }
   });
 });
 

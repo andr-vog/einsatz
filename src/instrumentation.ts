@@ -3,6 +3,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const {
       checkPasskeySettings,
+      checkProxySettings,
       refuseToStartWithoutAuthKey,
       refuseToStartWithoutTiles,
       warnWithoutWhat3Words,
@@ -10,6 +11,7 @@ export async function register() {
     refuseToStartWithoutTiles();
     refuseToStartWithoutAuthKey();
     checkPasskeySettings();
+    checkProxySettings();
     warnWithoutWhat3Words();
     const { startTraccar } = await import("@/server/traccar/traccar");
     startTraccar();

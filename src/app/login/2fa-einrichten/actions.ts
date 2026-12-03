@@ -15,7 +15,7 @@ import {
 import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
 import { confirmTotpEnrollment } from "@/server/auth/totp";
 import { getDb } from "@/server/db/pg";
-import { clientIpFromForwardedFor } from "@/server/http/client-ip";
+import { clientIp } from "@/server/http/client-ip";
 import {
   formText,
   INVALID_FORM_DATA,
@@ -71,7 +71,7 @@ export async function finishEnrollmentAction(): Promise<void> {
   await deleteChallenge(db, token);
   await clearLoginChallengeCookie();
   if (await lockedUntil(db, challenge.username)) redirect("/login");
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const ip = clientIp(await headers());
   await signInBrowser(
     { id: challenge.userId, username: challenge.username },
     ip,

@@ -288,6 +288,30 @@ Caddy spricht HTTP/2 über TLS von selbst; `flush_interval -1` reicht jedes
 Ereignis sofort durch. Andere Proxys brauchen das Gleiche (bei nginx etwa
 `http2 on;` und `proxy_buffering off;` für `/rahmeneinsaetze/*/events`).
 
+### Reverse-Proxy: Client-IP für das Anmelde-Limit
+
+Das Anmelde-Limit zählt Fehlversuche je Client-IP. Die App liest sie aus
+`X-Forwarded-For`: Jeder Proxy hängt rechts die Adresse an, von der er die
+Anfrage bekam, und `TRUSTED_PROXY_HOPS` sagt, wie viele Proxys vor der App
+stehen (Standard 1: nur Caddy; mit Gateway oder Tunnel davor 2). Der so
+vielte Eintrag von rechts gilt als Client-IP.
+
+Dafür muss gelten:
+
+- Die App ist **nur über diese Proxys** erreichbar. `compose.prod.yaml`
+  veröffentlicht deshalb keinen Port. Wäre sie direkt erreichbar, könnte jeder
+  Client die gezählte Adresse selbst wählen und das Limit umgehen.
+- `TRUSTED_PROXY_HOPS` stimmt. Ist die Zahl zu klein, zählt die Adresse eines
+  Proxys, und alle Nutzer teilen sich einen Zähler: 20 Fehlversuche in fünf
+  Minuten sperren dann die Anmeldung für alle. Ist sie zu groß, wählt der
+  Client die Adresse.
+- Kommt eine Anfrage ohne `X-Forwarded-For` an, warnt die App in Produktion
+  im Log.
+
+Caddy setzt `X-Forwarded-For` von selbst. Steht davor ein weiterer Proxy,
+muss Caddy ihm vertrauen (`trusted_proxies`), sonst verwirft Caddy dessen
+Eintrag.
+
 ### Betrieb im ELW: zwei Plätze, je zwei Bildschirme
 
 Spezifikation 17 ([changes/backlog/17-mehrfensterbetrieb-elw.md](changes/backlog/17-mehrfensterbetrieb-elw.md)):

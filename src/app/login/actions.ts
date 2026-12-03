@@ -24,7 +24,7 @@ import { hasTotp } from "@/server/auth/totp";
 import { twoFactorRequired } from "@/server/auth/two-factor";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
-import { clientIpFromForwardedFor } from "@/server/http/client-ip";
+import { clientIp } from "@/server/http/client-ip";
 import {
   formText,
   INVALID_FORM_DATA,
@@ -53,7 +53,7 @@ export async function loginAction(
   // Länger als jedes Konto: gar nicht erst prüfen und protokollieren.
   if (username.length > MAX_USERNAME_LENGTH) return { error: LOGIN_FAILED };
 
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const ip = clientIp(await headers());
 
   const db = getDb();
   const result = await attemptLogin(
@@ -121,7 +121,7 @@ export async function passkeyLoginAction(
 ): Promise<ActionResult> {
   const config = webauthnConfig();
   if (!config) return { error: PASSKEYS_OFF };
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const ip = clientIp(await headers());
   const result = await attemptPasskeyLogin(
     getDb(),
     loginRateLimiter,

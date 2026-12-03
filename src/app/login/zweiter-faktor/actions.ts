@@ -11,7 +11,7 @@ import { verifySecondFactor } from "@/server/auth/login";
 import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { getDb } from "@/server/db/pg";
-import { clientIpFromForwardedFor } from "@/server/http/client-ip";
+import { clientIp } from "@/server/http/client-ip";
 import {
   formText,
   INVALID_FORM_DATA,
@@ -35,7 +35,7 @@ export async function secondFactorAction(
   }
   const token = await loginChallengeToken();
   if (!token) return { error: LOGIN_EXPIRED, restart: true };
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const ip = clientIp(await headers());
 
   const result = await verifySecondFactor(
     getDb(),
