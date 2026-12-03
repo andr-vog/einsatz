@@ -1,5 +1,5 @@
-import bcrypt from "bcryptjs";
 import { describe, expect, it, vi } from "vitest";
+import { bcryptCompare, bcryptHash } from "@/server/auth/bcrypt-worker";
 import { ValidationError } from "@/server/validation";
 import {
   assertPasswordPolicy,
@@ -22,11 +22,15 @@ describe("password hashing", () => {
     expect(await verifyPassword("wrong password!", hash)).toBe(false);
   });
 
-  it("hashes with cost factor 12", async () => {
-    const hash = vi.spyOn(bcrypt, "hash");
+  it("hashes with cost factor 12, off the event loop", async () => {
     await hashPassword("correct horse battery");
-    expect(hash).toHaveBeenCalledWith("correct horse battery", 12);
-    hash.mockRestore();
+    expect(bcryptHash).toHaveBeenCalledWith("correct horse battery", 12);
+  });
+
+  it("verifies off the event loop", async () => {
+    const hash = await hashPassword("correct horse battery");
+    await verifyPassword("correct horse battery", hash);
+    expect(bcryptCompare).toHaveBeenCalledWith("correct horse battery", hash);
   });
 
   it("uses the same cost factor for the dummy timing-equalizer hash", async () => {

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import bcrypt from "bcryptjs";
+import { bcryptCompare, bcryptHash } from "@/server/auth/bcrypt-worker";
 import { ValidationError } from "@/server/validation";
 
 export const MIN_PASSWORD_LENGTH = 12;
@@ -70,13 +71,15 @@ export function assertPasswordPolicy(password: string, username: string): void {
   }
 }
 
+/** Rechnet in einem Worker-Thread: Die Event-Loop bleibt für die Live-Lage frei. */
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, BCRYPT_COST);
+  return bcryptHash(password, BCRYPT_COST);
 }
 
+/** Prüft in einem Worker-Thread, wie {@link hashPassword}. */
 export async function verifyPassword(
   password: string,
   hash: string,
 ): Promise<boolean> {
-  return bcrypt.compare(password, hash);
+  return bcryptCompare(password, hash);
 }
