@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from "@/server/auth/users";
 import "server-only";
 import { MAX_KML_BYTES } from "@/kml/kmz";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -34,7 +35,7 @@ export async function handleUpload(
   request: Request,
   frameOperationId: string,
   messages: { tooLarge: string; failed: string },
-  run: (db: Db, form: FormData) => Promise<string>,
+  run: (db: Db, form: FormData, user: AuthenticatedUser) => Promise<string>,
 ): Promise<Response> {
   if (!isSameOrigin(request.headers)) {
     return new Response(null, { status: 403 });
@@ -63,7 +64,7 @@ export async function handleUpload(
 
   const db = getDb();
   const { error, unexpected } = await changeFrameOperation(
-    () => run(db, form),
+    () => run(db, form, user),
     messages.failed,
   );
   if (error === undefined) return Response.json({});

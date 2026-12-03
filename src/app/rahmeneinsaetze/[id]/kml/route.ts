@@ -16,8 +16,9 @@ export async function POST(
       tooLarge: KML_TOO_LARGE,
       failed: KML_LOAD_FAILED,
     },
-    async (db, form) => {
+    async (db, form, user) => {
       await addKmlFile(db, {
+        userId: user.id,
         frameOperationId,
         name: form.get("name") ?? "",
         content: await formFileText(form, "content"),
