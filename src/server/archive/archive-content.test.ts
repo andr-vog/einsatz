@@ -14,6 +14,12 @@ import { createSingleIncident } from "@/server/incidents/single-incident";
 import { appendEntry, listEntries } from "@/server/journal/journal";
 import { annulEntry, correctEntry } from "@/server/journal/journal-history";
 import { createSection } from "@/server/sections/sections";
+import {
+  acceptVehicle,
+  departVehicle,
+  listStagingStays,
+} from "@/server/staging/staging-stays";
+import { createStation } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import { loadArchiveContent } from "./archive-content";
@@ -139,6 +145,85 @@ describe("loadArchiveContent", () => {
     expect(log.map((e) => e.text)).toContain("Abschnitt „Nord“ angelegt");
     const times = log.map((e) => e.occurredAt.getTime());
     expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
+  it("holds each Bereitstellungsraum with its stays, departed or not", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Hochwasser" });
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Süd",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHS 1",
+      kind: "uhs",
+      author: "anna",
+    });
+    const arrival = {
+      vehicleType: "LF 20",
+      organizationalUnitName: "FF Steinheim",
+      crew: { leaders: 1, subLeaders: 1, crew: 7 },
+      arrivedAt: null,
+      contactName: "Gruppenführer Maier",
+      contactPhone: "0170 1234567",
+      note: "Pumpe defekt",
+    };
+    await acceptVehicle(db, {
+      frameOperationId: op.id,
+      stationId: room.id,
+      arrival: { ...arrival, callSign: "Florian Steinheim 1/44" },
+      actor: "anna",
+    });
+    await acceptVehicle(db, {
+      frameOperationId: op.id,
+      stationId: room.id,
+      arrival: {
+        ...arrival,
+        callSign: "Florian Murr 2/11",
+        contactName: null,
+        contactPhone: null,
+        note: null,
+      },
+      actor: "anna",
+    });
+    const [first] = await listStagingStays(db, op.id);
+    await departVehicle(db, {
+      stayId: first.id,
+      departure: { kind: "entlassen" },
+      departedAt: null,
+      actor: "ben",
+    });
+    await closeFrameOperation(db, op.id, "chef");
+
+    const { stagingRooms } = await loadArchiveContent(db, op.id);
+
+    expect(stagingRooms.map((r) => r.name)).toEqual(["BR Nord", "BR Süd"]);
+    expect(stagingRooms[1].stays).toEqual([]);
+    expect(stagingRooms[0].stays).toMatchObject([
+      {
+        callSign: "Florian Steinheim 1/44",
+        vehicleType: "LF 20",
+        organizationalUnitName: "FF Steinheim",
+        crew: { leaders: 1, subLeaders: 1, crew: 7 },
+        foreign: true,
+        contactName: "Gruppenführer Maier",
+        contactPhone: "0170 1234567",
+        note: "Pumpe defekt",
+        acceptedBy: "anna",
+        departure: "entlassen",
+      },
+      { callSign: "Florian Murr 2/11", departure: null },
+    ]);
+    expect(stagingRooms[0].stays[0].departedAt).toBeInstanceOf(Date);
   });
 
   it("merges the ETB of an Einzeleinsatz by time, with „R“ numbers for the Rahmen-ETB", async () => {

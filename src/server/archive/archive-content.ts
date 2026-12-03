@@ -16,6 +16,11 @@ import {
   listIncidentEntriesOf,
 } from "@/server/journal/journal";
 import { listSections } from "@/server/sections/sections";
+import {
+  listStagingStays,
+  type StagingStay,
+} from "@/server/staging/staging-stays";
+import { listStations } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
 
 /** Eine frühere Fassung eines ETB-Eintrags, wie sie im Archiv steht. */
@@ -55,6 +60,29 @@ export interface ArchiveIncident {
   journal: ArchiveEntry[];
 }
 
+/** Ein Aufenthalt in einem Bereitstellungsraum, wie er im Archiv steht. */
+export type ArchiveStay = Pick<
+  StagingStay,
+  | "callSign"
+  | "vehicleType"
+  | "organizationalUnitName"
+  | "crew"
+  | "foreign"
+  | "arrivedAt"
+  | "acceptedBy"
+  | "contactName"
+  | "contactPhone"
+  | "note"
+  | "departedAt"
+  | "departure"
+>;
+
+/** Ein Bereitstellungsraum mit allen Aufenthalten, nach dem Eintreffen. */
+export interface ArchiveStagingRoom {
+  name: string;
+  stays: ArchiveStay[];
+}
+
 /** Alles, was ins Archiv eines abgeschlossenen Rahmeneinsatzes geht. */
 export interface ArchiveContent {
   name: string;
@@ -70,6 +98,8 @@ export interface ArchiveContent {
    */
   journal: ArchiveEntry[];
   incidents: ArchiveIncident[];
+  /** In der Reihenfolge der Stellen; leer ohne Bereitstellungsraum. */
+  stagingRooms: ArchiveStagingRoom[];
   log: { occurredAt: Date; actor: string | null; text: string }[];
 }
 
@@ -147,6 +177,30 @@ export async function loadArchiveContent(
         )
         .map(({ entry }) => toArchiveEntry(entry))
     : frameEntries.map(toArchiveEntry);
+  const stays = await listStagingStays(db, frameOperationId);
+  const stagingRooms = (await listStations(db, frameOperationId))
+    .filter((station) => station.kind === "bereitstellungsraum")
+    .map(
+      (room): ArchiveStagingRoom => ({
+        name: room.name,
+        stays: stays
+          .filter((stay) => stay.stationId === room.id)
+          .map((stay) => ({
+            callSign: stay.callSign,
+            vehicleType: stay.vehicleType,
+            organizationalUnitName: stay.organizationalUnitName,
+            crew: stay.crew,
+            foreign: stay.foreign,
+            arrivedAt: stay.arrivedAt,
+            acceptedBy: stay.acceptedBy,
+            contactName: stay.contactName,
+            contactPhone: stay.contactPhone,
+            note: stay.note,
+            departedAt: stay.departedAt,
+            departure: stay.departure,
+          })),
+      }),
+    );
   return {
     name: frameOperation.name,
     description: frameOperation.description,
@@ -156,6 +210,7 @@ export async function loadArchiveContent(
     closedBy: closing?.closed_by ?? null,
     journal,
     incidents,
+    stagingRooms,
     log: (await listLogEntries(db, frameOperationId)).map((e) => ({
       occurredAt: e.occurredAt,
       actor: e.actor,

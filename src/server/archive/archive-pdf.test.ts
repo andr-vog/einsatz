@@ -30,6 +30,7 @@ const content = (over: Partial<ArchiveContent> = {}): ArchiveContent => ({
   closedBy: "chef",
   journal: [entry()],
   incidents: [],
+  stagingRooms: [],
   log: [
     {
       occurredAt: at("2026-11-30T07:05:00Z"),
@@ -175,6 +176,72 @@ describe("renderArchivePdf", () => {
     expect(text).toContain("Eröffnet: 30.11.2026, 10:01:00 von anna");
     expect(text).toContain("Einsatztagebuch E 3");
     expect(text).toContain("Patient übergeben");
+  });
+
+  it("lists each Bereitstellungsraum with arrival and departure of its vehicles", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          stagingRooms: [
+            {
+              name: "BR Nord",
+              stays: [
+                {
+                  callSign: "Florian Steinheim 1/44",
+                  vehicleType: "LF 20",
+                  organizationalUnitName: "FF Steinheim",
+                  crew: { leaders: 1, subLeaders: 1, crew: 7 },
+                  foreign: true,
+                  arrivedAt: at("2026-11-30T09:00:00Z"),
+                  acceptedBy: "anna",
+                  contactName: "Gruppenführer Maier",
+                  contactPhone: "0170 1234567",
+                  note: "Pumpe defekt",
+                  departedAt: at("2026-11-30T10:15:00Z"),
+                  departure: "an Einsatz 3",
+                },
+                {
+                  callSign: "Florian Murr 2/11",
+                  vehicleType: "MTF",
+                  organizationalUnitName: null,
+                  crew: { leaders: 0, subLeaders: 0, crew: 5 },
+                  foreign: false,
+                  arrivedAt: at("2026-11-30T09:30:00Z"),
+                  acceptedBy: "anna",
+                  contactName: null,
+                  contactPhone: null,
+                  note: null,
+                  departedAt: null,
+                  departure: null,
+                },
+              ],
+            },
+            { name: "BR Süd", stays: [] },
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+
+    expect(text).toContain("Bereitstellungsräume");
+    expect(text).toContain(
+      "Florian Steinheim 1/44 · LF 20 · FF Steinheim · 1/1/7/9 · Fremdfahrzeug",
+    );
+    expect(text).toContain("Eingetroffen: 30.11.2026, 10:00:00 (anna)");
+    expect(text).toContain(
+      "Ansprechpartner: Gruppenführer Maier, 0170 1234567",
+    );
+    expect(text).toContain("Bemerkung: Pumpe defekt");
+    expect(text).toContain("Abgang: 30.11.2026, 11:15:00 an Einsatz 3");
+    expect(text).toContain("Florian Murr 2/11 · MTF · 0/0/5/5");
+    expect(text).toContain("Abgang: bei Abschluss noch im Raum");
+    expect(text).toContain("BR Süd");
+    expect(text).toContain("Keine Fahrzeuge.");
+  });
+
+  it("leaves the Bereitstellungsräume out when there are none", async () => {
+    const text = await textOf(await renderArchivePdf(content(), GENERATED));
+    expect(text).not.toContain("Bereitstellungsräume");
   });
 
   it("ends with the technisches Einsatzprotokoll", async () => {

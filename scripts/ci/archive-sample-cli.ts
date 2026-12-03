@@ -75,6 +75,28 @@ async function main() {
         journal: [entry(1, { text: "Patient an RTW übergeben" })],
       },
     ],
+    stagingRooms: [
+      {
+        name: "BR Nord",
+        stays: [
+          {
+            callSign: "Florian Steinheim 1/44",
+            vehicleType: "LF 20",
+            organizationalUnitName: "FF Steinheim",
+            crew: { leaders: 1, subLeaders: 1, crew: 7 },
+            foreign: true,
+            arrivedAt: at(30),
+            acceptedBy: "anna",
+            contactName: "Gruppenführer Maier",
+            contactPhone: "0170 1234567",
+            note: "Pumpe defekt",
+            departedAt: at(65),
+            departure: "an Einsatz 1",
+          },
+        ],
+      },
+      { name: "BR Süd", stays: [] },
+    ],
     log: Array.from({ length: 30 }, (_, i) => ({
       occurredAt: at(i * 10),
       actor: i % 2 ? "anna" : null,
