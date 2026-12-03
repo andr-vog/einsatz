@@ -181,8 +181,8 @@ CSS with `:has-text()`), plus `label=<label substring>` for Mantine form fields.
 
 - **A real panel error without mocks:** "Per URL einbinden" with a private
   address (`http://10.0.0.1/x.kml`) answers "Diese Adresse ist nicht erlaubt.";
-  a text file named `.png` as Bild-Overlay answers "Das Bild konnte nicht
-  verarbeitet werden."
+  a text file named `.png` as Bild-Overlay answers "Der Inhalt der Datei ist
+  kein PDF oder PNG."
 - **A thrown action:** `offline on`, trigger it, `offline off`. Shows
   "Das hat nicht geklappt. Bitte erneut versuchen."
 - **Recording a message that only flashes:** before the action, `eval` a

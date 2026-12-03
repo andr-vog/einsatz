@@ -25,6 +25,7 @@ import {
   listImageOverlays,
 } from "./image-overlays";
 import { storeOverlayImage } from "./image-storage";
+import { CONTENT_MISMATCH } from "./image-upload";
 
 const A_VIEW = { lat: 53.55, lng: 9.99, widthM: 4000, heightM: 3000 };
 
@@ -125,6 +126,21 @@ describe("addImageOverlay", () => {
 
     await expect(add(aBrokenPng(), A_VIEW)).rejects.toThrow(
       new ValidationError("Das Bild konnte nicht verarbeitet werden."),
+    );
+
+    expect(await snapshotDbAndUploads(db, uploadsDir())).toEqual(before);
+  });
+
+  it("refuses a file whose content is no PNG, before decoding it", async () => {
+    const before = await snapshotDbAndUploads(db, uploadsDir());
+    const jpeg = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])],
+      "plan.png",
+      { type: "image/png" },
+    );
+
+    await expect(add(jpeg, A_VIEW)).rejects.toThrow(
+      new ValidationError(CONTENT_MISMATCH),
     );
 
     expect(await snapshotDbAndUploads(db, uploadsDir())).toEqual(before);
@@ -268,10 +284,13 @@ function pngFile(
     );
 }
 
+/** Beginnt wie ein PNG, ist aber keins. */
 function aBrokenPng(): File {
-  return new File([new Uint8Array([1, 2, 3])], "kaputt.png", {
-    type: "image/png",
-  });
+  return new File(
+    [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])],
+    "kaputt.png",
+    { type: "image/png" },
+  );
 }
 
 /** Alle Dateien unter dem Upload-Verzeichnis, relativ dazu. */
