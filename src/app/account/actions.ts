@@ -38,6 +38,7 @@ import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import { clientIp } from "@/server/http/client-ip";
 import {
+  assertUuid,
   formText,
   INVALID_FORM_DATA,
   ValidationError,
@@ -253,10 +254,29 @@ export async function addPasskeyAction(
   return {};
 }
 
-export async function deletePasskeyAction(id: unknown): Promise<ActionResult> {
+/**
+ * Entfernt einen Passkey des eigenen Kontos nach dem aktuellen Passwort, damit
+ * eine übernommene Sitzung allein die Passkeys nicht abräumen kann.
+ */
+export async function deletePasskeyAction(
+  id: unknown,
+  currentPassword: unknown,
+): Promise<ActionResult> {
   const user = await requireUser();
   try {
-    await deletePasskey(getDb(), user, id);
+    assertUuid(id);
+    if (typeof currentPassword !== "string") {
+      return { error: "Das aktuelle Passwort muss Text sein." };
+    }
+    const db = getDb();
+    await confirmCurrentPassword(
+      db,
+      loginRateLimiter,
+      await requestIp(),
+      user.id,
+      currentPassword,
+    );
+    await deletePasskey(db, user, id);
   } catch (error) {
     if (error instanceof ValidationError) return { error: error.message };
     throw error;

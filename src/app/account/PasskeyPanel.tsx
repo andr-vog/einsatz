@@ -56,7 +56,7 @@ export function PasskeyPanel({
     name: string,
     response: RegistrationResponseJSON,
   ) => Promise<ActionResult>;
-  onDelete: (id: string) => Promise<ActionResult>;
+  onDelete: (id: string, currentPassword: string) => Promise<ActionResult>;
 }) {
   const router = useRouter();
   const { busy, error, setError, run } = useActionRunner();
@@ -64,6 +64,7 @@ export function PasskeyPanel({
   const [password, setPassword] = useState("");
   const [added, setAdded] = useState<string | null>(null);
   const [removing, setRemoving] = useState<PasskeyView | null>(null);
+  const [removePassword, setRemovePassword] = useState("");
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,8 +93,11 @@ export function PasskeyPanel({
 
   const remove = async () => {
     if (!removing) return {};
-    const result = await onDelete(removing.id);
-    if (!result.error) router.refresh();
+    const result = await onDelete(removing.id, removePassword);
+    if (!result.error) {
+      setRemovePassword("");
+      router.refresh();
+    }
     return result;
   };
 
@@ -171,16 +175,28 @@ export function PasskeyPanel({
       )}
       <ConfirmationModal
         opened={removing !== null}
-        onClose={() => setRemoving(null)}
+        onClose={() => {
+          setRemoving(null);
+          setRemovePassword("");
+        }}
         title="Passkey entfernen?"
         confirmLabel="Entfernen"
         confirmColor="red"
         onConfirm={remove}
       >
-        <Text>
-          Mit „{removing?.name}“ kannst du dich danach nicht mehr anmelden. Auf
-          dem Gerät selbst bleibt der Passkey, bis du ihn dort löschst.
-        </Text>
+        <Stack gap="sm">
+          <Text>
+            Mit „{removing?.name}“ kannst du dich danach nicht mehr anmelden.
+            Auf dem Gerät selbst bleibt der Passkey, bis du ihn dort löschst.
+          </Text>
+          <PasswordInput
+            label="Aktuelles Passwort"
+            autoComplete="current-password"
+            required
+            value={removePassword}
+            onChange={(event) => setRemovePassword(event.currentTarget.value)}
+          />
+        </Stack>
       </ConfirmationModal>
     </Stack>
   );

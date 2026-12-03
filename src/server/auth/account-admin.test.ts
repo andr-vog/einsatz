@@ -12,12 +12,14 @@ import { enrollPasskey } from "@/test/passkey";
 import { POLICY_USERNAME, REFUSED_PASSWORDS } from "@/test/refused-passwords";
 import {
   changePassword,
+  confirmCurrentPassword,
   createAccount,
   removePasskeyOf,
   resetPassword,
   setAccountActive,
   setRole,
 } from "./account-admin";
+import { LOCK_AFTER_FAILURES, lockedUntil } from "./account-lock";
 import { assignMember, isMember } from "./frame-operation-members";
 import { createChallenge } from "./login-challenges";
 import { listPasskeys } from "./passkeys";
@@ -450,6 +452,62 @@ describe("changePassword (self-service)", () => {
     const stored = (await findUserById(db, anna.id))!.passwordHash;
     expect(await verifyPassword("brand-new-pass", stored)).toBe(true);
     expect(await findUserBySessionToken(db, "anna-session")).toBeNull();
+  });
+
+  it("counts wrong current passwords toward the account lock, which then stops even the right one", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    // Großzügiges IP-Limit: hier geht es um die Sperre des Kontos.
+    const limiter = new LoginRateLimiter(100, 100);
+    for (let i = 0; i < LOCK_AFTER_FAILURES; i++) {
+      await expect(
+        changePassword(db, limiter, "10.0.0.1", anna.id, "wrong-one", "x"),
+      ).rejects.toThrow(new ValidationError(WRONG_CURRENT));
+    }
+
+    expect(await lockedUntil(db, "anna")).not.toBeNull();
+    await expect(
+      changePassword(
+        db,
+        limiter,
+        "10.0.0.1",
+        anna.id,
+        "a-good-password",
+        "brand-new-pass",
+      ),
+    ).rejects.toThrow(new ValidationError(RATE_LIMITED_MESSAGE));
+    expect(await passwordIs(db, anna.id, "a-good-password")).toBe(true);
+    expect((await logged(db)).slice(-2)).toEqual([
+      {
+        kind: "anmeldung-fehlgeschlagen",
+        actor: "anna",
+        text: "Bestätigung des Passworts von „anna“ fehlgeschlagen",
+      },
+      {
+        kind: "anmeldung-gesperrt",
+        actor: "anna",
+        text: "Passwort-Anmeldung von „anna“ nach 10 Fehlversuchen für 15 Minuten gesperrt",
+      },
+    ]);
+  });
+
+  it("does not count a right current password", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    const limiter = new LoginRateLimiter(100, 100);
+    for (let i = 0; i < LOCK_AFTER_FAILURES - 1; i++) {
+      await expect(
+        changePassword(db, limiter, "10.0.0.1", anna.id, "wrong-one", "x"),
+      ).rejects.toThrow();
+    }
+    await confirmCurrentPassword(
+      db,
+      limiter,
+      "10.0.0.1",
+      anna.id,
+      "a-good-password",
+    );
+    expect(await lockedUntil(db, "anna")).toBeNull();
   });
 
   it("keeps the own passkeys", async () => {

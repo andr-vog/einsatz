@@ -130,10 +130,38 @@ describe("PasskeyPanel", () => {
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Mit „iPhone“ kannst du dich danach");
+    await user.type(
+      within(dialog).getByLabelText(/Aktuelles Passwort/),
+      "my-password",
+    );
     await user.click(within(dialog).getByRole("button", { name: "Entfernen" }));
 
-    await waitFor(() => expect(props.onDelete).toHaveBeenCalledWith("p1"));
+    await waitFor(() =>
+      expect(props.onDelete).toHaveBeenCalledWith("p1", "my-password"),
+    );
     expect(routerRefresh).toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open with the refusal of a wrong password", async () => {
+    setup({
+      onDelete: vi.fn(async () => ({
+        error: "Das aktuelle Passwort ist nicht korrekt.",
+      })),
+    });
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Passkey iPhone entfernen" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Aktuelles Passwort/), "x");
+    await user.click(within(dialog).getByRole("button", { name: "Entfernen" }));
+
+    expect(
+      await within(dialog).findByText(
+        "Das aktuelle Passwort ist nicht korrekt.",
+      ),
+    ).toBeInTheDocument();
+    expect(routerRefresh).not.toHaveBeenCalled();
   });
 
   it("offers no adding when the server has no passkey settings", () => {
