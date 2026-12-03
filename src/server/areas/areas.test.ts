@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { AreaGeometry } from "@/map/area";
 import type { Db } from "@/server/db/db";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_CLOSED,
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
@@ -242,5 +246,33 @@ describe.each<{
     await expect(change(db, frameOperationId, areaId)).rejects.toThrow(
       new ValidationError("Bereich nicht gefunden."),
     );
+  });
+});
+
+describe("a closed Rahmeneinsatz", () => {
+  it("refuses to create, restyle, reshape or delete a Bereich", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const style = { color: "#e2001a", opacity: 0.4, label: "Zone" };
+    const area = await createArea(db, {
+      frameOperationId: op.id,
+      geometry: polygon,
+      ...style,
+    });
+    await setFrameOperationStatus(db, op.id, "closed");
+    const before = await listAreas(db, op.id);
+
+    for (const change of [
+      () =>
+        createArea(db, { frameOperationId: op.id, geometry: line, ...style }),
+      () => updateAreaStyle(db, op.id, area.id, { ...style, label: "neu" }),
+      () => updateAreaGeometry(db, op.id, area.id, circle),
+      () => deleteArea(db, op.id, area.id),
+    ]) {
+      await expect(change()).rejects.toThrow(
+        new ValidationError(FRAME_OPERATION_CLOSED),
+      );
+    }
+    expect(await listAreas(db, op.id)).toEqual(before);
   });
 });

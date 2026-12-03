@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
+import type { Db } from "@/server/db/db";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_CLOSED,
+  insertFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { ValidationError } from "@/server/validation";
-import { freshDb } from "@/test/db";
+import { freshDb, raceBehindLock } from "@/test/db";
 import { appendEntry, listEntries, listIncidentEntries } from "./journal";
 import { annulEntry, correctEntry } from "./journal-history";
 
@@ -348,5 +352,34 @@ describe("entries of a closed Einsatz", () => {
       text: "Gestürzt, ansprechbar",
       state: "gueltig",
     });
+  });
+});
+
+describe.each([
+  {
+    name: "correctEntry",
+    change: (db: Db, entryId: string) =>
+      correctEntry(db, entryId, { text: "Deich bricht", ...NO_ROUTE }, "bernd"),
+  },
+  {
+    name: "annulEntry",
+    change: (db: Db, entryId: string) => annulEntry(db, entryId, "bernd"),
+  },
+])("$name while the Rahmeneinsatz is being closed", ({ change }) => {
+  it("waits for the closing and then refuses, leaving the entry as it was", async () => {
+    const db = await freshDb();
+    const { op, entry } = await manualEntry(db);
+
+    const [result] = await raceBehindLock(
+      db,
+      `UPDATE frame_operations SET status = 'closed' WHERE id = '${op.id}'`,
+      [() => change(db, entry.id)],
+    );
+
+    expect(result).toEqual({
+      status: "rejected",
+      reason: new ValidationError(FRAME_OPERATION_CLOSED),
+    });
+    expect(await listEntries(db, op.id)).toEqual([entry]);
   });
 });

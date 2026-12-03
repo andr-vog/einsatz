@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { ValidationError } from "@/server/validation";
 
 /**
  * Schmale Datenbank-Abstraktion über PostgreSQL (`pg`). Zur Laufzeit hängt sie
@@ -16,6 +17,33 @@ export interface Queryable {
 export const isUniqueViolation = (err: unknown): boolean =>
   (err as { code?: string } | null)?.code === "23505";
 
+/**
+ * SQLSTATE-Klasse der fachlichen Verbote, die Trigger der App melden (z. B.
+ * `EIN01`: Der Rahmeneinsatz ist abgeschlossen). Ihr Text ist für Menschen
+ * geschrieben; der Adapter reicht sie als {@link ValidationError} weiter.
+ */
+const DOMAIN_ERROR_CLASS = "EIN";
+
+const asDomainError = (err: unknown): unknown => {
+  const { code, message } = (err ?? {}) as {
+    code?: unknown;
+    message?: unknown;
+  };
+  return typeof code === "string" &&
+    code.startsWith(DOMAIN_ERROR_CLASS) &&
+    typeof message === "string"
+    ? new ValidationError(message)
+    : err;
+};
+
+async function run<T>(query: () => Promise<T>): Promise<T> {
+  try {
+    return await query();
+  } catch (err) {
+    throw asDomainError(err);
+  }
+}
+
 /** Ausführungskontext innerhalb einer Transaktion: parametrisierte Abfragen
  *  plus mehrteilige Skripte (für DDL in Migrationen). */
 export interface Transaction extends Queryable {
@@ -32,7 +60,9 @@ export interface Db extends Queryable {
 
 const clientTransaction = (client: PoolClient): Transaction => ({
   async query<R>(text: string, params?: readonly unknown[]) {
-    const result = await client.query(text, params ? [...params] : undefined);
+    const result = await run(() =>
+      client.query(text, params ? [...params] : undefined),
+    );
     return { rows: result.rows as R[] };
   },
   async exec(sql: string) {
@@ -44,7 +74,9 @@ const clientTransaction = (client: PoolClient): Transaction => ({
 export function createPgDb(pool: Pool): Db {
   return {
     async query<R>(text: string, params?: readonly unknown[]) {
-      const result = await pool.query(text, params ? [...params] : undefined);
+      const result = await run(() =>
+        pool.query(text, params ? [...params] : undefined),
+      );
       return { rows: result.rows as R[] };
     },
     async exec(sql: string) {
