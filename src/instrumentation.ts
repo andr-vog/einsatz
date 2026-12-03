@@ -6,6 +6,7 @@ export async function register() {
       checkProxySettings,
       refuseToStartWithoutAuthKey,
       refuseToStartWithoutTiles,
+      warnAboutPlainTraccar,
       warnWithoutWhat3Words,
     } = await import("./startup-checks");
     refuseToStartWithoutTiles();
@@ -13,6 +14,7 @@ export async function register() {
     checkPasskeySettings();
     checkProxySettings();
     warnWithoutWhat3Words();
+    warnAboutPlainTraccar();
     const { startTraccar } = await import("@/server/traccar/traccar");
     startTraccar();
     const { startLoginLogPruning } = await import(

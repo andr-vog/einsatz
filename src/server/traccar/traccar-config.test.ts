@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { traccarConfig } from "./traccar-config";
+import { plainTraccarWarning, traccarConfig } from "./traccar-config";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -54,5 +54,42 @@ describe("traccarConfig", () => {
   ])("refuses an incomplete configuration %o", (env, message) => {
     stub(env);
     expect(() => traccarConfig()).toThrow(message);
+  });
+
+  it.each([
+    ["credentials", "https://admin:geheim@traccar.example", "geheim"],
+    ["a query", "https://traccar.example/?token=geheim", "geheim"],
+  ])(
+    "refuses a TRACCAR_URL with %s, without repeating it",
+    (_, url, secret) => {
+      stub({ TRACCAR_URL: url, TRACCAR_TOKEN: "t" });
+      expect(() => traccarConfig()).toThrow(/TRACCAR_URL/);
+      expect(() => traccarConfig()).not.toThrow(new RegExp(secret));
+    },
+  );
+
+  it("does not repeat an invalid TRACCAR_URL, which may hold a secret", () => {
+    stub({ TRACCAR_URL: "geheim token", TRACCAR_TOKEN: "t" });
+    expect(() => traccarConfig()).not.toThrow(/geheim/);
+  });
+});
+
+describe("plainTraccarWarning", () => {
+  it("warns about http://, which sends token and positions in the clear", () => {
+    expect(
+      plainTraccarWarning({
+        url: "http://traccar:8082",
+        credentials: { token: "t" },
+      }),
+    ).toMatch(/https:\/\//);
+  });
+
+  it("is quiet for https://", () => {
+    expect(
+      plainTraccarWarning({
+        url: "https://traccar.example",
+        credentials: { token: "t" },
+      }),
+    ).toBeNull();
   });
 });

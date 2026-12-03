@@ -2,6 +2,10 @@ import { mapTileConfig } from "@/map/tiles";
 import { authEncryptionKey } from "@/server/auth/secret-box";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { trustedProxyHops } from "@/server/http/client-ip";
+import {
+  plainTraccarWarning,
+  traccarConfig,
+} from "@/server/traccar/traccar-config";
 import { what3wordsProblem } from "@/server/what3words/what3words-service";
 
 /**
@@ -66,4 +70,20 @@ export function checkProxySettings() {
 export function warnWithoutWhat3Words() {
   const problem = what3wordsProblem();
   if (problem) console.warn(problem);
+}
+
+/**
+ * Warns in production about a Traccar reached over http://. A broken
+ * configuration is left to the Traccar start, which reports it to admins.
+ */
+export function warnAboutPlainTraccar() {
+  if (process.env.NODE_ENV !== "production") return;
+  let config: ReturnType<typeof traccarConfig>;
+  try {
+    config = traccarConfig();
+  } catch {
+    return;
+  }
+  const warning = config && plainTraccarWarning(config);
+  if (warning) console.warn(warning);
 }

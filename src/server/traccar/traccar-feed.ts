@@ -25,14 +25,23 @@ export interface TraccarFeed {
   problem(): string | null;
 }
 
-/** Fehlertext samt Ursache, etwa der unbekannte Rechnername hinter „fetch failed“. */
+/**
+ * Fehlertext samt Ursache, etwa der unbekannte Rechnername hinter „fetch
+ * failed“. Ein Token, den eine URL darin trägt, wird maskiert: Der Text landet
+ * im Log und im Hinweis an Admins.
+ */
 export function describeError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
+  if (!(error instanceof Error)) return maskTokens(String(error));
   const { cause } = error;
-  return cause instanceof Error
-    ? `${error.message} (${cause.message})`
-    : error.message;
+  return maskTokens(
+    cause instanceof Error
+      ? `${error.message} (${cause.message})`
+      : error.message,
+  );
 }
+
+const maskTokens = (text: string) =>
+  text.replace(/([?&]token=)[^&\s)]*/gi, "$1***");
 
 /**
  * Empfängt Positionen über die WebSocket-Schnittstelle von Traccar. Bricht sie

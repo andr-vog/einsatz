@@ -11,6 +11,7 @@ import type { TraccarPosition } from "./traccar-assignments";
 import {
   BACKOFF_MAX_MS,
   BACKOFF_START_MS,
+  describeError,
   POLL_INTERVAL_MS,
   type SocketLike,
   startTraccarFeed,
@@ -313,5 +314,29 @@ describe("startTraccarFeed", () => {
     await vi.advanceTimersByTimeAsync(BACKOFF_MAX_MS + POLL_INTERVAL_MS);
     expect(sockets).toHaveLength(1);
     expect(client.positions).not.toHaveBeenCalled();
+  });
+});
+
+describe("describeError", () => {
+  it("names the error and its cause", () => {
+    expect(
+      describeError(
+        new Error("fetch failed", { cause: new Error("ENOTFOUND traccar") }),
+      ),
+    ).toBe("fetch failed (ENOTFOUND traccar)");
+  });
+
+  it("masks a token that a URL in the message carries", () => {
+    const error = new Error(
+      "fetch failed for https://traccar.example/api/session?token=SECRET42&x=1",
+      {
+        cause: new Error(
+          "bad https://traccar.example/api/session?token=SECRET42",
+        ),
+      },
+    );
+    const text = describeError(error);
+    expect(text).not.toContain("SECRET42");
+    expect(text).toContain("token=***");
   });
 });
