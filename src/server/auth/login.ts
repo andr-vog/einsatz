@@ -40,26 +40,30 @@ export async function authenticate(
 }
 
 /**
- * Wie {@link authenticate}, sagt aber auch, ob das Passwort zu einem
- * deaktivierten Konto passte: fürs Systemprotokoll, nie für den Nutzer.
+ * Wie {@link authenticate}, sagt aber auch, warum ein richtiges Passwort nicht
+ * anmeldet (deaktiviertes Konto, oder Einsatzleiter mobil, die sich nur per
+ * Passkey anmeldet): fürs Systemprotokoll, nie für den Nutzer.
  */
 async function checkCredentials(
   db: Queryable,
   username: string,
   password: string,
-): Promise<{ user: User | null; deactivated: boolean }> {
+): Promise<{ user: User | null; refused: string | null }> {
   const user = await findUserByUsername(db, username);
   if (!user) {
     // Gegen einen Dummy-Hash vergleichen, um die Antwortzeit anzugleichen.
     await verifyPassword(password, DUMMY_PASSWORD_HASH);
-    return { user: null, deactivated: false };
+    return { user: null, refused: null };
   }
   if (!(await verifyPassword(password, user.passwordHash))) {
-    return { user: null, deactivated: false };
+    return { user: null, refused: null };
   }
   // Erst nach der Passwortprüfung, damit die Antwortzeit nichts verrät.
-  if (!user.active) return { user: null, deactivated: true };
-  return { user, deactivated: false };
+  if (!user.active) return { user: null, refused: "Konto deaktiviert" };
+  if (user.role === "einsatzleiter_mobil") {
+    return { user: null, refused: "nur per Passkey" };
+  }
+  return { user, refused: null };
 }
 
 export type LoginAttempt =
@@ -84,12 +88,12 @@ export async function attemptLogin(
   // trotzdem gegen das IP-Limit, damit eine einzelne Adresse ein Konto nicht
   // dauerhaft gesperrt halten kann.
   let reservation: FailureReservation | null = null;
-  let deactivated = false;
+  let refused: string | null = null;
   const attempt = await limiter.attempt(ip, username, async () => {
     reservation = await reserveFailure(db, username);
     if (!reservation) return null;
     const checked = await checkCredentials(db, username, password);
-    deactivated = checked.deactivated;
+    refused = checked.refused;
     return checked.user;
   });
   if (attempt.status === "rate-limited" || !reservation) {
@@ -106,7 +110,7 @@ export async function attemptLogin(
     db,
     known?.username ?? null,
     known
-      ? `Anmeldung von „${known.username}“ fehlgeschlagen${deactivated ? " (Konto deaktiviert)" : ""}`
+      ? `Anmeldung von „${known.username}“ fehlgeschlagen${refused ? ` (${refused})` : ""}`
       : "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen",
     ip,
     await confirmFailure(db, reservation),
@@ -159,7 +163,8 @@ export type LoginMethod =
   | "Passwort"
   | "Passwort und TOTP"
   | "Wiederherstellungscode"
-  | "Passkey";
+  | "Passkey"
+  | "Passkey über Einrichtungslink";
 
 /**
  * Schließt eine Anmeldung ab: Die Fehlversuche verfallen, das
@@ -174,7 +179,7 @@ export async function completeLogin(
   ip: string,
   method: LoginMethod,
 ): Promise<{ token: string; expiresAt: Date }> {
-  if (method !== "Passkey") await clearFailures(db, user.username);
+  if (!method.startsWith("Passkey")) await clearFailures(db, user.username);
   await appendSystemLogEntry(db, {
     kind: "anmeldung-erfolgreich",
     actor: user.username,

@@ -10,6 +10,7 @@ import {
 } from "@/server/auth/account-admin";
 import { unlockAccount } from "@/server/auth/account-lock";
 import { requireAdmin } from "@/server/auth/current-user";
+import { createSetupLink } from "@/server/auth/passkey-setup-links";
 import { resetTwoFactor } from "@/server/auth/totp";
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
@@ -70,4 +71,25 @@ export async function unlockAccountAction(id: string): Promise<ActionResult> {
 
 export async function resetTwoFactorAction(id: string): Promise<ActionResult> {
   return guarded((admin) => resetTwoFactor(getDb(), id, admin));
+}
+
+/**
+ * Erzeugt einen Einrichtungslink für Einsatzleiter mobil. Den Token gibt es
+ * nur in dieser Antwort; die Seite baut daraus Link und QR-Code.
+ */
+export async function createSetupLinkAction(
+  id: string,
+): Promise<ActionResult & { token?: string; expiresAt?: string }> {
+  const admin = await requireAdmin();
+  try {
+    const { token, expiresAt } = await createSetupLink(
+      getDb(),
+      id,
+      admin.username,
+    );
+    return { token, expiresAt: expiresAt.toISOString() };
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
 }

@@ -5,6 +5,7 @@ import { listUsers } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import {
   createAccountAction,
+  createSetupLinkAction,
   resetPasswordAction,
   resetTwoFactorAction,
   setAccountActiveAction,
@@ -37,6 +38,7 @@ export default async function UsersAdminPage() {
           onSetActive={setAccountActiveAction}
           onUnlock={unlockAccountAction}
           onResetTwoFactor={resetTwoFactorAction}
+          onCreateSetupLink={createSetupLinkAction}
           currentUserId={admin.id}
         />
       </Stack>
