@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AreaGeometry, AreaStyle } from "@/map/area";
+import type { LatLng } from "@/map/view";
 import type { Queryable } from "@/server/db/db";
 import {
   assertHexColor,
@@ -21,39 +22,64 @@ const TOO_FEW_POINTS = {
   line: `Eine Linie braucht mindestens ${MIN_AREA_POINTS.line} Punkte.`,
 };
 
+/** Mehr zeichnet niemand von Hand; die Grenze hält Speicher und Karte klein. */
+const MAX_AREA_POINTS = 5000;
+
+/** Größter Kreisradius in Metern. */
+const MAX_RADIUS_M = 1_000_000;
+
 const INVALID_GEOMETRY = "Ungültige Bereichsgeometrie.";
 
 /**
  * Prüft eine Bereichsgeometrie, wie sie vom Client kommt: eine der drei
- * Formen, Stützpunkte bzw. Mittelpunkt+Radius mit gültigen Koordinaten.
+ * Formen, Stützpunkte bzw. Mittelpunkt+Radius mit gültigen Koordinaten, in
+ * Grenzen. Liefert sie ohne weitere Felder, die der Client mitgeschickt hat;
+ * gespeichert wird nur diese Fassung.
  */
-function assertAreaGeometry(geometry: AreaGeometry): void {
+function requireAreaGeometry(geometry: AreaGeometry): AreaGeometry {
   assertObject(geometry, INVALID_GEOMETRY);
   switch (geometry.shape) {
     case "circle":
-      assertPoint(geometry.center);
       assertRadius(geometry.radius);
-      return;
+      if (geometry.radius > MAX_RADIUS_M) {
+        throw new ValidationError(
+          `Der Radius darf höchstens ${MAX_RADIUS_M / 1000} km betragen.`,
+        );
+      }
+      return {
+        shape: "circle",
+        center: requirePoint(geometry.center),
+        radius: geometry.radius,
+      };
     case "polygon":
     case "line":
-      assertPoints(geometry.shape, geometry.points);
-      return;
+      return {
+        shape: geometry.shape,
+        points: requirePoints(geometry.shape, geometry.points),
+      };
     default:
       throw new ValidationError("Unbekannte Bereichsform.");
   }
 }
 
-function assertPoints(shape: "polygon" | "line", points: unknown): void {
+function requirePoints(shape: "polygon" | "line", points: unknown): LatLng[] {
   if (!Array.isArray(points)) throw new ValidationError(INVALID_GEOMETRY);
   if (points.length < MIN_AREA_POINTS[shape]) {
     throw new ValidationError(TOO_FEW_POINTS[shape]);
   }
-  for (const point of points) assertPoint(point);
+  if (points.length > MAX_AREA_POINTS) {
+    throw new ValidationError(
+      `Ein Bereich hat höchstens ${MAX_AREA_POINTS} Punkte.`,
+    );
+  }
+  return points.map(requirePoint);
 }
 
-function assertPoint(point: unknown): void {
+function requirePoint(point: unknown): LatLng {
   assertObject(point, "Ungültige Koordinaten.");
-  assertLatLng(point.lat as number, point.lng as number);
+  const { lat, lng } = point as { lat: number; lng: number };
+  assertLatLng(lat, lng);
+  return { lat, lng };
 }
 
 /** Prüft Farbe, Deckkraft und Beschriftung eines Bereichs. */
@@ -98,7 +124,7 @@ export async function createArea(
   input: { frameOperationId: string; geometry: AreaGeometry } & AreaStyle,
 ): Promise<Area> {
   assertUuid(input.frameOperationId);
-  assertAreaGeometry(input.geometry);
+  const geometry = requireAreaGeometry(input.geometry);
   assertAreaStyle(input);
   const { rows } = await db.query<AreaRow>(
     `INSERT INTO areas (id, frame_operation_id, geometry, color, opacity, label)
@@ -107,7 +133,7 @@ export async function createArea(
     [
       randomUUID(),
       input.frameOperationId,
-      JSON.stringify(input.geometry),
+      JSON.stringify(geometry),
       input.color,
       input.opacity,
       input.label,
@@ -151,10 +177,10 @@ export async function updateAreaGeometry(
 ): Promise<void> {
   assertUuid(frameOperationId);
   assertUuid(id);
-  assertAreaGeometry(geometry);
+  const checked = requireAreaGeometry(geometry);
   const { rows } = await db.query(
     "UPDATE areas SET geometry = $3 WHERE frame_operation_id = $1 AND id = $2 RETURNING id",
-    [frameOperationId, id, JSON.stringify(geometry)],
+    [frameOperationId, id, JSON.stringify(checked)],
   );
   assertFound(rows);
 }

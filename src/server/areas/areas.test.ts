@@ -41,6 +41,10 @@ const circle: AreaGeometry = {
   radius: 250,
 };
 
+/** `n` gültige Stützpunkte. */
+const manyPoints = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ lat: 50 + i / 10_000, lng: 8 }));
+
 describe("areas repository", () => {
   it("creates and lists areas with their geometry round-tripped, for all three shapes", async () => {
     const db = await freshDb();
@@ -129,6 +133,56 @@ describe("areas repository", () => {
     expect(await listAreas(db, op.id)).toHaveLength(0);
   });
 
+  it("accepts 5000 points", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const geometry: AreaGeometry = { shape: "line", points: manyPoints(5000) };
+
+    await createArea(db, {
+      frameOperationId: op.id,
+      geometry,
+      color: "#e2001a",
+      opacity: 0.4,
+      label: "",
+    });
+
+    expect((await listAreas(db, op.id))[0].geometry).toEqual(geometry);
+  });
+
+  it("stores only the fields of the geometry, not whatever else the client sent", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const padded = {
+      shape: "circle",
+      center: { lat: 53.5, lng: 9.9, note: "x".repeat(1000) },
+      radius: 250,
+      extra: "x".repeat(1000),
+    } as unknown as AreaGeometry;
+
+    const area = await createArea(db, {
+      frameOperationId: op.id,
+      geometry: padded,
+      color: "#e2001a",
+      opacity: 0.4,
+      label: "",
+    });
+    await updateAreaGeometry(db, op.id, area.id, {
+      shape: "line",
+      points: [
+        { lat: 1, lng: 2, extra: "x" },
+        { lat: 3, lng: 4 },
+      ],
+      extra: "x",
+    } as unknown as AreaGeometry);
+
+    expect((await listAreas(db, op.id))[0].geometry).toEqual(line);
+    const { rows } = await db.query<{ geometry: string }>(
+      "SELECT geometry::text FROM areas WHERE id = $1",
+      [area.id],
+    );
+    expect(rows[0].geometry).not.toContain("extra");
+  });
+
   it("rejects a circle with a non-positive radius", async () => {
     const db = await freshDb();
     const op = await aFrameOperation(db);
@@ -182,6 +236,25 @@ describe("areas repository", () => {
       name: "a line without points",
       geometry: { shape: "line", points: [] },
       message: "Eine Linie braucht mindestens 2 Punkte.",
+    },
+    {
+      name: "a polygon of 5001 points",
+      geometry: { shape: "polygon", points: manyPoints(5001) },
+      message: "Ein Bereich hat höchstens 5000 Punkte.",
+    },
+    {
+      name: "a line of 5001 points",
+      geometry: { shape: "line", points: manyPoints(5001) },
+      message: "Ein Bereich hat höchstens 5000 Punkte.",
+    },
+    {
+      name: "a circle of more than 1000 km radius",
+      geometry: {
+        shape: "circle",
+        center: { lat: 50, lng: 8 },
+        radius: 1_000_001,
+      },
+      message: "Der Radius darf höchstens 1000 km betragen.",
     },
   ])("rejects $name and stores nothing", async ({ geometry, message }) => {
     const db = await freshDb();
