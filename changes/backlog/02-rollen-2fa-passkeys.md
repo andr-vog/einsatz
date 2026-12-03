@@ -61,7 +61,7 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 ## Sicherheit
 
 - Rate-Limiting und vorübergehende Sperre bei Fehlversuchen (Passwort, TOTP). Zusätzlich eine Kontosperre je Nutzername: nach 10 Fehlversuchen in 15 Minuten (falsches Passwort oder falscher zweiter Faktor) ist die Passwort-Anmeldung 15 Minuten gesperrt; unbekannte Nutzernamen zählen genauso, protokolliert werden nur Sperren existierender Konten. Versuche während einer Sperre zählen weiter gegen das IP-Limit, damit eine einzelne Adresse ein Konto nicht dauerhaft gesperrt halten kann. Admins können eine Sperre vorzeitig aufheben, nicht die eigene; im Notfall (etwa wenn alle Admins gesperrt sind) hebt `npm run user:unlock -- <nutzername>` sie auf der Kommandozeile auf, ebenfalls mit Eintrag im Systemprotokoll. Die Passkey-Anmeldung bleibt während der Sperre möglich, damit niemand gezielt ausgesperrt werden kann.
-- Prüfung gegen eine Liste häufiger Passwörter.
+- Prüfung gegen eine Liste geleakter Passwörter (`src/server/auth/common-passwords.txt.gz`, aus SecLists; Groß-/Kleinschreibung zählt nicht).
 - Sitzungen und offene Vor-Anmeldungen nach Passwortwechsel, 2FA-Reset, Rollenwechsel oder Deaktivieren invalidieren.
 - Sitzungs-Cookies mit `HttpOnly`, `Secure`, `SameSite=Lax` oder strenger. Das Cookie der Vor-Anmeldung heißt in Produktion `__Secure-einsatz_login` (`HttpOnly`, `Secure`, `SameSite=Strict`, nur unter `/login`, so lange wie die Vor-Anmeldung).
 - Anmeldeereignisse (erfolgreich, fehlgeschlagen, gesperrt, 2FA-Reset) und Änderungen an Nutzerkonten im bestehenden **Systemprotokoll**: für technische Ereignisse ohne Einsatzbezug, nicht änderbar, getrennt vom ETB und vom technischen Einsatzprotokoll. Einsehbar nur für Admins auf einer eigenen Seite.
