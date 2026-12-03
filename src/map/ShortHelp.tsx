@@ -82,7 +82,7 @@ export const SHORT_HELP: Record<
   room: {
     title: "Bereitstellungsraum",
     points: [
-      "„Fahrzeug annehmen“: Funkrufname eintragen, der Rest ist freiwillig.",
+      "„Fahrzeug annehmen“: Funkrufname und Fahrzeugart eintragen, der Rest ist freiwillig.",
       "„Abgang“ am Fahrzeug, wenn es den Raum verlässt: an einen Einsatz, in einen anderen Raum oder entlassen.",
       "Eintreffen und Abgang landen mit Uhrzeit im ETB; eine abweichende Zeit lässt sich eintragen.",
     ],
