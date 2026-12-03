@@ -10,6 +10,7 @@ import {
   deletePasskey,
   listPasskeys,
   listPasskeysByUser,
+  MAX_OPEN_LOGIN_CHALLENGES,
   MAX_PASSKEYS_PER_USER,
   PASSKEY_NOT_ADDED,
   passkeyLoginOptions,
@@ -57,7 +58,7 @@ async function registered(
 const generous = () => new LoginRateLimiter(1000, 1000);
 
 async function logIn(db: Db, device: SoftAuthenticator, limiter = generous()) {
-  const options = await passkeyLoginOptions(db, CONFIG);
+  const options = (await passkeyLoginOptions(db, CONFIG))!;
   return attemptPasskeyLogin(
     db,
     limiter,
@@ -301,7 +302,7 @@ describe("logging in with a passkey", () => {
 
   it("asks the device to verify the user, without naming an account", async () => {
     const db = await freshDb();
-    const options = await passkeyLoginOptions(db, CONFIG);
+    const options = (await passkeyLoginOptions(db, CONFIG))!;
     expect(options).toMatchObject({
       rpId: "localhost",
       userVerification: "required",
@@ -309,11 +310,24 @@ describe("logging in with a passkey", () => {
     expect(options.allowCredentials ?? []).toEqual([]);
   });
 
+  it("hands out no new login challenge while too many are open", async () => {
+    const db = await freshDb();
+    await db.query(
+      `INSERT INTO webauthn_challenges (challenge, purpose, expires_at)
+       SELECT 'c' || i, 'anmeldung', now() + interval '5 minutes'
+         FROM generate_series(1, $1) AS i`,
+      [MAX_OPEN_LOGIN_CHALLENGES],
+    );
+    expect(await passkeyLoginOptions(db, CONFIG)).toBeNull();
+    await db.query("DELETE FROM webauthn_challenges WHERE challenge = 'c1'");
+    expect(await passkeyLoginOptions(db, CONFIG)).not.toBeNull();
+  });
+
   it("accepts each answer only once", async () => {
     const db = await freshDb();
     const anna = await seedAnna(db);
     const { device } = await registered(db, anna);
-    const options = await passkeyLoginOptions(db, CONFIG);
+    const options = (await passkeyLoginOptions(db, CONFIG))!;
     const answer = device.authenticate(options);
     const limiter = generous();
     await attemptPasskeyLogin(db, limiter, IP, answer, CONFIG);
@@ -340,7 +354,7 @@ describe("logging in with a passkey", () => {
     const db = await freshDb();
     const anna = await seedAnna(db);
     const { device } = await registered(db, anna);
-    const options = await passkeyLoginOptions(db, CONFIG);
+    const options = (await passkeyLoginOptions(db, CONFIG))!;
     await db.query(
       "UPDATE webauthn_challenges SET expires_at = now() - interval '1 second'",
     );
@@ -359,7 +373,7 @@ describe("logging in with a passkey", () => {
     const db = await freshDb();
     const anna = await seedAnna(db);
     const { device } = await registered(db, anna);
-    const options = await passkeyLoginOptions(db, CONFIG);
+    const options = (await passkeyLoginOptions(db, CONFIG))!;
     expect(
       await attemptPasskeyLogin(
         db,
@@ -377,7 +391,7 @@ describe("logging in with a passkey", () => {
     const { device } = await registered(db, anna);
     await logIn(db, device);
     await logIn(db, device);
-    const options = await passkeyLoginOptions(db, CONFIG);
+    const options = (await passkeyLoginOptions(db, CONFIG))!;
     expect(
       await attemptPasskeyLogin(
         db,

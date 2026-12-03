@@ -317,7 +317,7 @@ describe("passkeyLoginAction", () => {
   }
 
   async function passkeyLogin(device: SoftAuthenticator) {
-    const options = await actions.passkeyLoginOptionsAction();
+    const { options } = await actions.passkeyLoginOptionsAction();
     if (!options) throw new Error("Passkeys sind im Test aus.");
     try {
       return await actions.passkeyLoginAction(device.authenticate(options));
@@ -327,6 +327,20 @@ describe("passkeyLoginAction", () => {
       throw error;
     }
   }
+
+  it("hands out at most 30 login challenges per address in five minutes", async () => {
+    state.forwardedFor = "198.51.100.69";
+    for (let i = 0; i < 30; i++) {
+      expect(await actions.passkeyLoginOptionsAction()).toHaveProperty(
+        "options",
+      );
+    }
+    expect(await actions.passkeyLoginOptionsAction()).toEqual({
+      error: "Zu viele Anmeldeversuche. Bitte einen Moment warten.",
+    });
+    state.forwardedFor = "198.51.100.70";
+    expect(await actions.passkeyLoginOptionsAction()).toHaveProperty("options");
+  });
 
   it("signs in without password and second factor, even for Führung with TOTP", async () => {
     state.forwardedFor = "198.51.100.61";
