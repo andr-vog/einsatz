@@ -6,9 +6,15 @@ import {
   insertFrameOperation,
 } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
+import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
-import { createStation, listStations, renameStation } from "./stations";
+import {
+  createStation,
+  linkStationSymbol,
+  listStations,
+  renameStation,
+} from "./stations";
 
 type TestDb = Awaited<ReturnType<typeof freshDb>>;
 
@@ -33,6 +39,7 @@ describe("createStation", () => {
         frameOperationId: op.id,
         name: "UHSt 3",
         kind: "stelle",
+        mapSymbolId: null,
       },
     ]);
   });
@@ -242,6 +249,7 @@ describe("renameStation", () => {
         frameOperationId: op.id,
         name: "UHSt 3 Nord",
         kind: "stelle",
+        mapSymbolId: null,
       },
     ]);
     expect((await listEntries(db, op.id)).at(-1)).toMatchObject({
@@ -410,6 +418,7 @@ describe("Stellen of a Rahmeneinsatz in Vorbereitung", () => {
         frameOperationId: op.id,
         name: "UHSt 1",
         kind: "stelle",
+        mapSymbolId: null,
       },
     ]);
     expect(await listEntries(db, op.id)).toEqual([]);
@@ -480,5 +489,135 @@ describe("Stellen of a Rahmeneinsatz in Vorbereitung", () => {
 
     expect(await listStations(db, op.id)).toHaveLength(10);
     expect(await listLogEntries(db, op.id)).toHaveLength(10);
+  });
+});
+
+describe("linkStationSymbol", () => {
+  async function setUp(db: TestDb) {
+    const op = await aFrameOperation(db);
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op.id,
+      composition: { grundzeichen: "stelle", text: "BR N" },
+      lat: 48.98,
+      lng: 9.28,
+    });
+    return { op, room, symbol };
+  }
+  const logTexts = async (db: TestDb, id: string) =>
+    (await listLogEntries(db, id)).map((e) => [e.kind, e.text]);
+
+  it("links a Stelle with a Kartenzeichen and notes it in the Protokoll", async () => {
+    const db = await freshDb();
+    const { op, room, symbol } = await setUp(db);
+
+    expect(
+      await linkStationSymbol(db, {
+        stationId: room.id,
+        mapSymbolId: symbol.id,
+        actor: "ben",
+      }),
+    ).toBe(op.id);
+
+    expect((await listStations(db, op.id))[0].mapSymbolId).toBe(symbol.id);
+    expect(await logTexts(db, op.id)).toContainEqual([
+      "stelle-verknüpft",
+      "Stelle „BR Nord“ mit Kartenzeichen „BR N“ verknüpft",
+    ]);
+  });
+
+  it("dissolves the link", async () => {
+    const db = await freshDb();
+    const { op, room, symbol } = await setUp(db);
+    await linkStationSymbol(db, {
+      stationId: room.id,
+      mapSymbolId: symbol.id,
+      actor: "ben",
+    });
+
+    await linkStationSymbol(db, {
+      stationId: room.id,
+      mapSymbolId: null,
+      actor: "ben",
+    });
+
+    expect((await listStations(db, op.id))[0].mapSymbolId).toBeNull();
+    expect(await logTexts(db, op.id)).toContainEqual([
+      "stelle-verknüpfung-gelöst",
+      "Verknüpfung von Stelle „BR Nord“ mit Kartenzeichen „BR N“ gelöst",
+    ]);
+  });
+
+  it("refuses a Kartenzeichen of another Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { room } = await setUp(db);
+    const other = await setUp(db);
+
+    await expect(
+      linkStationSymbol(db, {
+        stationId: room.id,
+        mapSymbolId: other.symbol.id,
+        actor: "ben",
+      }),
+    ).rejects.toThrow(new ValidationError("Kartenzeichen nicht gefunden."));
+  });
+
+  it("refuses a Kartenzeichen that belongs to another Stelle", async () => {
+    const db = await freshDb();
+    const { op, room, symbol } = await setUp(db);
+    const sued = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Süd",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    await linkStationSymbol(db, {
+      stationId: sued.id,
+      mapSymbolId: symbol.id,
+      actor: "ben",
+    });
+
+    await expect(
+      linkStationSymbol(db, {
+        stationId: room.id,
+        mapSymbolId: symbol.id,
+        actor: "ben",
+      }),
+    ).rejects.toThrow(
+      new ValidationError("Dieses Kartenzeichen gehört schon zu „BR Süd“."),
+    );
+  });
+
+  it("drops the link when the Kartenzeichen is deleted", async () => {
+    const db = await freshDb();
+    const { op, room, symbol } = await setUp(db);
+    await linkStationSymbol(db, {
+      stationId: room.id,
+      mapSymbolId: symbol.id,
+      actor: "ben",
+    });
+
+    await db.query("DELETE FROM map_symbols WHERE id = $1", [symbol.id]);
+
+    expect((await listStations(db, op.id))[0].mapSymbolId).toBeNull();
+  });
+
+  it("refuses a closed Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, room, symbol } = await setUp(db);
+    await closeFrameOperation(db, op.id, "chef");
+
+    await expect(
+      linkStationSymbol(db, {
+        stationId: room.id,
+        mapSymbolId: symbol.id,
+        actor: "ben",
+      }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
   });
 });

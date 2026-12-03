@@ -1,9 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { NO_ROUTE } from "@/journal/entry-route";
+import type { SymbolComposition } from "@/map/composition";
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
-import { lockFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  lockFrameOperation,
+  lockOpenFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
+import { symbolName } from "@/server/mapsymbols/map-symbols";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { STATION_KINDS, type StationKind } from "@/strength/strength";
 import { requireStationKind, requireStationName } from "./strength-input";
@@ -13,6 +18,8 @@ export interface Station {
   frameOperationId: string;
   name: string;
   kind: StationKind;
+  /** Das verknüpfte Kartenzeichen, sonst null. */
+  mapSymbolId: string | null;
 }
 
 interface StationRow {
@@ -20,6 +27,7 @@ interface StationRow {
   frame_operation_id: string;
   name: string;
   kind: StationKind;
+  map_symbol_id: string | null;
 }
 
 const toStation = (row: StationRow): Station => ({
@@ -27,9 +35,10 @@ const toStation = (row: StationRow): Station => ({
   frameOperationId: row.frame_operation_id,
   name: row.name,
   kind: row.kind,
+  mapSymbolId: row.map_symbol_id,
 });
 
-const COLUMNS = "id, frame_operation_id, name, kind";
+const COLUMNS = "id, frame_operation_id, name, kind, map_symbol_id";
 
 // Die Rahmeneinsatz-Zeile wird vor der Stelle gesperrt (FOR UPDATE), bevor der
 // Fremdschlüssel sie per FOR KEY SHARE belegt – andersherum verklemmt sich
@@ -132,6 +141,96 @@ export async function renameStation(
     );
     return station.frameOperationId;
   });
+}
+
+/**
+ * Verknüpft die Stelle mit einem Kartenzeichen ihres Rahmeneinsatzes oder
+ * löst die Verknüpfung (`null`); liefert die `frameOperationId`. Steht nur im
+ * technischen Einsatzprotokoll, auch in der Vorbereitung.
+ */
+export async function linkStationSymbol(
+  db: Db,
+  input: { stationId: string; mapSymbolId: string | null; actor: string },
+): Promise<string> {
+  assertUuid(input.stationId);
+  if (input.mapSymbolId !== null) assertUuid(input.mapSymbolId);
+  return db.transaction(async (tx) => {
+    const {
+      rows: [found],
+    } = await tx.query<{ frame_operation_id: string }>(
+      "SELECT frame_operation_id FROM stations WHERE id = $1",
+      [input.stationId],
+    );
+    if (!found) throw new ValidationError("Stelle nicht gefunden.");
+    // Erst der Rahmeneinsatz, dann die Stelle – wie überall.
+    await lockOpenFrameOperation(tx, found.frame_operation_id);
+    const { rows } = await tx.query<StationRow>(
+      `SELECT ${COLUMNS} FROM stations WHERE id = $1 FOR NO KEY UPDATE`,
+      [input.stationId],
+    );
+    const station = toStation(rows[0]);
+    if (station.mapSymbolId === input.mapSymbolId) {
+      return station.frameOperationId;
+    }
+    if (input.mapSymbolId === null) {
+      const before = await compositionOf(
+        tx,
+        station.frameOperationId,
+        station.mapSymbolId,
+      );
+      await tx.query("UPDATE stations SET map_symbol_id = NULL WHERE id = $1", [
+        station.id,
+      ]);
+      await appendLogEntry(tx, {
+        frameOperationId: station.frameOperationId,
+        kind: "stelle-verknüpfung-gelöst",
+        actor: input.actor,
+        text: `Verknüpfung von Stelle „${station.name}“ mit Kartenzeichen „${symbolName(before)}“ gelöst`,
+      });
+      return station.frameOperationId;
+    }
+    const symbol = await compositionOf(
+      tx,
+      station.frameOperationId,
+      input.mapSymbolId,
+    );
+    // Unter der Sperre des Rahmeneinsatzes: Gleichzeitige Verknüpfungen
+    // laufen nacheinander; der eindeutige Index ist nur der Rückhalt.
+    const { rows: taken } = await tx.query<{ name: string }>(
+      "SELECT name FROM stations WHERE map_symbol_id = $1 AND id <> $2",
+      [input.mapSymbolId, station.id],
+    );
+    if (taken[0]) {
+      throw new ValidationError(
+        `Dieses Kartenzeichen gehört schon zu „${taken[0].name}“.`,
+      );
+    }
+    await tx.query("UPDATE stations SET map_symbol_id = $2 WHERE id = $1", [
+      station.id,
+      input.mapSymbolId,
+    ]);
+    await appendLogEntry(tx, {
+      frameOperationId: station.frameOperationId,
+      kind: "stelle-verknüpft",
+      actor: input.actor,
+      text: `Stelle „${station.name}“ mit Kartenzeichen „${symbolName(symbol)}“ verknüpft`,
+    });
+    return station.frameOperationId;
+  });
+}
+
+/** Die Komposition eines Kartenzeichens im Rahmeneinsatz, sonst wirft sie. */
+async function compositionOf(
+  tx: Queryable,
+  frameOperationId: string,
+  mapSymbolId: string | null,
+): Promise<SymbolComposition> {
+  const { rows } = await tx.query<{ composition: SymbolComposition }>(
+    "SELECT composition FROM map_symbols WHERE id = $1 AND frame_operation_id = $2",
+    [mapSymbolId, frameOperationId],
+  );
+  if (!rows[0]) throw new ValidationError("Kartenzeichen nicht gefunden.");
+  return rows[0].composition;
 }
 
 export async function listStations(

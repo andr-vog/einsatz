@@ -1452,6 +1452,41 @@ describe("SituationWorkspace", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith(...args));
   });
 
+  it("links a Bereitstellungsraum with a Kartenzeichen of the map", async () => {
+    const onLinkStationSymbol = vi.fn(async () => ({}));
+    renderWorkspace({
+      stations: [
+        {
+          id: "br1",
+          name: "BR Nord",
+          kind: "bereitstellungsraum",
+          reports: [],
+        },
+      ],
+      symbols: [
+        aSymbol({
+          id: "sy1",
+          composition: { grundzeichen: "stelle", text: "BR N" },
+        }),
+      ],
+      onLinkStationSymbol,
+    });
+    await selectMainView("Stärke");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Kartenzeichen von BR Nord ändern" }),
+    );
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Kartenzeichen" }),
+    );
+    await userEvent.click(await screen.findByRole("option", { name: "BR N" }));
+    await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+    await waitFor(() =>
+      expect(onLinkStationSymbol).toHaveBeenCalledWith("br1", "sy1"),
+    );
+  });
+
   it("grays a Traccar symbol and marks a Stärkemeldung going stale while the view stays open", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

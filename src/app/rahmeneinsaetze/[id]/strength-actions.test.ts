@@ -26,11 +26,13 @@ vi.mock("next/navigation", async (original) => ({
 import type { ActionResult } from "@/app/action-result";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import {
   FRAME_OPERATION_PLANNED,
   insertFrameOperation,
 } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
+import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import {
@@ -62,6 +64,7 @@ const {
   annulStrengthReportAction,
   correctStrengthReportAction,
   createStationAction,
+  linkStationSymbolAction,
   recordStrengthReportAction,
   renameStationAction,
   reportTotalStrengthAction,
@@ -108,6 +111,23 @@ expectBadCallsRejected(
       ),
       ...stationNameCalls((f, name) => renameStationAction(f.stationId, name)),
     ],
+    linkStationSymbolAction: [
+      rejects("a non-UUID Stellen-ID", INVALID_ID, (f) =>
+        linkStationSymbolAction(NOT_A_UUID, f.symbolId),
+      ),
+      rejects("a non-UUID Kartenzeichen-ID", INVALID_ID, (f) =>
+        linkStationSymbolAction(f.stationId, NOT_A_UUID),
+      ),
+      rejects(
+        "an unknown Kartenzeichen",
+        "Kartenzeichen nicht gefunden.",
+        (f) =>
+          linkStationSymbolAction(
+            f.stationId,
+            "00000000-0000-0000-0000-000000000099",
+          ),
+      ),
+    ],
     recordStrengthReportAction: [
       rejects("a non-UUID Stellen-ID", INVALID_ID, () =>
         recordStrengthReportAction(NOT_A_UUID, SOME_VALUES),
@@ -147,6 +167,7 @@ expectForeignObjectsRejected(
     createStationAction: "takes only the Rahmeneinsatz-ID",
     reportTotalStrengthAction: "takes only the Rahmeneinsatz-ID",
     renameStationAction: "takes no Rahmeneinsatz-ID",
+    linkStationSymbolAction: "takes no Rahmeneinsatz-ID",
     recordStrengthReportAction: "takes no Rahmeneinsatz-ID",
     correctStrengthReportAction: "takes no Rahmeneinsatz-ID",
     annulStrengthReportAction: "takes no Rahmeneinsatz-ID",
@@ -208,6 +229,26 @@ describe("strength actions", () => {
       text: "Stelle umbenannt: UHSt 3 → UHSt 3 Nord",
       author: "bernd",
     });
+  });
+
+  it("links a Stelle with a Kartenzeichen in the name of the logged-in user", async () => {
+    state.token = await signInAs(db(), "bernd");
+    const { frameOperationId, stationId } = await aStation();
+    const symbol = await createMapSymbol(db(), {
+      frameOperationId,
+      composition: { grundzeichen: "stelle", text: "UHS" },
+      lat: 48.98,
+      lng: 9.28,
+    });
+
+    expect(await linkStationSymbolAction(stationId, symbol.id)).toEqual({});
+
+    expect((await listStations(db(), frameOperationId))[0].mapSymbolId).toBe(
+      symbol.id,
+    );
+    expect((await listLogEntries(db(), frameOperationId)).at(-1)).toMatchObject(
+      { kind: "stelle-verknüpft", actor: "bernd" },
+    );
   });
 
   it("reports an empty new name as a form error", async () => {

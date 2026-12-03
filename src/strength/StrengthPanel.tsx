@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Button, Paper, Stack, Text } from "@mantine/core";
+import { Box, Button, Group, Paper, Select, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
@@ -33,7 +33,15 @@ export interface StationView {
   kind?: StationKind;
   /** Bei einem Bereitstellungsraum: die Adresse seiner Raumansicht. */
   roomHref?: string;
+  /** Das verknüpfte Kartenzeichen, sonst null. */
+  mapSymbolId?: string | null;
   reports: StrengthReportView[];
+}
+
+/** Ein Kartenzeichen zur Auswahl. */
+export interface StationSymbolChoice {
+  id: string;
+  label: string;
 }
 
 export interface StrengthPanelProps {
@@ -58,6 +66,16 @@ export interface StrengthPanelProps {
    * noch die Summe zeigen; Stärkemeldungen beginnen mit „Dienst eröffnen“.
    */
   reportsLocked?: boolean;
+  /** Die Kartenzeichen der Lagekarte, mit denen ein Raum verknüpft werden kann. */
+  symbols?: StationSymbolChoice[];
+  /**
+   * Verknüpft einen Bereitstellungsraum mit einem Kartenzeichen (`null`
+   * löst sie); ohne gibt es die Verknüpfung nicht.
+   */
+  onLinkStationSymbol?: (
+    stationId: string,
+    mapSymbolId: string | null,
+  ) => Promise<ActionResult>;
 }
 
 export function StrengthPanel({
@@ -70,9 +88,12 @@ export function StrengthPanel({
   onAnnulStrengthReport,
   now,
   reportsLocked = false,
+  symbols = [],
+  onLinkStationSymbol,
 }: StrengthPanelProps) {
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
   const [selectedStationId, setSelectedStationId] = useState<string | null>(
     null,
   );
@@ -99,6 +120,7 @@ export function StrengthPanel({
   const closeForms = () => {
     setCreating(false);
     setRenamingId(null);
+    setLinkingId(null);
     setSelectedStationId(null);
     setShowTotalHistory(false);
     setCorrectingReportId(null);
@@ -204,12 +226,16 @@ export function StrengthPanel({
               p="sm"
               style={{
                 cursor:
-                  renamingId === station.id || reportsLocked
+                  renamingId === station.id ||
+                  linkingId === station.id ||
+                  reportsLocked
                     ? undefined
                     : "pointer",
               }}
               onClick={
-                renamingId === station.id || reportsLocked
+                renamingId === station.id ||
+                linkingId === station.id ||
+                reportsLocked
                   ? undefined
                   : () => openReport(station.id)
               }
@@ -223,6 +249,18 @@ export function StrengthPanel({
                   onSaved={() => closeIfStillOpen(setRenamingId, station.id)}
                   onCancel={closeForms}
                 />
+              ) : linkingId === station.id && onLinkStationSymbol ? (
+                <SymbolLinkForm
+                  station={station}
+                  symbols={symbols}
+                  onLink={(mapSymbolId) =>
+                    save(
+                      () => onLinkStationSymbol(station.id, mapSymbolId),
+                      () => closeIfStillOpen(setLinkingId, station.id),
+                    )
+                  }
+                  onCancel={closeForms}
+                />
               ) : (
                 <StationCard
                   station={station}
@@ -231,6 +269,20 @@ export function StrengthPanel({
                     closeForms();
                     setRenamingId(station.id);
                   }}
+                  symbol={
+                    onLinkStationSymbol &&
+                    station.kind === "bereitstellungsraum"
+                      ? {
+                          label:
+                            symbols.find((s) => s.id === station.mapSymbolId)
+                              ?.label ?? null,
+                          onChange: () => {
+                            closeForms();
+                            setLinkingId(station.id);
+                          },
+                        }
+                      : undefined
+                  }
                 />
               )}
             </Paper>
@@ -292,4 +344,67 @@ function closeIfStillOpen(
   id: string,
 ) {
   setOpenId((openId) => (openId === id ? null : openId));
+}
+
+/** Wählt das Kartenzeichen eines Bereitstellungsraums oder löst es. */
+function SymbolLinkForm({
+  station,
+  symbols,
+  onLink,
+  onCancel,
+}: {
+  station: StationView;
+  symbols: StationSymbolChoice[];
+  onLink: (mapSymbolId: string | null) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const initial = station.mapSymbolId ?? null;
+  const [chosen, setChosen] = useState<string | null>(initial);
+  const [busy, setBusy] = useState(false);
+  const link = async (mapSymbolId: string | null) => {
+    setBusy(true);
+    try {
+      await onLink(mapSymbolId);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Stack gap="xs">
+      <Text fw={600} size="sm">
+        {station.name}
+      </Text>
+      <Select
+        label="Kartenzeichen"
+        placeholder={
+          symbols.length > 0
+            ? "Kartenzeichen wählen"
+            : "Noch kein Kartenzeichen"
+        }
+        description="Am Kartenzeichen steht dann die Zahl der Fahrzeuge im Raum."
+        data={symbols.map((s) => ({ value: s.id, label: s.label }))}
+        value={chosen}
+        onChange={setChosen}
+        searchable
+        comboboxProps={{ withinPortal: false }}
+      />
+      <Group gap="xs">
+        <Button
+          disabled={chosen === null || chosen === initial}
+          loading={busy}
+          onClick={() => link(chosen)}
+        >
+          Speichern
+        </Button>
+        {initial && (
+          <Button variant="default" disabled={busy} onClick={() => link(null)}>
+            Verknüpfung lösen
+          </Button>
+        )}
+        <Button variant="subtle" onClick={onCancel}>
+          Abbrechen
+        </Button>
+      </Group>
+    </Stack>
+  );
 }
