@@ -156,7 +156,10 @@ describe("Lageansicht page", () => {
     const { props } = await visit(op.id);
 
     expect(props.symbols).toEqual([
-      expect.objectContaining({ id: symbol.id, stagingRoom: { vehicles: 2 } }),
+      expect.objectContaining({
+        id: symbol.id,
+        stagingRoom: { name: "BR Nord", vehicles: 2 },
+      }),
     ]);
     expect(props.stations).toEqual([
       expect.objectContaining({ id: room.id, mapSymbolId: symbol.id }),

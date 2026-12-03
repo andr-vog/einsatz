@@ -97,11 +97,29 @@ describe("toPlacedSymbols", () => {
 
   it("puts the number of vehicles under the Kartenzeichen of a Bereitstellungsraum", () => {
     const detailOf = (vehicles: number) =>
-      toPlacedSymbols([symbol({ stagingRoom: { vehicles } })], NOW)[0].detail;
+      toPlacedSymbols(
+        [symbol({ stagingRoom: { name: "BR Nord", vehicles } })],
+        NOW,
+      )[0].detail;
     expect(detailOf(3)).toBe("3 Fahrzeuge im Raum");
     expect(detailOf(1)).toBe("1 Fahrzeug im Raum");
     expect(detailOf(0)).toBe("kein Fahrzeug im Raum");
     expect(toPlacedSymbols([symbol()], NOW)[0].detail).toBeUndefined();
+  });
+
+  it("names the Kartenzeichen of a Bereitstellungsraum after the room unless it has a Bezeichnung", () => {
+    const labelOf = (text: string | undefined) =>
+      toPlacedSymbols(
+        [
+          symbol({
+            composition: { grundzeichen: "stelle", text },
+            stagingRoom: { name: "BR Nord", vehicles: 0 },
+          }),
+        ],
+        NOW,
+      )[0].label;
+    expect(labelOf(undefined)).toBe("BR Nord");
+    expect(labelOf("BR 1")).toBe("BR 1");
   });
 
   it("labels an Einsatzstelle with its Einsatz and lists its vehicles below", () => {

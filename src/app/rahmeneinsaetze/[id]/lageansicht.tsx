@@ -202,6 +202,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     linkedRooms.map((room) => [
       room.mapSymbolId as string,
       {
+        name: room.name,
         vehicles: openStays.filter((s) => s.stationId === room.id).length,
       },
     ]),

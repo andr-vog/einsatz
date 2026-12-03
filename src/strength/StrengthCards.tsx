@@ -160,13 +160,14 @@ export function StationCard({
         </Anchor>
       )}
       {symbol && (
-        <Group gap={4} wrap="nowrap">
-          <Text size="sm" c="dimmed">
+        <Group gap={4} wrap="nowrap" align="flex-start">
+          <Text size="sm" c="dimmed" miw={0} style={{ flex: 1 }}>
             {`Kartenzeichen: ${symbol.label ?? "keins"}`}
           </Text>
           <Button
             variant="subtle"
             size="compact-xs"
+            style={{ flexShrink: 0 }}
             aria-label={`Kartenzeichen von ${station.name} ändern`}
             onClick={(e) => {
               e.stopPropagation();

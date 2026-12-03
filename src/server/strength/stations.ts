@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { incidentLabel } from "@/incidents/incident";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { SymbolComposition } from "@/map/composition";
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
@@ -203,6 +204,16 @@ export async function linkStationSymbol(
     if (taken[0]) {
       throw new ValidationError(
         `Dieses Kartenzeichen gehört schon zu „${taken[0].name}“.`,
+      );
+    }
+    // Eine Einsatzstelle trägt schon ihren Einsatz und seine Fahrzeuge.
+    const { rows: site } = await tx.query<{ number: number }>(
+      "SELECT number FROM incidents WHERE map_symbol_id = $1",
+      [input.mapSymbolId],
+    );
+    if (site[0]) {
+      throw new ValidationError(
+        `Dieses Kartenzeichen ist die Einsatzstelle von ${incidentLabel(site[0].number)}.`,
       );
     }
     await tx.query("UPDATE stations SET map_symbol_id = $2 WHERE id = $1", [
