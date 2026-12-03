@@ -104,7 +104,7 @@ export async function passkeyLoginOptionsAction(): Promise<
 > {
   const config = webauthnConfig();
   if (!config) return { error: PASSKEYS_OFF };
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const ip = clientIp(await headers());
   if (!passkeyOptionsLimiter.tryReserve(ip, "passkey-anmeldung")) {
     return { error: TOO_MANY_PASSKEY_STARTS };
   }
