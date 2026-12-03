@@ -1468,6 +1468,23 @@ describe("SituationWorkspace", () => {
           id: "sy1",
           composition: { grundzeichen: "stelle", text: "BR N" },
         }),
+        aSymbol({
+          id: "sy2",
+          composition: { grundzeichen: "anlass", text: "E 1" },
+          incident: {
+            number: 1,
+            title: "Sturz",
+            closed: false,
+            assigned: false,
+            ownsSite: true,
+            callSigns: [],
+          },
+        }),
+        aSymbol({
+          id: "sy3",
+          composition: { grundzeichen: "stelle", text: "RTW 1" },
+          vehicle: { status: 2, speechRequest: null },
+        }),
       ],
       onLinkStationSymbol,
     });
@@ -1479,6 +1496,9 @@ describe("SituationWorkspace", () => {
     await userEvent.click(
       screen.getByRole("combobox", { name: "Kartenzeichen" }),
     );
+    expect(
+      (await screen.findAllByRole("option")).map((o) => o.textContent),
+    ).toEqual(["BR N"]);
     await userEvent.click(await screen.findByRole("option", { name: "BR N" }));
     await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
 

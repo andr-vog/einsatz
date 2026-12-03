@@ -5,6 +5,7 @@ import {
   FRAME_OPERATION_CLOSED,
   insertFrameOperation,
 } from "@/server/frame-operations/frame-operations";
+import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { ValidationError } from "@/server/validation";
@@ -590,6 +591,29 @@ describe("linkStationSymbol", () => {
       }),
     ).rejects.toThrow(
       new ValidationError("Dieses Kartenzeichen gehört schon zu „BR Süd“."),
+    );
+  });
+
+  it("refuses the Einsatzstelle of an Einsatz", async () => {
+    const db = await freshDb();
+    const { op, room, symbol } = await setUp(db);
+    await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Sturz",
+      site: { mapSymbolId: symbol.id },
+      actor: "anna",
+    });
+
+    await expect(
+      linkStationSymbol(db, {
+        stationId: room.id,
+        mapSymbolId: symbol.id,
+        actor: "ben",
+      }),
+    ).rejects.toThrow(
+      new ValidationError(
+        "Dieses Kartenzeichen ist die Einsatzstelle von E 1.",
+      ),
     );
   });
 

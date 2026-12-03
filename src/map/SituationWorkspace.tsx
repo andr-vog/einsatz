@@ -699,10 +699,10 @@ export function SituationWorkspace({
                 onCorrectStrengthReport={onCorrectStrengthReport}
                 onAnnulStrengthReport={onAnnulStrengthReport}
                 now={now}
-                symbols={mapProps.symbols.map((s) => ({
-                  id: s.id,
-                  label: symbolChoiceLabel(s),
-                }))}
+                // Frei: weder Einsatzstelle noch Kartenzeichen eines Fahrzeugs.
+                symbols={mapProps.symbols
+                  .filter((s) => !s.incident && !s.vehicle)
+                  .map((s) => ({ id: s.id, label: symbolChoiceLabel(s) }))}
                 onLinkStationSymbol={
                   status === "closed" ? undefined : onLinkStationSymbol
                 }
