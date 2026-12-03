@@ -156,6 +156,32 @@ export async function changePassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<void> {
+  const user = await confirmCurrentPassword(
+    db,
+    limiter,
+    ip,
+    id,
+    currentPassword,
+  );
+  await setPassword(db, id, newPassword, {
+    kind: "nutzer-passwort-geändert",
+    actor: user.username,
+    text: (username) => `Passwort von „${username}“ selbst geändert`,
+  });
+}
+
+/**
+ * Prüft das aktuelle Passwort des eigenen Kontos vor einer Änderung daran,
+ * gezählt gegen dasselbe Login-Limit wie die Anmeldung. Wirft mit einer
+ * Meldung für den Nutzer, wenn es nicht stimmt; sonst liefert es das Konto.
+ */
+export async function confirmCurrentPassword(
+  db: Queryable,
+  limiter: LoginRateLimiter,
+  ip: string,
+  id: string,
+  currentPassword: string,
+): Promise<User> {
   const user = await findUserById(db, id);
   if (!user) throw new ValidationError(WRONG_CURRENT_PASSWORD);
   const attempt = await limiter.attempt(ip, user.username, () =>
@@ -165,14 +191,11 @@ export async function changePassword(
     throw new ValidationError(RATE_LIMITED_MESSAGE);
   }
   if (!attempt.result) throw new ValidationError(WRONG_CURRENT_PASSWORD);
-  await setPassword(db, id, newPassword, {
-    kind: "nutzer-passwort-geändert",
-    actor: user.username,
-    text: (username) => `Passwort von „${username}“ selbst geändert`,
-  });
+  return user;
 }
 
-const WRONG_CURRENT_PASSWORD = "Das aktuelle Passwort ist nicht korrekt.";
+export const WRONG_CURRENT_PASSWORD =
+  "Das aktuelle Passwort ist nicht korrekt.";
 
 /**
  * Deaktiviert oder reaktiviert ein Konto. Deaktivieren beendet alle Sitzungen;

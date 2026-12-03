@@ -393,6 +393,23 @@ describe("attemptLogin with the Kontosperre", () => {
       await attemptLogin(db, limiter, IP, "anna", "a-good-password"),
     ).toMatchObject({ status: "ok" });
   });
+
+  it("leaves the lock of the password login standing after a login with a passkey", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    const limiter = generous();
+    await failTimes(db, limiter, 10);
+
+    await completeLogin(db, anna, IP, "Passkey");
+
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password"),
+    ).toEqual({ status: "rate-limited" });
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "anmeldung-erfolgreich",
+      text: "Anmeldung von „anna“ mit Passkey",
+    });
+  });
 });
 
 describe("createSession", () => {

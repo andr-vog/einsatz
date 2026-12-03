@@ -138,6 +138,17 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
+  it("describes what is stored of a passkey, and that biometrics stay on the device", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /je Passkey nur dessen öffentlichen Schlüssel/,
+        /Fingerabdruck, Gesichtsbild oder Geräte-PIN verlassen das Gerät nicht\./,
+        /sobald Sie ihn auf der Kontoseite entfernen/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
   it("describes the login attempts in the Systemprotokoll, with a shortened IP address", () => {
     render(<DatenschutzPage />);
     expect(

@@ -112,7 +112,9 @@ const commands = {
     await page
       .locator("input[name=password]")
       .fill(process.env.DEV_SEED_PASSWORD || "dev-seed-passwort");
-    await page.getByRole("button", { name: "Anmelden" }).click();
+    await page
+      .getByRole("button", { name: "Anmelden", exact: true })
+      .click();
     // Nach der Anmeldung geht es auf die Startseite „/“.
     await page.waitForURL(/:\d+\/(login\/zweiter-faktor)?$/, {
       timeout: 30_000,

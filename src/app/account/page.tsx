@@ -1,20 +1,26 @@
 import { Button, Container, Divider, Group, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireUser } from "@/server/auth/current-user";
+import { listPasskeys } from "@/server/auth/passkeys";
 import { totpStatus } from "@/server/auth/totp";
 import { twoFactorRequired } from "@/server/auth/two-factor";
+import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import {
+  addPasskeyAction,
   changePasswordAction,
   confirmTotpSetupAction,
+  deletePasskeyAction,
   disableTotpAction,
   logoutAction,
   logoutOtherSessionsAction,
+  passkeyRegistrationOptionsAction,
   regenerateRecoveryCodesAction,
   startTotpSetupAction,
 } from "./actions";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { LogoutOtherSessions } from "./LogoutOtherSessions";
+import { PasskeyPanel } from "./PasskeyPanel";
 import { TwoFactorPanel } from "./TwoFactorPanel";
 
 export default async function AccountPage() {
@@ -22,6 +28,7 @@ export default async function AccountPage() {
   const db = getDb();
   const totp = await totpStatus(db, user.id);
   const required = await twoFactorRequired(db, user.role);
+  const passkeys = await listPasskeys(db, user.id);
   return (
     <Container size="sm" py="lg">
       <Stack>
@@ -45,6 +52,19 @@ export default async function AccountPage() {
           setupAction={confirmTotpSetupAction}
           regenerateAction={regenerateRecoveryCodesAction}
           disableAction={disableTotpAction}
+        />
+        <Divider />
+        <PasskeyPanel
+          passkeys={passkeys.map((passkey) => ({
+            id: passkey.id,
+            name: passkey.name,
+            createdAt: passkey.createdAt.toISOString(),
+            lastUsedAt: passkey.lastUsedAt?.toISOString() ?? null,
+          }))}
+          available={webauthnConfig() !== null}
+          onStart={passkeyRegistrationOptionsAction}
+          onAdd={addPasskeyAction}
+          onDelete={deletePasskeyAction}
         />
         <Divider />
         <LogoutOtherSessions action={logoutOtherSessionsAction} />

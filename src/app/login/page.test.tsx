@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
 const state = vi.hoisted(() => ({
@@ -18,7 +18,11 @@ vi.mock("next/navigation", () => ({
     throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
   },
 }));
-vi.mock("./actions", () => ({ loginAction: vi.fn() }));
+vi.mock("./actions", () => ({
+  loginAction: vi.fn(),
+  passkeyLoginAction: vi.fn(),
+  passkeyLoginOptionsAction: vi.fn(),
+}));
 
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
@@ -54,6 +58,30 @@ describe("LoginPage", () => {
     expect(screen.queryByRole("link", { name: "Impressum" })).toBeNull();
     expect(
       screen.queryByRole("link", { name: "Datenschutzerklärung" }),
+    ).toBeNull();
+  });
+});
+
+describe("LoginPage with passkeys", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("offers a login with passkey where the browser can do it", async () => {
+    vi.stubGlobal("PublicKeyCredential", function PublicKeyCredential() {});
+    render(await LoginPage());
+    expect(
+      await screen.findByRole("button", { name: "Mit Passkey anmelden" }),
+    ).toBeVisible();
+  });
+
+  it("offers none where the server has no passkey settings", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubGlobal("PublicKeyCredential", function PublicKeyCredential() {});
+    render(await LoginPage());
+    expect(
+      screen.queryByRole("button", { name: "Mit Passkey anmelden" }),
     ).toBeNull();
   });
 });

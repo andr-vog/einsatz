@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addPasskey, passkeyRegistrationOptions } from "@/server/auth/passkeys";
 import { hashPassword } from "@/server/auth/password";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
+import { webauthnConfig } from "@/server/auth/webauthn-config";
 import type { Db } from "@/server/db/db";
 import {
   type ActAs,
@@ -24,6 +26,7 @@ import {
   type Fixture,
 } from "@/test/frame-operation-fixture";
 import { signIn } from "@/test/sign-in";
+import { SoftAuthenticator } from "@/test/soft-authenticator";
 import { enableTotp } from "@/test/totp";
 
 // The limiter is process-wide and never reset: each test uses its own address.
@@ -61,6 +64,8 @@ const { loginAction } = actions;
 const PASSWORD = "a-good-password";
 const INVALID =
   "Anmeldung fehlgeschlagen. Bitte Nutzername und Passwort prüfen.";
+const PASSKEY_FAILED =
+  "Anmeldung mit Passkey fehlgeschlagen. Ist der Passkey hier hinterlegt?";
 const RATE_LIMITED =
   "Zu viele Fehlversuche. Bitte einen Moment warten und erneut versuchen.";
 
@@ -98,7 +103,10 @@ beforeEach(async () => {
   }));
 });
 
-expectEveryActionRequiresLogin(actions, { public: ["loginAction"], actAs });
+expectEveryActionRequiresLogin(actions, {
+  public: ["loginAction", "passkeyLoginOptionsAction", "passkeyLoginAction"],
+  actAs,
+});
 
 expectBadCallsRejected(
   actions,
@@ -110,6 +118,15 @@ expectBadCallsRejected(
           {},
           form({ username: text(201), password: FIXTURE_PASSWORD }),
         ),
+      ),
+    ],
+    passkeyLoginOptionsAction: "takes no input",
+    passkeyLoginAction: [
+      rejects("no answer of a device", PASSKEY_FAILED, () =>
+        actions.passkeyLoginAction(null as Bad),
+      ),
+      rejects("an answer that is not an object", PASSKEY_FAILED, () =>
+        actions.passkeyLoginAction("x" as Bad),
       ),
     ],
   },
@@ -277,3 +294,63 @@ describe("loginAction with a second factor", () => {
 
 /** The calls in {@link UNREADABLE_FORMS} use no object of the fixture. */
 const NO_FIXTURE = {} as Fixture;
+
+describe("passkeyLoginAction", () => {
+  async function withPasskey(role: "fuehrung" | "einsatzleiter_mobil") {
+    const db = state.db as Db;
+    const user = await insertUser(db, {
+      username: "bernd",
+      passwordHash: await hashPassword(PASSWORD),
+      role,
+    });
+    const config = webauthnConfig();
+    if (!config) throw new Error("Passkeys sind im Test aus.");
+    const device = new SoftAuthenticator();
+    await addPasskey(
+      db,
+      user,
+      "iPhone",
+      device.register(await passkeyRegistrationOptions(db, user, config)),
+      config,
+    );
+    return { user, device };
+  }
+
+  async function passkeyLogin(device: SoftAuthenticator) {
+    const options = await actions.passkeyLoginOptionsAction();
+    if (!options) throw new Error("Passkeys sind im Test aus.");
+    try {
+      return await actions.passkeyLoginAction(device.authenticate(options));
+    } catch (error) {
+      const to = (error as { redirectTo?: string }).redirectTo;
+      if (to) return { redirectTo: to };
+      throw error;
+    }
+  }
+
+  it("signs in without password and second factor, even for Führung with TOTP", async () => {
+    state.forwardedFor = "198.51.100.61";
+    const { user, device } = await withPasskey("fuehrung");
+    await enableTotp(state.db as Db, user.id);
+
+    expect(await passkeyLogin(device)).toEqual({ redirectTo: "/" });
+    const session = state.cookieJar.get("einsatz_session");
+    expect(
+      await findUserBySessionToken(state.db as Db, session?.value ?? ""),
+    ).toMatchObject({ id: user.id });
+  });
+
+  it("signs in Einsatzleiter mobil, who has no password login of their own", async () => {
+    state.forwardedFor = "198.51.100.62";
+    const { device } = await withPasskey("einsatzleiter_mobil");
+    expect(await passkeyLogin(device)).toEqual({ redirectTo: "/" });
+  });
+
+  it("refuses a passkey the server does not know", async () => {
+    state.forwardedFor = "198.51.100.63";
+    expect(await passkeyLogin(new SoftAuthenticator())).toEqual({
+      error: PASSKEY_FAILED,
+    });
+    expect(state.cookieJar.has("einsatz_session")).toBe(false);
+  });
+});

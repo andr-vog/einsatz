@@ -15,6 +15,7 @@ beforeEach(() => {
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
   vi.stubEnv("W3W_API_KEY", "TESTKEY9");
+  vi.stubEnv("WEBAUTHN_RP_ID", "einsatz.example.org");
 });
 
 afterEach(() => {
@@ -34,6 +35,13 @@ describe("server start-up", () => {
   it("stops in production without AUTH_ENCRYPTION_KEY", async () => {
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     vi.stubEnv("AUTH_ENCRYPTION_KEY", "");
+    await register();
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("stops on passkey settings that do not fit together", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("WEBAUTHN_ORIGINS", "https://elsewhere.example");
     await register();
     expect(exit).toHaveBeenCalledWith(1);
   });

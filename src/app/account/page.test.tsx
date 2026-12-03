@@ -27,8 +27,12 @@ vi.mock("./actions", () => ({
   confirmTotpSetupAction: async () => ({}),
   regenerateRecoveryCodesAction: async () => ({}),
   disableTotpAction: async () => ({}),
+  passkeyRegistrationOptionsAction: async () => ({}),
+  addPasskeyAction: async () => ({}),
+  deletePasskeyAction: async () => ({}),
 }));
 
+import { findUserBySessionToken } from "@/server/auth/sessions";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
@@ -55,6 +59,30 @@ describe("account page", () => {
     render(await AccountPage());
     expect(
       screen.getByRole("button", { name: "Überall abmelden" }),
+    ).toBeVisible();
+  });
+});
+
+describe("passkeys on the account page", () => {
+  it("lists the account's own passkeys only", async () => {
+    await actAs("fuehrung");
+    const other = await signIn(db, "mitarbeit");
+    for (const [token, name] of [
+      [state.token ?? "", "Eigenes iPhone"],
+      [other, "Fremder Laptop"],
+    ]) {
+      const user = await findUserBySessionToken(db, token);
+      await db.query(
+        `INSERT INTO passkeys (id, user_id, credential_id, public_key, name)
+         VALUES (gen_random_uuid(), $1, gen_random_uuid()::text, '\\x00', $2)`,
+        [user?.id, name],
+      );
+    }
+    render(await AccountPage());
+    expect(screen.getByText("Eigenes iPhone")).toBeVisible();
+    expect(screen.queryByText("Fremder Laptop")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Passkey hinzufügen" }),
     ).toBeVisible();
   });
 });

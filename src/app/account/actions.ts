@@ -1,9 +1,13 @@
 "use server";
 
+import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/app/action-result";
-import { changePassword } from "@/server/auth/account-admin";
+import {
+  changePassword,
+  confirmCurrentPassword,
+} from "@/server/auth/account-admin";
 import {
   clearSessionCookie,
   currentSessionToken,
@@ -11,6 +15,11 @@ import {
   setSessionCookie,
 } from "@/server/auth/current-user";
 import { createSession } from "@/server/auth/login";
+import {
+  addPasskey,
+  deletePasskey,
+  passkeyRegistrationOptions,
+} from "@/server/auth/passkeys";
 import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import {
@@ -25,6 +34,7 @@ import {
   pendingTotpEnrollment,
   regenerateRecoveryCodes,
 } from "@/server/auth/totp";
+import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import { clientIpFromForwardedFor } from "@/server/http/client-ip";
 import {
@@ -190,4 +200,66 @@ async function readCode(
 
 async function requestIp(): Promise<string> {
   return clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+}
+
+const PASSKEYS_OFF = "Passkeys sind auf diesem Server nicht eingerichtet.";
+
+/**
+ * Beginnt das Hinzufügen eines Passkeys: Erst das aktuelle Passwort, damit
+ * eine übernommene Sitzung allein keinen dauerhaften Zugang anlegen kann;
+ * dann die Abfrage für das Gerät.
+ */
+export async function passkeyRegistrationOptionsAction(
+  currentPassword: unknown,
+): Promise<
+  ActionResult & { options?: PublicKeyCredentialCreationOptionsJSON }
+> {
+  const user = await requireUser();
+  const config = webauthnConfig();
+  if (!config) return { error: PASSKEYS_OFF };
+  if (typeof currentPassword !== "string") {
+    return { error: "Das aktuelle Passwort muss Text sein." };
+  }
+  const db = getDb();
+  try {
+    await confirmCurrentPassword(
+      db,
+      loginRateLimiter,
+      await requestIp(),
+      user.id,
+      currentPassword,
+    );
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
+  return { options: await passkeyRegistrationOptions(db, user, config) };
+}
+
+/** Speichert den Passkey, den das Gerät auf die Abfrage hin angelegt hat. */
+export async function addPasskeyAction(
+  name: unknown,
+  response: unknown,
+): Promise<ActionResult> {
+  const user = await requireUser();
+  const config = webauthnConfig();
+  if (!config) return { error: PASSKEYS_OFF };
+  try {
+    await addPasskey(getDb(), user, name, response, config);
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
+  return {};
+}
+
+export async function deletePasskeyAction(id: unknown): Promise<ActionResult> {
+  const user = await requireUser();
+  try {
+    await deletePasskey(getDb(), user, id);
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
+  return {};
 }

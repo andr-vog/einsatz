@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  checkPasskeySettings,
   refuseToStartWithoutAuthKey,
   refuseToStartWithoutTiles,
   warnWithoutWhat3Words,
@@ -53,6 +54,33 @@ describe("refuseToStartWithoutAuthKey", () => {
     vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
     refuseToStartWithoutAuthKey();
     expect(exit).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkPasskeySettings", () => {
+  it("starts without WEBAUTHN_RP_ID and warns that passkeys stay off", () => {
+    vi.stubEnv("WEBAUTHN_RP_ID", "");
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    checkPasskeySettings();
+    expect(exit).not.toHaveBeenCalled();
+    expect(String(warned.mock.calls[0])).toMatch(/Passkey ist aus/);
+  });
+
+  it("stops on an origin outside the RP ID and logs why", () => {
+    vi.stubEnv("WEBAUTHN_RP_ID", "einsatz.example.org");
+    vi.stubEnv("WEBAUTHN_ORIGINS", "https://other.example.org");
+    checkPasskeySettings();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(/WEBAUTHN_ORIGINS/);
+  });
+
+  it("starts quietly with a valid RP ID", () => {
+    vi.stubEnv("WEBAUTHN_RP_ID", "einsatz.example.org");
+    vi.stubEnv("WEBAUTHN_ORIGINS", "");
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    checkPasskeySettings();
+    expect(exit).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalled();
   });
 });
 
