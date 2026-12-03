@@ -48,6 +48,9 @@ jobs:
 
       - run: npm ci
 
+      # Bekannte Schwachstellen in Laufzeit-Abhängigkeiten brechen den Lauf ab.
+      - run: npm audit --omit=dev
+
       - name: Auf Test-Postgres warten
         run: |
           for _ in $(seq 60); do
