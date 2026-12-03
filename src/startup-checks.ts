@@ -1,6 +1,7 @@
 import { mapTileConfig } from "@/map/tiles";
 import { authEncryptionKey } from "@/server/auth/secret-box";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
+import { trustedProxyHops } from "@/server/http/client-ip";
 import { what3wordsProblem } from "@/server/what3words/what3words-service";
 
 /**
@@ -39,6 +40,19 @@ export function checkPasskeySettings() {
     if (!webauthnConfig()) {
       console.warn("WEBAUTHN_RP_ID fehlt; die Anmeldung per Passkey ist aus.");
     }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}
+
+/**
+ * Stops the server on a malformed TRUSTED_PROXY_HOPS, rather than letting
+ * every login fail.
+ */
+export function checkProxySettings() {
+  try {
+    trustedProxyHops();
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

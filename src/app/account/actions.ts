@@ -36,7 +36,7 @@ import {
 } from "@/server/auth/totp";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
-import { clientIpFromForwardedFor } from "@/server/http/client-ip";
+import { clientIp } from "@/server/http/client-ip";
 import {
   formText,
   INVALID_FORM_DATA,
@@ -53,7 +53,7 @@ export async function changePasswordAction(
 ): Promise<ChangePasswordState> {
   const user = await requireUser();
   if (!(formData instanceof FormData)) return { error: INVALID_FORM_DATA };
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const ip = clientIp(await headers());
   try {
     await changePassword(
       getDb(),
@@ -199,7 +199,7 @@ async function readCode(
 }
 
 async function requestIp(): Promise<string> {
-  return clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  return clientIp(await headers());
 }
 
 const PASSKEYS_OFF = "Passkeys sind auf diesem Server nicht eingerichtet.";
