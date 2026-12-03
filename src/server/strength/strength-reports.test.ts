@@ -294,7 +294,7 @@ describe("correctStrengthReport", () => {
   it("rejects an annulled report without writing anything", async () => {
     const db = await freshDb();
     const { op, station, report } = await aReport(db);
-    await annulStrengthReport(db, report.id);
+    await annulStrengthReport(db, report.id, "bernd");
     const [annulled] = await listStrengthReports(db, op.id);
     const entriesBefore = await listEntries(db, op.id);
 
@@ -399,7 +399,7 @@ describe("annulStrengthReport", () => {
     const { op, report } = await aReport(db);
     const entryBefore = (await listEntries(db, op.id)).at(-1);
 
-    const frameOperationId = await annulStrengthReport(db, report.id);
+    const frameOperationId = await annulStrengthReport(db, report.id, "bernd");
 
     expect(frameOperationId).toBe(op.id);
     expect(await listStrengthReports(db, op.id)).toEqual([
@@ -408,16 +408,18 @@ describe("annulStrengthReport", () => {
     expect((await listEntries(db, op.id)).at(-1)).toEqual({
       ...entryBefore,
       state: "annulliert",
+      annulledBy: "bernd",
+      annulledAt: expect.any(Date),
     });
   });
 
   it("rejects an annulled report without writing anything", async () => {
     const db = await freshDb();
     const { op, report } = await aReport(db);
-    await annulStrengthReport(db, report.id);
+    await annulStrengthReport(db, report.id, "bernd");
     const entriesBefore = await listEntries(db, op.id);
 
-    await expect(annulStrengthReport(db, report.id)).rejects.toThrow(
+    await expect(annulStrengthReport(db, report.id, "bernd")).rejects.toThrow(
       new ValidationError("Annullierte Einträge können nicht geändert werden."),
     );
     expect(await listEntries(db, op.id)).toEqual(entriesBefore);
@@ -427,7 +429,7 @@ describe("annulStrengthReport", () => {
     const db = await freshDb();
 
     await expect(
-      annulStrengthReport(db, "00000000-0000-0000-0000-000000000000"),
+      annulStrengthReport(db, "00000000-0000-0000-0000-000000000000", "bernd"),
     ).rejects.toThrow(new ValidationError("Meldung nicht gefunden."));
   });
 
@@ -436,7 +438,7 @@ describe("annulStrengthReport", () => {
     const { op, report } = await aReport(db);
     await closeFrameOperation(db, op.id);
 
-    await annulStrengthReport(db, report.id);
+    await annulStrengthReport(db, report.id, "bernd");
 
     expect((await listStrengthReports(db, op.id))[0].state).toBe("annulliert");
   });
@@ -448,7 +450,7 @@ describe("listStrengthReports", () => {
     const { op, station } = await aStation(db);
     await record(db, station.id);
     const [report] = await listStrengthReports(db, op.id);
-    await annulStrengthReport(db, report.id);
+    await annulStrengthReport(db, report.id, "bernd");
 
     expect((await listStrengthReports(db, op.id))[0].state).toBe("annulliert");
   });

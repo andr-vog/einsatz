@@ -116,7 +116,7 @@ describe("listCorrespondents", () => {
       sender: "UHSt 4",
       recipient: "ELW 1",
     });
-    await annulEntry(db, annulled.id);
+    await annulEntry(db, annulled.id, "bernd");
 
     expect(await listCorrespondents(db, op.id)).toEqual([]);
   });
@@ -126,7 +126,7 @@ describe("listCorrespondents", () => {
     const op = await aFrameOperation(db);
     await addEntry(db, op.id, { sender: "Eal" });
     const annulled = await addEntry(db, op.id, { sender: "EAL" });
-    await annulEntry(db, annulled.id);
+    await annulEntry(db, annulled.id, "bernd");
 
     expect(await listCorrespondents(db, op.id)).toEqual(["Eal"]);
   });

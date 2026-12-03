@@ -17,6 +17,8 @@ const entry = (over: Partial<ArchiveEntry> = {}): ArchiveEntry => ({
   recipient: null,
   channel: null,
   editedAt: null,
+  annulledAt: null,
+  annulledBy: null,
   revisions: [],
   ...over,
 });
@@ -127,7 +129,14 @@ describe("renderArchivePdf", () => {
                 },
               ],
             }),
-            entry({ number: "2", state: "annulliert", text: "Irrtum" }),
+            entry({
+              number: "2",
+              state: "annulliert",
+              text: "Irrtum",
+              annulledAt: at("2026-11-30T08:20:00Z"),
+              annulledBy: "carla",
+            }),
+            entry({ number: "3", state: "annulliert", text: "Alt annulliert" }),
           ],
         }),
         GENERATED,
@@ -139,6 +148,8 @@ describe("renderArchivePdf", () => {
     );
     expect(text).toContain("Zwei Verletzte korrigiert 30.11.2026, 09:10:00");
     expect(text).toMatch(/#2 .*ANNULLIERT Irrtum/);
+    expect(text).toContain("Irrtum annulliert 30.11.2026, 09:20:00, carla");
+    expect(text).toMatch(/#3 .*ANNULLIERT Alt annulliert(?! annulliert)/);
   });
 
   it("gives every Einsatz of a Rahmeneinsatz its own part with head and ETB", async () => {

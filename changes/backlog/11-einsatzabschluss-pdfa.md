@@ -54,7 +54,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 
 ## Offen
 
-- Annullierungen speichern heute weder Urheber noch Zeitpunkt; das Archiv zeigt sie daher nur als „ANNULLIERT“. Für die volle Anforderung braucht es eine Migration, die beides beim Annullieren festhält.
+- Annullierungen speichern seit Migration 052 Urheber und Zeitpunkt; das Archiv zeigt sie unter dem durchgestrichenen Text („annulliert 30.11.2026, 09:20:00, bernd“). Ältere Annullierungen stehen weiter nur als „ANNULLIERT“ da.
 - Optional: Stärkemeldungen mit Summenverlauf und ein Kartenausschnitt zum Abschlusszeitpunkt.
 - Versand per E-Mail (Abschnitt „Versand per E-Mail“).
 

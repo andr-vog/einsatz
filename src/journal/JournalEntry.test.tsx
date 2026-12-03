@@ -226,4 +226,22 @@ describe("JournalEntry", () => {
 
     expect(screen.getByText("korrigiert 03.07.26, 11:30")).toBeInTheDocument();
   });
+
+  it("shows who annulled an entry and when", () => {
+    setup({
+      state: "annulliert",
+      annulledAt: "2026-07-03T09:45:00.000Z",
+      annulledBy: "bernd",
+    });
+
+    expect(
+      screen.getByText("annulliert – bernd, 03.07.26, 11:45"),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing more for an entry annulled before that was recorded", () => {
+    setup({ state: "annulliert" });
+
+    expect(screen.queryByText(/^annulliert/)).toBeNull();
+  });
 });

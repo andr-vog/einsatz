@@ -32,6 +32,8 @@ async function main() {
     recipient: n % 3 === 0 ? "Leitstelle" : null,
     channel: n % 3 === 0 ? "Funk" : null,
     editedAt: null,
+    annulledAt: null,
+    annulledBy: null,
     revisions: [],
     ...over,
   });
@@ -56,7 +58,12 @@ async function main() {
           },
         ],
       }),
-      entry(2, { state: "annulliert", text: "Irrtum" }),
+      entry(2, {
+        state: "annulliert",
+        text: "Irrtum",
+        annulledAt: at(8),
+        annulledBy: "bernd",
+      }),
       ...Array.from({ length: 90 }, (_, i) => entry(i + 3)),
     ],
     incidents: [

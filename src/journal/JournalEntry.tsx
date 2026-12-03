@@ -31,6 +31,8 @@ export interface JournalEntryView extends EntryRoute {
   state: JournalEntryState;
   author: string | null;
   editedAt: string | null;
+  annulledAt: string | null;
+  annulledBy: string | null;
   revisions: JournalRevisionView[];
 }
 
@@ -121,6 +123,14 @@ export function JournalEntry({
       ) : (
         <Text mt={4} style={KEEP_LINE_BREAKS}>
           {entry.text}
+        </Text>
+      )}
+
+      {entry.state === "annulliert" && entry.annulledAt && (
+        <Text size="xs" c="dimmed">
+          annulliert
+          {entry.annulledBy && ` – ${entry.annulledBy},`}{" "}
+          {berlinTime(entry.annulledAt)}
         </Text>
       )}
 

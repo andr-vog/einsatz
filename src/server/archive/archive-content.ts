@@ -39,6 +39,8 @@ export interface ArchiveEntry extends EntryRoute {
   author: string | null;
   text: string;
   editedAt: Date | null;
+  annulledAt: Date | null;
+  annulledBy: string | null;
   revisions: ArchiveRevision[];
 }
 
@@ -137,6 +139,8 @@ export async function loadArchiveContent(
     recipient: entry.recipient,
     channel: entry.channel,
     editedAt: entry.editedAt,
+    annulledAt: entry.annulledAt,
+    annulledBy: entry.annulledBy,
     revisions: entry.revisions,
   });
   const single = frameOperation.kind === "single";

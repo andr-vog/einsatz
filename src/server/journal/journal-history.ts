@@ -101,6 +101,7 @@ export async function reviseEntry(
 export async function annulEntry(
   db: Db,
   entryId: string,
+  actor: string,
 ): Promise<JournalEntry> {
   assertUuid(entryId);
   return db.transaction(async (tx) => {
@@ -114,25 +115,29 @@ export async function annulEntry(
     if (!canAnnulEntry(entry.type)) {
       throw new ValidationError("Dieser Eintrag kann nicht annulliert werden.");
     }
-    return markEntryAnnulled(tx, entryId);
+    return markEntryAnnulled(tx, entryId, actor);
   });
 }
 
 /**
- * Markiert den Eintrag als `annulliert`; Nummer und Text bleiben. Muss
+ * Markiert den Eintrag als `annulliert`, mit Zeitpunkt und Urheber der
+ * Annullierung; Nummer, Text und Verfasser bleiben. Muss
  * innerhalb einer Transaktion laufen; sperrt die Eintrags-Zeile. Bereits
  * annullierte Einträge sind unantastbar.
  */
 export async function markEntryAnnulled(
   tx: Queryable,
   entryId: string,
+  actor: string,
 ): Promise<JournalEntry> {
   const entry = await loadEntry(tx, entryId, true);
   assertValid(entry);
   await assertIncidentOpen(tx, entry);
   await tx.query(
-    "UPDATE journal_entries SET state = 'annulliert' WHERE id = $1",
-    [entryId],
+    `UPDATE journal_entries
+        SET state = 'annulliert', annulled_at = now(), annulled_by = $2
+      WHERE id = $1`,
+    [entryId, actor],
   );
   const updated = await loadEntry(tx, entryId);
   if (!updated) throw new Error("Eintrag nach Aktualisierung nicht gefunden.");
