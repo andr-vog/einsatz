@@ -110,7 +110,7 @@ export async function annulStrengthReportAction(
       right: "einsätze-mitarbeiten",
       frameOperation: frameOperationOfStrengthReport(reportId),
     },
-    (db) => annulStrengthReport(db, reportId),
+    (db, user) => annulStrengthReport(db, reportId, user.username),
   );
 }
 

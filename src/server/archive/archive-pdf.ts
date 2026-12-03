@@ -307,6 +307,14 @@ function journalEntry(doc: PDFKit.PDFDocument, entry: ArchiveEntry): void {
       .fillColor(DIMMED)
       .text(`korrigiert ${archiveTime(entry.editedAt)}`);
   }
+  if (annulled && entry.annulledAt) {
+    doc
+      .fontSize(8)
+      .fillColor(DIMMED)
+      .text(
+        `annulliert ${archiveTime(entry.annulledAt)}${entry.annulledBy ? `, ${entry.annulledBy}` : ""}`,
+      );
+  }
   doc.fillColor(BLACK).moveDown(0.5);
 }
 

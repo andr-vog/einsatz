@@ -174,6 +174,28 @@ describe("journal actions", () => {
     ]);
     expect(events).toBe(1);
   });
+
+  it("annuls an entry in the name of the signed-in user", async () => {
+    state.token = await signInAs(db(), "bernd");
+    const op = await aFrameOperation();
+    await addJournalEntryAction(op.id, {
+      text: "Deich hält",
+      sender: null,
+      recipient: null,
+      channel: null,
+    });
+    const [entry] = await listEntries(db(), op.id);
+
+    expect(await annulEntryAction(entry.id)).toEqual({});
+
+    expect(await listEntries(db(), op.id)).toEqual([
+      expect.objectContaining({
+        state: "annulliert",
+        author: entry.author,
+        annulledBy: "bernd",
+      }),
+    ]);
+  });
 });
 
 const CONTENT: EntryContent = {

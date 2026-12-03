@@ -32,6 +32,9 @@ export interface JournalEntry extends EntryRoute {
   author: string | null;
   /** Schreibzeitpunkt der aktuellen Fassung; null, wenn nie korrigiert. */
   editedAt: Date | null;
+  /** Wann und von wem annulliert; null, wenn gültig oder vor dem 03.12.2026 annulliert. */
+  annulledAt: Date | null;
+  annulledBy: string | null;
   /** Frühere Fassungen, älteste zuerst. */
   revisions: JournalRevision[];
 }
@@ -47,6 +50,8 @@ interface JournalRow {
   state: JournalEntryState;
   author: string | null;
   edited_at: string | Date | null;
+  annulled_at: string | Date | null;
+  annulled_by: string | null;
   sender: string | null;
   recipient: string | null;
   channel: string | null;
@@ -66,6 +71,8 @@ const toEntry = (
   state: row.state,
   author: row.author,
   editedAt: row.edited_at ? new Date(row.edited_at) : null,
+  annulledAt: row.annulled_at ? new Date(row.annulled_at) : null,
+  annulledBy: row.annulled_by,
   sender: row.sender,
   recipient: row.recipient,
   channel: row.channel,
@@ -93,7 +100,7 @@ const toRevision = (row: RevisionRow): JournalRevision => ({
 const REVISION_COLUMNS = "text, author, created_at, sender, recipient, channel";
 
 const COLUMNS =
-  "id, frame_operation_id, incident_id, number, created_at, text, type, state, author, edited_at, sender, recipient, channel";
+  "id, frame_operation_id, incident_id, number, created_at, text, type, state, author, edited_at, annulled_at, annulled_by, sender, recipient, channel";
 
 const MAX_TEXT_LENGTH = 10_000;
 const MAX_ROUTE_LENGTH = 200;

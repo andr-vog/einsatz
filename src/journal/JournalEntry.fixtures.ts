@@ -11,6 +11,8 @@ export function entry(over: Partial<JournalEntryView> = {}): JournalEntryView {
     state: "gueltig",
     author: "anna",
     editedAt: null,
+    annulledAt: null,
+    annulledBy: null,
     ...NO_ROUTE,
     revisions: [],
     ...over,

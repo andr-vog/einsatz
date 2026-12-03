@@ -343,6 +343,10 @@ describe("strength actions", () => {
     expect((await listStrengthReports(db(), frameOperationId))[0].state).toBe(
       "annulliert",
     );
+    expect((await listEntries(db(), frameOperationId)).at(-1)).toMatchObject({
+      state: "annulliert",
+      annulledBy: "clara",
+    });
   });
 
   describe("reach every open Führungsansicht of the frame operation live", () => {

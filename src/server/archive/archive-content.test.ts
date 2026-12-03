@@ -68,7 +68,7 @@ async function closedWithEverything(db: Db) {
     author: "anna",
     route: NO_ROUTE,
   });
-  await annulEntry(db, wrong.id);
+  await annulEntry(db, wrong.id, "bernd");
   await closeFrameOperation(db, op.id, "chef");
   return op;
 }
@@ -111,7 +111,11 @@ describe("loadArchiveContent", () => {
     expect(journal.find((e) => e.text === "Zwei Verletzte")).toMatchObject({
       revisions: [{ text: "Ein Verletzter", author: "anna" }],
     });
-    expect(journal.find((e) => e.text === "Irrtum")?.state).toBe("annulliert");
+    expect(journal.find((e) => e.text === "Irrtum")).toMatchObject({
+      state: "annulliert",
+      annulledBy: "bernd",
+      annulledAt: expect.any(Date),
+    });
   });
 
   it("holds each Einsatz with its head, Abschnitt and own ETB", async () => {

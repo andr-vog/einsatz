@@ -137,11 +137,12 @@ export async function correctStrengthReport(
 export async function annulStrengthReport(
   db: Db,
   reportId: string,
+  actor: string,
 ): Promise<string> {
   assertUuid(reportId);
   return db.transaction(async (tx) => {
     const report = await loadReport(tx, reportId);
-    await markEntryAnnulled(tx, report.journalEntryId);
+    await markEntryAnnulled(tx, report.journalEntryId, actor);
     return report.frameOperationId;
   });
 }

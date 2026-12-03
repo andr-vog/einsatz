@@ -210,7 +210,7 @@ describe.each([
   it("cannot be annulled", async () => {
     const db = await freshDb();
     const entry = await stationEntry(db);
-    await expect(annulEntry(db, entry.id)).rejects.toThrow(
+    await expect(annulEntry(db, entry.id, "bernd")).rejects.toThrow(
       new ValidationError("Dieser Eintrag kann nicht annulliert werden."),
     );
   });
@@ -234,7 +234,7 @@ describe("a gesamtstärke-gemeldet entry", () => {
   it("can be annulled", async () => {
     const db = await freshDb();
     const entry = await totalStrengthEntry(db);
-    const annulled = await annulEntry(db, entry.id);
+    const annulled = await annulEntry(db, entry.id, "bernd");
     expect(annulled.state).toBe("annulliert");
     expect(annulled.text).toBe(entry.text);
   });
@@ -242,8 +242,8 @@ describe("a gesamtstärke-gemeldet entry", () => {
   it("cannot be annulled twice", async () => {
     const db = await freshDb();
     const entry = await totalStrengthEntry(db);
-    await annulEntry(db, entry.id);
-    await expect(annulEntry(db, entry.id)).rejects.toThrow(
+    await annulEntry(db, entry.id, "bernd");
+    await expect(annulEntry(db, entry.id, "bernd")).rejects.toThrow(
       new ValidationError("Annullierte Einträge können nicht geändert werden."),
     );
   });
@@ -263,16 +263,35 @@ describe("annulEntry", () => {
   it("marks a manual entry annulliert while keeping its number and text", async () => {
     const db = await freshDb();
     const { entry } = await manualEntry(db);
-    const annulled = await annulEntry(db, entry.id);
+    const annulled = await annulEntry(db, entry.id, "bernd");
     expect(annulled.state).toBe("annulliert");
     expect(annulled.number).toBe(entry.number);
     expect(annulled.text).toBe("Deich hält");
   });
 
+  it("records who annulled the entry and when", async () => {
+    const db = await freshDb();
+    const { entry } = await manualEntry(db);
+    expect(entry.annulledBy).toBeNull();
+    expect(entry.annulledAt).toBeNull();
+
+    const before = Date.now();
+    const annulled = await annulEntry(db, entry.id, "bernd");
+
+    expect(annulled.annulledBy).toBe("bernd");
+    expect(annulled.annulledAt?.getTime()).toBeGreaterThanOrEqual(
+      before - 1000,
+    );
+    expect(annulled.author).toBe(entry.author);
+    expect((await listEntries(db, entry.frameOperationId)).at(-1)).toEqual(
+      annulled,
+    );
+  });
+
   it("rejects annulling an unknown entry", async () => {
     const db = await freshDb();
     await expect(
-      annulEntry(db, "00000000-0000-0000-0000-000000000000"),
+      annulEntry(db, "00000000-0000-0000-0000-000000000000", "bernd"),
     ).rejects.toThrow(new ValidationError("Eintrag nicht gefunden."));
   });
 
@@ -280,7 +299,7 @@ describe("annulEntry", () => {
     const db = await freshDb();
     const op = await createFrameOperation(db, { name: "Sturm" });
     const [auto] = await listEntries(db, op.id);
-    await expect(annulEntry(db, auto.id)).rejects.toBeInstanceOf(
+    await expect(annulEntry(db, auto.id, "bernd")).rejects.toBeInstanceOf(
       ValidationError,
     );
   });
@@ -288,7 +307,7 @@ describe("annulEntry", () => {
   it("rejects correcting an already-annulled entry", async () => {
     const db = await freshDb();
     const { entry } = await manualEntry(db);
-    await annulEntry(db, entry.id);
+    await annulEntry(db, entry.id, "bernd");
     await expect(
       correctEntry(db, entry.id, { text: "neu", ...NO_ROUTE }, "bernd"),
     ).rejects.toBeInstanceOf(ValidationError);
@@ -322,7 +341,7 @@ describe("entries of a closed Einsatz", () => {
     await expect(
       correctEntry(db, entry.id, { ...content, text: "Neu" }, "anna"),
     ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
-    await expect(annulEntry(db, entry.id)).rejects.toThrow(
+    await expect(annulEntry(db, entry.id, "bernd")).rejects.toThrow(
       "Einsatz 1 ist abgeschlossen.",
     );
     expect((await listIncidentEntries(db, incident.id))[0]).toMatchObject({

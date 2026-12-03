@@ -53,8 +53,8 @@ export async function annulEntryAction(entryId: string): Promise<ActionResult> {
       right: "einsätze-mitarbeiten",
       frameOperation: frameOperationOfEntry(entryId),
     },
-    async (db) => {
-      const entry = await annulEntry(db, entryId);
+    async (db, user) => {
+      const entry = await annulEntry(db, entryId, user.username);
       return entry.frameOperationId;
     },
   );

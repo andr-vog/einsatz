@@ -159,6 +159,8 @@ const toView = (
   state: entry.state,
   author: entry.author,
   editedAt: entry.editedAt ? entry.editedAt.toISOString() : null,
+  annulledAt: entry.annulledAt ? entry.annulledAt.toISOString() : null,
+  annulledBy: entry.annulledBy,
   sender: entry.sender,
   recipient: entry.recipient,
   channel: entry.channel,
