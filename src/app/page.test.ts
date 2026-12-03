@@ -48,12 +48,16 @@ async function start() {
   const page = (await Home()) as {
     props: {
       children: {
-        props: { running: { name: string }[]; canLead: boolean };
+        props: {
+          running: { name: string }[];
+          canLead: boolean;
+          adminNotices?: unknown;
+        };
       };
     };
   };
-  const { running, canLead } = page.props.children.props;
-  return { names: running.map((o) => o.name), canLead };
+  const { running, canLead, adminNotices } = page.props.children.props;
+  return { names: running.map((o) => o.name), canLead, adminNotices };
 }
 
 describe("start page", () => {
@@ -93,6 +97,19 @@ describe("start page", () => {
     const me = await findUserBySessionToken(db, state.token as string);
     await assignMember(db, mine.id, me!.id, "chef");
 
-    expect(await start()).toEqual({ names: ["Brand"], canLead: false });
+    expect(await start()).toEqual({
+      names: ["Brand"],
+      canLead: false,
+      adminNotices: null,
+    });
+  });
+
+  it("reminds an admin without a passkey to add one", async () => {
+    await actAs("admin");
+
+    expect((await start()).adminNotices).toEqual({
+      locked: [],
+      ownPasskeyMissing: true,
+    });
   });
 });
