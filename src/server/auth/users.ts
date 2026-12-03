@@ -22,6 +22,9 @@ export interface User extends AuthenticatedUser {
   passwordHash: string;
   /** Ein deaktivierter Nutzer kann sich nicht anmelden. */
   active: boolean;
+  /** Ob das Passwort von einem Admin stammt und bei der nächsten Anmeldung
+   *  durch ein eigenes ersetzt werden muss. */
+  passwordChangeRequired: boolean;
 }
 
 /** Ein Konto, wie die Nutzerverwaltung es zeigt. */
@@ -39,9 +42,11 @@ interface UserRow {
   password_hash: string;
   role: Role;
   deactivated_at: Date | string | null;
+  password_change_required: boolean;
 }
 
-const USER_COLUMNS = "id, username, password_hash, role, deactivated_at";
+const USER_COLUMNS =
+  "id, username, password_hash, role, deactivated_at, password_change_required";
 
 const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -49,6 +54,7 @@ const toUser = (row: UserRow): User => ({
   passwordHash: row.password_hash,
   role: row.role,
   active: row.deactivated_at === null,
+  passwordChangeRequired: row.password_change_required,
 });
 
 const toAuthenticatedUser = (row: {
@@ -63,13 +69,24 @@ const toAuthenticatedUser = (row: {
 
 export async function insertUser(
   db: Queryable,
-  user: { username: string; passwordHash: string; role: Role },
+  user: {
+    username: string;
+    passwordHash: string;
+    role: Role;
+    passwordChangeRequired?: boolean;
+  },
 ): Promise<User> {
   const { rows } = await db.query<UserRow>(
-    `INSERT INTO users (id, username, password_hash, role)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO users (id, username, password_hash, role, password_change_required)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING ${USER_COLUMNS}`,
-    [randomUUID(), user.username, user.passwordHash, user.role],
+    [
+      randomUUID(),
+      user.username,
+      user.passwordHash,
+      user.role,
+      user.passwordChangeRequired ?? false,
+    ],
   );
   return toUser(rows[0]);
 }
@@ -149,11 +166,26 @@ export async function updateUserPasswordHash(
   db: Queryable,
   id: string,
   passwordHash: string,
+  changeRequired: boolean,
 ): Promise<void> {
-  await db.query("UPDATE users SET password_hash = $2 WHERE id = $1", [
-    id,
-    passwordHash,
-  ]);
+  await db.query(
+    "UPDATE users SET password_hash = $2, password_change_required = $3 WHERE id = $1",
+    [id, passwordHash, changeRequired],
+  );
+}
+
+/**
+ * Lässt das Passwort als eigenes gelten, ohne es zu ändern. Nur für die
+ * Testkonten der Entwicklung (`npm run dev:seed`), deren Passwort feststeht.
+ */
+export async function keepPasswordAsOwn(
+  db: Queryable,
+  id: string,
+): Promise<void> {
+  await db.query(
+    "UPDATE users SET password_change_required = false WHERE id = $1",
+    [id],
+  );
 }
 
 export async function countUsers(db: Queryable): Promise<number> {

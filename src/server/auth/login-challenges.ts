@@ -2,8 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
 import type { Role } from "./users";
 
-/** Wofür die Vor-Anmeldung steht: zweiten Faktor eingeben oder TOTP einrichten. */
-export type ChallengePurpose = "zweiter-faktor" | "einrichtung";
+/** Wofür die Vor-Anmeldung steht: zweiten Faktor eingeben, TOTP einrichten
+ *  oder das Start-Passwort durch ein eigenes ersetzen. */
+export type ChallengePurpose =
+  | "zweiter-faktor"
+  | "einrichtung"
+  | "passwort-aendern";
 
 /**
  * So lange gilt eine Vor-Anmeldung: für die Code-Eingabe 5 Minuten, für die
@@ -13,6 +17,7 @@ export type ChallengePurpose = "zweiter-faktor" | "einrichtung";
 export const CHALLENGE_TTL_MS: Record<ChallengePurpose, number> = {
   "zweiter-faktor": 5 * 60_000,
   einrichtung: 15 * 60_000,
+  "passwort-aendern": 15 * 60_000,
 };
 export const CHALLENGE_MAX_ATTEMPTS = 5;
 

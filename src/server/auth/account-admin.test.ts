@@ -15,6 +15,7 @@ import {
   confirmCurrentPassword,
   createAccount,
   removePasskeyOf,
+  replaceStartPassword,
   resetPassword,
   setAccountActive,
   setRole,
@@ -920,5 +921,89 @@ describe("open Vor-Anmeldungen", () => {
     await createChallenge(db, bert.id, "zweiter-faktor");
     await resetPassword(db, anna.id, "brand-new-pass", "chef");
     expect(await openChallenges(db)).toBe(1);
+  });
+});
+
+describe("the start password", () => {
+  const required = async (db: Db, id: string) =>
+    (await findUserById(db, id))!.passwordChangeRequired;
+
+  it("must be changed after the admin creates an account", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    expect(anna.passwordChangeRequired).toBe(true);
+  });
+
+  it("is not asked of Einsatzleiter mobil, who has no password", async () => {
+    const db = await freshDb();
+    const el = await createAccount(db, {
+      username: "el",
+      password: "",
+      role: "einsatzleiter_mobil",
+    });
+    expect(el.passwordChangeRequired).toBe(false);
+  });
+
+  it("is asked again after the admin resets the password", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    await changePassword(
+      db,
+      new LoginRateLimiter(),
+      "10.0.0.1",
+      anna.id,
+      "a-good-password",
+      "brand-new-pass",
+    );
+    expect(await required(db, anna.id)).toBe(false);
+
+    await resetPassword(db, anna.id, "admin-chosen-pass", "chef");
+    expect(await required(db, anna.id)).toBe(true);
+  });
+
+  it("is done once the user sets their own, which must differ from the start password", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+
+    await expect(
+      replaceStartPassword(db, anna.id, "a-good-password"),
+    ).rejects.toThrow(
+      new ValidationError(
+        "Das neue Passwort muss sich vom Start-Passwort unterscheiden.",
+      ),
+    );
+    await replaceStartPassword(db, anna.id, "annas-own-pass");
+
+    const stored = (await findUserById(db, anna.id))!;
+    expect(stored.passwordChangeRequired).toBe(false);
+    expect(await verifyPassword("annas-own-pass", stored.passwordHash)).toBe(
+      true,
+    );
+    expect((await logged(db)).at(-1)).toEqual({
+      kind: "nutzer-passwort-geändert",
+      actor: "anna",
+      text: "Start-Passwort von „anna“ durch ein eigenes ersetzt",
+    });
+  });
+
+  it("is applied to the password policy", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    await expect(replaceStartPassword(db, anna.id, "kurz")).rejects.toThrow(
+      ValidationError,
+    );
+    expect(await required(db, anna.id)).toBe(true);
+  });
+
+  it("cannot be replaced this way once it is the user's own", async () => {
+    const db = await freshDb();
+    const anna = await createAnna(db);
+    await replaceStartPassword(db, anna.id, "annas-own-pass");
+
+    await expect(
+      replaceStartPassword(db, anna.id, "another-own-pass"),
+    ).rejects.toThrow(
+      new ValidationError("Das Passwort wurde schon geändert."),
+    );
   });
 });

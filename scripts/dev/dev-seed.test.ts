@@ -169,6 +169,9 @@ describe("devSeed", () => {
       expect(
         await verifyPassword(DEFAULT_DEV_PASSWORD, user!.passwordHash),
       ).toBe(true);
+      // Das Test-Passwort gilt als gewählt: Die Login-Seite fragt nicht nach
+      // einem eigenen.
+      expect(user!.passwordChangeRequired).toBe(false);
     }
     const fuehrung = await findUserByUsername(db, "fuehrung@dev.local");
     expect(
@@ -273,6 +276,7 @@ describe("devSeed", () => {
     expect(await verifyPassword(DEFAULT_DEV_PASSWORD, user!.passwordHash)).toBe(
       true,
     );
+    expect(user!.passwordChangeRequired).toBe(false);
   });
 
   it("uses vehicles already in the Stammdaten", async () => {
