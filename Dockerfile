@@ -13,6 +13,8 @@ RUN npm run build && rm -rf .next/cache
 FROM node:${NODE_VERSION}-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+# pg_dump/pg_restore für `npm run backup`, in der Version des Servers.
+RUN apk add --no-cache postgresql18-client
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=builder --chown=node:node /app/.next ./.next
@@ -22,9 +24,10 @@ COPY --from=builder /app/src ./src
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh \
-  && mkdir -p /data/uploads && chown node:node /data/uploads
+  && mkdir -p /data/uploads /data/backups \
+  && chown node:node /data/uploads /data/backups
 EXPOSE 3000
-ENV PORT=3000 HOSTNAME=0.0.0.0 UPLOADS_DIR=/data/uploads
+ENV PORT=3000 HOSTNAME=0.0.0.0 UPLOADS_DIR=/data/uploads BACKUP_DIR=/data/backups
 # Gesund erst, wenn nach Migration und Seed der Server antwortet; darauf wartet
 # `docker compose up --wait`.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \

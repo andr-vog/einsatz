@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 import type { Queryable } from "@/server/db/db";
-import { emptyDb, ensureTemplate, freshDb, templateName } from "./db";
+import {
+  databaseUrlOf,
+  emptyDb,
+  ensureTemplate,
+  freshDb,
+  templateName,
+} from "./db";
 
 const migrations = [
   { name: "001_init.sql", sql: "CREATE TABLE a (id int);" },
@@ -111,5 +118,19 @@ describe("emptyDb", () => {
       "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public'",
     );
     expect(rows).toEqual([]);
+  });
+});
+
+describe("databaseUrlOf", () => {
+  it("leads a separate connection to the same test database", async () => {
+    const db = await emptyDb();
+    await db.query("CREATE TABLE marker (id int)");
+
+    const pool = new Pool({ connectionString: await databaseUrlOf(db) });
+    try {
+      expect(await tableExists(pool, "marker")).toBe(true);
+    } finally {
+      await pool.end();
+    }
   });
 });

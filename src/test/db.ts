@@ -113,6 +113,14 @@ export async function freshDb(): Promise<Db> {
   return createTestDb(`TEMPLATE "${await template}"`);
 }
 
+/** Die Verbindungs-URL einer Testdatenbank, etwa für pg_dump. */
+export async function databaseUrlOf(db: Db): Promise<string> {
+  const { rows } = await db.query<{ name: string }>(
+    "SELECT current_database() AS name",
+  );
+  return urlFor(rows[0].name);
+}
+
 /** Frische Datenbank ohne jede Migration. */
 export function emptyDb(): Promise<Db> {
   return createTestDb("");

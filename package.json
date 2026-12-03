@@ -16,6 +16,7 @@
     "db:migrate": "node --env-file-if-exists=.env --import tsx src/server/db/migrate-cli.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx src/server/auth/seed-cli.ts",
     "user:unlock": "node --env-file-if-exists=.env --import tsx src/server/auth/unlock-cli.ts",
+    "backup": "node --env-file-if-exists=.env --import tsx src/server/backup/backup-cli.ts",
     "dev:seed": "node --env-file-if-exists=.env --import tsx scripts/dev/dev-seed-cli.ts",
     "dev:totp": "node --env-file-if-exists=.env --import tsx scripts/dev/dev-totp-cli.ts",
     "ci:archive-sample": "node --import tsx scripts/ci/archive-sample-cli.ts"
