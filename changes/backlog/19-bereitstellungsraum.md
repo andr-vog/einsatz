@@ -21,15 +21,15 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 ## Entscheidungen (03.12.2026): Raumkonto
 
 - **Ein QR-Code meldet genau ein Gerät an.** Er ist nur einmal einlösbar und verfällt nach 30 Minuten ungenutzt; ein zweites Smartphone braucht einen neuen Code. Ein neuer Code macht nur den alten, noch nicht eingelösten ungültig, angemeldete Geräte bleiben angemeldet.
-- **Urheber ist nur der Raum.** ETB-Einträge eines Raumgeräts tragen „BR Nord“; das technische Protokoll nennt zusätzlich das Gerät („BR Nord · Raumgerät 2“).
+- **Urheber ist nur der Raum.** Annahmen und Abgänge eines Raumgeräts stehen im ETB und im technischen Protokoll unter „BR Nord“; das technische Protokoll nennt das Gerät („BR Nord · Raumgerät 2“) bei seiner Anmeldung.
 - **Angemeldet bis Sperren oder Abschluss.** Kein Zeitlimit; „Raumgeräte abmelden“ meldet alle Geräte des Raums ab, der Abschluss des Rahmeneinsatzes alle Geräte des Rahmeneinsatzes.
 
 ## Ablauf Raumkonto
 
-1. Führung oder Admin wählt am Raum (Reiter „Stärke“ bzw. „Bereitstellung“) **„Raum-Smartphone anmelden“**. Ein Dialog zeigt den QR-Code, darunter den Link zum Abtippen und „gilt 30 Minuten, für ein Gerät“.
+1. Führung oder Admin öffnet am Raum (Reiter „Stärke“) **„Raumgeräte … verwalten“** und wählt „QR-Code für ein Smartphone“. Der Dialog zeigt den QR-Code, darunter den Link zum Abtippen und „Gilt bis 10:30 Uhr und nur für ein Gerät“.
 2. Das Smartphone öffnet den Link (`/raum/anmelden/<code>`) und sieht „Als Raum-Smartphone für BR Nord anmelden?“ mit einem Knopf. Erst der Knopf löst den Code ein – Link-Vorschauen in Messengern verbrauchen ihn nicht.
 3. Danach steht im Browser des Geräts ein eigenes Sitzungs-Cookie (nur Pfad `/raum`, getrennt von Nutzer-Sitzungen), und es landet in der **Raumansicht** `/raum`: Liste im Raum, „Fahrzeug annehmen“, „Abgang“. Kein Weg zur Lageansicht, zu Stammdaten oder anderen Rahmeneinsätzen. Abgangsziel „an Einsatz“ zeigt nur Nummer und Stichwort; „in anderen Raum“ nur die Namen der Räume.
-4. Am Raum listet die Führung die Raumgeräte („Raumgerät 2 · angemeldet 09:12 · zuletzt 10:03“) und kann **alle abmelden**. Abmelden, ein ungültiger Code oder ein abgeschlossener Rahmeneinsatz führen das Gerät auf „Nicht mehr angemeldet“ mit dem Hinweis, einen neuen QR-Code zu holen.
+4. Im selben Dialog listet die Führung die Raumgeräte („Raumgerät 2 · angemeldet 09:12 · zuletzt 10:03“) und kann **alle abmelden**. Abmelden, ein ungültiger Code oder ein abgeschlossener Rahmeneinsatz führen das Gerät auf „Nicht mehr angemeldet“ mit dem Hinweis, einen neuen QR-Code zu holen.
 5. Das technische Protokoll hält fest: Code erzeugt (von wem), Gerät angemeldet, Geräte abgemeldet.
 
 ## Begriffe
