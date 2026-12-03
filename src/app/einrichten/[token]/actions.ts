@@ -12,7 +12,7 @@ import {
 } from "@/server/auth/passkey-setup-links";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
-import { clientIpFromForwardedFor } from "@/server/http/client-ip";
+import { clientIp } from "@/server/http/client-ip";
 import { ValidationError } from "@/server/validation";
 
 const PASSKEYS_OFF = "Passkeys sind auf diesem Server nicht eingerichtet.";
@@ -54,7 +54,7 @@ export async function completeSetupAction(
     if (error instanceof ValidationError) return { error: error.message };
     throw error;
   }
-  const ip = clientIpFromForwardedFor((await headers()).get("x-forwarded-for"));
+  const ip = clientIp(await headers());
   await signInBrowser(user, ip, "Passkey über Einrichtungslink");
   redirect("/m");
 }

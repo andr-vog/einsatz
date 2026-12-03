@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkPasskeySettings,
+  checkProxySettings,
   refuseToStartWithoutAuthKey,
   refuseToStartWithoutTiles,
   warnWithoutWhat3Words,
@@ -99,5 +100,20 @@ describe("warnWithoutWhat3Words", () => {
     warnWithoutWhat3Words();
     expect(warned).not.toHaveBeenCalled();
     expect(logged).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkProxySettings", () => {
+  it("starts with the default of one proxy", () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "");
+    checkProxySettings();
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it("stops on a malformed TRUSTED_PROXY_HOPS and logs why", () => {
+    vi.stubEnv("TRUSTED_PROXY_HOPS", "zwei");
+    checkProxySettings();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(/TRUSTED_PROXY_HOPS/);
   });
 });
