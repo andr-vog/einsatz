@@ -98,6 +98,11 @@ export interface StagingRoomViewProps {
   ) => Promise<ActionResult>;
   /** Für Tests austauschbar. */
   eventsHook?: (url: string, onChanged: () => void) => LiveConnection;
+  /**
+   * Als Raumgerät angemeldet (Raumkonto): kein Weg aus dem Raum, Live-Strom
+   * unter /raum.
+   */
+  device?: { label: string };
 }
 
 const NO_CREW: Crew = { leaders: 0, subLeaders: 0, crew: 0 };
@@ -141,21 +146,30 @@ const sum = (stays: StayView[]): Crew =>
 export function StagingRoomView(props: StagingRoomViewProps) {
   const router = useRouter();
   const eventsHook = props.eventsHook ?? useFrameOperationEvents;
-  eventsHook(`/rahmeneinsaetze/${props.frameOperationId}/events`, () =>
-    router.refresh(),
+  eventsHook(
+    props.device
+      ? "/raum/events"
+      : `/rahmeneinsaetze/${props.frameOperationId}/events`,
+    () => router.refresh(),
   );
 
   return (
     <Container size="sm" px="sm" py="md">
       <Stack gap="md">
         <Stack gap={2}>
-          <Anchor
-            component={Link}
-            href={`/rahmeneinsaetze/${props.frameOperationId}`}
-            size="sm"
-          >
-            ← {props.frameOperationName}
-          </Anchor>
+          {props.device ? (
+            <Text size="sm" c="dimmed">
+              {props.device.label}
+            </Text>
+          ) : (
+            <Anchor
+              component={Link}
+              href={`/rahmeneinsaetze/${props.frameOperationId}`}
+              size="sm"
+            >
+              ← {props.frameOperationName}
+            </Anchor>
+          )}
           <Group justify="space-between" wrap="nowrap" gap="xs">
             <Title order={1} size="h2">
               {props.room.name}
@@ -187,7 +201,7 @@ export function RoomSummary({ stays }: { stays: StayView[] }) {
 /** Was eine Raumansicht ohne Seitenrahmen braucht; auch für den Reiter „Bereitstellung“. */
 export type StagingRoomProps = Omit<
   StagingRoomViewProps,
-  "frameOperationId" | "frameOperationName" | "eventsHook"
+  "frameOperationId" | "frameOperationName" | "eventsHook" | "device"
 > & {
   /** Die Annahme erst auf Knopfdruck, wie im Reiter des Hauptfensters. */
   arrivalFolded?: boolean;

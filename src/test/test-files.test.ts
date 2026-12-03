@@ -327,6 +327,45 @@ describe("checkTestFiles: pages", () => {
     ]);
   });
 
+  it("requires the Raumgerät checks under raum/ instead of the login", () => {
+    expect(
+      check({
+        "src/app/raum/page.tsx": "",
+        "src/app/raum/page.test.tsx":
+          "expectPageRequiresLogin(Page, { actAs });",
+        "src/app/raum/anmelden/[code]/page.tsx": "",
+        "src/app/raum/anmelden/[code]/page.test.tsx":
+          "expectPageRequiresRoomDevice(Page, { signOut });",
+        "src/app/raum/actions.ts": '"use server";',
+        "src/app/raum/actions.test.ts":
+          "expectEveryActionRequiresLogin(a, { actAs });\nexpectBadCallsRejected(a);",
+        "src/app/raum/events/route.ts": "",
+        "src/app/raum/events/route.test.ts":
+          "expectRouteRequiresLogin(route, {});",
+      }),
+    ).toEqual([
+      `src/app/raum/page.tsx: its test file src/app/raum/page.test.tsx does not call expectPageRequiresRoomDevice (${PAGE_CHECKS})`,
+      `src/app/raum/anmelden/[code]/page.tsx: its test file src/app/raum/anmelden/[code]/page.test.tsx does not call expectPageRequiresRoomCode (${PAGE_CHECKS})`,
+      `src/app/raum/actions.ts: its test file src/app/raum/actions.test.ts does not call expectEveryActionRequiresRoomDevice (${ACTION_CHECKS})`,
+      `src/app/raum/events/route.ts: its test file src/app/raum/events/route.test.ts does not call expectRouteRequiresRoomDevice (${ROUTE_CHECKS})`,
+    ]);
+  });
+
+  it("accepts the Raumgerät checks under raum/ and refuses a public page there", () => {
+    expect(
+      check({
+        "src/app/raum/page.tsx": "",
+        "src/app/raum/page.test.tsx":
+          "expectPageRequiresRoomDevice(Page, { signOut });\nexpectPublicPage(Page);",
+        "src/app/raum/actions.ts": '"use server";',
+        "src/app/raum/actions.test.ts":
+          "expectEveryActionRequiresRoomDevice(a, { signOut });\nexpectBadCallsRejected(a);",
+      }),
+    ).toEqual([
+      `src/app/raum/page.tsx: its test file src/app/raum/page.test.tsx declares the page public with expectPublicPage, but a page under src/app/raum/ cannot be public - remove that call (${PAGE_CHECKS})`,
+    ]);
+  });
+
   it("requires the admin or lead check under admin/", () => {
     expect(
       check({

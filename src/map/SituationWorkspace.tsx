@@ -37,7 +37,11 @@ import { JournalPanel } from "@/journal/JournalPanel";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 import { StagingPanel, type StagingPanelProps } from "@/staging/StagingPanel";
-import { type StationView, StrengthPanel } from "@/strength/StrengthPanel";
+import {
+  type StationView,
+  StrengthPanel,
+  type StrengthPanelProps,
+} from "@/strength/StrengthPanel";
 import type { StrengthValues } from "@/strength/strength";
 import { totalOf } from "@/strength/total";
 import { VehiclePanel, type VehiclePanelProps } from "@/vehicles/VehiclePanel";
@@ -152,6 +156,10 @@ export interface SituationWorkspaceProps
   stations: StationView[];
   onCreateStation: (name: string) => Promise<ActionResult>;
   onRenameStation: (id: string, name: string) => Promise<ActionResult>;
+  /** Raumgeräte der Bereitstellungsräume (Raumkonto), nur für die Führung. */
+  roomDevices?: StrengthPanelProps["roomDevices"];
+  onCreateRoomCode?: StrengthPanelProps["onCreateRoomCode"];
+  onSignOutRoomDevices?: StrengthPanelProps["onSignOutRoomDevices"];
   /** Verknüpft einen Bereitstellungsraum mit einem Kartenzeichen (Spezifikation 19). */
   onLinkStationSymbol?: (
     stationId: string,
@@ -254,6 +262,9 @@ export function SituationWorkspace({
   onCreateStation,
   onRenameStation,
   onLinkStationSymbol,
+  roomDevices,
+  onCreateRoomCode,
+  onSignOutRoomDevices,
   onRecordStrengthReport,
   onReportTotalStrength,
   onCorrectStrengthReport,
@@ -706,6 +717,9 @@ export function SituationWorkspace({
                 onLinkStationSymbol={
                   status === "closed" ? undefined : onLinkStationSymbol
                 }
+                roomDevices={roomDevices}
+                onCreateRoomCode={onCreateRoomCode}
+                onSignOutRoomDevices={onSignOutRoomDevices}
               />
             </Box>
 

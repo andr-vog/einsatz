@@ -96,12 +96,15 @@ export function StationCard({
   now,
   onRename,
   symbol,
+  devices,
 }: {
   station: StationView;
   now: number;
   onRename: () => void;
   /** Das Kartenzeichen eines Bereitstellungsraums, zum Ändern. */
   symbol?: { label: string | null; onChange: () => void };
+  /** Die Raumgeräte eines Bereitstellungsraums, für die Führung. */
+  devices?: { count: number; onManage: () => void };
 }) {
   const latest = latestValidReport(station.reports);
   return (
@@ -175,6 +178,25 @@ export function StationCard({
             }}
           >
             ändern
+          </Button>
+        </Group>
+      )}
+      {devices && (
+        <Group gap={4} wrap="nowrap" align="flex-start">
+          <Text size="sm" c="dimmed" miw={0} style={{ flex: 1 }}>
+            {`Raumgeräte: ${devices.count === 0 ? "keins" : `${devices.count} angemeldet`}`}
+          </Text>
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            style={{ flexShrink: 0 }}
+            aria-label={`Raumgeräte von ${station.name} verwalten`}
+            onClick={(e) => {
+              e.stopPropagation();
+              devices.onManage();
+            }}
+          >
+            verwalten
           </Button>
         </Group>
       )}

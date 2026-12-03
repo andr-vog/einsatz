@@ -7,6 +7,7 @@ import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
 import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
+import * as roomDeviceActions from "@/app/rahmeneinsaetze/[id]/room-device-actions";
 import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
 import * as vehicleActions from "@/app/rahmeneinsaetze/[id]/vehicle-actions";
 import * as viewLinkActions from "@/app/rahmeneinsaetze/[id]/view-link-actions";
@@ -16,9 +17,11 @@ import { assignMember } from "@/server/auth/frame-operation-members";
 import type { Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { ROOM_SIGNED_OUT } from "@/server/staging/room-devices";
 import type { BadCalls } from "./bad-calls/bad-call";
 import { snapshotDbAndUploads } from "./db-snapshot";
 import {
+  type Fixture,
   type MapObjects,
   oneOfEach,
   oneOfEachIn,
@@ -46,7 +49,8 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
  * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
- * Traccar, the Zuweisung of Mitarbeit, deploying and releasing vehicles (also
+ * Traccar, the Zuweisung of Mitarbeit, the Raumgeräte of a
+ * Bereitstellungsraum, deploying and releasing vehicles (also
  * adding them to and removing them from an Einzeleinsatz) and
  * reopening an Einsatz.
  */
@@ -57,6 +61,7 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(viewLinkActions),
   ...Object.values(traccarActions),
   ...Object.values(memberActions),
+  ...Object.values(roomDeviceActions),
   vehicleActions.deployVehicleAction,
   vehicleActions.releaseVehicleAction,
   vehicleActions.addVehicleToSingleIncidentAction,
@@ -155,16 +160,52 @@ export function expectEveryActionRequiresLogin(
 }
 
 /**
+ * Registers tests that every export of `module` – a module of the Raumgerät
+ * (Spezifikation 19) under `src/app/raum/` – answers a caller without a
+ * signed-in Raumgerät with `ROOM_SIGNED_OUT`, except those declared `public`.
+ * `signOut` drops the Raumgerät of the test file's cookie state; a user session
+ * does not count. Each export is called without arguments: every action checks
+ * the Raumgerät before its input.
+ */
+export function expectEveryActionRequiresRoomDevice(
+  module: ActionModule,
+  options: { public?: string[]; signOut: () => Promise<void> },
+): void {
+  const { public: open = [], signOut } = options;
+  const actions = exportedActions(module);
+  const names = actions.map(([name]) => name);
+
+  describe("Raumgerät required", () => {
+    it("declares only exports of the module public", () => {
+      expect(open.filter((n) => !names.includes(n))).toEqual([]);
+    });
+
+    for (const [name, action] of actions) {
+      if (open.includes(name)) continue;
+      it(`answers ${name} without a Raumgerät that it is signed out`, async () => {
+        await signOut();
+        expect(await action()).toEqual({ error: ROOM_SIGNED_OUT });
+      });
+    }
+  });
+}
+
+/**
  * Registers tests that `table` names exactly the exports of `module`, and that
  * each of its bad calls, made by an admin against {@link oneOfEach}, gets its
- * answer and changes no row and no uploaded file.
+ * answer and changes no row and no uploaded file. `prepare` runs after the
+ * fixture is made and before the snapshot, e.g. to sign in a Raumgerät.
  */
 export function expectBadCallsRejected(
   module: ActionModule,
   table: BadCalls,
-  options: { db: () => Db; actAs: ActAs },
+  options: {
+    db: () => Db;
+    actAs: ActAs;
+    prepare?: (fixture: Fixture) => Promise<void>;
+  },
 ): void {
-  const { db, actAs } = options;
+  const { db, actAs, prepare } = options;
   const actions = exportedActions(module);
 
   describe("the table of bad calls", () => {
@@ -201,6 +242,7 @@ export function expectBadCallsRejected(
       for (const { what, answer, call } of calls) {
         it(`rejects ${name} with ${what} and stores nothing`, async () => {
           const fixture = await oneOfEach(db());
+          await prepare?.(fixture);
           const before = await snapshotDbAndUploads(db(), uploadsDir());
 
           expect(await call(fixture)).toMatchObject(answer as object);
