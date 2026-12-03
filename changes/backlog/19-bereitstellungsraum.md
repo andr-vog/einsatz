@@ -55,6 +55,7 @@ Ein Bereitstellungsraum nimmt ankommende Fahrzeuge an, hält ihre Daten fest und
 - Eigene Seite je Bereitstellungsraum, ohne Karte: oben **„Fahrzeug annehmen“** (Formular, groß, wenige Felder sichtbar, Rest aufklappbar), darunter **„Im Raum“** mit Verweildauer und Besatzung, darunter **„Abgerückt“** (einklappbar).
 - Kopf: Name des Raums, Anzahl Fahrzeuge und Stärke im Raum (0/1/3/4).
 - Zugriff für Admin, Führung und Mitarbeit (zugewiesen) sowie für das Raumkonto dieses Raums.
+- **Bewusst so entschieden (Security-Audit, Dezember 2026):** Mitarbeit und Raumgeräte dürfen Fahrzeuge im Raum annehmen (einsetzen) und mit Abgang „aus dem Einsatz entlassen“ herauslösen. Das ist die Arbeit vor Ort im Raum und soll ohne Führung möglich bleiben; jede Annahme und jeder Abgang steht mit Urheber im ETB und im technischen Protokoll.
 
 ### Raumkonto
 - Führung oder Admin erzeugt je Bereitstellungsraum ein Raumkonto und zeigt dessen **QR-Code** an; Scannen meldet das Gerät an und öffnet direkt die Raumansicht.
