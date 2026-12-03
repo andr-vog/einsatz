@@ -60,7 +60,7 @@ describe("assertPasswordPolicy", () => {
       "q".repeat(MIN_PASSWORD_LENGTH - 1),
       "Das Passwort muss mindestens 12 Zeichen haben.",
     );
-    accepts("q".repeat(MIN_PASSWORD_LENGTH));
+    accepts("Pegel-7,40-m"); // genau 12 Zeichen
   });
 
   it("allows at most 72 bytes, counting an umlaut as two", () => {
@@ -70,10 +70,16 @@ describe("assertPasswordPolicy", () => {
     refuses(`q${"ä".repeat(36)}`, TOO_LONG);
   });
 
-  it("accepts common passwords that meet the length rule", () => {
-    accepts("password1234");
-    accepts("unbelievable");
+  it("refuses passwords from lists of leaked passwords, ignoring case", () => {
+    refuses("password1234", COMMON);
+    refuses("Unbelievable", COMMON);
+    refuses("PASSWORT1234", COMMON);
+    refuses("correct horse battery staple", COMMON);
+  });
+
+  it("accepts passwords that are on no such list", () => {
     accepts("change-me-please");
+    accepts("Deich hält bei Pegel 7,40");
   });
 
   it("refuses the username, ignoring case on both sides", () => {
@@ -84,4 +90,6 @@ describe("assertPasswordPolicy", () => {
 
 const TOO_LONG =
   "Das Passwort darf höchstens 72 Byte lang sein (Umlaute zählen doppelt).";
+const COMMON =
+  "Dieses Passwort steht in Listen geleakter Passwörter. Bitte ein anderes wählen.";
 const SAME_AS_USERNAME = "Das Passwort darf nicht dem Nutzernamen gleichen.";
