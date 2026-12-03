@@ -143,7 +143,7 @@ import {
 } from "./vehicle-actions";
 import {
   createViewLinkAction,
-  deleteViewLinkAction,
+  revokeViewLinkAction,
 } from "./view-link-actions";
 
 const toView = (
@@ -260,7 +260,10 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     ? (await listViewLinks(db, frameOperation.id)).map((l) => ({
         id: l.id,
         label: l.label,
-        token: l.token,
+        createdBy: l.createdBy,
+        expiresAt: l.expiresAt.toISOString(),
+        revokedAt: l.revokedAt ? l.revokedAt.toISOString() : null,
+        revokedBy: l.revokedBy,
       }))
     : [];
   const members = canLead
@@ -409,7 +412,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       canShare={canLead && frameOperation.status !== "closed"}
       members={members}
       onCreateViewLink={createViewLinkAction.bind(null, frameOperation.id)}
-      onDeleteViewLink={deleteViewLinkAction.bind(null, frameOperation.id)}
+      onRevokeViewLink={revokeViewLinkAction.bind(null, frameOperation.id)}
       frameOperationLog={frameOperationLog}
       traccar={
         canLead && traccar()

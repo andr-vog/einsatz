@@ -23,7 +23,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
-import { createViewLink, listViewLinks } from "@/server/viewlinks/view-links";
+import {
+  createViewLink,
+  listViewLinks,
+  resolveViewAccess,
+} from "@/server/viewlinks/view-links";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -44,7 +48,7 @@ import { liveEventsFor } from "@/test/live-events";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./view-link-actions";
 
-const { createViewLinkAction, deleteViewLinkAction } = actions;
+const { createViewLinkAction, revokeViewLinkAction } = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -59,7 +63,7 @@ beforeEach(async () => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["createViewLinkAction", "deleteViewLinkAction"],
+  leadOnly: ["createViewLinkAction", "revokeViewLinkAction"],
 });
 
 expectBadCallsRejected(
@@ -67,18 +71,25 @@ expectBadCallsRejected(
   {
     createViewLinkAction: [
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
-        createViewLinkAction(NOT_A_UUID, "Leitstelle"),
+        createViewLinkAction(NOT_A_UUID, "Leitstelle", 24),
       ),
       rejects(
         "a Bezeichnung as a number",
         "Die Bezeichnung muss Text sein.",
-        (f) => createViewLinkAction(f.frameOperationId, 7 as Bad),
+        (f) => createViewLinkAction(f.frameOperationId, 7 as Bad, 24),
       ),
       rejects("a Bezeichnung of 201", tooLong("Die Bezeichnung", "200"), (f) =>
-        createViewLinkAction(f.frameOperationId, text(201)),
+        createViewLinkAction(f.frameOperationId, text(201), 24),
+      ),
+      ...[200, 0, 2.5, "24" as Bad].map((hours) =>
+        rejects(
+          `a Gültigkeit of ${JSON.stringify(hours)} hours`,
+          "Ein Ansichtslink gilt 1 bis 168 Stunden.",
+          (f) => createViewLinkAction(f.frameOperationId, "Leitstelle", hours),
+        ),
       ),
     ],
-    deleteViewLinkAction: idCalls("viewLinkId", deleteViewLinkAction),
+    revokeViewLinkAction: idCalls("viewLinkId", revokeViewLinkAction),
   },
   { db, actAs },
 );
@@ -87,9 +98,9 @@ expectForeignObjectsRejected(
   actions,
   {
     createViewLinkAction: "takes only the Rahmeneinsatz-ID",
-    deleteViewLinkAction: {
+    revokeViewLinkAction: {
       error: "Ansichtslink nicht gefunden.",
-      call: (a, b) => deleteViewLinkAction(b, a.viewLinkId),
+      call: (a, b) => revokeViewLinkAction(b, a.viewLinkId),
     },
   },
   { db, actAs },
@@ -102,34 +113,45 @@ async function aFrameOperation() {
 describe("createViewLinkAction", () => {
   beforeEach(() => actAs("fuehrung"));
 
-  it("creates a named view link and tells open clients", async () => {
+  it("creates a named view link, answers with its token only, and tells open clients", async () => {
     const op = await aFrameOperation();
 
     const { result, events } = await liveEventsFor(op.id, () =>
-      createViewLinkAction(op.id, "Leitstelle"),
+      createViewLinkAction(op.id, "Leitstelle", 24),
     );
 
-    expect(result).toEqual({});
-    expect(events).toBe(1);
     const [link] = await listViewLinks(db(), op.id);
-    expect(link).toMatchObject({ label: "Leitstelle" });
+    expect(result).toEqual({ id: link.id, token: expect.any(String) });
+    expect(await resolveViewAccess(db(), result.token ?? "")).toEqual({
+      frameOperationId: op.id,
+    });
+    expect(events).toBe(1);
+    expect(link).toMatchObject({
+      label: "Leitstelle",
+      createdBy: expect.any(String),
+    });
+    expect(link.expiresAt.getTime() - link.createdAt.getTime()).toBe(
+      24 * 3_600_000,
+    );
   });
 
   it("stores a Bezeichnung of 200 characters", async () => {
     const op = await aFrameOperation();
     const label = text(200);
 
-    expect(await createViewLinkAction(op.id, label)).toEqual({});
+    expect(await createViewLinkAction(op.id, label, 24)).not.toHaveProperty(
+      "error",
+    );
 
     const [link] = await listViewLinks(db(), op.id);
     expect(link.label).toBe(label);
   });
 });
 
-describe("deleteViewLinkAction", () => {
+describe("revokeViewLinkAction", () => {
   beforeEach(() => actAs("fuehrung"));
 
-  it("deletes the view link and tells open clients", async () => {
+  it("revokes the view link in the name of the signed-in user and tells open clients", async () => {
     const op = await aFrameOperation();
     const link = await createViewLink(db(), {
       frameOperationId: op.id,
@@ -137,11 +159,14 @@ describe("deleteViewLinkAction", () => {
     });
 
     const { result, events } = await liveEventsFor(op.id, () =>
-      deleteViewLinkAction(op.id, link.id),
+      revokeViewLinkAction(op.id, link.id),
     );
 
     expect(result).toEqual({});
     expect(events).toBe(1);
-    expect(await listViewLinks(db(), op.id)).toEqual([]);
+    expect(await listViewLinks(db(), op.id)).toEqual([
+      expect.objectContaining({ id: link.id, revokedBy: expect.any(String) }),
+    ]);
+    expect(await resolveViewAccess(db(), link.token)).toBeNull();
   });
 });

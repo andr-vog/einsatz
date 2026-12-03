@@ -36,7 +36,6 @@ import {
   createStation,
   createViewLink,
   defaultViewMenuItem,
-  deleteViewLink,
   headerMenu,
   mapPanel,
   openPanel,
@@ -47,6 +46,7 @@ import {
   renderWorkspace,
   reportTotalStrength,
   returnButton,
+  revokeViewLink,
   selectMainView,
   setDefaultView,
 } from "./SituationWorkspace.fixtures";
@@ -1441,8 +1441,8 @@ describe("SituationWorkspace", () => {
       ["r1", "st1", expect.objectContaining({ crew: 6 })],
     ],
     ["onAnnulStrengthReport", annulStrengthReport, ["r1"]],
-    ["onCreateViewLink", createViewLink, ["Lagezentrum"]],
-    ["onDeleteViewLink", deleteViewLink, ["1"]],
+    ["onCreateViewLink", createViewLink, ["Lagezentrum", 168]],
+    ["onRevokeViewLink", revokeViewLink, ["1"]],
   ])("passes %s on to its panel", async (handler, perform, args) => {
     const spy = vi.fn(async () => ({}));
     renderWorkspace({ ...PANEL_CONTENT, [handler]: spy });

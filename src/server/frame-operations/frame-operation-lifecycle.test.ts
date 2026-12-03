@@ -144,7 +144,7 @@ describe("closing a Rahmeneinsatz with open Einsätze", () => {
   });
 });
 
-describe("closing a frame operation deletes its Ansichtslinks", () => {
+describe("closing a frame operation revokes its Ansichtslinks", () => {
   async function frameOperationWithLinks(db: Db) {
     const op = await createFrameOperation(db, { name: "Hochwasser" });
     for (const label of ["Leitstelle", "Stab"]) {
@@ -153,27 +153,29 @@ describe("closing a frame operation deletes its Ansichtslinks", () => {
     return op;
   }
 
-  it("removes every Ansichtslink of the closed frame operation", async () => {
+  it("revokes every Ansichtslink of the closed frame operation in the name of who closed it", async () => {
     const db = await freshDb();
     const op = await frameOperationWithLinks(db);
 
-    await closeFrameOperation(db, op.id);
+    await closeFrameOperation(db, op.id, "anna");
 
-    expect(await listViewLinks(db, op.id)).toEqual([]);
+    expect(
+      (await listViewLinks(db, op.id)).map((l) => [l.label, l.revokedBy]),
+    ).toEqual([
+      ["Leitstelle", "anna"],
+      ["Stab", "anna"],
+    ]);
   });
 
   it("changes nothing when the frame operation is already closed", async () => {
     const db = await freshDb();
-    const op = await createFrameOperation(db, { name: "Hochwasser" });
-    await closeFrameOperation(db, op.id);
-    const link = await createViewLink(db, {
-      frameOperationId: op.id,
-      label: "Leitstelle",
-    });
+    const op = await frameOperationWithLinks(db);
+    await closeFrameOperation(db, op.id, "anna");
+    const links = await listViewLinks(db, op.id);
 
-    await closeFrameOperation(db, op.id);
+    await closeFrameOperation(db, op.id, "bernd");
 
-    expect(await listViewLinks(db, op.id)).toEqual([link]);
+    expect(await listViewLinks(db, op.id)).toEqual(links);
   });
 
   it("rejects closing with an Rahmeneinsatz-ID that is not a UUID", async () => {
@@ -353,14 +355,16 @@ describe("markFrameOperationNotConducted („Nicht durchgeführt“)", () => {
     });
   });
 
-  it("deletes its Ansichtslinks", async () => {
+  it("revokes its Ansichtslinks", async () => {
     const db = await freshDb();
     const op = await prepareFrameOperation(db, { name: "W", actor: "chef" });
     await createViewLink(db, { frameOperationId: op.id, label: "Stab" });
 
     await markFrameOperationNotConducted(db, op.id, "anna");
 
-    expect(await listViewLinks(db, op.id)).toEqual([]);
+    expect(await listViewLinks(db, op.id)).toEqual([
+      expect.objectContaining({ label: "Stab", revokedBy: "anna" }),
+    ]);
   });
 
   it("does nothing for an active Rahmeneinsatz", async () => {

@@ -31,7 +31,11 @@ import {
 import { HEADER_HEIGHT } from "@/map/lageansicht-sizes";
 import { MemberPanel, type MemberPanelProps } from "@/map/MemberPanel";
 import { useKeyboardOpen } from "@/map/useKeyboardOpen";
-import { type ViewLinkItem, ViewLinkPanel } from "@/map/ViewLinkPanel";
+import {
+  type CreateViewLinkResult,
+  type ViewLinkItem,
+  ViewLinkPanel,
+} from "@/map/ViewLinkPanel";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 
 const FOOTER_HEIGHT = 56;
@@ -71,7 +75,7 @@ export function LageansichtShell({
   connected = true,
   viewLinks,
   onCreateViewLink,
-  onDeleteViewLink,
+  onRevokeViewLink,
   frameOperationLog,
   onSetDefaultView,
   setDefaultViewDisabled,
@@ -107,8 +111,11 @@ export function LageansichtShell({
   /** Ist die Live-Verbindung getrennt, zeigt die Kopfzeile ein Symbol dafür. */
   connected?: boolean;
   viewLinks: ViewLinkItem[];
-  onCreateViewLink: (label: string) => Promise<ActionResult>;
-  onDeleteViewLink: (id: string) => Promise<ActionResult>;
+  onCreateViewLink: (
+    label: string,
+    validHours: number,
+  ) => Promise<CreateViewLinkResult>;
+  onRevokeViewLink: (id: string) => Promise<ActionResult>;
   /** Das technische Einsatzprotokoll, nur lesend. */
   frameOperationLog: FrameOperationLogItem[];
   /** Macht den gerade gezeigten Kartenausschnitt zum Standard-Ausschnitt. */
@@ -358,7 +365,7 @@ export function LageansichtShell({
           <ViewLinkPanel
             links={viewLinks}
             onCreate={onCreateViewLink}
-            onDelete={onDeleteViewLink}
+            onRevoke={onRevokeViewLink}
           />
         </Modal>
         {members && (

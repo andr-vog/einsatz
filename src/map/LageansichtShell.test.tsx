@@ -8,6 +8,7 @@ import { clickModalOverlay } from "@/test/modal-overlay";
 import { act, render, screen, waitFor, within } from "@/test/render";
 import { stubVisualViewport } from "@/test/visual-viewport";
 import { LageansichtShell } from "./LageansichtShell";
+import { viewLinkItem } from "./ViewLinkPanel.fixtures";
 
 const CONNECTION_LOST_LABEL =
   "Verbindung getrennt – wird automatisch wiederhergestellt";
@@ -22,7 +23,7 @@ const baseProps = {
   status: "active",
   viewLinks: [],
   onCreateViewLink: async (): Promise<ActionResult> => ({}),
-  onDeleteViewLink: async (): Promise<ActionResult> => ({}),
+  onRevokeViewLink: async (): Promise<ActionResult> => ({}),
   frameOperationLog: [],
   onSetDefaultView: async (): Promise<ActionResult> => ({}),
   setDefaultViewDisabled: false,
@@ -327,7 +328,9 @@ describe("LageansichtShell", () => {
 
     it("opens Teilen, showing the given view links", async () => {
       renderShell({
-        viewLinks: [{ id: "1", label: "Leitstelle", token: "tok-a" }],
+        viewLinks: [
+          viewLinkItem({ id: "1", label: "Leitstelle", token: "tok-a" }),
+        ],
       });
       expect(screen.queryByLabelText(/Bezeichnung/i)).toBeNull();
       await chooseFromMenu("Teilen", testId);
@@ -518,24 +521,26 @@ describe("LageansichtShell", () => {
     });
   });
 
-  describe("deleting a view link from Teilen", () => {
-    const deletableShell = (
-      onDeleteViewLink: (id: string) => Promise<ActionResult>,
-      viewLinks = [{ id: "1", label: "Leitstelle", token: "tok-a" }],
-    ) => shell({ viewLinks, onDeleteViewLink });
+  describe("revoking a view link from Teilen", () => {
+    const revocableShell = (
+      onRevokeViewLink: (id: string) => Promise<ActionResult>,
+      viewLinks = [
+        viewLinkItem({ id: "1", label: "Leitstelle", token: "tok-a" }),
+      ],
+    ) => shell({ viewLinks, onRevokeViewLink });
 
-    async function askToDelete(
-      onDeleteViewLink: (id: string) => Promise<ActionResult> = vi.fn(
+    async function askToRevoke(
+      onRevokeViewLink: (id: string) => Promise<ActionResult> = vi.fn(
         async () => ({}),
       ),
     ) {
-      const { rerender } = render(deletableShell(onDeleteViewLink));
+      const { rerender } = render(revocableShell(onRevokeViewLink));
       await chooseFromMenu("Teilen", "desktop-header");
       await userEvent.click(
-        await screen.findByRole("button", { name: "Leitstelle löschen" }),
+        await screen.findByRole("button", { name: "Leitstelle widerrufen" }),
       );
       const confirmation = await screen.findByRole("dialog", {
-        name: "Ansichtslink „Leitstelle“ löschen",
+        name: "Ansichtslink „Leitstelle“ widerrufen",
       });
       return { confirmation, rerender };
     }
@@ -560,36 +565,36 @@ describe("LageansichtShell", () => {
     ])(
       "closes only the confirmation %s and returns to Teilen with the link",
       async (_, cancel) => {
-        const { confirmation } = await askToDelete();
+        const { confirmation } = await askToRevoke();
 
         await cancel(confirmation);
 
         await waitFor(() =>
           expect(
             screen.queryByRole("dialog", {
-              name: "Ansichtslink „Leitstelle“ löschen",
+              name: "Ansichtslink „Leitstelle“ widerrufen",
             }),
           ).toBeNull(),
         );
         expect(within(shareDialog()).getByText("Leitstelle")).toBeVisible();
         await waitFor(() =>
           expect(
-            screen.getByRole("button", { name: "Leitstelle löschen" }),
+            screen.getByRole("button", { name: "Leitstelle widerrufen" }),
           ).toHaveFocus(),
         );
       },
     );
 
-    it("keeps the focus in Teilen after the link is deleted, so Enter does not close it", async () => {
-      const onDeleteViewLink = vi.fn(async () => {
-        rerender(deletableShell(onDeleteViewLink, []));
+    it("keeps the focus in Teilen after the link is revoked, so Enter does not close it", async () => {
+      const onRevokeViewLink = vi.fn(async () => {
+        rerender(revocableShell(onRevokeViewLink, []));
         return {};
       });
-      const { confirmation, rerender } = await askToDelete(onDeleteViewLink);
+      const { confirmation, rerender } = await askToRevoke(onRevokeViewLink);
 
       await userEvent.click(
         within(confirmation).getByRole("button", {
-          name: "Endgültig löschen",
+          name: "Widerrufen",
         }),
       );
 
@@ -602,18 +607,18 @@ describe("LageansichtShell", () => {
     it.each([
       ["on Escape", () => userEvent.keyboard("{Escape}")],
       ["on a click beside the confirmation", () => clickModalOverlay()],
-    ])("keeps both dialogs open %s while deleting", async (_, cancel) => {
-      const onDeleteViewLink = vi.fn(() => new Promise<ActionResult>(() => {}));
-      const { confirmation } = await askToDelete(onDeleteViewLink);
+    ])("keeps both dialogs open %s while revoking", async (_, cancel) => {
+      const onRevokeViewLink = vi.fn(() => new Promise<ActionResult>(() => {}));
+      const { confirmation } = await askToRevoke(onRevokeViewLink);
 
       await userEvent.click(
         within(confirmation).getByRole("button", {
-          name: "Endgültig löschen",
+          name: "Widerrufen",
         }),
       );
       await cancel();
 
-      expect(onDeleteViewLink).toHaveBeenCalledWith("1");
+      expect(onRevokeViewLink).toHaveBeenCalledWith("1");
       expect(confirmation).toBeInTheDocument();
       expect(shareDialog()).toBeInTheDocument();
     });

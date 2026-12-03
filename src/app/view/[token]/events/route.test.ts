@@ -7,7 +7,7 @@ vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
-import { createViewLink, deleteViewLink } from "@/server/viewlinks/view-links";
+import { createViewLink, revokeViewLink } from "@/server/viewlinks/view-links";
 import { freshDb } from "@/test/db";
 import {
   elapse,
@@ -53,7 +53,7 @@ describe("a Live-Verbindung of the Ansicht", () => {
     const stream = await openAnsicht(link.token);
     const otherStream = await openAnsicht((await newViewLink("Presse")).token);
 
-    await deleteViewLink(db(), frameOperationId, link.id);
+    await revokeViewLink(db(), frameOperationId, link.id, "bernd");
     await elapse(WITHIN_A_HEARTBEAT);
 
     expect(stream.ended()).toBe(true);

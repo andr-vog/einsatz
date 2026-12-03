@@ -86,7 +86,7 @@ import {
 import { useMainView } from "./useMainView";
 import { useStalenessClock } from "./useStalenessClock";
 import { useUploads } from "./useUploads";
-import type { ViewLinkItem } from "./ViewLinkPanel";
+import type { CreateViewLinkResult, ViewLinkItem } from "./ViewLinkPanel";
 import { chooseInitialView, type LatLng, type MapView } from "./view";
 
 /** Die Reiter rechts im Raster des Hauptfensters (Spezifikation 18). */
@@ -136,8 +136,11 @@ export interface SituationWorkspaceProps
   /** Nutzername des angemeldeten Nutzers; eigene ETB-Einträge zählen nicht als neu. */
   currentUsername: string;
   viewLinks: ViewLinkItem[];
-  onCreateViewLink: (label: string) => Promise<ActionResult>;
-  onDeleteViewLink: (id: string) => Promise<ActionResult>;
+  onCreateViewLink: (
+    label: string,
+    validHours: number,
+  ) => Promise<CreateViewLinkResult>;
+  onRevokeViewLink: (id: string) => Promise<ActionResult>;
   frameOperationLog: FrameOperationLogItem[];
   /** Ansichtslinks verwalten nur Admin und Führung. */
   canShare?: boolean;
@@ -248,7 +251,7 @@ export function SituationWorkspace({
   staging,
   viewLinks,
   onCreateViewLink,
-  onDeleteViewLink,
+  onRevokeViewLink,
   frameOperationLog,
   canShare,
   members,
@@ -602,7 +605,7 @@ export function SituationWorkspace({
       onExpand={onExpand}
       viewLinks={viewLinks}
       onCreateViewLink={onCreateViewLink}
-      onDeleteViewLink={onDeleteViewLink}
+      onRevokeViewLink={onRevokeViewLink}
       frameOperationLog={frameOperationLog}
       canShare={canShare}
       members={members}

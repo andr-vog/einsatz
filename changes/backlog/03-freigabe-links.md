@@ -2,6 +2,10 @@
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`.
 
+## Stand
+
+Umgesetzt am 03.12.2026 (Migration 053): Gültigkeit 4 Stunden bis 7 Tage, Token nur als SHA-256, Widerrufen statt Löschen, Urheber und technisches Protokoll. Bestehende Links behielten ihre URL und galten ab der Migration noch 7 Tage. `Cache-Control` liefert Next.js für die dynamischen Seiten selbst (`no-store` im Produktivbetrieb).
+
 ## Ziel
 
 Die bestehenden Nur-Lese-Links zur Lagekarte bekommen Ablaufzeit, Widerruf und Nachvollziehbarkeit.
