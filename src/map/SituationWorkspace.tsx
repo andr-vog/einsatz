@@ -57,6 +57,7 @@ import {
   SITUATION_MAP,
 } from "./notification-sources";
 import { RowSplitter } from "./RowSplitter";
+import { type HelpTopic, ShortHelp } from "./ShortHelp";
 import { useBoundToMainWindow } from "./useBoundToMainWindow";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { useMapLock } from "./useMapLock";
@@ -534,6 +535,32 @@ export function SituationWorkspace({
     },
   };
 
+  // Die Kurzhilfe erklärt, was zu sehen ist: im Kartenfenster die Karte, im
+  // Raster zuerst die Aufteilung, sonst die Hauptansichten der Leiste.
+  const helpTopics: HelpTopic[] = mapWindow
+    ? ["map"]
+    : grid
+      ? ["grid", ...gridTabs, "vehicles", "incidents"]
+      : (
+          [
+            "map",
+            "etb",
+            "strength",
+            "vehicles",
+            "incidents",
+          ] satisfies MainView[]
+        ).filter(
+          (view) =>
+            !(single && view === "incidents") &&
+            !(mapElsewhere && view === "map"),
+        );
+  const help = (
+    <ShortHelp
+      topics={helpTopics}
+      current={mapWindow ? "map" : grid ? "grid" : mainView}
+    />
+  );
+
   const mainViewBar = mapWindow ? null : (
     <MainViewBar
       activeView={mainView}
@@ -566,6 +593,7 @@ export function SituationWorkspace({
       setDefaultViewDisabled={!mapShown}
       navigation={grid ? null : mainViewBar}
       connected={connected}
+      help={help}
     >
       <Box
         className="situation-workspace"

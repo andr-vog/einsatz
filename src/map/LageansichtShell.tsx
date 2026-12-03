@@ -78,6 +78,7 @@ export function LageansichtShell({
   canShare = false,
   members = null,
   navigation = null,
+  help = null,
   children,
 }: {
   frameOperationName: string;
@@ -120,6 +121,8 @@ export function LageansichtShell({
   members?: MemberPanelProps | null;
   /** Die Hauptansichten-Leiste unten am Handy. */
   navigation?: ReactNode;
+  /** Der Knopf „Kurzhilfe“ in der Kopfzeile. */
+  help?: ReactNode;
   children: ReactNode;
 }) {
   const [shareOpened, share] = useDisclosure(false);
@@ -237,6 +240,7 @@ export function LageansichtShell({
             {status === "planned" && plannedStart && (
               <Text size="sm">Beginn {formatPlannedStart(plannedStart)}</Text>
             )}
+            {help}
             {statusBadge}
             {menu}
           </Group>
@@ -276,6 +280,7 @@ export function LageansichtShell({
             </Popover>
           </Title>
           {!connected && <ConnectionIndicator />}
+          {help}
           {statusBadge}
           {menu}
         </Group>
