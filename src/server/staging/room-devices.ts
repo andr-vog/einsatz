@@ -8,7 +8,8 @@ import { assertUuid, ValidationError } from "@/server/validation";
  * Raumkonto (Spezifikation 19): Ein QR-Code trägt einen Einmal-Code, mit dem
  * sich genau ein Smartphone für einen Bereitstellungsraum anmeldet. Danach
  * hat das Gerät eine eigene Sitzung – ohne Nutzerzeile und ohne Rolle –, die
- * bis zum Abmelden oder zum Abschluss des Rahmeneinsatzes gilt.
+ * bis zum Abmelden, zum Abschluss des Rahmeneinsatzes oder nach
+ * {@link ROOM_DEVICE_IDLE_LIMIT_MS} ohne Benutzung gilt.
  */
 
 /** So lange gilt ein noch nicht eingelöster Code. */
@@ -20,6 +21,13 @@ export const ROOM_SIGNED_OUT =
 
 export const INVALID_ROOM_CODE =
   "Dieser QR-Code ist nicht mehr gültig. Bitte einen neuen holen.";
+
+/**
+ * Nach so langer Zeit ohne Benutzung gilt ein Raumgerät als abgemeldet: Ein
+ * liegen gelassenes Smartphone bleibt nicht bis zum Abschluss angemeldet.
+ * Eine Schicht im Raum benutzt das Gerät öfter.
+ */
+export const ROOM_DEVICE_IDLE_LIMIT_MS = 12 * 60 * 60_000;
 
 /** Wie oft „zuletzt benutzt“ höchstens geschrieben wird. */
 const LAST_USED_WRITE_INTERVAL_MS = 60_000;
@@ -200,7 +208,8 @@ export async function roomOfCode(
 
 /**
  * Das angemeldete Raumgerät zum Sitzungs-Token, oder null: unbekannt,
- * abgemeldet, der Raum keiner mehr oder der Rahmeneinsatz abgeschlossen.
+ * abgemeldet, zu lange unbenutzt, der Raum keiner mehr oder der
+ * Rahmeneinsatz abgeschlossen.
  */
 export async function findRoomDevice(
   db: Queryable,
@@ -226,10 +235,9 @@ export async function findRoomDevice(
   );
   const row = rows[0];
   if (!row) return null;
-  if (
-    now.getTime() - new Date(row.last_used_at).getTime() >=
-    LAST_USED_WRITE_INTERVAL_MS
-  ) {
+  const idle = now.getTime() - new Date(row.last_used_at).getTime();
+  if (idle >= ROOM_DEVICE_IDLE_LIMIT_MS) return null;
+  if (idle >= LAST_USED_WRITE_INTERVAL_MS) {
     await db.query("UPDATE room_devices SET last_used_at = $2 WHERE id = $1", [
       row.id,
       now,
@@ -279,10 +287,14 @@ export interface RoomDeviceView {
   lastUsedAt: Date;
 }
 
-/** Die angemeldeten Raumgeräte eines Rahmeneinsatzes, je Raum nach Nummer. */
+/**
+ * Die angemeldeten und nicht zu lange unbenutzten Raumgeräte eines
+ * Rahmeneinsatzes, je Raum nach Nummer.
+ */
 export async function listRoomDevices(
   db: Queryable,
   frameOperationId: string,
+  now: Date = new Date(),
 ): Promise<RoomDeviceView[]> {
   const { rows } = await db.query<{
     station_id: string;
@@ -292,9 +304,9 @@ export async function listRoomDevices(
   }>(
     `SELECT station_id, number, signed_in_at, last_used_at FROM room_devices
       WHERE frame_operation_id = $1 AND session_hash IS NOT NULL
-        AND revoked_at IS NULL
+        AND revoked_at IS NULL AND last_used_at > $2
       ORDER BY station_id, number`,
-    [frameOperationId],
+    [frameOperationId, new Date(now.getTime() - ROOM_DEVICE_IDLE_LIMIT_MS)],
   );
   return rows.map((r) => ({
     stationId: r.station_id,

@@ -12,6 +12,7 @@ import {
   INVALID_ROOM_CODE,
   listRoomDevices,
   ROOM_CODE_TTL_MS,
+  ROOM_DEVICE_IDLE_LIMIT_MS,
   redeemRoomCode,
   roomOfCode,
   signOutRoomDevices,
@@ -201,6 +202,25 @@ describe("findRoomDevice", () => {
     expect(await findRoomDevice(db, token)).toBeNull();
   });
 
+  it("knows no device that has been idle for the idle limit, and lists it no more", async () => {
+    const db = await freshDb();
+    const { op, room } = await aRoom(db);
+    const { code } = await createRoomCode(db, {
+      stationId: room.id,
+      actor: "chef",
+    });
+    const signedInAt = new Date("2026-12-03T09:00:00Z");
+    const { token } = await redeemRoomCode(db, { code, now: signedInAt });
+    const lastUse = new Date(
+      signedInAt.getTime() + ROOM_DEVICE_IDLE_LIMIT_MS - 1,
+    );
+    const idleTooLong = new Date(lastUse.getTime() + ROOM_DEVICE_IDLE_LIMIT_MS);
+
+    expect(await findRoomDevice(db, token, lastUse)).not.toBeNull();
+    expect(await findRoomDevice(db, token, idleTooLong)).toBeNull();
+    expect(await listRoomDevices(db, op.id, idleTooLong)).toEqual([]);
+  });
+
   it("notes when the device was last used", async () => {
     const db = await freshDb();
     const { op, room } = await aRoom(db);
@@ -271,7 +291,7 @@ describe("listRoomDevices", () => {
     await redeemRoomCode(db, { code, now });
     await createRoomCode(db, { stationId: room.id, actor: "chef" });
 
-    expect(await listRoomDevices(db, op.id)).toEqual([
+    expect(await listRoomDevices(db, op.id, now)).toEqual([
       {
         stationId: room.id,
         number: 1,

@@ -5,7 +5,10 @@ import type { ActionResult } from "@/app/action-result";
 import { changeFrameOperation } from "@/app/rahmeneinsaetze/[id]/frame-operation-action";
 import { getDb } from "@/server/db/pg";
 import { isUuid } from "@/server/db/uuid";
-import { ROOM_SIGNED_OUT } from "@/server/staging/room-devices";
+import {
+  ROOM_SIGNED_OUT,
+  roomDeviceLabel,
+} from "@/server/staging/room-devices";
 import { currentRoomDevice } from "@/server/staging/room-session";
 import {
   type ArrivalInput,
@@ -18,19 +21,21 @@ import { ValidationError } from "@/server/validation";
 /**
  * Die Actions eines Raumgeräts (Raumkonto, Spezifikation 19): Jede nimmt
  * Raum und Rahmeneinsatz aus der Anmeldung des Geräts, nie aus der Eingabe,
- * und schreibt unter dem Namen des Raums.
+ * und schreibt unter dem Namen des Raums mit der Nummer des Geräts
+ * („BR Nord · Raumgerät 2“), damit sich jede Änderung einem Gerät zuordnen
+ * lässt.
  */
 async function asRoom(
   run: (device: {
     frameOperationId: string;
     stationId: string;
-    roomName: string;
+    actor: string;
   }) => Promise<void>,
 ): Promise<ActionResult> {
   const device = await currentRoomDevice();
   if (!device) return { error: ROOM_SIGNED_OUT };
   const { error } = await changeFrameOperation(async () => {
-    await run(device);
+    await run({ ...device, actor: roomDeviceLabel(device) });
     return device.frameOperationId;
   });
   revalidatePath("/raum");
@@ -46,7 +51,7 @@ export async function acceptVehicleAsRoomAction(
       frameOperationId: device.frameOperationId,
       stationId: device.stationId,
       arrival,
-      actor: device.roomName,
+      actor: device.actor,
     }).then(() => undefined),
   );
 }
@@ -70,7 +75,7 @@ export async function departVehicleAsRoomAction(
       stayId,
       departure,
       departedAt,
-      actor: device.roomName,
+      actor: device.actor,
     });
   });
 }
