@@ -5,6 +5,7 @@ import {
   Button,
   Group,
   Paper,
+  PasswordInput,
   Stack,
   Text,
   TextInput,
@@ -39,7 +40,10 @@ export interface TwoFactorPanelProps {
   recoveryCodesLeft: number;
   /** Pflicht für dieses Konto: dann lässt es sich nicht selbst abschalten. */
   required: boolean;
-  onStart: () => Promise<ActionResult & { uri?: string; secret?: string }>;
+  /** Beginnt die Einrichtung nach dem aktuellen Passwort. */
+  onStart: (
+    currentPassword: string,
+  ) => Promise<ActionResult & { uri?: string; secret?: string }>;
   setupAction: EnrollmentAction;
   regenerateAction: TotpCodeAction;
   disableAction: TotpCodeAction;
@@ -68,6 +72,7 @@ function NotEnabled({ required, onStart, setupAction }: TwoFactorPanelProps) {
     uri: string;
     secret: string;
   } | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
   const starting = useActionRunner();
   const router = useRouter();
 
@@ -94,21 +99,30 @@ function NotEnabled({ required, onStart, setupAction }: TwoFactorPanelProps) {
         {required &&
           " Für dieses Konto ist sie Pflicht; bei der nächsten Anmeldung wird sie eingerichtet."}
       </Text>
-      <Button
-        w="fit-content"
-        loading={starting.busy}
-        onClick={() =>
-          starting.run(async () => {
-            const result = await onStart();
-            if (result.uri && result.secret) {
-              setEnrollment({ uri: result.uri, secret: result.secret });
-            }
-            return result;
-          })
-        }
-      >
-        Einrichten
-      </Button>
+      <Group align="flex-end" gap="xs">
+        <PasswordInput
+          label="Aktuelles Passwort"
+          aria-label="Aktuelles Passwort zum Einrichten"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.currentTarget.value)}
+        />
+        <Button
+          loading={starting.busy}
+          onClick={() =>
+            starting.run(async () => {
+              const result = await onStart(currentPassword);
+              if (result.uri && result.secret) {
+                setCurrentPassword("");
+                setEnrollment({ uri: result.uri, secret: result.secret });
+              }
+              return result;
+            })
+          }
+        >
+          Einrichten
+        </Button>
+      </Group>
       <ErrorAlert
         error={starting.error}
         onClose={() => starting.setError(null)}
@@ -171,8 +185,8 @@ function Enabled({
             Neue Wiederherstellungscodes
           </Text>
           <Text size="xs" c="dimmed">
-            Ersetzt alle bisherigen Codes. Zur Bestätigung den aktuellen Code
-            aus der App eingeben.
+            Ersetzt alle bisherigen Codes. Zur Bestätigung das aktuelle Passwort
+            und den aktuellen Code aus der App eingeben.
           </Text>
           {regenerated.error && (
             <Alert color="red" role="alert">
@@ -186,6 +200,13 @@ function Enabled({
               aria-label="Code aus der App für neue Wiederherstellungscodes"
               autoComplete="one-time-code"
               inputMode="numeric"
+              required
+            />
+            <PasswordInput
+              name="currentPassword"
+              label="Aktuelles Passwort"
+              aria-label="Aktuelles Passwort für neue Wiederherstellungscodes"
+              autoComplete="current-password"
               required
             />
             <Button type="submit" variant="light" loading={regenerating}>
@@ -216,6 +237,13 @@ function Enabled({
                 aria-label="Code aus der App zum Abschalten"
                 autoComplete="one-time-code"
                 inputMode="numeric"
+                required
+              />
+              <PasswordInput
+                name="currentPassword"
+                label="Aktuelles Passwort"
+                aria-label="Aktuelles Passwort zum Abschalten"
+                autoComplete="current-password"
                 required
               />
               <Button

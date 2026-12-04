@@ -88,18 +88,32 @@ export async function logoutOtherSessionsAction(): Promise<ActionResult> {
   return {};
 }
 
-/** Beginnt die freiwillige Einrichtung: QR-Code und Schlüssel, an diese Sitzung gebunden. */
-export async function startTotpSetupAction(): Promise<
-  ActionResult & { uri?: string; secret?: string }
-> {
+/**
+ * Beginnt die freiwillige Einrichtung nach dem aktuellen Passwort: QR-Code
+ * und Schlüssel, an diese Sitzung gebunden. Eine übernommene Sitzung allein
+ * richtet so keinen zweiten Faktor ein, der den Inhaber aussperrt.
+ */
+export async function startTotpSetupAction(
+  currentPassword: unknown,
+): Promise<ActionResult & { uri?: string; secret?: string }> {
   const user = await requireUser();
   const db = getDb();
+  if (typeof currentPassword !== "string") {
+    return { error: "Das aktuelle Passwort muss Text sein." };
+  }
   if (await hasTotp(db, user.id)) {
     return { error: "Die Zwei-Faktor-Anmeldung ist schon eingerichtet." };
   }
   const token = await currentSessionToken();
   if (!token) return { error: SETUP_EXPIRED };
   try {
+    await confirmCurrentPassword(
+      db,
+      loginRateLimiter,
+      await requestIp(),
+      user.id,
+      currentPassword,
+    );
     return await pendingTotpEnrollment(db, { session: token });
   } catch (error) {
     if (error instanceof ValidationError) return { error: error.message };
@@ -141,6 +155,7 @@ export async function confirmTotpSetupAction(
 const SETUP_EXPIRED =
   "Die Einrichtung ist abgelaufen. Bitte die Seite neu laden und neu beginnen.";
 
+/** Neue Wiederherstellungscodes nach aktuellem Passwort und Code aus der App. */
 export async function regenerateRecoveryCodesAction(
   _prev: TotpCodeState,
   formData: FormData,
@@ -148,6 +163,8 @@ export async function regenerateRecoveryCodesAction(
   const user = await requireUser();
   const read = await readCode(formData);
   if ("error" in read) return read;
+  const confirmed = await confirmPassword(user.id, read.currentPassword);
+  if (confirmed) return confirmed;
   const attempt = await loginRateLimiter.attempt(
     await requestIp(),
     user.username,
@@ -158,7 +175,10 @@ export async function regenerateRecoveryCodesAction(
   return { recoveryCodes: attempt.result };
 }
 
-/** Schaltet TOTP ab, wo es keine Pflicht ist; andere Sitzungen enden. */
+/**
+ * Schaltet TOTP nach aktuellem Passwort und Code aus der App ab, wo es keine
+ * Pflicht ist; andere Sitzungen enden.
+ */
 export async function disableTotpAction(
   _prev: TotpCodeState,
   formData: FormData,
@@ -166,6 +186,8 @@ export async function disableTotpAction(
   const user = await requireUser();
   const read = await readCode(formData);
   if ("error" in read) return read;
+  const confirmed = await confirmPassword(user.id, read.currentPassword);
+  if (confirmed) return confirmed;
   const db = getDb();
   try {
     const attempt = await loginRateLimiter.attempt(
@@ -187,12 +209,40 @@ export async function disableTotpAction(
 
 const WRONG_CODE = "Der Code stimmt nicht.";
 
+/**
+ * Das aktuelle Passwort, gezählt wie an der Anmeldung (Limit, Kontosperre,
+ * Systemprotokoll); `null`, wenn es stimmt, sonst die Meldung.
+ */
+async function confirmPassword(
+  userId: string,
+  currentPassword: string,
+): Promise<{ error: string } | null> {
+  try {
+    await confirmCurrentPassword(
+      getDb(),
+      loginRateLimiter,
+      await requestIp(),
+      userId,
+      currentPassword,
+    );
+    return null;
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
+}
+
 async function readCode(
   formData: FormData,
-): Promise<{ code: string } | { error: string }> {
+): Promise<{ code: string; currentPassword: string } | { error: string }> {
   if (!(formData instanceof FormData)) return { error: INVALID_FORM_DATA };
   try {
-    return { code: formText(formData, "code", "Der Code").trim() };
+    return {
+      code: formText(formData, "code", "Der Code").trim(),
+      currentPassword: formData.has("currentPassword")
+        ? formText(formData, "currentPassword", "Das aktuelle Passwort")
+        : "",
+    };
   } catch (error) {
     if (error instanceof ValidationError) return { error: error.message };
     throw error;
