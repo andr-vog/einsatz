@@ -1,0 +1,8 @@
+# Hält die per Commit-SHA gepinnten GitHub Actions aktuell: Dependabot
+# schlägt neue Versionen als PR vor, samt neuem SHA.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
