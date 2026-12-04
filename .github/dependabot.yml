@@ -1,8 +1,30 @@
-# Hält die per Commit-SHA gepinnten GitHub Actions aktuell: Dependabot
-# schlägt neue Versionen als PR vor, samt neuem SHA.
+# Dependabot schlägt neue Versionen als PR vor: für die per Commit-SHA
+# gepinnten GitHub Actions, die npm-Pakete, das per Digest gepinnte
+# Node-Basis-Image und das Postgres-Image der Compose-Dateien.
 version: 2
 updates:
   - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  # Sicherheitsupdates kommen sofort; die übrigen gesammelt einmal die Woche,
+  # Minor und Patch in einem PR, damit die Liste kurz bleibt.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-und-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: monthly
