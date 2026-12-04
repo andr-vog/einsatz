@@ -25,6 +25,7 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 17 | Mehrfensterbetrieb im ELW | 13 |
 | 18 | Hauptfenster als Raster | 17 |
 | 19 | Bereitstellungsraum | 13, 18 |
+| 20 | Patientenprotokoll (nach den Security-Themen; Datenschutz vorher klären) | 02, 13, 19 |
 
 ## Zielarchitektur
 
