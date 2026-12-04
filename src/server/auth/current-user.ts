@@ -3,6 +3,11 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
+import {
+  deviceTokenOrNew,
+  KNOWN_DEVICE_TTL_MS,
+  rememberDevice,
+} from "./known-devices";
 import { completeLogin, type LoginMethod } from "./login";
 import { CHALLENGE_TTL_MS, type ChallengePurpose } from "./login-challenges";
 import {
@@ -78,7 +83,8 @@ export async function clearLoginChallengeCookie(): Promise<void> {
 /**
  * Meldet diesen Browser an, wenn die Anmeldung vollständig ist: Seine
  * bisherige Sitzung endet, die neue beginnt, und das Systemprotokoll hält
- * Anmeldung und Verfahren fest.
+ * Anmeldung und Verfahren fest. Der Browser ist danach ein bekanntes Gerät
+ * des Kontos, für das die Kontosperre nicht gilt.
  */
 export async function signInBrowser(
   user: { id: string; username: string },
@@ -90,6 +96,36 @@ export async function signInBrowser(
   if (previous) await deleteSession(db, previous);
   const { token, expiresAt } = await completeLogin(db, user, ip, method);
   await setSessionCookie(token, expiresAt);
+  const device = deviceTokenOrNew(await knownDeviceToken());
+  await rememberDevice(db, device, user.id);
+  const { name, attributes } = knownDeviceCookie();
+  (await cookies()).set(name, device, {
+    ...attributes,
+    maxAge: KNOWN_DEVICE_TTL_MS / 1000,
+  });
+}
+
+/**
+ * Das Cookie des bekannten Geräts: ein Token je Browser, das für jedes Konto
+ * gilt, das sich hier vollständig angemeldet hat (siehe
+ * {@link ./known-devices}). Es überdauert das Abmelden.
+ */
+function knownDeviceCookie() {
+  const secure = process.env.NODE_ENV === "production";
+  return {
+    name: secure ? "__Host-einsatz_geraet" : "einsatz_geraet",
+    attributes: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure,
+      path: "/",
+    } as const,
+  };
+}
+
+/** Das Gerätetoken dieses Browsers, falls gesetzt. */
+export async function knownDeviceToken(): Promise<string | undefined> {
+  return (await cookies()).get(knownDeviceCookie().name)?.value;
 }
 
 /** Der Token aus dem Session-Cookie dieses Browsers, falls gesetzt. */

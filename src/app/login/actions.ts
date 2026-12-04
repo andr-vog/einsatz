@@ -7,6 +7,7 @@ import type { ActionResult } from "@/app/action-result";
 import { MAX_USERNAME_LENGTH } from "@/server/auth/account-admin";
 import { continueAfterPassword } from "@/server/auth/after-password";
 import {
+  knownDeviceToken,
   setLoginChallengeCookie,
   signInBrowser,
 } from "@/server/auth/current-user";
@@ -63,6 +64,7 @@ export async function loginAction(
     ip,
     username,
     password,
+    await knownDeviceToken(),
   );
   if (result.status === "rate-limited") {
     return { error: RATE_LIMITED_MESSAGE };

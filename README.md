@@ -393,7 +393,11 @@ wurde, ist nur eine Hoffnung.
 ### Kontosperre im Notfall aufheben
 
 Nach 10 Fehlversuchen in 15 Minuten ist die Passwort-Anmeldung eines Kontos
-für 15 Minuten gesperrt. Normalerweise hebt ein Admin die Sperre in der
+für 15 Minuten gesperrt. Die Sperre gilt nicht in Browsern, in denen sich
+das Konto in den letzten 90 Tagen vollständig angemeldet hat (Cookie
+`__Host-einsatz_geraet`); dort zählen Fehlversuche für das Gerät, das nach
+10 Fehlversuchen nicht mehr als bekannt gilt. Wer einen Nutzernamen kennt,
+sperrt also nur neue Geräte aus. Normalerweise hebt ein Admin die Sperre in der
 Nutzerverwaltung auf. Sind alle Admins gesperrt, geht es auf der
 Kommandozeile, im Container:
 

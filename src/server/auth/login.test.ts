@@ -5,6 +5,12 @@ import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
 import { enableTotp } from "@/test/totp";
 import {
+  isKnownDevice,
+  MAX_KNOWN_DEVICE_FAILURES,
+  newDeviceToken,
+  rememberDevice,
+} from "./known-devices";
+import {
   attemptLogin,
   authenticate,
   completeLogin,
@@ -416,6 +422,72 @@ describe("attemptLogin with the Kontosperre", () => {
     ).toMatchObject({ status: "ok" });
   });
 
+  it("lets a known device in during a lock, without counting its failures for the lock", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    const limiter = generous();
+    const device = newDeviceToken();
+    await rememberDevice(db, device, anna.id);
+    await failTimes(db, limiter, 10);
+
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "falsch-falsch", device),
+    ).toEqual({ status: "invalid" });
+    expect(
+      await attemptLogin(db, limiter, IP, "Anna", "a-good-password", device),
+    ).toMatchObject({ status: "ok", user: { id: anna.id } });
+    // Ein anderes Gerät bleibt gesperrt.
+    expect(
+      await attemptLogin(
+        db,
+        limiter,
+        IP,
+        "anna",
+        "a-good-password",
+        newDeviceToken(),
+      ),
+    ).toEqual({ status: "rate-limited" });
+    const { rows } = await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM login_failures",
+    );
+    expect(rows[0].count).toBe(0);
+  });
+
+  it("forgets a known device after 10 failures on it, which then meets the lock", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    const limiter = generous();
+    const device = newDeviceToken();
+    await rememberDevice(db, device, anna.id);
+    await failTimes(db, limiter, 10);
+    for (let i = 0; i < MAX_KNOWN_DEVICE_FAILURES; i++) {
+      await attemptLogin(db, limiter, IP, "anna", "falsch-falsch", device);
+    }
+
+    expect(await isKnownDevice(db, device, anna.id)).toBe(false);
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password", device),
+    ).toEqual({ status: "rate-limited" });
+  });
+
+  it("treats a device known for another account like any other", async () => {
+    const db = await freshDb();
+    await seedAnna(db);
+    const bert = await insertUser(db, {
+      username: "bert",
+      passwordHash: await hashPassword("a-good-password"),
+      role: "fuehrung",
+    });
+    const limiter = generous();
+    const device = newDeviceToken();
+    await rememberDevice(db, device, bert.id);
+    await failTimes(db, limiter, 10);
+
+    expect(
+      await attemptLogin(db, limiter, IP, "anna", "a-good-password", device),
+    ).toEqual({ status: "rate-limited" });
+  });
+
   it("leaves the lock of the password login standing after a login with a passkey", async () => {
     const db = await freshDb();
     const anna = await seedAnna(db);
@@ -695,6 +767,33 @@ describe("verifySecondFactor", () => {
       ),
     ).toEqual({ status: "locked" });
     expect(await kinds(db)).not.toContain("anmeldung-erfolgreich");
+  });
+
+  it("accepts the right code on a known device while the account is locked", async () => {
+    const db = await freshDb();
+    const { anna, secret, challenge } = await annaWithTotp(db);
+    const device = newDeviceToken();
+    await rememberDevice(db, device, anna.id);
+    await db.query(
+      "INSERT INTO login_locks (username_lower, locked_until) VALUES ('anna', now() + interval '10 minutes')",
+    );
+    expect(
+      await verifySecondFactor(db, limiter(), challenge, "000000", IP, device),
+    ).toEqual({ status: "invalid" });
+    expect(
+      await verifySecondFactor(
+        db,
+        limiter(),
+        challenge,
+        currentCode(secret),
+        IP,
+        device,
+      ),
+    ).toMatchObject({ status: "ok" });
+    const { rows } = await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM login_failures",
+    );
+    expect(rows[0].count).toBe(0);
   });
 
   it("refuses an unknown or expired Vor-Anmeldung", async () => {

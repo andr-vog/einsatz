@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { freshDb } from "@/test/db";
+import { isKnownDevice, newDeviceToken, rememberDevice } from "./known-devices";
 import { createChallenge, findChallenge } from "./login-challenges";
 import {
   deleteExpiredSessions,
@@ -145,7 +146,14 @@ describe("sessions repository", () => {
     const annasChallenge = await createChallenge(db, anna.id, "zweiter-faktor");
     const bobsChallenge = await createChallenge(db, bob.id, "zweiter-faktor");
 
+    const device = newDeviceToken();
+    await rememberDevice(db, device, anna.id);
+    await rememberDevice(db, device, bob.id);
+
     await revokeLoginsOfUser(db, anna.id);
+
+    expect(await isKnownDevice(db, device, anna.id)).toBe(false);
+    expect(await isKnownDevice(db, device, bob.id)).toBe(true);
 
     expect(await findUserBySessionToken(db, "anna1")).toBeNull();
     expect(await findUserBySessionToken(db, "anna2")).toBeNull();
