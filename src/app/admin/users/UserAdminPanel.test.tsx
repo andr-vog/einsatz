@@ -26,6 +26,7 @@ const accounts: AccountSummary[] = [
     lockedUntil: null,
     twoFactor: false,
     passkeys: [],
+    setupLinkUntil: null,
   },
   {
     id: "u1",
@@ -35,6 +36,7 @@ const accounts: AccountSummary[] = [
     lockedUntil: null,
     twoFactor: false,
     passkeys: [],
+    setupLinkUntil: null,
   },
   {
     id: "u2",
@@ -44,6 +46,7 @@ const accounts: AccountSummary[] = [
     lockedUntil: null,
     twoFactor: false,
     passkeys: [],
+    setupLinkUntil: null,
   },
 ];
 
@@ -61,6 +64,7 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
       token: "tok-123",
       expiresAt: "2026-12-04T18:00:00Z",
     })),
+    onRevokeSetupLink: vi.fn(async () => ({})),
     ...over,
   };
   render(<UserAdminPanel {...props} />);
@@ -134,6 +138,7 @@ describe("UserAdminPanel", () => {
       lockedUntil: null,
       twoFactor: false,
       passkeys: [],
+      setupLinkUntil: null,
     };
 
     it("is created without a start password", async () => {
@@ -177,6 +182,57 @@ describe("UserAdminPanel", () => {
       expect(
         within(dialog).getByRole("img", { name: "QR-Code Einrichtungslink" }),
       ).toBeInTheDocument();
+    });
+
+    it("asks first when a new setup link would remove passkeys", async () => {
+      const withPasskey: AccountSummary = {
+        ...EL,
+        passkeys: [
+          {
+            id: "p1",
+            name: "Diensthandy",
+            createdAt: "2026-12-01T08:00:00Z",
+            lastUsedAt: null,
+          },
+        ],
+      };
+      const props = setup({ accounts: [...accounts, withPasskey] });
+      await userEvent.click(
+        within(rowOf("el-nord")).getByRole("button", {
+          name: "Einrichtungslink",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Neuer Einrichtungslink",
+      });
+      expect(dialog).toHaveTextContent(
+        "Die Passkeys von el-nord werden entfernt.",
+      );
+      expect(props.onCreateSetupLink).not.toHaveBeenCalled();
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Link erzeugen" }),
+      );
+      expect(props.onCreateSetupLink).toHaveBeenCalledWith("m1");
+      expect(
+        await screen.findByRole("dialog", {
+          name: "Einrichtungslink für el-nord",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows an open setup link and revokes it", async () => {
+      const props = setup({
+        accounts: [
+          ...accounts,
+          { ...EL, setupLinkUntil: "2026-12-04T18:00:00Z" },
+        ],
+      });
+      const row = rowOf("el-nord");
+      expect(row).toHaveTextContent("Link offen bis 19:00");
+      await userEvent.click(
+        within(row).getByRole("button", { name: "Link widerrufen" }),
+      );
+      expect(props.onRevokeSetupLink).toHaveBeenCalledWith("m1");
     });
 
     it("shows why no setup link came", async () => {
@@ -268,6 +324,7 @@ describe("UserAdminPanel", () => {
             lockedUntil: null,
             twoFactor: false,
             passkeys: [],
+            setupLinkUntil: null,
           },
         ],
       });
@@ -343,6 +400,7 @@ describe("UserAdminPanel", () => {
               lastUsedAt: null,
             },
           ],
+          setupLinkUntil: null,
         },
       ],
     });
@@ -536,6 +594,7 @@ describe("UserAdminPanel", () => {
             onResetTwoFactor={vi.fn()}
             onRemovePasskey={vi.fn()}
             onCreateSetupLink={vi.fn()}
+            onRevokeSetupLink={vi.fn()}
           />
         </MantineProvider>,
       );

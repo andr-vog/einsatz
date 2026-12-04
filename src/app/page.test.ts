@@ -110,6 +110,7 @@ describe("start page", () => {
     expect((await start()).adminNotices).toEqual({
       locked: [],
       ownPasskeyMissing: true,
+      setupLinksUsed: [],
     });
   });
 });

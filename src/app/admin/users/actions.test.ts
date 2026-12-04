@@ -75,6 +75,7 @@ expectEveryActionRequiresLogin(actions, {
     "unlockAccountAction",
     "resetTwoFactorAction",
     "createSetupLinkAction",
+    "revokeSetupLinkAction",
     "removePasskeyAction",
   ],
   actAs,
@@ -146,6 +147,16 @@ expectBadCallsRejected(
         "an account of another role",
         "Einrichtungslinks gibt es nur für die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
         (f) => actions.createSetupLinkAction(f.userId),
+      ),
+    ],
+    revokeSetupLinkAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        actions.revokeSetupLinkAction(NOT_A_UUID),
+      ),
+      rejects(
+        "an account without an open link",
+        "Es gibt keinen offenen Einrichtungslink.",
+        (f) => actions.revokeSetupLinkAction(f.userId),
       ),
     ],
     removePasskeyAction: [

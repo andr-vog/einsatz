@@ -78,8 +78,9 @@ export async function deleteExpiredSessions(
 /**
  * Widerruft alle Sitzungen eines Nutzers und beendet seine offenen
  * Vor-Anmeldungen (nach Passwortwechsel, Rollenwechsel, Deaktivieren oder
- * 2FA-Reset): Auch eine halbe Anmeldung von vorher führt dann nicht mehr
- * hinein, und kein Gerät gilt mehr als bekannt.
+ * 2FA-Reset, Passkey entfernt): Auch eine halbe Anmeldung von vorher führt
+ * dann nicht mehr hinein, kein Gerät gilt mehr als bekannt, und ein offener
+ * Einrichtungslink verfällt.
  */
 export async function revokeLoginsOfUser(
   db: Queryable,
@@ -88,6 +89,10 @@ export async function revokeLoginsOfUser(
   await db.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
   await deleteChallengesForUser(db, userId);
   await forgetDevicesOfUser(db, userId);
+  await db.query(
+    "DELETE FROM passkey_setup_links WHERE user_id = $1 AND used_at IS NULL",
+    [userId],
+  );
 }
 
 /** „Überall abmelden": beendet alle Sessions des Nutzers außer dieser. */

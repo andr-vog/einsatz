@@ -11,7 +11,10 @@ import {
 } from "@/server/auth/account-admin";
 import { unlockAccount } from "@/server/auth/account-lock";
 import { requireAdmin } from "@/server/auth/current-user";
-import { createSetupLink } from "@/server/auth/passkey-setup-links";
+import {
+  createSetupLink,
+  revokeSetupLink,
+} from "@/server/auth/passkey-setup-links";
 import { resetTwoFactor } from "@/server/auth/totp";
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
@@ -119,9 +122,15 @@ export async function createSetupLinkAction(
       id,
       admin.username,
     );
+    revalidatePath(ADMIN_USERS_PATH);
     return { token, expiresAt: expiresAt.toISOString() };
   } catch (error) {
     if (error instanceof ValidationError) return { error: error.message };
     throw error;
   }
+}
+
+/** Widerruft den offenen Einrichtungslink eines Kontos. */
+export async function revokeSetupLinkAction(id: string): Promise<ActionResult> {
+  return guarded((admin) => revokeSetupLink(getDb(), id, admin.username));
 }

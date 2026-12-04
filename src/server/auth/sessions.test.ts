@@ -167,6 +167,26 @@ describe("sessions repository", () => {
   });
 });
 
+describe("revokeLoginsOfUser and setup links", () => {
+  it("ends an open setup link of the user, but keeps the used ones", async () => {
+    const db = await freshDb();
+    const anna = await seedUser(db);
+    await db.query(
+      `INSERT INTO passkey_setup_links (token_hash, user_id, created_by, expires_at, used_at)
+       VALUES ('offen', $1, 'chef', now() + interval '1 hour', NULL),
+              ('benutzt', $1, 'chef', now() + interval '1 hour', now())`,
+      [anna.id],
+    );
+
+    await revokeLoginsOfUser(db, anna.id);
+
+    const { rows } = await db.query<{ token_hash: string }>(
+      "SELECT token_hash FROM passkey_setup_links",
+    );
+    expect(rows).toEqual([{ token_hash: "benutzt" }]);
+  });
+});
+
 describe("session idle timeout", () => {
   const MINUTE = 60_000;
   const IDLE_BOUND = 24 * 60 * MINUTE + 5 * MINUTE;

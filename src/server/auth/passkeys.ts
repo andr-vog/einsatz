@@ -88,6 +88,8 @@ export async function passkeyRegistrationOptions(
  * Prüft die Antwort des Geräts auf {@link passkeyRegistrationOptions} und
  * speichert den Passkey unter `name`. Die Abfrage gilt nur einmal und nur
  * für `user`. Wirft eine `ValidationError` mit einer Meldung für den Nutzer.
+ * `guard` läuft vor dem Speichern in derselben Transaktion, unter der Sperre
+ * der Nutzerzeile; wirft er, entsteht kein Passkey.
  */
 export async function addPasskey(
   db: Db,
@@ -95,6 +97,7 @@ export async function addPasskey(
   name: unknown,
   response: unknown,
   config: WebAuthnConfig,
+  guard?: (tx: Queryable) => Promise<void>,
 ): Promise<Passkey> {
   const label = trimmedText(name, "Die Bezeichnung", MAX_PASSKEY_NAME_LENGTH);
   if (!label) throw new ValidationError("Bitte eine Bezeichnung angeben.");
@@ -123,6 +126,7 @@ export async function addPasskey(
     // Die Nutzerzeile sperren, damit gleichzeitige Registrierungen die
     // Höchstzahl nicht gemeinsam überschreiten.
     await tx.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [user.id]);
+    await guard?.(tx);
     const { rows: counted } = await tx.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM passkeys WHERE user_id = $1",
       [user.id],

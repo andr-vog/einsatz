@@ -31,6 +31,8 @@ export interface AccountSummary {
   /** Ob die Zwei-Faktor-Anmeldung eingerichtet ist. */
   twoFactor: boolean;
   passkeys: PasskeyView[];
+  /** Bis wann ein offener Einrichtungslink gilt (ISO-Zeit), sonst `null`. */
+  setupLinkUntil: string | null;
 }
 
 export interface UserAdminPanelProps {
@@ -49,6 +51,7 @@ export interface UserAdminPanelProps {
   onCreateSetupLink: (
     id: string,
   ) => Promise<ActionResult & { token?: string; expiresAt?: string }>;
+  onRevokeSetupLink: (id: string) => Promise<ActionResult>;
   /** Das eigene Konto lässt sich nicht deaktivieren. */
   currentUserId?: string;
 }
@@ -96,6 +99,7 @@ export function UserAdminPanel({
   onResetTwoFactor,
   onRemovePasskey,
   onCreateSetupLink,
+  onRevokeSetupLink,
   currentUserId,
 }: UserAdminPanelProps) {
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +130,11 @@ export function UserAdminPanel({
     token: string;
     expiresAt: string;
   } | null>(null);
+  // Wie beim Deaktivieren bleibt das Konto nach dem Schließen gesetzt.
+  const [setupLinkTarget, setSetupLinkTarget] = useState<AccountSummary | null>(
+    null,
+  );
+  const [setupLinkAsked, setSetupLinkAsked] = useState(false);
 
   const run = async <T extends ActionResult>(
     action: Promise<T>,
@@ -149,6 +158,7 @@ export function UserAdminPanel({
         expiresAt: result.expiresAt,
       });
     }
+    return result;
   };
 
   const create = async () => {
@@ -247,6 +257,11 @@ export function UserAdminPanel({
                       ohne Passkey
                     </Badge>
                   )}
+                {account.setupLinkUntil && (
+                  <Badge color="blue" variant="light">
+                    Link offen bis {berlinTime(account.setupLinkUntil)}
+                  </Badge>
+                )}
                 {account.lockedUntil && (
                   <Badge color="orange" variant="light">
                     gesperrt bis {berlinTime(account.lockedUntil)}
@@ -308,13 +323,32 @@ export function UserAdminPanel({
                     Sperre aufheben
                   </Button>
                 )}
+                {account.setupLinkUntil && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="red"
+                    disabled={pending}
+                    onClick={() => run(onRevokeSetupLink(account.id))}
+                  >
+                    Link widerrufen
+                  </Button>
+                )}
                 {account.role === PASSKEY_ONLY
                   ? account.active && (
                       <Button
                         size="xs"
                         variant="light"
                         disabled={pending}
-                        onClick={() => createSetupLink(account)}
+                        onClick={() => {
+                          setError(null);
+                          if (account.passkeys.length === 0) {
+                            createSetupLink(account);
+                            return;
+                          }
+                          setSetupLinkTarget(account);
+                          setSetupLinkAsked(true);
+                        }}
                       >
                         Einrichtungslink
                       </Button>
@@ -438,6 +472,24 @@ export function UserAdminPanel({
         }
         onClose={() => setPasskeysOf(null)}
       />
+
+      <ConfirmationModal
+        opened={setupLinkAsked}
+        onClose={() => setSetupLinkAsked(false)}
+        title="Neuer Einrichtungslink"
+        confirmLabel="Link erzeugen"
+        onConfirm={async () =>
+          setupLinkTarget ? createSetupLink(setupLinkTarget) : {}
+        }
+      >
+        {setupLinkTarget && (
+          <Text style={{ overflowWrap: "anywhere" }}>
+            {passkeysRemoved(setupLinkTarget)} Alle Sitzungen von{" "}
+            {setupLinkTarget.username} enden; angemeldet wird danach nur, wer
+            den neuen Link einlöst.
+          </Text>
+        )}
+      </ConfirmationModal>
 
       <SetupLinkModal
         username={setupLink?.username ?? ""}
