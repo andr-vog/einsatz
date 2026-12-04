@@ -1,6 +1,7 @@
 import { Container, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireAdmin } from "@/server/auth/current-user";
+import { openSetupLinks } from "@/server/auth/passkey-setup-links";
 import { listPasskeysByUser } from "@/server/auth/passkeys";
 import { listUsers } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
@@ -10,6 +11,7 @@ import {
   removePasskeyAction,
   resetPasswordAction,
   resetTwoFactorAction,
+  revokeSetupLinkAction,
   setAccountActiveAction,
   setRoleAction,
   unlockAccountAction,
@@ -20,6 +22,7 @@ export default async function UsersAdminPage() {
   const admin = await requireAdmin();
   const db = getDb();
   const passkeys = await listPasskeysByUser(db);
+  const setupLinks = await openSetupLinks(db);
   const accounts: AccountSummary[] = (await listUsers(db)).map((u) => ({
     id: u.id,
     username: u.username,
@@ -33,6 +36,7 @@ export default async function UsersAdminPage() {
       createdAt: p.createdAt.toISOString(),
       lastUsedAt: p.lastUsedAt?.toISOString() ?? null,
     })),
+    setupLinkUntil: setupLinks.get(u.id)?.toISOString() ?? null,
   }));
 
   return (
@@ -50,6 +54,7 @@ export default async function UsersAdminPage() {
           onResetTwoFactor={resetTwoFactorAction}
           onRemovePasskey={removePasskeyAction}
           onCreateSetupLink={createSetupLinkAction}
+          onRevokeSetupLink={revokeSetupLinkAction}
           currentUserId={admin.id}
         />
       </Stack>

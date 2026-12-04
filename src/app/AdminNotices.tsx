@@ -5,6 +5,7 @@ import Link from "next/link";
 export interface AdminNoticesView {
   locked: { username: string; lockedUntil: string }[];
   ownPasskeyMissing: boolean;
+  setupLinksUsed: { username: string; usedAt: string }[];
 }
 
 const berlinTime = (iso: string) =>
@@ -15,12 +16,14 @@ const berlinTime = (iso: string) =>
 
 /**
  * Hinweise für Admins auf der Startseite: gesperrte Konten (die Sperre lässt
- * sich von außen auslösen, wer einen Nutzernamen kennt) und ein fehlender
- * eigener Passkey, mit dem ein Admin trotz Sperre hereinkommt.
+ * sich von außen auslösen, wer einen Nutzernamen kennt), kürzlich eingelöste
+ * Einrichtungslinks und ein fehlender eigener Passkey, mit dem ein Admin
+ * trotz Sperre hereinkommt.
  */
 export function AdminNotices({ notices }: { notices: AdminNoticesView }) {
-  const { locked, ownPasskeyMissing } = notices;
-  if (locked.length === 0 && !ownPasskeyMissing) return null;
+  const { locked, ownPasskeyMissing, setupLinksUsed } = notices;
+  if (locked.length === 0 && !ownPasskeyMissing && setupLinksUsed.length === 0)
+    return null;
   return (
     <Stack gap="sm">
       {locked.length > 0 && (
@@ -31,6 +34,21 @@ export function AdminNotices({ notices }: { notices: AdminNoticesView }) {
               .map((a) => `${a.username} bis ${berlinTime(a.lockedUntil)}`)
               .join(", ")}
             .
+          </Text>
+          <Anchor component={Link} href="/admin/users" size="sm">
+            Zur Nutzerverwaltung
+          </Anchor>
+        </Alert>
+      )}
+      {setupLinksUsed.length > 0 && (
+        <Alert color="blue" title="Einrichtungslink eingelöst">
+          <Text size="sm">
+            Über einen Einrichtungslink wurde ein Passkey angelegt:{" "}
+            {setupLinksUsed
+              .map((l) => `${l.username} um ${berlinTime(l.usedAt)}`)
+              .join(", ")}
+            . War das nicht erwartet, in der Nutzerverwaltung einen neuen Link
+            erzeugen: Er entfernt den fremden Passkey.
           </Text>
           <Anchor component={Link} href="/admin/users" size="sm">
             Zur Nutzerverwaltung

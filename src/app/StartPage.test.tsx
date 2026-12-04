@@ -28,7 +28,9 @@ const tiles = () =>
 
 describe("StartPage", () => {
   it("shows an admin the notices it is given", () => {
-    setup({ adminNotices: { locked: [], ownPasskeyMissing: true } });
+    setup({
+      adminNotices: { locked: [], ownPasskeyMissing: true, setupLinksUsed: [] },
+    });
     expect(screen.getByText("Noch kein Passkey")).toBeVisible();
   });
 

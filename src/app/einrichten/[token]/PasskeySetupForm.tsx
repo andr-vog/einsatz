@@ -112,7 +112,7 @@ export function PasskeySetupForm({
           Passkey anlegen
         </Button>
         <Text size="xs" c="dimmed">
-          Der Link gilt einmal und höchstens 24 Stunden.
+          Der Link gilt einmal und höchstens 4 Stunden.
         </Text>
       </Stack>
     </Paper>

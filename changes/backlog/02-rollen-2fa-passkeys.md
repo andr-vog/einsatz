@@ -54,7 +54,7 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 
 - Mehrere Passkeys pro Nutzer, benennbar und einzeln löschbar.
 - Anmeldung per Passkey ersetzt Passwort plus TOTP.
-- Rolle „Einsatzleiter mobil“ meldet sich ausschließlich per Passkey an. Den ersten Passkey legt sie über einen Einrichtungslink mit QR-Code an, den ein Admin erzeugt: einmalig nutzbar, 24 Stunden gültig.
+- Rolle „Einsatzleiter mobil“ meldet sich ausschließlich per Passkey an. Den ersten Passkey legt sie über einen Einrichtungslink mit QR-Code an, den ein Admin erzeugt: einmalig nutzbar, 4 Stunden gültig (Audit 2, N1: vorher 24 Stunden). Ein neuer Link entfernt vorhandene Passkeys und beendet die Sitzungen; ein offener Link lässt sich widerrufen und verfällt beim Deaktivieren, Rollenwechsel, Zurücksetzen und Entfernen eines Passkeys durch den Admin. Eingelöste Links zeigt die Startseite der Admins 24 Stunden lang.
 - Relying-Party-ID und Origin über Umgebungsvariablen konfigurierbar, damit Tunnel- und Gateway-Domain korrekt funktionieren.
 - Eine etablierte, gepflegte WebAuthn-Bibliothek verwenden, keine Eigenimplementierung der Kryptografie.
 

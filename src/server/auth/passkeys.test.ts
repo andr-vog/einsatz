@@ -71,6 +71,31 @@ async function logIn(db: Db, device: SoftAuthenticator, limiter = generous()) {
 const NOT_ADDED = new ValidationError(PASSKEY_NOT_ADDED);
 
 describe("adding a passkey", () => {
+  it("stores nothing when the guard refuses inside the transaction", async () => {
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    const device = new SoftAuthenticator();
+    const options = await passkeyRegistrationOptions(db, anna, CONFIG);
+    let ranInTransaction = false;
+
+    await expect(
+      addPasskey(
+        db,
+        anna,
+        "iPhone",
+        device.register(options),
+        CONFIG,
+        async (tx) => {
+          ranInTransaction = tx !== db;
+          throw new ValidationError("Nicht mehr.");
+        },
+      ),
+    ).rejects.toThrow(new ValidationError("Nicht mehr."));
+
+    expect(ranInTransaction).toBe(true);
+    expect(await listPasskeys(db, anna.id)).toEqual([]);
+  });
+
   it("stores it under its name and lists it", async () => {
     const db = await freshDb();
     const anna = await seedAnna(db);

@@ -49,6 +49,10 @@ export default async function Home() {
               lockedUntil: a.lockedUntil.toISOString(),
             })),
             ownPasskeyMissing: notices.ownPasskeyMissing,
+            setupLinksUsed: notices.setupLinksUsed.map((l) => ({
+              username: l.username,
+              usedAt: l.usedAt.toISOString(),
+            })),
           }
         }
       />

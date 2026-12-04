@@ -1,4 +1,5 @@
 import type { Queryable } from "@/server/db/db";
+import { recentlyUsedSetupLinks } from "./passkey-setup-links";
 import { listPasskeys } from "./passkeys";
 import { type AuthenticatedUser, listUsers } from "./users";
 
@@ -18,6 +19,12 @@ export interface AdminNotices {
    * Passkey kommt ein Admin auch auf einem neuen Gerät herein.
    */
   ownPasskeyMissing: boolean;
+  /**
+   * Einrichtungslinks, die in den letzten 24 Stunden eingelöst wurden: Wer
+   * einen Link abfängt und zuerst einlöst, übernimmt das Konto; ein
+   * unerwarteter Eintrag hier fällt auf.
+   */
+  setupLinksUsed: { username: string; usedAt: Date }[];
 }
 
 /** Was ein Admin auf der Startseite sehen soll; für andere Rollen `null`. */
@@ -32,5 +39,6 @@ export async function adminNotices(
       : [],
   );
   const ownPasskeyMissing = (await listPasskeys(db, user.id)).length === 0;
-  return { locked, ownPasskeyMissing };
+  const setupLinksUsed = await recentlyUsedSetupLinks(db);
+  return { locked, ownPasskeyMissing, setupLinksUsed };
 }

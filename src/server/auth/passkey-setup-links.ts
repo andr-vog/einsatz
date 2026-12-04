@@ -3,11 +3,21 @@ import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/ser
 import type { Db, Queryable } from "@/server/db/db";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { assertUuid, ValidationError } from "@/server/validation";
-import { addPasskey, passkeyRegistrationOptions } from "./passkeys";
+import {
+  addPasskey,
+  passkeyRegistrationOptions,
+  passkeysRemovedNote,
+  removeAllPasskeys,
+} from "./passkeys";
+import { revokeLoginsOfUser } from "./sessions";
 import type { WebAuthnConfig } from "./webauthn-config";
 
-/** So lange gilt ein Einrichtungslink. */
-export const SETUP_LINK_TTL_MS = 24 * 60 * 60_000;
+/**
+ * So lange gilt ein Einrichtungslink. Kurz, weil ein abgefangener Link ein
+ * Konto übernimmt; der Admin übergibt ihn meist direkt als QR-Code.
+ */
+export const SETUP_LINK_TTL_MS = 4 * 60 * 60_000;
+const TTL_HOURS = SETUP_LINK_TTL_MS / (60 * 60_000);
 
 export const SETUP_LINK_INVALID =
   "Dieser Einrichtungslink gilt nicht (mehr). Bitte bei einem Admin einen neuen erfragen.";
@@ -21,8 +31,10 @@ export interface SetupLinkOwner {
 
 /**
  * Erzeugt einen Einrichtungslink für ein aktives Konto der Rolle
- * Einsatzleiter mobil: 24 Stunden gültig, einmal nutzbar. Noch offene Links
- * des Kontos verfallen damit. Liefert den Token, der nur hier im Klartext
+ * Einsatzleiter mobil: 4 Stunden gültig, einmal nutzbar. Noch offene Links
+ * des Kontos verfallen damit, und das Konto verliert seine Passkeys und
+ * Sitzungen: Hat jemand anderes einen früheren Link zuerst eingelöst, kommt
+ * er danach nicht mehr herein. Liefert den Token, der nur hier im Klartext
  * vorkommt.
  */
 export async function createSetupLink(
@@ -54,10 +66,8 @@ export async function createSetupLink(
     if (!user.active) {
       throw new ValidationError("Das Konto ist deaktiviert.");
     }
-    await tx.query(
-      "DELETE FROM passkey_setup_links WHERE user_id = $1 AND used_at IS NULL",
-      [userId],
-    );
+    await revokeLoginsOfUser(tx, userId);
+    const removed = await removeAllPasskeys(tx, userId);
     await tx.query(
       `INSERT INTO passkey_setup_links (token_hash, user_id, created_by, expires_at)
        VALUES ($1, $2, $3, $4)`,
@@ -66,7 +76,7 @@ export async function createSetupLink(
     await appendSystemLogEntry(tx, {
       kind: "nutzer-einrichtungslink-erzeugt",
       actor,
-      text: `Einrichtungslink für „${user.username}“ erzeugt, gültig 24 Stunden`,
+      text: `Einrichtungslink für „${user.username}“ erzeugt, gültig ${TTL_HOURS} Stunden${passkeysRemovedNote(removed)}`,
     });
   });
   return { token, expiresAt };
@@ -139,7 +149,17 @@ export async function completeSetupLink(
   if (rows.length === 0) throw new ValidationError(SETUP_LINK_INVALID);
   const user = { id: owner.userId, username: owner.username };
   try {
-    await addPasskey(db, user, name, response, config);
+    // Unter der Sperre der Nutzerzeile noch einmal prüfen: Ein gleichzeitiger
+    // Rollenwechsel oder das Deaktivieren gewinnt.
+    await addPasskey(db, user, name, response, config, async (tx) => {
+      const { rows: still } = await tx.query(
+        `SELECT 1 FROM users
+          WHERE id = $1 AND deactivated_at IS NULL
+            AND role = 'einsatzleiter_mobil'`,
+        [user.id],
+      );
+      if (still.length === 0) throw new ValidationError(SETUP_LINK_INVALID);
+    });
   } catch (error) {
     await db.query(
       "UPDATE passkey_setup_links SET used_at = NULL WHERE token_hash = $1",
@@ -148,6 +168,60 @@ export async function completeSetupLink(
     throw error;
   }
   return user;
+}
+
+/** Widerruft den offenen Einrichtungslink eines Kontos. */
+export async function revokeSetupLink(
+  db: Queryable,
+  userId: unknown,
+  actor: string,
+): Promise<void> {
+  assertUuid(userId);
+  const { rows } = await db.query<{ username: string }>(
+    `DELETE FROM passkey_setup_links AS l USING users AS u
+      WHERE l.user_id = $1 AND u.id = l.user_id
+        AND l.used_at IS NULL AND l.expires_at > now()
+      RETURNING u.username`,
+    [userId],
+  );
+  if (!rows[0]) {
+    throw new ValidationError("Es gibt keinen offenen Einrichtungslink.");
+  }
+  await appendSystemLogEntry(db, {
+    kind: "nutzer-einrichtungslink-widerrufen",
+    actor,
+    text: `Einrichtungslink für „${rows[0].username}“ widerrufen`,
+  });
+}
+
+/** Bis wann ein Konto einen offenen Einrichtungslink hat, je Nutzer-ID. */
+export async function openSetupLinks(
+  db: Queryable,
+): Promise<Map<string, Date>> {
+  const { rows } = await db.query<{ user_id: string; expires_at: Date }>(
+    `SELECT user_id, expires_at FROM passkey_setup_links
+      WHERE used_at IS NULL AND expires_at > now()`,
+  );
+  return new Map(rows.map((r) => [r.user_id, new Date(r.expires_at)]));
+}
+
+/**
+ * Einrichtungslinks, die in den letzten 24 Stunden eingelöst wurden: Admins
+ * sehen so, wenn jemand einen Link benutzt hat, den sie nicht erwarteten.
+ */
+export async function recentlyUsedSetupLinks(
+  db: Queryable,
+): Promise<{ username: string; usedAt: Date }[]> {
+  const { rows } = await db.query<{ username: string; used_at: Date }>(
+    `SELECT u.username, l.used_at
+       FROM passkey_setup_links AS l JOIN users AS u ON u.id = l.user_id
+      WHERE l.used_at > now() - interval '24 hours'
+      ORDER BY l.used_at DESC`,
+  );
+  return rows.map((r) => ({
+    username: r.username,
+    usedAt: new Date(r.used_at),
+  }));
 }
 
 const hashToken = (token: string) =>

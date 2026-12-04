@@ -56,6 +56,7 @@ describe("admin notices", () => {
         },
       ],
       ownPasskeyMissing: false,
+      setupLinksUsed: [],
     });
   });
 
@@ -68,6 +69,23 @@ describe("admin notices", () => {
     expect(await adminNotices(db, admin)).toEqual({
       locked: [],
       ownPasskeyMissing: true,
+      setupLinksUsed: [],
     });
+  });
+
+  it("list the setup links used in the last 24 hours", async () => {
+    const db = await freshDb();
+    const admin = await account(db, "anna", "admin");
+    await withPasskey(db, admin);
+    const el = await account(db, "el-nord", "einsatzleiter_mobil");
+    await db.query(
+      `INSERT INTO passkey_setup_links (token_hash, user_id, created_by, expires_at, used_at)
+       VALUES ('h', $1, 'anna', now() + interval '1 hour', now())`,
+      [el.id],
+    );
+
+    expect((await adminNotices(db, admin))?.setupLinksUsed).toEqual([
+      { username: "el-nord", usedAt: expect.any(Date) },
+    ]);
   });
 });
