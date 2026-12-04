@@ -51,7 +51,7 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 
 - Der Zugriff hängt am **Rahmeneinsatz**: Protokolle lassen sich nur in einem aktiven Rahmeneinsatz anlegen, lesen und bearbeiten. Mit dem **Abschluss des Rahmeneinsatzes** endet jeder Zugriff über die Anwendung, auch das Lesen, und alle UHS-Geräte werden abgemeldet.
 - **Keine feste Zeitgrenze je Protokoll.** Ein Protokoll bleibt offen, bis es abgeschlossen wird (Übergabe an den Rettungsdienst, Entlassung, Verzicht). Eine Versorgung von mehreren Stunden darf nicht an einem Ablauf scheitern.
-- UHS-Geräte bleiben wie Raumgeräte ohne Zeitlimit angemeldet, bis sie abgemeldet werden oder der Rahmeneinsatz endet.
+- UHS-Geräte bleiben angemeldet, bis sie abgemeldet werden, der Rahmeneinsatz endet oder sie wie Raumgeräte zu lange unbenutzt waren; die Bildschirmsperre greift viel früher (siehe Voraussetzung 5).
 - Ob der Zugriff einzelner Helfer schon früher endet (z. B. nach der Übergabe an die UHS), ist offen (siehe Frage 5).
 - In der **Vorbereitung** (Spezifikation 15) sind Protokolle gesperrt, wie ETB und Stärke.
 
@@ -95,6 +95,21 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 - Das allgemeine PDF/A-Archiv (Spezifikation 11) enthält keine Protokolle, weil jeder, der im Rahmeneinsatz mitarbeiten darf, es herunterladen kann.
 - Datenschutzerklärung um das Patientenprotokoll ergänzen.
 
+## Voraussetzungen vor dem Bau (Security-Audit, Dezember 2026)
+
+Technische Seite; die Rechtsfragen klärt der Datenschutzbeauftragte (Fragen 1 und 2). Erst wenn diese Punkte erfüllt oder bewusst entschieden sind, beginnt Schritt 2.
+
+1. **Verantwortlicher und Grundlage.** Die Datenschutzerklärung nennt heute eine Privatperson und schließt Gesundheitsdaten ausdrücklich aus. Zu klären: verantwortliche Stelle, Grundlage nach Art. 9 DSGVO, Verzeichnis der Verarbeitungstätigkeiten, voraussichtlich eine Datenschutz-Folgenabschätzung (Art. 35), ein Auftragsverarbeitungsvertrag mit dem Hoster, der Gesundheitsdaten abdeckt, und die Information des Patienten.
+2. **Verschlüsselung im Ruhezustand.** Heute sind nur TOTP-Geheimnisse verschlüsselt. Nötig: Feldverschlüsselung der Protokollinhalte mit eigenem Schlüssel, Schlüsselkennung und Rotation. Am besten ein Schlüssel je Rahmeneinsatz: wird er vernichtet, sind auch alte Sicherungen unlesbar. Dazu verschlüsselte Sicherungen im Werkzeug selbst und TLS zur Datenbank als Pflicht, nicht nur als Warnung.
+3. **Getrennte Datenbankrolle.** Patiententabellen in einem eigenen Schema mit eigener Rolle, die nur das Patientenmodul nutzt; die allgemeine Laufzeitrolle kommt nicht an sie heran.
+4. **Protokoll der Lesezugriffe.** Jeder Lesezugriff auf ein Protokoll wird festgehalten (wer, welches Gerät, wann, welches Protokoll), unveränderbar wie das Systemprotokoll und ohne Inhalte.
+5. **Personenbezug auf geteilten Geräten.** Ein UHS-Tablet braucht eine Bildschirmsperre mit PIN und eine Namensangabe je Eintrag. Die Sitzung darf lang leben, die Sperre nicht. Gerätenummer im Urheber und Leerlaufgrenze wie beim Raumgerät.
+6. **Rechte je Protokoll.** Rechte je Stelle und Helfer statt nur der Zugehörigkeit zum Rahmeneinsatz. Admins sehen keine Inhalte, höchstens über einen begründeten und protokollierten Notzugriff.
+7. **Löschkonzept.** Die Anwendung ist auf „nichts löschbar“ gebaut, und Sicherungen behalten Daten weiter. Nötig: eine festgelegte Frist, Export, Löschen einschließlich Änderungsverlauf und Sicherungen (siehe Punkt 2) sowie ein Weg für Auskunft und Berichtigung.
+8. **Ende des Zugriffs in der Datenbank.** „Nach Abschluss kein Zugriff“ gilt in der Datenbank, nicht nur in der App; ein abgeschlossener Rahmeneinsatz lässt sich nicht wieder öffnen.
+9. **Kein Abfluss an Dritte.** Fundort und Adresse eines Patienten gehen nicht an Photon, What3Words oder MapTiler. Die Ortssuche in Patientenfeldern ist gesperrt oder läuft über einen selbst betriebenen Dienst.
+10. **Verfügbarkeit und Anmeldung.** Die Anmeldung darf sich von außen weder blockieren noch erschöpfen lassen (Audit-Funde M1 und M2). Zwei-Faktor ist Pflicht für Konten mit Zugriff auf Patientenprotokolle.
+
 ## Offene Fragen
 
 Nicht entschieden; vor der Umsetzung mit Andreas, Zugführung und Datenschutzbeauftragtem des DRK klären.
@@ -112,7 +127,7 @@ Nicht entschieden; vor der Umsetzung mit Andreas, Zugführung und Datenschutzbea
 
 ## Schritte (Vorschlag)
 
-1. Offene Fragen 1 und 2 mit dem Datenschutzbeauftragten klären; Ergebnis hier eintragen.
+1. Offene Fragen 1 und 2 mit dem Datenschutzbeauftragten klären und die Voraussetzungen vor dem Bau erfüllen; Ergebnis hier eintragen.
 2. Datenmodell und eine Eingabemaske (SANprotokoll 2026) in der Hauptanwendung, für Nutzer in einer UHS.
 3. UHS-Ansicht für Tablet und Smartphone und UHS-Gerät per QR-Code (zieht die geparkte „UHS-Ansicht“ ähnlich der Raumansicht vor).
 4. Übergabe innerhalb der Versorgungskette.
