@@ -23,7 +23,8 @@ interface LoginReservation {
  * und zählt in einem synchronen Schritt), damit gleichzeitige Anfragen nicht
  * alle an der Prüfung vorbeikommen, bevor die erste zählt. Ein erfolgreicher
  * Versuch gibt seine Reservierung zurück (`attempt`). Anmeldung und
- * Passwortwechsel zählen gegen dieselben Zähler. IPv6-Adressen zählen je /64.
+ * Passwortwechsel zählen gegen dieselben Zähler. IPv6-Adressen zählen je /64,
+ * auf Wunsch je /48 (`ipv6Prefix`).
  * Kein Captcha, keine dauerhafte Kontosperre.
  */
 export class LoginRateLimiter {
@@ -35,6 +36,7 @@ export class LoginRateLimiter {
     private readonly maxPairAttempts = 5,
     private readonly maxIpAttempts = 20,
     private readonly windowMs = 5 * 60 * 1000,
+    private readonly ipv6Prefix: Ipv6Prefix = 64,
   ) {}
 
   /** Anzahl aktuell verfolgter Schlüssel – Beobachtungspunkt für die Speichergröße. */
@@ -85,7 +87,8 @@ export class LoginRateLimiter {
     username: string,
     now: number = Date.now(),
   ): LoginReservation | null {
-    const keys = [pairKey(ip, username), ipKey(ip)];
+    const address = limiterAddress(ip, this.ipv6Prefix);
+    const keys = [pairKey(address, username), `ip:${address}`];
     if (
       this.recent(keys[0], now).length >= this.maxPairAttempts ||
       this.recent(keys[1], now).length >= this.maxIpAttempts
@@ -113,7 +116,9 @@ export class LoginRateLimiter {
    * einem einzigen gültigen Konto das Spraying-Budget nicht beliebig leeren kann.
    */
   resetPair(ip: string, username: string): void {
-    this.attempts.delete(pairKey(ip, username));
+    this.attempts.delete(
+      pairKey(limiterAddress(ip, this.ipv6Prefix), username),
+    );
   }
 
   // Reine Leseoperation: die noch im Fenster liegenden Zeitstempel eines
@@ -160,24 +165,24 @@ export class LoginRateLimiter {
  * gezählt, und ohne Hash hielte jeder Schlüssel einen beliebig langen
  * Nutzernamen eines Anonymen fünf Minuten im Speicher.
  */
-function pairKey(ip: string, username: string): string {
+function pairKey(address: string, username: string): string {
   const name = createHash("sha256")
     .update(username.toLowerCase())
     .digest("base64url");
-  return `pair:${limiterAddress(ip)}:${name}`;
+  return `pair:${address}:${name}`;
 }
 
-function ipKey(ip: string): string {
-  return `ip:${limiterAddress(ip)}`;
-}
+/** Wie breit ein IPv6-Netz ist, das als eine Adresse zählt. */
+export type Ipv6Prefix = 48 | 64;
 
 /**
  * Die Adresse, unter der das Limit zählt: bei IPv6 das /64 (ein Anschluss
- * bekommt meist ein ganzes /64 und kann darin beliebig wechseln), bei
+ * bekommt meist ein ganzes /64 und kann darin beliebig wechseln) oder mit
+ * `prefix` 48 das /48 (manche Anschlüsse bekommen ein /56 oder /48), bei
  * IPv4-gemappten Adressen (`::ffff:203.0.113.7`) die IPv4-Adresse. Alles, was
  * keine IPv6-Adresse ist (IPv4, `"local"`), bleibt unverändert.
  */
-export function limiterAddress(ip: string): string {
+export function limiterAddress(ip: string, prefix: Ipv6Prefix = 64): string {
   const hextets = parseIpv6(ip);
   if (!hextets) return ip;
   if (isIpv4Mapped(hextets)) {
@@ -189,9 +194,9 @@ export function limiterAddress(ip: string): string {
     ].join(".");
   }
   return `${hextets
-    .slice(0, 4)
+    .slice(0, prefix / 16)
     .map((h) => h.toString(16))
-    .join(":")}::/64`;
+    .join(":")}::/${prefix}`;
 }
 
 function isIpv4Mapped(hextets: Groups): boolean {

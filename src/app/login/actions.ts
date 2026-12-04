@@ -93,7 +93,10 @@ const PASSKEYS_OFF = "Passkeys sind auf diesem Server nicht eingerichtet.";
 const TOO_MANY_PASSKEY_STARTS =
   "Zu viele Anmeldeversuche. Bitte einen Moment warten.";
 
-/** Die Abfrage für eine Anmeldung per Passkey, höchstens 30 je Adresse in fünf Minuten. */
+/**
+ * Die Abfrage für eine Anmeldung per Passkey, höchstens 30 je Adresse (IPv6
+ * je /48) in fünf Minuten.
+ */
 export async function passkeyLoginOptionsAction(): Promise<
   ActionResult & { options?: PublicKeyCredentialRequestOptionsJSON }
 > {
@@ -103,8 +106,7 @@ export async function passkeyLoginOptionsAction(): Promise<
   if (!passkeyOptionsLimiter.tryReserve(ip, "passkey-anmeldung")) {
     return { error: TOO_MANY_PASSKEY_STARTS };
   }
-  const options = await passkeyLoginOptions(getDb(), config);
-  return options ? { options } : { error: TOO_MANY_PASSKEY_STARTS };
+  return { options: await passkeyLoginOptions(getDb(), config) };
 }
 
 /**

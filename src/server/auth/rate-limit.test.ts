@@ -188,7 +188,26 @@ describe("LoginRateLimiter – IPv6 /64 and IPv4-mapped addresses", () => {
   });
 });
 
+describe("LoginRateLimiter – wider IPv6 prefix", () => {
+  it("shares the counters of one IPv6 /48 when told to", () => {
+    const limiter = new LoginRateLimiter(2, 20, 1000, 48);
+    reserveTimes(limiter, "2001:db8:1:2::a", "anna", 1);
+    reserveTimes(limiter, "2001:db8:1:ff::b", "anna", 1);
+    expect(limiter.tryReserve("2001:db8:1:3::c", "anna", 0)).toBeNull();
+    expect(limiter.tryReserve("2001:db8:2::a", "anna", 0)).not.toBeNull();
+  });
+});
+
 describe("limiterAddress", () => {
+  it.each([
+    ["2001:db8:1:2::a", "2001:db8:1::/48"],
+    ["2001:db8:1:ffff::b", "2001:db8:1::/48"],
+    ["::ffff:203.0.113.7", "203.0.113.7"],
+    ["203.0.113.7", "203.0.113.7"],
+  ])("%s → %s with a /48 prefix", (ip, expected) => {
+    expect(limiterAddress(ip, 48)).toBe(expected);
+  });
+
   it.each([
     ["2001:db8:1:2::a", "2001:db8:1:2::/64"],
     ["2001:db8:1:2:ffff::b", "2001:db8:1:2::/64"],
