@@ -128,3 +128,29 @@ describe("member actions", () => {
     ]);
   });
 });
+
+describe("unassignMemberAction in a closed Rahmeneinsatz", () => {
+  it("takes the Zuweisung back", async () => {
+    state.token = await signInAs(db(), "anna", "fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const carla = await insertUser(db(), {
+      username: "carla",
+      passwordHash: "x",
+      role: "mitarbeit",
+    });
+    await assignMemberAction(op.id, carla.id);
+    await db().query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
+
+    expect(await unassignMemberAction(op.id, carla.id)).toEqual({});
+    expect(await isMember(db(), op.id, carla.id)).toBe(false);
+    expect(await assignMemberAction(op.id, carla.id)).toEqual({
+      error: "Der Rahmeneinsatz ist abgeschlossen.",
+    });
+  });
+});
