@@ -11,8 +11,14 @@ export const loginRateLimiter = globalForLimiter.einsatzLoginLimiter;
 
 /**
  * Anmelde-Abfragen für Passkeys entstehen ohne Anmeldung und landen in der
- * Datenbank: höchstens 30 je Adresse in fünf Minuten.
+ * Datenbank: höchstens 30 je Adresse in fünf Minuten, IPv6 je /48, damit ein
+ * einzelner Anschluss nicht viele Adressen zugleich nutzt.
  */
-globalForLimiter.einsatzPasskeyOptionsLimiter ??= new LoginRateLimiter(30, 30);
+globalForLimiter.einsatzPasskeyOptionsLimiter ??= new LoginRateLimiter(
+  30,
+  30,
+  5 * 60_000,
+  48,
+);
 export const passkeyOptionsLimiter =
   globalForLimiter.einsatzPasskeyOptionsLimiter;

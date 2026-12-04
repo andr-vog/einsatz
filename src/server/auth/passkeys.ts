@@ -33,9 +33,11 @@ export const MAX_PASSKEY_NAME_LENGTH = 100;
 /**
  * Höchstens so viele Anmelde-Abfragen sind zugleich offen. Sie entstehen ohne
  * Anmeldung; die Grenze hält die Tabelle klein, auch wenn jemand sie von
- * vielen Adressen aus flutet.
+ * vielen Adressen aus flutet. Eine neue Abfrage verdrängt dann die älteste:
+ * Wer die Tabelle füllt, sperrt so niemanden aus, sondern müsste schneller
+ * nachfüllen, als sich jemand mit Passkey anmeldet.
  */
-export const MAX_OPEN_LOGIN_CHALLENGES = 1000;
+export const MAX_OPEN_LOGIN_CHALLENGES = 10_000;
 
 /** Höchstens so viele Passkeys je Konto. */
 export const MAX_PASSKEYS_PER_USER = 20;
@@ -239,19 +241,21 @@ export const passkeysRemovedNote = (count: number): string =>
 
 /**
  * Optionen für `navigator.credentials.get()` bei der Anmeldung: ohne
- * Nutzername, das Gerät bietet seine Passkeys für diese Seite an. `null`,
- * solange {@link MAX_OPEN_LOGIN_CHALLENGES} Abfragen offen sind.
+ * Nutzername, das Gerät bietet seine Passkeys für diese Seite an. Sind schon
+ * {@link MAX_OPEN_LOGIN_CHALLENGES} Abfragen offen, fallen die ältesten weg.
  */
 export async function passkeyLoginOptions(
   db: Queryable,
   config: WebAuthnConfig,
-): Promise<PublicKeyCredentialRequestOptionsJSON | null> {
-  await db.query("DELETE FROM webauthn_challenges WHERE expires_at <= now()");
-  const { rows } = await db.query<{ open: number }>(
-    `SELECT count(*)::int AS open FROM webauthn_challenges
-      WHERE purpose = 'anmeldung'`,
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  await db.query(
+    `DELETE FROM webauthn_challenges WHERE challenge IN (
+       SELECT challenge FROM webauthn_challenges
+        WHERE purpose = 'anmeldung'
+        ORDER BY expires_at DESC, challenge
+       OFFSET $1)`,
+    [MAX_OPEN_LOGIN_CHALLENGES - 1],
   );
-  if ((rows[0]?.open ?? 0) >= MAX_OPEN_LOGIN_CHALLENGES) return null;
   const options = await generateAuthenticationOptions({
     rpID: config.rpId,
     timeout: PASSKEY_CHALLENGE_TTL_MS,

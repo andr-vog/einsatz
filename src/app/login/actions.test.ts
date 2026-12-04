@@ -361,6 +361,19 @@ describe("passkeyLoginAction", () => {
     expect(await actions.passkeyLoginOptionsAction()).toHaveProperty("options");
   });
 
+  it("counts login challenges per IPv6 /48, not per /64", async () => {
+    for (let i = 0; i < 30; i++) {
+      state.forwardedFor = `2001:db8:77:${i.toString(16)}::1`;
+      expect(await actions.passkeyLoginOptionsAction()).toHaveProperty(
+        "options",
+      );
+    }
+    state.forwardedFor = "2001:db8:77:ff::1";
+    expect(await actions.passkeyLoginOptionsAction()).toEqual({
+      error: "Zu viele Anmeldeversuche. Bitte einen Moment warten.",
+    });
+  });
+
   it("signs in without password and second factor, even for Führung with TOTP", async () => {
     state.forwardedFor = "198.51.100.61";
     const { user, device } = await withPasskey("fuehrung");
