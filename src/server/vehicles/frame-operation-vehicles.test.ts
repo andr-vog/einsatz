@@ -489,7 +489,7 @@ describe("setVehicleStatus", () => {
     expect(await logOf(db, op.id)).toEqual(before);
   });
 
-  it("refuses 5, 0 and any other value, a released vehicle and a closed Rahmeneinsatz", async () => {
+  it("refuses 5, 0 and any other value and a released vehicle", async () => {
     const db = await freshDb();
     const { op, vehicle } = await deployedRtw(db);
     for (const status of [5, 0, 9, "3", null]) {
@@ -501,15 +501,19 @@ describe("setVehicleStatus", () => {
         }),
       ).rejects.toThrow("Ungültiger Fahrzeugstatus.");
     }
-    await setFrameOperationStatus(db, op.id, "closed");
-    await expect(
-      setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
-    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
-    await setFrameOperationStatus(db, op.id, "active");
     await releaseVehicle(db, { id: vehicle.id, actor: "anna" });
     await expect(
       setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
     ).rejects.toThrow("Das Fahrzeug ist nicht eingesetzt.");
+  });
+
+  it("refuses a status in a closed Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    await setFrameOperationStatus(db, op.id, "closed");
+    await expect(
+      setVehicleStatus(db, { id: vehicle.id, status: 3, actor: "carla" }),
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
   });
 
   it("records every one of several status changes at the same time, each with the right one before", async () => {

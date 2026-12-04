@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { insertUser } from "@/server/auth/users";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { resolveViewAccess } from "@/server/viewlinks/view-links";
 import { emptyDb, freshDb } from "@/test/db";
 import type { Db } from "./db";
@@ -577,10 +578,15 @@ describe("the runtime role", () => {
           role,
           `INSERT INTO login_failures (username_lower, failed_at) VALUES ('x', now());
            UPDATE login_failures SET username_lower = 'y';
-           SELECT count(*) FROM schema_migrations;
            DELETE FROM login_failures;`,
         ),
       ).toBeNull();
+      expect(
+        await asRole(db, role, "SELECT count(*) FROM schema_migrations"),
+      ).toMatch(/permission denied/);
+      expect(await asRole(db, role, "DELETE FROM schema_migrations")).toMatch(
+        /permission denied/,
+      );
       expect(await asRole(db, role, "CREATE TABLE evil (id int)")).toMatch(
         /permission denied/,
       );
@@ -605,5 +611,111 @@ describe("the runtime role", () => {
     await expect(grantRuntimeAccess(db, "x; DROP TABLE users")).rejects.toThrow(
       /Rollenname/,
     );
+  });
+});
+
+describe("protection beside the application (Security-Audit 2, N4)", () => {
+  async function frameOperationWithEntry(db: Db) {
+    const op = await insertFrameOperation(db, {
+      name: "Brand",
+      description: null,
+    });
+    const entry = randomUUID();
+    await db.query(
+      `INSERT INTO journal_entries (id, frame_operation_id, number, text, type)
+       VALUES ($1, $2, 1, 'Lage', 'manuell')`,
+      [entry, op.id],
+    );
+    await db.query(
+      `INSERT INTO journal_entry_revisions (id, entry_id, text, created_at)
+       VALUES ($1, $2, 'Lage alt', now())`,
+      [randomUUID(), entry],
+    );
+    return { op, entry };
+  }
+
+  it("keeps ETB entries and their revisions undeletable", async () => {
+    const db = await freshDb();
+    await frameOperationWithEntry(db);
+    for (const sql of [
+      "DELETE FROM journal_entries",
+      "TRUNCATE journal_entries CASCADE",
+      "DELETE FROM journal_entry_revisions",
+      "TRUNCATE journal_entry_revisions",
+      "UPDATE journal_entry_revisions SET text = 'anders'",
+    ]) {
+      await expect(db.query(sql), sql).rejects.toThrow(/ETB/);
+    }
+  });
+
+  it("lets a correction change the text, but not number, time, type or Rahmeneinsatz of an entry", async () => {
+    const db = await freshDb();
+    const { entry } = await frameOperationWithEntry(db);
+    await db.query(
+      "UPDATE journal_entries SET text = 'Lage neu', edited_at = now() WHERE id = $1",
+      [entry],
+    );
+    for (const set of [
+      "number = 2",
+      "created_at = now() - interval '1 hour'",
+      "type = 'system'",
+      `frame_operation_id = '${randomUUID()}'`,
+    ]) {
+      await expect(
+        db.query(`UPDATE journal_entries SET ${set} WHERE id = $1`, [entry]),
+        set,
+      ).rejects.toThrow(/ETB/);
+    }
+  });
+
+  it("keeps an annulled ETB entry annulled and unchanged", async () => {
+    const db = await freshDb();
+    const { entry } = await frameOperationWithEntry(db);
+    await db.query(
+      `UPDATE journal_entries
+          SET state = 'annulliert', annulled_at = now(), annulled_by = 'anna'
+        WHERE id = $1`,
+      [entry],
+    );
+    for (const set of ["state = 'gueltig'", "text = 'anders'"]) {
+      await expect(
+        db.query(`UPDATE journal_entries SET ${set} WHERE id = $1`, [entry]),
+        set,
+      ).rejects.toThrow(/ETB/);
+    }
+  });
+
+  it("keeps a closed Rahmeneinsatz closed", async () => {
+    const db = await freshDb();
+    const { op } = await frameOperationWithEntry(db);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
+      [op.id],
+    );
+    await expect(
+      db.query("UPDATE frame_operations SET status = 'active' WHERE id = $1", [
+        op.id,
+      ]),
+    ).rejects.toThrow(/abgeschlossen/);
+  });
+
+  it("keeps a revoked Ansichtslink revoked", async () => {
+    const db = await freshDb();
+    const { op } = await frameOperationWithEntry(db);
+    const link = randomUUID();
+    await db.query(
+      `INSERT INTO view_links (id, frame_operation_id, token_hash, expires_at, revoked_at, revoked_by)
+       VALUES ($1, $2, 'h', now() + interval '1 hour', now(), 'anna')`,
+      [link, op.id],
+    );
+    for (const set of [
+      "revoked_at = NULL",
+      "expires_at = now() + interval '9 hours'",
+    ]) {
+      await expect(
+        db.query(`UPDATE view_links SET ${set} WHERE id = $1`, [link]),
+        set,
+      ).rejects.toThrow(/widerrufen/);
+    }
   });
 });

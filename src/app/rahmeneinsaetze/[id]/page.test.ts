@@ -451,11 +451,15 @@ describe("the Lageansicht page of an Einzeleinsatz", () => {
       );
     const before = await shownNumbers();
 
-    await db.query(
-      `UPDATE journal_entries SET text = 'Erweitert', type = 'manuell'
-        WHERE frame_operation_id = $1 AND type = 'rahmeneinsatz-erweitert'`,
-      [frameOperationId],
-    );
+    // Die Art eines ETB-Eintrags ändert nur der Test, am Schutz-Trigger vorbei.
+    await db.transaction(async (tx) => {
+      await tx.query("SET LOCAL session_replication_role = replica");
+      await tx.query(
+        `UPDATE journal_entries SET text = 'Erweitert', type = 'manuell'
+          WHERE frame_operation_id = $1 AND type = 'rahmeneinsatz-erweitert'`,
+        [frameOperationId],
+      );
+    });
 
     expect(before).toEqual(["R 1", "R 2"]);
     expect(await shownNumbers()).toEqual(before);
