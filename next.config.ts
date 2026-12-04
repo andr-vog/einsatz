@@ -38,9 +38,19 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
           { key: "Permissions-Policy", value: "geolocation=(self)" },
           { key: "X-Frame-Options", value: "DENY" },
+          // Ansichtslinks, Einrichtungslinks und Raumcodes tragen ihr Token
+          // im Pfad: Keine Suchmaschine soll sie aufnehmen (dazu robots.txt).
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          // Kein fremdes Fenster hält eine Referenz auf die App, und keine
+          // fremde Seite bettet ihre Antworten ein.
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
         ],
       },
     ];

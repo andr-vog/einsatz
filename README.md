@@ -289,6 +289,24 @@ Caddy spricht HTTP/2 über TLS von selbst; `flush_interval -1` reicht jedes
 Ereignis sofort durch. Andere Proxys brauchen das Gleiche (bei nginx etwa
 `http2 on;` und `proxy_buffering off;` für `/rahmeneinsaetze/*/events`).
 
+### Reverse-Proxy: Zugriffslog ohne Tokens
+
+Ansichtslinks (`/view/…`), Einrichtungslinks (`/einrichten/…`) und Raumcodes
+(`/raum/anmelden/…`) tragen ihr Token im Pfad. Caddy schreibt ohne
+`log`-Direktive kein Zugriffslog. Wer eines braucht, lässt diese Pfade darin
+kürzen, etwa mit
+
+```caddy
+log {
+	format filter {
+		request>uri regexp ^/(view|einrichten|raum/anmelden)/[^/?]+ /$1/…
+	}
+}
+```
+
+Die App setzt `X-Robots-Tag: noindex` und liefert eine `robots.txt`, die alles
+sperrt.
+
 ### Reverse-Proxy: Client-IP für das Anmelde-Limit
 
 Das Anmelde-Limit zählt Fehlversuche je Client-IP. Die App liest sie aus
