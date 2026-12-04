@@ -1,5 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Db, Queryable } from "@/server/db/db";
+import {
+  endLiveConnections,
+  onLiveConnectionsEnded,
+} from "@/server/events/live-connections";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
 import { assertText, assertUuid, ValidationError } from "@/server/validation";
@@ -151,9 +155,9 @@ export async function revokeViewLink(
 ): Promise<void> {
   assertUuid(frameOperationId);
   assertUuid(id);
-  await db.transaction(async (tx) => {
-    const { rows } = await tx.query<ViewLinkRow>(
-      `SELECT ${COLUMNS} FROM view_links
+  const tokenHash = await db.transaction(async (tx) => {
+    const { rows } = await tx.query<ViewLinkRow & { token_hash: string }>(
+      `SELECT ${COLUMNS}, token_hash FROM view_links
         WHERE frame_operation_id = $1 AND id = $2 FOR UPDATE`,
       [frameOperationId, id],
     );
@@ -172,7 +176,9 @@ export async function revokeViewLink(
       actor,
       text: `${nameOf(link.label)} widerrufen`,
     });
+    return link.token_hash;
   });
+  endLiveConnections(linkKey(tokenHash));
 }
 
 /** Widerruft alle noch nicht widerrufenen Ansichtslinks (beim Abschließen). */
@@ -186,6 +192,39 @@ export async function revokeAllViewLinks(
       WHERE frame_operation_id = $1 AND revoked_at IS NULL`,
     [frameOperationId, actor],
   );
+}
+
+const linkKey = (tokenHash: string) => `ansichtslink:${tokenHash}`;
+const frameOperationKey = (frameOperationId: string) =>
+  `ansichtslinks:${frameOperationId}`;
+
+/**
+ * Meldet eine offene Live-Verbindung eines Ansichtslinks an: Sie endet
+ * sofort, wenn der Link widerrufen oder ihr Rahmeneinsatz abgeschlossen wird.
+ * Liefert die Abmeldung.
+ */
+export function onViewLinkEnded(
+  token: string,
+  frameOperationId: string,
+  end: () => void,
+): () => void {
+  const offLink = onLiveConnectionsEnded(linkKey(hash(token)), end);
+  const offFrameOperation = onLiveConnectionsEnded(
+    frameOperationKey(frameOperationId),
+    end,
+  );
+  return () => {
+    offLink();
+    offFrameOperation();
+  };
+}
+
+/**
+ * Beendet alle offenen Live-Verbindungen der Ansichtslinks eines
+ * Rahmeneinsatzes; nach dem Abschluss aufzurufen, wenn er festgeschrieben ist.
+ */
+export function endViewLinkConnectionsOf(frameOperationId: string): void {
+  endLiveConnections(frameOperationKey(frameOperationId));
 }
 
 /**

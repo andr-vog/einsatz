@@ -9,6 +9,7 @@ import {
   createViewLink,
   listViewLinks,
   MAX_VIEW_LINK_HOURS,
+  onViewLinkEnded,
   resolveViewAccess,
   revokeAllViewLinks,
   revokeViewLink,
@@ -254,5 +255,40 @@ describe("revokeAllViewLinks", () => {
     ]);
     const { token: _, ...foreignLink } = foreign;
     expect(await listViewLinks(db, other.id)).toEqual([foreignLink]);
+  });
+});
+
+describe("onViewLinkEnded", () => {
+  it("ends the Live-Verbindungen of a revoked Ansichtslink at once, not those of another", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const link = await create(db, op.id);
+    const other = await create(db, op.id, { label: "Presse" });
+    const ended: string[] = [];
+    onViewLinkEnded(link.token, op.id, () => ended.push("Leitstelle"));
+    const off = onViewLinkEnded(other.token, op.id, () => ended.push("Presse"));
+
+    await revokeViewLink(db, op.id, link.id, "anna");
+    expect(ended).toEqual(["Leitstelle"]);
+
+    off();
+    await revokeViewLink(db, op.id, other.id, "anna");
+    expect(ended).toEqual(["Leitstelle"]);
+  });
+
+  it("ends nothing when the revocation fails", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const link = await create(db, op.id);
+    await revokeViewLink(db, op.id, link.id, "anna");
+    let ended = false;
+    onViewLinkEnded(link.token, op.id, () => {
+      ended = true;
+    });
+
+    await expect(revokeViewLink(db, op.id, link.id, "anna")).rejects.toThrow(
+      ValidationError,
+    );
+    expect(ended).toBe(false);
   });
 });

@@ -7,7 +7,10 @@ import { listSections } from "@/server/sections/sections";
 import { listStations } from "@/server/strength/stations";
 import { assertUuid } from "@/server/validation";
 import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
-import { revokeAllViewLinks } from "@/server/viewlinks/view-links";
+import {
+  endViewLinkConnectionsOf,
+  revokeAllViewLinks,
+} from "@/server/viewlinks/view-links";
 import { formatStrength } from "@/strength/strength";
 import { getFrameOperation, lockFrameOperation } from "./frame-operations";
 
@@ -53,6 +56,7 @@ export async function closeFrameOperation(
     // Erst zuletzt: ein abgeschlossener nimmt keine ETB-Einträge mehr an.
     await markClosed(tx, id, actor);
   });
+  endViewLinkConnectionsOf(id);
 }
 
 /**
@@ -155,6 +159,7 @@ export async function markFrameOperationNotConducted(
       text: "Dienst nicht durchgeführt",
     });
   });
+  endViewLinkConnectionsOf(id);
 }
 
 async function markClosed(

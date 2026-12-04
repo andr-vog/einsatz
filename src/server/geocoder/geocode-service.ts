@@ -6,12 +6,11 @@ import { photonGeocoder } from "./photon";
 /** Längere Anfragen ergeben keine Treffer, ohne Photon zu fragen. */
 const MAX_GEOCODE_QUERY_LENGTH = 200;
 
-// Serverweites Rate-Limit ~1 req/s über eine Container-Instanz – geteilt von der
-// Führungs-Action und den Token-Routen, damit alle zusammen den externen
-// Geocoder schonen. Die Token-Routen der Ansichtslinks gehen vorher
-// zusätzlich durch ein eigenes, langsameres Limit, damit den angemeldeten
-// Nutzern mindestens zwei Drittel bleiben. An globalThis gepinnt, um
-// HMR/Modul-Neuladen zu überstehen.
+// Zwei getrennte Rate-Limits je Container-Instanz: ~1 req/s für angemeldete
+// Nutzer, eine Anfrage je 3 s für alle Ansichtslinks zusammen. Getrennt, damit
+// anonyme Inhaber eines Ansichtslinks der Führung keine Suche wegnehmen;
+// zusammen bleiben es höchstens 4 Anfragen in 3 Sekunden an den externen
+// Geocoder. An globalThis gepinnt, um HMR/Modul-Neuladen zu überstehen.
 const globalForGate = globalThis as unknown as {
   s2GeocodeGate?: RateGate;
   tokenLinkGeocodeGate?: RateGate;
@@ -44,17 +43,21 @@ export async function geocodeQuery(
 }
 
 /**
- * Adress-Suche über einen Ansichtslink: zuerst das eigene Limit
- * der Token-Routen, dann das gemeinsame. In dieser Reihenfolge belegt eine
- * abgewiesene Token-Suche nie einen Platz, der angemeldeten Nutzern fehlt.
+ * Adress-Suche über einen Ansichtslink: nur mit dem eigenen Limit der
+ * Ansichtslinks, das Limit der angemeldeten Nutzer bleibt unberührt.
  */
 export async function geocodeQueryForTokenLink(
   query: string,
   geocoder: Geocoder = photonGeocoder,
 ): Promise<GeoHit[]> {
-  if (!isWorthGeocoding(query.trim())) return [];
+  const q = query.trim();
+  if (!isWorthGeocoding(q)) return [];
   if (!tokenLinkGeocodeGate.tryAcquire()) return [];
-  return geocodeQuery(query, geocoder);
+  try {
+    return await geocoder.geocode(q);
+  } catch {
+    return [];
+  }
 }
 
 /** Antwort der Rückwärtssuche: die nächste Adresse oder ein kurzer Hinweis. */
