@@ -20,4 +20,13 @@ describe("isUuid", () => {
   ])("rejects %s", (_, value) => {
     expect(isUuid(value)).toBe(false);
   });
+
+  it.each([
+    ["a list holding a UUID", [randomUUID()]],
+    ["a number", 12],
+    ["null", null],
+    ["an object", { id: randomUUID() }],
+  ])("rejects %s, which is no string", (_, value) => {
+    expect(isUuid(value)).toBe(false);
+  });
 });

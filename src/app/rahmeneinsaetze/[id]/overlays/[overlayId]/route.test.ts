@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionResult } from "@/app/action-result";
@@ -199,6 +200,61 @@ describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId]", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "Ungültige ID." });
     expect(await snapshotDbAndUploads(db(), uploadsDir())).toEqual(before);
+  });
+});
+
+/** Ein Upload, der festhält, ob jemand seinen Body gelesen hat. */
+function watchedUpload(): { request: Request; wasRead: () => boolean } {
+  let read = false;
+  const body = new ReadableStream(
+    {
+      pull(controller) {
+        read = true;
+        controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const request = new Request("http://localhost/", {
+    method: "PUT",
+    body,
+    headers: { "content-type": "multipart/form-data; boundary=x" },
+    duplex: "half",
+  } as RequestInit);
+  return { request, wasRead: () => read };
+}
+
+describe("PUT /rahmeneinsaetze/[id]/overlays/[overlayId] for a Bild-Overlay that is not there", () => {
+  it("refuses an unknown Bild-Overlay before reading the upload", async () => {
+    const upload = watchedUpload();
+
+    const response = await put(upload.request, { overlayId: randomUUID() });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      error: "Bild-Overlay nicht gefunden.",
+    });
+    expect(upload.wasRead()).toBe(false);
+  });
+
+  it("refuses a Bild-Overlay of another Rahmeneinsatz before reading the upload", async () => {
+    const other = await aFrameOperation("B");
+    const upload = watchedUpload();
+
+    const response = await put(upload.request, { id: other.id });
+
+    expect(response.status).toBe(404);
+    expect(upload.wasRead()).toBe(false);
+  });
+
+  it("refuses an Overlay-ID that is not a UUID before reading the upload", async () => {
+    const upload = watchedUpload();
+
+    const response = await put(upload.request, { overlayId: NOT_A_UUID });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Ungültige ID." });
+    expect(upload.wasRead()).toBe(false);
   });
 });
 
