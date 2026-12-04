@@ -187,7 +187,8 @@ export function PasskeyPanel({
         <Stack gap="sm">
           <Text>
             Mit „{removing?.name}“ kannst du dich danach nicht mehr anmelden.
-            Auf dem Gerät selbst bleibt der Passkey, bis du ihn dort löschst.
+            Deine Sitzungen auf allen anderen Geräten enden. Auf dem Gerät
+            selbst bleibt der Passkey, bis du ihn dort löschst.
           </Text>
           <PasswordInput
             label="Aktuelles Passwort"

@@ -130,6 +130,9 @@ describe("PasskeyPanel", () => {
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Mit „iPhone“ kannst du dich danach");
+    expect(dialog).toHaveTextContent(
+      "Deine Sitzungen auf allen anderen Geräten enden.",
+    );
     await user.type(
       within(dialog).getByLabelText(/Aktuelles Passwort/),
       "my-password",

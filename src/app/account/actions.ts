@@ -256,7 +256,8 @@ export async function addPasskeyAction(
 
 /**
  * Entfernt einen Passkey des eigenen Kontos nach dem aktuellen Passwort, damit
- * eine übernommene Sitzung allein die Passkeys nicht abräumen kann.
+ * eine übernommene Sitzung allein die Passkeys nicht abräumen kann. Meist ist
+ * ein Gerät verloren: Alle anderen Sitzungen enden, auch die auf diesem Gerät.
  */
 export async function deletePasskeyAction(
   id: unknown,
@@ -277,6 +278,8 @@ export async function deletePasskeyAction(
       currentPassword,
     );
     await deletePasskey(db, user, id);
+    const token = await currentSessionToken();
+    if (token) await deleteOtherSessionsOfUser(db, user.id, token);
   } catch (error) {
     if (error instanceof ValidationError) return { error: error.message };
     throw error;
