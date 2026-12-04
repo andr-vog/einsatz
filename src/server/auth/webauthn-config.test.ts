@@ -58,4 +58,24 @@ describe("webauthnConfig", () => {
       }),
     ).toThrow(/WEBAUTHN_ORIGINS/);
   });
+
+  it("refuses an http origin in production", () => {
+    expect(() =>
+      webauthnConfig({
+        NODE_ENV: "production",
+        WEBAUTHN_RP_ID: "example.org",
+        WEBAUTHN_ORIGINS: "https://einsatz.example.org, http://gw.example.org",
+      }),
+    ).toThrow(/WEBAUTHN_ORIGINS: „http:\/\/gw.example.org“.*https/);
+  });
+
+  it("takes an http origin outside production, such as a test server", () => {
+    expect(
+      webauthnConfig({
+        NODE_ENV: "test",
+        WEBAUTHN_RP_ID: "example.org",
+        WEBAUTHN_ORIGINS: "http://test.example.org:3000",
+      })?.origins,
+    ).toEqual(["http://test.example.org:3000"]);
+  });
 });

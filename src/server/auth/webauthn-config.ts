@@ -15,8 +15,8 @@ const DEV_CONFIG = { rpId: "localhost", origins: ["http://localhost:3000"] };
  * an die Passkeys gebunden sind) und `WEBAUTHN_ORIGINS` (kommagetrennt, ohne
  * Angabe `https://<RP-ID>`), etwa für Tunnel- und Gateway-Domain. Ohne
  * `WEBAUTHN_RP_ID` sind Passkeys in Produktion aus (null); in der
- * Entwicklung gilt der Dev-Server auf localhost:3000. Wirft bei ungültigen
- * Angaben.
+ * Entwicklung gilt der Dev-Server auf localhost:3000. In Produktion gelten
+ * nur `https`-Origins. Wirft bei ungültigen Angaben.
  */
 export function webauthnConfig(
   env: Record<string, string | undefined> = process.env,
@@ -36,7 +36,14 @@ export function webauthnConfig(
     .map((origin) => origin.trim())
     .filter(Boolean);
   const origins = listed.length > 0 ? listed : [`https://${rpId}`];
-  for (const origin of origins) assertOrigin(origin, rpId);
+  for (const origin of origins) {
+    assertOrigin(origin, rpId);
+    if (env.NODE_ENV === "production" && !origin.startsWith("https://")) {
+      throw new Error(
+        `WEBAUTHN_ORIGINS: „${origin}“ ist in Produktion nicht erlaubt; Passkeys gelten nur über https.`,
+      );
+    }
+  }
   return { rpId: rpId.toLowerCase(), rpName: totpIssuer(), origins };
 }
 
