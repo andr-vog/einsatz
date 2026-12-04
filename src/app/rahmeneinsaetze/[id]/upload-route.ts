@@ -26,9 +26,10 @@ const MAX_UPLOAD_REQUEST_BYTES =
  * Gemeinsamer Ablauf der Upload-Routen (KML-Datei, Bild-Overlay hinzufügen und
  * ersetzen): prüft Herkunft und Sitzung, bevor ein Byte gelesen wird, zählt
  * den Upload als Nutzung der Sitzung, verweigert mit 403, wer in diesem
- * Rahmeneinsatz nicht mitarbeiten darf, liest den Body höchstens bis 1 MB über
- * der Dateigrenze, führt `run` wie eine Rahmeneinsatz-Action aus und antwortet mit
- * `{}` oder `{ error }`. Ohne Sitzung 401 statt einer Umleitung, weil `fetch`
+ * Rahmeneinsatz nicht mitarbeiten darf, weist mit `refuseUnread` ab, was
+ * schon ohne die Datei feststeht (etwa ein Overlay, das es nicht gibt), liest
+ * den Body höchstens bis 1 MB über der Dateigrenze, führt `run` wie eine
+ * Rahmeneinsatz-Action aus und antwortet mit `{}` oder `{ error }`. Ohne Sitzung 401 statt einer Umleitung, weil `fetch`
  * einer Umleitung samt Body folgen würde.
  */
 export async function handleUpload(
@@ -36,6 +37,7 @@ export async function handleUpload(
   frameOperationId: string,
   messages: { tooLarge: string; failed: string },
   run: (db: Db, form: FormData, user: AuthenticatedUser) => Promise<string>,
+  refuseUnread?: (db: Db) => Promise<UploadRefusal | null>,
 ): Promise<Response> {
   if (!isSameOrigin(request.headers)) {
     return new Response(null, { status: 403 });
@@ -49,6 +51,10 @@ export async function handleUpload(
   }
   if (await isFrameOperationClosed(getDb(), frameOperationId)) {
     return Response.json({ error: FRAME_OPERATION_CLOSED }, { status: 409 });
+  }
+  const refusal = await refuseUnread?.(getDb());
+  if (refusal) {
+    return Response.json({ error: refusal.error }, { status: refusal.status });
   }
 
   let form: FormData;
@@ -69,6 +75,12 @@ export async function handleUpload(
   );
   if (error === undefined) return Response.json({});
   return Response.json({ error }, { status: unexpected ? 500 : 400 });
+}
+
+/** Eine Abweisung vor dem Lesen des Bodys: Meldung und HTTP-Status. */
+export interface UploadRefusal {
+  error: string;
+  status: number;
 }
 
 /** Meldungen der beiden Bild-Overlay-Routen (hinzufügen und ersetzen). */
