@@ -413,12 +413,19 @@ describe("adding and deleting a passkey", () => {
     expect(await addPasskey(PASSWORD)).toEqual({ error: RATE_LIMITED });
   });
 
-  it("deletes the account's own passkey", async () => {
+  it("deletes the account's own passkey and ends the other sessions, as after losing a device", async () => {
     state.forwardedFor = "198.51.100.74";
     await addPasskey(PASSWORD);
     const [passkey] = await listPasskeys(db, anna.id);
+    const lostPhone = await createSession(db, anna.id);
+
     expect(await actions.deletePasskeyAction(passkey.id, PASSWORD)).toEqual({});
+
     expect(await listPasskeys(db, anna.id)).toEqual([]);
+    expect(await findUserBySessionToken(db, lostPhone.token)).toBeNull();
+    expect(
+      await actions.passkeyRegistrationOptionsAction(PASSWORD),
+    ).toHaveProperty("options");
   });
 
   it("keeps the passkey without the current password", async () => {
