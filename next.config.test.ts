@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import { describe, expect, it } from "vitest";
 import nextConfig from "./next.config";
@@ -15,10 +16,19 @@ describe("security headers from next.config.ts", () => {
     expect(Object.fromEntries(response.headers)).toMatchObject({
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
-      "strict-transport-security": "max-age=31536000",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
       "permissions-policy": "geolocation=(self)",
       "x-frame-options": "DENY",
+      "x-robots-tag": "noindex, nofollow",
+      "cross-origin-opener-policy": "same-origin",
+      "cross-origin-resource-policy": "same-origin",
     });
+  });
+
+  it("asks crawlers to stay out, since tokens stand in some paths", () => {
+    expect(readFileSync("public/robots.txt", "utf8")).toBe(
+      "User-agent: *\nDisallow: /\n",
+    );
   });
 
   it("does not announce the framework with X-Powered-By", () => {
