@@ -34,6 +34,15 @@ export function traccarConfig(): TraccarConfig | null {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("TRACCAR_URL muss mit http:// oder https:// beginnen.");
   }
+  if (
+    parsed.protocol === "http:" &&
+    process.env.NODE_ENV === "production" &&
+    process.env.TRACCAR_ALLOW_HTTP !== "true"
+  ) {
+    throw new Error(
+      "TRACCAR_URL nutzt http://: Zugangsdaten und Positionen gingen unverschlüsselt über das Netz. Bitte https:// verwenden oder, nur in einem abgeschotteten internen Netz, TRACCAR_ALLOW_HTTP=true setzen.",
+    );
+  }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error(
       "TRACCAR_URL ist nur die Basis-URL; Zugangsdaten gehören in TRACCAR_TOKEN bzw. TRACCAR_USER und TRACCAR_PASSWORD.",

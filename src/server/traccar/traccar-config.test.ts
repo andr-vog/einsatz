@@ -11,6 +11,7 @@ function stub(env: Record<string, string>) {
     "TRACCAR_TOKEN",
     "TRACCAR_USER",
     "TRACCAR_PASSWORD",
+    "TRACCAR_ALLOW_HTTP",
   ]) {
     vi.stubEnv(name, env[name] ?? "");
   }
@@ -71,6 +72,22 @@ describe("traccarConfig", () => {
   it("does not repeat an invalid TRACCAR_URL, which may hold a secret", () => {
     stub({ TRACCAR_URL: "geheim token", TRACCAR_TOKEN: "t" });
     expect(() => traccarConfig()).not.toThrow(/geheim/);
+  });
+});
+
+describe("traccarConfig over http://", () => {
+  it("refuses http:// in production without TRACCAR_ALLOW_HTTP, without repeating the URL", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    stub({ TRACCAR_URL: "http://traccar:8082", TRACCAR_TOKEN: "t" });
+    expect(() => traccarConfig()).toThrow(/TRACCAR_ALLOW_HTTP=true/);
+    expect(() => traccarConfig()).not.toThrow(/traccar:8082/);
+  });
+
+  it("takes http:// in production once TRACCAR_ALLOW_HTTP is true", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    stub({ TRACCAR_URL: "http://traccar:8082", TRACCAR_TOKEN: "t" });
+    vi.stubEnv("TRACCAR_ALLOW_HTTP", "true");
+    expect(traccarConfig()?.url).toBe("http://traccar:8082");
   });
 });
 
