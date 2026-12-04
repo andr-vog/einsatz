@@ -29,3 +29,42 @@ export function openLiveConnection(
     else openByKey.set(key, remaining);
   };
 }
+
+const globalForEnders = globalThis as unknown as {
+  __einsatzLiveConnectionEnders?: Map<string, Set<() => void>>;
+};
+globalForEnders.__einsatzLiveConnectionEnders ??= new Map();
+const endersByKey = globalForEnders.__einsatzLiveConnectionEnders;
+
+/**
+ * Meldet eine offene Live-Verbindung unter `key` an, damit
+ * {@link endLiveConnections} sie sofort beenden kann (etwa beim Widerruf
+ * eines Ansichtslinks). Liefert die Abmeldung.
+ */
+export function onLiveConnectionsEnded(
+  key: string,
+  end: () => void,
+): () => void {
+  let enders = endersByKey.get(key);
+  if (!enders) {
+    enders = new Set();
+    endersByKey.set(key, enders);
+  }
+  const set = enders;
+  set.add(end);
+  return () => {
+    set.delete(end);
+    if (set.size === 0) endersByKey.delete(key);
+  };
+}
+
+/** Beendet sofort jede unter `key` angemeldete Live-Verbindung. */
+export function endLiveConnections(key: string): void {
+  for (const end of [...(endersByKey.get(key) ?? [])]) {
+    try {
+      end();
+    } catch {
+      // Eine kaputte Verbindung darf die übrigen nicht offen lassen.
+    }
+  }
+}

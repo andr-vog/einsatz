@@ -3,23 +3,33 @@ import { getDb } from "@/server/db/pg";
 import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
 import { openLiveConnection } from "@/server/events/live-connections";
 import { frameOperationEventStream } from "@/server/events/sse";
-import { resolveViewAccess } from "@/server/viewlinks/view-links";
+import { clientIp } from "@/server/http/client-ip";
+import {
+  onViewLinkEnded,
+  resolveViewAccess,
+} from "@/server/viewlinks/view-links";
 
 const LIVE_CONNECTIONS_PER_VIEW_LINK = 50;
+/** Über alle Ansichtslinks: so viele Live-Verbindungen je Adresse. */
+const LIVE_CONNECTIONS_PER_ADDRESS = 10;
 
 /** SSE-Strom für die read-only Ansichtslink-Ansicht; token- und status-gebunden wie der Zugang. */
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
   const { token } = await params;
   const access = await resolveViewAccess(getDb(), token);
   if (!access) return new NextResponse("Kein Zugang", { status: 403 });
-  const release = openLiveConnection(
-    `view:${token}`,
-    LIVE_CONNECTIONS_PER_VIEW_LINK,
+  const releaseAddress = openLiveConnection(
+    `view-address:${clientIp(request.headers)}`,
+    LIVE_CONNECTIONS_PER_ADDRESS,
   );
-  if (!release) {
+  const releaseLink =
+    releaseAddress &&
+    openLiveConnection(`view:${token}`, LIVE_CONNECTIONS_PER_VIEW_LINK);
+  if (!releaseAddress || !releaseLink) {
+    releaseAddress?.();
     return new NextResponse("Zu viele Live-Verbindungen", { status: 429 });
   }
   return frameOperationEventStream({
@@ -28,6 +38,10 @@ export async function GET(
     stillAllowed: async () =>
       (await resolveViewAccess(getDb(), token))?.frameOperationId ===
       access.frameOperationId,
-    onClose: release,
+    onClose: () => {
+      releaseLink();
+      releaseAddress();
+    },
+    subscribeEnd: (end) => onViewLinkEnded(token, access.frameOperationId, end),
   });
 }

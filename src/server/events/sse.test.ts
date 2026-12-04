@@ -197,4 +197,42 @@ describe("frameOperationEventStream", () => {
     expect(await readChunk(reader)).toBe("data: changed\n\n");
     await reader.cancel();
   });
+
+  it("ends at once when its end is signalled, and stops listening for it", async () => {
+    vi.useFakeTimers();
+    let signalEnd: () => void = () => {};
+    const stopListening = vi.fn();
+    const onClose = vi.fn();
+    const res = stream({
+      subscribeEnd: (end) => {
+        signalEnd = end;
+        return stopListening;
+      },
+      onClose,
+    });
+    const watched = watchEnd(res);
+
+    signalEnd();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(watched.endedAfter()).toBe(0);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(stopListening).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("ignores an end signalled after the stream was cancelled", async () => {
+    let signalEnd: () => void = () => {};
+    const onClose = vi.fn();
+    const res = stream({
+      subscribeEnd: (end) => {
+        signalEnd = end;
+        return () => {};
+      },
+      onClose,
+    });
+    await res.body!.cancel();
+    expect(() => signalEnd()).not.toThrow();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

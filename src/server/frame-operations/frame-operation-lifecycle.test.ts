@@ -13,7 +13,11 @@ import {
   listFrameOperationVehicles,
   releaseVehicle,
 } from "@/server/vehicles/frame-operation-vehicles";
-import { createViewLink, listViewLinks } from "@/server/viewlinks/view-links";
+import {
+  createViewLink,
+  listViewLinks,
+  onViewLinkEnded,
+} from "@/server/viewlinks/view-links";
 import { freshDb, raceBehindLock } from "@/test/db";
 import {
   createFrameOperation,
@@ -165,6 +169,29 @@ describe("closing a frame operation revokes its Ansichtslinks", () => {
       ["Leitstelle", "anna"],
       ["Stab", "anna"],
     ]);
+  });
+
+  it("ends the open Live-Verbindungen of its Ansichtslinks at once, also when not conducted", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Hochwasser" });
+    const link = await createViewLink(db, {
+      frameOperationId: op.id,
+      label: "",
+    });
+    const planned = await createFrameOperation(db, { name: "Vorbereitung" });
+    await db.query(
+      "UPDATE frame_operations SET status = 'planned' WHERE id = $1",
+      [planned.id],
+    );
+    const ended: string[] = [];
+    onViewLinkEnded(link.token, op.id, () => ended.push("aktiv"));
+    onViewLinkEnded("anderes-token", planned.id, () => ended.push("geplant"));
+
+    await closeFrameOperation(db, op.id, "anna");
+    expect(ended).toEqual(["aktiv"]);
+
+    await markFrameOperationNotConducted(db, planned.id, "anna");
+    expect(ended).toEqual(["aktiv", "geplant"]);
   });
 
   it("changes nothing when the frame operation is already closed", async () => {

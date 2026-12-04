@@ -8,20 +8,25 @@ const MAX_STREAM_MS = 60 * 60_000;
  * Heartbeat prüft der Strom mit `stillAllowed`, ob der Zugang noch besteht, und
  * endet sonst; spätestens nach einer Stunde endet er ohnehin (EventSource
  * verbindet neu und prüft dabei den Zugang wie beim ersten Öffnen). `onClose`
- * läuft genau einmal, wie auch immer der Strom endet. Dünne Streaming-Grenze.
+ * läuft genau einmal, wie auch immer der Strom endet. Mit `subscribeEnd` lässt
+ * sich der Strom von außen sofort beenden, etwa wenn der Zugang widerrufen
+ * wird. Dünne Streaming-Grenze.
  */
 export function frameOperationEventStream({
   subscribe,
   stillAllowed,
   onClose,
+  subscribeEnd,
 }: {
   subscribe: (notify: () => void) => () => void;
   stillAllowed: () => Promise<boolean>;
   onClose: () => void;
+  subscribeEnd?: (end: () => void) => () => void;
 }): Response {
   const encoder = new TextEncoder();
   const openedAt = Date.now();
   let unsubscribe: (() => void) | undefined;
+  let unsubscribeEnd: (() => void) | undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let torndown = false;
 
@@ -34,6 +39,7 @@ export function frameOperationEventStream({
     torndown = true;
     if (heartbeat) clearInterval(heartbeat);
     unsubscribe?.();
+    unsubscribeEnd?.();
     onClose();
   };
 
@@ -47,6 +53,7 @@ export function frameOperationEventStream({
         }
       };
       const end = () => {
+        if (torndown) return;
         cleanup();
         controller.close();
       };
@@ -62,6 +69,7 @@ export function frameOperationEventStream({
       // aufsetzen, sonst entstünden Abo/Heartbeat nach dem Abbau (Leck).
       if (torndown) return;
       unsubscribe = subscribe(() => enqueue("data: changed\n\n"));
+      unsubscribeEnd = subscribeEnd?.(end);
       heartbeat = setInterval(tick, HEARTBEAT_MS);
     },
     cancel() {

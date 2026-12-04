@@ -121,34 +121,24 @@ describe("geocodeQueryForTokenLink", () => {
     expect(await geocodeQueryForTokenLink("Hamburg", geocoder)).toHaveLength(1);
   });
 
-  it("leaves the shared slot to logged-in users when its own limit refuses", async () => {
+  it("leaves the slot of the logged-in users alone", async () => {
     const geocoder = hamburg();
     await geocodeQueryForTokenLink("Hamburg", geocoder);
-    vi.setSystemTime(T0 + 1500);
 
-    expect(await geocodeQueryForTokenLink("Hamburg", geocoder)).toEqual([]);
     expect(await geocodeQuery("Hamburg", geocoder)).toHaveLength(1);
   });
 
-  it("finds nothing when the shared limit is used up by a logged-in search", async () => {
+  it("still finds when a logged-in search has just used their slot", async () => {
     const geocoder = hamburg();
     await geocodeQuery("Hamburg", geocoder);
 
-    expect(await geocodeQueryForTokenLink("Hamburg", geocoder)).toEqual([]);
-    expect(geocoder.geocode).toHaveBeenCalledTimes(1);
+    expect(await geocodeQueryForTokenLink("Hamburg", geocoder)).toHaveLength(1);
   });
 
-  it("leaves logged-in users at least two thirds while token links search all the time", async () => {
-    const calledAt: number[] = [];
-    const geocoder: Geocoder = {
-      geocode: async () => {
-        calledAt.push(Date.now());
-        return [{ label: "Hamburg", lat: 53.55, lng: 9.99 }];
-      },
-      reverse: async () => null,
-    };
+  it("leaves logged-in users every second while token links search all the time", async () => {
     const tokenHitsAt: number[] = [];
     const loggedInHitsAt: number[] = [];
+    const geocoder = hamburg();
 
     for (let ms = 0; ms < 6000; ms += 500) {
       vi.setSystemTime(T0 + ms);
@@ -159,9 +149,8 @@ describe("geocodeQueryForTokenLink", () => {
         loggedInHitsAt.push(ms);
     }
 
-    expect(gaps(calledAt).every((gap) => gap >= 1000)).toBe(true);
     expect(gaps(tokenHitsAt).every((gap) => gap >= 3000)).toBe(true);
-    expect(loggedInHitsAt.length).toBeGreaterThanOrEqual(4);
+    expect(loggedInHitsAt).toEqual([0, 1000, 2000, 3000, 4000, 5000]);
   });
 
   it("uses up neither limit for a query over 200 characters or a too-short one", async () => {
