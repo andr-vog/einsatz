@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { getDb } from "@/server/db/pg";
+import { maintenanceDatabase } from "@/server/db/database-urls";
+import { openDb } from "@/server/db/pg";
 import {
   BackupError,
   createBackup,
@@ -26,10 +27,14 @@ const uploadsDir =
   process.env.UPLOADS_DIR ?? join(process.cwd(), "data", "uploads");
 const keep = Number(process.env.BACKUP_KEEP ?? "14");
 
+/**
+ * Sichern und Zurückspielen laufen als Eigentümer des Schemas
+ * (`MIGRATION_DATABASE_URL`, sonst `DATABASE_URL`): Zurückspielen legt
+ * Tabellen neu an, das darf die Laufzeit-Rolle nicht.
+ */
 function databaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new BackupError("DATABASE_URL fehlt.");
-  return url;
+  if (!process.env.DATABASE_URL) throw new BackupError("DATABASE_URL fehlt.");
+  return maintenanceDatabase(process.env).url;
 }
 
 async function named(name: string | undefined): Promise<string> {
@@ -59,7 +64,7 @@ async function main(): Promise<void> {
     );
     return;
   }
-  const db = getDb();
+  const db = openDb(databaseUrl());
   try {
     if (command === "create") {
       const dir = await createBackup({

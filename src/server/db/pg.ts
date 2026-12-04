@@ -24,3 +24,11 @@ export function getDb(): Db {
     },
   };
 }
+
+/**
+ * Eine eigene Verbindung für Kommandozeilen-Skripte, die nicht mit
+ * `DATABASE_URL` arbeiten (Migration und Backup als Eigentümer des Schemas).
+ */
+export function openDb(connectionString: string): Db {
+  return createPgDb(new Pool({ connectionString }));
+}

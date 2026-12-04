@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { insertUser } from "@/server/auth/users";
 import { resolveViewAccess } from "@/server/viewlinks/view-links";
-import { emptyDb } from "@/test/db";
+import { emptyDb, freshDb } from "@/test/db";
 import type { Db } from "./db";
-import { loadMigrations, migrate } from "./migrations";
+import { grantRuntimeAccess, loadMigrations, migrate } from "./migrations";
 
 describe("migrate", () => {
   it("creates the core tables", async () => {
@@ -540,5 +541,69 @@ describe("migrate", () => {
       ["Brand", "2026-11-02T10:00:00.000Z", "anna"],
       ["Abgesagt", "2026-11-03T10:00:00.000Z", "chef"],
     ]);
+  });
+});
+
+describe("the runtime role", () => {
+  /**
+   * Führt `sql` als `role` aus (SET LOCAL ROLE in einer Transaktion, die
+   * zurückgerollt wird) und liefert die Fehlermeldung, sonst `null`.
+   */
+  async function asRole(db: Db, role: string, sql: string) {
+    try {
+      await db.transaction(async (tx) => {
+        await tx.exec(`SET LOCAL ROLE ${role}`);
+        await tx.exec(sql);
+        throw new Error("ok");
+      });
+    } catch (error) {
+      const message = (error as Error).message;
+      return message === "ok" ? null : message;
+    }
+    return null;
+  }
+
+  it("may read and write every table but change no schema", async () => {
+    const db = await freshDb();
+    // Rollen gelten für den ganzen Server; ein eigener Name je Lauf.
+    const role = `einsatz_app_${randomUUID().slice(0, 8)}`;
+    await db.exec(`CREATE ROLE ${role} NOLOGIN`);
+    try {
+      await grantRuntimeAccess(db, role);
+
+      expect(
+        await asRole(
+          db,
+          role,
+          `INSERT INTO login_failures (username_lower, failed_at) VALUES ('x', now());
+           UPDATE login_failures SET username_lower = 'y';
+           SELECT count(*) FROM schema_migrations;
+           DELETE FROM login_failures;`,
+        ),
+      ).toBeNull();
+      expect(await asRole(db, role, "CREATE TABLE evil (id int)")).toMatch(
+        /permission denied/,
+      );
+      expect(
+        await asRole(db, role, "DROP TRIGGER users_undeletable ON users"),
+      ).toMatch(/must be owner/);
+      await insertUser(db, {
+        username: "anna",
+        passwordHash: "h",
+        role: "admin",
+      });
+      expect(await asRole(db, role, "DELETE FROM users")).toMatch(
+        /lassen sich nicht löschen/,
+      );
+    } finally {
+      await db.exec(`DROP OWNED BY ${role}; DROP ROLE ${role}`);
+    }
+  });
+
+  it("refuses a role name that is not a plain identifier", async () => {
+    const db = await freshDb();
+    await expect(grantRuntimeAccess(db, "x; DROP TABLE users")).rejects.toThrow(
+      /Rollenname/,
+    );
   });
 });
