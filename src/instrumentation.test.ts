@@ -16,6 +16,7 @@ beforeEach(() => {
   vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
   vi.stubEnv("W3W_API_KEY", "TESTKEY9");
   vi.stubEnv("WEBAUTHN_RP_ID", "einsatz.example.org");
+  vi.stubEnv("PROXY_SECRET", "test-proxy-secret");
 });
 
 afterEach(() => {
@@ -51,6 +52,14 @@ describe("server start-up", () => {
     vi.stubEnv("TRUSTED_PROXY_HOPS", "0");
     await register();
     expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("warns without PROXY_SECRET", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("PROXY_SECRET", "");
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await register();
+    expect(warned.mock.calls.join("\n")).toMatch(/PROXY_SECRET fehlt/);
   });
 
   it("warns about a database reached without TLS", async () => {
