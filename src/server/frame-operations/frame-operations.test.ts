@@ -69,6 +69,20 @@ describe("frame operations repository", () => {
     expect(reloaded?.defaultView).toEqual({ lat: 53.55, lng: 9.99, zoom: 13 });
   });
 
+  it("refuses a default view for a closed Rahmeneinsatz, even one closed meanwhile", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Hochwasser",
+      description: null,
+    });
+    await setFrameOperationStatus(db, op.id, "closed");
+
+    await expect(
+      setDefaultView(db, op.id, { lat: 53.55, lng: 9.99, zoom: 13 }),
+    ).rejects.toThrow("Der Rahmeneinsatz ist abgeschlossen.");
+    expect((await getFrameOperation(db, op.id))?.defaultView).toBeNull();
+  });
+
   it("stores only the position and zoom of a default view", async () => {
     const db = await freshDb();
     const op = await insertFrameOperation(db, {

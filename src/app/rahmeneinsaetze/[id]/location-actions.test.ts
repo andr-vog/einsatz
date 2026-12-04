@@ -212,3 +212,21 @@ describe("nearestAddressAction", () => {
     expect(state.reverseCalls).toEqual([HAMBURG]);
   });
 });
+
+describe("in a closed Rahmeneinsatz", () => {
+  it("asks no external service", async () => {
+    await actAs("fuehrung");
+    const op = await aFrameOperation();
+    await db().query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
+    const closed = { error: "Der Rahmeneinsatz ist abgeschlossen." };
+
+    expect(await what3wordsAtAction(op.id, HAMBURG)).toEqual(closed);
+    expect(await what3wordsPositionAction(op.id, "a.b.c")).toEqual(closed);
+    expect(await nearestAddressAction(op.id, HAMBURG)).toEqual(closed);
+    expect(state.w3wCalls).toEqual([]);
+    expect(state.reverseCalls).toEqual([]);
+  });
+});

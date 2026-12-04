@@ -153,7 +153,10 @@ export function assertMapView(view: MapView): void {
   }
 }
 
-/** Setzt den serverseitigen Standard-Kartenausschnitt eines Rahmeneinsatzes. */
+/**
+ * Setzt den serverseitigen Standard-Kartenausschnitt eines Rahmeneinsatzes;
+ * nicht mehr nach dem Abschluss, auch nicht, wenn der gleichzeitig kommt.
+ */
 export async function setDefaultView(
   db: Queryable,
   id: string,
@@ -162,10 +165,26 @@ export async function setDefaultView(
   assertUuid(id);
   assertMapView(view);
   const { lat, lng, zoom } = view;
-  await db.query(
-    "UPDATE frame_operations SET default_view = $2 WHERE id = $1",
+  const { rows } = await db.query(
+    `UPDATE frame_operations SET default_view = $2
+      WHERE id = $1 AND status <> 'closed' RETURNING id`,
     [id, JSON.stringify({ lat, lng, zoom })],
   );
+  if (rows.length === 0 && (await frameOperationIsClosed(db, id))) {
+    throw new ValidationError(FRAME_OPERATION_CLOSED);
+  }
+}
+
+/** Ob der Rahmeneinsatz abgeschlossen ist; ein unbekannter ist es nicht. */
+export async function frameOperationIsClosed(
+  db: Queryable,
+  id: string,
+): Promise<boolean> {
+  const { rows } = await db.query<{ status: string }>(
+    "SELECT status FROM frame_operations WHERE id = $1",
+    [id],
+  );
+  return rows[0]?.status === "closed";
 }
 
 /**

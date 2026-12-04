@@ -92,6 +92,20 @@ expectForeignObjectsRejected(
 );
 
 describe("geocodeAddressAction", () => {
+  it("asks Photon nothing for a closed Rahmeneinsatz", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    await db().query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
+    expect(await geocodeAddressAction(op.id, "Hamburg")).toEqual([]);
+    expect(state.photonQueries).toEqual([]);
+  });
+
   it("finds the address Photon finds", async () => {
     await actAs("fuehrung");
 

@@ -20,12 +20,17 @@ export async function assignMemberAction(
   );
 }
 
+/** Entzieht eine Zuweisung; auch nach dem Abschluss, damit der Zugang endet. */
 export async function unassignMemberAction(
   frameOperationId: string,
   userId: string,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    {
+      right: "einsätze-führen",
+      frameOperation: frameOperationId,
+      whenClosed: true,
+    },
     async (db, user) => {
       await unassignMember(db, frameOperationId, userId, user.username);
       return frameOperationId;

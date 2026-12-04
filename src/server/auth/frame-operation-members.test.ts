@@ -121,7 +121,7 @@ describe("unassignMember", () => {
 });
 
 describe("unassignMember in a closed Rahmeneinsatz", () => {
-  it("refuses and keeps the Zuweisung", async () => {
+  it("takes the Zuweisung back, so access ends after the end as well", async () => {
     const { db, op } = await setup();
     const carla = await aUser(db, "carla");
     await assignMember(db, op.id, carla.id, "anna");
@@ -130,10 +130,12 @@ describe("unassignMember in a closed Rahmeneinsatz", () => {
       [op.id],
     );
 
-    await expect(unassignMember(db, op.id, carla.id, "anna")).rejects.toThrow(
-      "Der Rahmeneinsatz ist abgeschlossen.",
+    await unassignMember(db, op.id, carla.id, "anna");
+
+    expect(await isMember(db, op.id, carla.id)).toBe(false);
+    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toContain(
+      "Zuweisung von Nutzer „carla“ entzogen",
     );
-    expect(await isMember(db, op.id, carla.id)).toBe(true);
   });
 });
 

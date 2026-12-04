@@ -116,7 +116,12 @@ export async function unassignMember(
   assertUuid(frameOperationId);
   assertUuid(userId);
   await db.transaction(async (tx) => {
-    await lockRunningFrameOperation(tx, frameOperationId);
+    // Auch nach dem Abschluss: Der Zugang soll enden können.
+    const { rows: found } = await tx.query(
+      "SELECT 1 FROM frame_operations WHERE id = $1 FOR SHARE",
+      [frameOperationId],
+    );
+    if (!found[0]) throw new ValidationError("Rahmeneinsatz nicht gefunden.");
     const { rows } = await tx.query<{ username: string }>(
       `DELETE FROM frame_operation_members m USING users u
         WHERE m.frame_operation_id = $1 AND m.user_id = $2 AND u.id = m.user_id
