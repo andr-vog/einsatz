@@ -29,6 +29,23 @@ describe("maintenanceDatabase", () => {
     ).toBeNull();
   });
 
+  it("refuses two URLs that point to different databases", () => {
+    // Etwa eine Probe-Wiederherstellung, die nur DATABASE_URL umbiegt: Sie
+    // darf nicht in die echte Datenbank aus MIGRATION_DATABASE_URL schreiben.
+    expect(() =>
+      maintenanceDatabase({
+        DATABASE_URL: "postgres://einsatz:pw@db:5432/einsatz_probe",
+        MIGRATION_DATABASE_URL: "postgres://einsatz:pw@db:5432/einsatz",
+      }),
+    ).toThrow(/dieselbe Datenbank/);
+    expect(() =>
+      maintenanceDatabase({
+        DATABASE_URL: "postgres://einsatz_app:pw@other:5432/einsatz",
+        MIGRATION_DATABASE_URL: "postgres://einsatz:pw@db:5432/einsatz",
+      }),
+    ).toThrow(/dieselbe Datenbank/);
+  });
+
   it("needs DATABASE_URL", () => {
     expect(() => maintenanceDatabase({})).toThrow(/DATABASE_URL/);
   });

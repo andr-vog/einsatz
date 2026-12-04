@@ -12,8 +12,20 @@ export function maintenanceDatabase(env: Record<string, string | undefined>): {
   const runtime = env.DATABASE_URL;
   if (!runtime) throw new Error("DATABASE_URL ist nicht gesetzt.");
   const owner = env.MIGRATION_DATABASE_URL || runtime;
-  const runtimeUser = decodeURIComponent(new URL(runtime).username);
-  const ownerUser = decodeURIComponent(new URL(owner).username);
+  const runtimeUrl = new URL(runtime);
+  const ownerUrl = new URL(owner);
+  // Wer nur DATABASE_URL umbiegt (etwa für eine Probe-Wiederherstellung),
+  // soll nicht unbemerkt in der Datenbank aus MIGRATION_DATABASE_URL landen.
+  if (
+    runtimeUrl.host !== ownerUrl.host ||
+    runtimeUrl.pathname !== ownerUrl.pathname
+  ) {
+    throw new Error(
+      "DATABASE_URL und MIGRATION_DATABASE_URL müssen auf dieselbe Datenbank zeigen (Host, Port, Name).",
+    );
+  }
+  const runtimeUser = decodeURIComponent(runtimeUrl.username);
+  const ownerUser = decodeURIComponent(ownerUrl.username);
   return {
     url: owner,
     runtimeRole: runtimeUser && runtimeUser !== ownerUser ? runtimeUser : null,
