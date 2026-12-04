@@ -14,6 +14,14 @@ tsconfig.tsbuildinfo
 .env.*
 !.env.example
 
+# Tests und Testhilfen: zum Bauen und Betreiben nicht nötig
+**/*.test.ts
+**/*.test.tsx
+**/*.fixtures.ts
+**/*.fixtures.tsx
+src/test
+scripts/ci
+
 # Dev-/Doku-Dateien, die zum Bauen und Betreiben nicht gebraucht werden
 docs
 scripts/dev

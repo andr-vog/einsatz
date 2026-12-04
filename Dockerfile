@@ -1,6 +1,9 @@
-ARG NODE_VERSION=24.21.0
+# Basis-Image per Digest gepinnt: Ein Tag lässt sich umhängen, der Digest
+# nicht. Beim Node-Update beides anpassen (Digest des Multi-Arch-Index:
+# `docker buildx imagetools inspect node:<version>-alpine`).
+ARG NODE_IMAGE=node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
 
-FROM node:${NODE_VERSION}-alpine AS builder
+FROM ${NODE_IMAGE} AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -10,7 +13,7 @@ COPY . .
 # übertragen.
 RUN npm run build && rm -rf .next/cache
 
-FROM node:${NODE_VERSION}-alpine AS runner
+FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 # pg_dump/pg_restore für `npm run backup`, in der Version des Servers.
