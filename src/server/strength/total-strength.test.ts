@@ -48,13 +48,17 @@ async function report(
   await db.transaction((tx) =>
     recordStrengthReport(tx, { stationId, values, author: "bernd" }),
   );
-  await db.query(
-    `UPDATE journal_entries SET created_at = $1
-      WHERE id = (SELECT journal_entry_id FROM strength_reports
-                   JOIN journal_entries e ON e.id = journal_entry_id
-                  ORDER BY e.number DESC LIMIT 1)`,
-    [reportedAt],
-  );
+  // Die Zeit eines ETB-Eintrags ändert nur der Test, am Schutz-Trigger vorbei.
+  await db.transaction(async (tx) => {
+    await tx.query("SET LOCAL session_replication_role = replica");
+    await tx.query(
+      `UPDATE journal_entries SET created_at = $1
+        WHERE id = (SELECT journal_entry_id FROM strength_reports
+                     JOIN journal_entries e ON e.id = journal_entry_id
+                    ORDER BY e.number DESC LIMIT 1)`,
+      [reportedAt],
+    );
+  });
 }
 
 const lastEntry = async (db: TestDb, frameOperationId: string) =>
