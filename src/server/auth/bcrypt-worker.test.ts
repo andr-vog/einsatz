@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 
 // Die Test-Einrichtung (`src/test/fast-bcrypt.ts`) ersetzt dieses Modul durch
@@ -58,4 +60,22 @@ describe("bcrypt off the event loop", () => {
     );
     expect(await bcryptCompare("x", "kein-hash")).toBe(false);
   });
+});
+
+describe("a script that uses bcrypt", () => {
+  // Wie `npm run db:seed`: Nach getaner Arbeit muss der Prozess von selbst
+  // enden, sonst startet der Container nie den Server. Er darf aber auch
+  // nicht enden, solange ein Hash noch rechnet.
+  it("waits for the hash and then exits on its own", async () => {
+    const script = `
+      const { bcryptHash } = require("./src/server/auth/bcrypt-worker.ts");
+      bcryptHash("correct horse battery", 4).then((h) => console.log(h.slice(0, 7)));
+    `;
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ["--import", "tsx", "-e", script],
+      { timeout: 15_000 },
+    );
+    expect(stdout.trim()).toBe("$2b$04$");
+  }, 20_000);
 });

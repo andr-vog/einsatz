@@ -52,13 +52,12 @@ function spawn(slot: number, pool: (PoolWorker | null)[]): PoolWorker {
     eval: true,
     workerData: { bcryptPath: bcryptPath() },
   });
-  // Ein Worker hält den Prozess nicht am Leben.
-  worker.unref();
   const entry: PoolWorker = { worker, jobs: new Map() };
   worker.on("message", ({ id, result, error }) => {
     const job = entry.jobs.get(id);
     if (!job) return;
     entry.jobs.delete(id);
+    if (entry.jobs.size === 0) worker.unref();
     if (error !== undefined) job.reject(new Error(error));
     else job.resolve(result);
   });
@@ -71,6 +70,10 @@ function spawn(slot: number, pool: (PoolWorker | null)[]): PoolWorker {
   worker.on("exit", (code) =>
     fail(new Error(`bcrypt-Worker beendet (${code}).`)),
   );
+  // Ein Worker ohne Auftrag hält den Prozess nicht am Leben, sonst endet
+  // etwa `npm run db:seed` nie. Erst nach `on("message")`: Das Anmelden des
+  // Listeners hält den Kanal sonst wieder fest.
+  worker.unref();
   return entry;
 }
 
@@ -94,6 +97,8 @@ function run(
   const entry = pickWorker();
   const id = nextId++;
   return new Promise((resolve, reject) => {
+    // Solange ein Auftrag rechnet, darf der Prozess nicht enden.
+    if (entry.jobs.size === 0) entry.worker.ref();
     entry.jobs.set(id, { resolve, reject });
     entry.worker.postMessage({ id, op, password, hashOrCost });
   });
