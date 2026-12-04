@@ -138,14 +138,15 @@ Einrichtung einer Authenticator-App.
 
 | Variable           | Zweck |
 | ------------------ | ----- |
-| `DATABASE_URL`     | Verbindungs-URL zu PostgreSQL. |
+| `DATABASE_URL`     | Verbindungs-URL zu PostgreSQL. Liegt die Datenbank nicht auf derselben Maschine, mit `?sslmode=verify-full` (CA über `sslrootcert=…` oder `PGSSLROOTCERT`): Ohne `sslmode` spricht `pg` Klartext, und jeder Container im selben Docker-Netz könnte mitlesen. In Produktion warnt der Start dann (auch für `MIGRATION_DATABASE_URL`). |
 | `ADMIN_USERNAME`   | Benutzername des ersten Admins, angelegt von `npm run db:seed`. Nur nötig, solange es keine Benutzer gibt. |
 | `ADMIN_PASSWORD`   | Passwort des ersten Admins. Nur nötig, solange es keine Benutzer gibt. Passwortregeln siehe unten. |
 | `MAPTILER_API_KEY` | MapTiler-Schlüssel für die Kartenkacheln. In Produktion Pflicht, sonst startet die App nicht. In der Entwicklung wird der öffentliche OSM-Kachelserver verwendet. |
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
 | `BACKUP_DIR`       | Optional. Ablage der Sicherungen von `npm run backup`; Standard `data/backups`, im Container `/data/backups`. |
 | `BACKUP_KEEP`      | Optional. Wie viele Sicherungen `npm run backup` behält, Standard 14. |
-| `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`, ohne Zugangsdaten oder Query. Ohne sie sind die Traccar-Funktionen ausgeblendet. `http://` nur im abgeschotteten internen Netz; in Produktion warnt der Start sonst. Traccar nimmt den Token für die Sitzung nur als Query-Parameter an (`/api/session?token=…`); Zugriffslogs auf dem Weg dorthin sollten Query-Strings daher nicht mitschreiben. |
+| `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`, ohne Zugangsdaten oder Query. Ohne sie sind die Traccar-Funktionen ausgeblendet. `http://` nimmt die App in Produktion nur mit `TRACCAR_ALLOW_HTTP=true` an, gedacht für ein abgeschottetes internes Netz; sonst bleibt Traccar aus und Admins sehen den Grund. Traccar nimmt den Token für die Sitzung nur als Query-Parameter an (`/api/session?token=…`), er steht damit in Traccars Zugriffslog. Mit `TRACCAR_USER` und `TRACCAR_PASSWORD` geht die Anmeldung im POST-Body, nicht in der URL. |
+| `TRACCAR_ALLOW_HTTP` | Optional. `true` erlaubt `http://` für `TRACCAR_URL` in Produktion. |
 | `TRACCAR_TOKEN`    | Traccar-Zugriffstoken. Nötig mit `TRACCAR_URL`, außer `TRACCAR_USER` und `TRACCAR_PASSWORD` sind gesetzt. |
 | `TRACCAR_USER`, `TRACCAR_PASSWORD` | Traccar-Anmeldung statt `TRACCAR_TOKEN`. |
 | `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt und die Wiederherstellungscodes als HMAC in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |

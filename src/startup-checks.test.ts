@@ -4,6 +4,7 @@ import {
   checkProxySettings,
   refuseToStartWithoutAuthKey,
   refuseToStartWithoutTiles,
+  warnAboutPlainDatabase,
   warnAboutPlainTraccar,
   warnWithoutWhat3Words,
 } from "./startup-checks";
@@ -125,6 +126,7 @@ describe("warnAboutPlainTraccar", () => {
     vi.stubEnv("TRACCAR_TOKEN", "SECRET42");
     vi.stubEnv("TRACCAR_USER", "");
     vi.stubEnv("TRACCAR_PASSWORD", "");
+    vi.stubEnv("TRACCAR_ALLOW_HTTP", "true");
   }
 
   it("warns in production about a Traccar reached over http://, without the token", () => {
@@ -154,6 +156,54 @@ describe("warnAboutPlainTraccar", () => {
     traccarAt("kaputt");
     warnAboutPlainTraccar();
     expect(exit).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalled();
+  });
+});
+
+describe("warnAboutPlainDatabase", () => {
+  it.each([
+    ["DATABASE_URL", "postgres://app:geheim@db:5432/einsatz"],
+    ["DATABASE_URL", "postgres://app:geheim@db:5432/einsatz?sslmode=disable"],
+    ["DATABASE_URL", "postgres://app:geheim@db:5432/einsatz?sslmode=prefer"],
+    ["MIGRATION_DATABASE_URL", "postgres://owner:geheim@db/einsatz"],
+  ])(
+    "warns in production about %s without TLS, without the password",
+    (name, url) => {
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.stubEnv("DATABASE_URL", "postgres://localhost/einsatz");
+      vi.stubEnv("MIGRATION_DATABASE_URL", "");
+      vi.stubEnv(name, url);
+      warnAboutPlainDatabase();
+      expect(String(warned.mock.calls[0])).toMatch(
+        new RegExp(`${name}.*sslmode=verify-full`),
+      );
+      expect(String(warned.mock.calls[0])).not.toMatch(/geheim/);
+      expect(exit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      "TLS with verification",
+      "postgres://app:x@db/einsatz?sslmode=verify-full",
+    ],
+    ["TLS", "postgres://app:x@db/einsatz?sslmode=require"],
+    ["the same machine", "postgres://app:x@localhost:5432/einsatz"],
+    ["a Unix socket", "postgres://app:x@/einsatz?host=/run/postgresql"],
+    ["no URL", ""],
+  ])("says nothing with %s", (_, url) => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("DATABASE_URL", url);
+    vi.stubEnv("MIGRATION_DATABASE_URL", "");
+    warnAboutPlainDatabase();
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("says nothing outside production", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DATABASE_URL", "postgres://app:x@db/einsatz");
+    warnAboutPlainDatabase();
     expect(warned).not.toHaveBeenCalled();
   });
 });

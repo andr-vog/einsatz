@@ -87,3 +87,38 @@ export function warnAboutPlainTraccar() {
   const warning = config && plainTraccarWarning(config);
   if (warning) console.warn(warning);
 }
+
+/** sslmode-Werte, mit denen `pg` die Verbindung per TLS aufbaut. */
+const TLS_MODES = new Set(["require", "verify-ca", "verify-full", "no-verify"]);
+
+/**
+ * Warns in production about a database reached without TLS over the network:
+ * without `sslmode` in the URL, `pg` talks in the clear, and any container in
+ * the same Docker network could read passwords hashes and ETB along. The
+ * machine itself (localhost, Unix socket) is fine. The URL itself, which holds
+ * a password, is never logged.
+ */
+export function warnAboutPlainDatabase() {
+  if (process.env.NODE_ENV !== "production") return;
+  for (const name of ["DATABASE_URL", "MIGRATION_DATABASE_URL"]) {
+    const raw = process.env[name];
+    if (!raw) continue;
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      continue;
+    }
+    const host = url.searchParams.get("host") ?? url.hostname;
+    const local =
+      host === "" ||
+      host.startsWith("/") ||
+      ["localhost", "127.0.0.1", "[::1]", "::1"].includes(host);
+    if (local || TLS_MODES.has(url.searchParams.get("sslmode") ?? "")) {
+      continue;
+    }
+    console.warn(
+      `${name} nutzt kein TLS: Die Verbindung zur Datenbank geht unverschlüsselt über das Netz. Mit sslmode=verify-full in der URL (und dem CA-Zertifikat über PGSSLROOTCERT bzw. sslrootcert) ist sie verschlüsselt und der Server geprüft.`,
+    );
+  }
+}

@@ -53,6 +53,14 @@ describe("server start-up", () => {
     expect(exit).toHaveBeenCalledWith(1);
   });
 
+  it("warns about a database reached without TLS", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("DATABASE_URL", "postgres://app:x@db/einsatz");
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await register();
+    expect(warned.mock.calls.join("\n")).toMatch(/DATABASE_URL nutzt kein TLS/);
+  });
+
   it("starts the Traccar feed in Node.js", async () => {
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     await register();
