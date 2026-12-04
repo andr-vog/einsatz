@@ -43,20 +43,41 @@ export async function createAccountAction(
   );
 }
 
+/**
+ * Ändert die Rolle eines anderen Kontos. Die eigene nicht: Wer eine fremde
+ * Admin-Sitzung übernommen hat, soll sich nicht selbst unbemerkt umstellen,
+ * und ein Admin sperrt sich so nicht versehentlich aus.
+ */
 export async function setRoleAction(
   id: string,
   role: Role,
 ): Promise<ActionResult> {
-  return guarded((admin) => setRole(getDb(), id, role, admin.username));
+  return guarded((admin) => {
+    if (id === admin.id) {
+      throw new ValidationError(
+        "Die eigene Rolle lässt sich nicht ändern; das macht ein anderer Admin.",
+      );
+    }
+    return setRole(getDb(), id, role, admin.username);
+  });
 }
 
+/**
+ * Setzt das Passwort eines anderen Kontos zurück. Das eigene ändert ein Admin
+ * auf der Kontoseite, mit dem aktuellen Passwort.
+ */
 export async function resetPasswordAction(
   id: string,
   password: string,
 ): Promise<ActionResult> {
-  return guarded((admin) =>
-    resetPassword(getDb(), id, password, admin.username),
-  );
+  return guarded((admin) => {
+    if (id === admin.id) {
+      throw new ValidationError(
+        "Das eigene Passwort lässt sich hier nicht zurücksetzen; bitte auf der Kontoseite ändern.",
+      );
+    }
+    return resetPassword(getDb(), id, password, admin.username);
+  });
 }
 
 export async function setAccountActiveAction(

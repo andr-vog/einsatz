@@ -8,6 +8,7 @@ import { findUserBySessionToken } from "@/server/auth/sessions";
 import { hasTotp } from "@/server/auth/totp";
 import { insertUser, type User } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
+import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -137,12 +138,18 @@ expectBadCallsRejected(
     changePasswordAction: UNREADABLE_FORMS,
     logoutAction: "takes no input",
     logoutOtherSessionsAction: "takes no input",
-    startTotpSetupAction: "takes no input",
+    startTotpSetupAction: [
+      rejects(
+        "a current password that is not text",
+        "Das aktuelle Passwort muss Text sein.",
+        () => actions.startTotpSetupAction(42 as Bad),
+      ),
+    ],
     confirmTotpSetupAction: codeCalls(actions.confirmTotpSetupAction),
-    regenerateRecoveryCodesAction: codeCalls(
+    regenerateRecoveryCodesAction: confirmedCodeCalls(
       actions.regenerateRecoveryCodesAction,
     ),
-    disableTotpAction: codeCalls(actions.disableTotpAction),
+    disableTotpAction: confirmedCodeCalls(actions.disableTotpAction),
     passkeyRegistrationOptionsAction: [
       rejects(
         "a current password that is not text",
@@ -186,6 +193,20 @@ expectBadCallsRejected(
   },
   { db: () => db, actAs },
 );
+
+/** Like {@link codeCalls}, for a form that also asks for the current password. */
+function confirmedCodeCalls(
+  action: (prev: object, formData: FormData) => Promise<unknown>,
+): BadCall[] {
+  return [
+    ...codeCalls(action),
+    rejects(
+      "a current password as a file",
+      "Das aktuelle Passwort muss Text sein.",
+      () => action({}, form({ code: "123456", currentPassword: aFile() })),
+    ),
+  ];
+}
 
 /** Bad calls of an action that takes a form with a TOTP code. */
 function codeCalls(
@@ -323,8 +344,12 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
   const nowCode = (secret: string) =>
     generateSync({ secret, epoch: Math.floor(Date.now() / 1000) });
 
+  let setUps = 0;
   async function setUp() {
-    const started = await actions.startTotpSetupAction();
+    // Eine eigene Adresse je Einrichtung: Das Passwort zählt gegen das
+    // prozessweite Login-Limit.
+    state.forwardedFor = `198.51.100.${200 + setUps++}`;
+    const started = await actions.startTotpSetupAction(PASSWORD);
     if (!started.secret) throw new Error("no secret");
     state.forwardedFor = "198.51.100.70";
     const confirmed = await actions.confirmTotpSetupAction(
@@ -338,23 +363,62 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
     const { confirmed } = await setUp();
     expect(confirmed.recoveryCodes).toHaveLength(10);
     expect(await hasTotp(db, anna.id)).toBe(true);
-    expect(await actions.startTotpSetupAction()).toEqual({
+    expect(await actions.startTotpSetupAction(PASSWORD)).toEqual({
       error: "Die Zwei-Faktor-Anmeldung ist schon eingerichtet.",
     });
+  });
+
+  it("starts no setup without the current password, and records the failure", async () => {
+    state.forwardedFor = "198.51.100.76";
+    expect(await actions.startTotpSetupAction("not-my-password")).toEqual({
+      error: "Das aktuelle Passwort ist nicht korrekt.",
+    });
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "anmeldung-fehlgeschlagen",
+      text: "Bestätigung des Passworts von „anna“ fehlgeschlagen",
+    });
+  });
+
+  it("asks for the current password before new recovery codes or switching off", async () => {
+    const { secret } = await setUp();
+    await db.query("UPDATE users SET role = 'mitarbeit' WHERE id = $1", [
+      anna.id,
+    ]);
+    state.forwardedFor = "198.51.100.77";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 30_000);
+    const code = nowCode(secret);
+    expect(
+      await actions.regenerateRecoveryCodesAction(
+        {},
+        form({ code, currentPassword: "not-my-password" }),
+      ),
+    ).toEqual({ error: "Das aktuelle Passwort ist nicht korrekt." });
+    expect(
+      await actions.disableTotpAction(
+        {},
+        form({ code, currentPassword: "not-my-password" }),
+      ),
+    ).toEqual({ error: "Das aktuelle Passwort ist nicht korrekt." });
+    vi.useRealTimers();
+    expect(await hasTotp(db, anna.id)).toBe(true);
   });
 
   it("replaces the recovery codes only with a valid code", async () => {
     const { secret } = await setUp();
     state.forwardedFor = "198.51.100.71";
     expect(
-      await actions.regenerateRecoveryCodesAction({}, form({ code: "000000" })),
+      await actions.regenerateRecoveryCodesAction(
+        {},
+        form({ code: "000000", currentPassword: PASSWORD }),
+      ),
     ).toEqual({ error: "Der Code stimmt nicht." });
     // Der Code der Einrichtung gilt nicht noch einmal; erst der nächste.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 30_000);
     const result = await actions.regenerateRecoveryCodesAction(
       {},
-      form({ code: nowCode(secret) }),
+      form({ code: nowCode(secret), currentPassword: PASSWORD }),
     );
     vi.useRealTimers();
     expect(result.recoveryCodes).toHaveLength(10);
@@ -365,7 +429,10 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 30_000);
     expect(
-      await actions.disableTotpAction({}, form({ code: nowCode(secret) })),
+      await actions.disableTotpAction(
+        {},
+        form({ code: nowCode(secret), currentPassword: PASSWORD }),
+      ),
     ).toEqual({
       error:
         "Für dieses Konto ist die Zwei-Faktor-Anmeldung Pflicht; abschalten kann sie nur ein Admin per Zurücksetzen.",
@@ -377,7 +444,10 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
     const other = await createSession(db, anna.id);
     vi.setSystemTime(Date.now() + 30_000);
     expect(
-      await actions.disableTotpAction({}, form({ code: nowCode(secret) })),
+      await actions.disableTotpAction(
+        {},
+        form({ code: nowCode(secret), currentPassword: PASSWORD }),
+      ),
     ).toEqual({ disabled: true });
     vi.useRealTimers();
     expect(await hasTotp(db, anna.id)).toBe(false);

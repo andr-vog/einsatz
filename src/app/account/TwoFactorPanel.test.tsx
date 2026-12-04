@@ -22,6 +22,15 @@ function setup(over: Partial<TwoFactorPanelProps> = {}) {
   return props;
 }
 
+/** Startet die Einrichtung mit dem aktuellen Passwort. */
+async function startSetup() {
+  await userEvent.type(
+    screen.getByLabelText("Aktuelles Passwort zum Einrichten"),
+    "my-password",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+}
+
 function renderPanel(over: Partial<TwoFactorPanelProps>) {
   return render(
     <TwoFactorPanel
@@ -57,6 +66,18 @@ describe("TwoFactorPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("asks for the current password to switch off", () => {
+    setup();
+    expect(
+      screen.getByLabelText("Aktuelles Passwort zum Abschalten"),
+    ).toHaveAttribute("name", "currentPassword");
+    expect(
+      screen.getByLabelText(
+        "Aktuelles Passwort für neue Wiederherstellungscodes",
+      ),
+    ).toHaveAttribute("name", "currentPassword");
+  });
+
   it("offers switching off only where it is not required", () => {
     setup({ required: true });
     expect(screen.queryByRole("button", { name: "Abschalten" })).toBeNull();
@@ -80,6 +101,12 @@ describe("TwoFactorPanel", () => {
         "Code aus der App für neue Wiederherstellungscodes",
       ),
       "123456",
+    );
+    await userEvent.type(
+      screen.getByLabelText(
+        "Aktuelles Passwort für neue Wiederherstellungscodes",
+      ),
+      "my-password",
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Neue Codes erzeugen" }),
@@ -109,7 +136,7 @@ describe("TwoFactorPanel", () => {
         ),
       }),
     });
-    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+    await startSetup();
     await userEvent.type(
       await screen.findByLabelText(/Code aus der App/),
       "123456",
@@ -132,8 +159,8 @@ describe("TwoFactorPanel", () => {
       recoveryCodesLeft: 0,
     });
     expect(screen.getByText(/Nicht eingerichtet\./)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
-    expect(props.onStart).toHaveBeenCalled();
+    await startSetup();
+    expect(props.onStart).toHaveBeenCalledWith("my-password");
     expect(await screen.findByTestId("totp-secret")).toHaveTextContent(
       "JBSWY3DPEHPK3PXP",
     );
@@ -147,7 +174,7 @@ describe("TwoFactorPanel", () => {
       setupAction: vi.fn(async () => ({ recoveryCodes: ["AAAA-BBBB-CC"] })),
     });
     const frames = () => container.querySelectorAll(".mantine-Paper-root");
-    await userEvent.click(screen.getByRole("button", { name: "Einrichten" }));
+    await startSetup();
     await screen.findByTestId("totp-secret");
 
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([

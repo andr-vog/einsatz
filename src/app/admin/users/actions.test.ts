@@ -21,7 +21,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { listPasskeys } from "@/server/auth/passkeys";
-import { findUserByUsername } from "@/server/auth/users";
+import { findUserBySessionToken } from "@/server/auth/sessions";
+import { findUserById, findUserByUsername } from "@/server/auth/users";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -206,6 +207,32 @@ describe("removePasskeyAction", () => {
 
     expect(await actions.removePasskeyAction(bob.id, passkey.id)).toEqual({});
     expect(await listPasskeys(db, bob.id)).toEqual([]);
+  });
+});
+
+describe("the admin's own account", () => {
+  async function ownId() {
+    const me = await findUserBySessionToken(db, state.token ?? "");
+    if (!me) throw new Error("not signed in");
+    return me.id;
+  }
+
+  it("keeps its role: an admin changes it through another admin", async () => {
+    await createAccountAction("vize", PASSWORD, "admin");
+    const id = await ownId();
+    expect(await setRoleAction(id, "fuehrung")).toEqual({
+      error:
+        "Die eigene Rolle lässt sich nicht ändern; das macht ein anderer Admin.",
+    });
+    expect((await findUserById(db, id))?.role).toBe("admin");
+  });
+
+  it("gets no password reset; the own password changes on the Konto page with the current one", async () => {
+    const id = await ownId();
+    expect(await resetPasswordAction(id, NEW_PASSWORD)).toEqual({
+      error:
+        "Das eigene Passwort lässt sich hier nicht zurücksetzen; bitte auf der Kontoseite ändern.",
+    });
   });
 });
 

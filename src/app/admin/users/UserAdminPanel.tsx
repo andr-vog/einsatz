@@ -254,21 +254,23 @@ export function UserAdminPanel({
                 )}
               </Group>
               <Group gap="xs">
-                <NativeSelect
-                  size="xs"
-                  aria-label={`Rolle von ${account.username}`}
-                  data={roleOptions(account.role)}
-                  value={account.role}
-                  disabled={pending}
-                  onChange={(e) => {
-                    setError(null);
-                    setRoleChange({
-                      account,
-                      role: e.currentTarget.value as Role,
-                    });
-                    setRoleChangeAsked(true);
-                  }}
-                />
+                {account.id !== currentUserId && (
+                  <NativeSelect
+                    size="xs"
+                    aria-label={`Rolle von ${account.username}`}
+                    data={roleOptions(account.role)}
+                    value={account.role}
+                    disabled={pending}
+                    onChange={(e) => {
+                      setError(null);
+                      setRoleChange({
+                        account,
+                        role: e.currentTarget.value as Role,
+                      });
+                      setRoleChangeAsked(true);
+                    }}
+                  />
+                )}
                 {account.twoFactor && account.id !== currentUserId && (
                   <Button
                     size="xs"
@@ -306,30 +308,30 @@ export function UserAdminPanel({
                     Sperre aufheben
                   </Button>
                 )}
-                {account.role === PASSKEY_ONLY ? (
-                  account.active && (
-                    <Button
-                      size="xs"
-                      variant="light"
-                      disabled={pending}
-                      onClick={() => createSetupLink(account)}
-                    >
-                      Einrichtungslink
-                    </Button>
-                  )
-                ) : (
-                  <Button
-                    size="xs"
-                    variant="light"
-                    disabled={pending}
-                    onClick={() => {
-                      setResettingId(account.id);
-                      setResetValue("");
-                    }}
-                  >
-                    Passwort zurücksetzen
-                  </Button>
-                )}
+                {account.role === PASSKEY_ONLY
+                  ? account.active && (
+                      <Button
+                        size="xs"
+                        variant="light"
+                        disabled={pending}
+                        onClick={() => createSetupLink(account)}
+                      >
+                        Einrichtungslink
+                      </Button>
+                    )
+                  : account.id !== currentUserId && (
+                      <Button
+                        size="xs"
+                        variant="light"
+                        disabled={pending}
+                        onClick={() => {
+                          setResettingId(account.id);
+                          setResetValue("");
+                        }}
+                      >
+                        Passwort zurücksetzen
+                      </Button>
+                    )}
                 {account.id === currentUserId ? null : account.active ? (
                   <Button
                     size="xs"
@@ -421,12 +423,6 @@ export function UserAdminPanel({
             {roleChange.account.passkeys.length > 0 && (
               <Text style={{ overflowWrap: "anywhere" }}>
                 {passkeysRemoved(roleChange.account)}
-              </Text>
-            )}
-            {roleChange.account.id === currentUserId && (
-              <Text fw={600}>
-                Das ist dein eigenes Konto: Du wirst sofort abgemeldet und hast
-                danach nur noch die Rechte der neuen Rolle.
               </Text>
             )}
           </Stack>

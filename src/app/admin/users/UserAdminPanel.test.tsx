@@ -277,13 +277,16 @@ describe("UserAdminPanel", () => {
       );
     });
 
-    it("warns that it is the admin's own account", async () => {
+    it("offers no role change and no password reset for the admin's own account", () => {
       setup({ currentUserId: "a1" });
-      const dialog = await askToChange("chef", "Führung");
-      expect(dialog).toHaveTextContent(
-        "Das ist dein eigenes Konto: Du wirst sofort abgemeldet und hast danach nur noch die Rechte der neuen Rolle.",
-      );
-      expect(dialog).not.toHaveTextContent("Zuweisungen");
+      const own = rowOf("chef");
+      expect(within(own).queryByLabelText("Rolle von chef")).toBeNull();
+      expect(
+        within(own).queryByRole("button", { name: "Passwort zurücksetzen" }),
+      ).toBeNull();
+      expect(
+        within(rowOf("anna")).getByLabelText("Rolle von anna"),
+      ).toBeInTheDocument();
     });
 
     it("shows a returned error in the open confirmation (e.g. last-admin protection)", async () => {
