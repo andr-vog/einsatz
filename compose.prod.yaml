@@ -12,6 +12,14 @@ services:
     mem_limit: 2816m
     memswap_limit: 2816m
     pids_limit: 256
+    # Schreibgeschützt bis auf die Volumes und diese tmpfs: /tmp (tsx-Cache der
+    # Kommandozeilen-Skripte, Arbeitsdateien), npm-Logs des Entrypoints und den
+    # Bild-Cache von `next start`.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+      - /home/node/.npm:size=16m,uid=1000,gid=1000
+      - /app/.next/cache:size=256m,uid=1000,gid=1000
     environment:
       - DATABASE_URL=$DATABASE_URL
       - ADMIN_USERNAME=$ADMIN_USERNAME
