@@ -38,8 +38,9 @@ export async function recordFailure(
   // In einer Transaktion gilt die Reihenfolge je Nutzername wie beim
   // Vormerken (siehe {@link reserveFailure}) bis zu ihrem Ende.
   await lockUsername(db, key(username));
-  const { count } = await countFailure(db, key(username), now);
-  return lockIfDue(db, key(username), count, now);
+  await countFailure(db, key(username), now);
+  const confirmed = await countConfirmedFailures(db, key(username), now);
+  return lockIfDue(db, key(username), confirmed, now);
 }
 
 /** Ein vorab gezählter Versuch der Passwort-Anmeldung. */
@@ -64,7 +65,7 @@ export async function reserveFailure(
   const name = key(username);
   return oneAtATime(db, name, async (tx) => {
     if (await lockedUntil(tx, name, now)) return null;
-    const counted = await countFailure(tx, name, now);
+    const counted = await countFailure(tx, name, now, { pending: true });
     if (counted.count > LOCK_AFTER_FAILURES) {
       await releaseFailure(tx, counted);
       return null;
@@ -82,8 +83,10 @@ export async function releaseFailure(
 }
 
 /**
- * Ein falsches Passwort: Der vorab gezählte Versuch bleibt; war es der
- * zehnte, beginnt die Sperre.
+ * Ein falsches Passwort: Der vorab gezählte Versuch bleibt und gilt als
+ * bestätigt; ist es der zehnte bestätigte, beginnt die Sperre. Versuche, die
+ * noch in Prüfung sind, zählen dafür nicht: Einer davon kann das richtige
+ * Passwort sein.
  */
 export async function confirmFailure(
   db: Db,
@@ -93,9 +96,17 @@ export async function confirmFailure(
   // Wie das Vormerken nacheinander je Nutzername: Ein gleichzeitiges
   // Vormerken soll die Sperre entweder vorfinden oder mitgezählt werden,
   // nicht zwischen Sperre und Verfallen der Versuche fallen.
-  return oneAtATime(db, reservation.username, (tx) =>
-    lockIfDue(tx, reservation.username, reservation.count, now),
-  );
+  return oneAtATime(db, reservation.username, async (tx) => {
+    await tx.query("UPDATE login_failures SET pending = false WHERE id = $1", [
+      reservation.id,
+    ]);
+    const confirmed = await countConfirmedFailures(
+      tx,
+      reservation.username,
+      now,
+    );
+    return lockIfDue(tx, reservation.username, confirmed, now);
+  });
 }
 
 function oneAtATime<T>(
@@ -115,22 +126,44 @@ async function lockUsername(db: Queryable, name: string): Promise<void> {
   ]);
 }
 
+/**
+ * Zählt einen Fehlversuch und liefert seine ID und die Zahl aller Versuche
+ * im Fenster, bestätigter und noch geprüfter.
+ */
 async function countFailure(
   db: Queryable,
   name: string,
   now: Date,
+  { pending }: { pending: boolean } = { pending: false },
 ): Promise<{ id: string; count: number }> {
   const inserted = await db.query<{ id: string }>(
-    "INSERT INTO login_failures (username_lower, failed_at) VALUES ($1, $2) RETURNING id",
-    [name, now.toISOString()],
+    `INSERT INTO login_failures (username_lower, failed_at, pending)
+     VALUES ($1, $2, $3) RETURNING id`,
+    [name, now.toISOString(), pending],
   );
   const { rows } = await db.query<{ count: number }>(
     `SELECT count(*)::int AS count FROM login_failures
       WHERE username_lower = $1 AND failed_at > $2`,
-    [name, new Date(now.getTime() - FAILURE_WINDOW_MS).toISOString()],
+    [name, windowStart(now)],
   );
   return { id: String(inserted.rows[0].id), count: rows[0].count };
 }
+
+async function countConfirmedFailures(
+  db: Queryable,
+  name: string,
+  now: Date,
+): Promise<number> {
+  const { rows } = await db.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM login_failures
+      WHERE username_lower = $1 AND failed_at > $2 AND NOT pending`,
+    [name, windowStart(now)],
+  );
+  return rows[0].count;
+}
+
+const windowStart = (now: Date): string =>
+  new Date(now.getTime() - FAILURE_WINDOW_MS).toISOString();
 
 async function lockIfDue(
   db: Queryable,

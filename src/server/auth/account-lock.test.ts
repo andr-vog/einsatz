@@ -207,6 +207,33 @@ describe("reserveFailure", () => {
   });
 });
 
+describe("confirmFailure among simultaneous attempts", () => {
+  it("does not lock while the tenth attempt still in check turns out right", async () => {
+    const db = await freshDb();
+    const right = await reserveFailure(db, "anna", T0);
+    const wrong = [];
+    for (let i = 0; i < LOCK_AFTER_FAILURES - 1; i++) {
+      wrong.push(await reserveFailure(db, "anna", T0));
+    }
+    if (!right || wrong.some((r) => r === null)) {
+      throw new Error("expected reservations");
+    }
+
+    for (const reservation of wrong) {
+      expect(
+        await confirmFailure(db, reservation as NonNullable<typeof right>, T0),
+      ).toEqual({ lockedNow: false });
+    }
+    await releaseFailure(db, right);
+
+    expect(await lockedUntil(db, "anna", T0)).toBeNull();
+    const { rows } = await db.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM login_failures",
+    );
+    expect(rows[0].count).toBe(LOCK_AFTER_FAILURES - 1);
+  });
+});
+
 describe("pruneExpiredFailures", () => {
   it("forgets failures and locks that no longer count", async () => {
     const db = await freshDb();
