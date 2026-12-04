@@ -35,14 +35,17 @@ import { freshDb } from "@/test/db";
 import {
   clearLoginChallengeCookie,
   getCurrentUser,
+  knownDeviceToken,
   loginChallengeToken,
   requireFrameOperationRight,
   requireRight,
   requireUser,
   setLoginChallengeCookie,
   setSessionCookie,
+  signInBrowser,
 } from "./current-user";
 import { assignMember } from "./frame-operation-members";
+import { isKnownDevice } from "./known-devices";
 import { insertSession } from "./sessions";
 import { insertUser, type Role } from "./users";
 
@@ -141,6 +144,54 @@ describe("setSessionCookie", () => {
       secure: false,
       path: "/",
     });
+  });
+});
+
+describe("signInBrowser and the known device", () => {
+  async function anna() {
+    const { rows } = await (state.db as Db).query<{ id: string }>(
+      "SELECT id FROM users WHERE username = 'anna'",
+    );
+    return { id: rows[0].id, username: "anna" };
+  }
+
+  it("remembers this browser as a known device of the account, for 90 days", async () => {
+    const user = await anna();
+    await signInBrowser(user, "192.0.2.1", "Passwort");
+
+    const token = await knownDeviceToken();
+    expect(token).toBeTruthy();
+    expect(state.cookieJar.get("einsatz_geraet")?.options).toMatchObject({
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 90 * 24 * 60 * 60,
+    });
+    expect(await isKnownDevice(state.db as Db, token, user.id)).toBe(true);
+  });
+
+  it("keeps the token of a browser already known, for several accounts", async () => {
+    const user = await anna();
+    const bert = await insertUser(state.db as Db, {
+      username: "bert",
+      passwordHash: "h",
+      role: "fuehrung",
+    });
+    await signInBrowser(user, "192.0.2.1", "Passwort");
+    const token = await knownDeviceToken();
+    await signInBrowser(bert, "192.0.2.1", "Passkey");
+
+    expect(await knownDeviceToken()).toBe(token);
+    expect(await isKnownDevice(state.db as Db, token, user.id)).toBe(true);
+    expect(await isKnownDevice(state.db as Db, token, bert.id)).toBe(true);
+  });
+
+  it("names the cookie __Host-einsatz_geraet in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await signInBrowser(await anna(), "192.0.2.1", "Passwort");
+    expect(state.cookieJar.get("__Host-einsatz_geraet")?.options).toMatchObject(
+      { secure: true, path: "/" },
+    );
   });
 });
 

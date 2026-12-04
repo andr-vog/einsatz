@@ -13,8 +13,9 @@ export interface AdminNotices {
   locked: LockedAccount[];
   /**
    * Das eigene Konto hat keinen Passkey. Die Kontosperre gilt nur für die
-   * Passwort-Anmeldung; wer einen Nutzernamen kennt, kann sie von außen
-   * auslösen. Mit Passkey kommt ein Admin trotzdem herein.
+   * Passwort-Anmeldung auf Geräten, auf denen das Konto noch nicht angemeldet
+   * war; wer einen Nutzernamen kennt, kann sie von außen auslösen. Mit
+   * Passkey kommt ein Admin auch auf einem neuen Gerät herein.
    */
   ownPasskeyMissing: boolean;
 }

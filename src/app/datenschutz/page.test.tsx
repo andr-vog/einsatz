@@ -98,6 +98,13 @@ describe("DatenschutzPage", () => {
     expect(screen.queryByText(/„einsatz_session"/)).toBeNull();
   });
 
+  it("names the known-device cookie and how long it lasts", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(/„__Host-einsatz_geraet"/, /90 Tage/, /Kontosperre/),
+    ).not.toHaveLength(0);
+  });
+
   it("describes the server-side fetch of KML addresses and icons", () => {
     render(<DatenschutzPage />);
     expect(screen.getByRole("heading", { name: /KML/ })).toBeInTheDocument();

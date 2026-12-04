@@ -154,6 +154,19 @@ export default function DatenschutzPage() {
             Sitzungen, etwa auf anderen Geräten.
           </Text>
           <Text>
+            Nach einer vollständigen Anmeldung setzt die Anwendung zusätzlich
+            das Cookie „__Host-einsatz_geraet" (httpOnly, nur über HTTPS). Es
+            enthält eine zufällige Gerätekennung; auf dem Server liegt nur deren
+            Hash zusammen mit dem Konto, der Zahl der Fehlversuche auf diesem
+            Gerät und dem Zeitpunkt der letzten Anmeldung. Es dient allein dem
+            Schutz Ihres Kontos: Auf einem Gerät, auf dem Sie sich schon
+            angemeldet haben, gilt die Kontosperre nach Fehlversuchen nicht, die
+            sonst auch Dritte auslösen könnten. Die Angaben werden 90 Tage nach
+            der letzten Anmeldung auf dem Gerät gelöscht, ebenso bei
+            Zurücksetzen, Rollenwechsel oder Deaktivieren des Kontos. Auch
+            dieses Cookie ist unbedingt erforderlich (§ 25 Abs. 2 TDDDG).
+          </Text>
+          <Text>
             Wer sich mit einem Passkey anmeldet, für den speichert die Anwendung
             je Passkey nur dessen öffentlichen Schlüssel, eine Kennung, einen
             Nutzungszähler, die selbst gewählte Bezeichnung sowie wann er

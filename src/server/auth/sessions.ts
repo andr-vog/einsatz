@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
+import { forgetDevicesOfUser } from "./known-devices";
 import { deleteChallengesForUser } from "./login-challenges";
 import type { AuthenticatedUser, Role } from "./users";
 
@@ -78,7 +79,7 @@ export async function deleteExpiredSessions(
  * Widerruft alle Sitzungen eines Nutzers und beendet seine offenen
  * Vor-Anmeldungen (nach Passwortwechsel, Rollenwechsel, Deaktivieren oder
  * 2FA-Reset): Auch eine halbe Anmeldung von vorher führt dann nicht mehr
- * hinein.
+ * hinein, und kein Gerät gilt mehr als bekannt.
  */
 export async function revokeLoginsOfUser(
   db: Queryable,
@@ -86,6 +87,7 @@ export async function revokeLoginsOfUser(
 ): Promise<void> {
   await db.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
   await deleteChallengesForUser(db, userId);
+  await forgetDevicesOfUser(db, userId);
 }
 
 /** „Überall abmelden": beendet alle Sessions des Nutzers außer dieser. */

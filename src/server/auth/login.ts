@@ -13,6 +13,7 @@ import {
   releaseFailure,
   reserveFailure,
 } from "./account-lock";
+import { isKnownDevice, recordDeviceFailure } from "./known-devices";
 import {
   type Challenge,
   claimChallengeAttempt,
@@ -74,7 +75,9 @@ export type LoginAttempt =
 /**
  * Ein Anmeldeversuch, gezählt gegen das Login-Limit. Jeder geprüfte Versuch
  * steht im Systemprotokoll, mit gekürzter IP-Adresse; ein Nutzername nur, wenn
- * es das Konto gibt.
+ * es das Konto gibt. Auf einem bekannten Gerät des Kontos (`deviceToken`, siehe
+ * {@link ./known-devices}) gilt die Kontosperre nicht; Fehlversuche zählen
+ * dort für das Gerät.
  */
 export async function attemptLogin(
   db: Db,
@@ -82,7 +85,16 @@ export async function attemptLogin(
   ip: string,
   username: string,
   password: string,
+  deviceToken?: string,
 ): Promise<LoginAttempt> {
+  if (deviceToken) {
+    const known = await findUserByUsername(db, username);
+    if (known && (await isKnownDevice(db, deviceToken, known.id))) {
+      return attemptOnKnownDevice(db, limiter, ip, known, password, {
+        token: deviceToken,
+      });
+    }
+  }
   // Gesperrt: ohne Prüfung ablehnen, mit derselben Meldung wie das IP-Limit,
   // damit die Sperre nicht verrät, ob es das Konto gibt. Der Versuch zählt
   // trotzdem gegen das IP-Limit, damit eine einzelne Adresse ein Konto nicht
@@ -109,14 +121,45 @@ export async function attemptLogin(
   await logLoginFailure(
     db,
     known?.username ?? null,
-    known
-      ? `Anmeldung von „${known.username}“ fehlgeschlagen${refused ? ` (${refused})` : ""}`
-      : "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen",
+    failureText(known?.username ?? null, refused),
     ip,
     await confirmFailure(db, reservation),
   );
   return { status: "invalid" };
 }
+
+/** Wie {@link attemptLogin}, aber ohne Kontosperre: Fehlversuche zählen für das Gerät. */
+async function attemptOnKnownDevice(
+  db: Db,
+  limiter: LoginRateLimiter,
+  ip: string,
+  user: User,
+  password: string,
+  device: { token: string },
+): Promise<LoginAttempt> {
+  let refused: string | null = null;
+  const attempt = await limiter.attempt(ip, user.username, async () => {
+    const checked = await checkCredentials(db, user.username, password);
+    refused = checked.refused;
+    return checked.user;
+  });
+  if (attempt.status === "rate-limited") return attempt;
+  if (attempt.result) return { status: "ok", user: attempt.result };
+  await recordDeviceFailure(db, device.token, user.id);
+  await logLoginFailure(
+    db,
+    user.username,
+    failureText(user.username, refused),
+    ip,
+    { lockedNow: false },
+  );
+  return { status: "invalid" };
+}
+
+const failureText = (username: string | null, refused: string | null) =>
+  username
+    ? `Anmeldung von „${username}“ fehlgeschlagen${refused ? ` (${refused})` : ""}`
+    : "Anmeldung mit unbekanntem Nutzernamen fehlgeschlagen";
 
 /**
  * Hält einen Fehlversuch im Systemprotokoll fest, zählt ihn für die
@@ -201,7 +244,8 @@ export type SecondFactorResult =
  * Wiederherstellungscode. Jeder Versuch zählt gegen das IP-Limit des Kontos;
  * ein Fehlversuch steht im Systemprotokoll und zählt für die Kontosperre;
  * nach fünf endet die Vor-Anmeldung. Ist das Konto gesperrt, gilt auch der
- * richtige Code nicht.
+ * richtige Code nicht, außer auf einem bekannten Gerät des Kontos
+ * (`deviceToken`); dort zählen Fehlversuche für das Gerät.
  */
 export async function verifySecondFactor(
   db: Db,
@@ -209,13 +253,18 @@ export async function verifySecondFactor(
   challengeToken: string,
   code: string,
   ip: string,
+  deviceToken?: string,
 ): Promise<SecondFactorResult> {
   const challenge = await findChallenge(db, challengeToken, "zweiter-faktor");
   if (!challenge) return { status: "expired" };
+  const device =
+    deviceToken && (await isKnownDevice(db, deviceToken, challenge.userId))
+      ? { token: deviceToken }
+      : null;
   let result: SecondFactorResult = { status: "expired" };
   const attempt = await limiter.attempt(ip, challenge.username, async () => {
     result = await db.transaction((tx) =>
-      checkSecondFactor(tx, challengeToken, code, ip),
+      checkSecondFactor(tx, challengeToken, code, ip, device),
     );
     return result.status === "ok";
   });
@@ -232,6 +281,7 @@ async function checkSecondFactor(
   challengeToken: string,
   code: string,
   ip: string,
+  device: { token: string } | null,
 ): Promise<SecondFactorResult> {
   const claimed = await claimChallengeAttempt(
     tx,
@@ -240,7 +290,7 @@ async function checkSecondFactor(
   );
   if (!claimed) return { status: "expired" };
   const { lastAttempt, ...challenge } = claimed;
-  if (await lockedUntil(tx, challenge.username)) {
+  if (!device && (await lockedUntil(tx, challenge.username))) {
     await deleteChallenge(tx, challengeToken);
     return { status: "locked" };
   }
@@ -260,13 +310,20 @@ async function checkSecondFactor(
     });
     return { status: "ok", user: challenge, method: "Wiederherstellungscode" };
   }
-  const { lockedNow } = await recordLoginFailure(
-    tx,
-    challenge.username,
-    challenge.username,
-    `Anmeldung von „${challenge.username}“ fehlgeschlagen (zweiter Faktor)`,
-    ip,
-  );
+  const text = `Anmeldung von „${challenge.username}“ fehlgeschlagen (zweiter Faktor)`;
+  let lockedNow = false;
+  if (device) {
+    await recordDeviceFailure(tx, device.token, challenge.userId);
+    await logLoginFailure(tx, challenge.username, text, ip, { lockedNow });
+  } else {
+    ({ lockedNow } = await recordLoginFailure(
+      tx,
+      challenge.username,
+      challenge.username,
+      text,
+      ip,
+    ));
+  }
   if (lockedNow) {
     await deleteChallenge(tx, challengeToken);
     return { status: "locked" };

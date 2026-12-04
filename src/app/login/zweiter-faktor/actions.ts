@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   clearLoginChallengeCookie,
+  knownDeviceToken,
   loginChallengeToken,
   signInBrowser,
 } from "@/server/auth/current-user";
@@ -43,6 +44,7 @@ export async function secondFactorAction(
     token,
     code,
     ip,
+    await knownDeviceToken(),
   );
   if (result.status === "invalid") return { error: WRONG_SECOND_FACTOR };
   // Das IP-Limit bremst nur; die Vor-Anmeldung gilt weiter.

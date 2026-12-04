@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addPasskey, passkeyRegistrationOptions } from "@/server/auth/passkeys";
 import { hashPassword } from "@/server/auth/password";
+import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
@@ -220,6 +221,31 @@ describe("loginAction session", () => {
     );
 
     expect(await findUserBySessionToken(db(), token)).not.toBeNull();
+  });
+});
+
+describe("loginAction with the Kontosperre", () => {
+  async function lockAnna() {
+    for (let i = 0; i < 10; i++) {
+      await login(`198.51.100.${120 + i}`, "anna", "wrong-password!");
+    }
+  }
+
+  it("lets a browser that signed in before in during a lock, but no other", async () => {
+    expect(await login("198.51.100.140", "anna", PASSWORD)).toBe("redirected");
+    const device = state.cookieJar.get("einsatz_geraet");
+    expect(device).toBeDefined();
+    // Jemand anderes, ohne dieses Gerät, sperrt das Konto.
+    state.cookieJar.clear();
+    await lockAnna();
+    if (device) state.cookieJar.set("einsatz_geraet", device);
+
+    expect(await login("198.51.100.141", "anna", PASSWORD)).toBe("redirected");
+
+    state.cookieJar.delete("einsatz_geraet");
+    expect(await login("198.51.100.142", "anna", PASSWORD)).toBe(
+      RATE_LIMITED_MESSAGE,
+    );
   });
 });
 
