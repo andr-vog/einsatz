@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 /** Höchstens so viele Proxys dürfen vor der App stehen. */
 const MAX_PROXY_HOPS = 10;
 
@@ -45,8 +47,32 @@ export function clientIpFromForwardedFor(
   return parts.length >= hops ? parts[parts.length - hops] : "local";
 }
 
-/** Die Client-IP einer Anfrage, nach `TRUSTED_PROXY_HOPS`. */
+/** Der Eimer aller Anfragen, die nicht über den Proxy mit `PROXY_SECRET` kamen. */
+export const UNPROXIED = "ohne-proxy";
+
+/**
+ * Ob die Anfrage über den eigenen Proxy kam: Ist `PROXY_SECRET` gesetzt, setzt
+ * der Proxy es im Header `X-Einsatz-Proxy` (und überschreibt, was der Client
+ * dort schickt). Ein anderer Container im selben Netz, der die App direkt
+ * erreicht, kennt es nicht. Ohne `PROXY_SECRET` gilt jede Anfrage als
+ * geproxyt, wie bisher.
+ */
+function fromProxy(headers: Headers): boolean {
+  const secret = process.env.PROXY_SECRET;
+  if (!secret) return true;
+  const sent = headers.get("x-einsatz-proxy") ?? "";
+  const expected = createHash("sha256").update(secret).digest();
+  const actual = createHash("sha256").update(sent).digest();
+  return timingSafeEqual(expected, actual);
+}
+
+/**
+ * Die Client-IP einer Anfrage, nach `TRUSTED_PROXY_HOPS`. Kam sie nicht über
+ * den Proxy mit `PROXY_SECRET`, teilen sich alle solchen Anfragen einen Eimer:
+ * Ein gefälschtes X-Forwarded-For umgeht dann kein Limit je Adresse.
+ */
 export function clientIp(headers: Headers): string {
+  if (!fromProxy(headers)) return UNPROXIED;
   const forwardedFor = headers.get("x-forwarded-for");
   if (!forwardedFor && process.env.NODE_ENV === "production") {
     console.warn(

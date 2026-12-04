@@ -6,6 +6,7 @@ import {
   refuseToStartWithoutTiles,
   warnAboutPlainDatabase,
   warnAboutPlainTraccar,
+  warnWithoutProxySecret,
   warnWithoutWhat3Words,
 } from "./startup-checks";
 
@@ -156,6 +157,22 @@ describe("warnAboutPlainTraccar", () => {
     traccarAt("kaputt");
     warnAboutPlainTraccar();
     expect(exit).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalled();
+  });
+});
+
+describe("warnWithoutProxySecret", () => {
+  it("warns in production without PROXY_SECRET", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("PROXY_SECRET", "");
+    warnWithoutProxySecret();
+    expect(String(warned.mock.calls[0])).toMatch(/PROXY_SECRET/);
+  });
+
+  it("says nothing with it, so the secret is never logged", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("PROXY_SECRET", "geheim");
+    warnWithoutProxySecret();
     expect(warned).not.toHaveBeenCalled();
   });
 });

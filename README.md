@@ -145,6 +145,7 @@ Einrichtung einer Authenticator-App.
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
 | `BACKUP_DIR`       | Optional. Ablage der Sicherungen von `npm run backup`; Standard `data/backups`, im Container `/data/backups`. |
 | `BACKUP_KEEP`      | Optional. Wie viele Sicherungen `npm run backup` behält, Standard 14. |
+| `PROXY_SECRET`     | Geheimnis, das der Reverse-Proxy im Header `X-Einsatz-Proxy` mitschickt; nur solchen Anfragen glaubt die App `X-Forwarded-For` (siehe „Reverse-Proxy: Client-IP“). In Produktion warnt der Start ohne. |
 | `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`, ohne Zugangsdaten oder Query. Ohne sie sind die Traccar-Funktionen ausgeblendet. `http://` nimmt die App in Produktion nur mit `TRACCAR_ALLOW_HTTP=true` an, gedacht für ein abgeschottetes internes Netz; sonst bleibt Traccar aus und Admins sehen den Grund. Traccar nimmt den Token für die Sitzung nur als Query-Parameter an (`/api/session?token=…`), er steht damit in Traccars Zugriffslog. Mit `TRACCAR_USER` und `TRACCAR_PASSWORD` geht die Anmeldung im POST-Body, nicht in der URL. |
 | `TRACCAR_ALLOW_HTTP` | Optional. `true` erlaubt `http://` für `TRACCAR_URL` in Produktion. |
 | `TRACCAR_TOKEN`    | Traccar-Zugriffstoken. Nötig mit `TRACCAR_URL`, außer `TRACCAR_USER` und `TRACCAR_PASSWORD` sind gesetzt. |
@@ -330,6 +331,24 @@ Dafür muss gelten:
 Caddy setzt `X-Forwarded-For` von selbst. Steht davor ein weiterer Proxy,
 muss Caddy ihm vertrauen (`trusted_proxies`), sonst verwirft Caddy dessen
 Eintrag.
+
+`compose.prod.yaml` hängt die App ins geteilte `service_network`. Jeder andere
+Container dort erreicht sie direkt auf Port 3000, am Proxy vorbei. Dagegen
+hilft `PROXY_SECRET`: ein Geheimnis (etwa `openssl rand -base64 32`), das
+Caddy bei jeder Anfrage mitschickt. Anfragen ohne das richtige Geheimnis
+teilen sich einen gemeinsamen Zähler; ihr `X-Forwarded-For` zählt nicht. Ohne
+`PROXY_SECRET` warnt die App in Produktion beim Start.
+
+```caddy
+lage.example.org {
+	reverse_proxy app:3000 {
+		flush_interval -1
+		header_up X-Einsatz-Proxy {env.PROXY_SECRET}
+	}
+}
+```
+
+`header_up` ersetzt einen vom Client geschickten Header gleichen Namens.
 
 ### Betrieb im ELW: zwei Plätze, je zwei Bildschirme
 

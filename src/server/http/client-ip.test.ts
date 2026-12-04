@@ -75,4 +75,30 @@ describe("clientIp", () => {
     expect(clientIp(new Headers())).toBe("local");
     expect(warn).not.toHaveBeenCalled();
   });
+
+  describe("with PROXY_SECRET", () => {
+    const forwarded = { "x-forwarded-for": "203.0.113.7" };
+
+    it("trusts the header only from the proxy that knows the secret", () => {
+      vi.stubEnv("PROXY_SECRET", "s3cret-long-enough");
+      expect(
+        clientIp(
+          new Headers({
+            ...forwarded,
+            "x-einsatz-proxy": "s3cret-long-enough",
+          }),
+        ),
+      ).toBe("203.0.113.7");
+    });
+
+    it.each([
+      ["no secret", {}],
+      ["a wrong secret", { "x-einsatz-proxy": "guessed" }],
+    ])("puts a request with %s into one shared bucket", (_, extra) => {
+      vi.stubEnv("PROXY_SECRET", "s3cret-long-enough");
+      expect(clientIp(new Headers({ ...forwarded, ...extra }))).toBe(
+        "ohne-proxy",
+      );
+    });
+  });
 });

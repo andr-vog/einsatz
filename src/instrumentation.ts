@@ -8,6 +8,7 @@ export async function register() {
       refuseToStartWithoutTiles,
       warnAboutPlainDatabase,
       warnAboutPlainTraccar,
+      warnWithoutProxySecret,
       warnWithoutWhat3Words,
     } = await import("./startup-checks");
     refuseToStartWithoutTiles();
@@ -16,6 +17,7 @@ export async function register() {
     checkProxySettings();
     warnWithoutWhat3Words();
     warnAboutPlainTraccar();
+    warnWithoutProxySecret();
     warnAboutPlainDatabase();
     const { startTraccar } = await import("@/server/traccar/traccar");
     startTraccar();

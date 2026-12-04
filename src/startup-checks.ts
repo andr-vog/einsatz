@@ -88,6 +88,20 @@ export function warnAboutPlainTraccar() {
   if (warning) console.warn(warning);
 }
 
+/**
+ * Warns in production without PROXY_SECRET: then any container in the same
+ * Docker network that reaches the app directly can pick its address in
+ * X-Forwarded-For and slip past the limits per address.
+ */
+export function warnWithoutProxySecret() {
+  if (process.env.NODE_ENV !== "production" || process.env.PROXY_SECRET) {
+    return;
+  }
+  console.warn(
+    "PROXY_SECRET fehlt: Wer die App am Proxy vorbei erreicht, kann seine Adresse per X-Forwarded-For frei wählen und so die Limits je Adresse umgehen. Ein Geheimnis setzen und im Proxy als Header X-Einsatz-Proxy mitschicken (siehe README).",
+  );
+}
+
 /** sslmode-Werte, mit denen `pg` die Verbindung per TLS aufbaut. */
 const TLS_MODES = new Set(["require", "verify-ca", "verify-full", "no-verify"]);
 

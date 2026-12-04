@@ -37,6 +37,7 @@ services:
       - WEBAUTHN_RP_ID=$WEBAUTHN_RP_ID
       - WEBAUTHN_ORIGINS=$WEBAUTHN_ORIGINS
       - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1}
+      - PROXY_SECRET=$PROXY_SECRET
       - BACKUP_KEEP=${BACKUP_KEEP:-14}
     networks:
       database_network:
