@@ -46,3 +46,20 @@ export async function migrate(
     });
   }
 }
+
+/**
+ * Gibt der Laufzeit-Rolle Lese- und Schreibrechte auf alle Tabellen und
+ * Sequenzen, aber keine am Schema: Sie kann Daten ändern, aber keine Tabelle
+ * anlegen, löschen oder einen Schutz-Trigger entfernen. Läuft nach jeder
+ * Migration, damit auch neue Tabellen erfasst sind (idempotent).
+ */
+export async function grantRuntimeAccess(db: Db, role: string): Promise<void> {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) {
+    throw new Error(`Ungültiger Rollenname für die Laufzeit: „${role}“.`);
+  }
+  await db.exec(
+    `GRANT USAGE ON SCHEMA public TO ${role};
+     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role};
+     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role};`,
+  );
+}
