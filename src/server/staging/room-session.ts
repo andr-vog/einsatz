@@ -3,8 +3,11 @@ import { cookies } from "next/headers";
 import { getDb } from "@/server/db/pg";
 import { findRoomDevice, type RoomDevice } from "./room-devices";
 
-/** Wie lange der Browser das Cookie behält; gültig ist es bis zum Abmelden. */
-const ROOM_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 60;
+/**
+ * Wie lange der Browser das Cookie behält. Gültig ist die Sitzung bis zum
+ * Abmelden, zum Abschluss oder bis sie zu lange unbenutzt war.
+ */
+const ROOM_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 7;
 
 /**
  * Das Cookie eines Raumgeräts: nur unter /raum, getrennt von der Sitzung

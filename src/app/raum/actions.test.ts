@@ -130,21 +130,25 @@ describe("as Raumgerät", () => {
     return { op, room };
   }
 
-  it("accepts a vehicle in its room under the name of the room", async () => {
+  it("accepts a vehicle in its room under the name of the room and the number of the device", async () => {
     const { op, room } = await aRoomWithDevice();
 
     expect(await acceptVehicleAsRoomAction(ARRIVAL)).toEqual({});
 
     expect(await listStagingStays(db(), op.id)).toMatchObject([
-      { stationId: room.id, callSign: "Florian 1/44", acceptedBy: "BR Nord" },
+      {
+        stationId: room.id,
+        callSign: "Florian 1/44",
+        acceptedBy: "BR Nord · Raumgerät 1",
+      },
     ]);
     expect((await listEntries(db(), op.id)).at(-1)).toMatchObject({
-      author: "BR Nord",
+      author: "BR Nord · Raumgerät 1",
       text: "Florian 1/44 in BR Nord eingetroffen",
     });
     expect((await listLogEntries(db(), op.id)).at(-1)).toMatchObject({
       kind: "fahrzeug-angenommen",
-      actor: "BR Nord",
+      actor: "BR Nord · Raumgerät 1",
     });
   });
 
@@ -164,7 +168,7 @@ describe("as Raumgerät", () => {
       (await listLogEntries(db(), op.id)).find(
         (e) => e.kind === "fahrzeug-abgegangen",
       ),
-    ).toMatchObject({ actor: "BR Nord" });
+    ).toMatchObject({ actor: "BR Nord · Raumgerät 1" });
   });
 
   it("does not touch a vehicle in another room", async () => {
