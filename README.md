@@ -147,6 +147,7 @@ Einrichtung einer Authenticator-App.
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
 | `BACKUP_DIR`       | Optional. Ablage der Sicherungen von `npm run backup`; Standard `data/backups`, im Container `/data/backups`. |
 | `BACKUP_KEEP`      | Optional. Wie viele Sicherungen `npm run backup` behält, Standard 14. |
+| `PATIENT_KEY_DIR`  | Optional. Ablage der Schlüssel der Patientenprotokolle; Standard `data/patient-keys`, im Container `/data/patient-keys` (eigenes Volume). Muss beschreibbar sein, wenn `PATIENT_DATABASE_URL` gesetzt ist. |
 | `PROXY_SECRET`     | Geheimnis, das der Reverse-Proxy im Header `X-Einsatz-Proxy` mitschickt; nur solchen Anfragen glaubt die App `X-Forwarded-For` (siehe „Reverse-Proxy: Client-IP“). In Produktion warnt der Start ohne. |
 | `TRACCAR_URL`      | Optional. Basis-URL eines Traccar-Servers, z. B. `https://traccar.example.org`, ohne Zugangsdaten oder Query. Ohne sie sind die Traccar-Funktionen ausgeblendet. `http://` nimmt die App in Produktion nur mit `TRACCAR_ALLOW_HTTP=true` an, gedacht für ein abgeschottetes internes Netz; sonst bleibt Traccar aus und Admins sehen den Grund. Traccar nimmt den Token für die Sitzung nur als Query-Parameter an (`/api/session?token=…`), er steht damit in Traccars Zugriffslog. Mit `TRACCAR_USER` und `TRACCAR_PASSWORD` geht die Anmeldung im POST-Body, nicht in der URL. |
 | `TRACCAR_ALLOW_HTTP` | Optional. `true` erlaubt `http://` für `TRACCAR_URL` in Produktion. |
@@ -157,6 +158,22 @@ Einrichtung einer Authenticator-App.
 | `WEBAUTHN_RP_ID`   | Optional. Domain, an die Passkeys gebunden sind, ohne Schema und Port, z. B. `einsatz.example.org`. Ohne sie sind Passkeys in Produktion aus; in der Entwicklung gilt `localhost`. Ändert sich die Domain, gelten bisherige Passkeys nicht mehr. |
 | `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`, in Produktion nur `https`. Standard `https://<WEBAUTHN_RP_ID>`. |
 | `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
+
+### Patientenprotokoll: Schlüssel
+
+Die Inhalte der Patientenprotokolle sind mit einem eigenen Schlüssel je
+Rahmeneinsatz verschlüsselt (Spezifikation 20). Die Schlüssel liegen als
+Dateien in `PATIENT_KEY_DIR`, je Rahmeneinsatz ein Verzeichnis, und sind
+ihrerseits mit `AUTH_ENCRYPTION_KEY` verschlüsselt. Sie gehören nicht in die
+Datenbank-Sicherungen: Nach Ablauf der Aufbewahrung von 10 Jahren wird der
+Schlüssel vernichtet, und damit sind die Protokolle auch in alten Sicherungen
+unlesbar.
+
+- Das Volume `patient-keys` **getrennt von den Datenbank-Sicherungen sichern**.
+  Ohne Schlüssel sind die Protokolle verloren.
+- Sicherungen des Volumes nicht länger aufheben als nötig: Ein vernichteter
+  Schlüssel ist erst weg, wenn er auch in keiner Sicherung des Volumes mehr
+  steckt.
 
 **`AUTH_ENCRYPTION_KEY` unbedingt sichern**, getrennt von den
 Datenbank-Backups. Geht er verloren oder wird er geändert, sind alle

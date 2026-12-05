@@ -1,8 +1,10 @@
+import { accessSync, constants, mkdirSync } from "node:fs";
 import { mapTileConfig } from "@/map/tiles";
 import { authEncryptionKey } from "@/server/auth/secret-box";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { maintenanceDatabase } from "@/server/db/database-urls";
 import { trustedProxyHops } from "@/server/http/client-ip";
+import { patientKeyDir } from "@/server/patient-records/key-store";
 import {
   plainTraccarWarning,
   traccarConfig,
@@ -151,8 +153,9 @@ export function warnAboutPlainDatabase() {
 /**
  * Stops the server when the Patientenprotokoll is set up (PATIENT_DATABASE_URL)
  * but its separation does not hold: own owner, runtime and patient role on one
- * database (Spezifikation 20, Voraussetzung 3), and in production TLS to the
- * database instead of only a warning (Voraussetzung 2).
+ * database (Spezifikation 20, Voraussetzung 3), in production TLS to the
+ * database instead of only a warning, and a writable key directory
+ * (Voraussetzung 2).
  */
 export function refuseInvalidPatientSettings() {
   if (!process.env.PATIENT_DATABASE_URL) return;
@@ -169,6 +172,15 @@ export function refuseInvalidPatientSettings() {
           `${plain.join(", ")} ohne TLS: Mit Patientenprotokoll ist TLS zur Datenbank Pflicht (sslmode=verify-full in der URL, CA-Zertifikat über PGSSLROOTCERT bzw. sslrootcert).`,
         );
       }
+    }
+    const keys = patientKeyDir();
+    try {
+      mkdirSync(keys, { recursive: true, mode: 0o700 });
+      accessSync(keys, constants.W_OK);
+    } catch {
+      throw new Error(
+        `PATIENT_KEY_DIR (${keys}) ist kein beschreibbares Verzeichnis; dort liegen die Schlüssel der Patientenprotokolle.`,
+      );
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
