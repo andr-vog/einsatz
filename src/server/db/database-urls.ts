@@ -71,6 +71,35 @@ function patientRoleOf(
   return patientUser;
 }
 
+/**
+ * Was die App von der Trennung sieht, wenn sie die URL des Eigentümers nicht
+ * kennt, weil Migration und Sicherung als eigene Dienste laufen:
+ * `DATABASE_URL` und `PATIENT_DATABASE_URL` nennen zwei Rollen auf derselben
+ * Datenbank. Dass keine von beiden Eigentümer ist, sagen die URLs nicht; das
+ * zeigt erst die Datenbank selbst (`roleRights`).
+ */
+export function assertSeparatePatientRole(
+  env: Record<string, string | undefined>,
+): void {
+  const runtime = env.DATABASE_URL;
+  if (!runtime) throw new Error("DATABASE_URL ist nicht gesetzt.");
+  const patient = env.PATIENT_DATABASE_URL;
+  if (!patient) return;
+  const runtimeUrl = new URL(runtime);
+  const patientUrl = new URL(patient);
+  assertSameDatabase(
+    runtimeUrl,
+    patientUrl,
+    "DATABASE_URL und PATIENT_DATABASE_URL",
+  );
+  const patientUser = decodeURIComponent(patientUrl.username);
+  if (!patientUser || patientUser === decodeURIComponent(runtimeUrl.username)) {
+    throw new Error(
+      "PATIENT_DATABASE_URL braucht eine eigene Rolle, verschieden von der Laufzeit-Rolle in DATABASE_URL.",
+    );
+  }
+}
+
 function assertSameDatabase(a: URL, b: URL, names: string): void {
   if (a.host !== b.host || a.pathname !== b.pathname) {
     throw new Error(

@@ -138,10 +138,10 @@ Einrichtung einer Authenticator-App.
 
 | Variable           | Zweck |
 | ------------------ | ----- |
-| `DATABASE_URL`     | Verbindungs-URL zu PostgreSQL. Liegt die Datenbank nicht auf derselben Maschine, mit `?sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt` (CA-Datei `ca.crt` in `DATABASE_CA_DIR`, siehe dort; `sslmode=no-verify` verschlüsselt ohne Prüfung): Ohne `sslmode` spricht `pg` Klartext, und jeder Container im selben Docker-Netz könnte mitlesen. In Produktion warnt der Start dann (auch für `MIGRATION_DATABASE_URL`). |
-| `MIGRATION_DATABASE_URL` | Optional. Migration und Backup als Eigentümer des Schemas; die App nutzt dann `DATABASE_URL` mit einer eigenen Laufzeit-Rolle ohne Rechte am Schema. |
-| `PATIENT_DATABASE_URL` | Optional. Rolle des Patientenprotokolls (Spezifikation 20) auf derselben Datenbank; nur sie kommt an das Schema `patient`, die Laufzeit-Rolle nicht. Ohne sie ist das Patientenprotokoll aus. Braucht `MIGRATION_DATABASE_URL` und drei verschiedene Rollen; in Produktion ist dann TLS zur Datenbank Pflicht, sonst startet die App nicht. Mit ihr ist der zweite Faktor für alle Rollen Pflicht, und an Patientenprotokolle kommt nur eine Sitzung, die mit zweitem Faktor entstand. |
-| `ADMIN_USERNAME`   | Benutzername des ersten Admins, angelegt von `npm run db:seed`. Nur nötig, solange es keine Benutzer gibt. |
+| `DATABASE_URL`     | Verbindungs-URL zu PostgreSQL. Liegt die Datenbank nicht auf derselben Maschine, mit `?sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt` (CA-Datei `ca.crt` in `DATABASE_CA_DIR`, siehe dort; `sslmode=no-verify` verschlüsselt ohne Prüfung): Ohne `sslmode` spricht `pg` Klartext, und jeder Container im selben Docker-Netz könnte mitlesen. In Produktion warnt der Start dann, die Migration ebenso für `MIGRATION_DATABASE_URL`. |
+| `MIGRATION_DATABASE_URL` | Optional. Migration und Backup als Eigentümer des Schemas; die App nutzt dann `DATABASE_URL` mit einer eigenen Laufzeit-Rolle ohne Rechte am Schema. Der Server selbst braucht diese URL nicht: `compose.prod.yaml` gibt sie nur den Diensten `migrate` und `backup` (siehe „Betrieb“). Steht sie doch in der Umgebung des Servers, warnt der Start in Produktion. |
+| `PATIENT_DATABASE_URL` | Optional. Rolle des Patientenprotokolls (Spezifikation 20) auf derselben Datenbank; nur sie kommt an das Schema `patient`, die Laufzeit-Rolle nicht. Ohne sie ist das Patientenprotokoll aus. Braucht `MIGRATION_DATABASE_URL` und drei verschiedene Rollen; in Produktion ist dann TLS zur Datenbank Pflicht, sonst startet die App nicht. Beim Start fragt die App außerdem die Datenbank, ob ihre beiden Rollen wirklich getrennt sind: Ist eine Superuser oder Eigentümer (auch über eine Mitgliedschaft), oder kommt die Laufzeit-Rolle an das Schema `patient`, startet sie nicht. Mit ihr ist der zweite Faktor für alle Rollen Pflicht, und an Patientenprotokolle kommt nur eine Sitzung, die mit zweitem Faktor entstand. |
+| `ADMIN_USERNAME`   | Benutzername des ersten Admins, angelegt von `npm run db:seed` (in `compose.prod.yaml` vom Dienst `migrate`). Nur nötig, solange es keine Benutzer gibt. |
 | `ADMIN_PASSWORD`   | Passwort des ersten Admins. Nur nötig, solange es keine Benutzer gibt. Passwortregeln siehe unten. |
 | `MAPTILER_API_KEY` | MapTiler-Schlüssel für die Kartenkacheln. Bleibt auf dem Server: Der Browser lädt Kacheln von der App (`/kacheln`, über Ansichtslinks `/view/<token>/kacheln`), die App holt sie bei MapTiler und hält bis zu 3000 Kacheln eine Woche im Speicher; je Konto und Ansichtslink höchstens 1200 Kacheln pro Minute. In Produktion Pflicht, sonst startet die App nicht. In der Entwicklung holt die App die Kacheln vom öffentlichen OSM-Kachelserver. Den Key bei MapTiler auf die Server-Adresse beschränken. |
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
@@ -278,12 +278,39 @@ Start des Containers.
 
 ## Betrieb
 
-Das [Dockerfile](Dockerfile) baut ein Produktions-Image. Beim Start führt der
-Container die Migrationen aus, legt bei Bedarf den ersten Admin an und startet
-den Server auf Port 3000. [compose.prod.yaml](compose.prod.yaml) zeigt ein
-Setup mit externer Datenbank und einem Volume für Uploads unter
-`/data/uploads`. Der Container gilt als gesund, sobald der Server antwortet;
-`docker compose up --wait` wartet also auf Migrationen und Start.
+Das [Dockerfile](Dockerfile) baut ein Produktions-Image.
+[compose.prod.yaml](compose.prod.yaml) zeigt ein Setup mit externer Datenbank
+und startet daraus drei Dienste:
+
+- `migrate` läuft bei jedem `docker compose up` einmal vor der App und endet
+  dann: Er führt die Migrationen aus und legt bei Bedarf den ersten Admin an.
+  `ADMIN_PASSWORD` braucht er nur, solange es keine Benutzer gibt; danach
+  gehört es aus der `.env`.
+- `app` ist der Server auf Port 3000, mit einem Volume für Uploads unter
+  `/data/uploads`. Er startet erst nach erfolgreicher Migration und gilt als
+  gesund, sobald er antwortet; `docker compose up --wait` wartet also auf
+  Migrationen und Start.
+- `backup` läuft nur auf Abruf (siehe „Sicherung und Wiederherstellung“).
+
+Die Trennung hat einen Grund: Nur `migrate` und `backup` bekommen
+`MIGRATION_DATABASE_URL`, den Zugang des Eigentümers der Datenbank, und nur
+`migrate` das Passwort des ersten Admins. Der Server kennt beides nicht. Wer
+die App übernimmt, hat damit die Rechte ihrer Rollen, nicht die des
+Eigentümers: Er kann Daten lesen und schreiben, aber keine Tabelle ändern und
+keinen Schutz-Trigger entfernen, und das Volume der Sicherungen sieht er
+nicht. Das trägt nur mit einer eigenen Laufzeit-Rolle in `DATABASE_URL`; mit
+einer einzigen Rolle für alles bleibt die App Eigentümer.
+
+Scheitert die Migration, startet die App nicht: `docker compose up` endet mit
+einem Fehler, und `docker compose -f compose.prod.yaml logs migrate` zeigt den
+Grund. Nach einem Neustart des Hosts startet Docker nur den Server wieder; die
+Migration läuft erst beim nächsten `docker compose up`.
+
+Ohne Compose geht es weiter in einem einzigen Container: Ohne Argument führt
+das Image die Migrationen aus, legt bei Bedarf den ersten Admin an und startet
+den Server (`migrate` oder `serve` als Argument wählen einen der Schritte).
+Dann kennt allerdings auch der Server die URL des Eigentümers; ist
+`MIGRATION_DATABASE_URL` gesetzt, warnt der Start in Produktion davor.
 
 Die Archiv-PDFs abgeschlossener Rahmeneinsätze liegen in der Datenbank
 (`frame_operation_archives`) und sind damit im Datenbank-Backup enthalten. Die
@@ -427,11 +454,15 @@ lange aufheben wie die Sicherungen.
 
 ```sh
 # Sicherung anlegen (z. B. per cron/systemd-Timer stündlich während eines Einsatzes)
-docker compose -f compose.prod.yaml exec -T app npm run -s backup
+docker compose -f compose.prod.yaml run --rm -T backup
 # Sicherungen auflisten, die neueste (oder eine benannte) prüfen
-docker compose -f compose.prod.yaml exec -T app npm run -s backup -- list
-docker compose -f compose.prod.yaml exec -T app npm run -s backup -- verify
+docker compose -f compose.prod.yaml run --rm -T backup list
+docker compose -f compose.prod.yaml run --rm -T backup verify
 ```
+
+Die Sicherung läuft als eigener Dienst `backup` mit dem Zugang des Eigentümers
+der Datenbank; `run --rm` startet dafür einen Container und räumt ihn danach
+weg. Das Volume `backups` hängt nur an diesem Dienst, nicht an der App.
 
 Mit `17 * * * *` im cron des Hosts und `BACKUP_KEEP=48` liegen die letzten zwei
 Tage stündlich vor. **Die Sicherungen gehören zusätzlich weg vom Server**
@@ -446,14 +477,15 @@ Upload-Volume – so mischt sich nie ein alter mit einem neuen Stand:
 
 1. App anhalten: `docker compose -f compose.prod.yaml stop app`.
 2. Neue, leere Datenbank anlegen (z. B. `createdb einsatz_wieder`) und
-   `DATABASE_URL` in der `.env` darauf zeigen lassen; bei Bedarf ein neues,
+   `DATABASE_URL` in der `.env` darauf zeigen lassen, mit eigenen Rollen auch
+   `MIGRATION_DATABASE_URL` und `PATIENT_DATABASE_URL`; bei Bedarf ein neues,
    leeres Upload-Volume.
 3. Sicherung prüfen und zurückspielen:
    ```sh
-   docker compose -f compose.prod.yaml run --rm --no-deps --entrypoint npm app run -s backup -- restore einsatz-2026-12-03T113012Z --ja
+   docker compose -f compose.prod.yaml run --rm backup restore einsatz-2026-12-03T113012Z --ja
    ```
-4. App starten: `docker compose -f compose.prod.yaml up -d --wait`. Beim Start
-   bringen die Migrationen eine ältere Sicherung auf den aktuellen Stand.
+4. App starten: `docker compose -f compose.prod.yaml up -d --wait`. Dabei
+   bringt der Dienst `migrate` eine ältere Sicherung auf den aktuellen Stand.
 5. Mit dem gesicherten `AUTH_ENCRYPTION_KEY` funktioniert die
    Zwei-Faktor-Anmeldung wie vorher.
 
@@ -485,6 +517,19 @@ es den Nutzer nicht gibt oder das Konto nicht gesperrt ist.
 Jedes Update führt beim Start die Migrationen aus. Hinweise zu einzelnen
 Updates:
 
+- **Eigene Dienste für Migration und Sicherung (`compose.prod.yaml`):** Der
+  Server bekommt `MIGRATION_DATABASE_URL`, `ADMIN_USERNAME` und
+  `ADMIN_PASSWORD` nicht mehr; Migration und Seed laufen im Dienst `migrate`,
+  die Sicherung im Dienst `backup` (siehe „Betrieb“). Gestartet wird wie
+  bisher mit `docker compose -f compose.prod.yaml up -d --wait`. **Den Aufruf
+  der Sicherung umstellen**, etwa im cron des Hosts:
+  `docker compose -f compose.prod.yaml run --rm -T backup` statt
+  `docker compose -f compose.prod.yaml exec -T app npm run -s backup`. Der alte
+  Aufruf scheitert, weil die App das Volume `backups` und den Zugang des
+  Eigentümers nicht mehr hat. Die bisherigen Sicherungen bleiben im selben
+  Volume. Eine eigene Compose-Datei mit nur einem Dienst läuft unverändert
+  weiter. Mit Patientenprotokoll prüft die App beim Start jetzt an der
+  Datenbank, ob ihre Rollen getrennt sind (siehe `PATIENT_DATABASE_URL`).
 - **Abschnitte (Migration `038_sections.sql`):** legt die Abschnitte an und
   gibt jedem Einsatz einen optionalen Abschnitt; bestehende Einsätze bleiben
   ohne Abschnitt.

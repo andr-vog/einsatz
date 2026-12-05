@@ -2,17 +2,35 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RoleRights } from "@/server/db/role-rights";
 import {
   checkPasskeySettings,
   checkProxySettings,
   refuseInvalidPatientSettings,
   refuseToStartWithoutAuthKey,
   refuseToStartWithoutTiles,
+  refuseUnseparatedRoles,
+  warnAboutOwnerUrl,
   warnAboutPlainDatabase,
   warnAboutPlainTraccar,
   warnWithoutProxySecret,
   warnWithoutWhat3Words,
 } from "./startup-checks";
+
+// Die beiden Verbindungen der App; was die Datenbank über ihre Rollen sagt,
+// gibt jeder Test vor (die Abfrage selbst prüft role-rights.test.ts).
+const database = vi.hoisted(() => ({
+  runtime: { connection: "DATABASE_URL" },
+  patient: { connection: "PATIENT_DATABASE_URL" },
+  roleRights: vi.fn(),
+}));
+vi.mock("@/server/db/pg", () => ({ getDb: () => database.runtime }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => database.patient,
+}));
+vi.mock("@/server/db/role-rights", () => ({
+  roleRights: database.roleRights,
+}));
 
 let exit: ReturnType<typeof vi.spyOn>;
 let logged: ReturnType<typeof vi.spyOn>;
@@ -268,12 +286,56 @@ describe("refuseInvalidPatientSettings (Spezifikation 20)", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
-  it("stops when the runtime role is also the owner", () => {
-    stub({ ...separated, MIGRATION_DATABASE_URL: "" });
-    vi.stubEnv("DATABASE_URL", "postgres://einsatz:pw@localhost/einsatz");
+  it("stops when the owner's URL names the runtime role, which then owns the schema", () => {
+    stub({ ...separated, MIGRATION_DATABASE_URL: separated.DATABASE_URL });
     refuseInvalidPatientSettings();
     expect(exit).toHaveBeenCalledWith(1);
     expect(String(logged.mock.calls[0])).toMatch(/MIGRATION_DATABASE_URL/);
+  });
+
+  describe("without the owner's URL, which only migration and backup need", () => {
+    const app = { ...separated, MIGRATION_DATABASE_URL: "" };
+
+    it("starts with a patient role of its own", () => {
+      stub(app);
+      refuseInvalidPatientSettings();
+      expect(exit).not.toHaveBeenCalled();
+      expect(logged).not.toHaveBeenCalled();
+    });
+
+    it("stops when both URLs name one role", () => {
+      stub({ ...app, PATIENT_DATABASE_URL: app.DATABASE_URL });
+      refuseInvalidPatientSettings();
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(String(logged.mock.calls[0])).toMatch(/eigene Rolle/);
+    });
+
+    it("stops when the patient URL points to another database", () => {
+      stub({
+        ...app,
+        PATIENT_DATABASE_URL:
+          "postgres://einsatz_patient:geheim2@localhost:5432/anders",
+      });
+      refuseInvalidPatientSettings();
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(String(logged.mock.calls[0])).toMatch(/dieselbe Datenbank/);
+    });
+
+    it("stops in production when one of its URLs goes over the network without TLS", () => {
+      stub({
+        ...app,
+        DATABASE_URL: `${app.DATABASE_URL.replace("localhost", "db")}?sslmode=verify-full`,
+        PATIENT_DATABASE_URL: app.PATIENT_DATABASE_URL.replace(
+          "localhost",
+          "db",
+        ),
+      });
+      refuseInvalidPatientSettings();
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(String(logged.mock.calls[0])).toMatch(
+        /^PATIENT_DATABASE_URL ohne TLS/,
+      );
+    });
   });
 
   it.each([
@@ -357,5 +419,152 @@ describe("refuseInvalidPatientSettings (Spezifikation 20)", () => {
     );
     refuseInvalidPatientSettings();
     expect(exit).not.toHaveBeenCalled();
+  });
+});
+
+describe("refuseUnseparatedRoles (Spezifikation 20, Voraussetzung 3)", () => {
+  const harmless = { superuser: false, owner: false, patientSchema: false };
+  /** What the database says about the app's two roles. */
+  function rights(
+    runtime: Partial<RoleRights> = {},
+    patient: Partial<RoleRights> = {},
+  ) {
+    database.roleRights.mockImplementation(async (db: unknown) =>
+      db === database.runtime
+        ? { role: "einsatz_app", ...harmless, ...runtime }
+        : {
+            role: "einsatz_patient",
+            ...harmless,
+            patientSchema: true,
+            ...patient,
+          },
+    );
+  }
+
+  beforeEach(() => {
+    database.roleRights.mockReset();
+    vi.stubEnv("DATABASE_URL", "postgres://einsatz_app:pw@db/einsatz");
+    vi.stubEnv(
+      "PATIENT_DATABASE_URL",
+      "postgres://einsatz_patient:geheim2@db/einsatz",
+    );
+  });
+
+  it("does not ask the database while the Patientenprotokoll is off", async () => {
+    vi.stubEnv("PATIENT_DATABASE_URL", "");
+    await refuseUnseparatedRoles();
+    expect(database.roleRights).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it("starts when the runtime role only reads and writes and the patient role reaches its schema", async () => {
+    rights();
+    await refuseUnseparatedRoles();
+    expect(exit).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["is a superuser", { superuser: true }, /DATABASE_URL.*Superuser/],
+    [
+      "could act as the owner of the schema",
+      { owner: true },
+      /DATABASE_URL.*Eigentümer/,
+    ],
+    [
+      "reaches the Patientenprotokolle",
+      { patientSchema: true },
+      /DATABASE_URL.*Schema „patient“/,
+    ],
+  ])(
+    "stops when the runtime role %s, and names role and remedy",
+    async (_, runtime, problem) => {
+      rights(runtime);
+      await refuseUnseparatedRoles();
+      expect(exit).toHaveBeenCalledWith(1);
+      const message = String(logged.mock.calls[0]);
+      expect(message).toMatch(problem);
+      expect(message).toMatch(/„einsatz_app“/);
+      expect(message).toMatch(/MIGRATION_DATABASE_URL/);
+      expect(message).not.toMatch(/geheim|pw/);
+    },
+  );
+
+  it.each([
+    ["is a superuser", { superuser: true }, /PATIENT_DATABASE_URL.*Superuser/],
+    [
+      "could act as the owner of the schema",
+      { owner: true },
+      /PATIENT_DATABASE_URL.*Eigentümer/,
+    ],
+  ])("stops when the patient role %s", async (_, patient, problem) => {
+    rights({}, patient);
+    await refuseUnseparatedRoles();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(problem);
+    expect(String(logged.mock.calls[0])).toMatch(/„einsatz_patient“/);
+  });
+
+  it("names a superuser as such, not also as owner and reader of every schema", async () => {
+    rights({ superuser: true, owner: true, patientSchema: true });
+    await refuseUnseparatedRoles();
+    expect(String(logged.mock.calls[0])).toMatch(/Superuser/);
+    expect(String(logged.mock.calls[0])).not.toMatch(
+      /ist Eigentümer der Datenbank|kommt an das Schema/,
+    );
+  });
+
+  it("names both roles at once when neither is separated", async () => {
+    rights({ owner: true }, { owner: true });
+    await refuseUnseparatedRoles();
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0])).toMatch(
+      /^DATABASE_URL: .*\nPATIENT_DATABASE_URL: /,
+    );
+  });
+
+  it("stops when the database cannot be asked, and says why", async () => {
+    database.roleRights.mockRejectedValue(
+      new Error("connect ECONNREFUSED 10.0.0.5:5432"),
+    );
+    await refuseUnseparatedRoles();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(
+      /nicht prüfen.*ECONNREFUSED 10\.0\.0\.5:5432/,
+    );
+  });
+});
+
+describe("warnAboutOwnerUrl", () => {
+  it("warns in production when the server's environment holds the owner's URL, without the password", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv(
+      "MIGRATION_DATABASE_URL",
+      "postgres://einsatz:geheim@db/einsatz",
+    );
+    warnAboutOwnerUrl();
+    expect(String(warned.mock.calls[0])).toMatch(
+      /^MIGRATION_DATABASE_URL.*compose\.prod\.yaml/,
+    );
+    expect(String(warned.mock.calls[0])).not.toMatch(/geheim/);
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when the server does not know the owner's URL", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("MIGRATION_DATABASE_URL", "");
+    warnAboutOwnerUrl();
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("says nothing outside production", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv(
+      "MIGRATION_DATABASE_URL",
+      "postgres://einsatz:geheim@db/einsatz",
+    );
+    warnAboutOwnerUrl();
+    expect(warned).not.toHaveBeenCalled();
   });
 });

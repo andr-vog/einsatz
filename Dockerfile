@@ -36,4 +36,6 @@ ENV PORT=3000 HOSTNAME=0.0.0.0 UPLOADS_DIR=/data/uploads BACKUP_DIR=/data/backup
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:3000/login || exit 1
 USER node
+# Ohne Argument Migration, Seed und Server in einem Container; `migrate` oder
+# `serve` als Argument wählen einen der Schritte (siehe compose.prod.yaml).
 ENTRYPOINT ["./docker-entrypoint.sh"]

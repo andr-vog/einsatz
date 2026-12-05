@@ -90,7 +90,7 @@ async function main(): Promise<void> {
         uploadsDir,
       });
       console.log(
-        `Zurückgespielt: Stand ${manifest.erstellt}. Beim nächsten Start bringt die App die Datenbank per Migration auf den aktuellen Stand.`,
+        `Zurückgespielt: Stand ${manifest.erstellt}. Beim nächsten Start bringt die Migration die Datenbank auf den aktuellen Stand.`,
       );
       return;
     }

@@ -2,9 +2,16 @@ import { accessSync, constants, mkdirSync } from "node:fs";
 import { mapTileConfig } from "@/map/tiles";
 import { authEncryptionKey } from "@/server/auth/secret-box";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
-import { maintenanceDatabase } from "@/server/db/database-urls";
+import { databaseTlsFindings } from "@/server/db/database-tls";
+import {
+  assertSeparatePatientRole,
+  maintenanceDatabase,
+} from "@/server/db/database-urls";
+import { getDb } from "@/server/db/pg";
+import { type RoleRights, roleRights } from "@/server/db/role-rights";
 import { trustedProxyHops } from "@/server/http/client-ip";
 import { patientKeyDir } from "@/server/patient-records/key-store";
+import { getPatientDb } from "@/server/patient-records/patient-db";
 import {
   plainTraccarWarning,
   traccarConfig,
@@ -105,93 +112,57 @@ export function warnWithoutProxySecret() {
   );
 }
 
-/** sslmode-Werte, mit denen `pg` die Verbindung per TLS aufbaut. */
-const TLS_MODES = new Set(["require", "verify-ca", "verify-full", "no-verify"]);
-
-/**
- * Welche der genannten Datenbank-URLs ohne TLS über das Netz gehen. Die
- * Maschine selbst (localhost, Unix-Socket) gilt als sicher.
- */
-function plainDatabaseUrls(names: readonly string[]): string[] {
-  return names.filter((name) => {
-    const raw = process.env[name];
-    if (!raw) return false;
-    let url: URL;
-    try {
-      url = new URL(raw);
-    } catch {
-      return false;
-    }
-    const host = url.searchParams.get("host") ?? url.hostname;
-    const local =
-      host === "" ||
-      host.startsWith("/") ||
-      ["localhost", "127.0.0.1", "[::1]", "::1"].includes(host);
-    return !local && !TLS_MODES.has(url.searchParams.get("sslmode") ?? "");
-  });
-}
-
 /**
  * Warns in production about a database reached without TLS over the network:
  * without `sslmode` in the URL, `pg` talks in the clear, and any container in
  * the same Docker network could read passwords hashes and ETB along. The
  * machine itself (localhost, Unix socket) is fine. The URL itself, which holds
- * a password, is never logged.
+ * a password, is never logged. With the Patientenprotokoll set up, TLS is
+ * required and {@link refuseInvalidPatientSettings} decides.
  */
 export function warnAboutPlainDatabase() {
-  if (process.env.NODE_ENV !== "production") return;
-  for (const name of plainDatabaseUrls([
-    "DATABASE_URL",
-    "MIGRATION_DATABASE_URL",
-  ])) {
-    console.warn(
-      `${name} nutzt kein TLS: Die Verbindung zur Datenbank geht unverschlüsselt über das Netz. Mit sslmode=verify-full in der URL und dem CA-Zertifikat (sslrootcert=/etc/einsatz/db-ca/ca.crt in der URL, Datei im Verzeichnis DATABASE_CA_DIR) ist sie verschlüsselt und der Server geprüft.`,
-    );
-  }
-}
-
-const DATABASE_URL_NAMES = [
-  "DATABASE_URL",
-  "MIGRATION_DATABASE_URL",
-  "PATIENT_DATABASE_URL",
-] as const;
-
-/** Der TLS-Modus einer Datenbank-URL aus der Umgebung, ohne sie zu loggen. */
-function sslModeOf(name: string): string | null {
-  try {
-    return new URL(process.env[name] ?? "").searchParams.get("sslmode");
-  } catch {
-    return null;
+  if (process.env.PATIENT_DATABASE_URL) return;
+  for (const warning of databaseTlsFindings(process.env).warnings) {
+    console.warn(warning);
   }
 }
 
 /**
+ * Warns in production when the server's own environment holds the owner's
+ * URL: then whoever takes over the app holds the owner's access too, and the
+ * runtime role's missing rights at the schema protect nothing. Migration and
+ * backup run as services of their own in compose.prod.yaml, so the server
+ * need not know it.
+ */
+export function warnAboutOwnerUrl() {
+  if (
+    process.env.NODE_ENV !== "production" ||
+    !process.env.MIGRATION_DATABASE_URL
+  ) {
+    return;
+  }
+  console.warn(
+    "MIGRATION_DATABASE_URL steht in der Umgebung des Servers: Wer die App übernimmt, hat damit auch den Zugang des Eigentümers der Datenbank und kann Tabellen ändern und Schutz-Trigger entfernen. compose.prod.yaml startet Migration und Sicherung als eigene Dienste; der Server braucht die URL dann nicht (siehe README, „Betrieb“).",
+  );
+}
+
+/**
  * Stops the server when the Patientenprotokoll is set up (PATIENT_DATABASE_URL)
- * but its separation does not hold: own owner, runtime and patient role on one
- * database (Spezifikation 20, Voraussetzung 3), in production TLS to the
- * database instead of only a warning, and a writable key directory
- * (Voraussetzung 2).
+ * but its separation does not hold: a runtime and a patient role of their own
+ * on one database (Spezifikation 20, Voraussetzung 3), in production TLS to
+ * the database instead of only a warning, and a writable key directory
+ * (Voraussetzung 2). Where the server knows the owner's URL, the three roles
+ * are compared as the migration does; that none of the server's two roles is
+ * the owner, {@link refuseUnseparatedRoles} asks the database.
  */
 export function refuseInvalidPatientSettings() {
   if (!process.env.PATIENT_DATABASE_URL) return;
   try {
-    maintenanceDatabase(process.env);
-    if (process.env.NODE_ENV === "production") {
-      const plain = plainDatabaseUrls(DATABASE_URL_NAMES);
-      if (plain.length > 0) {
-        throw new Error(
-          `${plain.join(", ")} ohne TLS: Mit Patientenprotokoll ist TLS zur Datenbank Pflicht (sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt in der URL, CA-Datei im Verzeichnis DATABASE_CA_DIR).`,
-        );
-      }
-      const unchecked = DATABASE_URL_NAMES.filter(
-        (name) => sslModeOf(name) === "no-verify",
-      );
-      if (unchecked.length > 0) {
-        console.warn(
-          `${unchecked.join(", ")} mit sslmode=no-verify: verschlüsselt, prüft aber das Zertifikat der Datenbank nicht; wer sich im Netz dazwischenschaltet, liest die Patientenprotokolle mit. Besser sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt (CA-Datei im Verzeichnis DATABASE_CA_DIR).`,
-        );
-      }
-    }
+    if (process.env.MIGRATION_DATABASE_URL) maintenanceDatabase(process.env);
+    else assertSeparatePatientRole(process.env);
+    const { refusal, warnings } = databaseTlsFindings(process.env);
+    if (refusal) throw new Error(refusal);
+    for (const warning of warnings) console.warn(warning);
     const keys = patientKeyDir();
     try {
       mkdirSync(keys, { recursive: true, mode: 0o700 });
@@ -203,6 +174,64 @@ export function refuseInvalidPatientSettings() {
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}
+
+/** Was an den Rechten einer der beiden Rollen der App nicht stimmt. */
+function roleProblem(
+  name: "DATABASE_URL" | "PATIENT_DATABASE_URL",
+  rights: RoleRights,
+): string | null {
+  const role = `${name}: Die Rolle „${rights.role}“`;
+  if (rights.superuser) {
+    return `${role} ist Superuser; bei ihr prüft die Datenbank kein Recht.`;
+  }
+  if (rights.owner) {
+    return `${role} ist Eigentümer der Datenbank, eines Schemas oder von Tabellen und Funktionen darin, oder sie gehört einer solchen Rolle an; sie könnte Tabellen ändern und Schutz-Trigger entfernen.`;
+  }
+  if (name === "DATABASE_URL" && rights.patientSchema) {
+    return `${role} kommt an das Schema „patient“, selbst oder über eine Rolle, der sie angehört; damit läse die ganze App Patientenprotokolle, nicht nur das Patientenmodul.`;
+  }
+  return null;
+}
+
+/** Warum die Rollen der App nicht getrennt sind, so wie die Datenbank es zeigt. */
+async function unseparatedRoles(): Promise<string | null> {
+  let runtime: RoleRights;
+  let patient: RoleRights;
+  try {
+    runtime = await roleRights(getDb());
+    patient = await roleRights(getPatientDb());
+  } catch (error) {
+    return `Die Rollen der Datenbank ließen sich nicht prüfen (${error instanceof Error ? error.message : error}). Mit Patientenprotokoll startet die App nur, wenn die Datenbank die Trennung der Rollen bestätigt.`;
+  }
+  const problems = [
+    roleProblem("DATABASE_URL", runtime),
+    roleProblem("PATIENT_DATABASE_URL", patient),
+  ].filter((problem) => problem !== null);
+  if (problems.length === 0) return null;
+  return [
+    ...problems,
+    "Mit Patientenprotokoll braucht die App zwei eigene Rollen ohne Rechte des Eigentümers, und an das Schema „patient“ kommt nur die Rolle aus PATIENT_DATABASE_URL. Eigentümer ist allein die Rolle aus MIGRATION_DATABASE_URL, die nur Migration und Sicherung nutzen (siehe README, „Betrieb“).",
+  ].join("\n");
+}
+
+/**
+ * Stops the server when the Patientenprotokoll is set up (PATIENT_DATABASE_URL)
+ * but the database itself shows that the roles are not separated
+ * (Spezifikation 20, Voraussetzung 3): the runtime or the patient role is a
+ * superuser or could act as owner of the schema, or the runtime role reaches
+ * the schema `patient`. The URLs only name roles, and the server need not
+ * know the owner's URL; what a role may do is in the catalog. Also stops when
+ * the database cannot be asked: with Patientenprotokolle the server only
+ * runs on a separation it has seen.
+ */
+export async function refuseUnseparatedRoles(): Promise<void> {
+  if (!process.env.PATIENT_DATABASE_URL) return;
+  const refusal = await unseparatedRoles();
+  if (refusal) {
+    console.error(refusal);
     process.exit(1);
   }
 }
