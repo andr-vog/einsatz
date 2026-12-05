@@ -16,11 +16,17 @@ export default function ImpressumPage() {
             Angaben gemäß § 5 DDG
           </Title>
           <Text>
-            Jorgen Schäfer
+            DRK-Kreisverband Ludwigsburg e.V.
             <br />
-            Sonderburger Str. 1
+            Monreposstr. 53
             <br />
-            22305 Hamburg
+            71634 Ludwigsburg
+          </Text>
+          <Text>
+            Vertreten durch den Präsidenten Gerd Maisch.
+            <br />
+            Eingetragen im Vereinsregister beim Amtsgericht Stuttgart, VR
+            200263.
           </Text>
         </Stack>
 
@@ -29,25 +35,12 @@ export default function ImpressumPage() {
             Kontakt
           </Title>
           <Text>
+            Telefon: <Anchor href="tel:+4971411210">07141 121-0</Anchor>
+            <br />
             E-Mail:{" "}
-            <Anchor href="mailto:Jorgen.Schaefer@gmail.com">
-              Jorgen.Schaefer@gmail.com
+            <Anchor href="mailto:info@drk-ludwigsburg.de">
+              info@drk-ludwigsburg.de
             </Anchor>
-            <br />
-            Telefon: <Anchor href="tel:+4915738767308">+49 1573 8767308</Anchor>
-          </Text>
-        </Stack>
-
-        <Stack gap="xs">
-          <Title order={2} size="h4">
-            Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV
-          </Title>
-          <Text>
-            Jorgen Schäfer
-            <br />
-            Sonderburger Str. 1
-            <br />
-            22305 Hamburg
           </Text>
         </Stack>
 

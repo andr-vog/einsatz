@@ -21,17 +21,19 @@ export default function DatenschutzPage() {
         <Text>
           Diese Datenschutzerklärung informiert über die Verarbeitung
           personenbezogener Daten bei der Nutzung der Anwendung „Lageführung"
-          (nachfolgend „die Anwendung"), einem Werkzeug zur schlanken
-          Lageführung im Katastrophenschutz.
+          (nachfolgend „die Anwendung"), mit der der DRK-Kreisverband
+          Ludwigsburg e.V. und seine Einsatzeinheiten Einsätze im Sanitätsdienst
+          und Katastrophenschutz führen und dokumentieren.
         </Text>
         <Text fw={500}>
-          Grundsatz: Die Anwendung ist für taktische, lagebezogene Angaben ohne
-          Personenbezug bestimmt. Personenbezogene Daten Dritter sollen nicht in
-          die Anwendung eingegeben werden – insbesondere keine Gesundheits- oder
-          anderen besonderen Daten nach Art. 9 DSGVO. Unvermeidbar verarbeitet
-          werden im Wesentlichen nur Daten der angemeldeten Nutzenden selbst
-          (Anmeldedaten, Protokoll- und Urheberangaben), die nachfolgend
-          beschrieben sind.
+          Grundsatz: Die Lageführung (Einsatztagebuch, Lagekarte, Fahrzeuge) ist
+          für taktische, lagebezogene Angaben bestimmt; personenbezogene Daten
+          Dritter sollen dort nicht eingegeben werden. Gesundheitsdaten von
+          Patienten werden ausschließlich im Patientenprotokoll verarbeitet,
+          getrennt und verschlüsselt gespeichert (Abschnitt 14). Im Übrigen
+          verarbeitet die Anwendung im Wesentlichen Daten der angemeldeten
+          Nutzenden selbst (Anmeldedaten, Protokoll- und Urheberangaben), die
+          nachfolgend beschrieben sind.
         </Text>
 
         <Stack gap="xs">
@@ -43,21 +45,27 @@ export default function DatenschutzPage() {
             ist:
           </Text>
           <Text>
-            Jorgen Schäfer
+            DRK-Kreisverband Ludwigsburg e.V.
             <br />
-            Sonderburger Str. 1
+            Monreposstr. 53
             <br />
-            22305 Hamburg
+            71634 Ludwigsburg
+            <br />
+            Telefon: 07141 121-0
             <br />
             E-Mail:{" "}
-            <Anchor href="mailto:Jorgen.Schaefer@gmail.com">
-              Jorgen.Schaefer@gmail.com
+            <Anchor href="mailto:info@drk-ludwigsburg.de">
+              info@drk-ludwigsburg.de
             </Anchor>
           </Text>
           <Text>
-            Ein Datenschutzbeauftragter ist nicht bestellt;
-            datenschutzrechtliche Anfragen richten Sie bitte an den
-            Verantwortlichen. Weitere Angaben finden Sie im{" "}
+            Datenschutzbeauftragter des Kreisverbands ist die Lukmann Consulting
+            GmbH, Packerstraße 131a, 8561 Söding, Österreich, Telefon +43 660 60
+            888 01, E-Mail:{" "}
+            <Anchor href="mailto:service@dsgvoschutzteam.com">
+              service@dsgvoschutzteam.com
+            </Anchor>
+            . Weitere Angaben finden Sie im{" "}
             <Anchor href="/impressum">Impressum</Anchor>.
           </Text>
         </Stack>
@@ -82,10 +90,11 @@ export default function DatenschutzPage() {
           </List>
           <Text>
             Zudem haben Sie das Recht, sich bei einer
-            Datenschutz-Aufsichtsbehörde zu beschweren. Zuständig ist die
-            Aufsichtsbehörde des Bundeslandes des Verantwortlichen – für Hamburg
-            der Hamburgische Beauftragte für Datenschutz und
-            Informationsfreiheit (HmbBfDI).
+            Datenschutz-Aufsichtsbehörde zu beschweren. Zuständig ist der
+            Landesbeauftragte für den Datenschutz und die Informationsfreiheit
+            Baden-Württemberg (LfDI). Im Patientenprotokoll erfolgt eine
+            Berichtigung als Nachtrag; der ursprüngliche Eintrag bleibt zum
+            Nachweis der Versorgung erhalten (Abschnitt 14).
           </Text>
         </Stack>
 
@@ -94,18 +103,19 @@ export default function DatenschutzPage() {
             3. Hosting
           </Title>
           <Text>
-            Die Anwendung wird bei einem externen Dienstleister betrieben, der
-            die Server-Infrastruktur bereitstellt:
-          </Text>
-          <Text>IONOS SE, Deutschland</Text>
-          <Text>
-            Der Dienstleister verarbeitet die anfallenden Daten in unserem
-            Auftrag auf Grundlage eines Vertrags zur Auftragsverarbeitung (Art.
-            28 DSGVO). Technisch bedingt können auf Ebene des Servers bzw. des
+            Die Anwendung läuft auf Servern eines Hosting-Dienstleisters in
+            Deutschland. Der Dienstleister verarbeitet die anfallenden Daten in
+            unserem Auftrag auf Grundlage eines Vertrags zur
+            Auftragsverarbeitung (Art. 28 DSGVO), der auch Gesundheitsdaten
+            abdeckt. Technisch bedingt können auf Ebene des Servers bzw. des
             vorgelagerten Reverse-Proxy (Caddy) Protokolldateien anfallen (etwa
             mit IP-Adressen und Zeitpunkt des Zugriffs), die dem sicheren und
             stabilen Betrieb dienen. Rechtsgrundlage ist unser berechtigtes
             Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).
+          </Text>
+          <Text>
+            Datenbank und Uploads werden regelmäßig gesichert. Die Sicherungen
+            sind verschlüsselt und werden rotierend überschrieben.
           </Text>
         </Stack>
 
@@ -142,8 +152,10 @@ export default function DatenschutzPage() {
           </Title>
           <Text>
             Zur Nutzung der geschützten Bereiche ist eine Anmeldung mit
-            Nutzername und Passwort erforderlich. Gespeichert werden Nutzername,
-            das Passwort ausschließlich als kryptografischer Hash (bcrypt, im
+            Nutzername und Passwort erforderlich; Admin und Führung melden sich
+            zusätzlich mit einem zweiten Faktor an, mit eingeschaltetem
+            Patientenprotokoll alle Rollen. Gespeichert werden Nutzername, das
+            Passwort ausschließlich als kryptografischer Hash (bcrypt, im
             Klartext nicht rekonstruierbar) sowie die zugewiesene Rolle. Nach
             erfolgreicher Anmeldung wird ein technisch notwendiges Cookie
             (Bezeichnung „__Host-einsatz_session") gesetzt, das ausschließlich
@@ -205,6 +217,15 @@ export default function DatenschutzPage() {
             geführt: Korrekturen werden als eigene Fassung gespeichert, frühere
             Fassungen bleiben zu Nachweiszwecken erhalten, solange der
             Rahmeneinsatz besteht.
+          </Text>
+          <Text>
+            Während des Einsatzes lässt sich ein Zwischenstand des
+            Einsatztagebuchs als PDF herunterladen, für den Fall, dass auf
+            Papier weitergearbeitet werden muss; er wird nicht gespeichert. Mit
+            dem Abschluss entsteht ein unveränderliches Archiv als PDF/A, das
+            beim Rahmeneinsatz gespeichert wird. Im Bereitstellungsraum erfasst
+            die Anwendung je Fahrzeug Ansprechpartner und Telefonnummer, soweit
+            angegeben.
           </Text>
           <Text>
             Entsprechend dem oben genannten Grundsatz ist die Anwendung auf
@@ -307,7 +328,8 @@ export default function DatenschutzPage() {
             der Lagekarte, oder „Auf Karte suchen“ für eine What3Words-Adresse
             im Ort eines Einsatzes) übermittelt der Server die Koordinaten des
             Punkts an „photon.komoot.io“, um die nächste Adresse zu ermitteln.
-            Über Ansichtslinks ist das nicht verfügbar.
+            Über Ansichtslinks und im Patientenprotokoll ist das nicht
+            verfügbar.
           </Text>
         </Stack>
 
@@ -326,11 +348,11 @@ export default function DatenschutzPage() {
             durch die Anwendung weitergeleitet, sodass nicht Ihre
             Browser-IP-Adresse, sondern die des Servers übermittelt wird; ohne
             diese Knöpfe, also nur auf Knopfdruck, verlässt kein Ort die
-            Anwendung. Über einen Ansichtslink ist What3Words nicht verfügbar.
-            Für das Vereinigte Königreich besteht ein Angemessenheitsbeschluss
-            der EU-Kommission (Art. 45 DSGVO). Rechtsgrundlage ist unser
-            berechtigtes Interesse an einer eindeutigen Ortsangabe im Einsatz
-            (Art. 6 Abs. 1 lit. f DSGVO).
+            Anwendung. Über einen Ansichtslink und im Patientenprotokoll ist
+            What3Words nicht verfügbar. Für das Vereinigte Königreich besteht
+            ein Angemessenheitsbeschluss der EU-Kommission (Art. 45 DSGVO).
+            Rechtsgrundlage ist unser berechtigtes Interesse an einer
+            eindeutigen Ortsangabe im Einsatz (Art. 6 Abs. 1 lit. f DSGVO).
           </Text>
           <Text>
             Steht im Ort eines Einsatzes eine What3Words-Adresse, übermittelt
@@ -383,7 +405,8 @@ export default function DatenschutzPage() {
           <Text>
             Ein Rahmeneinsatz wird mit seinem Einsatztagebuch einschließlich
             früherer Fassungen, seinen Kartenobjekten und seinen Uploads ohne
-            automatische Löschfrist aufbewahrt.
+            automatische Löschfrist aufbewahrt. Für Patientenprotokolle gilt
+            eine Frist von 10 Jahren (Patientenprotokoll, Abschnitt 14).
           </Text>
           <Text>
             Sitzungen enden nach 24 Stunden ohne Nutzung, spätestens nach 30
@@ -405,7 +428,80 @@ export default function DatenschutzPage() {
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            14. Keine automatisierte Entscheidungsfindung, kein Tracking
+            14. Patientenprotokoll
+          </Title>
+          <Text>
+            Im Sanitätsdienst dokumentieren Helfer die Versorgung von Patienten
+            im Patientenprotokoll. Verarbeitet werden die Angaben des
+            Protokolls: Personalien (Name, Geburtsdatum, Anschrift, Telefon),
+            Einsatz- und Zeitangaben, Befund, Messwerte, Maßnahmen,
+            Verdachtsdiagnose, Übergabe an den Rettungsdienst oder Entlassung,
+            Unterschriften und Erklärungen (etwa eine Verweigerung). Das sind
+            Gesundheitsdaten. Zweck ist die Dokumentation der Versorgung, die
+            Übergabe an den Rettungsdienst und der Nachweis der erbrachten
+            Leistung. Rechtsgrundlage ist Art. 9 Abs. 2 lit. h DSGVO in
+            Verbindung mit § 22 Abs. 1 Nr. 1 lit. b BDSG
+            (Gesundheitsversorgung).
+          </Text>
+          <List spacing="xs">
+            <ListItem>
+              Die Inhalte werden mit einem eigenen Schlüssel je Rahmeneinsatz
+              verschlüsselt (AES-256-GCM) und in einem getrennten Bereich der
+              Datenbank gespeichert, an den nur das Patientenmodul herankommt.
+            </ListItem>
+            <ListItem>
+              Schreiben darf nur die Stelle, die den Patienten gerade versorgt
+              (Unfallhilfsstelle oder eingeteilter Helfer). Ein Helfer liest
+              seine Protokolle bis 20 Minuten nach Übergabe oder Abschluss. Die
+              Einsatzleitung liest mit, etwa um einen Patienten im Krankenhaus
+              anzumelden; die Mitarbeit im Einsatzleitwagen sieht dabei weder
+              Name noch Anschrift noch Telefon.
+            </ListItem>
+            <ListItem>
+              Wer Patientenprotokolle liest, muss sich mit zweitem Faktor
+              angemeldet haben. Geräte der Unfallhilfsstelle sperren sich nach 5
+              Minuten ohne Bedienung und werden mit PIN und dem Namen der
+              bedienenden Person entsperrt.
+            </ListItem>
+            <ListItem>
+              Jeder Lesezugriff wird protokolliert (wer, mit welchem Gerät,
+              wann, welches Protokoll, ohne Inhalte); gleiche Zugriffe innerhalb
+              einer Minute ergeben einen Eintrag.
+            </ListItem>
+            <ListItem>
+              Fundort und Anschrift gehen nicht an die Ortssuche (Abschnitt 9)
+              oder What3Words (Abschnitt 10); nur der Standort des Geräts kann
+              als Koordinate übernommen werden.
+            </ListItem>
+            <ListItem>
+              Ein abgeschlossenes Protokoll ist unveränderbar; Korrekturen
+              erfolgen als Nachtrag mit Zeit und Urheber. Nach Ende des
+              Rahmeneinsatzes lesen nur noch Administratoren und Führung.
+            </ListItem>
+          </List>
+          <Text>
+            Geräte der Unfallhilfsstelle und Helfergeräte melden sich ohne
+            Nutzerkonto per QR-Code an. Gespeichert werden nur Hashes von Code
+            und Sitzung, die Nummer des Geräts und Zeitpunkte. Das Cookie
+            „__Secure-einsatz_patienten“ (httpOnly, nur über HTTPS, nur für den
+            Bereich „/patienten“) hält die Anmeldung höchstens sieben Tage; nach
+            zwölf Stunden ohne Nutzung ist das Gerät abgemeldet. Es ist
+            unbedingt erforderlich (§ 25 Abs. 2 TDDDG).
+          </Text>
+          <Text>
+            Mit dem Ende des Rahmeneinsatzes entsteht je Protokoll ein PDF/A zur
+            Ablage, verschlüsselt wie die übrigen Inhalte. Protokolle, PDF/A und
+            das Protokoll der Lesezugriffe werden 10 Jahre nach Ende des
+            Rahmeneinsatzes automatisch gelöscht; danach wird der Schlüssel
+            vernichtet, sodass auch ältere Sicherungen nicht mehr lesbar sind.
+            Auskunft über ein Protokoll und alle Lesezugriffe darauf erhalten
+            Patienten über den Verantwortlichen (Abschnitt 1).
+          </Text>
+        </Stack>
+
+        <Stack gap="xs">
+          <Title order={2} size="h4">
+            15. Keine automatisierte Entscheidungsfindung, kein Tracking
           </Title>
           <Text>
             Es findet keine automatisierte Entscheidungsfindung einschließlich
