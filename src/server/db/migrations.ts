@@ -67,10 +67,10 @@ export async function grantRuntimeAccess(db: Db, role: string): Promise<void> {
 /**
  * Gibt der Rolle des Patientenmoduls (Spezifikation 20, Voraussetzung 3)
  * Lesen, Anlegen und Ändern im Schema `patient`, aber kein Löschen, kein
- * Ändern am Lesezugriffs-Protokoll und kein
+ * Ändern am Lesezugriffs-Protokoll, an Werten, Nachträgen und PDF/A und kein
  * Recht am Schema und an `public`. Gelöscht wird nur nach Ablauf der
- * Aufbewahrung, als Eigentümer. Läuft wie {@link grantRuntimeAccess} nach
- * jeder Migration (idempotent).
+ * Aufbewahrung, über `patient.purge_expired()`, das als Eigentümer läuft.
+ * Läuft wie {@link grantRuntimeAccess} nach jeder Migration (idempotent).
  */
 export async function grantPatientAccess(db: Db, role: string): Promise<void> {
   assertRoleName(role, "das Patientenprotokoll");
@@ -79,7 +79,8 @@ export async function grantPatientAccess(db: Db, role: string): Promise<void> {
      GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA patient TO ${role};
      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA patient TO ${role};
      REVOKE UPDATE ON patient.read_log, patient.record_values,
-       patient.record_addenda FROM ${role};`,
+       patient.record_addenda, patient.record_archives FROM ${role};
+     GRANT EXECUTE ON FUNCTION patient.purge_expired() TO ${role};`,
   );
 }
 
