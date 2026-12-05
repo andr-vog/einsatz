@@ -14,13 +14,18 @@ import {
   changePassword,
   confirmCurrentPassword,
   createAccount,
+  deleteAccount,
   removePasskeyOf,
   replaceStartPassword,
   resetPassword,
   setAccountActive,
   setRole,
 } from "./account-admin";
-import { LOCK_AFTER_FAILURES, lockedUntil } from "./account-lock";
+import {
+  LOCK_AFTER_FAILURES,
+  lockedUntil,
+  recordFailure,
+} from "./account-lock";
 import { assignMember, isMember } from "./frame-operation-members";
 import { createChallenge } from "./login-challenges";
 import { listPasskeys } from "./passkeys";
@@ -686,6 +691,141 @@ describe("setAccountActive", () => {
 
     const [entry] = await listEntries(db, op.id);
     expect(entry).toMatchObject({ text: "Lage", author: "anna" });
+  });
+});
+
+describe("deleteAccount", () => {
+  async function deactivatedAnna(db: Db) {
+    await seedAdmin(db);
+    const anna = await createAnna(db);
+    await setAccountActive(db, anna.id, false, CHEF);
+    return anna;
+  }
+
+  it("deletes a deactivated account with everything that signs it in, and records it", async () => {
+    const db = await freshDb();
+    const anna = await deactivatedAnna(db);
+    await enrollPasskey(db, anna);
+    await createChallenge(db, anna.id, "zweiter-faktor");
+    await recordFailure(db, "Anna");
+
+    await deleteAccount(db, anna.id, CHEF);
+
+    expect(await findUserById(db, anna.id)).toBeNull();
+    expect(await listPasskeys(db, anna.id)).toEqual([]);
+    for (const table of [
+      "recovery_codes",
+      "login_challenges",
+      "webauthn_challenges",
+      "passkeys",
+      "passkey_setup_links",
+      "known_devices",
+      "sessions",
+    ]) {
+      const { rows } = await db.query(
+        `SELECT 1 FROM ${table} WHERE user_id = $1`,
+        [anna.id],
+      );
+      expect(rows, table).toEqual([]);
+    }
+    const { rows: failures } = await db.query(
+      "SELECT 1 FROM login_failures WHERE username_lower = 'anna'",
+    );
+    expect(failures).toEqual([]);
+    expect((await logged(db)).at(-1)).toEqual({
+      kind: "nutzer-gelöscht",
+      actor: "chef",
+      text: "Nutzer „anna“ gelöscht; der Name bleibt in ETB und Protokollen und ist für neue Konten gesperrt",
+    });
+  });
+
+  it("keeps the name in the ETB and the protocols, and no new account can take it", async () => {
+    const db = await freshDb();
+    const anna = await deactivatedAnna(db);
+    const op = await insertFrameOperation(db, {
+      name: "Hochwasser",
+      description: null,
+    });
+    await appendEntry(db, {
+      frameOperationId: op.id,
+      text: "Lage",
+      type: "manuell",
+      author: "anna",
+      route: NO_ROUTE,
+    });
+
+    await deleteAccount(db, anna.id, CHEF);
+
+    const [entry] = await listEntries(db, op.id);
+    expect(entry).toMatchObject({ text: "Lage", author: "anna" });
+    expect(
+      (await logged(db)).filter((e) => e.text.includes("„anna“")).length,
+    ).toBeGreaterThan(1);
+    for (const username of ["anna", "ANNA"]) {
+      await expect(
+        createAccount(db, {
+          username,
+          password: "a-good-password",
+          role: "fuehrung",
+        }),
+      ).rejects.toThrow(TAKEN);
+    }
+  });
+
+  it("ends the Zuweisungen still open, in the technisches Protokoll", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    const carla = await createAccount(db, {
+      username: "carla",
+      password: "a-good-password",
+      role: "mitarbeit",
+    });
+    await assignMember(db, op.id, carla.id, "chef");
+    await db.query("UPDATE users SET deactivated_at = now() WHERE id = $1", [
+      carla.id,
+    ]);
+
+    await deleteAccount(db, carla.id, CHEF);
+
+    expect(await isMember(db, op.id, carla.id)).toBe(false);
+    expect((await listLogEntries(db, op.id)).at(-1)?.text).toBe(
+      "Zuweisung von Nutzer „carla“ entzogen (Konto gelöscht)",
+    );
+  });
+
+  it("refuses an active account, the caller's own and an unknown one", async () => {
+    const db = await freshDb();
+    const chef = await seedAdmin(db);
+    const anna = await createAnna(db);
+
+    await expect(deleteAccount(db, anna.id, CHEF)).rejects.toThrow(
+      "Nur ein deaktiviertes Konto lässt sich löschen.",
+    );
+    await expect(
+      deleteAccount(db, chef.id, { id: chef.id, username: "chef" }),
+    ).rejects.toThrow("Das eigene Konto lässt sich nicht löschen.");
+    await expect(deleteAccount(db, randomUUID(), CHEF)).rejects.toThrow(
+      "Nutzer nicht gefunden.",
+    );
+    expect(await findUserById(db, anna.id)).not.toBeNull();
+  });
+
+  it("lets the database refuse a delete past the app, also of a deactivated account", async () => {
+    const db = await freshDb();
+    const anna = await deactivatedAnna(db);
+
+    await expect(
+      db.query("DELETE FROM users WHERE id = $1", [anna.id]),
+    ).rejects.toThrow(/nur deaktiviert und über die Verwaltung/);
+    await expect(db.query("TRUNCATE users CASCADE")).rejects.toThrow();
+    await deleteAccount(db, anna.id, CHEF);
+    await expect(db.query("DELETE FROM deleted_usernames")).rejects.toThrow(
+      /bleiben gesperrt/,
+    );
   });
 });
 

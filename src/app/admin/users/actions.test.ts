@@ -72,6 +72,7 @@ expectEveryActionRequiresLogin(actions, {
     "setRoleAction",
     "resetPasswordAction",
     "setAccountActiveAction",
+    "deleteAccountAction",
     "unlockAccountAction",
     "resetTwoFactorAction",
     "createSetupLinkAction",
@@ -181,6 +182,11 @@ expectBadCallsRejected(
         setAccountActiveAction(f.userId, "no" as Bad),
       ),
     ],
+    deleteAccountAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        actions.deleteAccountAction(NOT_A_UUID),
+      ),
+    ],
   },
   { db: () => db, actAs },
 );
@@ -258,6 +264,20 @@ describe("setAccountActiveAction", () => {
     });
     expect(await setAccountActiveAction(bob!.id, true)).toEqual({});
     expect(await findUserByUsername(db, "bob")).toMatchObject({ active: true });
+  });
+});
+
+describe("deleteAccountAction", () => {
+  it("deletes a deactivated account in the admin's name, and refuses an active one", async () => {
+    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    const bob = (await findUserByUsername(db, "bob"))!;
+
+    expect(await actions.deleteAccountAction(bob.id)).toEqual({
+      error: "Nur ein deaktiviertes Konto lässt sich löschen.",
+    });
+    await setAccountActiveAction(bob.id, false);
+    expect(await actions.deleteAccountAction(bob.id)).toEqual({});
+    expect(await findUserById(db, bob.id)).toBeNull();
   });
 });
 

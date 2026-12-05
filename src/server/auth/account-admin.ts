@@ -311,8 +311,8 @@ export const WRONG_CURRENT_PASSWORD =
 
 /**
  * Deaktiviert oder reaktiviert ein Konto. Deaktivieren beendet alle Sitzungen;
- * das eigene Konto und der letzte aktive Admin bleiben aktiv. Gelöscht wird
- * ein Nutzer nie: Er steht als Urheber im ETB und in den Protokollen.
+ * das eigene Konto und der letzte aktive Admin bleiben aktiv. Löschen lässt
+ * sich ein Konto erst deaktiviert ({@link deleteAccount}).
  */
 export async function setAccountActive(
   db: Db,
@@ -342,6 +342,61 @@ export async function setAccountActive(
       kind: active ? "nutzer-reaktiviert" : "nutzer-deaktiviert",
       actor: actor.username,
       text: `Nutzer „${user.username}“ ${active ? "reaktiviert" : "deaktiviert"}`,
+    });
+  });
+}
+
+/**
+ * Löscht ein deaktiviertes Konto (Art. 17 DSGVO): Passwort, Passkeys, TOTP
+ * und Wiederherstellungscodes, Sitzungen, bekannte Geräte, offene Abfragen,
+ * Einrichtungslinks, Zuweisungen und die Fehlversuche unter seinem Namen.
+ * Der Nutzername bleibt als Urheber im ETB und in den Protokollen stehen und
+ * ist danach für neue Konten gesperrt, damit er dort eindeutig bleibt. Das
+ * eigene Konto löscht ein Admin nicht.
+ */
+export async function deleteAccount(
+  db: Db,
+  id: string,
+  actor: { id: string; username: string },
+): Promise<void> {
+  assertUuid(id);
+  if (id === actor.id) {
+    throw new ValidationError("Das eigene Konto lässt sich nicht löschen.");
+  }
+  await db.transaction(async (tx) => {
+    const user = await lockUser(tx, id);
+    if (!user) throw userNotFound();
+    if (user.active) {
+      throw new ValidationError(
+        "Nur ein deaktiviertes Konto lässt sich löschen.",
+      );
+    }
+    await tx.query(
+      "INSERT INTO deleted_usernames (username, deleted_by) VALUES ($1, $2)",
+      [user.username, actor.username],
+    );
+    await endAssignmentsOf(tx, id, actor.username, "Konto gelöscht");
+    for (const table of [
+      "recovery_codes",
+      "login_challenges",
+      "webauthn_challenges",
+      "passkeys",
+      "passkey_setup_links",
+      "known_devices",
+      "sessions",
+    ]) {
+      await tx.query(`DELETE FROM ${table} WHERE user_id = $1`, [id]);
+    }
+    for (const table of ["login_failures", "login_locks"]) {
+      await tx.query(`DELETE FROM ${table} WHERE username_lower = $1`, [
+        user.username.toLowerCase(),
+      ]);
+    }
+    await tx.query("DELETE FROM users WHERE id = $1", [id]);
+    await appendSystemLogEntry(tx, {
+      kind: "nutzer-gelöscht",
+      actor: actor.username,
+      text: `Nutzer „${user.username}“ gelöscht; der Name bleibt in ETB und Protokollen und ist für neue Konten gesperrt`,
     });
   });
 }

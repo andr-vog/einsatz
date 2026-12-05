@@ -8,6 +8,7 @@ import { getDb } from "@/server/db/pg";
 import {
   createAccountAction,
   createSetupLinkAction,
+  deleteAccountAction,
   removePasskeyAction,
   resetPasswordAction,
   resetTwoFactorAction,
@@ -50,6 +51,7 @@ export default async function UsersAdminPage() {
           onSetRole={setRoleAction}
           onResetPassword={resetPasswordAction}
           onSetActive={setAccountActiveAction}
+          onDelete={deleteAccountAction}
           onUnlock={unlockAccountAction}
           onResetTwoFactor={resetTwoFactorAction}
           onRemovePasskey={removePasskeyAction}

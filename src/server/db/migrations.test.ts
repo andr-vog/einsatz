@@ -186,19 +186,22 @@ describe("migrate", () => {
     ]);
   });
 
-  it("refuses to delete or truncate a Nutzer, even beside the application", async () => {
+  it("refuses to delete or truncate a Nutzer beside the application, also a deactivated one", async () => {
     const db = await emptyDb();
     await migrate(db);
     await db.query(
-      `INSERT INTO users (id, username, password_hash, role)
-       VALUES ('00000000-0000-0000-0000-000000000001', 'anna', 'x', 'admin')`,
+      `INSERT INTO users (id, username, password_hash, role, deactivated_at)
+       VALUES ('00000000-0000-0000-0000-000000000001', 'anna', 'x', 'admin', NULL),
+              ('00000000-0000-0000-0000-000000000002', 'otto', 'x', 'mitarbeit', now())`,
     );
 
-    await expect(db.query("DELETE FROM users")).rejects.toThrow(
-      /nicht löschen, nur deaktivieren/,
-    );
+    for (const name of ["anna", "otto"]) {
+      await expect(
+        db.query("DELETE FROM users WHERE username = $1", [name]),
+      ).rejects.toThrow(/nur deaktiviert und über die Verwaltung löschen/);
+    }
     await expect(db.query("TRUNCATE users CASCADE")).rejects.toThrow(
-      /nicht löschen, nur deaktivieren/,
+      /nur deaktiviert und über die Verwaltung löschen/,
     );
   });
 
@@ -599,7 +602,7 @@ describe("the runtime role", () => {
         role: "admin",
       });
       expect(await asRole(db, role, "DELETE FROM users")).toMatch(
-        /lassen sich nicht löschen/,
+        /nur deaktiviert und über die Verwaltung löschen/,
       );
     } finally {
       await db.exec(`DROP OWNED BY ${role}; DROP ROLE ${role}`);

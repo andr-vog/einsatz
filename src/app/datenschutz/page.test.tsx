@@ -126,10 +126,10 @@ describe("DatenschutzPage", () => {
     expect(screen.queryByText(/bis der Rahmeneinsatz gelöscht/)).toBeNull();
   });
 
-  it("states that closing an Rahmeneinsatz deletes all Ansichtslinks", () => {
+  it("states that closing an Rahmeneinsatz revokes all its Ansichtslinks", () => {
     render(<DatenschutzPage />);
     expect(
-      paragraphsWith(/Abschließen/, /alle Ansichtslinks/, /gelöscht/),
+      paragraphsWith(/Abschließen/, /alle seine\s+Ansichtslinks/, /widerrufen/),
     ).not.toHaveLength(0);
   });
 
@@ -299,6 +299,50 @@ describe("DatenschutzPage", () => {
     expect(
       paragraphsWith(/photon\.komoot\.io/, /serverseitig/),
     ).not.toHaveLength(0);
+  });
+});
+
+describe("what the privacy statement says the application keeps and deletes", () => {
+  it("says Ansichtslinks are revoked and kept, not deleted", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(/Ansichtslink/, /widerrufen/, /bleibt er/),
+    ).not.toHaveLength(0);
+    expect(paragraphsWith(/Ansichtslink.*gelöscht/)).toHaveLength(0);
+  });
+
+  it("names the way to delete an account and that the name stays in the protocols", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /deaktiviert\s+und dann löscht/,
+        /Passkeys/,
+        /Sitzungen/,
+        /Nutzername bleibt als Urheber/,
+        /kein neues Konto/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
+  it.each([
+    [
+      "the failed logins with the typed name",
+      [
+        /fehlgeschlagenen/,
+        /eingegebenen Nutzernamen/,
+        /auch wenn es kein Konto/,
+      ],
+    ],
+    [
+      "the TOTP secret",
+      [/TOTP-Geheimnis verschlüsselt/, /Wiederherstellungscodes/],
+    ],
+    ["the setup links", [/Einrichtungslink/, /Hash/]],
+    ["the Traccar positions", [/Traccar/, /zuletzt gemeldete Position/]],
+    ["the Raumgeräte", [/Raumgerät/, /__Secure-einsatz_raum/, /zwölf Stunden/]],
+  ])("names %s", (_what, parts) => {
+    render(<DatenschutzPage />);
+    expect(paragraphsWith(...parts)).not.toHaveLength(0);
   });
 });
 

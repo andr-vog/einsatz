@@ -45,6 +45,8 @@ export interface UserAdminPanelProps {
   onSetRole: (id: string, role: Role) => Promise<ActionResult>;
   onResetPassword: (id: string, password: string) => Promise<ActionResult>;
   onSetActive: (id: string, active: boolean) => Promise<ActionResult>;
+  /** Löscht ein deaktiviertes Konto; der Name bleibt in den Protokollen. */
+  onDelete: (id: string) => Promise<ActionResult>;
   onUnlock: (id: string) => Promise<ActionResult>;
   onResetTwoFactor: (id: string) => Promise<ActionResult>;
   onRemovePasskey: (id: string, passkeyId: string) => Promise<ActionResult>;
@@ -95,6 +97,7 @@ export function UserAdminPanel({
   onSetRole,
   onResetPassword,
   onSetActive,
+  onDelete,
   onUnlock,
   onResetTwoFactor,
   onRemovePasskey,
@@ -113,6 +116,9 @@ export function UserAdminPanel({
   const [deactivateTarget, setDeactivateTarget] =
     useState<AccountSummary | null>(null);
   const [deactivateAsked, setDeactivateAsked] = useState(false);
+  // Ebenso beim Löschen.
+  const [deleteTarget, setDeleteTarget] = useState<AccountSummary | null>(null);
+  const [deleteAsked, setDeleteAsked] = useState(false);
   // Wie beim Deaktivieren bleibt die Anfrage nach dem Schließen gesetzt.
   const [roleChange, setRoleChange] = useState<{
     account: AccountSummary;
@@ -390,6 +396,21 @@ export function UserAdminPanel({
                     Reaktivieren
                   </Button>
                 )}
+                {account.id !== currentUserId && !account.active && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="red"
+                    disabled={pending}
+                    onClick={() => {
+                      setError(null);
+                      setDeleteTarget(account);
+                      setDeleteAsked(true);
+                    }}
+                  >
+                    Löschen
+                  </Button>
+                )}
               </Group>
             </Group>
             {resettingId === account.id && (
@@ -534,6 +555,21 @@ export function UserAdminPanel({
           Das Konto <strong>{deactivateTarget?.username}</strong> wird
           deaktiviert, alle seine Sitzungen enden. Es lässt sich später
           reaktivieren.
+        </Text>
+      </ConfirmationModal>
+
+      <ConfirmationModal
+        opened={deleteAsked}
+        onClose={() => setDeleteAsked(false)}
+        title="Konto löschen"
+        confirmLabel="Endgültig löschen"
+        onConfirm={async () => (deleteTarget ? onDelete(deleteTarget.id) : {})}
+      >
+        <Text style={{ overflowWrap: "anywhere" }}>
+          Das Konto <strong>{deleteTarget?.username}</strong> wird mit Passwort,
+          Passkeys und zweitem Faktor gelöscht. Im ETB und in den Protokollen
+          bleibt der Name stehen; für neue Konten ist er danach gesperrt. Das
+          lässt sich nicht rückgängig machen.
         </Text>
       </ConfirmationModal>
     </Stack>
