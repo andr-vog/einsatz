@@ -610,6 +610,24 @@ export async function countOpenRecords(
   return rows[0].count;
 }
 
+/**
+ * Wie viele Protokolle der Rahmeneinsatz hat, offen und insgesamt: nur Zahlen,
+ * für die Mobilansicht (Spezifikation 05). Zählen ist kein Lesezugriff.
+ */
+export async function countRecords(
+  pdb: Queryable,
+  frameOperationId: string,
+): Promise<{ open: number; total: number }> {
+  assertUuid(frameOperationId);
+  const { rows } = await pdb.query<{ open: number; total: number }>(
+    `SELECT count(*) FILTER (WHERE status = 'offen')::int AS open,
+            count(*)::int AS total
+       FROM patient.records WHERE frame_operation_id = $1`,
+    [frameOperationId],
+  );
+  return rows[0];
+}
+
 /** Ein Abschnitt der Versorgungskette. */
 export interface RecordHolder {
   holder: string;

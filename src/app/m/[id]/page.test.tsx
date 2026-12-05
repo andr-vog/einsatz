@@ -5,9 +5,14 @@ import type { Db } from "@/server/db/db";
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
   token: undefined as string | undefined,
+  patientRecords: false,
 }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => state.db,
+  patientRecordsEnabled: () => state.patientRecords,
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
   cookies: async () => ({
@@ -57,6 +62,7 @@ beforeEach(async () => {
   frameOperationId = (
     await insertFrameOperation(db, { name: "Stadtlauf", description: null })
   ).id;
+  state.patientRecords = false;
 });
 
 expectPageForEinsatzleiterMobil(MobileFrameOperationPage, {
@@ -105,6 +111,12 @@ describe("mobile Rahmeneinsatz page", () => {
     });
     const view = await visit();
     expect(JSON.stringify(view.props.symbols)).not.toContain("Läufer");
+  });
+
+  it("counts the patients only where the Patientenprotokoll is set up", async () => {
+    expect((await visit()).props.patients).toBeNull();
+    state.patientRecords = true;
+    expect((await visit()).props.patients).toEqual({ open: 0, total: 0 });
   });
 
   it("sends a Rahmeneinsatz closed more than 24 hours ago back to the overview", async () => {

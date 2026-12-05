@@ -25,6 +25,7 @@ import {
   addRecordAddendum,
   closeRecord,
   countOpenRecords,
+  countRecords,
   createRecord,
   HELPER_ACCESS_AFTER_MS,
   handOverRecord,
@@ -160,6 +161,21 @@ describe("createRecord", () => {
       "P 1 angelegt (Patientenprotokoll)",
     );
     expect(await countOpenRecords(db, op.id)).toBe(2);
+  });
+
+  it("counts the records of the Rahmeneinsatz, open and in all, for the mobile view", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const device = await uhsDevice(db, uhs1.id);
+    expect(await countRecords(db, op.id)).toEqual({ open: 0, total: 0 });
+
+    await createRecord(ctx, device, { kind: "patientenprotokoll" });
+    const { id } = await createRecord(ctx, device, {
+      kind: "einfaches-ereignis",
+    });
+    await closeRecord(ctx, device, id, { closure: "entlassung" });
+
+    expect(await countRecords(db, op.id)).toEqual({ open: 1, total: 2 });
   });
 
   it("takes number, Stichwort, address and time from a linked Einsatz", async () => {

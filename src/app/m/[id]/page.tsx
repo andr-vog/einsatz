@@ -11,6 +11,11 @@ import {
   findMobileFrameOperation,
   loadMobileSituation,
 } from "@/server/mobile/mobile-view";
+import {
+  getPatientDb,
+  patientRecordsEnabled,
+} from "@/server/patient-records/patient-db";
+import { countRecords } from "@/server/patient-records/records";
 
 /**
  * Ein Rahmeneinsatz in der Mobilansicht. Einen, den sie nicht (mehr) zeigt,
@@ -37,6 +42,11 @@ export default async function MobileFrameOperationPage({
         name={frameOperation.name}
         closedAt={frameOperation.closedAt}
         situation={await loadMobileSituation(db, frameOperation.id)}
+        patients={
+          patientRecordsEnabled()
+            ? await countRecords(getPatientDb(), frameOperation.id)
+            : null
+        }
       />
     </>
   );
