@@ -26,11 +26,15 @@ import { useMapSearch } from "./useMapSearch";
 import { useStalenessClock } from "./useStalenessClock";
 import type { MapView } from "./view";
 
-/** Präfix der token-gebundenen Routen einer login-freien Kartenansicht. */
-export type TokenBasePath = "/view";
+/**
+ * Präfix der Routen einer nur lesenden Kartenansicht: `/view` mit dem Token
+ * eines Ansichtslinks, `/m` (Mobilansicht) mit der ID des Rahmeneinsatzes.
+ */
+export type TokenBasePath = "/view" | "/m";
 
-/** Was der Server einer login-freien, token-gebundenen Kartenansicht mitgibt. */
+/** Was der Server einer nur lesenden Kartenansicht mitgibt. */
 export interface ReadOnlySituationMapData {
+  /** Das zweite Pfadsegment ihrer Routen: Token oder Rahmeneinsatz-ID. */
   token: string;
   frameOperationId: string;
   frameOperationDefaultView: MapView | null;
@@ -55,8 +59,8 @@ export interface ReadOnlySituationMapSeams {
 }
 
 /**
- * Die Lagekarte nur zum Lesen über einen Ansichtslink: Karte,
- * Suche, Live-Aktualisierung über die token-gebundenen Routen unter `basePath`
+ * Die Lagekarte nur zum Lesen (Ansichtslink, Mobilansicht): Karte,
+ * Suche, Live-Aktualisierung über die Routen unter `basePath`
  * und der Knopf zurück zum Standard-Ausschnitt. Was ein Tap auf ein Zeichen
  * tut und welche Bedienelemente dazukommen (`children`), bestimmt die Ansicht.
  */

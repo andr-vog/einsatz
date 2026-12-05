@@ -1,4 +1,5 @@
-import { beforeEach, vi } from "vitest";
+import type { ReactElement } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
 const state = vi.hoisted(() => ({
@@ -19,6 +20,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { MobileFrameOperationList } from "@/mobile/MobileFrameOperationList";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageForEinsatzleiterMobil } from "@/test/page-checks";
@@ -37,3 +40,26 @@ beforeEach(async () => {
 });
 
 expectPageForEinsatzleiterMobil(MobilePage, { actAs });
+
+describe("mobile start page", () => {
+  it("lists the running Rahmeneinsätze", async () => {
+    await insertFrameOperation(db, { name: "Stadtlauf", description: null });
+    await insertFrameOperation(db, {
+      name: "Fest",
+      description: null,
+      status: "planned",
+    });
+    await actAs("einsatzleiter_mobil");
+
+    const page = (await MobilePage()) as ReactElement<{
+      children: ReactElement[];
+    }>;
+    const list = page.props.children.find(
+      (child) => child.type === MobileFrameOperationList,
+    ) as ReactElement<{ frameOperations: { name: string }[] }>;
+
+    expect(list.props.frameOperations.map((o) => o.name)).toEqual([
+      "Stadtlauf",
+    ]);
+  });
+});
