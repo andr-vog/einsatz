@@ -203,6 +203,20 @@ Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und
 - Admin-Seite „Patientenprotokoll“ (`/admin/patientenprotokoll`), auch ohne `PATIENT_DATABASE_URL` nutzbar, damit sich Vorlagen vorbereiten lassen.
 - Vorlagen liegen in `public` (keine Personendaten). Für Etappe 3: Ein Protokoll verweist auf die Fassung (`patient_record_template_versions.id`), mit der es angelegt wurde; die App liest die Fassung mit `getDb()` und gibt sie dem Patientenmodul mit, die Patientenrolle braucht dafür kein Recht an `public`.
 
+**Etappe 3, Erfassung am Gerät** (Migration 067):
+
+- **UHS-Gerät** und **Helfergerät** melden sich per QR-Code an, nach dem Muster des Raumkontos, ohne eigenes Konto (Cookie nur unter `/patienten`). Den Code für ein UHS-Gerät gibt die Führung je UHS aus, den für ein Helfergerät die Führung oder ein UHS-Gerät (Entscheidung 3: eingeteilt ist, wer einen solchen Code bekam). Die Führung sieht die angemeldeten Geräte und meldet einzelne oder alle einer UHS ab.
+- **PIN-Sperre** (Voraussetzung 5): Das UHS-Gerät legt beim Anmelden eine PIN fest und sperrt sich nach 5 Minuten ohne Bedienung oder auf Knopfdruck; Entsperren mit PIN und Namen, wer bedient. Der Name steht an jedem Eintrag bis zur nächsten Sperre. Nach 5 falschen PINs ist das Gerät abgemeldet. Die Sperre gilt auch auf dem Server: Ein gesperrtes Gerät bekommt keine Inhalte.
+- **Erfassung** aller vier Protokollarten nach der veröffentlichten Fassung ihrer Vorlage, große Auswahlknöpfe, Bausteine xABCDE (mehrere Beurteilungen mit Zeit, GCS mit Summe), SAMPLER, Messwerttabelle (Spalten mit „+ Messung“, die Messwerte der xABCDE-Beurteilungen als eigene Spalten), Maßnahmen, Körperskizze und Erklärungen mit **Unterschrift am Gerät** (Entscheidung 6, als PNG fest gespeichert). Ortsfelder nehmen Freitext oder den Gerätestandort, ohne Ortssuche bei Dritten (Entscheidung 17). Zeiten des verknüpften Einsatzes werden übernommen, ohne Eingetragenes zu überschreiben. BZ in mg/dl.
+- **Werte mit Verlauf**: Jede Änderung ist eine neue verschlüsselte Zeile (`patient.record_values`), nichts wird überschrieben. Jede Änderung nennt den Stand, den das Gerät kannte; hat ein anderes Gerät das Feld inzwischen geändert, lehnt der Server ab, statt still zu überschreiben. Das Gerät speichert kurz nach der Eingabe.
+- **Schreiben** darf nur, wer das Protokoll gerade führt: die UHS (jedes ihrer Geräte) oder das Helfergerät. **Übergabe** an eine andere UHS (Übergabe innerhalb der Versorgungskette) ändert, wer führt. Ein Helfer liest seine Protokolle bis 20 Minuten nach Übergabe oder Abschluss, eine UHS jedes, das sie je führte. Angemeldete Nutzer lesen nur: die Führung immer, die Mitarbeit (ELW) während des Einsatzes, ein Admin nach dem Abschluss des Rahmeneinsatzes.
+- **Erhöhte Vertraulichkeit**: Name, Anschrift und Telefon sieht die Mitarbeit nicht, nur die versorgende Stelle und die Führung.
+- **Abschluss** mit Übergabe an den Rettungsdienst (Funkrufname Pflicht, Transportziel), Entlassung, Verzicht oder ohne Patientenkontakt; Pflichtfelder müssen ausgefüllt sein, außer ohne Patientenkontakt. Danach ist das Protokoll auch in der Datenbank unveränderbar; Korrekturen nur als **Nachtrag** mit Zeit und Urheber.
+- **Übergabe-Ansicht** mit Kurzübersicht (Patient, Verdachtsdiagnose, letzte Messwerte, Maßnahmen, NACA) zum Zeigen und Drucken.
+- **ETB**: nur Aufnahme und Übergabe, mit Nummer und ohne Namen („P 12 in UHS 1 aufgenommen“, „P 12 an RTW 1/83-1 übergeben“, „P 12 an UHS 2 übergeben“). Entlassung, Verzicht und Abschluss ohne Patientenkontakt stehen nur im technischen Einsatzprotokoll.
+- **Mitlesen**: Führung und ELW öffnen die Protokolle über das Menü der Lageansicht („Patientenprotokolle“); Liste und Protokoll aktualisieren sich live. Jeder Aufruf eines Protokolls, auch jede Live-Aktualisierung, steht im Lesezugriffs-Protokoll, mit Nutzer und Browser bzw. Gerät.
+- Nicht in Etappe 3: PDF/A, Aufbewahrung, Löschen (Etappe 4).
+
 ## Offene Fragen
 
 Alle fachlichen Fragen sind entschieden (siehe „Entscheidungen“). Offen sind nur noch die Rechtsfragen beim Datenschutzbeauftragten (Voraussetzung 1).
