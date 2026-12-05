@@ -18,6 +18,7 @@ import { assignMember } from "@/server/auth/frame-operation-members";
 import type { Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { PATIENT_DEVICE_SIGNED_OUT } from "@/server/patient-records/patient-devices";
 import { ROOM_SIGNED_OUT } from "@/server/staging/room-devices";
 import type { BadCalls } from "./bad-calls/bad-call";
 import { snapshotDbAndUploads } from "./db-snapshot";
@@ -188,6 +189,37 @@ export function expectEveryActionRequiresRoomDevice(
       it(`answers ${name} without a Raumgerät that it is signed out`, async () => {
         await signOut();
         expect(await action()).toEqual({ error: ROOM_SIGNED_OUT });
+      });
+    }
+  });
+}
+
+/**
+ * Registers tests that every export of `module` – a module of the UHS- or
+ * Helfergerät (Spezifikation 20) under `src/app/patienten/` – answers a
+ * caller without a signed-in device with `PATIENT_DEVICE_SIGNED_OUT`, except
+ * those declared `public`. `signOut` drops the device of the test file's
+ * cookie state; a user session or a Raumgerät does not count. Each export is
+ * called without arguments: every action checks the device before its input.
+ */
+export function expectEveryActionRequiresPatientDevice(
+  module: ActionModule,
+  options: { public?: string[]; signOut: () => Promise<void> },
+): void {
+  const { public: open = [], signOut } = options;
+  const actions = exportedActions(module);
+  const names = actions.map(([name]) => name);
+
+  describe("UHS- oder Helfergerät required", () => {
+    it("declares only exports of the module public", () => {
+      expect(open.filter((n) => !names.includes(n))).toEqual([]);
+    });
+
+    for (const [name, action] of actions) {
+      if (open.includes(name)) continue;
+      it(`answers ${name} without a device that it is signed out`, async () => {
+        await signOut();
+        expect(await action()).toEqual({ error: PATIENT_DEVICE_SIGNED_OUT });
       });
     }
   });

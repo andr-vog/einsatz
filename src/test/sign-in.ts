@@ -14,6 +14,7 @@ export async function signInAs(
   db: Db,
   username: string,
   role: Role = "fuehrung",
+  options: { secondFactor?: boolean } = {},
 ): Promise<string> {
   const user = await insertUser(db, {
     username,
@@ -25,6 +26,17 @@ export async function signInAs(
     token,
     userId: user.id,
     expiresAt: new Date(Date.now() + 3_600_000),
+    secondFactor: options.secondFactor,
   });
   return token;
+}
+
+/** Wie {@link signIn}, mit einer Sitzung, die mit zweitem Faktor entstand. */
+export async function signInWithSecondFactor(
+  db: Db,
+  role: Role = "fuehrung",
+): Promise<string> {
+  return signInAs(db, `u-${randomUUID().slice(0, 8)}`, role, {
+    secondFactor: true,
+  });
 }

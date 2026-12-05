@@ -45,3 +45,7 @@ export const frameOperationOfSection = lookup(
 export const frameOperationOfStagingStay = lookup(
   "SELECT frame_operation_id FROM staging_stays WHERE id = $1",
 );
+
+export const frameOperationOfPatientDevice = lookup(
+  "SELECT frame_operation_id FROM patient_devices WHERE id = $1",
+);

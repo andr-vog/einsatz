@@ -1,6 +1,10 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { LinkClosed } from "@/map/LinkClosed";
+import {
+  PatientCodeInvalid,
+  PatientSignedOut,
+} from "@/patient-records/DevicePages";
 import type { Role } from "@/server/auth/users";
 import { RoomCodeInvalid, RoomSignedOut } from "@/staging/RoomDevicePages";
 import type { ActAs } from "./action-checks";
@@ -167,6 +171,42 @@ export function expectPageRequiresRoomCode(
         params: Promise.resolve({ code: "no-such-code" }),
       });
       expect(shown).toEqual(createElement(RoomCodeInvalid));
+    });
+  });
+}
+
+/**
+ * Registers a test that a page of the UHS- or Helfergerät
+ * (`src/app/patienten/`) shows only the signed-out page to a caller without
+ * a signed-in device, whatever user session it has.
+ */
+export function expectPageRequiresPatientDevice<P>(
+  page: (props: P) => unknown,
+  options: { signOut: () => Promise<void>; props?: () => P },
+): void {
+  describe("UHS- oder Helfergerät required", () => {
+    it("shows only the signed-out page without a device", async () => {
+      await options.signOut();
+      expect(await page(options.props?.() as P)).toEqual(
+        createElement(PatientSignedOut),
+      );
+    });
+  });
+}
+
+/**
+ * Registers a test that the sign-in page of a UHS- or Helfergerät shows only
+ * the page of an invalid QR code for a code that is none.
+ */
+export function expectPageRequiresPatientCode(
+  page: (props: { params: Promise<{ code: string }> }) => unknown,
+): void {
+  describe("valid QR code required", () => {
+    it("shows only the invalid-code page for a code that is none", async () => {
+      const shown = await page({
+        params: Promise.resolve({ code: "no-such-code" }),
+      });
+      expect(shown).toEqual(createElement(PatientCodeInvalid));
     });
   });
 }

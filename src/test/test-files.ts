@@ -177,7 +177,9 @@ function actionChecks(source: string): RequiredChecks {
     [
       source.startsWith(ROOM_AREA)
         ? "expectEveryActionRequiresRoomDevice"
-        : "expectEveryActionRequiresLogin",
+        : source.startsWith(PATIENT_AREA)
+          ? "expectEveryActionRequiresPatientDevice"
+          : "expectEveryActionRequiresLogin",
     ],
     ["expectBadCallsRejected"],
   ];
@@ -194,7 +196,9 @@ function routeChecks(source: string, content: string): RequiredChecks {
         ? "expectRouteRequiresToken"
         : source.startsWith(ROOM_AREA)
           ? "expectRouteRequiresRoomDevice"
-          : "expectRouteRequiresLogin",
+          : source.startsWith(PATIENT_AREA)
+            ? "expectRouteRequiresPatientDevice"
+            : "expectRouteRequiresLogin",
     ],
   ];
   if (hasObjectIdInPath(source)) helpers.push(["expectNonUuidObjectIdRefused"]);
@@ -230,6 +234,19 @@ function pageChecks(source: string): RequiredChecks {
       publicRefusedIn: ROOM_AREA,
     };
   }
+  if (source.startsWith(PATIENT_AREA)) {
+    return {
+      definedIn,
+      helpers: [
+        [
+          source.startsWith(`${PATIENT_AREA}anmelden/`)
+            ? "expectPageRequiresPatientCode"
+            : "expectPageRequiresPatientDevice",
+        ],
+      ],
+      publicRefusedIn: PATIENT_AREA,
+    };
+  }
   if (source.startsWith(ADMIN_AREA)) {
     return {
       definedIn,
@@ -254,6 +271,12 @@ const ADMIN_AREA = "src/app/admin/";
 
 /** Pages, routes and actions of the Raumgerät (Spezifikation 19), not of a user. */
 const ROOM_AREA = "src/app/raum/";
+
+/**
+ * Pages, routes and actions of the UHS- and Helfergerät (Spezifikation 20),
+ * not of a user.
+ */
+const PATIENT_AREA = "src/app/patienten/";
 
 /** The area under `src/app/` whose routes and pages are opened by a link token. */
 function tokenArea(source: string): string | undefined {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { createVehicle } from "@/server/masterdata/vehicles";
+import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { createSection } from "@/server/sections/sections";
 import { acceptVehicle } from "@/server/staging/staging-stays";
 import { createStation } from "@/server/strength/stations";
@@ -10,9 +11,11 @@ import {
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import { aJournalAndStrength } from "@/test/frame-operation-fixture";
+import { signInHelperDevice } from "@/test/patient-device";
 import {
   frameOperationOfEntry,
   frameOperationOfIncident,
+  frameOperationOfPatientDevice,
   frameOperationOfSection,
   frameOperationOfStagingStay,
   frameOperationOfStation,
@@ -39,6 +42,7 @@ describe("the Rahmeneinsatz of an object", () => {
     for (const of of [
       frameOperationOfEntry,
       frameOperationOfIncident,
+      frameOperationOfPatientDevice,
       frameOperationOfSection,
       frameOperationOfStagingStay,
       frameOperationOfStation,
@@ -74,6 +78,18 @@ describe("the Rahmeneinsatz of an object", () => {
     expect(await frameOperationOfVehicle(id)(db)).toBe(f.frameOperationId);
     await releaseVehicle(db, { id, actor: "anna" });
     expect(await frameOperationOfVehicle(id)(db)).toBeNull();
+  });
+});
+
+describe("the Rahmeneinsatz of a UHS- or Helfergerät", () => {
+  it("is found from the device", async () => {
+    const db = await freshDb();
+    const f = await aJournalAndStrength(db);
+    const token = await signInHelperDevice(db, f.frameOperationId);
+    const device = await findPatientDevice(db, token);
+    expect(await frameOperationOfPatientDevice(device?.id ?? "")(db)).toBe(
+      f.frameOperationId,
+    );
   });
 });
 
