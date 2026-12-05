@@ -315,6 +315,13 @@ und startet daraus drei Dienste:
   Migrationen und Start.
 - `backup` läuft nur auf Abruf (siehe „Sicherung und Wiederherstellung“).
 
+Für einen eigenen Server (Ubuntu 24.04) richtet
+[deploy/server-einrichten.sh](deploy/server-einrichten.sh) alles Weitere ein:
+Updates, Firewall, Docker, SSH nur mit FIDO2-Schlüsseln, dazu unter
+`/opt/infra` Postgres mit TLS und den drei Rollen sowie Caddy
+([deploy/infra/](deploy/infra/)), die `.env` mit allen Geheimnissen und die
+stündliche Sicherung per cron. `--help` zeigt die Optionen.
+
 Die Trennung hat einen Grund: Nur `migrate` und `backup` bekommen
 `MIGRATION_DATABASE_URL`, den Zugang des Eigentümers der Datenbank, und nur
 `migrate` das Passwort des ersten Admins. Der Server kennt beides nicht. Wer

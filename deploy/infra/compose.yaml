@@ -1,0 +1,64 @@
+# Postgres und Caddy für den Server, neben compose.prod.yaml der App.
+# deploy/server-einrichten.sh kopiert diese Datei nach /opt/infra und legt
+# dort .env (Passwörter, Domain, PROXY_SECRET) und pg-tls/ (Zertifikat der
+# Datenbank) an. Start: cd /opt/infra && docker compose up -d
+name: infra
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    shm_size: 256m
+    # TLS mit eigenem Zertifikat für den Host `db`; die App prüft es mit
+    # sslmode=verify-full gegen ca.crt in /opt/einsatz/db-ca.
+    command:
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/tls/server.crt
+      - -c
+      - ssl_key_file=/tls/server.key
+    environment:
+      POSTGRES_USER: einsatz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?fehlt in /opt/infra/.env}
+      POSTGRES_DB: einsatz
+      # Nur beim ersten Start gelesen: initdb/10-rollen.sh legt damit die
+      # Laufzeit-Rolle der App und die Rolle des Patientenprotokolls an.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?fehlt in /opt/infra/.env}
+      PATIENT_DB_PASSWORD: ${PATIENT_DB_PASSWORD:?fehlt in /opt/infra/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./pg-tls:/tls:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    networks: [database_network]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "einsatz", "-d", "einsatz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?fehlt in /opt/infra/.env}
+      PROXY_SECRET: ${PROXY_SECRET:?fehlt in /opt/infra/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [service_network]
+
+networks:
+  database_network:
+    name: database_network
+    external: true
+  service_network:
+    name: service_network
+    external: true
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
