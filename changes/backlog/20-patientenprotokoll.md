@@ -193,6 +193,16 @@ Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und
 - Voraussetzung 8: Nach Abschluss des Rahmeneinsatzes verweigert die Datenbank neue und geänderte Protokolle.
 - Voraussetzung 10 und Entscheidung 18: Mit Patientenprotokoll gilt der zweite Faktor für alle Rollen; jede Sitzung hält fest, ob sie mit zweitem Faktor entstand.
 
+**Etappe 2, Feldkatalog und Vorlagen im Admin** (Migration 066):
+
+- Fester **Feldkatalog** (`src/patient-records/field-catalog.ts`): Katalogfelder mit festem Schlüssel, unter dem ihr Wert im Protokoll liegt, gruppiert nach Personalien, Einsatzinformationen, Zeiten, Befund, Übergabe und Entlassung, Verzicht, Unterschriften des Personals und Weitere; dazu feste **Bausteine** (Körperskizze, xABCDE, SAMPLER, Messwerte, Maßnahmen, Verweigerung, Einwilligung, Aufklärung). Kein what3words-Feld (Voraussetzung 9). Schlüssel bleiben für immer; neue Felder kommen nur dazu.
+- **Mitgelieferte Vorlagen** für alle vier Protokollarten nach Andreas' Vorlage vom 05.12.2026 (Quelle C; Andreas, 05.12.2026: „als hinterlegter Standard die Felder von der Vorlage nehmen“). Nicht übernommen: Foto-Upload (Entscheidung 22), Einwilligung und Aufklärung (Entscheidung 27, als Baustein einfügbar). Die Masken 2006 und 2026 kommen vorerst nicht als eigene Vorlagen mit; ihre Felder deckt der Katalog ab (siehe „Später“).
+- Je Protokollart **eine Vorlage** mit Entwurf. Der Admin wählt Felder aus dem Katalog, fügt Bausteine und eigene Felder (Text, Mehrzeilig, Auswahl, Mehrfachauswahl, Zahl, Zeitpunkt, Ja/Nein, Unterschrift) ein, ordnet Abschnitte und Felder, benennt um, markiert Pflichtfelder und ergänzt Auswahlwerte. Mitgelieferte Auswahlwerte bleiben; feste Listen wie der NACA-Score und die Statistik lassen sich in der Vorlage nicht ergänzen. Der Server prüft jeden Entwurf (`assertTemplateContent`).
+- **Veröffentlichen** macht den Entwurf zur nächsten **Fassung**; Fassungen sind auch in der Datenbank unveränderbar. Eine Fassung hält neben dem Inhalt die Erklärungstexte mit eingesetzter Organisation und die Statistikwerte fest, die sie nutzt. Ändern sich Organisation, ein Erklärungstext oder die Statistikwerte, entsteht für jede betroffene Vorlage automatisch eine neue Fassung mit dem bisher veröffentlichten Inhalt; ein offener Entwurf bleibt Entwurf.
+- **Erklärungstexte** (Verweigerung, Einwilligung zur Weitergabe, Patientenaufklärung) mit Fassung, Platzhalter `{Organisation}`; eigene Standardtexte, Wortlaut vom DSB zu prüfen. **Organisation** und **Statistikwerte** (Einsatzart, Einsatzkriterien) sind anwendungsweite Einstellungen. Jede Änderung steht im Systemprotokoll.
+- Admin-Seite „Patientenprotokoll“ (`/admin/patientenprotokoll`), auch ohne `PATIENT_DATABASE_URL` nutzbar, damit sich Vorlagen vorbereiten lassen.
+- Vorlagen liegen in `public` (keine Personendaten). Für Etappe 3: Ein Protokoll verweist auf die Fassung (`patient_record_template_versions.id`), mit der es angelegt wurde; die App liest die Fassung mit `getDb()` und gibt sie dem Patientenmodul mit, die Patientenrolle braucht dafür kein Recht an `public`.
+
 ## Offene Fragen
 
 Alle fachlichen Fragen sind entschieden (siehe „Entscheidungen“). Offen sind nur noch die Rechtsfragen beim Datenschutzbeauftragten (Voraussetzung 1).
@@ -226,6 +236,8 @@ Alle fachlichen Fragen sind entschieden (siehe „Entscheidungen“). Offen sind
 - **Foto-Upload** (Galerie oder Kamera) im Protokoll, nachziehen nach dem ersten Ausbau (Entscheidung 22). Vorher klären: Fotos sind Gesundheitsdaten, Speicherbedarf über 10 Jahre, Verschlüsselung wie die übrigen Inhalte, keine Metadaten wie Standort im Bild, nicht im Ausdruck für den Rettungsdienst ohne Zustimmung.
 - Materialliste je Einsatz mit Suche statt Freitext für verwendetes Material (Entscheidung 26), wie in der Vorlage.
 - Auswertung der Statistik über mehrere Rahmeneinsätze.
+- **Konfiguration je Rahmeneinsatz** (Andreas, 05.12.2026): In der Konfiguration eines Rahmeneinsatzes lassen sich einzelne Protokollarten abschalten und einzelne Felder ergänzen, z. B. „Läufernummer“ bei einem Lauf. Andocken: eine Tabelle je Rahmeneinsatz mit den angebotenen Protokollarten (Standard: alle) und eine mit zusätzlichen eigenen Feldern je Protokollart (wie die eigenen Felder einer Vorlage, Kennung `eigen-…`, mit Abschnitt und Position). Ein Protokoll hält dann die Fassung der Vorlage und den Stand der Ergänzungen fest, mit denen es angelegt wurde. Bis dahin bietet jeder Rahmeneinsatz alle vier Protokollarten mit der neuesten Fassung an.
+- Mehrere Vorlagen je Protokollart (z. B. die Masken 2006 und 2026) mit Umschalten im Protokoll, falls sich die eine Vorlage nach Quelle C im Betrieb nicht bewährt.
 
 ## Nicht in diesem Schritt
 
