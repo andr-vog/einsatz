@@ -426,13 +426,16 @@ const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
 /**
  * Das angemeldete Gerät zum Sitzungs-Token, oder null: unbekannt, abgemeldet,
  * zu lange unbenutzt, die UHS keine mehr oder der Rahmeneinsatz
- * abgeschlossen. Hält „zuletzt benutzt“ fest; ein gesperrtes UHS-Gerät
- * kommt mit `locked` zurück.
+ * abgeschlossen. Ein gesperrtes UHS-Gerät kommt mit `locked` zurück. Hält
+ * „zuletzt benutzt“ fest, wenn der Aufruf eine Bedienung ist (`use`); die
+ * Live-Verbindung und das automatische Neuladen sind keine, sonst gälte ein
+ * offenes Gerät nie als unbenutzt.
  */
 export async function findPatientDevice(
   db: Queryable,
   token: string,
   now: Date = new Date(),
+  { use = true }: { use?: boolean } = {},
 ): Promise<PatientDevice | null> {
   if (typeof token !== "string") return null;
   const { rows } = await db.query<DeviceRow>(
@@ -450,7 +453,7 @@ export async function findPatientDevice(
   if (!row) return null;
   const idle = now.getTime() - new Date(row.last_used_at).getTime();
   if (idle >= PATIENT_DEVICE_IDLE_LIMIT_MS) return null;
-  if (idle >= LAST_USED_WRITE_INTERVAL_MS) {
+  if (use && idle >= LAST_USED_WRITE_INTERVAL_MS) {
     await db.query(
       "UPDATE patient_devices SET last_used_at = $2 WHERE id = $1",
       [row.id, now],

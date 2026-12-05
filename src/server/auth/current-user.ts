@@ -176,7 +176,7 @@ export async function getCurrentUser(options?: {
  * Neuladen nach Änderungen, Link-Klicks innerhalb der App (beides RSC-Abrufe),
  * die Live-Verbindung und Bilder zählen nicht.
  */
-function isUserActivity(requestHeaders: Headers): boolean {
+export function isUserActivity(requestHeaders: Headers): boolean {
   return (
     requestHeaders.has("next-action") ||
     requestHeaders.get("sec-fetch-mode") === "navigate"

@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import {
   currentSessionToken,
+  isUserActivity,
   knownDeviceToken,
 } from "@/server/auth/current-user";
 import { sessionHasSecondFactor } from "@/server/auth/sessions";
@@ -58,10 +59,17 @@ export async function patientDeviceToken(): Promise<string | undefined> {
   return (await cookies()).get(patientCookie().name)?.value;
 }
 
-/** Das angemeldete UHS- oder Helfergerät dieser Anfrage, oder null. */
+/**
+ * Das angemeldete UHS- oder Helfergerät dieser Anfrage, oder null. Als
+ * Benutzung zählt wie bei Nutzern eine Action oder eine aufgerufene Seite,
+ * nicht das automatische Neuladen nach Änderungen.
+ */
 export async function currentPatientDevice(): Promise<PatientDevice | null> {
   const token = await patientDeviceToken();
-  return token ? findPatientDevice(getDb(), token) : null;
+  if (!token) return null;
+  return findPatientDevice(getDb(), token, new Date(), {
+    use: isUserActivity(await headers()),
+  });
 }
 
 /** Beide Verbindungen und die Schlüssel des Patientenprotokolls. */

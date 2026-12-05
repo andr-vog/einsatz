@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   db: undefined as unknown,
   keys: undefined as unknown,
   cookies: new Map<string, string>(),
+  headers: {} as Record<string, string>,
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("@/server/patient-records/patient-db", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/server/patient-records/key-store", async (original) => ({
   patientKeyStore: () => state.keys,
 }));
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(state.headers),
   cookies: async () => ({
     get: (name: string) => {
       const value = state.cookies.get(name);

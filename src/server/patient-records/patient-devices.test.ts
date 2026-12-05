@@ -366,6 +366,33 @@ describe("Helfergeräte", () => {
 });
 
 describe("findPatientDevice and listPatientDevices", () => {
+  it("counts a look-up as use only when asked, so live updates keep no device signed in", async () => {
+    const db = await freshDb();
+    const { op } = await setup(db);
+    const token = await helperDevice(db, op.id);
+    const other = await helperDevice(db, op.id, "Erika Muster");
+    const signedIn = new Date();
+    const later = (ms: number) => new Date(signedIn.getTime() + ms);
+
+    // Live-Verbindung und automatisches Neuladen: kein Lebenszeichen.
+    expect(
+      await findPatientDevice(db, token, later(60 * 60_000), { use: false }),
+    ).not.toBeNull();
+    expect(
+      await findPatientDevice(db, token, later(PATIENT_DEVICE_IDLE_LIMIT_MS), {
+        use: false,
+      }),
+    ).toBeNull();
+
+    // Eine Bedienung dagegen hält es angemeldet.
+    expect(
+      await findPatientDevice(db, other, later(60 * 60_000)),
+    ).not.toBeNull();
+    expect(
+      await findPatientDevice(db, other, later(PATIENT_DEVICE_IDLE_LIMIT_MS)),
+    ).not.toBeNull();
+  });
+
   it("forget devices of a closed Rahmeneinsatz and long unused ones", async () => {
     const db = await freshDb();
     const { op, uhs } = await setup(db);

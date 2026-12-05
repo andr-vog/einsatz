@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   db: undefined as unknown,
   keys: undefined as unknown,
   cookies: new Map<string, string>(),
+  headers: {} as Record<string, string>,
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("@/server/patient-records/patient-db", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/server/patient-records/key-store", async (original) => ({
   patientKeyStore: () => state.keys,
 }));
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(state.headers),
   cookies: async () => ({
     get: (name: string) => {
       const value = state.cookies.get(name);
@@ -52,6 +54,7 @@ beforeEach(async () => {
   state.db = await freshDb();
   state.keys = testKeyStore();
   state.cookies.clear();
+  state.headers = {};
 });
 
 expectPageRequiresPatientDevice(Page, {
@@ -68,6 +71,27 @@ type Shell = ReactElement<
 >;
 
 describe("PatientenPage", () => {
+  it("counts opening the page as use of the device, but not the automatic reload", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+    const lastUsedHoursAgo = async () => {
+      const { rows } = await db().query<{ hours: number }>(
+        "SELECT round(extract(epoch FROM now() - last_used_at) / 3600)::int AS hours FROM patient_devices",
+      );
+      return rows[0].hours;
+    };
+    await db().query(
+      "UPDATE patient_devices SET last_used_at = now() - interval '2 hours'",
+    );
+
+    await Page();
+    expect(await lastUsedHoursAgo()).toBe(2);
+
+    state.headers = { "sec-fetch-mode": "navigate" };
+    await Page();
+    expect(await lastUsedHoursAgo()).toBe(0);
+  });
+
   it("shows only the lock screen on a locked UHS-Gerät", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
