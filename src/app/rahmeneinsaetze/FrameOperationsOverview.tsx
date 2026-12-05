@@ -71,6 +71,7 @@ export function FrameOperationsOverview({
   onLogout = noop,
   isAdmin = false,
   canLead = false,
+  patientDisclosure = false,
   traccarProblem = null,
   what3wordsProblem = null,
 }: {
@@ -93,6 +94,8 @@ export function FrameOperationsOverview({
   isAdmin?: boolean;
   /** Rahmeneinsätze anlegen, abschließen und Stammdaten pflegen (Admin und Führung). */
   canLead?: boolean;
+  /** Link zur Patientenauskunft (Admin und Führung, Patientenprotokoll eingerichtet). */
+  patientDisclosure?: boolean;
   /** Was an der Traccar-Konfiguration nicht stimmt; nur Admins sehen es. */
   traccarProblem?: string | null;
   /** Dass What3Words nicht eingerichtet ist; nur Admins sehen es. */
@@ -213,6 +216,11 @@ export function FrameOperationsOverview({
           {canLead && (
             <Anchor component={Link} href="/admin/stammdaten" size="sm">
               Stammdaten
+            </Anchor>
+          )}
+          {canLead && patientDisclosure && (
+            <Anchor component={Link} href="/patientenauskunft" size="sm">
+              Patientenauskunft
             </Anchor>
           )}
           <Anchor component={Link} href="/account" size="sm">

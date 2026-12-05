@@ -228,7 +228,8 @@ async function holdersOf(
   return rows;
 }
 
-const valueContext = (recordId: string, key: string) =>
+/** Der Kontext (AAD), mit dem ein Wert verschlüsselt ist. */
+export const valueContext = (recordId: string, key: string) =>
   `record-value:${recordId}:${key}`;
 const addendumContext = (recordId: string) => `record-addendum:${recordId}`;
 

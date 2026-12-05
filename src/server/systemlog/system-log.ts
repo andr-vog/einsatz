@@ -35,7 +35,8 @@ export type SystemLogKind =
   | "2fa-zurückgesetzt"
   | "wiederherstellungscodes-erzeugt"
   | "wiederherstellungscode-genutzt"
-  | "einstellung-geändert";
+  | "einstellung-geändert"
+  | "patientenauskunft";
 
 export interface SystemLogEntry {
   id: string;
