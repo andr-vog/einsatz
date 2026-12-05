@@ -17,8 +17,8 @@ import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { listSymbolVehicles } from "@/server/vehicles/frame-operation-vehicles";
 
 /**
- * Lädt die Lage eines Rahmeneinsatzes für eine login-freie Kartenansicht (Geräte- und
- * Ansichtslink). Ausgeblendete KML-Ebenen und Bild-Overlays bekommt der Browser
+ * Lädt die Lage eines Rahmeneinsatzes für eine nur lesende Kartenansicht
+ * (Ansichtslink, Mobilansicht). Ausgeblendete KML-Ebenen und Bild-Overlays bekommt der Browser
  * dort gar nicht erst. Bild-Overlays werden über die token-gebundene Route
  * `${basePath}/${token}` ausgeliefert. Null, wenn es den Rahmeneinsatz nicht (mehr) gibt.
  */

@@ -1,30 +1,24 @@
-import { Button, Container, Stack, Text, Title } from "@mantine/core";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/server/auth/current-user";
+import { MobileFrameOperationList } from "@/mobile/MobileFrameOperationList";
+import { SessionEndReload } from "@/mobile/SessionEndReload";
+import {
+  currentSessionEnd,
+  requireEinsatzleiterMobil,
+} from "@/server/auth/current-user";
+import { getDb } from "@/server/db/pg";
+import { listMobileFrameOperations } from "@/server/mobile/mobile-view";
 import { logoutAction } from "../account/actions";
 
-/**
- * Platzhalter für die Mobilansicht der Rolle Einsatzleiter mobil (Backlog 05).
- * Alle anderen Rollen gehören in die volle Anwendung.
- */
+/** Startseite der Mobilansicht (Spezifikation 05), nur für Einsatzleiter mobil. */
 export default async function MobilePage() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  if (user.role !== "einsatzleiter_mobil") redirect("/rahmeneinsaetze");
+  const user = await requireEinsatzleiterMobil();
   return (
-    <Container size="xs" py="xl">
-      <Stack>
-        <Title order={2}>Mobilansicht</Title>
-        <Text>
-          Angemeldet als {user.username}. Die Mobilansicht für Einsatzleiter
-          folgt; bis dahin gibt es hier nichts zu sehen.
-        </Text>
-        <form action={logoutAction}>
-          <Button type="submit" variant="light">
-            Abmelden
-          </Button>
-        </form>
-      </Stack>
-    </Container>
+    <>
+      <SessionEndReload endsAt={await currentSessionEnd()} />
+      <MobileFrameOperationList
+        username={user.username}
+        frameOperations={await listMobileFrameOperations(getDb())}
+        logout={logoutAction}
+      />
+    </>
   );
 }

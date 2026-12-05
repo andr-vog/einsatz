@@ -2,7 +2,7 @@ import type { GeoHit } from "@/server/geocoder/geocoder";
 
 /**
  * Token-gebundene Adresssuche ohne Login, geteilt von Geräte- und Ansichtslink.
- * `basePath` ist `/view`. Eine nicht-ok-Antwort liefert eine leere
+ * `basePath` ist `/view` oder `/m`. Eine nicht-ok-Antwort liefert eine leere
  * Trefferliste, damit die Suche im Frontend nicht abbricht.
  */
 export async function tokenGeocode(
