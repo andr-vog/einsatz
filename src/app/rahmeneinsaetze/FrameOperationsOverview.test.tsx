@@ -11,6 +11,7 @@ const noop = async () => ({});
 function op(over: Partial<FrameOperationSummary> = {}): FrameOperationSummary {
   return {
     id: "op-1",
+    number: "2026-001",
     name: "Hochwasser",
     description: null,
     status: "active",
@@ -19,6 +20,18 @@ function op(over: Partial<FrameOperationSummary> = {}): FrameOperationSummary {
 }
 
 describe("FrameOperationsOverview", () => {
+  it("shows the number of a Rahmeneinsatz before its name", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[op({ number: "2026-014" })]}
+        createAction={noop}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: /2026-014\s*Hochwasser/ }),
+    ).toBeInTheDocument();
+  });
+
   it("links to the Konto page", () => {
     render(
       <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
@@ -216,6 +229,7 @@ describe("FrameOperationsOverview", () => {
     const frameOperations = [
       {
         id: "op-1",
+        number: "2026-001",
         name: "Hochwasser",
         description: null,
         status: "active" as const,

@@ -43,6 +43,7 @@ export default async function FrameOperationsPage() {
   const summaries: FrameOperationSummary[] = await Promise.all(
     frameOperations.map(async (frameOperation) => ({
       id: frameOperation.id,
+      number: frameOperation.number,
       name: frameOperation.name,
       description: frameOperation.description,
       status: frameOperation.status,

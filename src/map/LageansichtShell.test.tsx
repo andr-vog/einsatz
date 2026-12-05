@@ -68,6 +68,11 @@ describe("LageansichtShell", () => {
     expect(screen.getByText("Karte")).toBeInTheDocument();
   });
 
+  it("shows the number of the Rahmeneinsatz before its name", () => {
+    renderShell({ frameOperationNumber: "2026-014" });
+    expect(header("desktop-header").getByText("2026-014")).toBeInTheDocument();
+  });
+
   it("puts the help into both headers", () => {
     renderShell({ help: <button type="button">Kurzhilfe</button> });
     for (const id of ["desktop-header", "mobile-header"] as const) {

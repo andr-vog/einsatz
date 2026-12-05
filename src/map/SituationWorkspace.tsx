@@ -103,6 +103,8 @@ type UploadProps = "onAddKmlFile" | "onAddImage" | "onReplaceImage";
 export interface SituationWorkspaceProps
   extends Omit<SituationMapViewProps, UploadProps> {
   frameOperationName: string;
+  /** „2026-014“, im Kopf vor dem Namen. */
+  frameOperationNumber?: string | null;
   status: FrameOperationStatus;
   /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
   plannedStart?: string | null;
@@ -243,6 +245,7 @@ export interface SituationWorkspaceProps
 export function SituationWorkspace({
   frameOperationId,
   frameOperationName,
+  frameOperationNumber = null,
   status,
   plannedStart = null,
   notConducted = false,
@@ -601,6 +604,7 @@ export function SituationWorkspace({
   return (
     <LageansichtShell
       frameOperationName={frameOperationName}
+      frameOperationNumber={frameOperationNumber}
       status={status}
       plannedStart={plannedStart}
       notConducted={notConducted}

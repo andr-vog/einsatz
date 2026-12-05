@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { frameOperationNumber } from "@/frame-operations/frame-operation-number";
 import { MAX_TILE_ZOOM, type MapView } from "@/map/view";
 import type { Queryable } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
@@ -17,6 +18,8 @@ export type FrameOperationStatus = "planned" | "active" | "closed";
 
 export interface FrameOperation {
   id: string;
+  /** Jahr und laufende Nummer, z. B. „2026-014“; ändert sich nie. */
+  number: string;
   name: string;
   description: string | null;
   status: FrameOperationStatus;
@@ -34,6 +37,8 @@ export interface FrameOperation {
 
 interface FrameOperationRow {
   id: string;
+  year: number;
+  number: number;
   name: string;
   description: string | null;
   status: FrameOperationStatus;
@@ -47,6 +52,7 @@ interface FrameOperationRow {
 
 const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
   id: row.id,
+  number: frameOperationNumber(row.year, row.number),
   name: row.name,
   description: row.description,
   status: row.status,
@@ -59,7 +65,7 @@ const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
 });
 
 const COLUMNS =
-  "id, name, description, status, kind, expanded_at, started_at, planned_start, not_conducted, default_view";
+  "id, year, number, name, description, status, kind, expanded_at, started_at, planned_start, not_conducted, default_view";
 
 /** Warum ein Rahmeneinsatz in Vorbereitung keinen ETB-Eintrag annimmt. */
 export const FRAME_OPERATION_PLANNED =

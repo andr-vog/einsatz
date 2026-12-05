@@ -24,6 +24,7 @@ const entry = (over: Partial<ArchiveEntry> = {}): ArchiveEntry => ({
 });
 
 const content = (over: Partial<ArchiveContent> = {}): ArchiveContent => ({
+  number: "2026-014",
   name: "Übung „Nord“",
   description: "Sanitätsdienst Stadtlauf",
   kind: "frame",
@@ -79,7 +80,7 @@ describe("renderArchivePdf", () => {
     const text = await textOf(await renderArchivePdf(content(), GENERATED));
 
     expect(text).toContain("Einsatzdokumentation");
-    expect(text).toContain("Rahmeneinsatz „Übung „Nord““");
+    expect(text).toContain("Rahmeneinsatz 2026-014 „Übung „Nord““");
     expect(text).toContain("Sanitätsdienst Stadtlauf");
     expect(text).toContain("Beginn: 30.11.2026, 08:00:00");
     expect(text).toContain("Abschluss: 30.11.2026, 19:00:00");

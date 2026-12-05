@@ -63,6 +63,7 @@ function ConnectionIndicator() {
 
 export function LageansichtShell({
   frameOperationName,
+  frameOperationNumber = null,
   status,
   plannedStart = null,
   notConducted = false,
@@ -88,6 +89,8 @@ export function LageansichtShell({
   children,
 }: {
   frameOperationName: string;
+  /** „2026-014“: die Nummer des Rahmeneinsatzes, vor dem Namen. */
+  frameOperationNumber?: string | null;
   status: FrameOperationStatus;
   /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
   plannedStart?: string | null;
@@ -249,7 +252,14 @@ export function LageansichtShell({
           visibleFrom="sm"
           data-testid="desktop-header"
         >
-          <Title order={4}>{frameOperationName}</Title>
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+            {frameOperationNumber && (
+              <Text c="dimmed" fw={600} style={{ flexShrink: 0 }}>
+                {frameOperationNumber}
+              </Text>
+            )}
+            <Title order={4}>{frameOperationName}</Title>
+          </Group>
           <Group gap="sm" wrap="nowrap">
             {!connected && <ConnectionIndicator />}
             {onOpenMapWindow && (
@@ -300,6 +310,11 @@ export function LageansichtShell({
                 </UnstyledButton>
               </Popover.Target>
               <Popover.Dropdown>
+                {frameOperationNumber && (
+                  <Text size="sm" c="dimmed">
+                    {frameOperationNumber}
+                  </Text>
+                )}
                 <Text size="sm">{frameOperationName}</Text>
               </Popover.Dropdown>
             </Popover>

@@ -88,6 +88,8 @@ export interface ArchiveStagingRoom {
 
 /** Alles, was ins Archiv eines abgeschlossenen Rahmeneinsatzes geht. */
 export interface ArchiveContent {
+  /** „2026-014“. */
+  number: string;
   name: string;
   description: string | null;
   kind: FrameOperationKind;
@@ -237,6 +239,7 @@ async function collectContent(
       }),
     );
   return {
+    number: frameOperation.number,
     name: frameOperation.name,
     description: frameOperation.description,
     kind: frameOperation.kind,
