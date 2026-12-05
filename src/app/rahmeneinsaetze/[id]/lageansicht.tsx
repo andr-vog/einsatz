@@ -381,6 +381,11 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       archiveUrl={
         archive ? `/rahmeneinsaetze/${frameOperation.id}/archiv` : null
       }
+      interimPdfUrl={
+        frameOperation.status === "active"
+          ? `/rahmeneinsaetze/${frameOperation.id}/zwischenstand`
+          : null
+      }
       patientsUrl={
         patientRecordsEnabled() && frameOperation.status !== "planned"
           ? `/rahmeneinsaetze/${frameOperation.id}/patienten`

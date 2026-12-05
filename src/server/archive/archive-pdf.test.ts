@@ -287,6 +287,37 @@ describe("renderArchivePdf", () => {
   });
 });
 
+describe("renderArchivePdf as an interim state", () => {
+  const interim = () =>
+    renderArchivePdf(
+      content({ closedAt: null, closedBy: null, log: [] }),
+      GENERATED,
+      {
+        interim: true,
+      },
+    );
+
+  it("says on every page that it is an interim state of a running ETB, not the archive", async () => {
+    const pages = await pagesOf(await interim());
+
+    expect(pages[0]).toContain("Einsatzdokumentation – Zwischenstand");
+    expect(pages[0]).toContain("Stand: 30.11.2026, 19:45:00");
+    for (const page of pages) {
+      expect(page).toContain(
+        "Zwischenstand vom 30.11.2026, 19:45:00, nicht das Archiv",
+      );
+      expect(page).not.toContain("Archiv erzeugt");
+    }
+  });
+
+  it("holds the ETB but leaves out the technisches Einsatzprotokoll", async () => {
+    const text = await textOf(await interim());
+
+    expect(text).toContain("Lage erkundet");
+    expect(text).not.toContain("Technisches Einsatzprotokoll");
+  });
+});
+
 describe("archiveTime", () => {
   it("shows the Berlin clock to the second, also in summer time", () => {
     expect(archiveTime(at("2026-07-01T10:00:05Z"))).toBe(

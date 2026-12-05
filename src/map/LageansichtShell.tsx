@@ -67,6 +67,7 @@ export function LageansichtShell({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  interimPdfUrl = null,
   patientsUrl = null,
   onOpenMapWindow = null,
   onOpenService = null,
@@ -94,6 +95,8 @@ export function LageansichtShell({
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /** Wo das ETB eines laufenden als PDF (Zwischenstand) liegt; sonst null. */
+  interimPdfUrl?: string | null;
   /** Wo die Patientenprotokolle liegen; ohne Patientenprotokoll null. */
   patientsUrl?: string | null;
   /**
@@ -191,6 +194,11 @@ export function LageansichtShell({
         {patientsUrl && (
           <Menu.Item component={Link} href={patientsUrl}>
             Patientenprotokolle
+          </Menu.Item>
+        )}
+        {interimPdfUrl && (
+          <Menu.Item component="a" href={interimPdfUrl} download>
+            ETB als PDF (Zwischenstand)
           </Menu.Item>
         )}
         {archiveUrl && (

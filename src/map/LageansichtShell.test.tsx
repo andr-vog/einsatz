@@ -411,6 +411,16 @@ describe("LageansichtShell", () => {
     });
   });
 
+  it("offers the running ETB as a PDF from the menu only when given", async () => {
+    renderShell({ interimPdfUrl: "/rahmeneinsaetze/op-1/zwischenstand" });
+    await openMenu("desktop-header");
+    const item = await screen.findByRole("menuitem", {
+      name: "ETB als PDF (Zwischenstand)",
+    });
+    expect(item).toHaveAttribute("href", "/rahmeneinsaetze/op-1/zwischenstand");
+    expect(item).toHaveAttribute("download");
+  });
+
   describe("abgeschlossen", () => {
     it("offers the archive for download from the menu", async () => {
       renderShell({
@@ -436,6 +446,9 @@ describe("LageansichtShell", () => {
       ).toBeNull();
       expect(
         screen.queryByRole("menuitem", { name: /Archiv herunterladen/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("menuitem", { name: /ETB als PDF/ }),
       ).toBeNull();
     });
   });

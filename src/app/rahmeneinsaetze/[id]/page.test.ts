@@ -27,7 +27,10 @@ import { NO_ROUTE } from "@/journal/entry-route";
 import { createArchive } from "@/server/archive/archives";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
-import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import {
+  createFrameOperation,
+  prepareFrameOperation,
+} from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { addIncidentEntry, createIncident } from "@/server/incidents/incidents";
@@ -248,6 +251,21 @@ describe("Lageansicht page", () => {
     expect(props.members).toMatchObject({ readOnly: true });
     expect(props.canShare).toBe(false);
     expect(props.archiveUrl).toBeNull();
+    expect(props.interimPdfUrl).toBeNull();
+  });
+
+  it("links the ETB of a running Rahmeneinsatz as a PDF, not of one in preparation", async () => {
+    const op = await createFrameOperation(db, { name: "Lage" });
+    const prepared = await prepareFrameOperation(db, {
+      name: "Morgen",
+      actor: "chef",
+    });
+    await actAs("fuehrung");
+
+    expect((await visit(op.id)).props.interimPdfUrl).toBe(
+      `/rahmeneinsaetze/${op.id}/zwischenstand`,
+    );
+    expect((await visit(prepared.id)).props.interimPdfUrl).toBeNull();
   });
 
   it("links the archive of a closed Rahmeneinsatz once there is one", async () => {
