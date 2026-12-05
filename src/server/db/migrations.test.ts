@@ -660,6 +660,7 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
     await withRoles(db, async ({ runtime }) => {
       for (const sql of [
         "SELECT count(*) FROM patient.records",
+        "SELECT count(*) FROM patient.read_log",
         `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
          VALUES (gen_random_uuid(), gen_random_uuid(), 1, 'x')`,
       ]) {
@@ -697,6 +698,9 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
       expect(await asRole(db, patient, "SELECT count(*) FROM users")).toMatch(
         /permission denied/,
       );
+      expect(
+        await asRole(db, patient, "UPDATE patient.read_log SET reader = 'x'"),
+      ).toMatch(/permission denied/);
     });
   });
 
