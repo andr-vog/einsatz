@@ -115,6 +115,8 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
   - Die Felder kommen aus einem festen **Feldkatalog** mit fester Bedeutung (Anhang, gemeinsames Kernmodell). Der Admin wählt aus, ordnet Abschnitte und Felder, ändert Beschriftungen, blendet aus, legt Pflichtfelder fest und ergänzt Auswahlwerte.
   - Zusätzlich eigene Felder der Grundtypen Text, Mehrzeilig, Auswahl, Mehrfachauswahl, Zahl, Zeitpunkt, Ja/Nein und Unterschrift.
   - Fachlogik (xABCDE, SAMPLER/OPQRST, GCS-Summe, NACA, Messwerttabelle, Körperskizze) ist fest eingebaut und als Baustein einfügbar, nicht frei zusammenklickbar.
+  - **Erklärungstexte** (Verweigerung, Einwilligung zur Weitergabe, Patientenaufklärung) pflegt der Admin; der Wortlaut kommt vom DSB. Der Text gilt als Teil der Vorlagenfassung, damit nach 10 Jahren nachvollziehbar ist, was der Patient unterschrieben hat.
+  - **Statistik** je Protokoll: Einsatzart (z. B. Beratung, Betreuung, chirurgischer, internistischer, pädiatrischer Notfall) und Einsatzkriterien (z. B. Alkohol/Drogen, kein Patient aufgefunden, Nachalarm RD/Notarzt, Patient unter 18). Die Werte pflegt der Admin; sie sind Grundlage für eine Auswertung je Rahmeneinsatz ohne Personenbezug.
   - Vorlagen sind **versioniert**: ein Protokoll behält die Fassung der Vorlage, mit der es angelegt wurde, damit es auch nach 10 Jahren unverändert lesbar ist.
   - Die Vorlagen gelten anwendungsweit; je Rahmeneinsatz wird festgelegt, welche Protokollarten angeboten werden.
   - Mitgeliefert werden Vorlagen nach dem Patientenprotokoll 2006 und dem SANprotokoll 2026 sowie eine nach Quelle C. Das Umschalten der Vorlage mitten im Protokoll ist möglich, weil alle auf dem gemeinsamen Kernmodell liegen; Werte ohne Feld in der neuen Vorlage erscheinen in einem Zusatzbereich.
@@ -124,6 +126,7 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 - Gut bedienbar am Tablet und Smartphone, mit großen Auswahlknöpfen statt Freitext, wo es geht (wie in der Vorlage). Pflichtangaben auf das Nötigste beschränken; ein Protokoll lässt sich ohne Namen anlegen, wenn der Patient unbekannt ist.
 - Zeitfelder mit Knopf „jetzt“; Personalfelder mit Auswahl aus dem eingesetzten Personal (Freitext möglich); Ortsfelder mit dem Gerätestandort, ohne Dienste Dritter (Voraussetzung 9).
 - xABCDE-Beurteilung mehrfach je Protokoll, jeweils mit Zeitpunkt (Verlauf).
+- Messwerte als Tabelle: Spalten sind Zeitpunkte (per „+“ mit aktueller Zeit, Werte einer xABCDE-Beurteilung in deren Spalte), Zeilen die üblichen Messwerte und im Protokoll frei ergänzbare weitere Zeilen.
 - Messwerte, Maßnahmen und Nachforderungen als Zeitreihe bzw. Ereignisliste mit Zeitstempel, vorbelegt mit „jetzt“, nachträglich änderbar (solange das Protokoll offen ist).
 - **Unterschriften** digital am Gerät: Patient (Aufklärung, Verzicht), Personal, Übernahme durch den Transport. Die Unterschrift wird als Bild fest im Protokoll gespeichert, mit Zeit und Urheber des Geräts (Entscheidung 6).
 - Optional Verknüpfung mit einem **Einsatz** (z. B. verletzter Läufer „E 3“, Patient kommt danach in die UHS) und mit eingesetzten Fahrzeugen für Nachforderung und Transport.
@@ -209,7 +212,8 @@ Alle fachlichen Fragen sind entschieden (siehe „Entscheidungen“). Offen sind
 ## Später
 
 - **Foto-Upload** (Galerie oder Kamera) im Protokoll, nachziehen nach dem ersten Ausbau (Entscheidung 22). Vorher klären: Fotos sind Gesundheitsdaten, Speicherbedarf über 10 Jahre, Verschlüsselung wie die übrigen Inhalte, keine Metadaten wie Standort im Bild, nicht im Ausdruck für den Rettungsdienst ohne Zustimmung.
-- Materialliste je Einsatz statt Freitext für verwendetes Material.
+- Materialliste je Einsatz mit Suche statt Freitext für verwendetes Material (Entscheidung 26), wie in der Vorlage.
+- Auswertung der Statistik über mehrere Rahmeneinsätze.
 
 ## Nicht in diesem Schritt
 
