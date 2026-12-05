@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Richtet einen frischen Server (Ubuntu 24.04, z. B. Hetzner Cloud) für
+# Richtet einen frischen Server (Ubuntu 24.04 oder 26.04, z. B. Hetzner Cloud) für
 # Einsatz ein. Einmal als root aus dem geklonten Repository aufrufen:
 #
 #   git clone https://github.com/andr-vog/einsatz.git /opt/einsatz
@@ -67,7 +67,7 @@ done
 if [ "$FILES_ONLY" -eq 0 ]; then
   [ -n "$LOGIN_USER" ] || die "--nutzer fehlt"
   [[ "$LOGIN_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "--nutzer: nur Kleinbuchstaben, Ziffern, - und _"
-  grep -q 'VERSION_ID="24.04"' /etc/os-release || die "gedacht für Ubuntu 24.04"
+  grep -qE '^VERSION_ID="(24|26)\.04"' /etc/os-release || die "gedacht für Ubuntu 24.04 oder 26.04"
 fi
 if [ -n "$DOMAIN" ]; then
   [[ "$DOMAIN" =~ ^[a-z0-9.-]+$ ]] || die "--domain: nur Kleinbuchstaben, Ziffern, Punkt und -"
