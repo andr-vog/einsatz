@@ -6,15 +6,39 @@ import DatenschutzPage from "./page";
 expectPublicPage(DatenschutzPage);
 
 describe("DatenschutzPage", () => {
-  it("nennt den Verantwortlichen", () => {
+  it("nennt den DRK-Kreisverband als Verantwortlichen und seinen Datenschutzbeauftragten", () => {
     render(<DatenschutzPage />);
     expect(screen.getByText("Datenschutzerklärung")).toBeInTheDocument();
-    expect(screen.getAllByText(/Jorgen Schäfer/).length).toBeGreaterThan(0);
+    expect(
+      paragraphsWith(
+        /DRK-Kreisverband Ludwigsburg e\.V\./,
+        /Monreposstr\. 53/,
+        /71634 Ludwigsburg/,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      paragraphsWith(/Datenschutzbeauftragter/, /Lukmann Consulting GmbH/),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText(/Jorgen|Hamburg|nicht bestellt/)).toBeNull();
   });
 
-  it("nennt den Hosting-Auftragsverarbeiter IONOS", () => {
+  it("nennt die Aufsichtsbehörde in Baden-Württemberg", () => {
     render(<DatenschutzPage />);
-    expect(screen.getByText(/IONOS SE/)).toBeInTheDocument();
+    expect(
+      paragraphsWith(
+        /Landesbeauftragte für den Datenschutz/,
+        /Baden-Württemberg/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
+  it("beschreibt das Hosting mit Auftragsverarbeitung, die Gesundheitsdaten abdeckt, und verschlüsselte Sicherungen", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(/Art\.\s+28 DSGVO/, /Gesundheitsdaten/),
+    ).not.toHaveLength(0);
+    expect(paragraphsWith(/Sicherungen/, /verschlüsselt/)).not.toHaveLength(0);
+    expect(screen.queryByText(/IONOS/)).toBeNull();
   });
 
   it("beschreibt Kartendienst und Ansichtslinks", () => {
@@ -47,9 +71,56 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
-  it("hält den Grundsatz ohne Personenbezug fest", () => {
+  it("hält den Grundsatz fest: Gesundheitsdaten nur im Patientenprotokoll", () => {
     render(<DatenschutzPage />);
-    expect(screen.getByText(/Grundsatz:/)).toBeInTheDocument();
+    expect(
+      paragraphsWith(/Grundsatz:/, /ausschließlich im Patientenprotokoll/),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText(/insbesondere keine Gesundheits/)).toBeNull();
+  });
+
+  it("beschreibt das Patientenprotokoll: Daten, Grundlage, Schutz, Zugriffe und Frist", () => {
+    render(<DatenschutzPage />);
+    expect(
+      screen.getByRole("heading", { name: "14. Patientenprotokoll" }),
+    ).toBeInTheDocument();
+    expect(
+      paragraphsWith(/Gesundheitsdaten/, /Art\. 9 Abs\. 2 lit\. h DSGVO/),
+    ).not.toHaveLength(0);
+    for (const parts of [
+      [/eigenen Schlüssel je Rahmeneinsatz/, /verschlüsselt/],
+      [/Lesezugriff/, /protokolliert/],
+      [/zweite[mn]? Faktor/],
+      [/10 Jahre/, /automatisch gelöscht/, /Schlüssel/],
+      [/__Secure-einsatz_patienten/, /„\/patienten“/],
+      [/Nachtrag/],
+      [/Ortssuche/, /nicht/],
+    ]) {
+      expect(
+        screen.queryAllByText(
+          (_, element) =>
+            (element?.tagName === "P" || element?.tagName === "LI") &&
+            parts.every((part) => part.test(element.textContent ?? "")),
+        ),
+      ).not.toHaveLength(0);
+    }
+  });
+
+  it("keeps Photon and What3Words out of the Patientenprotokoll", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(/photon\.komoot\.io/, /Patientenprotokoll/),
+    ).not.toHaveLength(0);
+    expect(
+      paragraphsWith(/api\.what3words\.com/, /Patientenprotokoll/),
+    ).not.toHaveLength(0);
+  });
+
+  it("mentions the ETB as PDF while running and the archive at the close", () => {
+    render(<DatenschutzPage />);
+    expect(paragraphsWith(/Zwischenstand/, /PDF/, /Archiv/)).not.toHaveLength(
+      0,
+    );
   });
 
   it("enthält keine offenen Prüf-/Bestätigungshinweise mehr", () => {
@@ -286,6 +357,9 @@ describe("DatenschutzPage", () => {
     expect(paragraphsWith(/ist in Abschnitt 13 beschrieben/)).not.toHaveLength(
       0,
     );
+    expect(
+      paragraphsWith(/Patientenprotokoll/, /Abschnitt 14/),
+    ).not.toHaveLength(0);
   });
 
   it("names no external hosts but MapTiler, Photon and What3Words", () => {

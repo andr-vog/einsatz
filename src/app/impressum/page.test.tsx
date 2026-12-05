@@ -6,20 +6,24 @@ import ImpressumPage from "./page";
 expectPublicPage(ImpressumPage);
 
 describe("ImpressumPage", () => {
-  it("nennt die verantwortliche Person und die Anschrift", () => {
+  it("nennt den DRK-Kreisverband mit Anschrift, Vertretung und Register", () => {
     render(<ImpressumPage />);
     expect(screen.getByText("Impressum")).toBeInTheDocument();
-    expect(screen.getAllByText(/Jorgen Schäfer/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Sonderburger Str\. 1/).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByText(/DRK-Kreisverband Ludwigsburg e\.V\./).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Monreposstr\. 53/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Amtsgericht Stuttgart/)).toBeInTheDocument();
+    expect(screen.getByText(/VR 200263/)).toBeInTheDocument();
+    expect(screen.getByText(/Präsident/)).toBeInTheDocument();
+    expect(screen.queryByText(/Jorgen|Hamburg/)).toBeNull();
   });
 
   it("verlinkt die Kontakt-E-Mail als mailto", () => {
     render(<ImpressumPage />);
     expect(
-      screen.getByRole("link", { name: "Jorgen.Schaefer@gmail.com" }),
-    ).toHaveAttribute("href", "mailto:Jorgen.Schaefer@gmail.com");
+      screen.getByRole("link", { name: "info@drk-ludwigsburg.de" }),
+    ).toHaveAttribute("href", "mailto:info@drk-ludwigsburg.de");
   });
 
   it("verweist auf die Datenschutzerklärung", () => {
