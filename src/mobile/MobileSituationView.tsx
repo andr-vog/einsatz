@@ -34,6 +34,8 @@ export type MobileSituationViewProps = ReadOnlySituationMapData &
     name: string;
     closedAt: Date | null;
     situation: MobileSituation;
+    /** Zahl der Patientenprotokolle; null ohne Patientenprotokoll. */
+    patients: { open: number; total: number } | null;
   };
 
 type Sheet = "einsaetze" | "kraefte" | null;
@@ -46,6 +48,7 @@ export function MobileSituationView({
   name,
   closedAt,
   situation,
+  patients,
   ...map
 }: MobileSituationViewProps) {
   const focus = useMapFocus(map.frameOperationDefaultView);
@@ -57,7 +60,7 @@ export function MobileSituationView({
       basePath="/m"
       focus={focus}
       onSelect={(target) => focus.jumpTo(target.lat, target.lng)}
-      homeButtonBottom={136}
+      homeButtonBottom={patients ? 164 : 136}
     >
       <Paper
         pos="absolute"
@@ -80,21 +83,37 @@ export function MobileSituationView({
               </Badge>
             )}
           </Group>
-          <Group gap="xs" grow wrap="nowrap">
+          {patients && (
+            <Text fw={600} c="dark.9">
+              {`Patienten: ${patients.open} in Versorgung, ${patients.total} gesamt`}
+            </Text>
+          )}
+          <Group gap="xs" wrap="nowrap">
             <Button
               component={Link}
               href="/m"
               variant="default"
               size="lg"
-              px="xs"
+              px="sm"
               aria-label="Zur Übersicht"
+              style={{ flexShrink: 0 }}
             >
               <IconArrowLeft size={24} />
             </Button>
-            <Button size="lg" px="xs" onClick={() => setSheet("einsaetze")}>
+            <Button
+              size="lg"
+              px="xs"
+              style={{ flex: 1 }}
+              onClick={() => setSheet("einsaetze")}
+            >
               {`Einsätze (${count})`}
             </Button>
-            <Button size="lg" px="xs" onClick={() => setSheet("kraefte")}>
+            <Button
+              size="lg"
+              px="xs"
+              style={{ flex: 1 }}
+              onClick={() => setSheet("kraefte")}
+            >
               Kräfte
             </Button>
           </Group>

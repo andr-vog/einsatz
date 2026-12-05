@@ -68,6 +68,7 @@ function renderView(over: Partial<MobileSituationViewProps> = {}) {
       name="Stadtlauf"
       closedAt={null}
       situation={SITUATION}
+      patients={null}
       {...over}
     />,
   );
@@ -126,6 +127,18 @@ describe("MobileSituationView", () => {
     expect(stations).toHaveTextContent("Stellen: 1");
     expect(stations).toHaveTextContent("1/2/6/9, +1 zusätzlich, 10 Personen");
     expect(stations).not.toHaveTextContent("veraltet");
+  });
+
+  it("shows the number of patients in care and in all, nothing more", () => {
+    renderView({ patients: { open: 3, total: 12 } });
+    expect(
+      screen.getByText("Patienten: 3 in Versorgung, 12 gesamt"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no patients without the Patientenprotokoll", () => {
+    renderView({ patients: null });
+    expect(screen.queryByText(/Patienten/)).toBeNull();
   });
 
   it("marks a closed Rahmeneinsatz", () => {
