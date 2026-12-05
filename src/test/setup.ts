@@ -1,13 +1,18 @@
 import "@testing-library/jest-dom/vitest";
 import { notifications } from "@mantine/notifications";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
+import { trackPendingTimers } from "./pending-timers";
 
 afterEach(() => {
   cleanup();
   notifications.clean();
   localStorage.clear();
 });
+
+// A timer or animation frame still scheduled when a test file ends would fire
+// into the environment already torn down (see pending-timers.ts).
+afterAll(trackPendingTimers());
 
 // Mantine components rely on browser APIs jsdom does not implement.
 if (typeof window !== "undefined") {
