@@ -83,7 +83,8 @@ export async function prepareFrameOperation(
 /**
  * Ändert den geplanten Beginn einer Vorbereitung (auch auf keinen) und hält
  * das im technischen Einsatzprotokoll fest; bleibt er gleich, geschieht
- * nichts. Nach der Eröffnung lässt er sich nicht mehr ändern.
+ * nichts. Liegt er in einem anderen Jahr, bekommt der Rahmeneinsatz dort eine
+ * neue Nummer. Nach der Eröffnung lässt er sich nicht mehr ändern.
  */
 export async function changePlannedStart(
   db: Db,
@@ -99,19 +100,24 @@ export async function changePlannedStart(
         "Der geplante Beginn lässt sich nur in der Vorbereitung ändern.",
       );
     }
-    const before = (await getFrameOperation(tx, id))?.plannedStart ?? null;
+    const old = await getFrameOperation(tx, id);
+    const before = old?.plannedStart ?? null;
     if (before?.getTime() === next?.getTime()) return;
     await tx.query(
       "UPDATE frame_operations SET planned_start = $2 WHERE id = $1",
       [id, next],
     );
+    // In ein anderes Jahr verschoben: Die Datenbank vergibt eine neue Nummer.
+    const number = (await getFrameOperation(tx, id))?.number;
+    const renumbered =
+      number && number !== old?.number ? `; neue Nummer ${number}` : "";
     const shown = (time: Date | null) =>
       time ? formatPlannedStart(time) : "ohne";
     await appendLogEntry(tx, {
       frameOperationId: id,
       kind: "geplanter-beginn-geändert",
       actor,
-      text: `Geplanter Beginn: ${shown(before)} → ${shown(next)}`,
+      text: `Geplanter Beginn: ${shown(before)} → ${shown(next)}${renumbered}`,
     });
   });
 }
