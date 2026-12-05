@@ -183,7 +183,7 @@ Technische Seite; die Rechtsfragen klärt der Datenschutzbeauftragte. Erst wenn 
 
 ## Stand der Umsetzung
 
-Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und Vorlagen im Admin, 3. Erfassung am Gerät, 4. Abschluss mit PDF/A, Aufbewahrung und Löschen.
+Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und Vorlagen im Admin, 3. Erfassung am Gerät, 4. Abschluss mit PDF/A, Aufbewahrung und Löschen. Alle vier sind umgesetzt.
 
 **Etappe 1, Unterbau** (Migrationen 063 bis 065):
 
@@ -214,8 +214,18 @@ Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und
 - **Abschluss** mit Übergabe an den Rettungsdienst (Funkrufname Pflicht, Transportziel), Entlassung, Verzicht oder ohne Patientenkontakt; Pflichtfelder müssen ausgefüllt sein, außer ohne Patientenkontakt. Danach ist das Protokoll auch in der Datenbank unveränderbar; Korrekturen nur als **Nachtrag** mit Zeit und Urheber.
 - **Übergabe-Ansicht** mit Kurzübersicht (Patient, Verdachtsdiagnose, letzte Messwerte, Maßnahmen, NACA) zum Zeigen und Drucken.
 - **ETB**: nur Aufnahme und Übergabe, mit Nummer und ohne Namen („P 12 in UHS 1 aufgenommen“, „P 12 an RTW 1/83-1 übergeben“, „P 12 an UHS 2 übergeben“). Entlassung, Verzicht und Abschluss ohne Patientenkontakt stehen nur im technischen Einsatzprotokoll.
-- **Mitlesen**: Führung und ELW öffnen die Protokolle über das Menü der Lageansicht („Patientenprotokolle“); Liste und Protokoll aktualisieren sich live. Jeder Aufruf eines Protokolls, auch jede Live-Aktualisierung, steht im Lesezugriffs-Protokoll, mit Nutzer und Browser bzw. Gerät.
+- **Mitlesen**: Führung und ELW öffnen die Protokolle über das Menü der Lageansicht („Patientenprotokolle“); Liste und Protokoll aktualisieren sich live. Jeder Aufruf eines Protokolls, auch jede Live-Aktualisierung, steht im Lesezugriffs-Protokoll, mit Nutzer und Browser bzw. Gerät (seit Etappe 4 gleiche Zugriffe einer Minute zusammengefasst).
 - Nicht in Etappe 3: PDF/A, Aufbewahrung, Löschen (Etappe 4).
+
+**Etappe 4, Abschluss mit PDF/A, Aufbewahrung und Löschen** (Migration 068):
+
+- **Lesezugriffs-Protokoll** (Andreas, 05.12.2026): Gleiche Lesezugriffe – derselbe Leser vom selben Gerät auf dasselbe Protokoll – innerhalb einer Minute nach dem letzten Eintrag ergeben keinen neuen Eintrag. Beim Mitlesen entsteht so höchstens ein Eintrag je Minute statt einer je Live-Aktualisierung. Das Protokoll bleibt nur anzuhängen.
+- **Nach dem Ende** des Rahmeneinsatzes lesen nur Admin und Führung, niemand schreibt (seit Etappe 1 und 3 in App und Datenbank; UHS- und Helfergeräte gelten mit dem Ende als abgemeldet).
+- **PDF/A je Protokoll** (Entscheidung 19): Mit dem Abschluss des Rahmeneinsatzes entsteht je Protokoll ein PDF/A-2b mit Kopf (Rahmeneinsatz, Organisation, angelegt, Abschluss oder „bei Ende des Rahmeneinsatzes nicht abgeschlossen“, Einsatz, Vorlagenfassung), allen ausgefüllten Feldern und Bausteinen nach der Vorlagenfassung, Erklärungstexten mit Fassung, Unterschriften als Bild, Versorgungskette, Änderungsverlauf (Bausteine nur als „Baustein geändert“) und Nachträgen. Gespeichert verschlüsselt mit dem Schlüssel des Rahmeneinsatzes, mit SHA-256, in der Datenbank unveränderbar und erst nach dem Ende anzulegen. Das Erzeugen steht nicht im Lesezugriffs-Protokoll, weil dabei niemand liest; das technische Einsatzprotokoll nennt nur die Zahl. Scheitert es, bleibt der Rahmeneinsatz abgeschlossen; „Archiv erzeugen“ oder „PDF/A erzeugen“ in der Ablage holt die fehlenden nach.
+- **Ablage**: Auf der Seite „Patientenprotokolle“ sehen Admin und Führung nach dem Ende je Protokoll das PDF/A mit Größe und SHA-256 und laden es einzeln oder alle als ZIP mit `SHA256SUMS.txt` herunter, nur mit zweitem Faktor. Jedes Herunterladen steht im Lesezugriffs-Protokoll.
+- **Aufbewahrung und Löschen** (Voraussetzung 7): Beim Start und danach täglich löscht `patient.purge_expired()` alle Protokolle von Rahmeneinsätzen, die seit mehr als 10 Jahren beendet sind, samt Werten, Änderungsverlauf, Versorgungskette, Nachträgen, PDF/A und Lesezugriffs-Protokoll. Die Funktion läuft als Eigentümer; die Rolle des Patientenmoduls darf sie aufrufen, aber selbst weiter nichts löschen, und die Frist steht in der Datenbank. Danach vernichtet die App den Schlüssel des Rahmeneinsatzes, damit sind auch alte Datenbank-Sicherungen unlesbar. Das technische Einsatzprotokoll nennt nur die Zahl. Der Rahmeneinsatz selbst, ETB-Einträge mit Protokollnummer und die Geräte bleiben.
+- **Auskunft an Patienten** (Entscheidung 13): Unter „Patientenauskunft“ (Übersicht der Rahmeneinsätze) suchen Admin und Führung mit zweitem Faktor nach Nachname, eingeengt durch Vorname und Geburtsdatum, ohne Groß/klein und Akzente, über alle Rahmeneinsätze; ein Admin nur in beendeten (Entscheidung 14). Die Suchbegriffe gehen nicht in die Adresse; die Suche steht ohne Suchbegriff im Systemprotokoll. Jeder angezeigte Treffer ist ein Lesezugriff. Je Treffer gibt es das Protokoll zum Ansehen und die Auskunft als PDF mit Inhalt und allen Lesezugriffen. Berichtigung bleibt ein Nachtrag.
+- Nicht in Etappe 4: Konfiguration je Rahmeneinsatz und Foto-Upload (siehe „Später“); die Rechtsfragen beim DSB (Voraussetzung 1) bleiben offen.
 
 ## Offene Fragen
 
