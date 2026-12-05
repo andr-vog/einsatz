@@ -30,7 +30,8 @@ export async function reportTotalStrength(
   });
 }
 
-function byStation(reports: StrengthReport[]): StrengthReport[][] {
+/** Die Meldungen je Stelle, für {@link totalOf}. */
+export function byStation(reports: StrengthReport[]): StrengthReport[][] {
   const grouped = new Map<string, StrengthReport[]>();
   for (const report of reports) {
     grouped.set(report.stationId, [

@@ -34,9 +34,11 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { freshDb } from "@/test/db";
 import {
   clearLoginChallengeCookie,
+  currentSessionEnd,
   getCurrentUser,
   knownDeviceToken,
   loginChallengeToken,
+  requireEinsatzleiterMobil,
   requireFrameOperationRight,
   requireRight,
   requireUser,
@@ -115,6 +117,19 @@ describe("getCurrentUser", () => {
     expect(await signedInAt(23 * HOUR, headers)).toBe(true);
 
     expect(await signedInAt(25 * HOUR)).toBe(false);
+  });
+});
+
+describe("currentSessionEnd", () => {
+  it("tells when this browser's session ends without further use", async () => {
+    expect(await currentSessionEnd()).toEqual(
+      new Date(LOGIN + (24 * 60 + 5) * 60_000),
+    );
+  });
+
+  it("is null without a session", async () => {
+    state.cookieJar.clear();
+    expect(await currentSessionEnd()).toBeNull();
   });
 });
 
@@ -288,6 +303,25 @@ describe("role checks", () => {
     await expect(
       requireFrameOperationRight("einsätze-führen", op.id),
     ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
+  });
+
+  it("keeps the mobile view to Einsatzleiter mobil", async () => {
+    const mobile = await signInAs("einsatzleiter_mobil");
+    await expect(requireEinsatzleiterMobil()).resolves.toMatchObject({
+      id: mobile.id,
+    });
+
+    for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
+      await signInAs(role);
+      await expect(requireEinsatzleiterMobil()).rejects.toMatchObject({
+        redirectTo: "/rahmeneinsaetze",
+      });
+    }
+
+    state.cookieJar.clear();
+    await expect(requireEinsatzleiterMobil()).rejects.toMatchObject({
+      redirectTo: "/login",
+    });
   });
 
   it("sends an anonymous caller to the login", async () => {

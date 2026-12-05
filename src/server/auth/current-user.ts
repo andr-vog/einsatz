@@ -20,6 +20,7 @@ import {
   deleteSession,
   findUserBySessionToken,
   recordSessionUse,
+  sessionEnd,
 } from "./sessions";
 import type { AuthenticatedUser } from "./users";
 
@@ -182,6 +183,12 @@ function isUserActivity(requestHeaders: Headers): boolean {
   );
 }
 
+/** Wann die Sitzung dieses Browsers ohne weitere Nutzung endet, oder null. */
+export async function currentSessionEnd(): Promise<Date | null> {
+  const token = await currentSessionToken();
+  return token ? sessionEnd(getDb(), token) : null;
+}
+
 /**
  * Wie {@link getCurrentUser}, leitet aber unangemeldete Zugriffe auf /login
  * um. Einsatzleiter mobil hat in der vollen Anwendung nichts zu suchen und
@@ -191,6 +198,18 @@ export async function requireUser(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "einsatzleiter_mobil") redirect("/m");
+  return user;
+}
+
+/**
+ * Für die Seiten der Mobilansicht (`/m`): Nur Einsatzleiter mobil kommt
+ * hinein, Unangemeldete gehen zur Anmeldung, alle anderen Rollen in die volle
+ * Anwendung.
+ */
+export async function requireEinsatzleiterMobil(): Promise<AuthenticatedUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "einsatzleiter_mobil") redirect("/rahmeneinsaetze");
   return user;
 }
 
