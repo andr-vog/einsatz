@@ -24,6 +24,7 @@ import {
   findUserBySessionToken,
   insertSession,
   recordSessionUse,
+  sessionHasSecondFactor,
 } from "./sessions";
 import { insertUser, setUserActive } from "./users";
 
@@ -504,6 +505,24 @@ describe("attemptLogin with the Kontosperre", () => {
       text: "Anmeldung von „anna“ mit Passkey",
     });
   });
+});
+
+describe("completeLogin and the second factor of the session", () => {
+  it.each([
+    ["Passwort", false],
+    ["Passwort und TOTP", true],
+    ["Wiederherstellungscode", true],
+    ["Passkey", true],
+    ["Passkey über Einrichtungslink", true],
+  ] as const)(
+    "marks a login with %s: second factor %s",
+    async (method, expected) => {
+      const db = await freshDb();
+      const anna = await seedAnna(db);
+      const { token } = await completeLogin(db, anna, "203.0.113.7", method);
+      expect(await sessionHasSecondFactor(db, token)).toBe(expected);
+    },
+  );
 });
 
 describe("createSession", () => {

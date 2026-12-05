@@ -229,7 +229,7 @@ export async function completeLogin(
     text: `Anmeldung von „${user.username}“ mit ${method}`,
     ip: truncatedIp(ip),
   });
-  return createSession(db, user.id);
+  return createSession(db, user.id, Date.now(), method !== "Passwort");
 }
 
 export type SecondFactorResult =
@@ -340,10 +340,15 @@ export async function createSession(
   db: Db,
   userId: string,
   now: number = Date.now(),
+  secondFactor = false,
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(now + SESSION_TTL_MS);
-  await insertSession(db, { token, userId, expiresAt }, new Date(now));
+  await insertSession(
+    db,
+    { token, userId, expiresAt, secondFactor },
+    new Date(now),
+  );
   // Best-effort-Aufräumen abgelaufener Sessions (Purge-on-write). Ein Fehler
   // hier darf die Anmeldung nie blockieren.
   try {

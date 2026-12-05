@@ -25,6 +25,7 @@ import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import {
   deleteOtherSessionsOfUser,
   deleteSession,
+  sessionHasSecondFactor,
 } from "@/server/auth/sessions";
 import {
   confirmTotpEnrollment,
@@ -55,6 +56,10 @@ export async function changePasswordAction(
   const user = await requireUser();
   if (!(formData instanceof FormData)) return { error: INVALID_FORM_DATA };
   const ip = clientIp(await headers());
+  const token = await currentSessionToken();
+  const secondFactor = token
+    ? await sessionHasSecondFactor(getDb(), token)
+    : false;
   try {
     await changePassword(
       getDb(),
@@ -68,9 +73,15 @@ export async function changePasswordAction(
     if (error instanceof ValidationError) return { error: error.message };
     throw error;
   }
-  // changePassword hat alle Sessions widerrufen – dieses Gerät neu anmelden.
-  const { token, expiresAt } = await createSession(getDb(), user.id);
-  await setSessionCookie(token, expiresAt);
+  // changePassword hat alle Sessions widerrufen – dieses Gerät neu anmelden,
+  // mit oder ohne zweiten Faktor wie die bisherige Sitzung.
+  const renewed = await createSession(
+    getDb(),
+    user.id,
+    Date.now(),
+    secondFactor,
+  );
+  await setSessionCookie(renewed.token, renewed.expiresAt);
   return { success: true };
 }
 

@@ -13,22 +13,51 @@ const SESSION_IDLE_MS = 24 * 60 * 60 * 1000;
  */
 const SESSION_USE_WRITE_INTERVAL_MS = 5 * 60 * 1000;
 
-/** Eine neue Session gilt ab `now` als zuletzt genutzt. */
+/**
+ * Eine neue Session gilt ab `now` als zuletzt genutzt. `secondFactor`: ob die
+ * Anmeldung einen zweiten Faktor hatte.
+ */
 export async function insertSession(
   db: Queryable,
-  session: { token: string; userId: string; expiresAt: Date },
+  session: {
+    token: string;
+    userId: string;
+    expiresAt: Date;
+    secondFactor?: boolean;
+  },
   now: Date = new Date(),
 ): Promise<void> {
   await db.query(
-    `INSERT INTO sessions (token_hash, user_id, expires_at, last_seen_at)
-     VALUES ($1, $2, $3, $4)`,
+    `INSERT INTO sessions
+       (token_hash, user_id, expires_at, last_seen_at, second_factor)
+     VALUES ($1, $2, $3, $4, $5)`,
     [
       hashSessionToken(session.token),
       session.userId,
       session.expiresAt.toISOString(),
       now.toISOString(),
+      session.secondFactor ?? false,
     ],
   );
+}
+
+/**
+ * Ob diese gültige Sitzung mit zweitem Faktor entstand. An
+ * Patientenprotokolle kommt nur eine solche (Spezifikation 20,
+ * Voraussetzung 10): Die Pflicht greift sonst erst bei der nächsten
+ * Anmeldung.
+ */
+export async function sessionHasSecondFactor(
+  db: Queryable,
+  token: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const { rows } = await db.query<{ second_factor: boolean }>(
+    `SELECT second_factor FROM sessions
+      WHERE token_hash = $1 AND expires_at > $2 AND last_seen_at > $3`,
+    [hashSessionToken(token), now.toISOString(), idleCutoff(now).toISOString()],
+  );
+  return rows[0]?.second_factor ?? false;
 }
 
 /**
