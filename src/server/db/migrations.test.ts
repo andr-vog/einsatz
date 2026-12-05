@@ -5,7 +5,7 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { readCurrentTemplateVersion } from "@/server/patient-records/templates";
 import { resolveViewAccess } from "@/server/viewlinks/view-links";
 import { emptyDb, freshDb } from "@/test/db";
-import type { Db } from "./db";
+import type { Db, Queryable } from "./db";
 import {
   grantPatientAccess,
   grantRuntimeAccess,
@@ -917,6 +917,168 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
         ),
       ).toMatch(/permission denied/);
     });
+  });
+
+  const insertArchive = (db: Queryable, record: string) =>
+    db.query(
+      `INSERT INTO patient.record_archives (record_id, created_by, sha256, size, pdf)
+       VALUES ($1, 'chef', repeat('a', 64), 3, 'pp1:x')`,
+      [record],
+    );
+
+  const closeFrameOperation = (db: Db, id: string, closedAt = "now()") =>
+    db.query(
+      `UPDATE frame_operations SET status = 'closed', closed_at = ${closedAt} WHERE id = $1`,
+      [id],
+    );
+
+  it("takes the PDF/A of a record only once its Rahmeneinsatz is closed, once, and keeps it unchanged", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const record = await insertRecord(db, op.id);
+    await expect(insertArchive(db, record)).rejects.toThrow(
+      /erst nach dem Ende des Rahmeneinsatzes/,
+    );
+    await closeFrameOperation(db, op.id);
+    await withRoles(db, async ({ patient }) => {
+      expect(
+        await asRole(
+          db,
+          patient,
+          `INSERT INTO patient.record_archives (record_id, created_by, sha256, size, pdf)
+           VALUES ('${record}', 'chef', repeat('a', 64), 3, 'pp1:x')`,
+        ),
+      ).toBeNull();
+      expect(
+        await asRole(db, patient, "UPDATE patient.record_archives SET pdf = 'x'"),
+      ).toMatch(/permission denied/);
+    });
+    await insertArchive(db, record);
+    await expect(insertArchive(db, record)).rejects.toThrow(/duplicate key/);
+    for (const sql of [
+      "UPDATE patient.record_archives SET pdf = 'pp1:y'",
+      "DELETE FROM patient.record_archives",
+      "TRUNCATE patient.record_archives",
+    ]) {
+      await expect(db.query(sql), sql).rejects.toThrow(/nicht änderbar/);
+    }
+  });
+
+  it("deletes everything of a record 10 years after the end of its Rahmeneinsatz, through the purge only", async () => {
+    const db = await freshDb();
+    const old = await insertFrameOperation(db, {
+      name: "Alter Lauf",
+      description: null,
+    });
+    const recent = await insertFrameOperation(db, {
+      name: "Neuer Lauf",
+      description: null,
+    });
+    const running = await insertFrameOperation(db, {
+      name: "Laufender Lauf",
+      description: null,
+    });
+    const oldRecord = await insertRecord(db, old.id);
+    const recentRecord = await insertRecord(db, recent.id);
+    const runningRecord = await insertRecord(db, running.id);
+    for (const [op, record] of [
+      [old.id, oldRecord],
+      [recent.id, recentRecord],
+    ]) {
+      const station = randomUUID();
+      await db.query(
+        `INSERT INTO stations (id, frame_operation_id, name, kind)
+         VALUES ($1, $2, 'UHS 1', 'uhs')`,
+        [station, op],
+      );
+      await insertValue(db, record);
+      await db.query(
+        `INSERT INTO patient.record_holders (id, record_id, station_id, holder)
+         VALUES (gen_random_uuid(), $1, $2, 'UHS 1')`,
+        [record, station],
+      );
+      await closeRecord(db, record);
+      await insertAddendum(db, record);
+      await db.query(
+        `INSERT INTO patient.read_log (id, record_id, reader, device)
+         VALUES (gen_random_uuid(), $1, 'chef', 'Browser 1')`,
+        [record],
+      );
+    }
+    await closeFrameOperation(
+      db,
+      old.id,
+      "now() - interval '10 years' - interval '1 day'",
+    );
+    await closeFrameOperation(
+      db,
+      recent.id,
+      "now() - interval '10 years' + interval '1 day'",
+    );
+    await insertArchive(db, oldRecord);
+    await insertArchive(db, recentRecord);
+
+    // Direkt löscht niemand, auch nicht abgelaufene Protokolle.
+    await expect(
+      db.query("DELETE FROM patient.read_log WHERE record_id = $1", [
+        recentRecord,
+      ]),
+    ).rejects.toThrow(/nicht änderbar/);
+
+    await withRoles(db, async ({ patient }) => {
+      expect(
+        await asRole(
+          db,
+          patient,
+          `DELETE FROM patient.records WHERE id = '${oldRecord}'`,
+        ),
+      ).toMatch(/permission denied/);
+      expect(
+        await asRole(db, patient, "SELECT * FROM patient.purge_expired()"),
+      ).toBeNull();
+    });
+
+    const { rows } = await db.query<{
+      frame_operation_id: string;
+      records: number;
+    }>("SELECT * FROM patient.purge_expired()");
+    expect(rows).toEqual([{ frame_operation_id: old.id, records: 1 }]);
+    for (const table of [
+      "records",
+      "record_values",
+      "record_holders",
+      "record_addenda",
+      "record_archives",
+      "read_log",
+    ]) {
+      const column = table === "records" ? "id" : "record_id";
+      const count = async (record: string) =>
+        (
+          await db.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM patient.${table} WHERE ${column} = $1`,
+            [record],
+          )
+        ).rows[0].n;
+      expect(await count(oldRecord), table).toBe(0);
+      expect(await count(recentRecord), table).toBe(1);
+    }
+    expect(
+      (await db.query("SELECT 1 FROM patient.records WHERE id = $1", [
+        runningRecord,
+      ])).rows,
+    ).toHaveLength(1);
+    // Der Rahmeneinsatz selbst bleibt, nur die Patientendaten gehen.
+    expect(
+      (await db.query("SELECT 1 FROM frame_operations WHERE id = $1", [old.id]))
+        .rows,
+    ).toHaveLength(1);
+    // Ein zweiter Lauf nennt den Rahmeneinsatz weiter, ohne Protokolle.
+    expect(
+      (await db.query("SELECT * FROM patient.purge_expired()")).rows,
+    ).toEqual([{ frame_operation_id: old.id, records: 0 }]);
   });
 
   it("refuses a patient role name that is not a plain identifier", async () => {
