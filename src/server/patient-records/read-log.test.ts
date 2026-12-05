@@ -56,6 +56,42 @@ describe("logRecordRead and listRecordReads", () => {
     );
   });
 
+  it("merges the same read within a minute of its entry into that entry", async () => {
+    const db = await freshDb();
+    const { id } = await recordIn(db);
+    const at = new Date("2026-12-05T10:00:00Z");
+    const later = (seconds: number) => new Date(at.getTime() + seconds * 1000);
+    await logRecordRead(db, id, anna, at);
+    await logRecordRead(db, id, anna, later(20));
+    await logRecordRead(db, id, anna, later(59));
+    // Ein anderes Gerät oder ein anderer Leser ist ein eigener Zugriff.
+    await logRecordRead(db, id, { ...anna, device: "Browser 99" }, later(30));
+    await logRecordRead(db, id, { ...anna, userId: null }, later(31));
+    // Eine Minute nach dem Eintrag beginnt ein neuer.
+    await logRecordRead(db, id, anna, later(60));
+    await logRecordRead(db, id, anna, later(90));
+
+    const reads = await listRecordReads(db, id);
+    expect(
+      reads.map((r) => [r.readAt.toISOString(), r.device, r.userId]),
+    ).toEqual([
+      [at.toISOString(), "Browser 3f9a1c2e", anna.userId],
+      [later(30).toISOString(), "Browser 99", anna.userId],
+      [later(31).toISOString(), "Browser 3f9a1c2e", null],
+      [later(60).toISOString(), "Browser 3f9a1c2e", anna.userId],
+    ]);
+  });
+
+  it("does not merge reads of different records", async () => {
+    const db = await freshDb();
+    const { id } = await recordIn(db);
+    const other = await recordIn(db);
+    const at = new Date("2026-12-05T10:00:00Z");
+    await logRecordRead(db, id, anna, at);
+    await logRecordRead(db, other.id, anna, at);
+    expect(await listRecordReads(db, other.id)).toHaveLength(1);
+  });
+
   it("refuses a read without reader or device", async () => {
     const db = await freshDb();
     const { id } = await recordIn(db);
