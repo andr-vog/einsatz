@@ -41,6 +41,7 @@ import {
 } from "@/server/archive/archive-pdf";
 import type { RecordRead } from "./read-log";
 import type { RecordDetail } from "./records";
+import { SIGNATURE_MAX_HEIGHT, SIGNATURE_MAX_WIDTH } from "./value-validation";
 
 /** Die PDF/A-Stufe eines Protokolls, wie beim Archiv des Rahmeneinsatzes. */
 export const RECORD_PDFA = ARCHIVE_PDFA;
@@ -251,6 +252,28 @@ function head(input: RecordPdfInput): [string, string | null][] {
   ];
 }
 
+/**
+ * Eine Unterschrift als PNG ohne Transparenz, auf Weiß (PDF/A). Nur ein PNG
+ * in den Maßen des Unterschriftsfelds: Ein anderes Format oder ein riesiges
+ * Bild, das entpackt nur Speicher kostet, gilt als unlesbar.
+ */
+async function signaturePng(data: Buffer): Promise<Buffer> {
+  const { format, width = 0, height = 0 } = await sharp(data).metadata();
+  if (
+    format !== "png" ||
+    width > SIGNATURE_MAX_WIDTH ||
+    height > SIGNATURE_MAX_HEIGHT
+  ) {
+    throw new Error("Keine Unterschrift im erwarteten Format.");
+  }
+  return sharp(data, {
+    limitInputPixels: SIGNATURE_MAX_WIDTH * SIGNATURE_MAX_HEIGHT,
+  })
+    .flatten({ background: "#ffffff" })
+    .png()
+    .toBuffer();
+}
+
 /** Die Unterschriften als PNG ohne Transparenz, auf Weiß (PDF/A). */
 async function signatureImages(
   record: RecordDetail,
@@ -265,10 +288,7 @@ async function signatureImages(
   for (const image of found) {
     const data = Buffer.from(image.slice(image.indexOf(",") + 1), "base64");
     try {
-      images.set(
-        image,
-        await sharp(data).flatten({ background: "#ffffff" }).png().toBuffer(),
-      );
+      images.set(image, await signaturePng(data));
     } catch {
       // Ein unlesbares Bild steht als Hinweis im PDF, statt es zu verhindern.
     }

@@ -1,4 +1,8 @@
-import { catalogField, type FieldType } from "@/patient-records/field-catalog";
+import {
+  catalogBlock,
+  catalogField,
+  type FieldType,
+} from "@/patient-records/field-catalog";
 import type {
   TemplateItem,
   TemplateSnapshot,
@@ -26,6 +30,31 @@ export const VALUE_LIMITS = {
 const DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const NUMBER = /^-?[0-9]{1,6}([.,][0-9]{1,3})?$/;
 const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
+
+/**
+ * Höchstmaße eines Unterschriftsbilds: das Unterschriftsfeld ist 600 × 220
+ * groß, mit Luft. Ein kleines, stark gepacktes PNG könnte sonst beim
+ * Entpacken (PDF/A, Ansicht) Hunderte MB belegen.
+ */
+export const SIGNATURE_MAX_WIDTH = 1_200;
+export const SIGNATURE_MAX_HEIGHT = 600;
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Breite und Höhe aus dem IHDR-Kopf eines PNG als Data-URL, sonst null. */
+function pngSize(dataUrl: string): { width: number; height: number } | null {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1, 100);
+  const head = Buffer.from(base64, "base64");
+  if (
+    head.length < 24 ||
+    !head.subarray(0, 8).equals(PNG_MAGIC) ||
+    head.readUInt32BE(8) !== 13 ||
+    head.toString("latin1", 12, 16) !== "IHDR"
+  ) {
+    return null;
+  }
+  return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
+}
 
 function text(value: unknown, what: string, max: number): string {
   if (typeof value !== "string") {
@@ -83,6 +112,16 @@ export function signature(value: unknown, what: string): { image: string } {
   ) {
     throw new ValidationError(`${what}: Ungültige Unterschrift.`);
   }
+  const size = pngSize(image);
+  if (
+    !size ||
+    size.width < 1 ||
+    size.height < 1 ||
+    size.width > SIGNATURE_MAX_WIDTH ||
+    size.height > SIGNATURE_MAX_HEIGHT
+  ) {
+    throw new ValidationError(`${what}: Ungültige Unterschrift.`);
+  }
   return { image };
 }
 
@@ -101,7 +140,107 @@ function plainJson(value: unknown, depth: number): boolean {
   return false;
 }
 
-function block(value: unknown, what: string): object {
+/**
+ * Die Form eines Bausteinwerts, wie Erfassung, Ansicht und PDF/A sie
+ * erwarten. Fehlt ein Feld auf oberster Ebene, ergänzen die Bausteine den
+ * leeren Wert; innen ist jedes Feld so, wie die Erfassung es anlegt.
+ */
+type Shape = (value: unknown) => boolean;
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const str: Shape = (v) => typeof v === "string";
+const num: Shape = (v) => typeof v === "number";
+const bool: Shape = (v) => typeof v === "boolean";
+const time: Shape = (v) =>
+  typeof v === "string" && !Number.isNaN(Date.parse(v));
+const oneOf =
+  (...values: string[]): Shape =>
+  (v) =>
+    typeof v === "string" && values.includes(v);
+const list =
+  (of: Shape): Shape =>
+  (v) =>
+    Array.isArray(v) && v.every(of);
+const map =
+  (of: Shape): Shape =>
+  (v) =>
+    isRecord(v) && Object.values(v).every(of);
+/** Ein Objekt mit diesen Feldern; `optional` dürfen fehlen. */
+const obj =
+  (fields: Record<string, Shape>, optional = false): Shape =>
+  (v) =>
+    isRecord(v) &&
+    Object.entries(fields).every(([key, shape]) =>
+      v[key] === undefined ? optional : shape(v[key]),
+    );
+
+const signatureShape: Shape = (v) => {
+  try {
+    signature(v, "");
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const declaration = obj(
+  {
+    consent: oneOf("ja", "nein"),
+    unable: bool,
+    understood: bool,
+    signature: signatureShape,
+  },
+  true,
+);
+
+const BLOCK_SHAPES: Record<string, Shape> = {
+  xabcde: obj(
+    {
+      assessments: list(
+        obj({
+          id: str,
+          at: time,
+          findings: map(list(str)),
+          measures: map(list(str)),
+          notes: map(str),
+          vitals: map(str),
+          gcs: map(num),
+        }),
+      ),
+    },
+    true,
+  ),
+  sampler: obj({ choices: map(list(str)), notes: map(str) }, true),
+  messwerte: obj(
+    {
+      columns: list(obj({ id: str, at: time })),
+      rows: list(obj({ id: str, label: str })),
+      cells: map(map(str)),
+    },
+    true,
+  ),
+  massnahmen: obj({ items: list(obj({ id: str, at: time, text: str })) }, true),
+  koerperskizze: obj(
+    {
+      marks: list(
+        obj({
+          id: str,
+          side: oneOf("vorn", "hinten"),
+          x: num,
+          y: num,
+          note: str,
+        }),
+      ),
+    },
+    true,
+  ),
+  verweigerung: declaration,
+  einwilligung: declaration,
+  aufklaerung: declaration,
+};
+
+function block(key: string, value: unknown, what: string): object {
   if (
     typeof value !== "object" ||
     value === null ||
@@ -112,6 +251,10 @@ function block(value: unknown, what: string): object {
   }
   if (JSON.stringify(value).length > VALUE_LIMITS.block) {
     throw new ValidationError(`${what}: Zu groß.`);
+  }
+  const shape = catalogBlock(key) ? BLOCK_SHAPES[key] : undefined;
+  if (!shape?.(value)) {
+    throw new ValidationError(`${what}: Ungültiger Wert.`);
   }
   return value;
 }
@@ -180,7 +323,7 @@ export function normalizeRecordValue(
 ): unknown {
   const what = `„${item.label}“`;
   if (value === null) return null;
-  if (item.kind === "block") return block(value, what);
+  if (item.kind === "block") return block(item.key, value, what);
   const type =
     item.kind === "custom" ? item.type : catalogField(item.key)?.type;
   if (!type) throw new ValidationError(`${what}: Unbekanntes Feld.`);

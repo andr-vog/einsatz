@@ -297,4 +297,27 @@ describe("renderRecordPdf", () => {
       );
     });
   });
+
+  it("does not unpack a signature larger than the signature pad, which would only cost memory", async () => {
+    const huge = await sharp({
+      create: {
+        width: 4000,
+        height: 4000,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 1 },
+      },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    const pdf = await render({
+      values: {
+        ...record().values,
+        "personal.unterschrift-1": {
+          image: `data:image/png;base64,${huge.toString("base64")}`,
+        },
+      },
+    });
+    expect(pdf.toString("latin1").match(/\/Subtype \/Image/g)?.length).toBe(1);
+    expect(await textOf(pdf)).toContain("Unterschrift nicht lesbar.");
+  });
 });
