@@ -34,7 +34,8 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 
 ## Nutzerkonten
 
-- Nutzer werden nicht gelöscht, sondern deaktiviert und bei Bedarf reaktiviert, wie die Stammdaten: Sie stehen als Urheber im ETB und in den Protokollen. Die Datenbank sperrt das Löschen.
+- Nutzer werden zunächst deaktiviert und bei Bedarf reaktiviert, wie die Stammdaten: Sie stehen als Urheber im ETB und in den Protokollen.
+- **Löschen (Art. 17 DSGVO, Security-Audit Dezember 2026):** Ein Admin kann ein deaktiviertes Konto löschen, nicht das eigene. Passwort, Passkeys, TOTP und Wiederherstellungscodes, Sitzungen, bekannte Geräte, Einrichtungslinks, offene Zuweisungen und die Fehlversuche unter dem Namen verschwinden. Der Nutzername bleibt als Text Urheber in ETB, technischem Einsatzprotokoll und Systemprotokoll, damit die Person dort identifizierbar bleibt; deshalb ist er danach für neue Konten gesperrt. Löschen steht im Systemprotokoll. Die Datenbank lässt ein Konto nur auf diesem Weg löschen.
 - Deaktivieren beendet alle Sitzungen des Nutzers; ein deaktivierter Nutzer kann sich nicht anmelden. Deaktivieren und Reaktivieren stehen im Systemprotokoll.
 
 ## 2FA (TOTP)

@@ -24,6 +24,7 @@ export type SystemLogKind =
   | "nutzer-passwort-geändert"
   | "nutzer-deaktiviert"
   | "nutzer-reaktiviert"
+  | "nutzer-gelöscht"
   | "nutzer-entsperrt"
   | "nutzer-passkey-hinzugefügt"
   | "nutzer-passkey-entfernt"

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import {
   createAccount,
+  deleteAccount,
   removePasskeyOf,
   resetPassword,
   setAccountActive,
@@ -88,6 +89,14 @@ export async function setAccountActiveAction(
   active: boolean,
 ): Promise<ActionResult> {
   return guarded((admin) => setAccountActive(getDb(), id, active, admin));
+}
+
+/**
+ * Löscht ein deaktiviertes Konto. Der Name bleibt in ETB und Protokollen und
+ * ist danach für neue Konten gesperrt.
+ */
+export async function deleteAccountAction(id: string): Promise<ActionResult> {
+  return guarded((admin) => deleteAccount(getDb(), id, admin));
 }
 
 export async function unlockAccountAction(id: string): Promise<ActionResult> {

@@ -57,6 +57,7 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
     onSetRole: vi.fn(async () => ({})),
     onResetPassword: vi.fn(async () => ({})),
     onSetActive: vi.fn(async () => ({})),
+    onDelete: vi.fn(async () => ({})),
     onUnlock: vi.fn(async () => ({})),
     onResetTwoFactor: vi.fn(async () => ({})),
     onRemovePasskey: vi.fn(async () => ({})),
@@ -545,9 +546,51 @@ describe("UserAdminPanel", () => {
     });
   });
 
-  it("offers no way to delete an account", () => {
-    setup();
-    expect(screen.queryByRole("button", { name: /Löschen/ })).toBeNull();
+  describe("deleting an account", () => {
+    it("offers it only for a deactivated account, and not for the admin's own", () => {
+      setup({
+        currentUserId: "u2",
+        accounts: [
+          ...accounts,
+          { ...accounts[1], id: "u3", username: "ida", active: false },
+        ],
+      });
+      expect(
+        within(rowOf("anna")).queryByRole("button", { name: "Löschen" }),
+      ).toBeNull();
+      expect(
+        within(rowOf("otto")).queryByRole("button", { name: "Löschen" }),
+      ).toBeNull();
+      expect(
+        within(rowOf("ida")).getByRole("button", { name: "Löschen" }),
+      ).toBeInTheDocument();
+    });
+
+    it("asks in a dialog, says the name stays in the protocols, and deletes only once confirmed", async () => {
+      const onDelete = vi.fn(async () => ({}));
+      setup({ onDelete });
+
+      await userEvent.click(
+        within(rowOf("otto")).getByRole("button", { name: "Löschen" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Konto löschen",
+      });
+
+      expect(dialog).toHaveTextContent(
+        "Das Konto otto wird mit Passwort, Passkeys und zweitem Faktor gelöscht. Im ETB und in den Protokollen bleibt der Name stehen; für neue Konten ist er danach gesperrt.",
+      );
+      const confirm = within(dialog).getByRole("button", {
+        name: "Endgültig löschen",
+      });
+      expect(buttonColor(confirm)).toBe("red");
+      expect(onDelete).not.toHaveBeenCalled();
+
+      await userEvent.click(confirm);
+
+      expect(onDelete).toHaveBeenCalledWith("u2");
+      expect(onDelete).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("deactivating an account", () => {
@@ -590,6 +633,7 @@ describe("UserAdminPanel", () => {
             onSetRole={vi.fn()}
             onResetPassword={vi.fn()}
             onSetActive={vi.fn()}
+            onDelete={vi.fn()}
             onUnlock={vi.fn()}
             onResetTwoFactor={vi.fn()}
             onRemovePasskey={vi.fn()}

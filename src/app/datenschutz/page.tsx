@@ -127,6 +127,13 @@ export default function DatenschutzPage() {
             berechtigtes Interesse an der IT-Sicherheit (Art. 6 Abs. 1 lit. f
             DSGVO).
           </Text>
+          <Text>
+            Für die Kontosperre speichert die Anwendung jeden fehlgeschlagenen
+            Anmeldeversuch mit dem eingegebenen Nutzernamen in Kleinbuchstaben
+            und dem Zeitpunkt, auch wenn es kein Konto dieses Namens gibt, sowie
+            eine daraus folgende Sperre. Diese Einträge gelten 15 Minuten und
+            werden danach, spätestens nach einem Tag, gelöscht.
+          </Text>
         </Stack>
 
         <Stack gap="xs">
@@ -174,6 +181,14 @@ export default function DatenschutzPage() {
             oder Geräte-PIN verlassen das Gerät nicht. Ein Passkey wird
             gelöscht, sobald Sie ihn auf der Kontoseite entfernen.
           </Text>
+          <Text>
+            Für die Zwei-Faktor-Anmeldung mit Authenticator-App speichert die
+            Anwendung das TOTP-Geheimnis verschlüsselt, den zuletzt genutzten
+            Zeitschritt und die Wiederherstellungscodes nur als Hash. Für ein
+            Konto, das sich nur per Passkey anmeldet, erzeugt ein Admin einen
+            Einrichtungslink; gespeichert werden dessen Hash, wer ihn erzeugt
+            hat und bis wann er gilt.
+          </Text>
         </Stack>
 
         <Stack gap="xs">
@@ -202,6 +217,18 @@ export default function DatenschutzPage() {
             Abs. 1 lit. f DSGVO). Wie lange ein Rahmeneinsatz aufbewahrt wird,
             ist in Abschnitt 13 beschrieben.
           </Text>
+          <Text>
+            Ist einem Kartenzeichen ein GPS-Tracker (Traccar) zugeordnet, zeigt
+            es die zuletzt gemeldete Position mit ihrem Zeitpunkt; frühere
+            Positionen speichert die Anwendung nicht. Ein Smartphone in einem
+            Bereitstellungsraum („Raumgerät“) meldet sich ohne Nutzerkonto per
+            QR-Code an. Gespeichert werden nur Hashes von Code und Sitzung, die
+            laufende Nummer des Geräts, wer den Code erzeugt hat und wann das
+            Gerät angemeldet und zuletzt genutzt wurde. Das Cookie
+            „__Secure-einsatz_raum“ (httpOnly, nur über HTTPS) hält die
+            Anmeldung höchstens sieben Tage; nach zwölf Stunden ohne Nutzung ist
+            das Gerät abgemeldet.
+          </Text>
         </Stack>
 
         <Stack gap="xs">
@@ -216,11 +243,14 @@ export default function DatenschutzPage() {
             Ortssuche keine weitergehende Verarbeitung personenbezogener Daten.
           </Text>
           <Text>
-            Ein Ansichtslink kann in der Lageführung jederzeit entfernt werden;
-            er wird dabei gelöscht. Beim Abschließen eines Rahmeneinsatzes
-            werden alle Ansichtslinks dieses Rahmeneinsatzes gelöscht. Ein
-            gelöschter Link zeigt danach nur noch „Zugang beendet", auch wenn
-            der Rahmeneinsatz wieder geöffnet wird.
+            Ein Ansichtslink kann in der Lageführung jederzeit widerrufen
+            werden. Beim Abschließen eines Rahmeneinsatzes werden alle seine
+            Ansichtslinks widerrufen. Ein widerrufener Link zeigt danach nur
+            noch „Zugang beendet", auch wenn der Rahmeneinsatz wieder geöffnet
+            wird. Zum Nachweis bleibt er mit Bezeichnung, Ersteller und den
+            Zeitpunkten von Erstellen und Widerruf beim Rahmeneinsatz
+            gespeichert; vom Link selbst nur ein Hash, der keinen Zugang mehr
+            gibt.
           </Text>
         </Stack>
 
@@ -357,10 +387,19 @@ export default function DatenschutzPage() {
           </Text>
           <Text>
             Sitzungen enden nach 24 Stunden ohne Nutzung, spätestens nach 30
-            Tagen (Abschnitt 5). Ansichtslinks werden beim Entfernen und beim
-            Abschließen des Rahmeneinsatzes gelöscht (Abschnitt 7). Nutzerkonten
-            bleiben bestehen, bis ein Admin sie löscht. Der Nutzername bleibt
-            dabei als Urheber in den Einträgen des Einsatztagebuchs erhalten.
+            Tagen (Abschnitt 5). Ansichtslinks werden widerrufen und bleiben
+            beim Rahmeneinsatz gespeichert (Abschnitt 7).
+          </Text>
+          <Text>
+            Nutzerkonten bleiben bestehen, bis ein Admin sie zuerst deaktiviert
+            und dann löscht. Mit dem Konto werden Passwort-Hash, Passkeys,
+            TOTP-Geheimnis und Wiederherstellungscodes, Sitzungen, bekannte
+            Geräte, Einrichtungslinks, Zuweisungen und die Fehlversuche unter
+            dem Nutzernamen gelöscht. Der Nutzername bleibt als Urheber im
+            Einsatztagebuch, im technischen Einsatzprotokoll und im
+            Systemprotokoll stehen, damit die Dokumentation nachvollziehbar
+            bleibt (Art. 17 Abs. 3 DSGVO); damit er dort eindeutig bleibt, kann
+            ihn danach kein neues Konto erhalten.
           </Text>
         </Stack>
 
