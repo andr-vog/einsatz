@@ -9,6 +9,7 @@ import {
   insertSession,
   recordSessionUse,
   revokeLoginsOfUser,
+  sessionEnd,
   sessionHasSecondFactor,
 } from "./sessions";
 import { insertUser } from "./users";
@@ -321,5 +322,52 @@ describe("sessionHasSecondFactor (Spezifikation 20, Voraussetzung 10)", () => {
       secondFactor: true,
     });
     expect(await sessionHasSecondFactor(db, "alt")).toBe(false);
+  });
+});
+
+describe("sessionEnd", () => {
+  it("is the earlier of the expiry and the end of the idle time", async () => {
+    const db = await freshDb();
+    const user = await seedUser(db);
+    const now = new Date("2026-10-01T08:00:00Z");
+    const idle = (24 * 60 + 5) * 60_000;
+    await insertSession(
+      db,
+      {
+        token: "kurz",
+        userId: user.id,
+        expiresAt: new Date(now.getTime() + 60_000),
+      },
+      now,
+    );
+    await insertSession(
+      db,
+      {
+        token: "lang",
+        userId: user.id,
+        expiresAt: new Date(now.getTime() + 2 * idle),
+      },
+      now,
+    );
+
+    expect(await sessionEnd(db, "kurz", now)).toEqual(
+      new Date(now.getTime() + 60_000),
+    );
+    expect(await sessionEnd(db, "lang", now)).toEqual(
+      new Date(now.getTime() + idle),
+    );
+  });
+
+  it("is null for a session that has ended or never was", async () => {
+    const db = await freshDb();
+    const user = await seedUser(db);
+    const now = new Date("2026-10-01T08:00:00Z");
+    await insertSession(
+      db,
+      { token: "alt", userId: user.id, expiresAt: new Date(now.getTime() - 1) },
+      now,
+    );
+    expect(await sessionEnd(db, "alt", now)).toBeNull();
+    expect(await sessionEnd(db, "nie", now)).toBeNull();
   });
 });

@@ -61,6 +61,29 @@ export async function sessionHasSecondFactor(
 }
 
 /**
+ * Wann diese gültige Sitzung ohne weitere Nutzung endet: am Ablauf oder nach
+ * der Leerlaufzeit, was früher kommt; null, wenn sie nicht (mehr) gilt.
+ */
+export async function sessionEnd(
+  db: Queryable,
+  token: string,
+  now: Date = new Date(),
+): Promise<Date | null> {
+  const { rows } = await db.query<{ ends_at: Date }>(
+    `SELECT least(expires_at, last_seen_at + make_interval(secs => $4 / 1000.0)) AS ends_at
+       FROM sessions
+      WHERE token_hash = $1 AND expires_at > $2 AND last_seen_at > $3`,
+    [
+      hashSessionToken(token),
+      now.toISOString(),
+      idleCutoff(now).toISOString(),
+      SESSION_IDLE_MS + SESSION_USE_WRITE_INTERVAL_MS,
+    ],
+  );
+  return rows[0] ? new Date(rows[0].ends_at) : null;
+}
+
+/**
  * Hält fest, dass der Nutzer die Session gerade genutzt hat, höchstens alle
  * 5 Minuten ein Schreibvorgang.
  */
