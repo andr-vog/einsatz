@@ -6,3 +6,10 @@ body {
 body {
   margin: 0;
 }
+
+/* Ausdruck eines Patientenprotokolls: ohne Bedienelemente. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

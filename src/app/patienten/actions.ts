@@ -1,0 +1,216 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { ActionResult } from "@/app/action-result";
+import { getDb } from "@/server/db/pg";
+import { publishFrameOperationChanged } from "@/server/events/frame-operation-events";
+import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
+import {
+  createHelperCode,
+  deviceActor,
+  keepUhsDeviceUnlocked,
+  lockUhsDevice,
+  PATIENT_DEVICE_SIGNED_OUT,
+  type PatientDevice,
+  signOutPatientDevice,
+  UHS_DEVICE_LOCKED,
+  unlockUhsDevice,
+} from "@/server/patient-records/patient-devices";
+import {
+  clearPatientCookie,
+  currentPatientDevice,
+  patientContext,
+} from "@/server/patient-records/patient-session";
+import {
+  addRecordAddendum,
+  closeRecord,
+  createRecord,
+  handOverRecord,
+  linkRecordIncident,
+  saveRecordValues,
+} from "@/server/patient-records/records";
+import { ValidationError } from "@/server/validation";
+
+/**
+ * Die Actions eines UHS- oder Helfergeräts (Spezifikation 20, Etappe 3):
+ * Jede nimmt Rahmeneinsatz, UHS bzw. Helfer aus der Anmeldung des Geräts,
+ * nie aus der Eingabe. Ein gesperrtes UHS-Gerät darf nur entsperren; jede
+ * andere Bedienung hält es entsperrt. Live erfahren Führung und ELW nur, dass
+ * sich etwas geändert hat, nie was.
+ */
+
+const NOT_SET_UP = "Das Patientenprotokoll ist nicht eingerichtet.";
+
+async function asDevice<T extends object = ActionResult>(
+  run: (device: PatientDevice) => Promise<T | undefined>,
+  options: { whileLocked?: true } = {},
+): Promise<T | ActionResult> {
+  const device = await currentPatientDevice();
+  if (!device) return { error: PATIENT_DEVICE_SIGNED_OUT };
+  if (!patientRecordsEnabled()) return { error: NOT_SET_UP };
+  if (device.locked && !options.whileLocked) {
+    return { error: UHS_DEVICE_LOCKED };
+  }
+  let result: T | undefined;
+  try {
+    result = await run(device);
+  } catch (err) {
+    if (err instanceof ValidationError) return { error: err.message };
+    throw err;
+  }
+  if (device.kind === "uhs" && !options.whileLocked) {
+    await keepUhsDeviceUnlocked(getDb(), device.id);
+  }
+  publishFrameOperationChanged(device.frameOperationId);
+  revalidatePath("/patienten", "layout");
+  return result ?? {};
+}
+
+/** Legt ein Protokoll an; liefert seine Nummer. */
+export async function createRecordAction(
+  kind: string,
+  incidentId: string | null,
+  lateEntry: boolean,
+): Promise<ActionResult & { number?: number }> {
+  return asDevice(async (device) => {
+    const { number } = await createRecord(patientContext(), device, {
+      kind,
+      incidentId,
+      lateEntry,
+    });
+    return { number };
+  });
+}
+
+/** Speichert geänderte Werte; liefert die neuen Stände je Feld. */
+export async function saveRecordValuesAction(
+  recordId: string,
+  changes: { key: string; value: unknown; base: string | null }[],
+): Promise<ActionResult & { versions?: Record<string, string> }> {
+  return asDevice(async (device) => ({
+    versions: await saveRecordValues(
+      patientContext(),
+      device,
+      recordId,
+      changes,
+    ),
+  }));
+}
+
+/** Schließt ein Protokoll ab. */
+export async function closeRecordAction(
+  recordId: string,
+  input: { closure: string; callSign?: string; destination?: string },
+): Promise<ActionResult> {
+  return asDevice(async (device) => {
+    if (typeof input !== "object" || input === null) {
+      throw new ValidationError("Unbekannte Abschlussart.");
+    }
+    await closeRecord(patientContext(), device, recordId, input);
+    return undefined;
+  });
+}
+
+/** Übergibt ein Protokoll an eine UHS. */
+export async function handOverRecordAction(
+  recordId: string,
+  stationId: string,
+): Promise<ActionResult> {
+  return asDevice(async (device) => {
+    await handOverRecord(patientContext(), device, recordId, stationId);
+    return undefined;
+  });
+}
+
+/** Schreibt einen Nachtrag an ein abgeschlossenes Protokoll. */
+export async function addRecordAddendumAction(
+  recordId: string,
+  text: string,
+): Promise<ActionResult> {
+  return asDevice(async (device) => {
+    await addRecordAddendum(patientContext(), device, recordId, text);
+    return undefined;
+  });
+}
+
+/** Verknüpft ein Protokoll mit einem Einsatz oder löst die Verknüpfung. */
+export async function linkRecordIncidentAction(
+  recordId: string,
+  incidentId: string | null,
+): Promise<ActionResult> {
+  return asDevice(async (device) => {
+    await linkRecordIncident(patientContext(), device, recordId, incidentId);
+    return undefined;
+  });
+}
+
+/** Entsperrt ein UHS-Gerät mit PIN; wer bedient, nennt seinen Namen. */
+export async function unlockDeviceAction(
+  pin: string,
+  operator: string,
+): Promise<ActionResult> {
+  return asDevice(
+    async (device) => {
+      if (device.kind !== "uhs") {
+        throw new ValidationError("Nur ein UHS-Gerät hat eine Sperre.");
+      }
+      await unlockUhsDevice(getDb(), { deviceId: device.id, pin, operator });
+      return undefined;
+    },
+    { whileLocked: true },
+  );
+}
+
+/** Sperrt ein UHS-Gerät sofort. */
+export async function lockDeviceAction(): Promise<ActionResult> {
+  return asDevice(
+    async (device) => {
+      await lockUhsDevice(getDb(), device.id);
+      return undefined;
+    },
+    { whileLocked: true },
+  );
+}
+
+/** Zeigt, dass das UHS-Gerät bedient wird: Die Sperre greift später. */
+export async function keepUnlockedAction(): Promise<ActionResult> {
+  return asDevice(async () => undefined);
+}
+
+/**
+ * Erzeugt an einem UHS-Gerät den QR-Code für das Helfergerät eines
+ * eingeteilten Helfers (Entscheidung 3).
+ */
+export async function createHelperCodeAction(): Promise<
+  ActionResult & { code?: string; expiresAt?: string }
+> {
+  return asDevice(async (device) => {
+    if (device.kind !== "uhs") {
+      throw new ValidationError(
+        "QR-Codes für Helfer gibt die UHS oder die Führung aus.",
+      );
+    }
+    const { code, expiresAt } = await createHelperCode(getDb(), {
+      frameOperationId: device.frameOperationId,
+      stationId: device.stationId,
+      actor: deviceActor(device),
+    });
+    return { code, expiresAt: expiresAt.toISOString() };
+  });
+}
+
+/** Meldet dieses Gerät ab. */
+export async function signOutDeviceAction(): Promise<ActionResult> {
+  return asDevice(
+    async (device) => {
+      await signOutPatientDevice(getDb(), {
+        deviceId: device.id,
+        frameOperationId: device.frameOperationId,
+        actor: deviceActor(device),
+      });
+      await clearPatientCookie();
+      return undefined;
+    },
+    { whileLocked: true },
+  );
+}
