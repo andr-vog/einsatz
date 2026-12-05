@@ -3,15 +3,22 @@
  * holt sie mit dem MapTiler-Key bei MapTiler (ohne Key in der Entwicklung bei
  * OSM) und hält sie im Speicher. So erreicht der Key keinen Browser, und die
  * Adressen der Nutzer gehen nicht an MapTiler. Jede Sitzung und jeder
- * Ansichtslink hat ein eigenes Budget je Minute, damit niemand das Kontingent
- * für alle aufbrauchen kann.
+ * Ansichtslink hat ein eigenes Budget, damit niemand das Kontingent für alle
+ * aufbrauchen kann: Anfragen je Minute und neu geholte Kacheln je Tag.
  */
 
 /** Höchste Zoomstufe, die die Karte anfragt (Leaflet-Standard). */
 export const MAX_TILE_ZOOM = 19;
 /** Kacheln je Budget und Minute; eine volle Bildschirmseite sind rund 60. */
 export const TILE_REQUESTS_PER_MINUTE = 1200;
-const WINDOW_MS = 60_000;
+/**
+ * Neu beim Kachelserver geholte Kacheln je Budget und Tag; was im Speicher
+ * liegt, zählt nicht. Das Minutenbudget allein ließe ein einzelnes Budget
+ * über 1,7 Millionen Kacheln am Tag holen, mehr als ein Monatskontingent.
+ */
+export const TILE_FETCHES_PER_DAY = 10_000;
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** Kacheln im Speicher; eine OSM-Kachel hat meist 10 bis 40 KB. */
 const CACHE_ENTRIES = 3000;
 /** So lange gilt eine Kachel im Speicher und im Browser. */
@@ -60,13 +67,67 @@ interface CachedTile {
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** Ein volles Budget: wie lange noch, und ob es zum ersten Mal ablehnt. */
+interface Refusal {
+  retryAfterSeconds: number;
+  first: boolean;
+}
+
+/**
+ * Zählt je Schlüssel in festen Zeitfenstern; das Fenster eines Schlüssels
+ * beginnt mit seiner ersten Buchung.
+ */
+class Budget {
+  private readonly windows = new Map<
+    string,
+    { start: number; used: number; refused: boolean }
+  >();
+
+  constructor(
+    private readonly limit: number,
+    private readonly windowMs: number,
+  ) {}
+
+  /** Bucht eine Einheit für `key`; null, wenn noch Platz war. */
+  spend(key: string, now: number): Refusal | null {
+    let window = this.windows.get(key);
+    if (!window || now - window.start >= this.windowMs) {
+      if (this.windows.size > 10_000) this.sweep(now);
+      window = { start: now, used: 0, refused: false };
+      this.windows.set(key, window);
+    }
+    if (window.used >= this.limit) {
+      const first = !window.refused;
+      window.refused = true;
+      return {
+        retryAfterSeconds: Math.ceil(
+          (window.start + this.windowMs - now) / 1000,
+        ),
+        first,
+      };
+    }
+    window.used += 1;
+    return null;
+  }
+
+  private sweep(now: number): void {
+    for (const [key, window] of this.windows) {
+      if (now - window.start >= this.windowMs) this.windows.delete(key);
+    }
+  }
+}
+
+const tooMany = (message: string, retryAfterSeconds: number) =>
+  new Response(message, {
+    status: 429,
+    headers: { "Retry-After": String(retryAfterSeconds) },
+  });
+
 export class TileProxy {
   private readonly cache = new Map<string, CachedTile>();
   private readonly inFlight = new Map<string, Promise<CachedTile | null>>();
-  private readonly budgets = new Map<
-    string,
-    { windowStart: number; used: number }
-  >();
+  private readonly requests = new Budget(TILE_REQUESTS_PER_MINUTE, MINUTE_MS);
+  private readonly fetches = new Budget(TILE_FETCHES_PER_DAY, DAY_MS);
 
   constructor(
     private readonly fetchTile: Fetch = (url, init) => fetch(url, init),
@@ -80,21 +141,36 @@ export class TileProxy {
 
   /**
    * Antwortet mit der Kachel: aus dem Speicher, sonst vom Kachelserver. 429,
-   * wenn das Budget `budgetKey` für diese Minute aufgebraucht ist; 502, wenn
-   * der Kachelserver keine Kachel liefert.
+   * wenn das Budget `budgetKey` für diese Minute aufgebraucht ist oder für
+   * diesen Tag keine neue Kachel mehr holen darf; 502, wenn der Kachelserver
+   * keine Kachel liefert.
    */
   async respond(
     tile: Tile,
     budgetKey: string,
     now = Date.now(),
   ): Promise<Response> {
-    if (!this.spend(budgetKey, now)) {
-      return new Response("Zu viele Kartenkacheln. Bitte kurz warten.", {
-        status: 429,
-        headers: { "Retry-After": "60" },
-      });
+    if (this.requests.spend(budgetKey, now)) {
+      return tooMany("Zu viele Kartenkacheln. Bitte kurz warten.", 60);
     }
-    const cached = await this.load(tile, now);
+    const key = `${tile.z}/${tile.x}/${tile.y}`;
+    let loading = this.fromMemory(key, now) ?? this.inFlight.get(key);
+    if (!loading) {
+      const full = this.fetches.spend(budgetKey, now);
+      if (full) {
+        if (full.first) {
+          console.warn(
+            `Kachel-Budget ${budgetKey} hat die Tagesgrenze von ${TILE_FETCHES_PER_DAY} neu geholten Kacheln erreicht und bekommt vorerst nur Kacheln aus dem Speicher.`,
+          );
+        }
+        return tooMany(
+          "Tagesgrenze für neue Kartenkacheln erreicht.",
+          full.retryAfterSeconds,
+        );
+      }
+      loading = this.fetchAndKeep(key, tile, now);
+    }
+    const cached = await loading;
     if (!cached) return new Response(null, { status: 502 });
     return new Response(new Uint8Array(cached.body), {
       headers: {
@@ -106,50 +182,41 @@ export class TileProxy {
     });
   }
 
-  private spend(key: string, now: number): boolean {
-    let budget = this.budgets.get(key);
-    if (!budget || now - budget.windowStart >= WINDOW_MS) {
-      if (this.budgets.size > 10_000) this.sweepBudgets(now);
-      budget = { windowStart: now, used: 0 };
-      this.budgets.set(key, budget);
-    }
-    if (budget.used >= TILE_REQUESTS_PER_MINUTE) return false;
-    budget.used += 1;
-    return true;
-  }
-
-  private sweepBudgets(now: number): void {
-    for (const [key, budget] of this.budgets) {
-      if (now - budget.windowStart >= WINDOW_MS) this.budgets.delete(key);
-    }
-  }
-
-  private async load(tile: Tile, now: number): Promise<CachedTile | null> {
-    const key = `${tile.z}/${tile.x}/${tile.y}`;
+  /** Die Kachel aus dem Speicher, solange sie gilt. */
+  private fromMemory(key: string, now: number): CachedTile | undefined {
     const cached = this.cache.get(key);
-    if (cached && now - cached.storedAt < CACHE_MS) {
-      // Zuletzt genutzte Kacheln ans Ende: Verdrängt wird vorne.
-      this.cache.delete(key);
-      this.cache.set(key, cached);
-      return cached;
-    }
-    const running = this.inFlight.get(key);
-    if (running) return running;
-    const loading = this.fetchUpstream(tile, now).finally(() =>
-      this.inFlight.delete(key),
-    );
+    if (!cached || now - cached.storedAt >= CACHE_MS) return undefined;
+    // Zuletzt genutzte Kacheln ans Ende: Verdrängt wird vorne.
+    this.cache.delete(key);
+    this.cache.set(key, cached);
+    return cached;
+  }
+
+  /**
+   * Holt die Kachel vom Kachelserver und legt sie in den Speicher. Wer
+   * währenddessen dieselbe Kachel will, wartet über `inFlight` mit.
+   */
+  private fetchAndKeep(
+    key: string,
+    tile: Tile,
+    now: number,
+  ): Promise<CachedTile | null> {
+    const loading = this.fetchUpstream(tile, now)
+      .then((loaded) => {
+        if (loaded) {
+          this.cache.delete(key);
+          this.cache.set(key, loaded);
+          while (this.cache.size > this.cacheEntries) {
+            const oldest = this.cache.keys().next().value;
+            if (oldest === undefined) break;
+            this.cache.delete(oldest);
+          }
+        }
+        return loaded;
+      })
+      .finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, loading);
-    const loaded = await loading;
-    if (loaded) {
-      this.cache.delete(key);
-      this.cache.set(key, loaded);
-      while (this.cache.size > this.cacheEntries) {
-        const oldest = this.cache.keys().next().value;
-        if (oldest === undefined) break;
-        this.cache.delete(oldest);
-      }
-    }
-    return loaded;
+    return loading;
   }
 
   private async fetchUpstream(

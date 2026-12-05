@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   parseTile,
+  TILE_FETCHES_PER_DAY,
   TILE_REQUESTS_PER_MINUTE,
   TileProxy,
   tileUpstreamUrl,
@@ -8,6 +9,7 @@ import {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
@@ -192,5 +194,108 @@ describe("TileProxy", () => {
     expect((await proxy.respond(TILE, "view:x", now + 61_000)).status).toBe(
       200,
     );
+  });
+
+  describe("the budget of newly fetched tiles for the day", () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    /** Lauter verschiedene Kacheln einer Zoomstufe. */
+    const tileNo = (i: number) => ({
+      z: 7,
+      x: i % 128,
+      y: Math.floor(i / 128),
+    });
+
+    /** Holt so viele neue Kacheln, wie ein Budget am Tag darf; liefert den Zeitpunkt danach. */
+    async function useUpTheDay(proxy: TileProxy, key: string, start: number) {
+      // 1000 je Minute, damit nicht das Minutenbudget ablehnt.
+      const at = (i: number) => start + Math.floor(i / 1000) * 60_000;
+      for (let i = 0; i < TILE_FETCHES_PER_DAY; i++) {
+        await proxy.respond(tileNo(i), key, at(i));
+      }
+      return at(TILE_FETCHES_PER_DAY);
+    }
+
+    it("fetches no further tile for a caller that used it up, and says for how long", async () => {
+      vi.stubEnv("MAPTILER_API_KEY", "k");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { fetchTile } = fetchReturning(png);
+      const proxy = new TileProxy(fetchTile);
+      const start = Date.now();
+
+      const after = await useUpTheDay(proxy, "view:x", start);
+      const refused = await proxy.respond(
+        tileNo(TILE_FETCHES_PER_DAY),
+        "view:x",
+        after,
+      );
+
+      expect(refused.status).toBe(429);
+      expect(Number(refused.headers.get("retry-after"))).toBe(
+        (start + DAY_MS - after) / 1000,
+      );
+      expect(fetchTile).toHaveBeenCalledTimes(TILE_FETCHES_PER_DAY);
+      // Einmal im Log, damit auffällt, wer das Kontingent aufbraucht.
+      await proxy.respond(tileNo(TILE_FETCHES_PER_DAY + 1), "view:x", after);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("view:x"));
+    });
+
+    it("still serves that caller tiles from memory, and others new tiles", async () => {
+      vi.stubEnv("MAPTILER_API_KEY", "k");
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { fetchTile } = fetchReturning(png);
+      const proxy = new TileProxy(fetchTile);
+
+      const after = await useUpTheDay(proxy, "view:x", Date.now());
+      const fromMemory = await proxy.respond(
+        tileNo(TILE_FETCHES_PER_DAY - 1),
+        "view:x",
+        after,
+      );
+      const other = await proxy.respond(
+        tileNo(TILE_FETCHES_PER_DAY),
+        "user:y",
+        after,
+      );
+
+      expect(fromMemory.status).toBe(200);
+      expect(other.status).toBe(200);
+      expect(fetchTile).toHaveBeenCalledTimes(TILE_FETCHES_PER_DAY + 1);
+    });
+
+    it("lets the caller fetch again a day after its first tile", async () => {
+      vi.stubEnv("MAPTILER_API_KEY", "k");
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const proxy = new TileProxy(fetchReturning(png).fetchTile);
+      const start = Date.now();
+
+      await useUpTheDay(proxy, "view:x", start);
+      const nextDay = await proxy.respond(
+        tileNo(TILE_FETCHES_PER_DAY),
+        "view:x",
+        start + DAY_MS,
+      );
+
+      expect(nextDay.status).toBe(200);
+    });
+
+    it("counts a fetch that brought no tile as well", async () => {
+      vi.stubEnv("MAPTILER_API_KEY", "k");
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { fetchTile } = fetchReturning(
+        () => new Response("nope", { status: 403 }),
+      );
+      const proxy = new TileProxy(fetchTile);
+
+      const after = await useUpTheDay(proxy, "view:x", Date.now());
+      const refused = await proxy.respond(
+        tileNo(TILE_FETCHES_PER_DAY),
+        "view:x",
+        after,
+      );
+
+      expect(refused.status).toBe(429);
+      expect(fetchTile).toHaveBeenCalledTimes(TILE_FETCHES_PER_DAY);
+    });
   });
 });
