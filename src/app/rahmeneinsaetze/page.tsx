@@ -7,6 +7,7 @@ import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
+import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import { traccarProblem } from "@/server/traccar/traccar";
 import { what3wordsProblem } from "@/server/what3words/what3words-service";
 import { logoutAction } from "../account/actions";
@@ -76,6 +77,7 @@ export default async function FrameOperationsPage() {
         onLogout={logoutAction}
         isAdmin={user.role === "admin"}
         canLead={canLead}
+        patientDisclosure={canLead && patientRecordsEnabled()}
         traccarProblem={user.role === "admin" ? traccarProblem() : null}
         what3wordsProblem={user.role === "admin" ? what3wordsProblem() : null}
       />

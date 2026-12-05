@@ -177,6 +177,31 @@ describe("FrameOperationsOverview", () => {
     ).toBeNull();
   });
 
+  it("links admin and Führung to the Patientenauskunft once the Patientenprotokoll is set up", () => {
+    const { unmount } = render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        canLead
+        patientDisclosure
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Patientenauskunft" }),
+    ).toHaveAttribute("href", "/patientenauskunft");
+    unmount();
+    render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        canLead
+      />,
+    );
+    expect(
+      screen.queryByRole("link", { name: "Patientenauskunft" }),
+    ).toBeNull();
+  });
+
   it("offers nothing to lead unless told the caller may lead", () => {
     render(
       <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
