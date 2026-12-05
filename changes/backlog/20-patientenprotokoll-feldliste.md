@@ -450,8 +450,8 @@ Patientenkontakt 1 ── 0..1 Verzicht      (Unterzeichner + Unterschrift)
 |---|---|---|---|
 | Geschlecht | enum | 01.1 | um „unbekannt“ erweitern |
 | PLS-Nummer, Krankenversicherung | text | 01.9–01.10 | neu |
-| Erhöhte Vertraulichkeit | bool | 01.11 | neu, Wirkung offen (Frage 25) |
-| Zeiten der Einsatzabwicklung | datetime | 03 | aus verknüpftem Einsatz, sonst erfassen (Frage 28) |
+| Erhöhte Vertraulichkeit | bool | 01.11 | neu; Name und Anschrift nur für versorgende Stelle und Führung (Entscheidung 25) |
+| Zeiten der Einsatzabwicklung | datetime | 03 | aus verknüpftem Einsatz, sonst erfassen (Entscheidung 28) |
 | Bewusstsein | enum / set | 06.D | GCS (mit Summe) und AVPU zusätzlich zu WASB |
 | Neurologie | set | 06.D | Pupillen wie A, dazu Extremitätenbewegung |
 | xABCDE | set + series | 06 | statt einmaliger Beobachtung: mehrere Beurteilungen mit Zeitpunkt; X (Blutung) neu |
@@ -460,8 +460,8 @@ Patientenkontakt 1 ── 0..1 Verzicht      (Unterzeichner + Unterschrift)
 | Messwerte | series | 09 | O₂-Zufuhr und BZ als Zeilen; freie Zeilen |
 | NACA | enum | 14 | neu |
 | Unterschriften | sig | 11–13, 15.3 | Patient, Personal 1/2, Transport |
-| Einwilligung Weitergabe, Aufklärung | enum / bool | 11, 12 | offen (Frage 27) |
-| Foto, Material | Bild / memo | 15.1, 15.5 | offen (Fragen 22, 26) |
+| Einwilligung Weitergabe, Aufklärung | enum / bool | 11, 12 | konfigurierbar, nicht in mitgelieferten Vorlagen (Entscheidung 27) |
+| Foto, Material | Bild / memo | 15.1, 15.5 | Foto später, Material als Freitext (Entscheidungen 22, 26) |
 
 ### Empfehlung für das Datenmodell
 - Die Wertelisten von C sind Leitschema für die strukturierte Erfassung (xABCDE, SAMPLER/OPQRST, GCS, NACA), die von B für die Felder, die C nicht hat (WASB, FAST); die Zusatzfelder aus A (Zuführung, Verletzungsmatrix, Entlassungsart) werden optional übernommen.
