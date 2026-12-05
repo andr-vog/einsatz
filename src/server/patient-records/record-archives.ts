@@ -91,7 +91,11 @@ export async function createRecordArchives(
     for (const { id } of rows) {
       const record = await readRecordForArchive(ctx, id);
       const pdf = await renderRecordPdf(
-        { frameOperationName: frameOperation.name, record },
+        {
+          frameOperationNumber: frameOperation.number,
+          frameOperationName: frameOperation.name,
+          record,
+        },
         ctx.now ?? new Date(),
       );
       const sealed = await sealPatientData(

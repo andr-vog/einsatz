@@ -214,6 +214,7 @@ export async function disclosurePdf(
   if (!record) return null;
   const pdf = await renderRecordPdf(
     {
+      frameOperationNumber: frameOperation.number,
       frameOperationName: frameOperation.name,
       record,
       reads: await listRecordReads(ctx.pdb, record.id),

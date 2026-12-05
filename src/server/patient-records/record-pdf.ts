@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 import sharp from "sharp";
+import { withFrameOperationNumber } from "@/frame-operations/frame-operation-number";
 import {
   bodyMapOf,
   declarationOf,
@@ -52,6 +53,8 @@ const DIMMED = "#555555";
 const BLACK = "#000000";
 
 export interface RecordPdfInput {
+  /** „2026-014“: macht „P 12“ über alle Rahmeneinsätze eindeutig. */
+  frameOperationNumber: string;
   frameOperationName: string;
   /** Das Protokoll, ungekürzt: auch Name und Anschrift unter „Erhöhter Vertraulichkeit“. */
   record: RecordDetail;
@@ -206,7 +209,11 @@ export async function renderRecordPdf(
     }
   }
 
-  footer(doc, `${label} · ${input.frameOperationName}`, generatedAt);
+  footer(
+    doc,
+    `${withFrameOperationNumber(input.frameOperationNumber, label)} · ${input.frameOperationName}`,
+    generatedAt,
+  );
   doc.end();
   return done;
 }
@@ -221,7 +228,10 @@ function head(input: RecordPdfInput): [string, string | null][] {
         ? "bei Ende des Rahmeneinsatzes nicht abgeschlossen"
         : "offen";
   return [
-    ["Rahmeneinsatz", input.frameOperationName],
+    [
+      "Rahmeneinsatz",
+      `${input.frameOperationNumber} ${input.frameOperationName}`,
+    ],
     ["Organisation", record.template.snapshot.organization || null],
     [
       "Angelegt",

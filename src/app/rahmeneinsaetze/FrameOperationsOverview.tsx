@@ -35,6 +35,8 @@ import {
 
 export interface FrameOperationSummary {
   id: string;
+  /** „2026-014“. */
+  number: string;
   name: string;
   description: string | null;
   status: FrameOperationStatus;
@@ -130,9 +132,14 @@ export function FrameOperationsOverview({
           c="inherit"
           style={{ flex: 1, minWidth: 0 }}
         >
-          <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-            {frameOperation.name}
-          </Text>
+          <Group gap="xs" wrap="nowrap" align="baseline">
+            <Text span c="dimmed" fw={600} style={{ flexShrink: 0 }}>
+              {frameOperation.number}
+            </Text>
+            <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+              {frameOperation.name}
+            </Text>
+          </Group>
           {frameOperation.kind === "single" && (
             <Badge color="blue" variant="light" mt={4}>
               Einzeleinsatz

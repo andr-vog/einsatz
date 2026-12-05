@@ -241,6 +241,74 @@ describe("an Rahmeneinsatz in the database", () => {
   });
 });
 
+describe("the number of a Rahmeneinsatz", () => {
+  const year = () =>
+    Number(
+      new Intl.DateTimeFormat("de-DE", {
+        year: "numeric",
+        timeZone: "Europe/Berlin",
+      }).format(new Date()),
+    );
+
+  it("counts up within the year of creation", async () => {
+    const db = await freshDb();
+    const first = await insertFrameOperation(db, {
+      name: "Stadtlauf",
+      description: null,
+    });
+    const second = await insertFrameOperation(db, {
+      name: "Fest",
+      description: null,
+      status: "planned",
+    });
+    expect([first.number, second.number]).toEqual([
+      `${year()}-001`,
+      `${year()}-002`,
+    ]);
+    expect((await getFrameOperation(db, second.id))?.number).toBe(
+      `${year()}-002`,
+    );
+  });
+
+  it("gives parallel creations distinct numbers", async () => {
+    const db = await freshDb();
+    const created = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        db.transaction((tx) =>
+          insertFrameOperation(tx, { name: `Lage ${i}`, description: null }),
+        ),
+      ),
+    );
+    expect(new Set(created.map((o) => o.number)).size).toBe(5);
+  });
+
+  it("starts again at 1 in a new year", async () => {
+    const db = await freshDb();
+    await db.query(
+      `ALTER TABLE frame_operations DISABLE TRIGGER frame_operations_number_fixed;
+       INSERT INTO frame_operations (id, name) VALUES (gen_random_uuid(), 'Alt');
+       UPDATE frame_operations SET year = year - 1;
+       ALTER TABLE frame_operations ENABLE TRIGGER frame_operations_number_fixed;`,
+    );
+    const op = await insertFrameOperation(db, {
+      name: "Neu",
+      description: null,
+    });
+    expect(op.number).toBe(`${year()}-001`);
+  });
+
+  it("cannot be changed", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Stadtlauf",
+      description: null,
+    });
+    await expect(
+      db.query("UPDATE frame_operations SET number = 7 WHERE id = $1", [op.id]),
+    ).rejects.toThrow(/Nummer eines Rahmeneinsatzes/);
+  });
+});
+
 describe("lockOpenFrameOperation", () => {
   it("locks an active Rahmeneinsatz and refuses a closed or unknown one", async () => {
     const db = await freshDb();

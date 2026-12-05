@@ -77,7 +77,7 @@ export async function renderArchivePdf(
   generatedAt: Date,
   { interim = false }: { interim?: boolean } = {},
 ): Promise<Buffer> {
-  const title = `${content.kind === "single" ? "Einzeleinsatz" : "Rahmeneinsatz"} „${content.name}“`;
+  const title = `${content.kind === "single" ? "Einzeleinsatz" : "Rahmeneinsatz"} ${content.number} „${content.name}“`;
   const doc = new PDFDocument({
     size: "A4",
     pdfVersion: "1.7",
@@ -135,8 +135,8 @@ export async function renderArchivePdf(
   footer(
     doc,
     interim
-      ? `${content.name} · Zwischenstand vom ${archiveTime(generatedAt)}, nicht das Archiv`
-      : `${content.name} · Archiv erzeugt ${archiveTime(generatedAt)}`,
+      ? `${content.number} ${content.name} · Zwischenstand vom ${archiveTime(generatedAt)}, nicht das Archiv`
+      : `${content.number} ${content.name} · Archiv erzeugt ${archiveTime(generatedAt)}`,
   );
   doc.end();
   return done;

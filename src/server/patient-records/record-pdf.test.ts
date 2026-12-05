@@ -172,7 +172,12 @@ const textOf = async (pdf: Buffer) => (await pagesOf(pdf)).join(" ");
 
 const render = (over: Partial<RecordDetail> = {}, reads = undefined) =>
   renderRecordPdf(
-    { frameOperationName: "Stadtlauf", record: record(over), reads },
+    {
+      frameOperationNumber: "2026-014",
+      frameOperationName: "Stadtlauf",
+      record: record(over),
+      reads,
+    },
     GENERATED,
   );
 
@@ -193,7 +198,7 @@ describe("renderRecordPdf", () => {
   it("opens with number, kind, Rahmeneinsatz, organization, closure and template version", async () => {
     const text = await textOf(await render());
     expect(text).toContain("Patientenprotokoll P 12");
-    expect(text).toContain("Rahmeneinsatz: Stadtlauf");
+    expect(text).toContain("Rahmeneinsatz: 2026-014 Stadtlauf");
     expect(text).toContain("DRK-Kreisverband Ludwigsburg e.V.");
     expect(text).toContain("Übergabe an den Rettungsdienst");
     expect(text).toContain(archiveTime(at("2026-12-05T11:30:00Z")));
@@ -263,6 +268,7 @@ describe("renderRecordPdf", () => {
   it("adds the reads for an Auskunft", async () => {
     const pdf = await renderRecordPdf(
       {
+        frameOperationNumber: "2026-014",
         frameOperationName: "Stadtlauf",
         record: record(),
         reads: [
@@ -287,7 +293,7 @@ describe("renderRecordPdf", () => {
     pages.forEach((page, i) => {
       expect(page).toContain(`Seite ${i + 1} von ${pages.length}`);
       expect(page).toContain(
-        `P 12 · Stadtlauf · erzeugt ${archiveTime(GENERATED)}`,
+        `2026-014 / P 12 · Stadtlauf · erzeugt ${archiveTime(GENERATED)}`,
       );
     });
   });

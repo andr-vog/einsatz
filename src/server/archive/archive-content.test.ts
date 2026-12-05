@@ -81,6 +81,7 @@ describe("loadArchiveContent", () => {
     const content = await loadArchiveContent(db, op.id);
 
     expect(content).toMatchObject({
+      number: op.number,
       name: "Stadtlauf",
       description: "Sanitätsdienst",
       kind: "frame",

@@ -38,6 +38,7 @@ async function main() {
     ...over,
   });
   const content: ArchiveContent = {
+    number: "2026-014",
     name: "Stadtlauf Steinheim",
     description: "Sanitätsdienst mit Einsatzeinheit Nord",
     kind: "frame",
