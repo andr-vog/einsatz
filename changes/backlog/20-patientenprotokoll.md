@@ -225,7 +225,14 @@ Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und
 - **Ablage**: Auf der Seite „Patientenprotokolle“ sehen Admin und Führung nach dem Ende je Protokoll das PDF/A mit Größe und SHA-256 und laden es einzeln oder alle als ZIP mit `SHA256SUMS.txt` herunter, nur mit zweitem Faktor. Jedes Herunterladen steht im Lesezugriffs-Protokoll.
 - **Aufbewahrung und Löschen** (Voraussetzung 7): Beim Start und danach täglich löscht `patient.purge_expired()` alle Protokolle von Rahmeneinsätzen, die seit mehr als 10 Jahren beendet sind, samt Werten, Änderungsverlauf, Versorgungskette, Nachträgen, PDF/A und Lesezugriffs-Protokoll. Die Funktion läuft als Eigentümer; die Rolle des Patientenmoduls darf sie aufrufen, aber selbst weiter nichts löschen, und die Frist steht in der Datenbank. Danach vernichtet die App den Schlüssel des Rahmeneinsatzes, damit sind auch alte Datenbank-Sicherungen unlesbar. Das technische Einsatzprotokoll nennt nur die Zahl. Der Rahmeneinsatz selbst, ETB-Einträge mit Protokollnummer und die Geräte bleiben.
 - **Auskunft an Patienten** (Entscheidung 13): Unter „Patientenauskunft“ (Übersicht der Rahmeneinsätze) suchen Admin und Führung mit zweitem Faktor nach Nachname, eingeengt durch Vorname und Geburtsdatum, ohne Groß/klein und Akzente, über alle Rahmeneinsätze; ein Admin nur in beendeten (Entscheidung 14). Die Suchbegriffe gehen nicht in die Adresse; die Suche steht ohne Suchbegriff im Systemprotokoll. Jeder angezeigte Treffer ist ein Lesezugriff. Je Treffer gibt es das Protokoll zum Ansehen und die Auskunft als PDF mit Inhalt und allen Lesezugriffen. Berichtigung bleibt ein Nachtrag.
-- Nicht in Etappe 4: Konfiguration je Rahmeneinsatz und Foto-Upload (siehe „Später“); die Rechtsfragen beim DSB (Voraussetzung 1) bleiben offen.
+- Nicht in Etappe 4: Foto-Upload (siehe „Später“); die Rechtsfragen beim DSB (Voraussetzung 1) bleiben offen.
+
+**Konfiguration je Rahmeneinsatz** (Andreas, 05.12.2026; Migration 069):
+
+- Unter „Patientenprotokolle“ des Rahmeneinsatzes stellen Admin und Führung ein, solange er nicht beendet ist: welche **Protokollarten** die UHS- und Helfergeräte anbieten (Standard: alle, mindestens eine bleibt) und welche **eigenen Felder** dazukommen, z. B. „Läufernummer“ bei einem Lauf. Ein ergänztes Feld ist wie ein eigenes Feld einer Vorlage (Typ, Pflicht, Auswahlwerte, Kennung `eigen-re-…`) und gilt für die gewählten Protokollarten.
+- Ergänzte Felder stehen im Protokoll vorn in einem eigenen Abschnitt „Angaben zum Rahmeneinsatz“, auch im Ausdruck (selbst entschieden: ein Abschnitt statt Abschnitt und Position je Feld; eine Läufernummer gehört nach vorn).
+- Ein Protokoll hält die Ergänzungen fest, mit denen es angelegt wurde (`patient.records.extra_fields`, unveränderbar wie die Vorlagenfassung); eine spätere Änderung der Einstellungen ändert angelegte Protokolle nicht. Eine abgeschaltete Protokollart lehnt der Server beim Anlegen ab.
+- Die Einstellungen liegen in `public` (`frame_operation_patient_settings`, ohne Personenbezug); jede Änderung steht im technischen Einsatzprotokoll.
 
 ## Offene Fragen
 
@@ -260,7 +267,6 @@ Alle fachlichen Fragen sind entschieden (siehe „Entscheidungen“). Offen sind
 - **Foto-Upload** (Galerie oder Kamera) im Protokoll, nachziehen nach dem ersten Ausbau (Entscheidung 22). Vorher klären: Fotos sind Gesundheitsdaten, Speicherbedarf über 10 Jahre, Verschlüsselung wie die übrigen Inhalte, keine Metadaten wie Standort im Bild, nicht im Ausdruck für den Rettungsdienst ohne Zustimmung.
 - Materialliste je Einsatz mit Suche statt Freitext für verwendetes Material (Entscheidung 26), wie in der Vorlage.
 - Auswertung der Statistik über mehrere Rahmeneinsätze.
-- **Konfiguration je Rahmeneinsatz** (Andreas, 05.12.2026): In der Konfiguration eines Rahmeneinsatzes lassen sich einzelne Protokollarten abschalten und einzelne Felder ergänzen, z. B. „Läufernummer“ bei einem Lauf. Andocken: eine Tabelle je Rahmeneinsatz mit den angebotenen Protokollarten (Standard: alle) und eine mit zusätzlichen eigenen Feldern je Protokollart (wie die eigenen Felder einer Vorlage, Kennung `eigen-…`, mit Abschnitt und Position). Ein Protokoll hält dann die Fassung der Vorlage und den Stand der Ergänzungen fest, mit denen es angelegt wurde. Bis dahin bietet jeder Rahmeneinsatz alle vier Protokollarten mit der neuesten Fassung an.
 - Mehrere Vorlagen je Protokollart (z. B. die Masken 2006 und 2026) mit Umschalten im Protokoll, falls sich die eine Vorlage nach Quelle C im Betrieb nicht bewährt.
 
 ## Nicht in diesem Schritt

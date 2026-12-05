@@ -8,6 +8,7 @@ import {
   frameOperationOfPatientDevice,
   frameOperationOfStation,
 } from "@/server/frame-operations/frame-operation-of";
+import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import {
   createHelperCode,
   createUhsCode,
@@ -142,6 +143,29 @@ export async function createRecordArchivesAction(
         frameOperationId,
         user.username,
       );
+      return frameOperationId;
+    },
+  );
+  if (!result.error) revalidatePatients(frameOperationId);
+  return result;
+}
+
+/**
+ * Stellt das Patientenprotokoll des Rahmeneinsatzes ein: abgeschaltete
+ * Protokollarten und ergänzte Felder. Gilt für danach angelegte Protokolle.
+ */
+export async function saveFramePatientSettingsAction(
+  frameOperationId: string,
+  settings: unknown,
+): Promise<ActionResult> {
+  const result = await frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
+    async (db, user) => {
+      await saveFramePatientSettings(db, {
+        frameOperationId,
+        settings,
+        actor: user.username,
+      });
       return frameOperationId;
     },
   );

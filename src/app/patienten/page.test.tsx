@@ -30,6 +30,7 @@ import { LockScreen } from "@/patient-records/DevicePages";
 import type { DeviceShell } from "@/patient-records/DeviceShell";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { createIncident } from "@/server/incidents/incidents";
+import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { createRecord } from "@/server/patient-records/records";
 import { freshDb } from "@/test/db";
@@ -127,5 +128,23 @@ describe("PatientenPage", () => {
       locks: false,
     });
     expect(shell.props.children.props.onCreateHelperCode).toBeUndefined();
+  });
+
+  it("offers only the Protokollarten the Rahmeneinsatz has switched on", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    await saveFramePatientSettings(db(), {
+      frameOperationId: op.id,
+      settings: { disabledKinds: ["verzichtserklaerung"], extraFields: [] },
+      actor: "chef",
+    });
+    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+
+    const shell = (await Page()) as Shell;
+
+    expect(shell.props.children.props.kinds).toEqual([
+      "einfaches-ereignis",
+      "kleines-protokoll",
+      "patientenprotokoll",
+    ]);
   });
 });
