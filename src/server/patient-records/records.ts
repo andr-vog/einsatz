@@ -1,0 +1,1123 @@
+import { randomUUID } from "node:crypto";
+import {
+  CLOSURE_LABELS,
+  CLOSURES,
+  type Closure,
+  recordLabel,
+} from "@/patient-records/closures";
+import {
+  isProtocolKind,
+  PROTOCOL_KIND_LABELS,
+  type ProtocolKind,
+} from "@/patient-records/field-catalog";
+import {
+  CONFIDENTIAL_FLAG,
+  isConfidentialKey,
+  isEmptyValue,
+  type RecordValues,
+  templateItems,
+} from "@/patient-records/record-values";
+import type { TemplateContent } from "@/patient-records/template";
+import type { AuthenticatedUser, Role } from "@/server/auth/users";
+import type { Db, Queryable } from "@/server/db/db";
+import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
+import { appendEntry } from "@/server/journal/journal";
+import { assertUuid, ValidationError } from "@/server/validation";
+import type { PatientKeyStore } from "./key-store";
+import { openPatientData, sealPatientData } from "./patient-crypto";
+import { deviceActor, deviceName, type PatientDevice } from "./patient-devices";
+import { logRecordRead } from "./read-log";
+import {
+  readCurrentTemplateVersion,
+  readTemplateVersion,
+  type TemplateVersion,
+} from "./templates";
+import { normalizeRecordValue } from "./value-validation";
+
+/**
+ * Patientenprotokolle (Spezifikation 20, Etappe 3): anlegen, Werte erfassen,
+ * übergeben, abschließen, Nachträge, lesen. Die Inhalte liegen im Schema
+ * `patient` (Rolle aus `PATIENT_DATABASE_URL`, `pdb`), verschlüsselt mit dem
+ * Schlüssel des Rahmeneinsatzes; Stellen, Einsätze, Vorlagen, ETB und das
+ * technische Einsatzprotokoll liegen in `public` (`db`). ETB und technisches
+ * Protokoll erfahren nur Nummer, Stelle bzw. Gerät und Funkrufname, nie
+ * Inhalte (Entscheidung 8).
+ *
+ * Wer was darf (Entscheidungen 1, 4, 5, 14, 25):
+ * - Schreiben nur das Gerät, das das Protokoll gerade führt: die UHS (jedes
+ *   ihrer UHS-Geräte) oder das Helfergerät, solange es offen ist.
+ * - Eine UHS liest jedes Protokoll, das sie einmal geführt hat, bis zum Ende
+ *   des Rahmeneinsatzes, und schreibt Nachträge an abgeschlossene.
+ * - Ein Helfergerät liest seine Protokolle bis 20 Minuten nach Übergabe oder
+ *   Abschluss.
+ * - Führung liest alle, auch nach dem Ende des Rahmeneinsatzes; Mitarbeit
+ *   (ELW) alle bis zum Ende, ohne Name und Anschrift bei „Erhöhter
+ *   Vertraulichkeit“; Admin erst nach dem Ende. Jeder Lesezugriff steht im
+ *   Lesezugriffs-Protokoll.
+ */
+
+/** So lange nach Übergabe oder Abschluss liest ein Helfer sein Protokoll noch. */
+export const HELPER_ACCESS_AFTER_MS = 20 * 60_000;
+
+export type { Closure };
+
+export const RECORD_NOT_FOUND = "Patientenprotokoll nicht gefunden.";
+
+export const NOT_WRITABLE =
+  "Dieses Protokoll kann dieses Gerät nicht (mehr) bearbeiten.";
+
+const NO_PATIENT_RECORDS_WHILE_PLANNED =
+  "In der Vorbereitung gibt es noch keine Patientenprotokolle.";
+
+const ADDENDUM_MAX = 4_000;
+const CALL_SIGN_MAX = 80;
+const MAX_CHANGES = 200;
+
+/** Was ein Aufruf braucht: beide Verbindungen und die Schlüssel. */
+export interface PatientContext {
+  db: Db;
+  pdb: Db;
+  keys: PatientKeyStore;
+  now?: Date;
+}
+
+/** Wer liest: ein angemeldetes Gerät oder ein Nutzer der vollen Anwendung. */
+export type RecordViewer =
+  | { kind: "device"; device: PatientDevice }
+  | {
+      kind: "user";
+      user: AuthenticatedUser;
+      frameOperationId: string;
+      /** Das Gerät im Lesezugriffs-Protokoll, etwa „Browser 3f9a1c2e“. */
+      browser: string;
+    };
+
+export type RecordStatus = "offen" | "abgeschlossen";
+
+interface RecordRow {
+  id: string;
+  frame_operation_id: string;
+  number: number;
+  kind: ProtocolKind;
+  template_version_id: string;
+  incident_id: string | null;
+  late_entry: boolean;
+  status: RecordStatus;
+  closure: Closure | null;
+  created_at: Date | string;
+  created_by: string;
+  closed_at: Date | string | null;
+  closed_by: string | null;
+}
+
+interface HolderRow {
+  record_id: string;
+  station_id: string | null;
+  device_id: string | null;
+  holder: string;
+  since: Date | string;
+  until: Date | string | null;
+}
+
+const RECORD_COLUMNS = `r.id, r.frame_operation_id, r.number, r.kind,
+  r.template_version_id, r.incident_id, r.late_entry, r.status, r.closure,
+  r.created_at, r.created_by, r.closed_at, r.closed_by`;
+
+/** Was ein Betrachter an einem Protokoll darf. */
+export interface RecordAccess {
+  read: boolean;
+  write: boolean;
+  addend: boolean;
+  /** Ob Name und Anschrift auch unter „Erhöhter Vertraulichkeit“ sichtbar sind. */
+  confidential: boolean;
+}
+
+const NO_ACCESS: RecordAccess = {
+  read: false,
+  write: false,
+  addend: false,
+  confidential: false,
+};
+
+const time = (value: Date | string | null): number =>
+  value === null ? Number.POSITIVE_INFINITY : new Date(value).getTime();
+
+/** Die Rechte eines Betrachters an einem Protokoll; siehe oben. */
+/**
+ * Ob ein Nutzer Inhalte von Protokollen liest: die Führung immer, die
+ * Mitarbeit (ELW) während des Einsatzes, ein Admin erst nach dem Abschluss.
+ */
+export function userReadsRecords(
+  role: Role,
+  frameOperationClosed: boolean,
+): boolean {
+  return (
+    role === "fuehrung" ||
+    (role === "admin" && frameOperationClosed) ||
+    (role === "mitarbeit" && !frameOperationClosed)
+  );
+}
+
+export function recordAccess(
+  viewer: RecordViewer,
+  record: Pick<RecordRow, "frame_operation_id" | "status" | "closed_at">,
+  holders: Pick<HolderRow, "station_id" | "device_id" | "until">[],
+  frameOperationClosed: boolean,
+  now: Date,
+): RecordAccess {
+  const open = record.status === "offen" && !frameOperationClosed;
+  if (viewer.kind === "user") {
+    if (viewer.frameOperationId !== record.frame_operation_id) return NO_ACCESS;
+    return {
+      read: userReadsRecords(viewer.user.role, frameOperationClosed),
+      write: false,
+      addend: false,
+      confidential: viewer.user.role !== "mitarbeit",
+    };
+  }
+  const { device } = viewer;
+  if (device.frameOperationId !== record.frame_operation_id || device.locked) {
+    return NO_ACCESS;
+  }
+  const current = holders.find((h) => h.until === null);
+  if (device.kind === "uhs") {
+    const involved = holders.some((h) => h.station_id === device.stationId);
+    return {
+      read: involved,
+      write: open && current?.station_id === device.stationId,
+      addend: involved && record.status === "abgeschlossen",
+      confidential: true,
+    };
+  }
+  const read = holders.some(
+    (h) =>
+      h.device_id === device.id &&
+      Math.min(time(h.until), time(record.closed_at)) + HELPER_ACCESS_AFTER_MS >
+        now.getTime(),
+  );
+  return {
+    read,
+    write: open && current?.device_id === device.id,
+    addend: read && record.status === "abgeschlossen",
+    confidential: true,
+  };
+}
+
+async function frameOperationStatus(
+  db: Queryable,
+  frameOperationId: string,
+): Promise<string | null> {
+  const { rows } = await db.query<{ status: string }>(
+    "SELECT status FROM frame_operations WHERE id = $1",
+    [frameOperationId],
+  );
+  return rows[0]?.status ?? null;
+}
+
+async function holdersOf(
+  pdb: Queryable,
+  recordIds: string[],
+): Promise<HolderRow[]> {
+  if (recordIds.length === 0) return [];
+  const { rows } = await pdb.query<HolderRow>(
+    `SELECT record_id, station_id, device_id, holder, since, until
+       FROM patient.record_holders
+      WHERE record_id = ANY($1::uuid[]) ORDER BY since, id`,
+    [recordIds],
+  );
+  return rows;
+}
+
+const valueContext = (recordId: string, key: string) =>
+  `record-value:${recordId}:${key}`;
+const addendumContext = (recordId: string) => `record-addendum:${recordId}`;
+
+async function insertValues(
+  pdb: Queryable,
+  keys: PatientKeyStore,
+  record: { id: string; frameOperationId: string },
+  values: [string, unknown][],
+  actor: { name: string; device: string },
+): Promise<Record<string, string>> {
+  const ids: Record<string, string> = {};
+  for (const [key, value] of values) {
+    const id = randomUUID();
+    await pdb.query(
+      `INSERT INTO patient.record_values
+         (id, record_id, key, value, changed_by, device)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        id,
+        record.id,
+        key,
+        await sealPatientData(
+          keys,
+          record.frameOperationId,
+          JSON.stringify(value),
+          valueContext(record.id, key),
+        ),
+        actor.name,
+        actor.device,
+      ],
+    );
+    ids[key] = id;
+  }
+  return ids;
+}
+
+/** Eine Änderung eines Werts im Verlauf. */
+export interface ValueChange {
+  id: string;
+  key: string;
+  value: unknown;
+  changedAt: Date;
+  changedBy: string;
+  device: string;
+}
+
+async function readValues(
+  pdb: Queryable,
+  keys: PatientKeyStore,
+  record: { id: string; frameOperationId: string },
+): Promise<ValueChange[]> {
+  const { rows } = await pdb.query<{
+    id: string;
+    key: string;
+    value: string;
+    changed_at: Date | string;
+    changed_by: string;
+    device: string;
+  }>(
+    `SELECT id, key, value, changed_at, changed_by, device
+       FROM patient.record_values WHERE record_id = $1
+      ORDER BY changed_at, id`,
+    [record.id],
+  );
+  const changes: ValueChange[] = [];
+  for (const row of rows) {
+    changes.push({
+      id: row.id,
+      key: row.key,
+      value: JSON.parse(
+        await openPatientData(
+          keys,
+          record.frameOperationId,
+          row.value,
+          valueContext(record.id, row.key),
+        ),
+      ),
+      changedAt: new Date(row.changed_at),
+      changedBy: row.changed_by,
+      device: row.device,
+    });
+  }
+  return changes;
+}
+
+/** Je Schlüssel der jüngste Wert und die Id seiner Änderung. */
+function currentOf(changes: ValueChange[]): {
+  values: RecordValues;
+  versions: Record<string, string>;
+} {
+  const values: RecordValues = {};
+  const versions: Record<string, string> = {};
+  for (const change of changes) {
+    values[change.key] = change.value;
+    versions[change.key] = change.id;
+  }
+  return { values, versions };
+}
+
+async function requireVersion(
+  db: Queryable,
+  id: string,
+): Promise<TemplateVersion> {
+  const version = await readTemplateVersion(db, id);
+  if (!version) throw new Error(`Vorlagenfassung ${id} fehlt.`);
+  return version;
+}
+
+interface IncidentInfo {
+  id: string;
+  number: number;
+  title: string;
+  keyword: string | null;
+  address: string | null;
+  reportedAt: Date;
+}
+
+async function openIncidentOf(
+  db: Queryable,
+  frameOperationId: string,
+  incidentId: string,
+): Promise<IncidentInfo> {
+  assertUuid(incidentId);
+  const { rows } = await db.query<{
+    id: string;
+    number: number;
+    title: string;
+    keyword: string | null;
+    address: string | null;
+    reported_at: Date | string;
+  }>(
+    `SELECT id, number, title, keyword, address, reported_at FROM incidents
+      WHERE id = $1 AND frame_operation_id = $2 AND closed_at IS NULL`,
+    [incidentId, frameOperationId],
+  );
+  const row = rows[0];
+  if (!row) throw new ValidationError("Einsatz nicht gefunden.");
+  return {
+    id: row.id,
+    number: row.number,
+    title: row.title,
+    keyword: row.keyword,
+    address: row.address,
+    reportedAt: new Date(row.reported_at),
+  };
+}
+
+/**
+ * Was aus dem verknüpften Einsatz ins Protokoll kommt, wo die Vorlage das
+ * Feld hat (Entscheidung 28).
+ */
+function incidentPrefill(incident: IncidentInfo): [string, string][] {
+  return [
+    ["einsatz.einsatz", `E ${incident.number} ${incident.title}`],
+    ["einsatz.stichwort", incident.keyword ?? ""],
+    ["einsatz.adresse", incident.address ?? ""],
+    ["zeiten.alarmierung", incident.reportedAt.toISOString()],
+  ];
+}
+
+function onlyTemplateKeys(
+  content: TemplateContent,
+  values: [string, unknown][],
+): [string, unknown][] {
+  const items = templateItems(content);
+  return values.filter(
+    ([key, value]) => items.has(key) && !isEmptyValue(value),
+  );
+}
+
+/** Wer schreibt, als Momentaufnahme, und auf welchem Gerät. */
+const writer = (device: PatientDevice) => ({
+  name: deviceActor(device),
+  device: deviceName(device),
+});
+
+/** Der Name der Stelle bzw. des Helfers, der ein Protokoll führt. */
+const holderName = (device: PatientDevice) =>
+  device.kind === "uhs"
+    ? (device.stationName as string)
+    : `Helfer ${device.number}`;
+
+/**
+ * Legt ein Protokoll an, geführt von der UHS des Geräts bzw. vom Helfergerät,
+ * mit der neuesten Fassung der Vorlage seiner Art. Vorbelegt werden die
+ * Organisation und, mit verknüpftem Einsatz, dessen Angaben. Ins ETB kommt
+ * „P 12 in UHS 1 aufgenommen“.
+ */
+export async function createRecord(
+  ctx: PatientContext,
+  device: PatientDevice,
+  input: { kind: unknown; incidentId?: unknown; lateEntry?: unknown },
+): Promise<{ id: string; number: number }> {
+  if (!isProtocolKind(input.kind)) {
+    throw new ValidationError("Unbekannte Protokollart.");
+  }
+  const kind = input.kind;
+  const lateEntry = input.lateEntry === true;
+  const frameOperationId = device.frameOperationId;
+  const status = await frameOperationStatus(ctx.db, frameOperationId);
+  if (status === "planned") {
+    throw new ValidationError(NO_PATIENT_RECORDS_WHILE_PLANNED);
+  }
+  const incident =
+    input.incidentId === null || input.incidentId === undefined
+      ? null
+      : await openIncidentOf(
+          ctx.db,
+          frameOperationId,
+          String(input.incidentId),
+        );
+  const version = await readCurrentTemplateVersion(ctx.db, kind);
+  const prefill = onlyTemplateKeys(version.content, [
+    ["einsatz.organisation", version.snapshot.organization],
+    ...(incident ? incidentPrefill(incident) : []),
+  ]);
+
+  const id = randomUUID();
+  const actor = writer(device);
+  const number = await ctx.pdb.transaction(async (tx) => {
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      `patient-record-number:${frameOperationId}`,
+    ]);
+    const {
+      rows: [next],
+    } = await tx.query<{ number: number }>(
+      `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient.records
+        WHERE frame_operation_id = $1`,
+      [frameOperationId],
+    );
+    await tx.query(
+      `INSERT INTO patient.records
+         (id, frame_operation_id, number, created_by, kind,
+          template_version_id, incident_id, late_entry)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        id,
+        frameOperationId,
+        next.number,
+        actor.name,
+        kind,
+        version.id,
+        incident?.id ?? null,
+        lateEntry,
+      ],
+    );
+    await tx.query(
+      `INSERT INTO patient.record_holders
+         (id, record_id, station_id, device_id, holder)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        randomUUID(),
+        id,
+        device.kind === "uhs" ? device.stationId : null,
+        device.kind === "helfer" ? device.id : null,
+        holderName(device),
+      ],
+    );
+    await insertValues(tx, ctx.keys, { id, frameOperationId }, prefill, actor);
+    return next.number;
+  });
+
+  const label = recordLabel(number);
+  const text =
+    (device.kind === "uhs"
+      ? `${label} in ${device.stationName} aufgenommen`
+      : `${label} von Helfer ${device.number} aufgenommen`) +
+    (lateEntry ? " (nacherfasst)" : "");
+  await ctx.db.transaction(async (tx) => {
+    await appendEntry(tx, {
+      frameOperationId,
+      text,
+      type: "patient-aufgenommen",
+      author: actor.name,
+      route: { sender: null, recipient: null, channel: null },
+    });
+    await appendLogEntry(tx, {
+      frameOperationId,
+      kind: "patientenprotokoll-angelegt",
+      actor: actor.name,
+      text: `${label} angelegt (${PROTOCOL_KIND_LABELS[kind]})`,
+    });
+  });
+  return { id, number };
+}
+
+/** Ein Protokoll in einer Liste, ohne Inhalte. */
+export interface RecordSummary {
+  id: string;
+  number: number;
+  kind: ProtocolKind;
+  status: RecordStatus;
+  closure: Closure | null;
+  /** Wer es gerade führt bzw. zuletzt führte, z. B. „UHS 1“ oder „Helfer 3“. */
+  holder: string;
+  lateEntry: boolean;
+  createdAt: Date;
+  closedAt: Date | null;
+}
+
+/**
+ * Die Protokolle, die ein Betrachter sieht, neueste zuerst, ohne Inhalte;
+ * kein Lesezugriff im Sinne des Lesezugriffs-Protokolls. Ein Nutzer sieht
+ * die Liste des ganzen Rahmeneinsatzes, auch wenn er Inhalte (noch) nicht
+ * lesen darf.
+ */
+export async function listRecords(
+  ctx: PatientContext,
+  viewer: RecordViewer,
+): Promise<RecordSummary[]> {
+  const now = ctx.now ?? new Date();
+  const frameOperationId =
+    viewer.kind === "device"
+      ? viewer.device.frameOperationId
+      : viewer.frameOperationId;
+  assertUuid(frameOperationId);
+  if (viewer.kind === "device" && viewer.device.locked) return [];
+  const { rows } = await ctx.pdb.query<RecordRow>(
+    viewer.kind === "user"
+      ? `SELECT ${RECORD_COLUMNS} FROM patient.records r
+          WHERE r.frame_operation_id = $1 ORDER BY r.number DESC`
+      : `SELECT ${RECORD_COLUMNS} FROM patient.records r
+          WHERE r.frame_operation_id = $1 AND EXISTS (
+            SELECT 1 FROM patient.record_holders h WHERE h.record_id = r.id
+               AND (h.station_id = $2 OR h.device_id = $3))
+          ORDER BY r.number DESC`,
+    viewer.kind === "user"
+      ? [frameOperationId]
+      : [
+          frameOperationId,
+          viewer.device.kind === "uhs" ? viewer.device.stationId : null,
+          viewer.device.kind === "helfer" ? viewer.device.id : null,
+        ],
+  );
+  const holders = await holdersOf(
+    ctx.pdb,
+    rows.map((r) => r.id),
+  );
+  return rows
+    .filter(
+      (row) =>
+        viewer.kind === "user" ||
+        recordAccess(
+          viewer,
+          row,
+          holders.filter((h) => h.record_id === row.id),
+          false,
+          now,
+        ).read,
+    )
+    .map((row) => {
+      const own = holders.filter((h) => h.record_id === row.id);
+      return {
+        id: row.id,
+        number: row.number,
+        kind: row.kind,
+        status: row.status,
+        closure: row.closure,
+        holder: own.at(-1)?.holder ?? "",
+        lateEntry: row.late_entry,
+        createdAt: new Date(row.created_at),
+        closedAt: row.closed_at === null ? null : new Date(row.closed_at),
+      };
+    });
+}
+
+/** Wie viele Protokolle des Rahmeneinsatzes offen sind (Entscheidung 9). */
+export async function countOpenRecords(
+  pdb: Queryable,
+  frameOperationId: string,
+): Promise<number> {
+  assertUuid(frameOperationId);
+  const { rows } = await pdb.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM patient.records
+      WHERE frame_operation_id = $1 AND status = 'offen'`,
+    [frameOperationId],
+  );
+  return rows[0].count;
+}
+
+/** Ein Abschnitt der Versorgungskette. */
+export interface RecordHolder {
+  holder: string;
+  stationId: string | null;
+  since: Date;
+  until: Date | null;
+}
+
+export interface RecordAddendum {
+  text: string;
+  createdAt: Date;
+  createdBy: string;
+}
+
+/** Ein Protokoll mit Inhalten, wie ein Betrachter es lesen darf. */
+export interface RecordDetail extends RecordSummary {
+  frameOperationId: string;
+  createdBy: string;
+  closedBy: string | null;
+  template: TemplateVersion;
+  incident: { id: string; number: number; title: string } | null;
+  /** Je Schlüssel der aktuelle Wert. */
+  values: RecordValues;
+  /** Je Schlüssel die Id seiner jüngsten Änderung, für die Konfliktprüfung. */
+  versions: Record<string, string>;
+  /** Alle Änderungen, älteste zuerst. */
+  history: ValueChange[];
+  holders: RecordHolder[];
+  addenda: RecordAddendum[];
+  access: RecordAccess;
+  /** Ob Name und Anschrift wegen „Erhöhter Vertraulichkeit“ verborgen sind. */
+  confidentialHidden: boolean;
+}
+
+/** Wer im Lesezugriffs-Protokoll steht. */
+function readerOf(viewer: RecordViewer) {
+  if (viewer.kind === "user") {
+    return {
+      name: viewer.user.username,
+      userId: viewer.user.id,
+      device: viewer.browser,
+    };
+  }
+  return {
+    name: deviceActor(viewer.device),
+    userId: null,
+    device: deviceName(viewer.device),
+  };
+}
+
+/**
+ * Liest ein Protokoll mit Inhalten, wenn der Betrachter darf, und hält den
+ * Lesezugriff fest; sonst null. Mitarbeit sieht unter „Erhöhter
+ * Vertraulichkeit“ Name und Anschrift nicht, auch nicht im Verlauf.
+ */
+export async function readRecord(
+  ctx: PatientContext,
+  viewer: RecordViewer,
+  number: number,
+): Promise<RecordDetail | null> {
+  const now = ctx.now ?? new Date();
+  const frameOperationId =
+    viewer.kind === "device"
+      ? viewer.device.frameOperationId
+      : viewer.frameOperationId;
+  assertUuid(frameOperationId);
+  if (!Number.isSafeInteger(number) || number < 1) return null;
+  const { rows } = await ctx.pdb.query<RecordRow>(
+    `SELECT ${RECORD_COLUMNS} FROM patient.records r
+      WHERE r.frame_operation_id = $1 AND r.number = $2`,
+    [frameOperationId, number],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const holders = await holdersOf(ctx.pdb, [row.id]);
+  const frameClosed =
+    (await frameOperationStatus(ctx.db, frameOperationId)) === "closed";
+  const access = recordAccess(viewer, row, holders, frameClosed, now);
+  if (!access.read) return null;
+
+  await logRecordRead(ctx.pdb, row.id, readerOf(viewer));
+  const record = { id: row.id, frameOperationId };
+  let history = await readValues(ctx.pdb, ctx.keys, record);
+  const hide =
+    !access.confidential &&
+    currentOf(history).values[CONFIDENTIAL_FLAG] === true;
+  if (hide) history = history.filter((c) => !isConfidentialKey(c.key));
+  const { values, versions } = currentOf(history);
+
+  const { rows: addendumRows } = await ctx.pdb.query<{
+    text: string;
+    created_at: Date | string;
+    created_by: string;
+  }>(
+    `SELECT text, created_at, created_by FROM patient.record_addenda
+      WHERE record_id = $1 ORDER BY created_at, id`,
+    [row.id],
+  );
+  const addenda: RecordAddendum[] = [];
+  for (const a of addendumRows) {
+    addenda.push({
+      text: await openPatientData(
+        ctx.keys,
+        frameOperationId,
+        a.text,
+        addendumContext(row.id),
+      ),
+      createdAt: new Date(a.created_at),
+      createdBy: a.created_by,
+    });
+  }
+
+  let incident: RecordDetail["incident"] = null;
+  if (row.incident_id) {
+    const { rows: incidents } = await ctx.db.query<{
+      number: number;
+      title: string;
+    }>("SELECT number, title FROM incidents WHERE id = $1", [row.incident_id]);
+    if (incidents[0]) incident = { id: row.incident_id, ...incidents[0] };
+  }
+
+  return {
+    id: row.id,
+    number: row.number,
+    kind: row.kind,
+    status: row.status,
+    closure: row.closure,
+    holder: holders.at(-1)?.holder ?? "",
+    lateEntry: row.late_entry,
+    createdAt: new Date(row.created_at),
+    closedAt: row.closed_at === null ? null : new Date(row.closed_at),
+    frameOperationId,
+    createdBy: row.created_by,
+    closedBy: row.closed_by,
+    template: await requireVersion(ctx.db, row.template_version_id),
+    incident,
+    values,
+    versions,
+    history,
+    holders: holders.map((h) => ({
+      holder: h.holder,
+      stationId: h.station_id,
+      since: new Date(h.since),
+      until: h.until === null ? null : new Date(h.until),
+    })),
+    addenda,
+    access,
+    confidentialHidden: hide,
+  };
+}
+
+/**
+ * Sperrt ein Protokoll des Geräts zum Schreiben und prüft, was das Gerät
+ * darf. Nur in einer Transaktion auf `pdb`.
+ */
+async function lockForDevice(
+  tx: Queryable,
+  device: PatientDevice,
+  recordId: string,
+  now: Date,
+): Promise<{ row: RecordRow; access: RecordAccess; holders: HolderRow[] }> {
+  assertUuid(recordId);
+  const { rows } = await tx.query<RecordRow>(
+    `SELECT ${RECORD_COLUMNS} FROM patient.records r
+      WHERE r.id = $1 AND r.frame_operation_id = $2 FOR UPDATE`,
+    [recordId, device.frameOperationId],
+  );
+  const row = rows[0];
+  if (!row) throw new ValidationError(RECORD_NOT_FOUND);
+  const holders = await holdersOf(tx, [row.id]);
+  const access = recordAccess(
+    { kind: "device", device },
+    row,
+    holders,
+    false,
+    now,
+  );
+  if (!access.read) throw new ValidationError(RECORD_NOT_FOUND);
+  return { row, access, holders };
+}
+
+/** Eine Änderung, die ein Gerät speichert. */
+export interface ValueInput {
+  key: string;
+  value: unknown;
+  /** Die Id der Änderung, die das Gerät zuletzt sah; null, wenn noch keine. */
+  base: string | null;
+}
+
+/**
+ * Speichert geänderte Werte eines offenen Protokolls, das das Gerät führt.
+ * Jede Änderung ist eine neue Zeile mit Urheber; hat ein anderes Gerät ein
+ * Feld inzwischen geändert, wird nichts gespeichert. Liefert die Ids der
+ * neuen Änderungen je Schlüssel.
+ */
+export async function saveRecordValues(
+  ctx: PatientContext,
+  device: PatientDevice,
+  recordId: string,
+  changes: unknown,
+): Promise<Record<string, string>> {
+  const now = ctx.now ?? new Date();
+  if (
+    !Array.isArray(changes) ||
+    changes.length === 0 ||
+    changes.length > MAX_CHANGES
+  ) {
+    throw new ValidationError("Ungültige Änderungen.");
+  }
+  return ctx.pdb.transaction(async (tx) => {
+    const { row, access } = await lockForDevice(tx, device, recordId, now);
+    if (!access.write) throw new ValidationError(NOT_WRITABLE);
+    const template = await requireVersion(ctx.db, row.template_version_id);
+    const items = templateItems(template.content);
+    const seen = new Set<string>();
+    const normalized: [string, unknown][] = [];
+    for (const change of changes as unknown[]) {
+      const { key, value, base } = (change ?? {}) as Partial<ValueInput>;
+      const item = typeof key === "string" ? items.get(key) : undefined;
+      if (!item || seen.has(item.kind === "custom" ? item.id : item.key)) {
+        throw new ValidationError("Unbekanntes oder doppeltes Feld.");
+      }
+      if (base !== null && typeof base !== "string") {
+        throw new ValidationError("Ungültige Änderungen.");
+      }
+      seen.add(key as string);
+      normalized.push([
+        key as string,
+        normalizeRecordValue(item, template.snapshot, value),
+      ]);
+    }
+    const { rows: latest } = await tx.query<{ key: string; id: string }>(
+      `SELECT DISTINCT ON (key) key, id FROM patient.record_values
+        WHERE record_id = $1 AND key = ANY($2::text[])
+        ORDER BY key, changed_at DESC, id DESC`,
+      [row.id, [...seen]],
+    );
+    const conflicts = (changes as ValueInput[]).filter(
+      (c) => (latest.find((l) => l.key === c.key)?.id ?? null) !== c.base,
+    );
+    if (conflicts.length > 0) {
+      throw new ValidationError(
+        `Inzwischen auf einem anderen Gerät geändert: ${conflicts
+          .map((c) => items.get(c.key)?.label)
+          .join(", ")}. Bitte die Seite neu laden.`,
+      );
+    }
+    return insertValues(
+      tx,
+      ctx.keys,
+      { id: row.id, frameOperationId: row.frame_operation_id },
+      normalized,
+      writer(device),
+    );
+  });
+}
+
+/**
+ * Verknüpft ein offenes Protokoll mit einem offenen Einsatz des
+ * Rahmeneinsatzes oder löst die Verknüpfung (null). Leere Felder, die der
+ * Einsatz kennt, werden vorbelegt.
+ */
+export async function linkRecordIncident(
+  ctx: PatientContext,
+  device: PatientDevice,
+  recordId: string,
+  incidentId: unknown,
+): Promise<void> {
+  const now = ctx.now ?? new Date();
+  const incident =
+    incidentId === null
+      ? null
+      : await openIncidentOf(
+          ctx.db,
+          device.frameOperationId,
+          String(incidentId),
+        );
+  await ctx.pdb.transaction(async (tx) => {
+    const { row, access } = await lockForDevice(tx, device, recordId, now);
+    if (!access.write) throw new ValidationError(NOT_WRITABLE);
+    await tx.query(
+      "UPDATE patient.records SET incident_id = $2 WHERE id = $1",
+      [row.id, incident?.id ?? null],
+    );
+    if (!incident) return;
+    const template = await requireVersion(ctx.db, row.template_version_id);
+    const record = { id: row.id, frameOperationId: row.frame_operation_id };
+    const { values } = currentOf(await readValues(tx, ctx.keys, record));
+    const prefill = onlyTemplateKeys(
+      template.content,
+      incidentPrefill(incident),
+    ).filter(([key]) => isEmptyValue(values[key]));
+    await insertValues(tx, ctx.keys, record, prefill, writer(device));
+  });
+}
+
+/** Die Pflichtfelder einer Fassung, die in `values` leer sind. */
+export function missingRequired(
+  content: TemplateContent,
+  values: RecordValues,
+): string[] {
+  return content.sections
+    .flatMap((s) => s.items)
+    .filter(
+      (item) =>
+        item.kind !== "block" &&
+        item.required &&
+        isEmptyValue(values[item.kind === "custom" ? item.id : item.key]),
+    )
+    .map((item) => item.label);
+}
+
+function requireCallSign(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new ValidationError("Der Funkrufname fehlt.");
+  }
+  const callSign = value.trim();
+  if (callSign.length > CALL_SIGN_MAX) {
+    throw new ValidationError(
+      `Der Funkrufname ist länger als ${CALL_SIGN_MAX} Zeichen.`,
+    );
+  }
+  return callSign;
+}
+
+/**
+ * Schließt ein offenes Protokoll ab; danach ist es unveränderbar
+ * (Entscheidung 13). Die Übergabe an den Rettungsdienst braucht den
+ * Funkrufnamen und steht im ETB („P 12 an RTW 1/83-1 übergeben“); Ziel und
+ * Zeit kommen ins Protokoll, wo die Vorlage die Felder hat. Außer „ohne
+ * Patientenkontakt“ verlangt jeder Abschluss die Pflichtfelder.
+ */
+export async function closeRecord(
+  ctx: PatientContext,
+  device: PatientDevice,
+  recordId: string,
+  input: { closure: unknown; callSign?: unknown; destination?: unknown },
+): Promise<void> {
+  const now = ctx.now ?? new Date();
+  if (!(CLOSURES as readonly unknown[]).includes(input.closure)) {
+    throw new ValidationError("Unbekannte Abschlussart.");
+  }
+  const closure = input.closure as Closure;
+  const callSign =
+    closure === "rettungsdienst" ? requireCallSign(input.callSign) : null;
+  const destination =
+    closure === "rettungsdienst" && typeof input.destination === "string"
+      ? input.destination.trim().slice(0, 200)
+      : "";
+  const actor = writer(device);
+  const number = await ctx.pdb.transaction(async (tx) => {
+    const { row, access } = await lockForDevice(tx, device, recordId, now);
+    if (!access.write) throw new ValidationError(NOT_WRITABLE);
+    const template = await requireVersion(ctx.db, row.template_version_id);
+    const record = { id: row.id, frameOperationId: row.frame_operation_id };
+    const { values } = currentOf(await readValues(tx, ctx.keys, record));
+    const extra: [string, unknown][] =
+      callSign === null
+        ? []
+        : onlyTemplateKeys(template.content, [
+            ["uebergabe.funkrufname", callSign],
+            ["uebergabe.transportziel", destination],
+            [
+              "zeiten.uebergabe",
+              isEmptyValue(values["zeiten.uebergabe"]) ? now.toISOString() : "",
+            ],
+          ]);
+    if (closure !== "ohne-patientenkontakt") {
+      const missing = missingRequired(template.content, {
+        ...values,
+        ...Object.fromEntries(extra),
+      });
+      if (missing.length > 0) {
+        throw new ValidationError(
+          `Bitte erst die Pflichtfelder ausfüllen: ${missing.join(", ")}.`,
+        );
+      }
+    }
+    await insertValues(tx, ctx.keys, record, extra, actor);
+    await tx.query(
+      `UPDATE patient.records
+          SET status = 'abgeschlossen', closure = $2, closed_at = $3,
+              closed_by = $4
+        WHERE id = $1`,
+      [row.id, closure, now, actor.name],
+    );
+    return row.number;
+  });
+  const label = recordLabel(number);
+  await ctx.db.transaction(async (tx) => {
+    if (callSign !== null) {
+      await appendEntry(tx, {
+        frameOperationId: device.frameOperationId,
+        text: `${label} an ${callSign} übergeben`,
+        type: "patient-übergeben",
+        author: actor.name,
+        route: { sender: null, recipient: null, channel: null },
+      });
+    }
+    await appendLogEntry(tx, {
+      frameOperationId: device.frameOperationId,
+      kind: "patientenprotokoll-abgeschlossen",
+      actor: actor.name,
+      text: `${label} abgeschlossen: ${CLOSURE_LABELS[closure]}`,
+    });
+  });
+}
+
+/**
+ * Übergibt ein offenes Protokoll innerhalb der Versorgungskette an eine
+ * (andere) UHS des Rahmeneinsatzes, etwa von der Streife an die UHS. Die
+ * übernehmende UHS führt es weiter; ins ETB kommt „P 12 an UHS 2 übergeben“.
+ */
+export async function handOverRecord(
+  ctx: PatientContext,
+  device: PatientDevice,
+  recordId: string,
+  stationId: string,
+): Promise<void> {
+  const now = ctx.now ?? new Date();
+  assertUuid(stationId);
+  const { rows: stations } = await ctx.db.query<{ name: string }>(
+    `SELECT name FROM stations
+      WHERE id = $1 AND frame_operation_id = $2 AND kind = 'uhs'`,
+    [stationId, device.frameOperationId],
+  );
+  const station = stations[0];
+  if (!station) throw new ValidationError("Stelle nicht gefunden.");
+  const actor = writer(device);
+  const number = await ctx.pdb.transaction(async (tx) => {
+    const { row, access, holders } = await lockForDevice(
+      tx,
+      device,
+      recordId,
+      now,
+    );
+    if (!access.write) throw new ValidationError(NOT_WRITABLE);
+    if (holders.find((h) => h.until === null)?.station_id === stationId) {
+      throw new ValidationError(`Das Protokoll ist schon bei ${station.name}.`);
+    }
+    await tx.query(
+      `UPDATE patient.record_holders SET until = clock_timestamp()
+        WHERE record_id = $1 AND until IS NULL`,
+      [row.id],
+    );
+    await tx.query(
+      `INSERT INTO patient.record_holders (id, record_id, station_id, holder)
+       VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), row.id, stationId, station.name],
+    );
+    return row.number;
+  });
+  const label = recordLabel(number);
+  await ctx.db.transaction(async (tx) => {
+    await appendEntry(tx, {
+      frameOperationId: device.frameOperationId,
+      text: `${label} an ${station.name} übergeben`,
+      type: "patient-übergeben",
+      author: actor.name,
+      route: { sender: null, recipient: null, channel: null },
+    });
+    await appendLogEntry(tx, {
+      frameOperationId: device.frameOperationId,
+      kind: "patientenprotokoll-übergeben",
+      actor: actor.name,
+      text: `${label} an ${station.name} übergeben`,
+    });
+  });
+}
+
+/** Schreibt einen Nachtrag an ein abgeschlossenes Protokoll (Entscheidung 13). */
+export async function addRecordAddendum(
+  ctx: PatientContext,
+  device: PatientDevice,
+  recordId: string,
+  text: unknown,
+): Promise<void> {
+  const now = ctx.now ?? new Date();
+  if (typeof text !== "string" || !text.trim()) {
+    throw new ValidationError("Der Nachtrag ist leer.");
+  }
+  if (text.length > ADDENDUM_MAX) {
+    throw new ValidationError(
+      `Der Nachtrag ist länger als ${ADDENDUM_MAX} Zeichen.`,
+    );
+  }
+  const actor = writer(device);
+  await ctx.pdb.transaction(async (tx) => {
+    const { row, access } = await lockForDevice(tx, device, recordId, now);
+    if (!access.addend) {
+      throw new ValidationError(
+        "Ein Nachtrag geht nur an ein abgeschlossenes Protokoll.",
+      );
+    }
+    await tx.query(
+      `INSERT INTO patient.record_addenda (id, record_id, text, created_by, device)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        randomUUID(),
+        row.id,
+        await sealPatientData(
+          ctx.keys,
+          row.frame_operation_id,
+          text.trim(),
+          addendumContext(row.id),
+        ),
+        actor.name,
+        actor.device,
+      ],
+    );
+  });
+}
