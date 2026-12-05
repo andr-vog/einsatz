@@ -23,6 +23,10 @@ import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { useFrameOperationEvents } from "@/map/useFrameOperationEvents";
 import { CLOSURE_LABELS, recordLabel } from "./closures";
+import {
+  FramePatientSettingsPanel,
+  type FramePatientSettingsPanelProps,
+} from "./FramePatientSettingsPanel";
 import type { RecordListItem } from "./record-data";
 import { formatDateTime, timeOfDay } from "./record-format";
 
@@ -69,6 +73,8 @@ export interface PatientOverviewProps {
   canRead: boolean;
   devices: PatientDeviceManagement | null;
   ablage: PatientArchiveShelf | null;
+  /** Nur Admin und Führung, solange der Rahmeneinsatz läuft. */
+  settings?: FramePatientSettingsPanelProps | null;
   /** Für Tests: ersetzt die Live-Verbindung. */
   eventsHook?: typeof useFrameOperationEvents;
 }
@@ -140,6 +146,7 @@ export function PatientOverview(props: PatientOverviewProps) {
         </Stack>
         {props.ablage && <ArchiveShelf {...props.ablage} />}
         {props.devices && <DeviceManagement {...props.devices} />}
+        {props.settings && <FramePatientSettingsPanel {...props.settings} />}
       </Stack>
     </Container>
   );

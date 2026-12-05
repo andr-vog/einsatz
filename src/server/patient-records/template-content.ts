@@ -6,6 +6,7 @@ import {
 } from "@/patient-records/field-catalog";
 import type {
   TemplateContent,
+  TemplateCustomItem,
   TemplateItem,
   TemplateSection,
 } from "@/patient-records/template";
@@ -22,7 +23,7 @@ export const TEMPLATE_LIMITS = {
 const SECTION_ID = /^[a-z0-9-]{1,40}$/;
 const CUSTOM_ID = /^eigen-[a-z0-9-]{1,40}$/;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 function label(value: unknown, what: string): string {
@@ -67,6 +68,44 @@ function required(value: unknown, what: string): boolean {
   return value;
 }
 
+/**
+ * Prüft ein eigenes Feld (`eigen-…`) einer Vorlage oder eines Rahmeneinsatzes
+ * und gibt es bereinigt zurück; `used` sammelt die Kennungen.
+ */
+export function customItem(
+  raw: Record<string, unknown>,
+  used: Set<string>,
+): TemplateCustomItem {
+  if (typeof raw.id !== "string" || !CUSTOM_ID.test(raw.id)) {
+    throw new ValidationError("Ungültige Kennung eines eigenen Felds.");
+  }
+  if (used.has(raw.id)) {
+    throw new ValidationError(
+      "Ein eigenes Feld steht mehrfach in der Vorlage.",
+    );
+  }
+  used.add(raw.id);
+  const what = `Eigenes Feld „${typeof raw.label === "string" ? raw.label.trim() : ""}“`;
+  if (!isCustomFieldType(raw.type)) {
+    throw new ValidationError(`${what}: Unbekannter Feldtyp.`);
+  }
+  const choices = choiceList(raw.choices, what);
+  if (hasChoices(raw.type) && choices.length === 0) {
+    throw new ValidationError(`${what} braucht mindestens einen Auswahlwert.`);
+  }
+  if (!hasChoices(raw.type) && choices.length > 0) {
+    throw new ValidationError(`${what} hat keine Auswahlwerte.`);
+  }
+  return {
+    kind: "custom",
+    id: raw.id,
+    type: raw.type,
+    label: label(raw.label, "Ein eigenes Feld"),
+    required: required(raw.required, what),
+    choices,
+  };
+}
+
 function item(raw: unknown, used: Set<string>): TemplateItem {
   if (!isRecord(raw)) throw new ValidationError("Ungültiges Feld.");
   switch (raw.kind) {
@@ -101,38 +140,8 @@ function item(raw: unknown, used: Set<string>): TemplateItem {
         extraChoices,
       };
     }
-    case "custom": {
-      if (typeof raw.id !== "string" || !CUSTOM_ID.test(raw.id)) {
-        throw new ValidationError("Ungültige Kennung eines eigenen Felds.");
-      }
-      if (used.has(raw.id)) {
-        throw new ValidationError(
-          "Ein eigenes Feld steht mehrfach in der Vorlage.",
-        );
-      }
-      used.add(raw.id);
-      const what = `Eigenes Feld „${typeof raw.label === "string" ? raw.label.trim() : ""}“`;
-      if (!isCustomFieldType(raw.type)) {
-        throw new ValidationError(`${what}: Unbekannter Feldtyp.`);
-      }
-      const choices = choiceList(raw.choices, what);
-      if (hasChoices(raw.type) && choices.length === 0) {
-        throw new ValidationError(
-          `${what} braucht mindestens einen Auswahlwert.`,
-        );
-      }
-      if (!hasChoices(raw.type) && choices.length > 0) {
-        throw new ValidationError(`${what} hat keine Auswahlwerte.`);
-      }
-      return {
-        kind: "custom",
-        id: raw.id,
-        type: raw.type,
-        label: label(raw.label, "Ein eigenes Feld"),
-        required: required(raw.required, what),
-        choices,
-      };
-    }
+    case "custom":
+      return customItem(raw, used);
     case "block": {
       const known = CATALOG_BLOCKS.find((block) => block.key === raw.key);
       if (!known) {

@@ -35,6 +35,7 @@ vi.mock("next/navigation", async (original) => ({
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
 import {
   findPatientDevice,
   type PatientDevice,
@@ -64,6 +65,7 @@ const {
   createHelperCodeAsLeadAction,
   createRecordArchivesAction,
   createUhsCodeAction,
+  saveFramePatientSettingsAction,
   signOutPatientDeviceAction,
   signOutUhsDevicesAction,
 } = actions;
@@ -84,6 +86,7 @@ expectEveryActionRequiresLogin(actions, {
     "createHelperCodeAsLeadAction",
     "createRecordArchivesAction",
     "createUhsCodeAction",
+    "saveFramePatientSettingsAction",
     "signOutPatientDeviceAction",
     "signOutUhsDevicesAction",
   ],
@@ -127,6 +130,28 @@ expectBadCallsRejected(
         (f) => createRecordArchivesAction(f.frameOperationId),
       ),
     ],
+    saveFramePatientSettingsAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        saveFramePatientSettingsAction(NOT_A_UUID, {
+          disabledKinds: [],
+          extraFields: [],
+        }),
+      ),
+      rejects(
+        "every Protokollart switched off",
+        "Mindestens eine Protokollart muss angeboten bleiben.",
+        (f) =>
+          saveFramePatientSettingsAction(f.frameOperationId, {
+            disabledKinds: [
+              "einfaches-ereignis",
+              "kleines-protokoll",
+              "verzichtserklaerung",
+              "patientenprotokoll",
+            ],
+            extraFields: [],
+          }),
+      ),
+    ],
   },
   { db, actAs },
 );
@@ -139,6 +164,7 @@ expectForeignObjectsRejected(
     createHelperCodeAsLeadAction: "takes only the Rahmeneinsatz-ID",
     signOutPatientDeviceAction: "takes no Rahmeneinsatz-ID",
     createRecordArchivesAction: "takes only the Rahmeneinsatz-ID",
+    saveFramePatientSettingsAction: "takes only the Rahmeneinsatz-ID",
   },
   { db, actAs },
 );
@@ -193,6 +219,46 @@ describe("patient device actions", () => {
     await expect(
       signOutPatientDeviceAction(device?.id ?? ""),
     ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
+  });
+});
+
+describe("saveFramePatientSettingsAction", () => {
+  it("stores the settings in the name of the user", async () => {
+    state.token = await signInAs(db(), "chef");
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+
+    expect(
+      await saveFramePatientSettingsAction(op.id, {
+        disabledKinds: ["verzichtserklaerung"],
+        extraFields: [],
+      }),
+    ).toEqual({});
+
+    expect(await readFramePatientSettings(db(), op.id)).toEqual({
+      disabledKinds: ["verzichtserklaerung"],
+      extraFields: [],
+    });
+    expect(
+      (await listLogEntries(db(), op.id)).find(
+        (e) => e.kind === "patientenprotokoll-konfiguriert",
+      ),
+    ).toMatchObject({ actor: "chef" });
+  });
+
+  it("changes nothing in a closed Rahmeneinsatz", async () => {
+    state.token = await signInAs(db(), "chef");
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    await closeFrameOperation(db(), op.id, "chef");
+
+    const result = await saveFramePatientSettingsAction(op.id, {
+      disabledKinds: ["verzichtserklaerung"],
+      extraFields: [],
+    });
+
+    expect(result.error).toEqual(expect.any(String));
+    expect((await readFramePatientSettings(db(), op.id)).disabledKinds).toEqual(
+      [],
+    );
   });
 });
 

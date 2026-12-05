@@ -11,18 +11,27 @@ import {
   type ProtocolKind,
 } from "@/patient-records/field-catalog";
 import {
+  extraFieldsFor,
+  offeredKinds,
+  withExtraFields,
+} from "@/patient-records/frame-settings";
+import {
   CONFIDENTIAL_FLAG,
   isConfidentialKey,
   isEmptyValue,
   type RecordValues,
   templateItems,
 } from "@/patient-records/record-values";
-import type { TemplateContent } from "@/patient-records/template";
+import type {
+  TemplateContent,
+  TemplateCustomItem,
+} from "@/patient-records/template";
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { appendEntry } from "@/server/journal/journal";
 import { assertUuid, ValidationError } from "@/server/validation";
+import { readFramePatientSettings } from "./frame-settings";
 import type { PatientKeyStore } from "./key-store";
 import { openPatientData, sealPatientData } from "./patient-crypto";
 import { deviceActor, deviceName, type PatientDevice } from "./patient-devices";
@@ -66,6 +75,9 @@ export const RECORD_NOT_FOUND = "Patientenprotokoll nicht gefunden.";
 export const NOT_WRITABLE =
   "Dieses Protokoll kann dieses Gerät nicht (mehr) bearbeiten.";
 
+export const KIND_NOT_OFFERED =
+  "Diese Protokollart ist in diesem Rahmeneinsatz abgeschaltet.";
+
 const NO_PATIENT_RECORDS_WHILE_PLANNED =
   "In der Vorbereitung gibt es noch keine Patientenprotokolle.";
 
@@ -100,6 +112,7 @@ interface RecordRow {
   number: number;
   kind: ProtocolKind;
   template_version_id: string;
+  extra_fields: TemplateCustomItem[];
   incident_id: string | null;
   late_entry: boolean;
   status: RecordStatus;
@@ -120,7 +133,7 @@ interface HolderRow {
 }
 
 const RECORD_COLUMNS = `r.id, r.frame_operation_id, r.number, r.kind,
-  r.template_version_id, r.incident_id, r.late_entry, r.status, r.closure,
+  r.template_version_id, r.extra_fields, r.incident_id, r.late_entry, r.status, r.closure,
   r.created_at, r.created_by, r.closed_at, r.closed_by`;
 
 /** Was ein Betrachter an einem Protokoll darf. */
@@ -329,13 +342,22 @@ function currentOf(changes: ValueChange[]): {
   return { values, versions };
 }
 
-async function requireVersion(
+/**
+ * Die Fassung, mit der ein Protokoll angelegt wurde, mit den Ergänzungen des
+ * Rahmeneinsatzes, die es festhält.
+ */
+async function recordTemplate(
   db: Queryable,
-  id: string,
+  row: Pick<RecordRow, "template_version_id" | "extra_fields">,
 ): Promise<TemplateVersion> {
-  const version = await readTemplateVersion(db, id);
-  if (!version) throw new Error(`Vorlagenfassung ${id} fehlt.`);
-  return version;
+  const version = await readTemplateVersion(db, row.template_version_id);
+  if (!version) {
+    throw new Error(`Vorlagenfassung ${row.template_version_id} fehlt.`);
+  }
+  return {
+    ...version,
+    content: withExtraFields(version.content, row.extra_fields),
+  };
 }
 
 interface IncidentInfo {
@@ -414,7 +436,8 @@ const holderName = (device: PatientDevice) =>
 
 /**
  * Legt ein Protokoll an, geführt von der UHS des Geräts bzw. vom Helfergerät,
- * mit der neuesten Fassung der Vorlage seiner Art. Vorbelegt werden die
+ * mit der neuesten Fassung der Vorlage seiner Art und den Ergänzungen des
+ * Rahmeneinsatzes; eine dort abgeschaltete Art weist es ab. Vorbelegt werden die
  * Organisation und, mit verknüpftem Einsatz, dessen Angaben. Ins ETB kommt
  * „P 12 in UHS 1 aufgenommen“.
  */
@@ -441,8 +464,14 @@ export async function createRecord(
           frameOperationId,
           String(input.incidentId),
         );
+  const settings = await readFramePatientSettings(ctx.db, frameOperationId);
+  if (!offeredKinds(settings).includes(kind)) {
+    throw new ValidationError(KIND_NOT_OFFERED);
+  }
+  const extraFields = extraFieldsFor(settings, kind);
   const version = await readCurrentTemplateVersion(ctx.db, kind);
-  const prefill = onlyTemplateKeys(version.content, [
+  const content = withExtraFields(version.content, extraFields);
+  const prefill = onlyTemplateKeys(content, [
     ["einsatz.organisation", version.snapshot.organization],
     ...(incident ? incidentPrefill(incident) : []),
   ]);
@@ -463,8 +492,8 @@ export async function createRecord(
     await tx.query(
       `INSERT INTO patient.records
          (id, frame_operation_id, number, created_by, kind,
-          template_version_id, incident_id, late_entry)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          template_version_id, extra_fields, incident_id, late_entry)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         id,
         frameOperationId,
@@ -472,6 +501,7 @@ export async function createRecord(
         actor.name,
         kind,
         version.id,
+        JSON.stringify(extraFields),
         incident?.id ?? null,
         lateEntry,
       ],
@@ -797,7 +827,7 @@ async function detailOf(
     frameOperationId,
     createdBy: row.created_by,
     closedBy: row.closed_by,
-    template: await requireVersion(ctx.db, row.template_version_id),
+    template: await recordTemplate(ctx.db, row),
     incident,
     values,
     versions,
@@ -875,7 +905,7 @@ export async function saveRecordValues(
   return ctx.pdb.transaction(async (tx) => {
     const { row, access } = await lockForDevice(tx, device, recordId, now);
     if (!access.write) throw new ValidationError(NOT_WRITABLE);
-    const template = await requireVersion(ctx.db, row.template_version_id);
+    const template = await recordTemplate(ctx.db, row);
     const items = templateItems(template.content);
     const seen = new Set<string>();
     const normalized: [string, unknown][] = [];
@@ -948,7 +978,7 @@ export async function linkRecordIncident(
       [row.id, incident?.id ?? null],
     );
     if (!incident) return;
-    const template = await requireVersion(ctx.db, row.template_version_id);
+    const template = await recordTemplate(ctx.db, row);
     const record = { id: row.id, frameOperationId: row.frame_operation_id };
     const { values } = currentOf(await readValues(tx, ctx.keys, record));
     const prefill = onlyTemplateKeys(
@@ -1016,7 +1046,7 @@ export async function closeRecord(
   const number = await ctx.pdb.transaction(async (tx) => {
     const { row, access } = await lockForDevice(tx, device, recordId, now);
     if (!access.write) throw new ValidationError(NOT_WRITABLE);
-    const template = await requireVersion(ctx.db, row.template_version_id);
+    const template = await recordTemplate(ctx.db, row);
     const record = { id: row.id, frameOperationId: row.frame_operation_id };
     const { values } = currentOf(await readValues(tx, ctx.keys, record));
     const extra: [string, unknown][] =

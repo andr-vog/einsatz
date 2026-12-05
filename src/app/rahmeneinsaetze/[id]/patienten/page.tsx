@@ -7,6 +7,7 @@ import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { isUuid } from "@/server/db/uuid";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
+import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
 import {
   getPatientDb,
   patientRecordsEnabled,
@@ -29,14 +30,15 @@ import {
   createHelperCodeAsLeadAction,
   createRecordArchivesAction,
   createUhsCodeAction,
+  saveFramePatientSettingsAction,
   signOutPatientDeviceAction,
   signOutUhsDevicesAction,
 } from "../patient-actions";
 
 /**
  * Die Patientenprotokolle eines Rahmeneinsatzes für Führung und ELW: die
- * Liste ohne Inhalte, für Admin und Führung die Geräte, nach dem Ende statt
- * ihrer die Ablage als PDF/A. Kein Lesezugriff im Sinne des
+ * Liste ohne Inhalte, für Admin und Führung die Geräte und die Einstellungen
+ * des Rahmeneinsatzes, nach dem Ende statt ihrer die Ablage als PDF/A. Kein Lesezugriff im Sinne des
  * Lesezugriffs-Protokolls; den hat erst das Herunterladen.
  */
 export default async function PatientenUebersichtPage({
@@ -60,6 +62,7 @@ export default async function PatientenUebersichtPage({
   });
   const leads = hasRight(user.role, "einsätze-führen") && !closed;
   const devices = leads ? await listPatientDevices(db, id) : [];
+  const settings = leads ? await readFramePatientSettings(db, id) : null;
   const item = (d: (typeof devices)[number]) => ({
     id: d.id,
     label:
@@ -96,6 +99,12 @@ export default async function PatientenUebersichtPage({
               onCreateMissing: createRecordArchivesAction.bind(null, id),
             }
           : null
+      }
+      settings={
+        settings && {
+          settings,
+          onSave: saveFramePatientSettingsAction.bind(null, id),
+        }
       }
       devices={
         leads

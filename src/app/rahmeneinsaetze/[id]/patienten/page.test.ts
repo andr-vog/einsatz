@@ -114,6 +114,10 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     expect(props.devices?.helpers).toMatchObject([
       { label: "Helfergerät 1 · Max Muster" },
     ]);
+    expect(props.settings?.settings).toEqual({
+      disabledKinds: [],
+      extraFields: [],
+    });
   });
 
   it("shows an admin only the list while the Rahmeneinsatz runs", async () => {
@@ -137,6 +141,7 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
 
     expect(props.canRead).toBe(true);
     expect(props.devices).toBeNull();
+    expect(props.settings).toBeNull();
   });
 
   it("offers the Führung no Ablage while the Rahmeneinsatz runs", async () => {
@@ -158,6 +163,7 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
       zipHref: `/rahmeneinsaetze/${op.id}/patienten/ablage`,
     });
     expect(before.devices).toBeNull();
+    expect(before.settings).toBeNull();
 
     await createRecordArchives(
       testPatientContext(db, state.keys as never),

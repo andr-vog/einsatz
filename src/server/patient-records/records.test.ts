@@ -11,6 +11,7 @@ import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
 import { freshDb } from "@/test/db";
+import { saveFramePatientSettings } from "./frame-settings";
 import { fileKeyStore } from "./key-store";
 import {
   createHelperCode,
@@ -29,6 +30,7 @@ import {
   createRecord,
   HELPER_ACCESS_AFTER_MS,
   handOverRecord,
+  KIND_NOT_OFFERED,
   linkRecordIncident,
   listRecords,
   NOT_WRITABLE,
@@ -273,6 +275,112 @@ describe("createRecord", () => {
     expect(old?.template.version).toBe(1);
     expect(renewed?.template.version).toBe(2);
     expect(renewed?.template.content.sections[0].title).toBe("Neu");
+  });
+});
+
+describe("Konfiguration je Rahmeneinsatz", () => {
+  const laeufer = {
+    kind: "custom",
+    id: "eigen-re-laeufer",
+    type: "text",
+    label: "Läufernummer",
+    required: true,
+    choices: [],
+    kinds: ["patientenprotokoll"],
+  };
+
+  it("rejects a Protokollart switched off in the Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const device = await uhsDevice(db, uhs1.id);
+    await saveFramePatientSettings(db, {
+      frameOperationId: op.id,
+      settings: { disabledKinds: ["verzichtserklaerung"], extraFields: [] },
+      actor: "chef",
+    });
+
+    await expect(
+      createRecord(ctx, device, { kind: "verzichtserklaerung" }),
+    ).rejects.toThrow(KIND_NOT_OFFERED);
+    await createRecord(ctx, device, { kind: "patientenprotokoll" });
+  });
+
+  it("adds the extra fields in front, stores their values and requires them on closing", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const device = await uhsDevice(db, uhs1.id);
+    await saveFramePatientSettings(db, {
+      frameOperationId: op.id,
+      settings: { disabledKinds: [], extraFields: [laeufer] },
+      actor: "chef",
+    });
+    const { id } = await createRecord(ctx, device, {
+      kind: "patientenprotokoll",
+    });
+    await createRecord(ctx, device, { kind: "einfaches-ereignis" });
+
+    const record = await readRecord(ctx, asDevice(device), 1);
+    expect(record?.template.content.sections[0]).toEqual({
+      id: "rahmeneinsatz",
+      title: "Angaben zum Rahmeneinsatz",
+      items: [
+        {
+          kind: "custom",
+          id: "eigen-re-laeufer",
+          type: "text",
+          label: "Läufernummer",
+          required: true,
+          choices: [],
+        },
+      ],
+    });
+    const other = await readRecord(ctx, asDevice(device), 2);
+    expect(
+      other?.template.content.sections.map((section) => section.id),
+    ).not.toContain("rahmeneinsatz");
+
+    await expect(
+      closeRecord(ctx, device, id, { closure: "entlassung" }),
+    ).rejects.toThrow("Läufernummer");
+    await saveRecordValues(ctx, device, id, [
+      { key: "eigen-re-laeufer", value: "1234", base: null },
+    ]);
+    expect((await readRecord(ctx, asDevice(device), 1))?.values).toMatchObject({
+      "eigen-re-laeufer": "1234",
+    });
+  });
+
+  it("keeps the extra fields a record was created with when the configuration changes", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const device = await uhsDevice(db, uhs1.id);
+    await saveFramePatientSettings(db, {
+      frameOperationId: op.id,
+      settings: { disabledKinds: [], extraFields: [laeufer] },
+      actor: "chef",
+    });
+    const { id } = await createRecord(ctx, device, {
+      kind: "patientenprotokoll",
+    });
+    await saveFramePatientSettings(db, {
+      frameOperationId: op.id,
+      settings: { disabledKinds: [], extraFields: [] },
+      actor: "chef",
+    });
+    await createRecord(ctx, device, { kind: "patientenprotokoll" });
+
+    const kept = await readRecord(ctx, asDevice(device), 1);
+    expect(kept?.template.content.sections[0].id).toBe("rahmeneinsatz");
+    await saveRecordValues(ctx, device, id, [
+      { key: "eigen-re-laeufer", value: "77", base: null },
+    ]);
+    const fresh = await readRecord(ctx, asDevice(device), 2);
+    expect(fresh?.template.content.sections[0].id).not.toBe("rahmeneinsatz");
+    await expect(
+      db.query("UPDATE patient.records SET extra_fields = '[]' WHERE id = $1", [
+        id,
+      ]),
+    ).rejects.toThrow("lassen sich nicht ändern");
   });
 });
 

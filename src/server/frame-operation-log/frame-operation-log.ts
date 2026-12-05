@@ -43,6 +43,7 @@ export type FrameOperationLogKind =
   | "patientenprotokolle-abgelegt"
   | "patientenablage-fehlgeschlagen"
   | "patientenprotokolle-gelöscht"
+  | "patientenprotokoll-konfiguriert"
   | "abschnitt-angelegt"
   | "abschnitt-umbenannt"
   | "dienst-vorbereitet"
