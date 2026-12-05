@@ -40,6 +40,14 @@ describe("snapshotDb", () => {
     expect(await snapshotDb(db)).not.toEqual(before);
   });
 
+  it("covers the tables of the patient schema", async () => {
+    const db = await freshDb();
+
+    expect(Object.keys(await snapshotDb(db))).toEqual(
+      expect.arrayContaining(["patient.records", "patient.read_log"]),
+    );
+  });
+
   it("leaves out the applied migrations", async () => {
     const db = await freshDb();
 

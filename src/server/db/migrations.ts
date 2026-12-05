@@ -78,7 +78,8 @@ export async function grantPatientAccess(db: Db, role: string): Promise<void> {
     `GRANT USAGE ON SCHEMA patient TO ${role};
      GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA patient TO ${role};
      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA patient TO ${role};
-     REVOKE UPDATE ON patient.read_log FROM ${role};`,
+     REVOKE UPDATE ON patient.read_log, patient.record_values,
+       patient.record_addenda FROM ${role};`,
   );
 }
 

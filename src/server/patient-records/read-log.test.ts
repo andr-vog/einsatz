@@ -4,6 +4,7 @@ import type { Db } from "@/server/db/db";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
 import { listRecordReads, logRecordRead } from "./read-log";
+import { readCurrentTemplateVersion } from "./templates";
 
 async function recordIn(db: Db) {
   const op = await insertFrameOperation(db, {
@@ -12,9 +13,14 @@ async function recordIn(db: Db) {
   });
   const id = randomUUID();
   await db.query(
-    `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
-     VALUES ($1, $2, 1, 'anna')`,
-    [id, op.id],
+    `INSERT INTO patient.records
+       (id, frame_operation_id, number, created_by, kind, template_version_id)
+     VALUES ($1, $2, 1, 'anna', 'patientenprotokoll', $3)`,
+    [
+      id,
+      op.id,
+      (await readCurrentTemplateVersion(db, "patientenprotokoll")).id,
+    ],
   );
   return { op, id };
 }

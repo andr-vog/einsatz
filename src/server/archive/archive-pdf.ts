@@ -42,6 +42,8 @@ const TYPE_LABELS: Record<JournalEntryType, string> = {
   "besatzung-geändert": "automatisch: Besatzung",
   "fahrzeug-angenommen": "automatisch: Bereitstellungsraum",
   "fahrzeug-abgegangen": "automatisch: Bereitstellungsraum",
+  "patient-aufgenommen": "automatisch: Patientenprotokoll",
+  "patient-übergeben": "automatisch: Patientenprotokoll",
 };
 
 const BERLIN = new Intl.DateTimeFormat("de-DE", {
