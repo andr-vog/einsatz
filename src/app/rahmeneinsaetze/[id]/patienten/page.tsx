@@ -7,7 +7,10 @@ import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { isUuid } from "@/server/db/uuid";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
-import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
+import {
+  getPatientDb,
+  patientRecordsEnabled,
+} from "@/server/patient-records/patient-db";
 import {
   deviceName,
   listPatientDevices,
@@ -16,6 +19,7 @@ import {
   patientContext,
   sessionMaySeePatients,
 } from "@/server/patient-records/patient-session";
+import { listRecordArchives } from "@/server/patient-records/record-archives";
 import {
   listRecords,
   userReadsRecords,
@@ -23,6 +27,7 @@ import {
 import { listStations } from "@/server/strength/stations";
 import {
   createHelperCodeAsLeadAction,
+  createRecordArchivesAction,
   createUhsCodeAction,
   signOutPatientDeviceAction,
   signOutUhsDevicesAction,
@@ -30,8 +35,9 @@ import {
 
 /**
  * Die Patientenprotokolle eines Rahmeneinsatzes für Führung und ELW: die
- * Liste ohne Inhalte, für Admin und Führung die Geräte. Kein Lesezugriff im
- * Sinne des Lesezugriffs-Protokolls.
+ * Liste ohne Inhalte, für Admin und Führung die Geräte, nach dem Ende statt
+ * ihrer die Ablage als PDF/A. Kein Lesezugriff im Sinne des
+ * Lesezugriffs-Protokolls; den hat erst das Herunterladen.
  */
 export default async function PatientenUebersichtPage({
   params,
@@ -62,6 +68,10 @@ export default async function PatientenUebersichtPage({
         : `${deviceName(d)} · ${d.holderName ?? ""}`,
     lastUsedAt: d.lastUsedAt.toISOString(),
   });
+  const archives =
+    closed && userReadsRecords(user.role, true)
+      ? await listRecordArchives(getPatientDb(), id)
+      : null;
   const stations = leads
     ? (await listStations(db, id)).filter((s) => s.kind === "uhs")
     : [];
@@ -72,6 +82,21 @@ export default async function PatientenUebersichtPage({
       frameOperationName={frameOperation.name}
       records={records.map(toRecordListItem)}
       canRead={userReadsRecords(user.role, closed)}
+      ablage={
+        archives
+          ? {
+              archives: archives.map((a) => ({
+                number: a.number,
+                href: `/rahmeneinsaetze/${id}/patienten/${a.number}/pdf`,
+                sha256: a.sha256,
+                size: a.size,
+              })),
+              missing: records.length - archives.length,
+              zipHref: `/rahmeneinsaetze/${id}/patienten/ablage`,
+              onCreateMissing: createRecordArchivesAction.bind(null, id),
+            }
+          : null
+      }
       devices={
         leads
           ? {

@@ -953,7 +953,11 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
         ),
       ).toBeNull();
       expect(
-        await asRole(db, patient, "UPDATE patient.record_archives SET pdf = 'x'"),
+        await asRole(
+          db,
+          patient,
+          "UPDATE patient.record_archives SET pdf = 'x'",
+        ),
       ).toMatch(/permission denied/);
     });
     await insertArchive(db, record);
@@ -1066,9 +1070,11 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
       expect(await count(recentRecord), table).toBe(1);
     }
     expect(
-      (await db.query("SELECT 1 FROM patient.records WHERE id = $1", [
-        runningRecord,
-      ])).rows,
+      (
+        await db.query("SELECT 1 FROM patient.records WHERE id = $1", [
+          runningRecord,
+        ])
+      ).rows,
     ).toHaveLength(1);
     // Der Rahmeneinsatz selbst bleibt, nur die Patientendaten gehen.
     expect(

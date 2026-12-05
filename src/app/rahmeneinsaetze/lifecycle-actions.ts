@@ -12,12 +12,16 @@ import {
   openPreparedFrameOperation,
 } from "@/server/frame-operations/frame-operation-lifecycle";
 import { expandToFrameOperation } from "@/server/incidents/single-incident";
+import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
+import { patientContext } from "@/server/patient-records/patient-session";
+import { createRecordArchives } from "@/server/patient-records/record-archives";
 import { ValidationError } from "@/server/validation";
 import { frameOperationAction } from "./[id]/frame-operation-action";
 
 /**
  * Schließt einen Rahmeneinsatz endgültig ab und erzeugt gleich danach sein
- * Archiv-PDF. Scheitert nur das Archiv, bleibt er abgeschlossen und die
+ * Archiv-PDF und je Patientenprotokoll ein PDF/A (Spezifikation 20,
+ * Entscheidung 19). Scheitert nur das, bleibt er abgeschlossen und die
  * Meldung sagt, dass es sich mit „Archiv erzeugen“ nachholen lässt.
  */
 export async function closeFrameOperationAction(
@@ -28,7 +32,10 @@ export async function closeFrameOperationAction(
   return createArchiveAction(frameOperationId);
 }
 
-/** „Archiv erzeugen“: holt das Archiv-PDF eines abgeschlossenen Rahmeneinsatzes nach. */
+/**
+ * „Archiv erzeugen“: holt das Archiv-PDF eines abgeschlossenen
+ * Rahmeneinsatzes und fehlende PDF/A seiner Patientenprotokolle nach.
+ */
 export async function createArchiveAction(
   frameOperationId: string,
 ): Promise<ActionResult> {
@@ -36,6 +43,9 @@ export async function createArchiveAction(
     frameOperationId,
     async (db, id, actor) => {
       await createArchive(db, id, actor);
+      if (patientRecordsEnabled()) {
+        await createRecordArchives(patientContext(), id, actor);
+      }
     },
     ARCHIVE_FAILED,
   );

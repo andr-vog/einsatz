@@ -49,6 +49,18 @@ export interface PatientDeviceManagement {
   onSignOut: (deviceId: string) => Promise<ActionResult>;
 }
 
+/**
+ * Die Ablage nach dem Ende des Rahmeneinsatzes, nur für Admin und Führung:
+ * je Protokoll ein PDF/A mit Prüfsumme, alle zusammen als ZIP.
+ */
+export interface PatientArchiveShelf {
+  archives: { number: number; href: string; sha256: string; size: number }[];
+  /** Wie viele Protokolle noch kein PDF/A haben. */
+  missing: number;
+  zipHref: string;
+  onCreateMissing: () => Promise<ActionResult>;
+}
+
 export interface PatientOverviewProps {
   frameOperationId: string;
   frameOperationName: string;
@@ -56,6 +68,7 @@ export interface PatientOverviewProps {
   /** Ob Inhalte gelesen werden dürfen; sonst nur die Liste. */
   canRead: boolean;
   devices: PatientDeviceManagement | null;
+  ablage: PatientArchiveShelf | null;
   /** Für Tests: ersetzt die Live-Verbindung. */
   eventsHook?: typeof useFrameOperationEvents;
 }
@@ -125,9 +138,86 @@ export function PatientOverview(props: PatientOverviewProps) {
             ),
           )}
         </Stack>
+        {props.ablage && <ArchiveShelf {...props.ablage} />}
         {props.devices && <DeviceManagement {...props.devices} />}
       </Stack>
     </Container>
+  );
+}
+
+function ArchiveShelf(props: PatientArchiveShelf) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Paper withBorder p="md">
+      <Stack gap="sm">
+        <Title order={2} size="h4">
+          Ablage (PDF/A)
+        </Title>
+        <Text size="sm" c="dimmed">
+          Je Protokoll ein PDF/A mit Unterschriften zur revisionssicheren Ablage
+          außerhalb der Anwendung. Jedes Herunterladen steht im
+          Lesezugriffs-Protokoll. Die Anwendung löscht die Protokolle 10 Jahre
+          nach dem Ende des Rahmeneinsatzes.
+        </Text>
+        <ErrorAlert error={error} onClose={() => setError(null)} />
+        {props.missing > 0 && (
+          <Group justify="space-between">
+            <Text size="sm">
+              {props.missing === 1
+                ? "1 Protokoll hat noch kein PDF/A."
+                : `${props.missing} Protokolle haben noch kein PDF/A.`}
+            </Text>
+            <Button
+              size="xs"
+              loading={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const result = await props.onCreateMissing();
+                  if (result.error) setError(result.error);
+                  else router.refresh();
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              PDF/A erzeugen
+            </Button>
+          </Group>
+        )}
+        {props.archives.length > 0 && (
+          <>
+            <Group>
+              <Button component="a" href={props.zipHref} variant="default">
+                Alle als ZIP herunterladen
+              </Button>
+            </Group>
+            <Table fz="sm">
+              <Table.Tbody>
+                {props.archives.map((a) => (
+                  <Table.Tr key={a.number}>
+                    <Table.Td>
+                      <a href={a.href}>{recordLabel(a.number)}</a>
+                    </Table.Td>
+                    <Table.Td>{Math.ceil(a.size / 1024)} KB</Table.Td>
+                    <Table.Td
+                      style={{
+                        fontFamily: "monospace",
+                        wordBreak: "break-all",
+                      }}
+                    >
+                      SHA-256 {a.sha256}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </>
+        )}
+      </Stack>
+    </Paper>
   );
 }
 

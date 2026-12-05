@@ -4,9 +4,18 @@ import type { Db } from "@/server/db/db";
 // IO-/Trust-Grenzen faken, damit die echte Action-Logik unverändert läuft.
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
+  keys: undefined as unknown,
   token: undefined as string | undefined,
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => state.db,
+  patientRecordsEnabled: () => true,
+}));
+vi.mock("@/server/patient-records/key-store", async (original) => ({
+  ...(await original<object>()),
+  patientKeyStore: () => state.keys,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
@@ -25,10 +34,14 @@ vi.mock("next/navigation", async (original) => ({
 
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import {
   findPatientDevice,
+  type PatientDevice,
   redeemPatientCode,
 } from "@/server/patient-records/patient-devices";
+import { listRecordArchives } from "@/server/patient-records/record-archives";
+import { createRecord } from "@/server/patient-records/records";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -37,12 +50,19 @@ import {
 } from "@/test/action-checks";
 import { INVALID_ID, NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { aUhs, signInHelperDevice } from "@/test/patient-device";
+import {
+  aUhs,
+  signInHelperDevice,
+  signInUhsDevice,
+  testKeyStore,
+  testPatientContext,
+} from "@/test/patient-device";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./patient-actions";
 
 const {
   createHelperCodeAsLeadAction,
+  createRecordArchivesAction,
   createUhsCodeAction,
   signOutPatientDeviceAction,
   signOutUhsDevicesAction,
@@ -54,6 +74,7 @@ const actAs: ActAs = async (caller) => {
 
 beforeEach(async () => {
   state.db = await freshDb();
+  state.keys = testKeyStore();
   state.token = undefined;
 });
 
@@ -61,6 +82,7 @@ expectEveryActionRequiresLogin(actions, {
   actAs,
   leadOnly: [
     "createHelperCodeAsLeadAction",
+    "createRecordArchivesAction",
     "createUhsCodeAction",
     "signOutPatientDeviceAction",
     "signOutUhsDevicesAction",
@@ -95,6 +117,16 @@ expectBadCallsRejected(
         signOutPatientDeviceAction(NOT_A_UUID),
       ),
     ],
+    createRecordArchivesAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        createRecordArchivesAction(NOT_A_UUID),
+      ),
+      rejects(
+        "a Rahmeneinsatz that is still running",
+        "Das PDF/A der Patientenprotokolle entsteht erst nach dem Ende des Rahmeneinsatzes.",
+        (f) => createRecordArchivesAction(f.frameOperationId),
+      ),
+    ],
   },
   { db, actAs },
 );
@@ -106,6 +138,7 @@ expectForeignObjectsRejected(
     signOutUhsDevicesAction: "takes no Rahmeneinsatz-ID",
     createHelperCodeAsLeadAction: "takes only the Rahmeneinsatz-ID",
     signOutPatientDeviceAction: "takes no Rahmeneinsatz-ID",
+    createRecordArchivesAction: "takes only the Rahmeneinsatz-ID",
   },
   { db, actAs },
 );
@@ -160,5 +193,30 @@ describe("patient device actions", () => {
     await expect(
       signOutPatientDeviceAction(device?.id ?? ""),
     ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
+  });
+});
+
+describe("createRecordArchivesAction", () => {
+  it("makes the missing PDF/A of a closed Rahmeneinsatz in the name of the user", async () => {
+    state.token = await signInAs(db(), "chef");
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const device = (await findPatientDevice(
+      db(),
+      await signInUhsDevice(db(), await aUhs(db(), op.id)),
+    )) as PatientDevice;
+    await createRecord(testPatientContext(db(), state.keys as never), device, {
+      kind: "einfaches-ereignis",
+    });
+    await closeFrameOperation(db(), op.id, "chef");
+
+    expect(await createRecordArchivesAction(op.id)).toEqual({});
+    expect(
+      (await listRecordArchives(db(), op.id)).map((a) => a.number),
+    ).toEqual([1]);
+    expect(
+      (await listLogEntries(db(), op.id)).find(
+        (e) => e.kind === "patientenprotokolle-abgelegt",
+      ),
+    ).toMatchObject({ actor: "chef" });
   });
 });

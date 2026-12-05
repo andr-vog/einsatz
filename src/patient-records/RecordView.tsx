@@ -18,24 +18,22 @@ import { type ReactNode, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import {
-  GCS,
-  gcsSum,
-  SAMPLER,
-  VITAL_SIGNS,
-  XABCDE,
-  type XabcdeAssessment,
-} from "./blocks";
-import { CLOSURE_LABELS, recordLabel } from "./closures";
-import {
-  BodyOutline,
   bodyMapOf,
   declarationOf,
+  GCS,
+  gcsSum,
   measuresOf,
+  SAMPLER,
   samplerOf,
+  VITAL_SIGNS,
   vitalsColumns,
   vitalsOf,
+  XABCDE,
+  type XabcdeAssessment,
   xabcdeOf,
-} from "./RecordBlocks";
+} from "./blocks";
+import { CLOSURE_LABELS, recordLabel } from "./closures";
+import { BodyOutline } from "./RecordBlocks";
 import type { RecordData } from "./record-data";
 import { ageOn, formatDateTime, formatValue, timeOfDay } from "./record-format";
 import { isEmptyValue, isSignature, itemKey, itemType } from "./record-values";

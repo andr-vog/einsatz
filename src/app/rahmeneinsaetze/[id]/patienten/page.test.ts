@@ -38,10 +38,12 @@ import type { PatientOverview } from "@/patient-records/PatientOverview";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import {
   findPatientDevice,
   type PatientDevice,
 } from "@/server/patient-records/patient-devices";
+import { createRecordArchives } from "@/server/patient-records/record-archives";
 import { createRecord } from "@/server/patient-records/records";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
@@ -135,6 +137,44 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
 
     expect(props.canRead).toBe(true);
     expect(props.devices).toBeNull();
+  });
+
+  it("offers the Führung no Ablage while the Rahmeneinsatz runs", async () => {
+    await actAs("fuehrung");
+    const { op } = await aFrameOperationWithRecord();
+
+    expect((await visit(op.id)).props.ablage).toBeNull();
+  });
+
+  it("offers admin and Führung the PDF/A after the end, with checksums and what is missing", async () => {
+    await actAs("admin");
+    const { op } = await aFrameOperationWithRecord();
+    await closeFrameOperation(db, op.id, "chef");
+
+    const before = (await visit(op.id)).props;
+    expect(before.ablage).toMatchObject({
+      archives: [],
+      missing: 1,
+      zipHref: `/rahmeneinsaetze/${op.id}/patienten/ablage`,
+    });
+    expect(before.devices).toBeNull();
+
+    await createRecordArchives(
+      testPatientContext(db, state.keys as never),
+      op.id,
+      "chef",
+    );
+    const { ablage } = (await visit(op.id)).props;
+    expect(ablage).toMatchObject({
+      missing: 0,
+      archives: [
+        {
+          number: 1,
+          href: `/rahmeneinsaetze/${op.id}/patienten/1/pdf`,
+          sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+        },
+      ],
+    });
   });
 
   it("is not found for an unknown Rahmeneinsatz", async () => {

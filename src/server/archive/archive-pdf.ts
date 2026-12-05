@@ -13,7 +13,12 @@ import type {
 /** Die PDF/A-Stufe des Archivs: Schriften eingebettet, Farbprofil, XMP. */
 export const ARCHIVE_PDFA = "PDF/A-2b";
 
-const FONTS_DIR = join(process.cwd(), "src/server/archive/fonts");
+/** Die eingebetteten Schriften (Liberation Sans), auch für das PDF/A eines Patientenprotokolls. */
+export const ARCHIVE_FONTS_DIR = join(
+  process.cwd(),
+  "src/server/archive/fonts",
+);
+const FONTS_DIR = ARCHIVE_FONTS_DIR;
 const REGULAR = "Regular";
 const BOLD = "Bold";
 
