@@ -26,7 +26,8 @@ export const isRole = (value: unknown): value is Role =>
 /**
  * Was eine Rolle in der vollen Anwendung darf. „einsätze-mitarbeiten“ heißt
  * für Mitarbeit: nur in zugewiesenen Rahmeneinsätzen ({@link mayWorkInFrameOperation}).
- * Einsatzleiter mobil hat hier kein Recht; seine Ansicht kommt mit Backlog 05.
+ * Einsatzleiter mobil hat hier kein Recht; die Mobilansicht unter `/m` prüft
+ * ihre Rolle selbst.
  */
 const RIGHTS = {
   "nutzer-verwalten": ["admin"],
