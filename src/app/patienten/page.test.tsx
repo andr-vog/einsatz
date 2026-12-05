@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "@/server/db/db";
+
+const state = vi.hoisted(() => ({
+  db: undefined as unknown,
+  keys: undefined as unknown,
+  cookies: new Map<string, string>(),
+}));
+vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => state.db,
+  patientRecordsEnabled: () => true,
+}));
+vi.mock("@/server/patient-records/key-store", async (original) => ({
+  ...(await original<object>()),
+  patientKeyStore: () => state.keys,
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => {
+      const value = state.cookies.get(name);
+      return value === undefined ? undefined : { value };
+    },
+  }),
+}));
+
+import type { ComponentProps, ReactElement } from "react";
+import type { DeviceHome } from "@/patient-records/DeviceHome";
+import { LockScreen } from "@/patient-records/DevicePages";
+import type { DeviceShell } from "@/patient-records/DeviceShell";
+import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { createIncident } from "@/server/incidents/incidents";
+import { findPatientDevice } from "@/server/patient-records/patient-devices";
+import { createRecord } from "@/server/patient-records/records";
+import { freshDb } from "@/test/db";
+import { expectPageRequiresPatientDevice } from "@/test/page-checks";
+import {
+  aUhs,
+  PATIENT_COOKIE,
+  signInHelperDevice,
+  signInUhsDevice,
+  testKeyStore,
+  testPatientContext,
+} from "@/test/patient-device";
+import { signIn } from "@/test/sign-in";
+import Page from "./page";
+
+const db = () => state.db as Db;
+
+beforeEach(async () => {
+  state.db = await freshDb();
+  state.keys = testKeyStore();
+  state.cookies.clear();
+});
+
+expectPageRequiresPatientDevice(Page, {
+  signOut: async () => {
+    state.cookies.clear();
+    state.cookies.set("einsatz_session", await signIn(db(), "fuehrung"));
+  },
+});
+
+type Shell = ReactElement<
+  ComponentProps<typeof DeviceShell> & {
+    children: ReactElement<ComponentProps<typeof DeviceHome>>;
+  }
+>;
+
+describe("PatientenPage", () => {
+  it("shows only the lock screen on a locked UHS-Gerät", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    state.cookies.set(
+      PATIENT_COOKIE,
+      await signInUhsDevice(db(), stationId, null),
+    );
+
+    const shown = (await Page()) as ReactElement<{ deviceLabel: string }>;
+
+    expect(shown.type).toBe(LockScreen);
+    expect(shown.props.deviceLabel).toBe("UHS 1 · UHS-Gerät 1");
+  });
+
+  it("shows an unlocked UHS-Gerät its records, the open Einsätze with number and Stichwort and the helper QR code", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer gestürzt, Herr Maier",
+      keyword: "RD 1",
+      actor: "anna",
+    });
+    const token = await signInUhsDevice(db(), stationId);
+    state.cookies.set(PATIENT_COOKIE, token);
+    const device = await findPatientDevice(db(), token);
+    if (!device) throw new Error("kein Gerät");
+    await createRecord(testPatientContext(db(), state.keys as never), device, {
+      kind: "patientenprotokoll",
+    });
+
+    const shell = (await Page()) as Shell;
+
+    expect(shell.props).toMatchObject({
+      deviceLabel: "UHS 1 · UHS-Gerät 1",
+      operator: "Anna",
+      frameOperationName: "Stadtlauf",
+      locks: true,
+    });
+    const home = shell.props.children.props;
+    expect(home.records).toMatchObject([
+      { number: 1, kindLabel: "Patientenprotokoll", status: "offen" },
+    ]);
+    expect(home.incidents).toEqual([
+      { id: expect.any(String), label: "E 1 RD 1" },
+    ]);
+    expect(home.onCreateHelperCode).toBeDefined();
+  });
+
+  it("shows a Helfergerät no lock and no helper QR code", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+
+    const shell = (await Page()) as Shell;
+
+    expect(shell.props).toMatchObject({
+      deviceLabel: "Helfer 1 · Max Muster",
+      locks: false,
+    });
+    expect(shell.props.children.props.onCreateHelperCode).toBeUndefined();
+  });
+});
