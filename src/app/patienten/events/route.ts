@@ -14,7 +14,10 @@ const LIVE_CONNECTIONS_PER_PATIENT_DEVICE = 5;
  */
 export async function GET() {
   const token = await patientDeviceToken();
-  const device = token ? await findPatientDevice(getDb(), token) : null;
+  // Die Live-Verbindung ist keine Benutzung: Sie hält das Gerät nicht angemeldet.
+  const find = (t: string) =>
+    findPatientDevice(getDb(), t, new Date(), { use: false });
+  const device = token ? await find(token) : null;
   if (!token || !device) {
     return new NextResponse("Kein Zugang", { status: 403 });
   }
@@ -28,8 +31,7 @@ export async function GET() {
   return frameOperationEventStream({
     subscribe: (notify) =>
       subscribeFrameOperation(device.frameOperationId, notify),
-    stillAllowed: async () =>
-      (await findPatientDevice(getDb(), token))?.id === device.id,
+    stillAllowed: async () => (await find(token))?.id === device.id,
     onClose: release,
   });
 }

@@ -4,9 +4,11 @@ import type { Db } from "@/server/db/db";
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
   cookies: new Map<string, string>(),
+  headers: {} as Record<string, string>,
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(state.headers),
   cookies: async () => ({
     get: (name: string) => {
       const value = state.cookies.get(name);
@@ -43,5 +45,22 @@ describe("GET /patienten/events", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/event-stream");
     await response.body?.cancel();
+  });
+
+  it("does not count as use, so an open page does not keep the device signed in", async () => {
+    const db = state.db as Db;
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db, op.id));
+    await db.query(
+      "UPDATE patient_devices SET last_used_at = now() - interval '2 hours'",
+    );
+
+    const response = await route.GET();
+    await response.body?.cancel();
+
+    const { rows } = await db.query<{ idle: boolean }>(
+      "SELECT last_used_at < now() - interval '1 hour' AS idle FROM patient_devices",
+    );
+    expect(rows).toEqual([{ idle: true }]);
   });
 });
