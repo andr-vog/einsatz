@@ -10,6 +10,7 @@ import {
   deployVehicle,
   setVehicleStatus,
 } from "@/server/vehicles/frame-operation-vehicles";
+import { backdateClosing } from "@/test/closing";
 import { freshDb } from "@/test/db";
 import { journalAndStrengthIn } from "@/test/frame-operation-fixture";
 import { signIn } from "@/test/sign-in";
@@ -30,10 +31,7 @@ const anOperation = (
 
 async function closedHoursAgo(db: Db, id: string, hours: number) {
   await closeFrameOperation(db, id, "anna");
-  await db.query(
-    "UPDATE frame_operations SET closed_at = now() - make_interval(hours => $2) WHERE id = $1",
-    [id, hours],
-  );
+  await backdateClosing(db, id, `${hours} hours`);
 }
 
 describe("listMobileFrameOperations", () => {

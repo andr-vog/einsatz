@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
+import { backdateClosing } from "@/test/closing";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
@@ -121,9 +122,7 @@ describe("mobile Rahmeneinsatz page", () => {
 
   it("sends a Rahmeneinsatz closed more than 24 hours ago back to the overview", async () => {
     await closeFrameOperation(db, frameOperationId);
-    await db.query(
-      "UPDATE frame_operations SET closed_at = now() - interval '25 hours'",
-    );
+    await backdateClosing(db, frameOperationId, "25 hours");
     await expect(visit()).rejects.toMatchObject({ redirectTo: "/m" });
   });
 

@@ -4,6 +4,7 @@ import { insertUser } from "@/server/auth/users";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { readCurrentTemplateVersion } from "@/server/patient-records/templates";
 import { resolveViewAccess } from "@/server/viewlinks/view-links";
+import { backdateClosing } from "@/test/closing";
 import { emptyDb, freshDb } from "@/test/db";
 import type { Db, Queryable } from "./db";
 import {
@@ -926,11 +927,13 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
       [record],
     );
 
-  const closeFrameOperation = (db: Db, id: string, closedAt = "now()") =>
-    db.query(
-      `UPDATE frame_operations SET status = 'closed', closed_at = ${closedAt} WHERE id = $1`,
+  const closeFrameOperation = async (db: Db, id: string, ago?: string) => {
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
       [id],
     );
+    if (ago) await backdateClosing(db, id, ago);
+  };
 
   it("takes the PDF/A of a record only once its Rahmeneinsatz is closed, once, and keeps it unchanged", async () => {
     const db = await freshDb();
@@ -1012,16 +1015,8 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
         [record],
       );
     }
-    await closeFrameOperation(
-      db,
-      old.id,
-      "now() - interval '10 years' - interval '1 day'",
-    );
-    await closeFrameOperation(
-      db,
-      recent.id,
-      "now() - interval '10 years' + interval '1 day'",
-    );
+    await closeFrameOperation(db, old.id, "10 years 1 day");
+    await closeFrameOperation(db, recent.id, "10 years -1 day");
     await insertArchive(db, oldRecord);
     await insertArchive(db, recentRecord);
 
@@ -1218,6 +1213,45 @@ describe("protection beside the application (Security-Audit 2, N4)", () => {
         op.id,
       ]),
     ).rejects.toThrow(/abgeschlossen/);
+  });
+
+  it("sets when a Rahmeneinsatz ended itself and keeps it: the deadline for deleting Patientenprotokolle hangs on it", async () => {
+    const db = await freshDb();
+    const { op } = await frameOperationWithEntry(db);
+    const endedAt = async () =>
+      (
+        await db.query<{ ago: number }>(
+          "SELECT extract(epoch FROM now() - closed_at)::int AS ago FROM frame_operations WHERE id = $1",
+          [op.id],
+        )
+      ).rows[0].ago;
+
+    await db.query(
+      "UPDATE frame_operations SET closed_at = now() - interval '11 years' WHERE id = $1",
+      [op.id],
+    );
+    expect(await endedAt()).toBeNull();
+
+    await db.query(
+      `UPDATE frame_operations SET status = 'closed',
+              closed_at = now() - interval '11 years' WHERE id = $1`,
+      [op.id],
+    );
+    expect(await endedAt()).toBeLessThan(5);
+
+    for (const closedAt of [
+      "now() - interval '11 years'",
+      "NULL",
+      "now() + interval '1 year'",
+    ]) {
+      await expect(
+        db.query(
+          `UPDATE frame_operations SET closed_at = ${closedAt} WHERE id = $1`,
+          [op.id],
+        ),
+        closedAt,
+      ).rejects.toThrow(/endete/);
+    }
   });
 
   it("keeps a revoked Ansichtslink revoked", async () => {
