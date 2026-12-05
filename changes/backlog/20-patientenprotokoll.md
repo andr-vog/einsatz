@@ -181,6 +181,18 @@ Technische Seite; die Rechtsfragen klärt der Datenschutzbeauftragte. Erst wenn 
 9. **Kein Abfluss an Dritte.** Fundort und Adresse eines Patienten gehen nicht an Photon, What3Words oder MapTiler. Die Ortssuche in Patientenfeldern ist gesperrt oder läuft über einen selbst betriebenen Dienst; der Gerätestandort als Koordinate ist erlaubt.
 10. **Verfügbarkeit und Anmeldung.** Die Anmeldung darf sich von außen weder blockieren noch erschöpfen lassen (Audit-Funde M1 und M2). Zwei-Faktor ist Pflicht für Konten mit Zugriff auf Patientenprotokolle, also auch für Admin und Führung.
 
+## Stand der Umsetzung
+
+Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und Vorlagen im Admin, 3. Erfassung am Gerät, 4. Abschluss mit PDF/A, Aufbewahrung und Löschen.
+
+**Etappe 1, Unterbau** (Migrationen 063 bis 065):
+
+- Voraussetzung 3: Schema `patient` mit eigener Rolle (`PATIENT_DATABASE_URL`); die Laufzeit-Rolle kommt nicht heran, die Patientenrolle darf nicht löschen. Ohne `PATIENT_DATABASE_URL` ist das Patientenprotokoll aus.
+- Voraussetzung 2: Verschlüsselung mit einem Schlüssel je Rahmeneinsatz (AES-256-GCM, Version für die Rotation). Die Schlüssel liegen als Dateien im eigenen Volume `PATIENT_KEY_DIR`, mit `AUTH_ENCRYPTION_KEY` umhüllt (Entscheidung Andreas, 05.12.2026: Dateien statt Datenbank oder Schlüsseldienst). Mit Patientenprotokoll ist TLS zur Datenbank in Produktion Pflicht. Offen: verschlüsselte Sicherungen im Werkzeug selbst.
+- Voraussetzung 4: Lesezugriffs-Protokoll `patient.read_log`, nur anhängen.
+- Voraussetzung 8: Nach Abschluss des Rahmeneinsatzes verweigert die Datenbank neue und geänderte Protokolle.
+- Voraussetzung 10 und Entscheidung 18: Mit Patientenprotokoll gilt der zweite Faktor für alle Rollen; jede Sitzung hält fest, ob sie mit zweitem Faktor entstand.
+
 ## Offene Fragen
 
 Alle fachlichen Fragen sind entschieden (siehe „Entscheidungen“). Offen sind nur noch die Rechtsfragen beim Datenschutzbeauftragten (Voraussetzung 1).
