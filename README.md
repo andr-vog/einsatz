@@ -320,15 +320,16 @@ Ereignis sofort durch. Andere Proxys brauchen das Gleiche (bei nginx etwa
 
 ### Reverse-Proxy: Zugriffslog ohne Tokens
 
-Ansichtslinks (`/view/…`), Einrichtungslinks (`/einrichten/…`) und Raumcodes
-(`/raum/anmelden/…`) tragen ihr Token im Pfad. Caddy schreibt ohne
+Ansichtslinks (`/view/…`), Einrichtungslinks (`/einrichten/…`), Raumcodes
+(`/raum/anmelden/…`) und die Einmal-Codes der Patientengeräte
+(`/patienten/anmelden/…`) tragen ihr Token im Pfad. Caddy schreibt ohne
 `log`-Direktive kein Zugriffslog. Wer eines braucht, lässt diese Pfade darin
 kürzen, etwa mit
 
 ```caddy
 log {
 	format filter {
-		request>uri regexp ^/(view|einrichten|raum/anmelden)/[^/?]+ /$1/…
+		request>uri regexp ^/(view|einrichten|raum/anmelden|patienten/anmelden)/[^/?]+ /$1/…
 	}
 }
 ```
