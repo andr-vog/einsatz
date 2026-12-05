@@ -690,6 +690,41 @@ export async function readRecord(
   if (!access.read) return null;
 
   await logRecordRead(ctx.pdb, row.id, readerOf(viewer), now);
+  return detailOf(ctx, row, holders, access);
+}
+
+/**
+ * Ein Protokoll mit allen Inhalten, ohne Prüfung und ohne Eintrag im
+ * Lesezugriffs-Protokoll: nur für das PDF/A der Ablage, das der Server bei
+ * Ende des Rahmeneinsatzes selbst setzt (Entscheidung 19). Wer es dann
+ * herunterlädt, steht im Lesezugriffs-Protokoll.
+ */
+export async function readRecordForArchive(
+  ctx: PatientContext,
+  recordId: string,
+): Promise<RecordDetail> {
+  assertUuid(recordId);
+  const { rows } = await ctx.pdb.query<RecordRow>(
+    `SELECT ${RECORD_COLUMNS} FROM patient.records r WHERE r.id = $1`,
+    [recordId],
+  );
+  const row = rows[0];
+  if (!row) throw new ValidationError(RECORD_NOT_FOUND);
+  return detailOf(ctx, row, await holdersOf(ctx.pdb, [row.id]), {
+    read: true,
+    write: false,
+    addend: false,
+    confidential: true,
+  });
+}
+
+async function detailOf(
+  ctx: PatientContext,
+  row: RecordRow,
+  holders: HolderRow[],
+  access: RecordAccess,
+): Promise<RecordDetail> {
+  const frameOperationId = row.frame_operation_id;
   const record = { id: row.id, frameOperationId };
   let history = await readValues(ctx.pdb, ctx.keys, record);
   const hide =

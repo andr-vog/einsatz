@@ -14,8 +14,13 @@ import {
   signOutPatientDevice,
   signOutUhsDevices,
 } from "@/server/patient-records/patient-devices";
+import { patientContext } from "@/server/patient-records/patient-session";
+import { createRecordArchives } from "@/server/patient-records/record-archives";
 import { ValidationError } from "@/server/validation";
-import { changeFrameOperation } from "./frame-operation-action";
+import {
+  changeFrameOperation,
+  frameOperationAction,
+} from "./frame-operation-action";
 
 /**
  * Die Geräte des Patientenprotokolls aus Sicht der Führung (Spezifikation
@@ -115,4 +120,31 @@ export async function signOutPatientDeviceAction(
     return frameOperationId;
   });
   return error === undefined ? {} : { error };
+}
+
+/**
+ * Holt die PDF/A der Patientenprotokolle eines abgeschlossenen
+ * Rahmeneinsatzes nach, die beim Abschluss nicht entstanden sind
+ * (Entscheidung 19). Liest keine Inhalte für den Nutzer.
+ */
+export async function createRecordArchivesAction(
+  frameOperationId: string,
+): Promise<ActionResult> {
+  const result = await frameOperationAction(
+    {
+      right: "einsätze-führen",
+      frameOperation: frameOperationId,
+      whenClosed: true,
+    },
+    async (_db, user) => {
+      await createRecordArchives(
+        patientContext(),
+        frameOperationId,
+        user.username,
+      );
+      return frameOperationId;
+    },
+  );
+  if (!result.error) revalidatePatients(frameOperationId);
+  return result;
 }

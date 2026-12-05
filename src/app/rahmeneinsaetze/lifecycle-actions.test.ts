@@ -3,11 +3,21 @@ import type { Db } from "@/server/db/db";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
+  keys: undefined as unknown,
+  patients: false,
   token: undefined as string | undefined,
   revalidatedPaths: [] as string[],
 }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => state.db,
+  patientRecordsEnabled: () => state.patients,
+}));
+vi.mock("@/server/patient-records/key-store", async (original) => ({
+  ...(await original<object>()),
+  patientKeyStore: () => state.keys,
+}));
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => state.revalidatedPaths.push(path),
 }));
@@ -43,6 +53,13 @@ import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import { createSingleIncident } from "@/server/incidents/single-incident";
 import { listEntries } from "@/server/journal/journal";
 import {
+  findPatientDevice,
+  type PatientDevice,
+} from "@/server/patient-records/patient-devices";
+import { listRecordArchives } from "@/server/patient-records/record-archives";
+import * as recordPdf from "@/server/patient-records/record-pdf";
+import { createRecord } from "@/server/patient-records/records";
+import {
   type ActAs,
   expectBadCallsRejected,
   expectEveryActionRequiresLogin,
@@ -55,6 +72,12 @@ import {
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
+import {
+  aUhs,
+  signInUhsDevice,
+  testKeyStore,
+  testPatientContext,
+} from "@/test/patient-device";
 import { signIn, signInAs } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import * as actions from "./lifecycle-actions";
@@ -157,6 +180,8 @@ uploadsDirPerTest();
 
 beforeEach(async () => {
   state.db = await freshDb();
+  state.keys = testKeyStore();
+  state.patients = false;
   state.token = undefined;
   state.revalidatedPaths = [];
 });
@@ -204,6 +229,51 @@ describe("closeFrameOperationAction", () => {
     expect(await getArchiveInfo(state.db as Db, op.id)).toBeNull();
     expect(await createArchiveAction(op.id)).toEqual({});
     expect(await getArchiveInfo(state.db as Db, op.id)).not.toBeNull();
+  });
+});
+
+describe("closeFrameOperationAction with Patientenprotokollen", () => {
+  async function withRecords() {
+    const db = state.db as Db;
+    state.patients = true;
+    const op = await frameOperationWithUpload("active");
+    const ctx = testPatientContext(db, state.keys as never);
+    const token = await signInUhsDevice(db, await aUhs(db, op.id));
+    const device = (await findPatientDevice(db, token)) as PatientDevice;
+    await createRecord(ctx, device, { kind: "einfaches-ereignis" });
+    await createRecord(ctx, device, { kind: "kleines-protokoll" });
+    return op;
+  }
+
+  it("files every Patientenprotokoll as PDF/A", async () => {
+    await actAs("fuehrung");
+    const op = await withRecords();
+
+    expect(await closeFrameOperationAction(op.id)).toEqual({});
+    expect(
+      (await listRecordArchives(state.db as Db, op.id)).map((a) => a.number),
+    ).toEqual([1, 2]);
+  });
+
+  it("stays closed when the PDF/A fail, and makes the missing ones with „Archiv erzeugen“", async () => {
+    await actAs("fuehrung");
+    const op = await withRecords();
+    vi.spyOn(recordPdf, "renderRecordPdf").mockRejectedValueOnce(
+      new Error("kaputt"),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await closeFrameOperationAction(op.id)).toEqual({
+      error: ARCHIVE_FAILED,
+    });
+    expect((await getFrameOperation(state.db as Db, op.id))?.status).toBe(
+      "closed",
+    );
+    expect(await getArchiveInfo(state.db as Db, op.id)).not.toBeNull();
+    expect(await listRecordArchives(state.db as Db, op.id)).toEqual([]);
+
+    expect(await createArchiveAction(op.id)).toEqual({});
+    expect(await listRecordArchives(state.db as Db, op.id)).toHaveLength(2);
   });
 });
 

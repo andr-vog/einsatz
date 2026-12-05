@@ -35,6 +35,7 @@ import {
   RECORD_NOT_FOUND,
   type RecordViewer,
   readRecord,
+  readRecordForArchive,
   saveRecordValues,
 } from "./records";
 import {
@@ -371,6 +372,29 @@ describe("saveRecordValues", () => {
         { key: "befund.notfallsituation", value: "y", base: null },
       ]),
     ).rejects.toThrow(NOT_WRITABLE);
+  });
+});
+
+describe("readRecordForArchive", () => {
+  it("reads all contents for the PDF/A, also name and address under Erhöhte Vertraulichkeit, without a read entry", async () => {
+    const db = await freshDb();
+    const { uhs1, ctx } = await setup(db);
+    const device = await uhsDevice(db, uhs1.id);
+    const { id } = await createRecord(ctx, device, {
+      kind: "kleines-protokoll",
+    });
+    await saveRecordValues(ctx, device, id, [
+      { key: "personalien.nachname", value: "Maier", base: null },
+      { key: "personalien.vertraulich", value: true, base: null },
+    ]);
+    const record = await readRecordForArchive(ctx, id);
+    expect(record.values["personalien.nachname"]).toBe("Maier");
+    expect(record.confidentialHidden).toBe(false);
+    expect(record.holders.map((h) => h.holder)).toEqual(["UHS 1"]);
+    expect(await listRecordReads(db, id)).toEqual([]);
+    await expect(
+      readRecordForArchive(ctx, "00000000-0000-4000-8000-000000000009"),
+    ).rejects.toThrow(RECORD_NOT_FOUND);
   });
 });
 

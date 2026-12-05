@@ -586,3 +586,72 @@ export interface DeclarationValue {
   understood?: boolean;
   signature?: { image: string };
 }
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Werte eines Bausteins, auch wenn noch nichts oder Unbrauchbares gespeichert ist. */
+export function xabcdeOf(value: unknown): XabcdeValue {
+  const list =
+    isObject(value) && Array.isArray(value.assessments)
+      ? value.assessments
+      : [];
+  return { assessments: list as XabcdeAssessment[] };
+}
+
+export function vitalsOf(value: unknown): VitalsValue {
+  const v = isObject(value) ? value : {};
+  return {
+    columns: Array.isArray(v.columns)
+      ? (v.columns as VitalsValue["columns"])
+      : [],
+    rows: Array.isArray(v.rows) ? (v.rows as VitalsValue["rows"]) : [],
+    cells: isObject(v.cells) ? (v.cells as VitalsValue["cells"]) : {},
+  };
+}
+
+export function samplerOf(value: unknown): SamplerValue {
+  const v = isObject(value) ? value : {};
+  return {
+    choices: isObject(v.choices) ? (v.choices as SamplerValue["choices"]) : {},
+    notes: isObject(v.notes) ? (v.notes as SamplerValue["notes"]) : {},
+  };
+}
+
+export function measuresOf(value: unknown): MeasuresValue {
+  const v = isObject(value) ? value : {};
+  return {
+    items: Array.isArray(v.items) ? (v.items as MeasuresValue["items"]) : [],
+  };
+}
+
+export function bodyMapOf(value: unknown): BodyMapValue {
+  const v = isObject(value) ? value : {};
+  return { marks: Array.isArray(v.marks) ? (v.marks as BodyMark[]) : [] };
+}
+
+export function declarationOf(value: unknown): DeclarationValue {
+  return isObject(value) ? (value as DeclarationValue) : {};
+}
+
+/** Eine Spalte der Tabelle: eigene Messung oder eine xABCDE-Beurteilung. */
+export interface VitalsTableColumn {
+  id: string;
+  at: string;
+  fromAssessment: boolean;
+}
+
+/** Die Spalten der Messwerttabelle nach der Zeit, mit denen der Beurteilungen. */
+export function vitalsColumns(
+  vitals: VitalsValue,
+  xabcde: XabcdeValue,
+): VitalsTableColumn[] {
+  return [
+    ...vitals.columns.map((c) => ({ ...c, fromAssessment: false })),
+    ...xabcde.assessments.map((a) => ({
+      id: a.id,
+      at: a.at,
+      fromAssessment: true,
+    })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+}
