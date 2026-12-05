@@ -26,53 +26,90 @@ const fetchReturning = (make: () => Response) => {
   return { fetchTile, urls };
 };
 
-const TILE = { z: 12, x: 2170, y: 1323 };
+const TILE = { source: "basemap", z: 12, x: 2170, y: 1323 } as const;
 
 describe("parseTile", () => {
-  it("reads z/x/y with or without .png", () => {
-    expect(parseTile("12", "2170", "1323.png")).toEqual(TILE);
-    expect(parseTile("12", "2170", "1323")).toEqual(TILE);
+  it("reads source and z/x/y with or without .png", () => {
+    expect(parseTile("basemap", "12", "2170", "1323.png")).toEqual(TILE);
+    expect(parseTile("basemap", "12", "2170", "1323")).toEqual(TILE);
   });
 
   it.each([
-    ["a zoom above 19", "20", "0", "0"],
-    ["x outside the zoom level", "2", "4", "0"],
-    ["y outside the zoom level", "2", "0", "4"],
-    ["a negative number", "2", "-1", "0"],
-    ["no number", "2", "a", "0"],
-    ["another file type", "2", "0", "0.jpg"],
-    ["a path", "2", "0", "..%2F0"],
-  ])("refuses %s", (_case, z, x, y) => {
-    expect(parseTile(z, x, y)).toBeNull();
+    ["an unknown source", "maptiler", "2", "0", "0"],
+    ["a zoom above 19", "basemap", "20", "0", "0"],
+    ["x outside the zoom level", "basemap", "2", "4", "0"],
+    ["y outside the zoom level", "basemap", "2", "0", "4"],
+    ["a negative number", "basemap", "2", "-1", "0"],
+    ["no number", "basemap", "2", "a", "0"],
+    ["another file type", "basemap", "2", "0", "0.jpg"],
+    ["a path", "basemap", "2", "0", "..%2F0"],
+  ])("refuses %s", (_case, source, z, x, y) => {
+    expect(parseTile(source, z, x, y)).toBeNull();
   });
 });
 
 describe("tileUpstreamUrl", () => {
-  it("asks MapTiler with the key when one is set", () => {
-    vi.stubEnv("MAPTILER_API_KEY", "geheim");
+  it("asks basemap.de at the BKG for the map", () => {
     expect(tileUpstreamUrl(TILE)).toBe(
-      "https://api.maptiler.com/maps/openstreetmap/256/12/2170/1323.png?key=geheim",
+      "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/12/1323/2170.png",
     );
   });
 
-  it("asks OSM in development without a key", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("MAPTILER_API_KEY", "");
-    expect(tileUpstreamUrl(TILE)).toBe(
-      "https://tile.openstreetmap.org/12/2170/1323.png",
+  it("asks the BKG for the relief shading", () => {
+    expect(tileUpstreamUrl({ ...TILE, source: "relief" })).toBe(
+      "https://sgx.geodatenzentrum.de/wmts_basemapde_schummerung/tile/1.0.0/de_basemapde_web_raster_hillshade/default/GLOBAL_WEBMERCATOR/12/1323/2170.png",
     );
   });
 
-  it("refuses OSM in production, naming the missing key", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("MAPTILER_API_KEY", "");
-    expect(() => tileUpstreamUrl(TILE)).toThrow(/MAPTILER_API_KEY/);
+  it("asks the LGL for the aerial image tile", () => {
+    const url = new URL(tileUpstreamUrl({ ...TILE, source: "luftbild" }));
+    expect(url.origin + url.pathname).toBe(
+      "https://owsproxy.lgl-bw.de/owsproxy/ows/WMTS_LGL-BW_ATKIS_DOP_20_C",
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      SERVICE: "WMTS",
+      REQUEST: "GetTile",
+      VERSION: "1.0.0",
+      LAYER: "DOP_20_C",
+      STYLE: "default",
+      TILEMATRIXSET: "GoogleMapsCompatible",
+      TILEMATRIX: "GoogleMapsCompatible:12",
+      TILEROW: "1323",
+      TILECOL: "2170",
+      FORMAT: "image/jpeg",
+    });
+  });
+
+  it("asks the LGL for the street names of the tile's square, transparent", () => {
+    const url = new URL(
+      tileUpstreamUrl({ source: "beschriftung", z: 1, x: 1, y: 0 }),
+    );
+    expect(url.origin + url.pathname).toBe(
+      "https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ALKIS_Basis_transparent",
+    );
+    const params = Object.fromEntries(url.searchParams);
+    expect(params).toMatchObject({
+      SERVICE: "WMS",
+      REQUEST: "GetMap",
+      VERSION: "1.3.0",
+      LAYERS: "nora:ALKIS_Basis_Beschriftung_transparent",
+      CRS: "EPSG:3857",
+      WIDTH: "256",
+      HEIGHT: "256",
+      FORMAT: "image/png",
+      TRANSPARENT: "TRUE",
+    });
+    // Die Kachel rechts oben der Zoomstufe 1: von Greenwich bis 180° Ost, vom Äquator nach Norden.
+    const [minX, minY, maxX, maxY] = params.BBOX.split(",").map(Number);
+    expect(minX).toBeCloseTo(0, 3);
+    expect(minY).toBeCloseTo(0, 3);
+    expect(maxX).toBeCloseTo(20037508.342789, 3);
+    expect(maxY).toBeCloseTo(20037508.342789, 3);
   });
 });
 
 describe("TileProxy", () => {
-  it("serves the tile from MapTiler without passing the key to the browser", async () => {
-    vi.stubEnv("MAPTILER_API_KEY", "geheim");
+  it("serves the tile from the source's tile server", async () => {
     const { fetchTile, urls } = fetchReturning(png);
     const proxy = new TileProxy(fetchTile);
 
@@ -82,12 +119,24 @@ describe("TileProxy", () => {
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(response.headers.get("cache-control")).toMatch(/^private/);
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
-    expect(urls).toEqual([expect.stringContaining("key=geheim")]);
-    expect(JSON.stringify([...response.headers])).not.toContain("geheim");
+    expect(urls).toEqual([tileUpstreamUrl(TILE)]);
+  });
+
+  it("keeps the tiles of different sources apart", async () => {
+    const { fetchTile, urls } = fetchReturning(png);
+    const proxy = new TileProxy(fetchTile);
+
+    await proxy.respond(TILE, "user:a");
+    await proxy.respond({ ...TILE, source: "relief" }, "user:a");
+
+    expect(urls).toEqual([
+      tileUpstreamUrl(TILE),
+      tileUpstreamUrl({ ...TILE, source: "relief" }),
+    ]);
+    expect(proxy.cachedTileCount).toBe(2);
   });
 
   it("serves a tile it already has from memory, also to another caller", async () => {
-    vi.stubEnv("MAPTILER_API_KEY", "k");
     const { fetchTile } = fetchReturning(png);
     const proxy = new TileProxy(fetchTile);
 
@@ -99,7 +148,6 @@ describe("TileProxy", () => {
   });
 
   it("fetches a tile once for callers asking at the same time", async () => {
-    vi.stubEnv("MAPTILER_API_KEY", "k");
     const { fetchTile } = fetchReturning(png);
     const proxy = new TileProxy(fetchTile);
 
@@ -112,7 +160,6 @@ describe("TileProxy", () => {
   });
 
   it("fetches again after a week", async () => {
-    vi.stubEnv("MAPTILER_API_KEY", "k");
     const { fetchTile } = fetchReturning(png);
     const proxy = new TileProxy(fetchTile);
     const now = Date.now();
@@ -124,12 +171,11 @@ describe("TileProxy", () => {
   });
 
   it("keeps at most its limit of tiles, dropping the least recently used", async () => {
-    vi.stubEnv("MAPTILER_API_KEY", "k");
     const { fetchTile } = fetchReturning(png);
     const proxy = new TileProxy(fetchTile, 2);
-    const a = { z: 1, x: 0, y: 0 };
-    const b = { z: 1, x: 1, y: 0 };
-    const c = { z: 1, x: 0, y: 1 };
+    const a = { source: "basemap", z: 1, x: 0, y: 0 } as const;
+    const b = { source: "basemap", z: 1, x: 1, y: 0 } as const;
+    const c = { source: "basemap", z: 1, x: 0, y: 1 } as const;
 
     await proxy.respond(a, "k");
     await proxy.respond(b, "k");
@@ -159,7 +205,6 @@ describe("TileProxy", () => {
   ])(
     "answers 502 and keeps nothing when the tile server sends %s",
     async (_c, make) => {
-      vi.stubEnv("MAPTILER_API_KEY", "k");
       const proxy = new TileProxy(fetchReturning(make).fetchTile);
 
       const response = await proxy.respond(TILE, "user:a");
@@ -170,7 +215,6 @@ describe("TileProxy", () => {
   );
 
   it("answers 502 when the tile server cannot be reached", async () => {
-    vi.stubEnv("MAPTILER_API_KEY", "k");
     const proxy = new TileProxy(async () => {
       throw new TypeError("fetch failed");
     });
@@ -179,7 +223,6 @@ describe("TileProxy", () => {
   });
 
   it("refuses a caller over its budget for the minute, but not others, and lets it go on in the next minute", async () => {
-    vi.stubEnv("MAPTILER_API_KEY", "k");
     const proxy = new TileProxy(fetchReturning(png).fetchTile);
     const now = Date.now();
 
@@ -200,6 +243,7 @@ describe("TileProxy", () => {
     const DAY_MS = 24 * 60 * 60 * 1000;
     /** Lauter verschiedene Kacheln einer Zoomstufe. */
     const tileNo = (i: number) => ({
+      source: "basemap" as const,
       z: 7,
       x: i % 128,
       y: Math.floor(i / 128),
@@ -216,7 +260,6 @@ describe("TileProxy", () => {
     }
 
     it("fetches no further tile for a caller that used it up, and says for how long", async () => {
-      vi.stubEnv("MAPTILER_API_KEY", "k");
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const { fetchTile } = fetchReturning(png);
       const proxy = new TileProxy(fetchTile);
@@ -241,7 +284,6 @@ describe("TileProxy", () => {
     });
 
     it("still serves that caller tiles from memory, and others new tiles", async () => {
-      vi.stubEnv("MAPTILER_API_KEY", "k");
       vi.spyOn(console, "warn").mockImplementation(() => {});
       const { fetchTile } = fetchReturning(png);
       const proxy = new TileProxy(fetchTile);
@@ -264,7 +306,6 @@ describe("TileProxy", () => {
     });
 
     it("lets the caller fetch again a day after its first tile", async () => {
-      vi.stubEnv("MAPTILER_API_KEY", "k");
       vi.spyOn(console, "warn").mockImplementation(() => {});
       const proxy = new TileProxy(fetchReturning(png).fetchTile);
       const start = Date.now();
@@ -280,7 +321,6 @@ describe("TileProxy", () => {
     });
 
     it("counts a fetch that brought no tile as well", async () => {
-      vi.stubEnv("MAPTILER_API_KEY", "k");
       vi.spyOn(console, "warn").mockImplementation(() => {});
       const { fetchTile } = fetchReturning(
         () => new Response("nope", { status: 403 }),

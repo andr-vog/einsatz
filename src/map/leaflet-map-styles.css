@@ -1,0 +1,12 @@
+/* Schummerung über der Karte: multipliziert, damit Farben und Schrift lesbar bleiben. */
+.leaflet-tile-pane .kachel-multiply {
+  mix-blend-mode: multiply;
+}
+
+/* Auf schmalen Bildschirmen liegt die Suche über die ganze Breite oben; die
+   Auswahl des Kartenstils rückt darunter. */
+@media (max-width: 48em) {
+  .leaflet-top.leaflet-right .leaflet-control-layers {
+    margin-top: 62px;
+  }
+}

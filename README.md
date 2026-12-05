@@ -143,7 +143,6 @@ Einrichtung einer Authenticator-App.
 | `PATIENT_DATABASE_URL` | Optional. Rolle des Patientenprotokolls (Spezifikation 20) auf derselben Datenbank; nur sie kommt an das Schema `patient`, die Laufzeit-Rolle nicht. Ohne sie ist das Patientenprotokoll aus. Braucht `MIGRATION_DATABASE_URL` und drei verschiedene Rollen; in Produktion ist dann TLS zur Datenbank Pflicht, sonst startet die App nicht. Beim Start fragt die App außerdem die Datenbank, ob ihre beiden Rollen wirklich getrennt sind: Ist eine Superuser oder Eigentümer (auch über eine Mitgliedschaft), oder kommt die Laufzeit-Rolle an das Schema `patient`, startet sie nicht. Mit ihr ist der zweite Faktor für alle Rollen Pflicht, und an Patientenprotokolle kommt nur eine Sitzung, die mit zweitem Faktor entstand. |
 | `ADMIN_USERNAME`   | Benutzername des ersten Admins, angelegt von `npm run db:seed` (in `compose.prod.yaml` vom Dienst `migrate`). Nur nötig, solange es keine Benutzer gibt. |
 | `ADMIN_PASSWORD`   | Passwort des ersten Admins. Nur nötig, solange es keine Benutzer gibt. Passwortregeln siehe unten. |
-| `MAPTILER_API_KEY` | MapTiler-Schlüssel für die Kartenkacheln. Bleibt auf dem Server: Der Browser lädt Kacheln von der App (`/kacheln`, über Ansichtslinks `/view/<token>/kacheln`), die App holt sie bei MapTiler und hält bis zu 3000 Kacheln eine Woche im Speicher; je Konto und Ansichtslink höchstens 1200 Kacheln pro Minute und 10 000 neu bei MapTiler geholte in 24 Stunden. Kacheln aus dem Speicher zählen dabei nicht; erreicht ein Konto oder Ansichtslink die Tagesgrenze, steht das im Log. In Produktion Pflicht, sonst startet die App nicht. In der Entwicklung holt die App die Kacheln vom öffentlichen OSM-Kachelserver. Den Key bei MapTiler auf die Server-Adresse beschränken. |
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
 | `BACKUP_DIR`       | Optional. Ablage der Sicherungen von `npm run backup`; Standard `data/backups`, im Container `/data/backups`. |
 | `BACKUP_KEEP`      | Optional. Wie viele Sicherungen `npm run backup` behält, Standard 14. |
@@ -159,6 +158,30 @@ Einrichtung einer Authenticator-App.
 | `WEBAUTHN_RP_ID`   | Optional. Domain, an die Passkeys gebunden sind, ohne Schema und Port, z. B. `einsatz.example.org`. Ohne sie sind Passkeys in Produktion aus; in der Entwicklung gilt `localhost`. Ändert sich die Domain, gelten bisherige Passkeys nicht mehr. |
 | `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`, in Produktion nur `https`. Standard `https://<WEBAUTHN_RP_ID>`. |
 | `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
+
+### Kartenkacheln
+
+Die Lagekarte braucht keinen Schlüssel. Der Browser lädt Kacheln nur von der
+App (`/kacheln/<quelle>/…`, über Ansichtslinks `/view/<token>/kacheln/…`, in
+der Mobilansicht `/m/<id>/kacheln/…`); die App holt sie bei amtlichen
+Diensten und hält bis zu 3000 Kacheln eine Woche im Speicher. Je Konto und
+Ansichtslink höchstens 1200 Kacheln pro Minute und 10 000 neu geholte in 24
+Stunden; Kacheln aus dem Speicher zählen dabei nicht, und erreicht ein Konto
+oder Ansichtslink die Tagesgrenze, steht das im Log.
+
+Unten rechts wählt man den Kartenstil; der Browser merkt sich die Wahl.
+
+| Stil | Quelle | Lizenz |
+| ---- | ------ | ------ |
+| Karte | basemap.de Web Raster Farbe (BKG, `sgx.geodatenzentrum.de`) | CC BY 4.0, „© GeoBasis-DE / BKG (Jahr) CC BY 4.0“ |
+| Gelände | basemap.de mit Schummerung (Hillshade aus dem DGM5, BKG) | CC BY 4.0, wie oben |
+| Luftbild (BW) | Digitale Orthophotos 20 cm (LGL Baden-Württemberg, `owsproxy.lgl-bw.de`), ab Zoom 13 mit Orts- und Straßennamen aus ALKIS | dl-de/by-2-0, „LGL-BW (Jahr) dl-de/by-2-0“ |
+
+Beide Lizenzen erlauben Vervielfältigen und Zwischenspeichern mit
+Quellenvermerk; den zeigt die Karte unten rechts für den gewählten Stil. Das
+Luftbild deckt nur Baden-Württemberg ab, außerhalb bleibt die Fläche leer. Der
+Server muss `sgx.geodatenzentrum.de` und `owsproxy.lgl-bw.de` per HTTPS
+erreichen.
 
 ### Patientenprotokoll: Schlüssel
 

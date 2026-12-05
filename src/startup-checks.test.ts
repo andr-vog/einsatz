@@ -8,7 +8,6 @@ import {
   checkProxySettings,
   refuseInvalidPatientSettings,
   refuseToStartWithoutAuthKey,
-  refuseToStartWithoutTiles,
   refuseUnseparatedRoles,
   warnAboutOwnerUrl,
   warnAboutPlainDatabase,
@@ -44,22 +43,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-});
-
-describe("refuseToStartWithoutTiles", () => {
-  it("stops in production without a MapTiler key and logs why", () => {
-    vi.stubEnv("MAPTILER_API_KEY", "");
-    refuseToStartWithoutTiles();
-    expect(exit).toHaveBeenCalledWith(1);
-    expect(String(logged.mock.calls[0])).toMatch(/MAPTILER_API_KEY/);
-  });
-
-  it("starts in production with a MapTiler key", () => {
-    vi.stubEnv("MAPTILER_API_KEY", "test-key");
-    refuseToStartWithoutTiles();
-    expect(exit).not.toHaveBeenCalled();
-    expect(logged).not.toHaveBeenCalled();
-  });
 });
 
 describe("refuseToStartWithoutAuthKey", () => {

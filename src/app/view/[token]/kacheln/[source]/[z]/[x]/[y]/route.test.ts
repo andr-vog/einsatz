@@ -15,7 +15,10 @@ import { GET } from "./route";
 
 const db = () => state.db as Db;
 const get = (token: string, z = "1", x = "0", y = "0.png") =>
-  GET(new Request("http://localhost/"), routeParams({ token, z, x, y }));
+  GET(
+    new Request("http://localhost/"),
+    routeParams({ token, source: "basemap", z, x, y }),
+  );
 
 const upstream = vi.fn(
   async (_url: string) =>
@@ -26,7 +29,6 @@ const upstream = vi.fn(
 
 beforeEach(async () => {
   state.db = await freshDb();
-  vi.stubEnv("MAPTILER_API_KEY", "geheim");
   vi.stubGlobal("fetch", upstream);
   upstream.mockClear();
 });

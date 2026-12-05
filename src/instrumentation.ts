@@ -6,7 +6,6 @@ export async function register() {
       checkProxySettings,
       refuseInvalidPatientSettings,
       refuseToStartWithoutAuthKey,
-      refuseToStartWithoutTiles,
       refuseUnseparatedRoles,
       warnAboutOwnerUrl,
       warnAboutPlainDatabase,
@@ -14,7 +13,6 @@ export async function register() {
       warnWithoutProxySecret,
       warnWithoutWhat3Words,
     } = await import("./startup-checks");
-    refuseToStartWithoutTiles();
     refuseToStartWithoutAuthKey();
     checkPasskeySettings();
     checkProxySettings();

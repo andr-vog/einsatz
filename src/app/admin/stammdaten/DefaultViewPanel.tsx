@@ -12,7 +12,6 @@ export interface DefaultViewPanelProps {
   /** Der Standardausschnitt der Organisation; `null`, solange keiner gesetzt ist. */
   defaultView: MapView | null;
   tileUrl: string;
-  attribution: string;
   onSave: (view: MapView) => Promise<ActionResult>;
   /** Für Tests injizierbar. */
   factory?: MapAdapterFactory;
@@ -28,7 +27,6 @@ const describeView = (view: MapView) =>
 export function DefaultViewPanel({
   defaultView,
   tileUrl,
-  attribution,
   onSave,
   factory,
 }: DefaultViewPanelProps) {
@@ -37,7 +35,7 @@ export function DefaultViewPanel({
   const containerRef = useRef<HTMLDivElement>(null);
   const adapterRef = useRef<MapAdapter | null>(null);
   // Nur beim ersten Aufbau gelesen: ein Refresh baut die Karte nicht neu.
-  const initialRef = useRef({ view: defaultView, tileUrl, attribution });
+  const initialRef = useRef({ view: defaultView, tileUrl });
 
   useEffect(() => {
     let disposed = false;
@@ -46,11 +44,10 @@ export function DefaultViewPanel({
         factory ??
         (await import("@/map/leaflet-adapter")).leafletMapAdapterFactory;
       if (disposed || !containerRef.current) return;
-      const { view, tileUrl, attribution } = initialRef.current;
+      const { view, tileUrl } = initialRef.current;
       adapterRef.current = resolved.create(containerRef.current, {
         initialView: view ?? FALLBACK_VIEW,
         tileUrl,
-        attribution,
       });
     };
     void start();

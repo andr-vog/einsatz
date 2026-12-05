@@ -3,7 +3,7 @@ import type {
   ReadOnlySituationMapData,
   TokenBasePath,
 } from "@/map/ReadOnlySituationMap";
-import { mapTileConfig } from "@/map/tiles";
+import { mapTileUrl } from "@/map/tiles";
 import { listAreas } from "@/server/areas/areas";
 import type { Db } from "@/server/db/db";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
@@ -71,7 +71,7 @@ export async function loadReadOnlySituationMap(
       aspect: o.widthPx / o.heightPx,
       visible: o.visible,
     }));
-  const { tileUrl, attribution } = mapTileConfig(`${basePath}/${token}`);
+  const tileUrl = mapTileUrl(`${basePath}/${token}`);
 
   return {
     token,
@@ -79,7 +79,6 @@ export async function loadReadOnlySituationMap(
     frameOperationDefaultView: frameOperation.defaultView,
     organizationDefaultView: await readOrganizationDefaultView(db),
     tileUrl,
-    attribution,
     symbols,
     areas,
     kmlOverlays,

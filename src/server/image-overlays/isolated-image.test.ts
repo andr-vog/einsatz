@@ -85,7 +85,6 @@ describe("childEnv", () => {
         PATIENT_DATABASE_URL: "postgres://einsatz_patient:geheim@db/einsatz",
         ADMIN_PASSWORD: "geheim",
         AUTH_ENCRYPTION_KEY: "geheim",
-        MAPTILER_API_KEY: "geheim",
         TRACCAR_TOKEN: "geheim",
         PROXY_SECRET: "geheim",
         EINE_KUENFTIGE_VARIABLE: "geheim",

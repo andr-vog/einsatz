@@ -39,16 +39,11 @@ it("links Impressum and Datenschutz in the attribution bar", () => {
   expect(attribution?.innerHTML).toContain('href="/datenschutz"');
 });
 
-it("sends tile requests with the app's origin only", () => {
-  const { container } = mountLeafletMap(HAMBURG, { width: 512, height: 512 });
+it("shows the map styles to choose from", () => {
+  const { container } = mountLeafletMap();
 
-  const tiles = [
-    ...container.querySelectorAll<HTMLImageElement>("img.leaflet-tile"),
-  ];
-  expect(tiles).not.toHaveLength(0);
-  for (const tile of tiles) {
-    expect(tile.referrerPolicy).toBe("strict-origin");
-  }
+  expect(container.querySelector(".leaflet-control-layers")).not.toBeNull();
+  expect(container.querySelector("img.leaflet-tile")).not.toBeNull();
 });
 
 // Leaflet misst den Container nur bei window-resize neu. Öffnet sich das

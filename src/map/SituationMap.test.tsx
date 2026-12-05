@@ -22,7 +22,6 @@ function renderMap(over: Props = {}) {
     frameOperationDefaultView: dflt,
     organizationDefaultView: null,
     tileUrl: "https://tiles.example/{z}/{x}/{y}.png",
-    attribution: "© OpenStreetMap-Mitwirkende",
     factory: fake.factory,
   };
   const { rerender } = render(<SituationMap {...base} {...over} />);
@@ -66,10 +65,12 @@ describe("SituationMap", () => {
     expect(captured.options?.initialView).toEqual(local);
   });
 
-  it("passes an OpenStreetMap attribution to the adapter", async () => {
+  it("passes the app's tile address to the adapter", async () => {
     const { captured, ready } = renderMap();
     await ready();
-    expect(captured.options?.attribution).toMatch(/OpenStreetMap/);
+    expect(captured.options?.tileUrl).toBe(
+      "https://tiles.example/{z}/{x}/{y}.png",
+    );
   });
 
   it("persists the current view locally when the map moves", async () => {

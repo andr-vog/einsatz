@@ -56,7 +56,6 @@ function renderView(over: Partial<MobileSituationViewProps> = {}) {
       frameOperationDefaultView={{ lat: 5, lng: 6, zoom: 12 }}
       organizationDefaultView={null}
       tileUrl="t"
-      attribution="© OpenStreetMap"
       symbols={[]}
       areas={[]}
       kmlOverlays={[]}

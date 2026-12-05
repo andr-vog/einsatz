@@ -1,10 +1,15 @@
+import { isTileSource, type TileSource } from "@/map/tiles";
+
 /**
  * Kachel-Proxy der Lagekarte: Der Browser lädt Kacheln von der App, die App
- * holt sie mit dem MapTiler-Key bei MapTiler (ohne Key in der Entwicklung bei
- * OSM) und hält sie im Speicher. So erreicht der Key keinen Browser, und die
- * Adressen der Nutzer gehen nicht an MapTiler. Jede Sitzung und jeder
- * Ansichtslink hat ein eigenes Budget, damit niemand das Kontingent für alle
- * aufbrauchen kann: Anfragen je Minute und neu geholte Kacheln je Tag.
+ * holt sie bei den amtlichen Kachelservern (basemap.de und Schummerung beim
+ * BKG, Luftbild und Beschriftung beim LGL Baden-Württemberg) und hält sie im
+ * Speicher. So gehen die Adressen der Nutzer nicht an die Dienste, und der
+ * Browser braucht nur die App (CSP). Beide Lizenzen (CC BY 4.0,
+ * dl-de/by-2-0) erlauben das Vervielfältigen mit Quellenvermerk; der steht in
+ * der Karte. Jede Sitzung und jeder Ansichtslink hat ein eigenes Budget, damit
+ * niemand die Dienste über die App überlastet: Anfragen je Minute und neu
+ * geholte Kacheln je Tag.
  */
 
 /** Höchste Zoomstufe, die die Karte anfragt (Leaflet-Standard). */
@@ -14,12 +19,12 @@ export const TILE_REQUESTS_PER_MINUTE = 1200;
 /**
  * Neu beim Kachelserver geholte Kacheln je Budget und Tag; was im Speicher
  * liegt, zählt nicht. Das Minutenbudget allein ließe ein einzelnes Budget
- * über 1,7 Millionen Kacheln am Tag holen, mehr als ein Monatskontingent.
+ * über 1,7 Millionen Kacheln am Tag bei den Diensten holen.
  */
 export const TILE_FETCHES_PER_DAY = 10_000;
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Kacheln im Speicher; eine OSM-Kachel hat meist 10 bis 40 KB. */
+/** Kacheln im Speicher; eine Kachel hat meist 10 bis 80 KB. */
 const CACHE_ENTRIES = 3000;
 /** So lange gilt eine Kachel im Speicher und im Browser. */
 const CACHE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -27,36 +32,83 @@ const MAX_TILE_BYTES = 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 
 export interface Tile {
+  source: TileSource;
   z: number;
   x: number;
   y: number;
 }
 
-/** Liest z/x/y aus der Adresse (`y` mit oder ohne `.png`); null, wenn es die Kachel nicht gibt. */
-export function parseTile(z: string, x: string, y: string): Tile | null {
+/**
+ * Liest Quelle und z/x/y aus der Adresse (`y` mit oder ohne `.png`); null,
+ * wenn es die Quelle oder die Kachel nicht gibt.
+ */
+export function parseTile(
+  source: string,
+  z: string,
+  x: string,
+  y: string,
+): Tile | null {
+  if (!isTileSource(source)) return null;
   const yDigits = y.endsWith(".png") ? y.slice(0, -4) : y;
   if (![z, x, yDigits].every((part) => /^\d{1,7}$/.test(part))) return null;
-  const tile = { z: Number(z), x: Number(x), y: Number(yDigits) };
+  const tile = { source, z: Number(z), x: Number(x), y: Number(yDigits) };
   if (tile.z > MAX_TILE_ZOOM) return null;
   const size = 2 ** tile.z;
   return tile.x < size && tile.y < size ? tile : null;
 }
 
-/**
- * Woher die App eine Kachel holt. In Produktion ist der MapTiler-Key Pflicht:
- * Die OSM-Kachelserver sind nicht für den Betrieb gedacht.
- */
-export function tileUpstreamUrl({ z, x, y }: Tile): string {
-  const key = process.env.MAPTILER_API_KEY;
-  if (key) {
-    return `https://api.maptiler.com/maps/openstreetmap/256/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}`;
+const BKG = "https://sgx.geodatenzentrum.de";
+const LGL = "https://owsproxy.lgl-bw.de/owsproxy/ows";
+/** Halbe Erdumfang in Web Mercator (EPSG:3857), in Metern. */
+const MERCATOR_HALF = 20037508.342789244;
+
+/** Das Rechteck einer Kachel in EPSG:3857: minX,minY,maxX,maxY. */
+function mercatorBox({ z, x, y }: Tile): string {
+  const size = (2 * MERCATOR_HALF) / 2 ** z;
+  const minX = -MERCATOR_HALF + x * size;
+  const maxY = MERCATOR_HALF - y * size;
+  return [minX, maxY - size, minX + size, maxY].join(",");
+}
+
+const query = (params: Record<string, string>) =>
+  new URLSearchParams(params).toString();
+
+/** Woher die App eine Kachel holt; alle Dienste sind frei und ohne Schlüssel. */
+export function tileUpstreamUrl(tile: Tile): string {
+  const { z, x, y } = tile;
+  switch (tile.source) {
+    case "basemap":
+      return `${BKG}/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/${z}/${y}/${x}.png`;
+    case "relief":
+      return `${BKG}/wmts_basemapde_schummerung/tile/1.0.0/de_basemapde_web_raster_hillshade/default/GLOBAL_WEBMERCATOR/${z}/${y}/${x}.png`;
+    case "luftbild":
+      return `${LGL}/WMTS_LGL-BW_ATKIS_DOP_20_C?${query({
+        SERVICE: "WMTS",
+        REQUEST: "GetTile",
+        VERSION: "1.0.0",
+        LAYER: "DOP_20_C",
+        STYLE: "default",
+        TILEMATRIXSET: "GoogleMapsCompatible",
+        TILEMATRIX: `GoogleMapsCompatible:${z}`,
+        TILEROW: String(y),
+        TILECOL: String(x),
+        FORMAT: "image/jpeg",
+      })}`;
+    case "beschriftung":
+      return `${LGL}/WMS_LGL-BW_ALKIS_Basis_transparent?${query({
+        SERVICE: "WMS",
+        REQUEST: "GetMap",
+        VERSION: "1.3.0",
+        LAYERS: "nora:ALKIS_Basis_Beschriftung_transparent",
+        STYLES: "",
+        CRS: "EPSG:3857",
+        BBOX: mercatorBox(tile),
+        WIDTH: "256",
+        HEIGHT: "256",
+        FORMAT: "image/png",
+        TRANSPARENT: "TRUE",
+      })}`;
   }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(
-      "MAPTILER_API_KEY ist nicht gesetzt. In Produktion lädt die Lagekarte Kacheln nur von MapTiler; Key unter https://cloud.maptiler.com/account/keys/ anlegen und als MAPTILER_API_KEY setzen.",
-    );
-  }
-  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 }
 
 interface CachedTile {
@@ -153,7 +205,7 @@ export class TileProxy {
     if (this.requests.spend(budgetKey, now)) {
       return tooMany("Zu viele Kartenkacheln. Bitte kurz warten.", 60);
     }
-    const key = `${tile.z}/${tile.x}/${tile.y}`;
+    const key = `${tile.source}/${tile.z}/${tile.x}/${tile.y}`;
     let loading = this.fromMemory(key, now) ?? this.inFlight.get(key);
     if (!loading) {
       const full = this.fetches.spend(budgetKey, now);

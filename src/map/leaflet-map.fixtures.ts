@@ -22,8 +22,7 @@ export function mountLeafletMap(
   document.body.appendChild(container);
   const adapter = leafletMapAdapterFactory.create(container, {
     initialView: view,
-    tileUrl: "https://tiles.example/{z}/{x}/{y}.png",
-    attribution: "©",
+    tileUrl: "https://tiles.example/{source}/{z}/{x}/{y}.png",
     ...options,
   });
   let mounted = true;

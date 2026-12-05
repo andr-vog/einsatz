@@ -91,7 +91,6 @@ export interface SituationMapProps {
   /** Der Standardausschnitt der Organisation, falls der Rahmeneinsatz keinen hat. */
   organizationDefaultView: MapView | null;
   tileUrl: string;
-  attribution: string;
   /** Read-only (Ansichtslink): keine Werkzeuge/Bearbeitung. */
   readOnly?: boolean;
   symbols?: PlacedSymbol[];
@@ -140,7 +139,6 @@ export function SituationMap({
   frameOperationDefaultView,
   organizationDefaultView,
   tileUrl,
-  attribution,
   readOnly = false,
   symbols = EMPTY,
   armedComposition = null,
@@ -207,8 +205,6 @@ export function SituationMap({
   // defaultView-Objekt bzw. neue tileUrl-Zeichenkette) die Karte nicht neu erzeugt.
   const tileUrlRef = useRef(tileUrl);
   tileUrlRef.current = tileUrl;
-  const attributionRef = useRef(attribution);
-  attributionRef.current = attribution;
   const frameOperationDefaultViewRef = useRef(frameOperationDefaultView);
   frameOperationDefaultViewRef.current = frameOperationDefaultView;
   const organizationDefaultViewRef = useRef(organizationDefaultView);
@@ -240,7 +236,6 @@ export function SituationMap({
       adapterRef.current = resolved.create(containerRef.current, {
         initialView,
         tileUrl: tileUrlRef.current,
-        attribution: attributionRef.current,
         onViewChange: (view) => writeLastView(frameOperationId, view),
         onMapClick: handleMapClick,
         onBareMapClick: handleBareMapClick,

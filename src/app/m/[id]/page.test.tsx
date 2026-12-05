@@ -93,7 +93,7 @@ describe("mobile Rahmeneinsatz page", () => {
 
     expect(view.props.name).toBe("Stadtlauf");
     expect(view.props.tileUrl).toBe(
-      `/m/${frameOperationId}/kacheln/{z}/{x}/{y}.png`,
+      `/m/${frameOperationId}/kacheln/{source}/{z}/{x}/{y}.png`,
     );
     expect(view.props.imageOverlays.map((o) => o.imageUrl)).toEqual([
       `/m/${frameOperationId}/overlays/${overlay.id}?v=plan.webp`,

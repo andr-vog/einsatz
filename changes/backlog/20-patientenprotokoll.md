@@ -178,7 +178,7 @@ Technische Seite; die Rechtsfragen klärt der Datenschutzbeauftragte. Erst wenn 
 6. **Rechte je Protokoll.** Rechte je Stelle und Helfer statt nur der Zugehörigkeit zum Rahmeneinsatz, wie unter „Wer sieht was“. Admins sehen Inhalte erst nach Ende des Rahmeneinsatzes (Entscheidung 1), jeder Zugriff protokolliert.
 7. **Löschkonzept.** Die Anwendung ist auf „nichts löschbar“ gebaut, und Sicherungen behalten Daten weiter. Frist 10 Jahre ab Ende des Rahmeneinsatzes, danach automatisches Löschen einschließlich Änderungsverlauf und Sicherungen (über Punkt 2). Auskunft an Patienten durch Admin oder Führung; Berichtigung nur als Nachtrag.
 8. **Ende des Schreibzugriffs in der Datenbank.** „Nach Abschluss kein Schreiben“ und „danach nur Admin und Führung lesen“ gelten in der Datenbank, nicht nur in der App; ein abgeschlossener Rahmeneinsatz lässt sich nicht wieder öffnen.
-9. **Kein Abfluss an Dritte.** Fundort und Adresse eines Patienten gehen nicht an Photon, What3Words oder MapTiler. Die Ortssuche in Patientenfeldern ist gesperrt oder läuft über einen selbst betriebenen Dienst; der Gerätestandort als Koordinate ist erlaubt.
+9. **Kein Abfluss an Dritte.** Fundort und Adresse eines Patienten gehen nicht an Photon, What3Words oder die Kachelserver. Die Ortssuche in Patientenfeldern ist gesperrt oder läuft über einen selbst betriebenen Dienst; der Gerätestandort als Koordinate ist erlaubt.
 10. **Verfügbarkeit und Anmeldung.** Die Anmeldung darf sich von außen weder blockieren noch erschöpfen lassen (Audit-Funde M1 und M2). Zwei-Faktor ist Pflicht für Konten mit Zugriff auf Patientenprotokolle, also auch für Admin und Führung.
 
 ## Stand der Umsetzung

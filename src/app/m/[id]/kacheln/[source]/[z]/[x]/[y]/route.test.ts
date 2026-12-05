@@ -27,7 +27,10 @@ const db = () => state.db as Db;
 let frameOperationId: string;
 
 const get = (z = "1", x = "0", y = "0.png", id = frameOperationId) =>
-  GET(new Request("http://localhost/"), routeParams({ id, z, x, y }));
+  GET(
+    new Request("http://localhost/"),
+    routeParams({ id, source: "basemap", z, x, y }),
+  );
 
 const actAs: ActAs = async (caller) => {
   state.token = caller === "anonymous" ? undefined : await signIn(db(), caller);
@@ -45,7 +48,6 @@ beforeEach(async () => {
   frameOperationId = (
     await insertFrameOperation(db(), { name: "Lage", description: null })
   ).id;
-  vi.stubEnv("MAPTILER_API_KEY", "geheim");
   vi.stubGlobal("fetch", upstream);
   upstream.mockClear();
 });
