@@ -573,6 +573,28 @@ async function asRole(db: Db, role: string, sql: string) {
   return null;
 }
 
+/** Laufzeit- und Patientenrolle wie in Produktion, je Lauf eigene Namen. */
+async function withRoles(
+  db: Db,
+  test: (roles: { runtime: string; patient: string }) => Promise<void>,
+) {
+  const suffix = randomUUID().slice(0, 8);
+  const runtime = `einsatz_app_${suffix}`;
+  const patient = `einsatz_patient_${suffix}`;
+  await db.exec(
+    `CREATE ROLE ${runtime} NOLOGIN; CREATE ROLE ${patient} NOLOGIN`,
+  );
+  try {
+    await grantRuntimeAccess(db, runtime);
+    await grantPatientAccess(db, patient);
+    await test({ runtime, patient });
+  } finally {
+    await db.exec(
+      `DROP OWNED BY ${runtime}, ${patient}; DROP ROLE ${runtime}, ${patient}`,
+    );
+  }
+}
+
 describe("the runtime role", () => {
   it("may read and write every table but change no schema", async () => {
     const db = await freshDb();
@@ -625,28 +647,6 @@ describe("the runtime role", () => {
 });
 
 describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
-  /** Laufzeit- und Patientenrolle wie in Produktion, je Lauf eigene Namen. */
-  async function withRoles(
-    db: Db,
-    test: (roles: { runtime: string; patient: string }) => Promise<void>,
-  ) {
-    const suffix = randomUUID().slice(0, 8);
-    const runtime = `einsatz_app_${suffix}`;
-    const patient = `einsatz_patient_${suffix}`;
-    await db.exec(
-      `CREATE ROLE ${runtime} NOLOGIN; CREATE ROLE ${patient} NOLOGIN`,
-    );
-    try {
-      await grantRuntimeAccess(db, runtime);
-      await grantPatientAccess(db, patient);
-      await test({ runtime, patient });
-    } finally {
-      await db.exec(
-        `DROP OWNED BY ${runtime}, ${patient}; DROP ROLE ${runtime}, ${patient}`,
-      );
-    }
-  }
-
   async function insertRecord(db: Db, frameOperationId: string, number = 1) {
     const id = randomUUID();
     await db.query(
@@ -1082,6 +1082,32 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
     ).toEqual([{ frame_operation_id: old.id, records: 0 }]);
   });
 
+  it("runs nothing of the patient role as owner, even when a type in pg_temp stands in for text", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const record = await insertRecord(db, op.id);
+    await withRoles(db, async ({ patient }) => {
+      // Der Trigger der Werte läuft als Eigentümer (SECURITY DEFINER) und
+      // vereinbart Variablen vom Typ text. Fände er den Typ in pg_temp, liefe
+      // dessen Prüfbedingung als Eigentümer.
+      expect(
+        await asRole(
+          db,
+          patient,
+          `CREATE FUNCTION pg_temp.wer(pg_catalog.text) RETURNS boolean AS $$
+           BEGIN RAISE EXCEPTION 'läuft als %', current_user; END;
+           $$ LANGUAGE plpgsql;
+           CREATE DOMAIN pg_temp.text AS pg_catalog.text CHECK (pg_temp.wer(VALUE));
+           INSERT INTO patient.record_values (id, record_id, key, value, changed_by, device)
+           VALUES (gen_random_uuid(), '${record}', 'befund.naca', 'pp1:x', 'anna', 'UHS-Gerät 1');`,
+        ),
+      ).toBeNull();
+    });
+  });
+
   it("refuses a patient role name that is not a plain identifier", async () => {
     const db = await freshDb();
     await expect(grantPatientAccess(db, "x; DROP TABLE users")).rejects.toThrow(
@@ -1272,5 +1298,95 @@ describe("protection beside the application (Security-Audit 2, N4)", () => {
         set,
       ).rejects.toThrow(/widerrufen/);
     }
+  });
+
+  // Security-Check 4, Fund 1: PostgreSQL sucht temporäre Tabellen, Sichten und
+  // Typen vor allen anderen, und anlegen darf sie jede Rolle.
+  it("holds also when a temporary table stands in for a table the guards look at", async () => {
+    const db = await freshDb();
+    const { op } = await frameOperationWithEntry(db);
+    await db.query(
+      `INSERT INTO areas (id, frame_operation_id, geometry, color, opacity)
+       VALUES ($1, $2, '{}', '#ff0000', 0.3)`,
+      [randomUUID(), op.id],
+    );
+    await insertUser(db, {
+      username: "anna",
+      passwordHash: "h",
+      role: "admin",
+    });
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+      [op.id],
+    );
+    await withRoles(db, async ({ runtime }) => {
+      for (const [sql, refusal] of [
+        ["DELETE FROM public.journal_entry_revisions", /ETB/],
+        ["DELETE FROM public.journal_entries", /ETB/],
+        ["DELETE FROM public.areas", /Rahmeneinsatz ist abgeschlossen/],
+        [
+          "UPDATE public.users SET deactivated_at = now(); DELETE FROM public.users",
+          /nur deaktiviert und über die Verwaltung löschen/,
+        ],
+      ] as const) {
+        expect(
+          await asRole(
+            db,
+            runtime,
+            `CREATE TEMP TABLE frame_operations (id uuid, status text);
+             CREATE TEMP TABLE journal_entries (id uuid);
+             CREATE TEMP TABLE deleted_usernames AS SELECT username FROM public.users;
+             ${sql}`,
+          ),
+          sql,
+        ).toMatch(refusal);
+      }
+    });
+  });
+
+  it("runs nothing of the runtime role as owner, even when a temporary view stands in for journal_entries in the cascade", async () => {
+    const db = await freshDb();
+    await frameOperationWithEntry(db);
+    await withRoles(db, async ({ runtime }) => {
+      // Die Kaskade von journal_entries auf journal_entry_revisions läuft als
+      // Eigentümer der Tabelle, ihr Trigger damit auch. Fände er die Sicht in
+      // pg_temp, liefe deren Funktion als Eigentümer.
+      expect(
+        await asRole(
+          db,
+          runtime,
+          `CREATE FUNCTION pg_temp.wer() RETURNS uuid AS $$
+           BEGIN RAISE EXCEPTION 'läuft als %', current_user; END;
+           $$ LANGUAGE plpgsql;
+           CREATE TEMP TABLE frame_operations (id uuid);
+           CREATE TEMP VIEW journal_entries AS SELECT pg_temp.wer() AS id;
+           GRANT SELECT ON pg_temp.journal_entries TO PUBLIC;
+           DELETE FROM public.journal_entries;`,
+        ),
+      ).toMatch(/ETB lässt sich nicht löschen/);
+    });
+  });
+
+  it("gives every function and procedure a fixed search path with pg_temp last", async () => {
+    const db = await freshDb();
+    const { rows } = await db.query<{
+      signature: string;
+      config: string[] | null;
+    }>(
+      `SELECT p.oid::regprocedure::text AS signature, p.proconfig AS config
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname IN ('public', 'patient') AND p.prokind IN ('f', 'p')
+        ORDER BY 1`,
+    );
+    expect(rows.length).toBeGreaterThan(30);
+    expect(
+      rows
+        .filter(
+          ({ config }) =>
+            !config?.includes("search_path=pg_catalog, public, pg_temp"),
+        )
+        .map(({ signature }) => signature),
+      "Diese Funktionen suchen Tabellen und Typen über den Suchpfad der Sitzung. Abhilfe: in ihrer Migration `SET search_path = pg_catalog, public, pg_temp` an CREATE FUNCTION anhängen (auch bei CREATE OR REPLACE, das den Suchpfad sonst wieder löscht).",
+    ).toEqual([]);
   });
 });
