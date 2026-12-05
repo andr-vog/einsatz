@@ -1,5 +1,10 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import {
   mkdir,
@@ -11,7 +16,9 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { derivedKey } from "@/server/auth/secret-box";
 import type { Queryable } from "@/server/db/db";
 
 /**
@@ -20,8 +27,11 @@ import type { Queryable } from "@/server/db/db";
  * `sicherung.json`. Erst fertig geschrieben wird es umbenannt, eine
  * abgebrochene Sicherung bleibt als `….unfertig` liegen und zählt nie.
  *
- * `AUTH_ENCRYPTION_KEY` gehört bewusst nicht hinein: Er wird getrennt
- * gesichert (README, Betrieb).
+ * Beide Dateien sind verschlüsselt (AES-256-GCM, Spezifikation 20,
+ * Voraussetzung 2), mit einem aus `AUTH_ENCRYPTION_KEY` abgeleiteten
+ * Schlüssel. Der Schlüssel gehört bewusst nicht hinein: Er wird getrennt
+ * gesichert (README, Betrieb). Ältere Sicherungen ohne Verschlüsselung
+ * lassen sich weiter prüfen und zurückspielen.
  */
 
 /** Ein Fehler, den der Aufrufer so dem Menschen zeigt. */
@@ -43,6 +53,10 @@ export const LOCAL_PG_TOOLS: PgTools = {
 
 const DUMP = "datenbank.dump";
 const UPLOADS = "uploads.tar.gz";
+const ENCRYPTED = ".enc";
+const CIPHER = "aes-256-gcm";
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
 const MANIFEST = "sicherung.json";
 const PREFIX = "einsatz-";
 const UNFINISHED = ".unfertig";
@@ -50,8 +64,68 @@ const UNFINISHED = ".unfertig";
 interface Manifest {
   erstellt: string;
   migration: string | null;
+  /** Prüfsumme (SHA-256) je Datei, bei verschlüsselten über den Geheimtext. */
   dateien: Record<string, string>;
+  /** Fehlt bei älteren Sicherungen ohne Verschlüsselung. */
+  verschlüsselung?: {
+    verfahren: typeof CIPHER;
+    schlüssel: "AUTH_ENCRYPTION_KEY";
+    dateien: Record<string, { iv: string; tag: string }>;
+  };
 }
+
+/** Eigener Schlüssel für die Sicherungen, abgeleitet aus AUTH_ENCRYPTION_KEY. */
+const backupKey = () => derivedKey("einsatz-sicherung");
+
+/**
+ * Verschlüsselt, was in `stream` geschrieben wird, nach `file`; der Name der
+ * Datei geht als authentisierte Angabe ein, damit sich die beiden Dateien
+ * einer Sicherung nicht vertauschen lassen. `done` liefert IV und Tag fürs
+ * Manifest, sobald die Datei geschrieben ist.
+ */
+function encryptTo(file: string, name: string) {
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv(CIPHER, backupKey(), iv, {
+    authTagLength: TAG_BYTES,
+  });
+  cipher.setAAD(Buffer.from(name, "utf8"));
+  const written = pipeline(cipher, createWriteStream(file, { mode: 0o600 }));
+  return {
+    stream: cipher,
+    done: written.then(() => ({
+      iv: iv.toString("base64"),
+      tag: cipher.getAuthTag().toString("base64"),
+    })),
+  };
+}
+
+/**
+ * Die Datei einer Sicherung als Kette von Streams für {@link run}: bei
+ * verschlüsselten Sicherungen mit Entschlüsselung. Stimmt der Tag nicht
+ * (anderer Schlüssel, Manipulation), scheitert die Kette am Ende.
+ */
+function readPlain(dir: string, manifest: Manifest, plainName: string) {
+  const encryption = manifest.verschlüsselung;
+  if (!encryption) return [createReadStream(join(dir, plainName))];
+  const name = `${plainName}${ENCRYPTED}`;
+  const meta = encryption.dateien?.[name];
+  if (!meta) throw new BackupError(`${dir}: ${name} fehlt im Manifest.`);
+  const decipher = createDecipheriv(
+    CIPHER,
+    backupKey(),
+    Buffer.from(meta.iv, "base64"),
+    { authTagLength: TAG_BYTES },
+  );
+  decipher.setAAD(Buffer.from(name, "utf8"));
+  decipher.setAuthTag(Buffer.from(meta.tag, "base64"));
+  return [createReadStream(join(dir, name)), decipher];
+}
+
+/** Die Dateien einer Sicherung, wie sie im Verzeichnis liegen. */
+const filesOf = (manifest: Manifest) =>
+  manifest.verschlüsselung
+    ? [`${DUMP}${ENCRYPTED}`, `${UPLOADS}${ENCRYPTED}`]
+    : [DUMP, UPLOADS];
 
 /**
  * Die Verbindung aus `DATABASE_URL` als `PG*`-Umgebungsvariablen für
@@ -73,12 +147,15 @@ export function pgConnectionEnv(databaseUrl: string): Record<string, string> {
   return env;
 }
 
-/** Startet einen Befehl; stdin/stdout optional aus/in eine Datei. */
+/**
+ * Startet einen Befehl; stdin optional aus einer Kette von Streams (Datei,
+ * ggf. Entschlüsselung), stdout optional in einen Stream.
+ */
 async function run(
   command: string[],
   io: {
-    stdinFile?: string;
-    stdoutFile?: string;
+    stdin?: NodeJS.ReadableStream[];
+    stdout?: NodeJS.WritableStream;
     env?: Record<string, string>;
   } = {},
 ): Promise<void> {
@@ -86,8 +163,8 @@ async function run(
   const child = spawn(bin, args, {
     env: io.env ? { ...process.env, ...io.env } : process.env,
     stdio: [
-      io.stdinFile ? "pipe" : "ignore",
-      io.stdoutFile ? "pipe" : "ignore",
+      io.stdin ? "pipe" : "ignore",
+      io.stdout ? "pipe" : "ignore",
       "pipe",
     ],
   });
@@ -98,11 +175,11 @@ async function run(
     child.on("close", (code) => resolve(code ?? 1));
   });
   const streams: Promise<void>[] = [];
-  if (io.stdinFile && child.stdin) {
-    streams.push(pipeline(createReadStream(io.stdinFile), child.stdin));
+  if (io.stdin && child.stdin) {
+    streams.push(chain([...io.stdin, child.stdin]));
   }
-  if (io.stdoutFile && child.stdout) {
-    streams.push(pipeline(child.stdout, createWriteStream(io.stdoutFile)));
+  if (io.stdout && child.stdout) {
+    streams.push(pipeline(child.stdout, io.stdout));
   }
   const [code] = await Promise.all([done, ...streams]);
   if (code !== 0) {
@@ -153,28 +230,32 @@ export async function createBackup(input: {
   await mkdir(input.uploadsDir, { recursive: true });
 
   const migration = await latestMigration(input.db);
+  const dumpName = `${DUMP}${ENCRYPTED}`;
+  const dump = encryptTo(join(partial, dumpName), dumpName);
   await run(
     [...tools.dump, "--format=custom", "--no-owner", "--no-privileges"],
-    {
-      stdoutFile: join(partial, DUMP),
-      env: pgConnectionEnv(input.databaseUrl),
-    },
+    { stdout: dump.stream, env: pgConnectionEnv(input.databaseUrl) },
   );
-  await run([
-    "tar",
-    "-czf",
-    join(partial, UPLOADS),
-    "-C",
-    input.uploadsDir,
-    ".",
-  ]);
+  const uploadsName = `${UPLOADS}${ENCRYPTED}`;
+  const uploads = encryptTo(join(partial, uploadsName), uploadsName);
+  await run(["tar", "-czf", "-", "-C", input.uploadsDir, "."], {
+    stdout: uploads.stream,
+  });
 
   const manifest: Manifest = {
     erstellt: now.toISOString(),
     migration,
     dateien: {
-      [DUMP]: await sha256(join(partial, DUMP)),
-      [UPLOADS]: await sha256(join(partial, UPLOADS)),
+      [dumpName]: await sha256(join(partial, dumpName)),
+      [uploadsName]: await sha256(join(partial, uploadsName)),
+    },
+    verschlüsselung: {
+      verfahren: CIPHER,
+      schlüssel: "AUTH_ENCRYPTION_KEY",
+      dateien: {
+        [dumpName]: await dump.done,
+        [uploadsName]: await uploads.done,
+      },
     },
   };
   await writeFile(
@@ -221,7 +302,7 @@ export async function verifyBackup(
   } catch {
     throw new BackupError(`${dir}: keine Sicherung (${MANIFEST} fehlt).`);
   }
-  for (const file of [DUMP, UPLOADS]) {
+  for (const file of filesOf(manifest)) {
     const expected = manifest.dateien?.[file];
     let actual: string;
     try {
@@ -233,10 +314,40 @@ export async function verifyBackup(
       throw new BackupError(`${dir}: ${file} ist beschädigt (Prüfsumme).`);
     }
   }
-  await run([...tools.restore, "--list"], { stdinFile: join(dir, DUMP) });
-  await run(["tar", "-tzf", join(dir, UPLOADS)]);
+  if (manifest.verschlüsselung) {
+    // Erst ganz entschlüsseln: Nur so prüft der Tag die ganze Datei, bevor
+    // ein Werkzeug sie liest.
+    for (const plain of [DUMP, UPLOADS]) {
+      try {
+        await chain([...readPlain(dir, manifest, plain), discard()]);
+      } catch (error) {
+        if (error instanceof BackupError) throw error;
+        throw new BackupError(
+          `${dir}: ${plain}${ENCRYPTED} lässt sich nicht entschlüsseln; ist es dieselbe AUTH_ENCRYPTION_KEY wie beim Sichern?`,
+        );
+      }
+    }
+  }
+  await run([...tools.restore, "--list"], {
+    stdin: readPlain(dir, manifest, DUMP),
+  });
+  await run(["tar", "-tzf", "-"], { stdin: readPlain(dir, manifest, UPLOADS) });
   return manifest;
 }
+
+/** `pipeline` über eine Kette, deren Länge erst zur Laufzeit feststeht. */
+const chain = (
+  streams: (NodeJS.ReadableStream | NodeJS.WritableStream)[],
+): Promise<void> =>
+  (pipeline as (...streams: unknown[]) => Promise<void>)(...streams);
+
+/** Ein Ziel, das alles verwirft, etwa um eine Datei nur zu prüfen. */
+const discard = () =>
+  new Writable({
+    write(_chunk, _encoding, callback) {
+      callback();
+    },
+  });
 
 async function isEmptyDir(dir: string): Promise<boolean> {
   try {
@@ -285,11 +396,13 @@ export async function restoreBackup(input: {
       pgConnectionEnv(input.databaseUrl).PGDATABASE ?? "",
     ],
     {
-      stdinFile: join(input.dir, DUMP),
+      stdin: readPlain(input.dir, manifest, DUMP),
       env: pgConnectionEnv(input.databaseUrl),
     },
   );
   await mkdir(input.uploadsDir, { recursive: true });
-  await run(["tar", "-xzf", join(input.dir, UPLOADS), "-C", input.uploadsDir]);
+  await run(["tar", "-xzf", "-", "-C", input.uploadsDir], {
+    stdin: readPlain(input.dir, manifest, UPLOADS),
+  });
   return manifest;
 }
