@@ -141,7 +141,8 @@ export interface SituationWorkspaceProps
     validHours: number,
   ) => Promise<CreateViewLinkResult>;
   onRevokeViewLink: (id: string) => Promise<ActionResult>;
-  frameOperationLog: FrameOperationLogItem[];
+  /** Das technische Einsatzprotokoll; null für Mitarbeit. */
+  frameOperationLog: FrameOperationLogItem[] | null;
   /** Ansichtslinks verwalten nur Admin und Führung. */
   canShare?: boolean;
   /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */

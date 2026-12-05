@@ -24,7 +24,7 @@ Jeder Schritt hat einen eigenen Branch und Pull Request; jeder baut auf dem vorh
 |---|---|
 | Admin | Benutzer, Einstellungen, Systemprotokoll, Stammdaten, alle Einsätze mit allen Rechten der Führung |
 | Führung | alle Einsätze sehen, anlegen, vorbereiten, abschließen und wieder öffnen; ETB, Lagekarte, Stärke, Traccar-Zuordnung, Ansichts- bzw. Freigabe-Links (`03`), Mitarbeit zuweisen; Stammdaten pflegen |
-| Mitarbeit | ETB, Stärkemeldungen und Lagekarte nur in Einsätzen, denen sie zugewiesen ist; keine Traccar-Zuordnung, keine Ansichtslinks, kein Anlegen oder Abschließen |
+| Mitarbeit | ETB, Stärkemeldungen und Lagekarte nur in Einsätzen, denen sie zugewiesen ist; keine Traccar-Zuordnung, keine Ansichtslinks, kein Anlegen oder Abschließen. Das technische Einsatzprotokoll und die Traccar-Geräte der Kartenzeichen bekommt Mitarbeit nicht zu sehen (Security-Audit, Dezember 2026); das Archiv-PDF bleibt vollständig. |
 | Einsatzleiter mobil | Nur Mobilansicht (`05`), nur lesend. In `02` werden nur die Rolle und ihre Anmeldung per Passkey angelegt; bis `05` sieht sie nur eine Platzhalterseite. |
 
 - Rechte serverseitig bei jeder Aktion prüfen, nicht nur in der Oberfläche ausblenden.

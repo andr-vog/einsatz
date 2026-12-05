@@ -184,8 +184,9 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   const db = getDb();
   const frameOperation = await getFrameOperation(db, id);
   if (!frameOperation) notFound();
-  // Ansichtslinks, Traccar und Zuweisung nur für Admin und Führung; Mitarbeit
-  // bekommt deren Daten gar nicht erst.
+  // Ansichtslinks, Traccar, Zuweisung und das technische Protokoll nur für
+  // Admin und Führung; Mitarbeit bekommt deren Daten gar nicht erst, auch
+  // keine Traccar-Gerätenummern an den Kartenzeichen.
   const canLead = hasRight(user.role, "einsätze-führen");
 
   const entries = (await listEntries(db, frameOperation.id)).map((e) =>
@@ -223,7 +224,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     composition: s.composition,
     positionSource: s.positionSource,
     reportedAt: s.reportedAt,
-    traccarDeviceId: s.traccarDeviceId,
+    traccarDeviceId: canLead ? s.traccarDeviceId : null,
     vehicle: symbolVehicles.get(s.id) ?? null,
     incident: symbolIncidents.get(s.id) ?? null,
     stagingRoom: symbolRooms.get(s.id) ?? null,
@@ -275,14 +276,14 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         readOnly: frameOperation.status === "closed",
       }
     : null;
-  const frameOperationLog = (await listLogEntries(db, frameOperation.id)).map(
-    (e) => ({
-      id: e.id,
-      occurredAt: e.occurredAt.toISOString(),
-      actor: e.actor,
-      text: e.text,
-    }),
-  );
+  const frameOperationLog = canLead
+    ? (await listLogEntries(db, frameOperation.id)).map((e) => ({
+        id: e.id,
+        occurredAt: e.occurredAt.toISOString(),
+        actor: e.actor,
+        text: e.text,
+      }))
+    : null;
   const reports = await listStrengthReports(db, frameOperation.id);
   const stations: StationView[] = allStations.map((s) => ({
     id: s.id,

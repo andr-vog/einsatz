@@ -40,6 +40,7 @@ import { createVehicle } from "@/server/masterdata/vehicles";
 import { createRoomCode, redeemRoomCode } from "@/server/staging/room-devices";
 import { acceptVehicle } from "@/server/staging/staging-stays";
 import { createStation, linkStationSymbol } from "@/server/strength/stations";
+import { assignTraccarDevice } from "@/server/traccar/traccar-assignments";
 import {
   assignVehicle,
   createVehicleSymbol,
@@ -288,12 +289,25 @@ describe("Lageansicht page", () => {
     vi.unstubAllEnvs();
   });
 
-  it("lets an assigned Mitarbeit in, without Ansichtslinks, Traccar or Zuweisung", async () => {
+  it("lets an assigned Mitarbeit in, without Ansichtslinks, Traccar, Zuweisung or technisches Protokoll", async () => {
     const op = await insertFrameOperation(db, {
       name: "Lage",
       description: null,
     });
     await createViewLink(db, { frameOperationId: op.id, label: "Leitstelle" });
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op.id,
+      composition: { grundzeichen: "stelle", text: "RTW" },
+      lat: 48.98,
+      lng: 9.28,
+    });
+    await assignTraccarDevice(
+      db,
+      op.id,
+      symbol.id,
+      { id: 4711, name: "Tracker RTW" },
+      "anna",
+    );
     await actAs("mitarbeit");
     const me = await findUserBySessionToken(db, state.token as string);
     await assignMember(db, op.id, me!.id, "anna");
@@ -305,7 +319,40 @@ describe("Lageansicht page", () => {
       viewLinks: [],
       members: null,
       traccar: null,
+      frameOperationLog: null,
+      symbols: [
+        expect.objectContaining({ id: symbol.id, traccarDeviceId: null }),
+      ],
     });
+    expect(JSON.stringify(props)).not.toContain("Tracker RTW");
+  });
+
+  it("gives the Führung the technisches Protokoll and the Traccar device of a Kartenzeichen", async () => {
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op.id,
+      composition: { grundzeichen: "stelle", text: "RTW" },
+      lat: 48.98,
+      lng: 9.28,
+    });
+    await assignTraccarDevice(
+      db,
+      op.id,
+      symbol.id,
+      { id: 4711, name: "Tracker RTW" },
+      "anna",
+    );
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props.symbols).toEqual([
+      expect.objectContaining({ id: symbol.id, traccarDeviceId: 4711 }),
+    ]);
+    expect(JSON.stringify(props.frameOperationLog)).toContain("Tracker RTW");
   });
 });
 

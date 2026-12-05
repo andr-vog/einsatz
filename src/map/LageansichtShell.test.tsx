@@ -326,6 +326,14 @@ describe("LageansichtShell", () => {
       expect(within(dialog).getByText("carla")).toBeInTheDocument();
     });
 
+    it("leaves out Technisches Protokoll for Mitarbeit", async () => {
+      renderShell({ canShare: false, frameOperationLog: null });
+      await openMenu(testId);
+      expect(
+        (await screen.findAllByRole("menuitem")).map((i) => i.textContent),
+      ).not.toContain("Technisches Protokoll");
+    });
+
     it("opens Teilen, showing the given view links", async () => {
       renderShell({
         viewLinks: [

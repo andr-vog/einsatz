@@ -116,8 +116,8 @@ export function LageansichtShell({
     validHours: number,
   ) => Promise<CreateViewLinkResult>;
   onRevokeViewLink: (id: string) => Promise<ActionResult>;
-  /** Das technische Einsatzprotokoll, nur lesend. */
-  frameOperationLog: FrameOperationLogItem[];
+  /** Das technische Einsatzprotokoll, nur lesend; null für Mitarbeit. */
+  frameOperationLog: FrameOperationLogItem[] | null;
   /** Macht den gerade gezeigten Kartenausschnitt zum Standard-Ausschnitt. */
   onSetDefaultView: () => Promise<ActionResult>;
   /** Am Handy unter ETB und Stärke: dann ist keine Karte zu sehen. */
@@ -202,7 +202,9 @@ export function LageansichtShell({
             Standard-Ausschnitt festlegen
           </Menu.Item>
         )}
-        <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
+        {frameOperationLog && (
+          <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
+        )}
         <Menu.Item component={Link} href="/rahmeneinsaetze">
           Zurück zu Rahmeneinsätze
         </Menu.Item>
@@ -389,7 +391,7 @@ export function LageansichtShell({
           title="Technisches Einsatzprotokoll"
           size="lg"
         >
-          <FrameOperationLogPanel entries={frameOperationLog} />
+          <FrameOperationLogPanel entries={frameOperationLog ?? []} />
         </Modal>
       </Modal.Stack>
       <ConfirmationModal
