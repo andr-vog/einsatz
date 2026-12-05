@@ -113,6 +113,29 @@ export function expectRouteRequiresRoomDevice(
   });
 }
 
+/**
+ * Registers tests that `calls` names exactly the methods `route` exports, and
+ * that each method answers 403 to a caller without a signed-in UHS- or
+ * Helfergerät (`src/app/patienten/`); `signOut` drops it from the test
+ * file's cookie state.
+ */
+export function expectRouteRequiresPatientDevice(
+  route: RouteModule,
+  calls: Partial<Record<Method, { send: () => Promise<Response> }>>,
+  options: { signOut: () => Promise<void> },
+): void {
+  describe("UHS- oder Helfergerät required", () => {
+    itNamesEveryMethod(route, calls);
+
+    for (const [method, { send }] of entries(calls)) {
+      it(`refuses ${method} without a device`, async () => {
+        await options.signOut();
+        expect(await answerOf(send)).toEqual({ status: 403 });
+      });
+    }
+  });
+}
+
 /** A call with an object id that is not a UUID, and what is stored around it. */
 export interface NonUuidCall extends RouteCall {
   stored: () => Promise<unknown>;

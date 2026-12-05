@@ -366,6 +366,45 @@ describe("checkTestFiles: pages", () => {
     ]);
   });
 
+  it("requires the device checks under patienten/ instead of the login", () => {
+    expect(
+      check({
+        "src/app/patienten/page.tsx": "",
+        "src/app/patienten/page.test.tsx":
+          "expectPageRequiresRoomDevice(Page, { signOut });",
+        "src/app/patienten/anmelden/[code]/page.tsx": "",
+        "src/app/patienten/anmelden/[code]/page.test.tsx":
+          "expectPageRequiresPatientDevice(Page, { signOut });",
+        "src/app/patienten/actions.ts": '"use server";',
+        "src/app/patienten/actions.test.ts":
+          "expectEveryActionRequiresLogin(a, { actAs });\nexpectBadCallsRejected(a);",
+        "src/app/patienten/events/route.ts": "",
+        "src/app/patienten/events/route.test.ts":
+          "expectRouteRequiresRoomDevice(route, {});",
+      }),
+    ).toEqual([
+      `src/app/patienten/page.tsx: its test file src/app/patienten/page.test.tsx does not call expectPageRequiresPatientDevice (${PAGE_CHECKS})`,
+      `src/app/patienten/anmelden/[code]/page.tsx: its test file src/app/patienten/anmelden/[code]/page.test.tsx does not call expectPageRequiresPatientCode (${PAGE_CHECKS})`,
+      `src/app/patienten/actions.ts: its test file src/app/patienten/actions.test.ts does not call expectEveryActionRequiresPatientDevice (${ACTION_CHECKS})`,
+      `src/app/patienten/events/route.ts: its test file src/app/patienten/events/route.test.ts does not call expectRouteRequiresPatientDevice (${ROUTE_CHECKS})`,
+    ]);
+  });
+
+  it("accepts the device checks under patienten/ and refuses a public page there", () => {
+    expect(
+      check({
+        "src/app/patienten/page.tsx": "",
+        "src/app/patienten/page.test.tsx":
+          "expectPageRequiresPatientDevice(Page, { signOut });\nexpectPublicPage(Page);",
+        "src/app/patienten/actions.ts": '"use server";',
+        "src/app/patienten/actions.test.ts":
+          "expectEveryActionRequiresPatientDevice(a, { signOut });\nexpectBadCallsRejected(a);",
+      }),
+    ).toEqual([
+      `src/app/patienten/page.tsx: its test file src/app/patienten/page.test.tsx declares the page public with expectPublicPage, but a page under src/app/patienten/ cannot be public - remove that call (${PAGE_CHECKS})`,
+    ]);
+  });
+
   it("requires the admin or lead check under admin/", () => {
     expect(
       check({

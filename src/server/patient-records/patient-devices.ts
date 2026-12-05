@@ -1,0 +1,683 @@
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
+import {
+  INVALID_PATIENT_CODE,
+  PATIENT_DEVICE_SIGNED_OUT,
+  UHS_DEVICE_LOCKED,
+  UHS_LOCK_AFTER_MS,
+} from "@/patient-records/device-messages";
+import type { Db, Queryable } from "@/server/db/db";
+import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
+import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
+import { assertUuid, ValidationError } from "@/server/validation";
+
+/**
+ * UHS- und Helfergeräte des Patientenprotokolls (Spezifikation 20,
+ * Entscheidung 3 und Voraussetzung 5), nach dem Muster des Raumkontos: Ein
+ * QR-Code trägt einen Einmal-Code, mit dem sich genau ein Gerät anmeldet.
+ * Danach hat es eine eigene Sitzung ohne Nutzerzeile und ohne Rolle, die bis
+ * zum Abmelden, zum Abschluss des Rahmeneinsatzes oder nach
+ * {@link PATIENT_DEVICE_IDLE_LIMIT_MS} ohne Benutzung gilt.
+ *
+ * - Ein **UHS-Gerät** (Tablet der UHS) sieht die Protokolle seiner UHS. Es
+ *   hat eine Bildschirmsperre mit PIN, die nach {@link UHS_LOCK_AFTER_MS}
+ *   ohne Bedienung greift; wer entsperrt, nennt seinen Namen, und unter ihm
+ *   steht jeder Eintrag bis zur nächsten Sperre.
+ * - Ein **Helfergerät** (persönliches Smartphone eines eingeteilten Helfers)
+ *   sieht nur die eigenen Protokolle. Den Code gibt die UHS oder die Führung
+ *   aus; „eingeteilt“ ist, wer einen bekommen hat.
+ */
+
+export type PatientDeviceKind = "uhs" | "helfer";
+
+/** So lange gilt ein noch nicht eingelöster Code. */
+export const PATIENT_CODE_TTL_MS = 30 * 60_000;
+
+/** Nach so langer Zeit ohne Benutzung gilt ein Gerät als abgemeldet. */
+export const PATIENT_DEVICE_IDLE_LIMIT_MS = 12 * 60 * 60_000;
+
+/** Nach so vielen falschen PINs hintereinander ist das UHS-Gerät abgemeldet. */
+export const PIN_MAX_FAILURES = 5;
+
+export {
+  INVALID_PATIENT_CODE,
+  PATIENT_DEVICE_SIGNED_OUT,
+  UHS_DEVICE_LOCKED,
+  UHS_LOCK_AFTER_MS,
+};
+
+const WRONG_PIN = "Die PIN stimmt nicht.";
+
+/** Wie oft „zuletzt benutzt“ höchstens geschrieben wird. */
+const LAST_USED_WRITE_INTERVAL_MS = 60_000;
+
+const NAME_MAX = 80;
+
+/** Ein angemeldetes Gerät, wie eine Action oder Seite es sieht. */
+export interface PatientDevice {
+  id: string;
+  kind: PatientDeviceKind;
+  frameOperationId: string;
+  /** UHS-Gerät: seine UHS; Helfergerät: die UHS, die den Code ausgab, sonst null. */
+  stationId: string | null;
+  stationName: string | null;
+  number: number;
+  /** Helfergerät: der Name des Helfers. */
+  holderName: string | null;
+  /** UHS-Gerät: ob die Bildschirmsperre greift. */
+  locked: boolean;
+  /** UHS-Gerät: wer es seit dem Entsperren bedient. */
+  operator: string | null;
+}
+
+/** „UHS-Gerät 2“ bzw. „Helfergerät 3“: das Gerät im Lesezugriffs-Protokoll. */
+export const deviceName = (device: {
+  kind: PatientDeviceKind;
+  number: number;
+}): string =>
+  device.kind === "uhs"
+    ? `UHS-Gerät ${device.number}`
+    : `Helfergerät ${device.number}`;
+
+/**
+ * Wer schreibt oder liest, als Momentaufnahme: „UHS 1 · UHS-Gerät 2 · Anna“
+ * bzw. „Helfer 3 · Max Muster“.
+ */
+export function deviceActor(device: PatientDevice): string {
+  const label = deviceLabel(device);
+  return device.kind === "uhs" && device.operator
+    ? `${label} · ${device.operator}`
+    : label;
+}
+
+/** „UHS 1 · UHS-Gerät 2“ bzw. „Helfer 3 · Max Muster“: der Kopf des Geräts. */
+export function deviceLabel(device: PatientDevice): string {
+  return device.kind === "helfer"
+    ? `Helfer ${device.number} · ${device.holderName}`
+    : `${device.stationName} · ${deviceName(device)}`;
+}
+
+/** Nur Hashes liegen in der Datenbank. */
+const hash = (secret: string): string =>
+  createHash("sha256").update(secret).digest("hex");
+
+const secret = (): string => randomBytes(32).toString("base64url");
+
+/** Die PIN als scrypt-Hash mit Salz; vier bis acht Ziffern. */
+function hashPin(pin: string): string {
+  const salt = randomBytes(16);
+  return `s1:${salt.toString("base64")}:${scryptSync(pin, salt, 32).toString("base64")}`;
+}
+
+function pinMatches(pin: string, stored: string): boolean {
+  const [format, salt, expected] = stored.split(":");
+  if (format !== "s1" || !salt || !expected) return false;
+  const actual = scryptSync(pin, Buffer.from(salt, "base64"), 32);
+  return timingSafeEqual(actual, Buffer.from(expected, "base64"));
+}
+
+function requirePin(pin: unknown): string {
+  if (typeof pin !== "string" || !/^[0-9]{4,8}$/.test(pin)) {
+    throw new ValidationError("Die PIN hat vier bis acht Ziffern.");
+  }
+  return pin;
+}
+
+function requireName(value: unknown, what: string): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new ValidationError(`${what} fehlt.`);
+  }
+  const name = value.trim();
+  if (name.length > NAME_MAX) {
+    throw new ValidationError(`${what} ist länger als ${NAME_MAX} Zeichen.`);
+  }
+  return name;
+}
+
+async function lockUhs(
+  tx: Queryable,
+  stationId: string,
+): Promise<{ frameOperationId: string; name: string }> {
+  assertUuid(stationId);
+  const { rows } = await tx.query<{
+    frame_operation_id: string;
+    name: string;
+    kind: string;
+  }>("SELECT frame_operation_id, name, kind FROM stations WHERE id = $1", [
+    stationId,
+  ]);
+  const station = rows[0];
+  if (!station) throw new ValidationError("Stelle nicht gefunden.");
+  await lockOpenFrameOperation(tx, station.frame_operation_id);
+  if (station.kind !== "uhs") {
+    throw new ValidationError("UHS-Geräte gibt es nur für eine UHS.");
+  }
+  return { frameOperationId: station.frame_operation_id, name: station.name };
+}
+
+async function insertCode(
+  tx: Queryable,
+  input: {
+    frameOperationId: string;
+    kind: PatientDeviceKind;
+    stationId: string | null;
+    actor: string;
+    now: Date;
+  },
+): Promise<{ code: string; expiresAt: Date }> {
+  const code = secret();
+  const expiresAt = new Date(input.now.getTime() + PATIENT_CODE_TTL_MS);
+  await tx.query(
+    `INSERT INTO patient_devices
+       (id, frame_operation_id, kind, station_id, code_hash, code_expires_at,
+        created_at, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      randomUUID(),
+      input.frameOperationId,
+      input.kind,
+      input.stationId,
+      hash(code),
+      expiresAt,
+      input.now,
+      input.actor,
+    ],
+  );
+  return { code, expiresAt };
+}
+
+/**
+ * Erzeugt einen Einmal-Code für ein UHS-Gerät; ein noch nicht eingelöster
+ * älterer Code derselben UHS verfällt damit. Angemeldete Geräte bleiben.
+ */
+export async function createUhsCode(
+  db: Db,
+  input: { stationId: string; actor: string; now?: Date },
+): Promise<{ code: string; expiresAt: Date; frameOperationId: string }> {
+  const now = input.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const uhs = await lockUhs(tx, input.stationId);
+    await tx.query(
+      `UPDATE patient_devices SET revoked_at = $2, revoked_by = $3
+        WHERE station_id = $1 AND kind = 'uhs' AND session_hash IS NULL
+          AND revoked_at IS NULL`,
+      [input.stationId, now, input.actor],
+    );
+    const created = await insertCode(tx, {
+      frameOperationId: uhs.frameOperationId,
+      kind: "uhs",
+      stationId: input.stationId,
+      actor: input.actor,
+      now,
+    });
+    await appendLogEntry(tx, {
+      frameOperationId: uhs.frameOperationId,
+      kind: "uhs-code-erzeugt",
+      actor: input.actor,
+      text: `QR-Code für ein UHS-Gerät von „${uhs.name}“ erzeugt`,
+    });
+    return { ...created, frameOperationId: uhs.frameOperationId };
+  });
+}
+
+/**
+ * Erzeugt einen Einmal-Code für das Helfergerät eines eingeteilten Helfers,
+ * ausgegeben von der Führung (`stationId` null) oder einer UHS. Jeder Helfer
+ * bekommt seinen eigenen Code; andere Codes bleiben gültig.
+ */
+export async function createHelperCode(
+  db: Db,
+  input: {
+    frameOperationId: string;
+    stationId: string | null;
+    actor: string;
+    now?: Date;
+  },
+): Promise<{ code: string; expiresAt: Date }> {
+  const now = input.now ?? new Date();
+  assertUuid(input.frameOperationId);
+  return db.transaction(async (tx) => {
+    let issuer = "der Führung";
+    if (input.stationId !== null) {
+      const uhs = await lockUhs(tx, input.stationId);
+      if (uhs.frameOperationId !== input.frameOperationId) {
+        throw new ValidationError("Stelle nicht gefunden.");
+      }
+      issuer = `„${uhs.name}“`;
+    } else {
+      await lockOpenFrameOperation(tx, input.frameOperationId);
+    }
+    const created = await insertCode(tx, {
+      frameOperationId: input.frameOperationId,
+      kind: "helfer",
+      stationId: input.stationId,
+      actor: input.actor,
+      now,
+    });
+    await appendLogEntry(tx, {
+      frameOperationId: input.frameOperationId,
+      kind: "helfercode-erzeugt",
+      actor: input.actor,
+      text: `QR-Code für ein Helfergerät von ${issuer} erzeugt`,
+    });
+    return created;
+  });
+}
+
+/** Was die Anmeldeseite über einen noch einlösbaren Code zeigt. */
+export interface PatientCodeInfo {
+  kind: PatientDeviceKind;
+  /** UHS-Gerät: der Name der UHS. */
+  stationName: string | null;
+  frameOperationName: string;
+}
+
+/**
+ * Art und UHS eines noch einlösbaren Codes, ohne ihn einzulösen; sonst null.
+ */
+export async function patientCodeInfo(
+  db: Queryable,
+  code: string,
+  now: Date = new Date(),
+): Promise<PatientCodeInfo | null> {
+  if (typeof code !== "string") return null;
+  const { rows } = await db.query<{
+    kind: PatientDeviceKind;
+    station_name: string | null;
+    frame_operation_name: string;
+  }>(
+    `SELECT d.kind, s.name AS station_name, f.name AS frame_operation_name
+       FROM patient_devices d
+       LEFT JOIN stations s ON s.id = d.station_id
+       JOIN frame_operations f ON f.id = d.frame_operation_id
+      WHERE d.code_hash = $1 AND d.session_hash IS NULL
+        AND d.revoked_at IS NULL AND d.code_expires_at >= $2
+        AND f.status <> 'closed'`,
+    [hash(code), now],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    kind: row.kind,
+    stationName: row.kind === "uhs" ? row.station_name : null,
+    frameOperationName: row.frame_operation_name,
+  };
+}
+
+/**
+ * Löst einen Einmal-Code ein und meldet damit ein Gerät an; liefert das
+ * Sitzungs-Token für das Cookie. Ein UHS-Gerät legt dabei seine PIN fest und
+ * beginnt gesperrt, ein Helfergerät nennt den Namen des Helfers. Ein
+ * ungültiger, abgelaufener, schon eingelöster oder ersetzter Code und ein
+ * abgeschlossener Rahmeneinsatz ergeben dieselbe Meldung.
+ */
+export async function redeemPatientCode(
+  db: Db,
+  input: { code: string; pin?: unknown; holderName?: unknown; now?: Date },
+): Promise<{ token: string; frameOperationId: string }> {
+  const now = input.now ?? new Date();
+  if (typeof input.code !== "string") {
+    throw new ValidationError(INVALID_PATIENT_CODE);
+  }
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.query<{
+      id: string;
+      kind: PatientDeviceKind;
+      station_id: string | null;
+      station_name: string | null;
+      frame_operation_id: string;
+    }>(
+      `SELECT d.id, d.kind, d.station_id, s.name AS station_name,
+              d.frame_operation_id
+         FROM patient_devices d
+         LEFT JOIN stations s ON s.id = d.station_id
+         JOIN frame_operations f ON f.id = d.frame_operation_id
+        WHERE d.code_hash = $1 AND d.session_hash IS NULL
+          AND d.revoked_at IS NULL AND d.code_expires_at >= $2
+          AND f.status <> 'closed'
+        FOR UPDATE OF d`,
+      [hash(input.code), now],
+    );
+    const found = rows[0];
+    if (!found) throw new ValidationError(INVALID_PATIENT_CODE);
+    const pin = found.kind === "uhs" ? requirePin(input.pin) : null;
+    const holderName =
+      found.kind === "helfer"
+        ? requireName(input.holderName, "Der Name des Helfers")
+        : null;
+    // Die Nummer zählt je UHS bzw. je Rahmeneinsatz; die Sperre des
+    // Rahmeneinsatzes reiht gleichzeitige Anmeldungen hintereinander.
+    await lockOpenFrameOperation(tx, found.frame_operation_id);
+    const {
+      rows: [next],
+    } = await tx.query<{ number: number }>(
+      found.kind === "uhs"
+        ? `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient_devices
+            WHERE kind = 'uhs' AND station_id = $1`
+        : `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient_devices
+            WHERE kind = 'helfer' AND frame_operation_id = $1`,
+      [found.kind === "uhs" ? found.station_id : found.frame_operation_id],
+    );
+    const token = secret();
+    await tx.query(
+      `UPDATE patient_devices
+          SET number = $2, session_hash = $3, signed_in_at = $4,
+              last_used_at = $4, pin_hash = $5, holder_name = $6
+        WHERE id = $1`,
+      [
+        found.id,
+        next.number,
+        hash(token),
+        now,
+        pin === null ? null : hashPin(pin),
+        holderName,
+      ],
+    );
+    const label =
+      found.kind === "uhs"
+        ? `${found.station_name} · UHS-Gerät ${next.number}`
+        : `Helfer ${next.number} · ${holderName}`;
+    await appendLogEntry(tx, {
+      frameOperationId: found.frame_operation_id,
+      kind: "patientengerät-angemeldet",
+      actor: label,
+      text:
+        found.kind === "uhs"
+          ? `UHS-Gerät ${next.number} von „${found.station_name}“ angemeldet`
+          : `Helfergerät ${next.number} (${holderName}) angemeldet`,
+    });
+    return { token, frameOperationId: found.frame_operation_id };
+  });
+}
+
+interface DeviceRow {
+  id: string;
+  kind: PatientDeviceKind;
+  frame_operation_id: string;
+  station_id: string | null;
+  station_name: string | null;
+  number: number;
+  holder_name: string | null;
+  operator: string | null;
+  unlocked_until: Date | string | null;
+  last_used_at: Date | string;
+}
+
+const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
+  id: row.id,
+  kind: row.kind,
+  frameOperationId: row.frame_operation_id,
+  stationId: row.station_id,
+  stationName: row.station_name,
+  number: row.number,
+  holderName: row.holder_name,
+  locked:
+    row.kind === "uhs" &&
+    (row.unlocked_until === null ||
+      new Date(row.unlocked_until).getTime() <= now.getTime()),
+  operator: row.kind === "uhs" ? row.operator : null,
+});
+
+/**
+ * Das angemeldete Gerät zum Sitzungs-Token, oder null: unbekannt, abgemeldet,
+ * zu lange unbenutzt, die UHS keine mehr oder der Rahmeneinsatz
+ * abgeschlossen. Hält „zuletzt benutzt“ fest; ein gesperrtes UHS-Gerät
+ * kommt mit `locked` zurück.
+ */
+export async function findPatientDevice(
+  db: Queryable,
+  token: string,
+  now: Date = new Date(),
+): Promise<PatientDevice | null> {
+  if (typeof token !== "string") return null;
+  const { rows } = await db.query<DeviceRow>(
+    `SELECT d.id, d.kind, d.frame_operation_id, d.station_id,
+            s.name AS station_name, d.number, d.holder_name, d.operator,
+            d.unlocked_until, d.last_used_at
+       FROM patient_devices d
+       LEFT JOIN stations s ON s.id = d.station_id
+       JOIN frame_operations f ON f.id = d.frame_operation_id
+      WHERE d.session_hash = $1 AND d.revoked_at IS NULL
+        AND (d.kind = 'helfer' OR s.kind = 'uhs') AND f.status <> 'closed'`,
+    [hash(token)],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const idle = now.getTime() - new Date(row.last_used_at).getTime();
+  if (idle >= PATIENT_DEVICE_IDLE_LIMIT_MS) return null;
+  if (idle >= LAST_USED_WRITE_INTERVAL_MS) {
+    await db.query(
+      "UPDATE patient_devices SET last_used_at = $2 WHERE id = $1",
+      [row.id, now],
+    );
+  }
+  return toDevice(row, now);
+}
+
+/**
+ * Entsperrt ein UHS-Gerät mit seiner PIN; wer entsperrt, nennt seinen Namen.
+ * Nach {@link PIN_MAX_FAILURES} falschen PINs hintereinander ist das Gerät
+ * abgemeldet.
+ */
+export async function unlockUhsDevice(
+  db: Db,
+  input: { deviceId: string; pin: unknown; operator: unknown; now?: Date },
+): Promise<void> {
+  const now = input.now ?? new Date();
+  assertUuid(input.deviceId);
+  const operator = requireName(input.operator, "Der Name");
+  const pin = typeof input.pin === "string" ? input.pin : "";
+  const outcome = await db.transaction(async (tx) => {
+    const { rows } = await tx.query<{
+      pin_hash: string | null;
+      pin_failures: number;
+      frame_operation_id: string;
+      number: number;
+      station_name: string;
+    }>(
+      `SELECT d.pin_hash, d.pin_failures, d.frame_operation_id, d.number,
+              s.name AS station_name
+         FROM patient_devices d JOIN stations s ON s.id = d.station_id
+        WHERE d.id = $1 AND d.kind = 'uhs' AND d.revoked_at IS NULL
+          AND d.session_hash IS NOT NULL
+        FOR UPDATE OF d`,
+      [input.deviceId],
+    );
+    const device = rows[0];
+    if (!device?.pin_hash) return "abgemeldet";
+    if (pinMatches(pin, device.pin_hash)) {
+      await tx.query(
+        `UPDATE patient_devices
+            SET pin_failures = 0, unlocked_until = $2, operator = $3
+          WHERE id = $1`,
+        [input.deviceId, new Date(now.getTime() + UHS_LOCK_AFTER_MS), operator],
+      );
+      return "entsperrt";
+    }
+    const failures = device.pin_failures + 1;
+    if (failures < PIN_MAX_FAILURES) {
+      await tx.query(
+        "UPDATE patient_devices SET pin_failures = $2 WHERE id = $1",
+        [input.deviceId, failures],
+      );
+      return "falsche PIN";
+    }
+    const label = `${device.station_name} · UHS-Gerät ${device.number}`;
+    await tx.query(
+      `UPDATE patient_devices
+          SET pin_failures = $2, revoked_at = $3, revoked_by = $4,
+              unlocked_until = NULL, operator = NULL
+        WHERE id = $1`,
+      [input.deviceId, failures, now, label],
+    );
+    await appendLogEntry(tx, {
+      frameOperationId: device.frame_operation_id,
+      kind: "patientengerät-abgemeldet",
+      actor: label,
+      text: `UHS-Gerät ${device.number} von „${device.station_name}“ nach ${failures} falschen PINs abgemeldet`,
+    });
+    return "abgemeldet";
+  });
+  if (outcome === "abgemeldet") {
+    throw new ValidationError(PATIENT_DEVICE_SIGNED_OUT);
+  }
+  if (outcome === "falsche PIN") throw new ValidationError(WRONG_PIN);
+}
+
+/**
+ * Hält ein entsperrtes UHS-Gerät entsperrt: Jede Bedienung schiebt die
+ * Sperre um {@link UHS_LOCK_AFTER_MS} hinaus. Ein gesperrtes bleibt gesperrt.
+ */
+export async function keepUhsDeviceUnlocked(
+  db: Queryable,
+  deviceId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  assertUuid(deviceId);
+  await db.query(
+    `UPDATE patient_devices SET unlocked_until = $2
+      WHERE id = $1 AND kind = 'uhs' AND unlocked_until > $3`,
+    [deviceId, new Date(now.getTime() + UHS_LOCK_AFTER_MS), now],
+  );
+}
+
+/** Sperrt ein UHS-Gerät sofort, etwa wenn es aus der Hand gegeben wird. */
+export async function lockUhsDevice(
+  db: Queryable,
+  deviceId: string,
+): Promise<void> {
+  assertUuid(deviceId);
+  await db.query(
+    `UPDATE patient_devices SET unlocked_until = NULL, operator = NULL
+      WHERE id = $1 AND kind = 'uhs'`,
+    [deviceId],
+  );
+}
+
+/**
+ * Meldet alle UHS-Geräte einer UHS ab und entwertet ihren offenen Code;
+ * liefert die `frameOperationId`.
+ */
+export async function signOutUhsDevices(
+  db: Db,
+  input: { stationId: string; actor: string },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const uhs = await lockUhs(tx, input.stationId);
+    const { rows } = await tx.query<{ session_hash: string | null }>(
+      `UPDATE patient_devices SET revoked_at = now(), revoked_by = $2,
+              unlocked_until = NULL, operator = NULL
+        WHERE station_id = $1 AND kind = 'uhs' AND revoked_at IS NULL
+        RETURNING session_hash`,
+      [input.stationId, input.actor],
+    );
+    const devices = rows.filter((r) => r.session_hash !== null).length;
+    await appendLogEntry(tx, {
+      frameOperationId: uhs.frameOperationId,
+      kind: "patientengerät-abgemeldet",
+      actor: input.actor,
+      text: `UHS-Geräte von „${uhs.name}“ abgemeldet (${devices})`,
+    });
+    return uhs.frameOperationId;
+  });
+}
+
+/**
+ * Meldet ein Gerät ab: ein Helfergerät durch die Führung oder ein Gerät sich
+ * selbst. `frameOperationId` muss der des Geräts sein.
+ */
+export async function signOutPatientDevice(
+  db: Db,
+  input: { deviceId: string; frameOperationId: string; actor: string },
+): Promise<void> {
+  assertUuid(input.deviceId);
+  assertUuid(input.frameOperationId);
+  await db.transaction(async (tx) => {
+    await lockOpenFrameOperation(tx, input.frameOperationId);
+    const { rows } = await tx.query<{
+      kind: PatientDeviceKind;
+      number: number;
+      holder_name: string | null;
+      station_name: string | null;
+    }>(
+      `SELECT d.kind, d.number, d.holder_name, s.name AS station_name
+         FROM patient_devices d LEFT JOIN stations s ON s.id = d.station_id
+        WHERE d.id = $1 AND d.frame_operation_id = $2
+          AND d.session_hash IS NOT NULL AND d.revoked_at IS NULL
+        FOR UPDATE OF d`,
+      [input.deviceId, input.frameOperationId],
+    );
+    const device = rows[0];
+    if (!device) throw new ValidationError("Gerät nicht gefunden.");
+    await tx.query(
+      `UPDATE patient_devices
+          SET revoked_at = now(), revoked_by = $2, unlocked_until = NULL,
+              operator = NULL
+        WHERE id = $1`,
+      [input.deviceId, input.actor],
+    );
+    await appendLogEntry(tx, {
+      frameOperationId: input.frameOperationId,
+      kind: "patientengerät-abgemeldet",
+      actor: input.actor,
+      text:
+        device.kind === "uhs"
+          ? `UHS-Gerät ${device.number} von „${device.station_name}“ abgemeldet`
+          : `Helfergerät ${device.number} (${device.holder_name}) abgemeldet`,
+    });
+  });
+}
+
+/** Ein angemeldetes Gerät in der Übersicht der Führung. */
+export interface PatientDeviceView {
+  id: string;
+  kind: PatientDeviceKind;
+  stationId: string | null;
+  number: number;
+  holderName: string | null;
+  signedInAt: Date;
+  lastUsedAt: Date;
+}
+
+/**
+ * Die angemeldeten und nicht zu lange unbenutzten Geräte eines
+ * Rahmeneinsatzes: UHS-Geräte je UHS, dann Helfergeräte, je nach Nummer.
+ */
+export async function listPatientDevices(
+  db: Queryable,
+  frameOperationId: string,
+  now: Date = new Date(),
+): Promise<PatientDeviceView[]> {
+  assertUuid(frameOperationId);
+  const { rows } = await db.query<{
+    id: string;
+    kind: PatientDeviceKind;
+    station_id: string | null;
+    number: number;
+    holder_name: string | null;
+    signed_in_at: Date | string;
+    last_used_at: Date | string;
+  }>(
+    `SELECT id, kind, station_id, number, holder_name, signed_in_at,
+            last_used_at
+       FROM patient_devices
+      WHERE frame_operation_id = $1 AND session_hash IS NOT NULL
+        AND revoked_at IS NULL AND last_used_at > $2
+      ORDER BY kind DESC, station_id, number`,
+    [frameOperationId, new Date(now.getTime() - PATIENT_DEVICE_IDLE_LIMIT_MS)],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    stationId: r.station_id,
+    number: r.number,
+    holderName: r.holder_name,
+    signedInAt: new Date(r.signed_in_at),
+    lastUsedAt: new Date(r.last_used_at),
+  }));
+}

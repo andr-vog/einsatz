@@ -148,3 +148,13 @@ export function fileKeyStore(dir: string = patientKeyDir()): PatientKeyStore {
     },
   };
 }
+
+const globalForKeys = globalThis as unknown as {
+  einsatzPatientKeyStore?: PatientKeyStore;
+};
+
+/** Der Schlüsselspeicher der laufenden App (`PATIENT_KEY_DIR`), einmal je Prozess. */
+export function patientKeyStore(): PatientKeyStore {
+  globalForKeys.einsatzPatientKeyStore ??= fileKeyStore();
+  return globalForKeys.einsatzPatientKeyStore;
+}

@@ -1,0 +1,123 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { cookies } from "next/headers";
+import {
+  currentSessionToken,
+  knownDeviceToken,
+} from "@/server/auth/current-user";
+import { sessionHasSecondFactor } from "@/server/auth/sessions";
+import { getDb } from "@/server/db/pg";
+import { getFrameOperation } from "@/server/frame-operations/frame-operations";
+import { listIncidents } from "@/server/incidents/incidents";
+import { listStations } from "@/server/strength/stations";
+import { patientKeyStore } from "./key-store";
+import { getPatientDb, patientRecordsEnabled } from "./patient-db";
+import { findPatientDevice, type PatientDevice } from "./patient-devices";
+import type { PatientContext } from "./records";
+
+/**
+ * Wie lange der Browser das Cookie behält. Gültig ist die Sitzung bis zum
+ * Abmelden, zum Abschluss oder bis sie zu lange unbenutzt war.
+ */
+const PATIENT_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 7;
+
+/**
+ * Das Cookie eines UHS- oder Helfergeräts: nur unter /patienten, getrennt von
+ * der Sitzung eines Nutzers und vom Raumgerät. In Produktion `__Secure-…`.
+ */
+function patientCookie() {
+  const secure = process.env.NODE_ENV === "production";
+  return {
+    name: secure ? "__Secure-einsatz_patienten" : "einsatz_patienten",
+    attributes: {
+      httpOnly: true,
+      sameSite: "strict",
+      secure,
+      path: "/patienten",
+    } as const,
+  };
+}
+
+/** Setzt das Cookie des Geräts nach dem Einlösen eines Codes. */
+export async function setPatientCookie(token: string): Promise<void> {
+  const { name, attributes } = patientCookie();
+  (await cookies()).set(name, token, {
+    ...attributes,
+    maxAge: PATIENT_COOKIE_MAX_AGE_S,
+  });
+}
+
+/** Entfernt das Cookie, wenn sich das Gerät selbst abmeldet. */
+export async function clearPatientCookie(): Promise<void> {
+  const { name, attributes } = patientCookie();
+  (await cookies()).delete({ name, ...attributes });
+}
+
+/** Das Sitzungs-Token des Geräts dieser Anfrage, falls ein Cookie da ist. */
+export async function patientDeviceToken(): Promise<string | undefined> {
+  return (await cookies()).get(patientCookie().name)?.value;
+}
+
+/** Das angemeldete UHS- oder Helfergerät dieser Anfrage, oder null. */
+export async function currentPatientDevice(): Promise<PatientDevice | null> {
+  const token = await patientDeviceToken();
+  return token ? findPatientDevice(getDb(), token) : null;
+}
+
+/** Beide Verbindungen und die Schlüssel des Patientenprotokolls. */
+export function patientContext(): PatientContext {
+  return { db: getDb(), pdb: getPatientDb(), keys: patientKeyStore() };
+}
+
+/**
+ * Das Gerät eines Nutzers im Lesezugriffs-Protokoll: „Browser“ mit den
+ * ersten Zeichen eines Hashes seines Gerätetokens, ohne das Token selbst.
+ */
+export async function browserLabel(): Promise<string> {
+  const token = await knownDeviceToken();
+  if (!token) return "Browser";
+  return `Browser ${createHash("sha256").update(token).digest("hex").slice(0, 8)}`;
+}
+
+/**
+ * Was ein UHS- oder Helfergerät um jede Seite braucht: sein Gerät, den
+ * Namen des Rahmeneinsatzes und die offenen Einsätze zum Verknüpfen, nur mit
+ * Nummer und Stichwort. Null ohne angemeldetes Gerät.
+ */
+export async function patientDevicePage(): Promise<{
+  device: PatientDevice;
+  frameOperationName: string;
+  incidents: { id: string; label: string }[];
+  stations: { id: string; name: string }[];
+} | null> {
+  if (!patientRecordsEnabled()) return null;
+  const device = await currentPatientDevice();
+  if (!device) return null;
+  const db = getDb();
+  const frameOperation = await getFrameOperation(db, device.frameOperationId);
+  if (!frameOperation) return null;
+  const incidents = (await listIncidents(db, device.frameOperationId))
+    .filter((i) => !i.closedAt)
+    .map((i) => ({
+      id: i.id,
+      label: `E ${i.number}${i.keyword ? ` ${i.keyword}` : ""}`,
+    }));
+  const stations = (await listStations(db, device.frameOperationId))
+    .filter((s) => s.kind === "uhs")
+    .map((s) => ({ id: s.id, name: s.name }));
+  return {
+    device,
+    frameOperationName: frameOperation.name,
+    incidents,
+    stations,
+  };
+}
+
+/**
+ * Ob die Sitzung dieser Anfrage mit zweitem Faktor entstand: Nur dann kommt
+ * ein Nutzer an Patientenprotokolle (Voraussetzung 10).
+ */
+export async function sessionMaySeePatients(): Promise<boolean> {
+  const token = await currentSessionToken();
+  return token ? sessionHasSecondFactor(getDb(), token) : false;
+}
