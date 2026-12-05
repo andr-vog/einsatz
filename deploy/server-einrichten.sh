@@ -30,7 +30,8 @@
 #   --nutzer NAME    Login-Nutzer für SSH (Pflicht, außer mit --nur-dateien)
 #   --admin NAME     Benutzername des ersten Admins der App (Standard: admin)
 #   --ssh-von CIDR   SSH nur von dieser Adresse oder diesem Netz erlauben
-#   --ohne-fido2     auch normale SSH-Schlüssel zulassen (nicht empfohlen)
+#   --ohne-fido2     auch normale SSH-Schlüssel (ed25519 mit Passphrase) zulassen;
+#                    weiter ohne Passwort-Login und ohne root
 #   --nur-dateien    nur /opt/infra und .env anlegen, das System nicht anfassen
 set -euo pipefail
 
@@ -94,7 +95,9 @@ setup_system() {
     die "kein FIDO2-SSH-Schlüssel gefunden. Auf deinem Rechner erzeugen:
   ssh-keygen -t ed25519-sk -O resident -O verify-required
 und die Zeile aus ~/.ssh/id_ed25519_sk.pub in /root/.ssh/authorized_keys
-eintragen (am besten auch den zweiten Schlüssel als Ersatz). Dann erneut aufrufen."
+eintragen (am besten auch den zweiten Schlüssel als Ersatz). Dann erneut aufrufen.
+Ohne Hardware-Schlüssel: mit --ohne-fido2 gelten auch normale Schlüssel
+(ssh-keygen -t ed25519, mit Passphrase)."
   fi
 
   say "Pakete aktualisieren"
