@@ -4,10 +4,17 @@
  * als Eigentümer des Schemas, und die App nutzt `DATABASE_URL` mit einer
  * eigenen Laufzeit-Rolle ohne Rechte am Schema; dieser Rolle gibt die
  * Migration danach Lese- und Schreibrechte (`runtimeRole`).
+ *
+ * `PATIENT_DATABASE_URL` nennt die Rolle des Patientenprotokolls
+ * (`patientRole`, Spezifikation 20, Voraussetzung 3): Nur sie kommt an das
+ * Schema `patient`, die Laufzeit-Rolle nicht. Das geht nur mit getrenntem
+ * Eigentümer und getrennter Laufzeit-Rolle, sonst könnte die App als
+ * Eigentümer ohnehin alles lesen.
  */
 export function maintenanceDatabase(env: Record<string, string | undefined>): {
   url: string;
   runtimeRole: string | null;
+  patientRole: string | null;
 } {
   const runtime = env.DATABASE_URL;
   if (!runtime) throw new Error("DATABASE_URL ist nicht gesetzt.");
@@ -16,18 +23,58 @@ export function maintenanceDatabase(env: Record<string, string | undefined>): {
   const ownerUrl = new URL(owner);
   // Wer nur DATABASE_URL umbiegt (etwa für eine Probe-Wiederherstellung),
   // soll nicht unbemerkt in der Datenbank aus MIGRATION_DATABASE_URL landen.
-  if (
-    runtimeUrl.host !== ownerUrl.host ||
-    runtimeUrl.pathname !== ownerUrl.pathname
-  ) {
-    throw new Error(
-      "DATABASE_URL und MIGRATION_DATABASE_URL müssen auf dieselbe Datenbank zeigen (Host, Port, Name).",
-    );
-  }
+  assertSameDatabase(
+    runtimeUrl,
+    ownerUrl,
+    "DATABASE_URL und MIGRATION_DATABASE_URL",
+  );
   const runtimeUser = decodeURIComponent(runtimeUrl.username);
   const ownerUser = decodeURIComponent(ownerUrl.username);
+  const runtimeRole =
+    runtimeUser && runtimeUser !== ownerUser ? runtimeUser : null;
   return {
     url: owner,
-    runtimeRole: runtimeUser && runtimeUser !== ownerUser ? runtimeUser : null,
+    runtimeRole,
+    patientRole: patientRoleOf(env, runtimeUrl, ownerUser, runtimeRole),
   };
+}
+
+function patientRoleOf(
+  env: Record<string, string | undefined>,
+  runtimeUrl: URL,
+  ownerUser: string,
+  runtimeRole: string | null,
+): string | null {
+  const patient = env.PATIENT_DATABASE_URL;
+  if (!patient) return null;
+  if (!runtimeRole) {
+    throw new Error(
+      "PATIENT_DATABASE_URL braucht MIGRATION_DATABASE_URL und eine eigene Laufzeit-Rolle in DATABASE_URL; sonst liest die App als Eigentümer auch die Patientenprotokolle.",
+    );
+  }
+  const patientUrl = new URL(patient);
+  assertSameDatabase(
+    runtimeUrl,
+    patientUrl,
+    "DATABASE_URL und PATIENT_DATABASE_URL",
+  );
+  const patientUser = decodeURIComponent(patientUrl.username);
+  if (
+    !patientUser ||
+    patientUser === runtimeRole ||
+    patientUser === ownerUser
+  ) {
+    throw new Error(
+      "PATIENT_DATABASE_URL braucht eine eigene Rolle, verschieden von Laufzeit-Rolle und Eigentümer.",
+    );
+  }
+  return patientUser;
+}
+
+function assertSameDatabase(a: URL, b: URL, names: string): void {
+  if (a.host !== b.host || a.pathname !== b.pathname) {
+    throw new Error(
+      `${names} müssen auf dieselbe Datenbank zeigen (Host, Port, Name).`,
+    );
+  }
 }

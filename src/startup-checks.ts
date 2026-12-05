@@ -1,6 +1,7 @@
 import { mapTileConfig } from "@/map/tiles";
 import { authEncryptionKey } from "@/server/auth/secret-box";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
+import { maintenanceDatabase } from "@/server/db/database-urls";
 import { trustedProxyHops } from "@/server/http/client-ip";
 import {
   plainTraccarWarning,
@@ -106,6 +107,29 @@ export function warnWithoutProxySecret() {
 const TLS_MODES = new Set(["require", "verify-ca", "verify-full", "no-verify"]);
 
 /**
+ * Welche der genannten Datenbank-URLs ohne TLS über das Netz gehen. Die
+ * Maschine selbst (localhost, Unix-Socket) gilt als sicher.
+ */
+function plainDatabaseUrls(names: readonly string[]): string[] {
+  return names.filter((name) => {
+    const raw = process.env[name];
+    if (!raw) return false;
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return false;
+    }
+    const host = url.searchParams.get("host") ?? url.hostname;
+    const local =
+      host === "" ||
+      host.startsWith("/") ||
+      ["localhost", "127.0.0.1", "[::1]", "::1"].includes(host);
+    return !local && !TLS_MODES.has(url.searchParams.get("sslmode") ?? "");
+  });
+}
+
+/**
  * Warns in production about a database reached without TLS over the network:
  * without `sslmode` in the URL, `pg` talks in the clear, and any container in
  * the same Docker network could read passwords hashes and ETB along. The
@@ -114,25 +138,40 @@ const TLS_MODES = new Set(["require", "verify-ca", "verify-full", "no-verify"]);
  */
 export function warnAboutPlainDatabase() {
   if (process.env.NODE_ENV !== "production") return;
-  for (const name of ["DATABASE_URL", "MIGRATION_DATABASE_URL"]) {
-    const raw = process.env[name];
-    if (!raw) continue;
-    let url: URL;
-    try {
-      url = new URL(raw);
-    } catch {
-      continue;
-    }
-    const host = url.searchParams.get("host") ?? url.hostname;
-    const local =
-      host === "" ||
-      host.startsWith("/") ||
-      ["localhost", "127.0.0.1", "[::1]", "::1"].includes(host);
-    if (local || TLS_MODES.has(url.searchParams.get("sslmode") ?? "")) {
-      continue;
-    }
+  for (const name of plainDatabaseUrls([
+    "DATABASE_URL",
+    "MIGRATION_DATABASE_URL",
+  ])) {
     console.warn(
       `${name} nutzt kein TLS: Die Verbindung zur Datenbank geht unverschlüsselt über das Netz. Mit sslmode=verify-full in der URL (und dem CA-Zertifikat über PGSSLROOTCERT bzw. sslrootcert) ist sie verschlüsselt und der Server geprüft.`,
     );
+  }
+}
+
+/**
+ * Stops the server when the Patientenprotokoll is set up (PATIENT_DATABASE_URL)
+ * but its separation does not hold: own owner, runtime and patient role on one
+ * database (Spezifikation 20, Voraussetzung 3), and in production TLS to the
+ * database instead of only a warning (Voraussetzung 2).
+ */
+export function refuseInvalidPatientSettings() {
+  if (!process.env.PATIENT_DATABASE_URL) return;
+  try {
+    maintenanceDatabase(process.env);
+    if (process.env.NODE_ENV === "production") {
+      const plain = plainDatabaseUrls([
+        "DATABASE_URL",
+        "MIGRATION_DATABASE_URL",
+        "PATIENT_DATABASE_URL",
+      ]);
+      if (plain.length > 0) {
+        throw new Error(
+          `${plain.join(", ")} ohne TLS: Mit Patientenprotokoll ist TLS zur Datenbank Pflicht (sslmode=verify-full in der URL, CA-Zertifikat über PGSSLROOTCERT bzw. sslrootcert).`,
+        );
+      }
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
   }
 }
