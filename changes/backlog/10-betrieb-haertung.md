@@ -41,4 +41,4 @@ Der Fork läuft betriebssicher auf eigener Infrastruktur, mit klarer Trennung zw
 ## Rückfall
 
 - Papier-ETB und Vordrucke im ELW bleiben vorhanden.
-- Export des laufenden ETB als PDF jederzeit möglich, damit bei Ausfall nahtlos auf Papier weitergearbeitet werden kann.
+- Export des laufenden ETB als PDF jederzeit möglich, damit bei Ausfall nahtlos auf Papier weitergearbeitet werden kann. Umgesetzt: „ETB als PDF (Zwischenstand)“ im Menü der Lageansicht eines laufenden Rahmeneinsatzes (`/rahmeneinsaetze/[id]/zwischenstand`), für alle, die das ETB lesen dürfen. Das PDF entsteht bei jedem Aufruf frisch, wird nicht gespeichert, enthält das ETB des Rahmeneinsatzes und seiner Einsätze sowie die Bereitstellungsräume, aber nicht das technische Einsatzprotokoll, und nennt auf jeder Seite „Zwischenstand vom …, nicht das Archiv“.
