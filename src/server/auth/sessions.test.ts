@@ -9,6 +9,7 @@ import {
   insertSession,
   recordSessionUse,
   revokeLoginsOfUser,
+  sessionHasSecondFactor,
 } from "./sessions";
 import { insertUser } from "./users";
 
@@ -287,5 +288,38 @@ describe("session idle timeout", () => {
     expect(
       await findUserBySessionToken(db, "fresh", sinceStart(IDLE_BOUND + 1000)),
     ).not.toBeNull();
+  });
+});
+
+describe("sessionHasSecondFactor (Spezifikation 20, Voraussetzung 10)", () => {
+  it("tells whether a session was signed in with a second factor", async () => {
+    const db = await freshDb();
+    const user = await seedUser(db);
+    await insertSession(db, {
+      token: "nur-passwort",
+      userId: user.id,
+      expiresAt: inAnHour(),
+    });
+    await insertSession(db, {
+      token: "mit-faktor",
+      userId: user.id,
+      expiresAt: inAnHour(),
+      secondFactor: true,
+    });
+    expect(await sessionHasSecondFactor(db, "nur-passwort")).toBe(false);
+    expect(await sessionHasSecondFactor(db, "mit-faktor")).toBe(true);
+    expect(await sessionHasSecondFactor(db, "unbekannt")).toBe(false);
+  });
+
+  it("is false for an expired session", async () => {
+    const db = await freshDb();
+    const user = await seedUser(db);
+    await insertSession(db, {
+      token: "alt",
+      userId: user.id,
+      expiresAt: new Date(Date.now() - 1000),
+      secondFactor: true,
+    });
+    expect(await sessionHasSecondFactor(db, "alt")).toBe(false);
   });
 });

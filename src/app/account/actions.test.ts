@@ -4,7 +4,10 @@ import { attemptLogin, authenticate, createSession } from "@/server/auth/login";
 import { listPasskeys, PASSKEY_NOT_ADDED } from "@/server/auth/passkeys";
 import { hashPassword } from "@/server/auth/password";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
-import { findUserBySessionToken } from "@/server/auth/sessions";
+import {
+  findUserBySessionToken,
+  sessionHasSecondFactor,
+} from "@/server/auth/sessions";
 import { hasTotp } from "@/server/auth/totp";
 import { insertUser, type User } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
@@ -255,6 +258,20 @@ describe("changePasswordAction", () => {
       id: anna.id,
     });
   });
+
+  it.each([false, true])(
+    "keeps whether the session had a second factor (%s)",
+    async (secondFactor) => {
+      state.cookieJar.set(SESSION_COOKIE, {
+        value: (await createSession(db, anna.id, Date.now(), secondFactor))
+          .token,
+      });
+      expect(await changePassword("198.51.100.15", PASSWORD)).toBe("changed");
+
+      const token = state.cookieJar.get(SESSION_COOKIE)?.value ?? "";
+      expect(await sessionHasSecondFactor(db, token)).toBe(secondFactor);
+    },
+  );
 
   it.each(UNREADABLE_FORMS)("counts no attempt for $what", async ({ call }) => {
     state.forwardedFor = "198.51.100.30";
