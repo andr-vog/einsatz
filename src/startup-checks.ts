@@ -150,6 +150,21 @@ export function warnAboutPlainDatabase() {
   }
 }
 
+const DATABASE_URL_NAMES = [
+  "DATABASE_URL",
+  "MIGRATION_DATABASE_URL",
+  "PATIENT_DATABASE_URL",
+] as const;
+
+/** Der TLS-Modus einer Datenbank-URL aus der Umgebung, ohne sie zu loggen. */
+function sslModeOf(name: string): string | null {
+  try {
+    return new URL(process.env[name] ?? "").searchParams.get("sslmode");
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Stops the server when the Patientenprotokoll is set up (PATIENT_DATABASE_URL)
  * but its separation does not hold: own owner, runtime and patient role on one
@@ -162,14 +177,18 @@ export function refuseInvalidPatientSettings() {
   try {
     maintenanceDatabase(process.env);
     if (process.env.NODE_ENV === "production") {
-      const plain = plainDatabaseUrls([
-        "DATABASE_URL",
-        "MIGRATION_DATABASE_URL",
-        "PATIENT_DATABASE_URL",
-      ]);
+      const plain = plainDatabaseUrls(DATABASE_URL_NAMES);
       if (plain.length > 0) {
         throw new Error(
           `${plain.join(", ")} ohne TLS: Mit Patientenprotokoll ist TLS zur Datenbank Pflicht (sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt in der URL, CA-Datei im Verzeichnis DATABASE_CA_DIR).`,
+        );
+      }
+      const unchecked = DATABASE_URL_NAMES.filter(
+        (name) => sslModeOf(name) === "no-verify",
+      );
+      if (unchecked.length > 0) {
+        console.warn(
+          `${unchecked.join(", ")} mit sslmode=no-verify: verschlüsselt, prüft aber das Zertifikat der Datenbank nicht; wer sich im Netz dazwischenschaltet, liest die Patientenprotokolle mit. Besser sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt (CA-Datei im Verzeichnis DATABASE_CA_DIR).`,
         );
       }
     }

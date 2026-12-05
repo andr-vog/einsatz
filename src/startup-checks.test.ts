@@ -317,6 +317,35 @@ describe("refuseInvalidPatientSettings (Spezifikation 20)", () => {
     expect(String(logged.mock.calls[0])).toMatch(/PATIENT_KEY_DIR/);
   });
 
+  it.each([
+    "DATABASE_URL",
+    "MIGRATION_DATABASE_URL",
+    "PATIENT_DATABASE_URL",
+  ] as const)(
+    "warns in production when %s encrypts without checking the server's certificate",
+    (name) => {
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const remote = Object.fromEntries(
+        Object.entries(separated).map(([key, url]) => [
+          key,
+          `${url.replace("localhost", "db")}?sslmode=verify-full`,
+        ]),
+      );
+      stub(remote);
+      vi.stubEnv(
+        name,
+        `${separated[name].replace("localhost", "db")}?sslmode=no-verify`,
+      );
+      refuseInvalidPatientSettings();
+      expect(exit).not.toHaveBeenCalled();
+      expect(warned).toHaveBeenCalledTimes(1);
+      expect(String(warned.mock.calls[0])).toMatch(
+        new RegExp(`${name}.*no-verify.*verify-full`),
+      );
+      expect(String(warned.mock.calls[0])).not.toMatch(/geheim|pw/);
+    },
+  );
+
   it("starts in production with TLS to a remote database", () => {
     stub(
       Object.fromEntries(

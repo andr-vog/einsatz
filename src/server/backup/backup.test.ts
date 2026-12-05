@@ -101,8 +101,24 @@ describe("pgConnectionEnv", () => {
       PGUSER: "ein@satz",
       PGPASSWORD: "p:ss w",
       PGDATABASE: "lage",
-      PGSSLMODE: "require",
+      PGSSLMODE: "verify-full",
     });
+  });
+
+  it("checks the certificate like the app: node-postgres reads require, prefer and verify-ca as verify-full, libpq does not", () => {
+    for (const mode of ["require", "prefer", "verify-ca", "verify-full"]) {
+      expect(
+        pgConnectionEnv(
+          `postgres://einsatz:pw@db:5432/einsatz?sslmode=${mode}`,
+        ),
+        mode,
+      ).toMatchObject({ PGSSLMODE: "verify-full" });
+    }
+    expect(
+      pgConnectionEnv(
+        "postgres://einsatz:pw@db:5432/einsatz?sslmode=require&uselibpqcompat=true",
+      ),
+    ).toMatchObject({ PGSSLMODE: "require" });
   });
 
   it("hands the CA certificate of the URL to pg_dump and pg_restore", () => {
