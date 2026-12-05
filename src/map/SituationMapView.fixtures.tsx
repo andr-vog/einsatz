@@ -23,7 +23,6 @@ export function renderMapView(over: Partial<MapViewProps> = {}) {
     frameOperationDefaultView: null,
     organizationDefaultView: null,
     tileUrl: "t",
-    attribution: "© OpenStreetMap",
     symbols: [],
     onPlace: vi.fn(succeed),
     onMove: vi.fn(succeed),

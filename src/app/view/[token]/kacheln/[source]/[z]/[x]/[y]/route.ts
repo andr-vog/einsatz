@@ -8,12 +8,20 @@ export async function GET(
   _request: Request,
   {
     params,
-  }: { params: Promise<{ token: string; z: string; x: string; y: string }> },
+  }: {
+    params: Promise<{
+      token: string;
+      source: string;
+      z: string;
+      x: string;
+      y: string;
+    }>;
+  },
 ) {
-  const { token, z, x, y } = await params;
+  const { token, source, z, x, y } = await params;
   const access = await resolveViewAccess(getDb(), token);
   if (!access) return new Response("Kein Zugang", { status: 403 });
-  const tile = parseTile(z, x, y);
+  const tile = parseTile(source, z, x, y);
   if (!tile) return new Response(null, { status: 404 });
   return tileProxy.respond(
     tile,

@@ -1,6 +1,6 @@
 import { Alert, Container, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
-import { mapTileConfig } from "@/map/tiles";
+import { mapTileUrl } from "@/map/tiles";
 import { requireRight } from "@/server/auth/current-user";
 import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
@@ -54,7 +54,7 @@ export default async function MasterDataPage() {
   const db = getDb();
   // Der Standardausschnitt der Organisation ist eine Einstellung: nur für Admins.
   const defaultView = hasRight(user.role, "einstellungen-ändern")
-    ? { view: await readOrganizationDefaultView(db), ...mapTileConfig() }
+    ? { view: await readOrganizationDefaultView(db), tileUrl: mapTileUrl() }
     : null;
   const units = await listOrganizationalUnits(db);
   const vehicles = await listVehicles(db);
@@ -98,7 +98,6 @@ export default async function MasterDataPage() {
           <DefaultViewPanel
             defaultView={defaultView.view}
             tileUrl={defaultView.tileUrl}
-            attribution={defaultView.attribution}
             onSave={setOrganizationDefaultViewAction}
           />
         )}

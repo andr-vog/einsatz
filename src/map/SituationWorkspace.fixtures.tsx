@@ -26,7 +26,6 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
     frameOperationDefaultView: null,
     organizationDefaultView: null,
     tileUrl: "t",
-    attribution: "© OpenStreetMap",
     symbols: [],
     journalEntries: [],
     correspondents: [],

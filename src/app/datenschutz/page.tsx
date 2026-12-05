@@ -277,25 +277,21 @@ export default function DatenschutzPage() {
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            8. Kartendarstellung (MapTiler)
+            8. Kartendarstellung
           </Title>
           <Text>
             Für die Darstellung der Karte lädt der Server der Anwendung
-            Kartenkacheln vom Dienst MapTiler (Domain „api.maptiler.com") und
-            gibt sie an Ihren Browser weiter. MapTiler erhält dabei nur die
+            Kartenkacheln vom Bundesamt für Kartographie und Geodäsie (BKG,
+            Domain „sgx.geodatenzentrum.de“; Karte und Gelände) und vom
+            Landesamt für Geoinformation und Landentwicklung Baden-Württemberg
+            (LGL, Domain „owsproxy.lgl-bw.de“; Luftbild und Straßennamen) und
+            gibt sie an Ihren Browser weiter. Die Dienste erhalten dabei nur die
             IP-Adresse des Servers und die Lage der abgerufenen Kachel, nicht
-            Ihre IP-Adresse. Abgerufene Kacheln hält der Server bis zu sieben
+            Ihre IP-Adresse. Beide sind Behörden in Deutschland; Daten gehen in
+            kein Drittland. Abgerufene Kacheln hält der Server bis zu sieben
             Tage im Arbeitsspeicher vor. Rechtsgrundlage ist unser berechtigtes
             Interesse an einer funktionsfähigen Kartendarstellung (Art. 6 Abs. 1
             lit. f DSGVO).
-          </Text>
-          <Text>
-            Anbieter ist die MapTiler AG, Zugerstrasse 22, 6314 Unterägeri,
-            Schweiz. Die Schweiz gilt aufgrund eines Angemessenheitsbeschlusses
-            der Europäischen Kommission (Art. 45 DSGVO) als Land mit
-            angemessenem Datenschutzniveau; für die Übermittlung sind daher
-            keine zusätzlichen Garantien (etwa Standardvertragsklauseln)
-            erforderlich.
           </Text>
           <Text>
             Ihr Browser kontaktiert bei der Nutzung der Anwendung keinen

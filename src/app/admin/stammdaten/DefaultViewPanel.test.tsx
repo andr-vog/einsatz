@@ -15,7 +15,6 @@ function renderPanel(over: Partial<DefaultViewPanelProps> = {}) {
   const props: DefaultViewPanelProps = {
     defaultView: null,
     tileUrl: "https://tiles.example/{z}/{x}/{y}.png",
-    attribution: "© OpenStreetMap",
     onSave: vi.fn(async () => ({})),
     factory: fake.factory,
     ...over,

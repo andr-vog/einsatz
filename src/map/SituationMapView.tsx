@@ -70,7 +70,6 @@ export interface SituationMapViewProps {
   /** Der Standardausschnitt der Organisation, falls der Rahmeneinsatz keinen hat. */
   organizationDefaultView: MapView | null;
   tileUrl: string;
-  attribution: string;
   symbols: WorkspaceSymbol[];
   onPlace: (
     composition: SymbolComposition,
@@ -133,7 +132,6 @@ export function SituationMapView({
   frameOperationDefaultView,
   organizationDefaultView,
   tileUrl,
-  attribution,
   symbols,
   onPlace,
   onMove,
@@ -295,7 +293,6 @@ export function SituationMapView({
             frameOperationDefaultView={frameOperationDefaultView}
             organizationDefaultView={organizationDefaultView}
             tileUrl={tileUrl}
-            attribution={attribution}
             symbols={placed}
             armedComposition={symbolPlacement.armedComposition}
             onPlace={symbolPlacement.placeSymbolAt}

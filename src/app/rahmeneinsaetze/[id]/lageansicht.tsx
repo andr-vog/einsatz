@@ -12,7 +12,7 @@ import type {
   WorkspaceSymbol,
 } from "@/map/SituationMapView";
 import { SituationWorkspace } from "@/map/SituationWorkspace";
-import { mapTileConfig } from "@/map/tiles";
+import { mapTileUrl } from "@/map/tiles";
 import type { WindowRole } from "@/map/window-link";
 import { getArchiveInfo } from "@/server/archive/archives";
 import { listAreas } from "@/server/areas/areas";
@@ -365,7 +365,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     frameOperation.status === "closed"
       ? await getArchiveInfo(db, frameOperation.id)
       : null;
-  const { tileUrl, attribution } = mapTileConfig();
+  const tileUrl = mapTileUrl();
   // Ein Einzeleinsatz zeigt Rahmen-ETB und ETB seines einzigen Einsatzes als
   // eines; neue Einträge gehen in das des Einsatzes, Fahrzeuge in den Einsatz.
   const single = frameOperation.kind === "single" ? incidents[0] : null;
@@ -442,7 +442,6 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       frameOperationDefaultView={frameOperation.defaultView}
       organizationDefaultView={await readOrganizationDefaultView(db)}
       tileUrl={tileUrl}
-      attribution={attribution}
       symbols={symbols}
       journalEntries={single ? mergeJournals(entries, single.entries) : entries}
       correspondents={correspondents}

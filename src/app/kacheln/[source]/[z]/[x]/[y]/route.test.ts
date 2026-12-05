@@ -30,8 +30,8 @@ import * as route from "./route";
 import { GET } from "./route";
 
 const db = () => state.db as Db;
-const get = (z: string, x: string, y: string) =>
-  GET(new Request("http://localhost/"), routeParams({ z, x, y }));
+const get = (z: string, x: string, y: string, source = "basemap") =>
+  GET(new Request("http://localhost/"), routeParams({ source, z, x, y }));
 
 const sendAs: SendAs = async (caller) => {
   if (caller === "anonymous") state.token = undefined;
@@ -48,7 +48,6 @@ const upstream = vi.fn(
 
 beforeEach(async () => {
   state.db = await freshDb();
-  vi.stubEnv("MAPTILER_API_KEY", "geheim");
   vi.stubGlobal("fetch", upstream);
   upstream.mockClear();
 });
@@ -70,7 +69,7 @@ expectRouteRequiresLogin(
 );
 
 describe("tile route", () => {
-  it("serves a signed-in user the tile from MapTiler", async () => {
+  it("serves a signed-in user the tile from basemap.de", async () => {
     await sendAs("user");
 
     const response = await get("3", "4", "2.png");
@@ -78,15 +77,22 @@ describe("tile route", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(upstream).toHaveBeenCalledWith(
-      "https://api.maptiler.com/maps/openstreetmap/256/3/4/2.png?key=geheim",
+      "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/3/2/4.png",
       expect.anything(),
     );
   });
 
-  it("answers 404 for a tile that does not exist, without asking MapTiler", async () => {
+  it("answers 404 for a tile that does not exist, without asking a tile server", async () => {
     await sendAs("user");
 
     expect((await get("3", "8", "0.png")).status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a source it does not know, without asking a tile server", async () => {
+    await sendAs("user");
+
+    expect((await get("3", "4", "2.png", "maptiler")).status).toBe(404);
     expect(upstream).not.toHaveBeenCalled();
   });
 });

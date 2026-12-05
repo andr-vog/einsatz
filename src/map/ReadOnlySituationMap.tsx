@@ -41,7 +41,6 @@ export interface ReadOnlySituationMapData {
   /** Der Standardausschnitt der Organisation, falls der Rahmeneinsatz keinen hat. */
   organizationDefaultView: MapView | null;
   tileUrl: string;
-  attribution: string;
   symbols: StatefulSymbol[];
   areas: RenderedArea[];
   kmlOverlays: RenderedKmlOverlay[];
@@ -71,7 +70,6 @@ export function ReadOnlySituationMap({
   frameOperationDefaultView,
   organizationDefaultView,
   tileUrl,
-  attribution,
   symbols,
   areas,
   kmlOverlays,
@@ -126,7 +124,6 @@ export function ReadOnlySituationMap({
         frameOperationDefaultView={frameOperationDefaultView}
         organizationDefaultView={organizationDefaultView}
         tileUrl={tileUrl}
-        attribution={attribution}
         symbols={placed}
         onSelect={select}
         focusTarget={focusTarget}

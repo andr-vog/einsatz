@@ -300,9 +300,10 @@ function tokenArea(source: string): string | undefined {
 
 /**
  * Dynamic segments that are no object id: the Rahmeneinsatz-ID and the link
- * token have their own checks, the coordinates of a map tile are numbers.
+ * token have their own checks, a map tile names its source from a fixed list
+ * and its coordinates as numbers.
  */
-const NO_OBJECT_ID = ["[id]", "[token]", "[z]", "[x]", "[y]"];
+const NO_OBJECT_ID = ["[id]", "[token]", "[source]", "[z]", "[x]", "[y]"];
 
 /** A dynamic segment that names an object by its UUID. */
 function hasObjectIdInPath(source: string): boolean {

@@ -42,7 +42,7 @@ describe("proxy: Content-Security-Policy of a page", () => {
     ]);
   });
 
-  it("restricts every other source to the app, MapTiler tiles and inline data", () => {
+  it("restricts every other source to the app and inline data", () => {
     vi.stubEnv("NODE_ENV", "production");
     const csp = responseCsp(pageResponse());
     expect(Object.fromEntries(csp)).toMatchObject({

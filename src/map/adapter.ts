@@ -128,8 +128,8 @@ export interface MapAdapter {
 
 export interface CreateMapOptions {
   initialView: MapView;
+  /** Kacheladresse mit `{source}`, `{z}`, `{x}`, `{y}` (siehe `mapTileUrl`). */
   tileUrl: string;
-  attribution: string;
   onViewChange?: (view: MapView) => void;
   onMapClick?: (pos: LatLng) => void;
   /**

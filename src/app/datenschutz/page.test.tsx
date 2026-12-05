@@ -43,7 +43,10 @@ describe("DatenschutzPage", () => {
 
   it("beschreibt Kartendienst und Ansichtslinks", () => {
     render(<DatenschutzPage />);
-    expect(screen.getAllByText(/MapTiler/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("heading", { name: /Kartendarstellung/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/MapTiler/)).toBeNull();
     expect(
       screen.getByRole("heading", { name: /Ansichtslinks/ }),
     ).toBeInTheDocument();
@@ -64,10 +67,14 @@ describe("DatenschutzPage", () => {
     );
   });
 
-  it("nennt MapTiler-Rechtsträger in der Schweiz mit Angemessenheitsbeschluss", () => {
+  it("nennt BKG und LGL als Anbieter der Kartenkacheln, beide in Deutschland", () => {
     render(<DatenschutzPage />);
     expect(
-      paragraphsWith(/MapTiler AG/, /Angemessenheitsbeschluss/),
+      paragraphsWith(
+        /Bundesamt für Kartographie und Geodäsie/,
+        /Landesamt für Geoinformation und Landentwicklung Baden-Württemberg/,
+        /kein Drittland/,
+      ),
     ).not.toHaveLength(0);
   });
 
@@ -254,13 +261,17 @@ describe("DatenschutzPage", () => {
     expect(screen.queryByText(/taktische Zeichen, Gebiete/)).toBeNull();
   });
 
-  it("states that the browser contacts no external service, MapTiler only gets the server's address", () => {
+  it("states that the browser contacts no external service, the tile servers only get the server's address", () => {
     render(<DatenschutzPage />);
     expect(
       paragraphsWith(/Ihr Browser kontaktiert .* keinen\s+externen Dienst/),
     ).not.toHaveLength(0);
     expect(
-      paragraphsWith(/api\.maptiler\.com/, /nur die\s+IP-Adresse des Servers/),
+      paragraphsWith(
+        /sgx\.geodatenzentrum\.de/,
+        /owsproxy\.lgl-bw\.de/,
+        /nur die\s+IP-Adresse des Servers/,
+      ),
     ).not.toHaveLength(0);
     expect(screen.queryByText(/direkt aus Ihrem Browser/)).toBeNull();
     expect(
@@ -362,12 +373,13 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
-  it("names no external hosts but MapTiler, Photon and What3Words", () => {
+  it("names no external hosts but the tile servers, Photon and What3Words", () => {
     render(<DatenschutzPage />);
     expect(namedHosts()).toEqual([
-      "api.maptiler.com",
       "api.what3words.com",
+      "owsproxy.lgl-bw.de",
       "photon.komoot.io",
+      "sgx.geodatenzentrum.de",
     ]);
     expect(screen.queryByText(/openstreetmap/i)).toBeNull();
     expect(

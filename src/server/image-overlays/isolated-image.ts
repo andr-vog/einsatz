@@ -48,7 +48,7 @@ const CHILD_ENV = [
 
 /**
  * Die Umgebung für den Kindprozess. Zugangsdaten und Schlüssel des Servers
- * (Datenbank, AUTH_ENCRYPTION_KEY, MapTiler …) gehören nicht dazu: Ein
+ * (Datenbank, AUTH_ENCRYPTION_KEY, Traccar …) gehören nicht dazu: Ein
  * Prozess, der hochgeladene Dateien dekodiert, soll sie nicht mitbekommen.
  * Gegen jemanden, der im Kindprozess Code ausführt, hilft das allein nicht;
  * im selben Container bleibt die Umgebung des Servers über /proc lesbar.

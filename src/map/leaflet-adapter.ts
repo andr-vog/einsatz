@@ -7,10 +7,11 @@ import { METERS_PER_DEGREE, metersPerDegLng } from "./image-overlay";
 import { createAreaLayers } from "./leaflet-areas";
 import { createImageOverlayLayers } from "./leaflet-image-overlays";
 import { createKmlOverlayLayers } from "./leaflet-kml-overlays";
+import { addMapStyles } from "./leaflet-map-styles";
 import { createMarkerLayers } from "./leaflet-markers";
 import { createLocationPopup } from "./location-popup";
 import { createSearchHitPin } from "./search-hit-pin";
-import { MAX_TILE_ZOOM, type MapView, type ViewExtent } from "./view";
+import type { MapView, ViewExtent } from "./view";
 
 /**
  * Leaflet-Implementierung des {@link MapAdapter}. Spricht zusammen mit den
@@ -30,19 +31,12 @@ export const leafletMapAdapterFactory: MapAdapterFactory = {
 
     // Auf der Vollbild-Karte gibt es keinen Footer; Impressum und Datenschutz
     // stehen daher als Präfix in der Attributionsleiste (unten rechts, neben
-    // OpenStreetMap/MapTiler) statt der voreingestellten Leaflet-Kennung.
+    // den Quellenvermerken der Kartenkacheln) statt der Leaflet-Kennung.
     map.attributionControl.setPrefix(
       '<a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a>',
     );
 
-    // Die App sendet keinen Referer (Referrer-Policy: no-referrer); der
-    // MapTiler-Key antwortet aber nur erlaubten Origins. Kacheln nennen daher
-    // den Origin, nie den Pfad – der kann ein Geräte- oder Ansichtslink sein.
-    L.tileLayer(options.tileUrl, {
-      attribution: options.attribution,
-      maxZoom: MAX_TILE_ZOOM,
-      referrerPolicy: "strict-origin",
-    }).addTo(map);
+    addMapStyles(map, options.tileUrl);
 
     // Leaflet vermisst den Container nur bei window-resize neu. Ändert sich die
     // Container-Größe anderweitig (z. B. beim Öffnen des Kartenpanels),

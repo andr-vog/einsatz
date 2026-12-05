@@ -1,29 +1,93 @@
-const OSM_ATTRIBUTION =
-  '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende';
+/**
+ * Kartenkacheln der Lagekarte. Der Browser lädt sie von der App
+ * (`src/server/tiles/tile-proxy.ts`): angemeldet unter `/kacheln`, über einen
+ * Ansichtslink unter `/view/<token>/kacheln`, in der Mobilansicht unter
+ * `/m/<id>/kacheln`. Die App holt sie ohne Schlüssel bei den amtlichen
+ * Diensten: basemap.de und die Schummerung beim BKG, Luftbild und Beschriftung
+ * beim LGL Baden-Württemberg.
+ */
+
+/** Die Kachelquellen, die der Proxy kennt. */
+export const TILE_SOURCES = [
+  "basemap",
+  "relief",
+  "luftbild",
+  "beschriftung",
+] as const;
+export type TileSource = (typeof TILE_SOURCES)[number];
+
+export function isTileSource(value: string): value is TileSource {
+  return (TILE_SOURCES as readonly string[]).includes(value);
+}
+
+/** Eine Kachelebene eines Kartenstils, von unten nach oben gestapelt. */
+export interface TileLayerSpec {
+  source: TileSource;
+  /** Ab dieser Zoomstufe lädt die Ebene Kacheln. */
+  minZoom?: number;
+  /** Die Schummerung wird multipliziert, damit die Karte darunter lesbar bleibt. */
+  blend?: "multiply";
+  opacity?: number;
+  attribution: string;
+}
+
+export type MapStyleId = "karte" | "gelaende" | "luftbild";
+
+export interface MapStyle {
+  id: MapStyleId;
+  label: string;
+  layers: TileLayerSpec[];
+}
+
+const year = () => new Date().getFullYear();
+
+/** Quellenvermerk nach den Nutzungsbedingungen von basemap.de (CC BY 4.0). */
+export function bkgAttribution(now = year()): string {
+  return `© GeoBasis-DE / <a href="https://www.bkg.bund.de">BKG</a> (${now}) <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>`;
+}
+
+/** Quellenvermerk des LGL nach Datenlizenz Deutschland – Namensnennung 2.0. */
+export function lglAttribution(now = year()): string {
+  return `<a href="https://www.lgl-bw.de">LGL-BW</a> (${now}) <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>`;
+}
+
+/** Die Kartenstile zur Auswahl; der erste ist voreingestellt. */
+export function mapStyles(): MapStyle[] {
+  const bkg = bkgAttribution();
+  const lgl = lglAttribution();
+  return [
+    {
+      id: "karte",
+      label: "Karte",
+      layers: [{ source: "basemap", attribution: bkg }],
+    },
+    {
+      id: "gelaende",
+      label: "Gelände",
+      layers: [
+        { source: "basemap", attribution: bkg },
+        { source: "relief", blend: "multiply", opacity: 0.6, attribution: bkg },
+      ],
+    },
+    {
+      id: "luftbild",
+      label: "Luftbild (BW)",
+      layers: [
+        { source: "luftbild", attribution: lgl },
+        { source: "beschriftung", minZoom: 13, attribution: lgl },
+      ],
+    },
+  ];
+}
+
+export function isMapStyleId(value: unknown): value is MapStyleId {
+  return value === "karte" || value === "gelaende" || value === "luftbild";
+}
 
 /**
- * Kachelquelle für die Lagekarte. Der Browser lädt die Kacheln von der App
- * (`src/server/tiles/tile-proxy.ts`): angemeldet unter `/kacheln`, über einen
- * Ansichtslink unter `/view/<token>/kacheln`. Die App holt sie mit
- * MapTiler-Key bei MapTiler (Gratis-Kontingent), sonst als Dev-Fallback bei
- * OSM; in Produktion ist der Key Pflicht. Die OSM-Attribution ist in beiden
- * Fällen enthalten.
+ * Adresse der Kacheln für Leaflet; `{source}` setzt die Karte je Ebene ein.
+ * Ein Ansichtslink oder die Mobilansicht übergibt ihren eigenen Pfad.
  */
-export function mapTileConfig(basePath = ""): {
-  tileUrl: string;
-  attribution: string;
-} {
-  const tileUrl = `${basePath}/kacheln/{z}/{x}/{y}.png`;
-  if (process.env.MAPTILER_API_KEY) {
-    return {
-      tileUrl,
-      attribution: `${OSM_ATTRIBUTION} · <a href="https://www.maptiler.com/">MapTiler</a>`,
-    };
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(
-      "MAPTILER_API_KEY ist nicht gesetzt. In Produktion lädt die Lagekarte Kacheln nur von MapTiler; Key unter https://cloud.maptiler.com/account/keys/ anlegen und als MAPTILER_API_KEY setzen.",
-    );
-  }
-  return { tileUrl, attribution: OSM_ATTRIBUTION };
+export function mapTileUrl(basePath = ""): string {
+  return `${basePath}/kacheln/{source}/{z}/{x}/{y}.png`;
 }
