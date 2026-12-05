@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
+import { backdateClosing } from "@/test/closing";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
@@ -70,9 +71,7 @@ describe("mobile geocode route", () => {
   it("refuses a Rahmeneinsatz closed more than 24 hours ago", async () => {
     await actAs("einsatzleiter_mobil");
     await closeFrameOperation(db(), frameOperationId);
-    await db().query(
-      "UPDATE frame_operations SET closed_at = now() - interval '25 hours'",
-    );
+    await backdateClosing(db(), frameOperationId, "25 hours");
 
     const res = await call();
 

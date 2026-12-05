@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { backdateClosing } from "@/test/closing";
 import { freshDb } from "@/test/db";
 import {
   aUhs,
@@ -36,10 +37,10 @@ async function closedWithRecord(
     { key: "befund.notfallsituation", value: "Pflaster", base: null },
   ]);
   await db.query(
-    `UPDATE frame_operations SET status = 'closed', closed_at = now() - $2::interval
-      WHERE id = $1`,
-    [op.id, closedAgo],
+    "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
+    [op.id],
   );
+  await backdateClosing(db, op.id, closedAgo);
   return { op, recordId: id };
 }
 

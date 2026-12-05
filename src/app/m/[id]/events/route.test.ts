@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
+import { backdateClosing } from "@/test/closing";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
@@ -82,9 +83,7 @@ describe("a Live-Verbindung of the mobile view", () => {
     await elapse(WITHIN_A_HEARTBEAT);
     expect(stream.ended()).toBe(false);
 
-    await db().query(
-      "UPDATE frame_operations SET closed_at = now() - interval '25 hours'",
-    );
+    await backdateClosing(db(), frameOperationId, "25 hours");
     await elapse(WITHIN_A_HEARTBEAT);
 
     expect(stream.ended()).toBe(true);
