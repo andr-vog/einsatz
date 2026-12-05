@@ -23,14 +23,14 @@ export function proxy(request: NextRequest) {
 
 // Pages only. The proxy buffers every request body it runs for and silently
 // truncates it at proxyClientMaxBodySize, so it must not run for server actions
-// or route handlers (SSE, uploads, overlay images), which
+// or route handlers (SSE, uploads, overlay images, map tiles), which
 // need no CSP anyway. A new route handler must be excluded here; proxy.test.ts
 // fails for one that is not.
 export const config = {
   matcher: [
     {
       source:
-        "/((?!_next/static|_next/image|icon\\.svg|manifest\\.webmanifest|(?:rahmeneinsaetze|view)/[^/]+/(?:events|geocode|overlays|kml|archiv)(?:/|$)|raum/events(?:/|$)).*)",
+        "/((?!_next/static|_next/image|icon\\.svg|manifest\\.webmanifest|(?:rahmeneinsaetze|view)/[^/]+/(?:events|geocode|overlays|kml|archiv|kacheln)(?:/|$)|raum/events(?:/|$)|kacheln/).*)",
       missing: [
         { type: "header", key: "next-action" },
         { type: "header", key: "next-router-prefetch" },
@@ -41,14 +41,11 @@ export const config = {
 };
 
 function contentSecurityPolicy(nonce: string, isDevelopment: boolean): string {
-  // React needs eval for its dev tooling; without a MapTiler key, development
-  // falls back to OSM tiles (src/map/tiles.ts).
+  // React needs eval for its dev tooling. Map tiles come from the app itself
+  // (src/server/tiles/tile-proxy.ts).
   const scriptSrc = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
-  const imgSrc = ["'self'", "data:", "blob:", "https://api.maptiler.com"];
-  if (isDevelopment) {
-    scriptSrc.push("'unsafe-eval'");
-    imgSrc.push("https://tile.openstreetmap.org");
-  }
+  const imgSrc = ["'self'", "data:", "blob:"];
+  if (isDevelopment) scriptSrc.push("'unsafe-eval'");
   // Mantine injects <style> tags and Leaflet sets style attributes. No nonce
   // in style-src: browsers ignore 'unsafe-inline' next to a nonce.
   return [

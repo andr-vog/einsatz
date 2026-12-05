@@ -183,13 +183,15 @@ describe("DatenschutzPage", () => {
     expect(screen.queryByText(/taktische Zeichen, Gebiete/)).toBeNull();
   });
 
-  it("states that MapTiler is the only external service a browser contacts", () => {
+  it("states that the browser contacts no external service, MapTiler only gets the server's address", () => {
     render(<DatenschutzPage />);
     expect(
-      paragraphsWith(
-        /MapTiler ist der einzige externe Dienst, den Ihr Browser/,
-      ),
+      paragraphsWith(/Ihr Browser kontaktiert .* keinen\s+externen Dienst/),
     ).not.toHaveLength(0);
+    expect(
+      paragraphsWith(/api\.maptiler\.com/, /nur die\s+IP-Adresse des Servers/),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText(/direkt aus Ihrem Browser/)).toBeNull();
     expect(
       paragraphsWith(/Icons/, /kein Browser diese Anbieter kontaktiert/),
     ).not.toHaveLength(0);

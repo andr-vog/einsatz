@@ -229,12 +229,14 @@ export default function DatenschutzPage() {
             8. Kartendarstellung (MapTiler)
           </Title>
           <Text>
-            Für die Darstellung der Karte werden Kartenkacheln vom Dienst
-            MapTiler (Domain „api.maptiler.com") nachgeladen. Der Abruf erfolgt
-            direkt aus Ihrem Browser; dabei wird Ihre IP-Adresse technisch
-            bedingt an den Anbieter übermittelt. Rechtsgrundlage ist unser
-            berechtigtes Interesse an einer funktionsfähigen Kartendarstellung
-            (Art. 6 Abs. 1 lit. f DSGVO).
+            Für die Darstellung der Karte lädt der Server der Anwendung
+            Kartenkacheln vom Dienst MapTiler (Domain „api.maptiler.com") und
+            gibt sie an Ihren Browser weiter. MapTiler erhält dabei nur die
+            IP-Adresse des Servers und die Lage der abgerufenen Kachel, nicht
+            Ihre IP-Adresse. Abgerufene Kacheln hält der Server bis zu sieben
+            Tage im Arbeitsspeicher vor. Rechtsgrundlage ist unser berechtigtes
+            Interesse an einer funktionsfähigen Kartendarstellung (Art. 6 Abs. 1
+            lit. f DSGVO).
           </Text>
           <Text>
             Anbieter ist die MapTiler AG, Zugerstrasse 22, 6314 Unterägeri,
@@ -245,11 +247,11 @@ export default function DatenschutzPage() {
             erforderlich.
           </Text>
           <Text>
-            MapTiler ist der einzige externe Dienst, den Ihr Browser bei der
-            Nutzung der Anwendung kontaktiert; alle übrigen Inhalte lädt er von
-            der Anwendung selbst. Die Ortssuche (Abschnitt 9), What3Words
-            (Abschnitt 10) und der Abruf von KML-Adressen und -Icons (Abschnitt
-            11) erfolgen über den Server.
+            Ihr Browser kontaktiert bei der Nutzung der Anwendung keinen
+            externen Dienst; alle Inhalte lädt er von der Anwendung selbst. Die
+            Kartenkacheln, die Ortssuche (Abschnitt 9), What3Words (Abschnitt
+            10) und der Abruf von KML-Adressen und -Icons (Abschnitt 11)
+            erfolgen über den Server.
           </Text>
         </Stack>
 

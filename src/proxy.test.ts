@@ -48,7 +48,7 @@ describe("proxy: Content-Security-Policy of a page", () => {
     expect(Object.fromEntries(csp)).toMatchObject({
       "default-src": ["'self'"],
       "style-src": ["'self'", "'unsafe-inline'"],
-      "img-src": ["'self'", "data:", "blob:", "https://api.maptiler.com"],
+      "img-src": ["'self'", "data:", "blob:"],
       "connect-src": ["'self'"],
       "frame-ancestors": ["'none'"],
       "object-src": ["'none'"],
@@ -57,11 +57,11 @@ describe("proxy: Content-Security-Policy of a page", () => {
     });
   });
 
-  it("additionally allows eval and OSM tiles in development", () => {
+  it("additionally allows eval in development, and still no outside images", () => {
     vi.stubEnv("NODE_ENV", "development");
     const csp = responseCsp(pageResponse());
     expect(csp.get("script-src")).toContain("'unsafe-eval'");
-    expect(csp.get("img-src")).toContain("https://tile.openstreetmap.org");
+    expect(csp.get("img-src")).toEqual(["'self'", "data:", "blob:"]);
   });
 
   it("forwards the same policy and its nonce to the page render", () => {
