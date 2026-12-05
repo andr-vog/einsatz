@@ -73,8 +73,8 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   Traccar-Gerät; Smartphones melden bei Bedarf über die Traccar-Client-App.
 - **Rollen**: Admin (Nutzerverwaltung, Systemprotokoll und alles Übrige),
   Führung (alle Rahmeneinsätze, Stammdaten), Mitarbeit (ETB, Stärke, Lagekarte und
-  Fahrzeugstatus, nur in zugewiesenen Rahmeneinsätzen) und Einsatzleiter mobil (vorbereitet für die
-  künftige Mobilansicht). Jede Server Action, Seite und Route prüft die Rolle.
+  Fahrzeugstatus, nur in zugewiesenen Rahmeneinsätzen) und Einsatzleiter mobil (nur die Mobilansicht
+  unter `/m`, Anmeldung per Passkey). Jede Server Action, Seite und Route prüft die Rolle.
   Nutzer werden nie gelöscht, nur deaktiviert.
 - **Stammdaten** für Admins und Führung: Fahrzeuge mit Funkrufname, Typ,
   Gliederung, Regelbesatzung, optionalem taktischem Zeichen und
