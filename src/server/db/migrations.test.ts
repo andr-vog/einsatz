@@ -782,6 +782,46 @@ describe("protection beside the application (Security-Audit 2, N4)", () => {
     return { op, entry };
   }
 
+  it("keeps published template versions and declaration texts unchanged, and templates undeletable", async () => {
+    const db = await freshDb();
+    const template = randomUUID();
+    await db.query(
+      `INSERT INTO patient_record_templates (id, kind, draft, draft_updated_by)
+       VALUES ($1, 'patientenprotokoll', '{"sections":[]}', 'admin')`,
+      [template],
+    );
+    await db.query(
+      `INSERT INTO patient_record_template_versions
+         (id, template_id, version, content, snapshot, published_by)
+       VALUES ($1, $2, 1, '{"sections":[]}', '{}', 'admin')`,
+      [randomUUID(), template],
+    );
+    await db.query(
+      `INSERT INTO patient_record_texts (kind, version, body, created_by)
+       VALUES ('verweigerung', 1, 'Text', 'admin')`,
+    );
+    for (const sql of [
+      "UPDATE patient_record_template_versions SET content = '{}'",
+      "DELETE FROM patient_record_template_versions",
+      "TRUNCATE patient_record_template_versions",
+      "UPDATE patient_record_texts SET body = 'anders'",
+      "DELETE FROM patient_record_texts",
+      "TRUNCATE patient_record_texts",
+    ]) {
+      await expect(db.query(sql), sql).rejects.toThrow(
+        /veröffentlichte Fassung ist nicht änderbar/,
+      );
+    }
+    for (const sql of [
+      "DELETE FROM patient_record_templates",
+      "TRUNCATE patient_record_templates CASCADE",
+    ]) {
+      await expect(db.query(sql), sql).rejects.toThrow(
+        /Protokollvorlage lässt sich nicht löschen/,
+      );
+    }
+  });
+
   it("keeps ETB entries and their revisions undeletable", async () => {
     const db = await freshDb();
     await frameOperationWithEntry(db);
