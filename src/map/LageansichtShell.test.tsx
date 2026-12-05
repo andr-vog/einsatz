@@ -440,6 +440,14 @@ describe("LageansichtShell", () => {
     });
   });
 
+  it("links the Patientenprotokolle from the menu only when given", async () => {
+    renderShell({ patientsUrl: "/rahmeneinsaetze/op-1/patienten" });
+    await openMenu("desktop-header");
+    expect(
+      await screen.findByRole("menuitem", { name: "Patientenprotokolle" }),
+    ).toHaveAttribute("href", "/rahmeneinsaetze/op-1/patienten");
+  });
+
   it("has no Teilen button and no Rahmeneinsätze link outside the menu on the desktop", () => {
     renderShell();
     expect(
