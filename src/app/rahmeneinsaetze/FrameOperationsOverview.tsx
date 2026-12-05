@@ -201,6 +201,13 @@ export function FrameOperationsOverview({
               <Anchor component={Link} href="/admin/einstellungen" size="sm">
                 Einstellungen
               </Anchor>
+              <Anchor
+                component={Link}
+                href="/admin/patientenprotokoll"
+                size="sm"
+              >
+                Patientenprotokoll
+              </Anchor>
             </>
           )}
           {canLead && (

@@ -153,6 +153,30 @@ describe("FrameOperationsOverview", () => {
     expect(screen.queryByRole("link", { name: "Systemprotokoll" })).toBeNull();
   });
 
+  it("links admins, and only admins, to the Patientenprotokoll templates", () => {
+    const { unmount } = render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        isAdmin
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Patientenprotokoll" }),
+    ).toHaveAttribute("href", "/admin/patientenprotokoll");
+    unmount();
+    render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        canLead
+      />,
+    );
+    expect(
+      screen.queryByRole("link", { name: "Patientenprotokoll" }),
+    ).toBeNull();
+  });
+
   it("offers nothing to lead unless told the caller may lead", () => {
     render(
       <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
