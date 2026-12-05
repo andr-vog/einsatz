@@ -198,6 +198,11 @@ describe("warnAboutPlainDatabase", () => {
       expect(String(warned.mock.calls[0])).toMatch(
         new RegExp(`${name}.*sslmode=verify-full`),
       );
+      // node-postgres liest das CA-Zertifikat nur aus der URL, nicht aus PGSSLROOTCERT.
+      expect(String(warned.mock.calls[0])).toMatch(
+        /sslrootcert=\/etc\/einsatz\/db-ca\/ca\.crt/,
+      );
+      expect(String(warned.mock.calls[0])).not.toMatch(/PGSSLROOTCERT/);
       expect(String(warned.mock.calls[0])).not.toMatch(/geheim/);
       expect(exit).not.toHaveBeenCalled();
     },

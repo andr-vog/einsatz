@@ -105,6 +105,25 @@ describe("pgConnectionEnv", () => {
     });
   });
 
+  it("hands the CA certificate of the URL to pg_dump and pg_restore", () => {
+    expect(
+      pgConnectionEnv(
+        "postgres://einsatz:pw@db:5432/einsatz?sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt",
+      ),
+    ).toMatchObject({
+      PGSSLMODE: "verify-full",
+      PGSSLROOTCERT: "/etc/einsatz/db-ca/ca.crt",
+    });
+  });
+
+  it("turns the node-only sslmode no-verify into libpq's require, which encrypts without checking", () => {
+    expect(
+      pgConnectionEnv(
+        "postgres://einsatz:pw@db:5432/einsatz?sslmode=no-verify",
+      ),
+    ).toMatchObject({ PGSSLMODE: "require" });
+  });
+
   it("leaves out what the URL does not name", () => {
     expect(pgConnectionEnv("postgresql://einsatz@localhost/einsatz")).toEqual({
       PGHOST: "localhost",

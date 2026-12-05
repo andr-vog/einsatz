@@ -41,3 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /data/
+
+# CA-Zertifikat der Datenbank (compose.prod.yaml, DATABASE_CA_DIR)
+/db-ca/

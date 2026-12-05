@@ -129,7 +129,7 @@ const filesOf = (manifest: Manifest) =>
 
 /**
  * Die Verbindung aus `DATABASE_URL` als `PG*`-Umgebungsvariablen für
- * pg_dump und pg_restore. Als Argument stünde das Passwort in der
+ * pg_dump und pg_restore, samt TLS-Modus und CA-Zertifikat. Als Argument stünde das Passwort in der
  * Prozessliste, für jeden auf dem Host lesbar.
  */
 export function pgConnectionEnv(databaseUrl: string): Record<string, string> {
@@ -143,7 +143,11 @@ export function pgConnectionEnv(databaseUrl: string): Record<string, string> {
   set("PGUSER", decodeURIComponent(url.username));
   set("PGPASSWORD", decodeURIComponent(url.password));
   set("PGDATABASE", decodeURIComponent(url.pathname.slice(1)));
-  set("PGSSLMODE", url.searchParams.get("sslmode"));
+  // `no-verify` kennt nur node-postgres; libpq verschlüsselt mit `require`
+  // ebenso, ohne das Zertifikat zu prüfen.
+  const sslmode = url.searchParams.get("sslmode");
+  set("PGSSLMODE", sslmode === "no-verify" ? "require" : sslmode);
+  set("PGSSLROOTCERT", url.searchParams.get("sslrootcert"));
   return env;
 }
 

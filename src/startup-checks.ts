@@ -145,7 +145,7 @@ export function warnAboutPlainDatabase() {
     "MIGRATION_DATABASE_URL",
   ])) {
     console.warn(
-      `${name} nutzt kein TLS: Die Verbindung zur Datenbank geht unverschlüsselt über das Netz. Mit sslmode=verify-full in der URL (und dem CA-Zertifikat über PGSSLROOTCERT bzw. sslrootcert) ist sie verschlüsselt und der Server geprüft.`,
+      `${name} nutzt kein TLS: Die Verbindung zur Datenbank geht unverschlüsselt über das Netz. Mit sslmode=verify-full in der URL und dem CA-Zertifikat (sslrootcert=/etc/einsatz/db-ca/ca.crt in der URL, Datei im Verzeichnis DATABASE_CA_DIR) ist sie verschlüsselt und der Server geprüft.`,
     );
   }
 }
@@ -169,7 +169,7 @@ export function refuseInvalidPatientSettings() {
       ]);
       if (plain.length > 0) {
         throw new Error(
-          `${plain.join(", ")} ohne TLS: Mit Patientenprotokoll ist TLS zur Datenbank Pflicht (sslmode=verify-full in der URL, CA-Zertifikat über PGSSLROOTCERT bzw. sslrootcert).`,
+          `${plain.join(", ")} ohne TLS: Mit Patientenprotokoll ist TLS zur Datenbank Pflicht (sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt in der URL, CA-Datei im Verzeichnis DATABASE_CA_DIR).`,
         );
       }
     }
