@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { insertUser } from "@/server/auth/users";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { readCurrentTemplateVersion } from "@/server/patient-records/templates";
 import { resolveViewAccess } from "@/server/viewlinks/view-links";
 import { emptyDb, freshDb } from "@/test/db";
 import type { Db } from "./db";
@@ -648,11 +649,17 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
   async function insertRecord(db: Db, frameOperationId: string, number = 1) {
     const id = randomUUID();
     await db.query(
-      `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
-       VALUES ($1, $2, $3, 'anna')`,
-      [id, frameOperationId, number],
+      `INSERT INTO patient.records
+         (id, frame_operation_id, number, created_by, kind, template_version_id)
+       VALUES ($1, $2, $3, 'anna', 'patientenprotokoll', $4)`,
+      [id, frameOperationId, number, await templateVersionId(db)],
     );
     return id;
+  }
+
+  /** Die Fassung, mit der ein Protokoll angelegt ist. */
+  async function templateVersionId(db: Db): Promise<string> {
+    return (await readCurrentTemplateVersion(db, "patientenprotokoll")).id;
   }
 
   it("keeps the runtime role out of the patient schema", async () => {
@@ -661,8 +668,8 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
       for (const sql of [
         "SELECT count(*) FROM patient.records",
         "SELECT count(*) FROM patient.read_log",
-        `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
-         VALUES (gen_random_uuid(), gen_random_uuid(), 1, 'x')`,
+        `INSERT INTO patient.records (id, frame_operation_id, number, created_by, kind, template_version_id)
+         VALUES (gen_random_uuid(), gen_random_uuid(), 1, 'x', 'patientenprotokoll', gen_random_uuid())`,
       ]) {
         expect(await asRole(db, runtime, sql), sql).toMatch(
           /permission denied for schema patient/,
@@ -677,13 +684,14 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
       name: "Lauf",
       description: null,
     });
+    const version = await templateVersionId(db);
     await withRoles(db, async ({ patient }) => {
       expect(
         await asRole(
           db,
           patient,
-          `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
-           VALUES (gen_random_uuid(), '${op.id}', 1, 'anna');
+          `INSERT INTO patient.records (id, frame_operation_id, number, created_by, kind, template_version_id)
+           VALUES (gen_random_uuid(), '${op.id}', 1, 'anna', 'patientenprotokoll', '${version}');
            SELECT count(*) FROM patient.records;
            UPDATE patient.records SET created_by = created_by;`,
         ),
@@ -754,6 +762,163 @@ describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
     }
   });
 
+  it("keeps kind, template version and late entry of a record fixed, and a closed record entirely", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const record = await insertRecord(db, op.id);
+    for (const set of [
+      "kind = 'kleines-protokoll'",
+      `template_version_id = '${randomUUID()}'`,
+      "late_entry = true",
+    ]) {
+      await expect(
+        db.query(`UPDATE patient.records SET ${set} WHERE id = $1`, [record]),
+        set,
+      ).rejects.toThrow(/Patientenprotokoll/);
+    }
+    await closeRecord(db, record);
+    await expect(
+      db.query("UPDATE patient.records SET closed_by = 'bert' WHERE id = $1", [
+        record,
+      ]),
+    ).rejects.toThrow(/abgeschlossenes Patientenprotokoll ist unveränderbar/);
+  });
+
+  async function closeRecord(db: Db, record: string) {
+    await db.query(
+      `UPDATE patient.records
+          SET status = 'abgeschlossen', closure = 'entlassung',
+              closed_at = now(), closed_by = 'anna'
+        WHERE id = $1`,
+      [record],
+    );
+  }
+
+  const insertValue = (db: Db, record: string) =>
+    db.query(
+      `INSERT INTO patient.record_values (id, record_id, key, value, changed_by, device)
+       VALUES (gen_random_uuid(), $1, 'befund.naca', 'pp1:x', 'anna', 'UHS-Gerät 1')`,
+      [record],
+    );
+  const insertAddendum = (db: Db, record: string) =>
+    db.query(
+      `INSERT INTO patient.record_addenda (id, record_id, text, created_by, device)
+       VALUES (gen_random_uuid(), $1, 'pp1:x', 'anna', 'UHS-Gerät 1')`,
+      [record],
+    );
+
+  it("keeps values append-only and takes them only while the record is open", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const record = await insertRecord(db, op.id);
+    await insertValue(db, record);
+    await expect(
+      db.query("UPDATE patient.record_values SET value = 'pp1:y'"),
+    ).rejects.toThrow(/nicht änderbar/);
+    await expect(db.query("DELETE FROM patient.record_values")).rejects.toThrow(
+      /nicht änderbar/,
+    );
+    await expect(insertAddendum(db, record)).rejects.toThrow(
+      /Nachtrag gehört an ein abgeschlossenes/,
+    );
+
+    await closeRecord(db, record);
+    await expect(insertValue(db, record)).rejects.toThrow(
+      /abgeschlossenes Patientenprotokoll ist unveränderbar/,
+    );
+    await insertAddendum(db, record);
+    await expect(
+      db.query("DELETE FROM patient.record_addenda"),
+    ).rejects.toThrow(/nicht änderbar/);
+  });
+
+  it("refuses values and addenda once the Rahmeneinsatz is closed", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const open = await insertRecord(db, op.id);
+    const closed = await insertRecord(db, op.id, 2);
+    await closeRecord(db, closed);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
+      [op.id],
+    );
+    await expect(insertValue(db, open)).rejects.toThrow(
+      /Rahmeneinsatz ist abgeschlossen/,
+    );
+    await expect(insertAddendum(db, closed)).rejects.toThrow(
+      /Rahmeneinsatz ist abgeschlossen/,
+    );
+  });
+
+  it("ends a holder of a record once and keeps the chain otherwise", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const station = randomUUID();
+    await db.query(
+      `INSERT INTO stations (id, frame_operation_id, name, kind)
+       VALUES ($1, $2, 'UHS 1', 'uhs')`,
+      [station, op.id],
+    );
+    const record = await insertRecord(db, op.id);
+    const holder = randomUUID();
+    await db.query(
+      `INSERT INTO patient.record_holders (id, record_id, station_id, holder)
+       VALUES ($1, $2, $3, 'UHS 1')`,
+      [holder, record, station],
+    );
+    await expect(
+      db.query("UPDATE patient.record_holders SET holder = 'UHS 2'"),
+    ).rejects.toThrow(/Versorgungskette/);
+    await db.query("UPDATE patient.record_holders SET until = now()");
+    await expect(
+      db.query("UPDATE patient.record_holders SET until = now()"),
+    ).rejects.toThrow(/Versorgungskette/);
+    await expect(
+      db.query("DELETE FROM patient.record_holders"),
+    ).rejects.toThrow(/nicht änderbar/);
+  });
+
+  it("lets the patient role append values but not change them", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const record = await insertRecord(db, op.id);
+    await withRoles(db, async ({ patient }) => {
+      expect(
+        await asRole(
+          db,
+          patient,
+          `INSERT INTO patient.record_values (id, record_id, key, value, changed_by, device)
+           VALUES (gen_random_uuid(), '${record}', 'befund.naca', 'pp1:x', 'anna', 'UHS-Gerät 1')`,
+        ),
+      ).toBeNull();
+      expect(
+        await asRole(db, patient, "UPDATE patient.record_values SET key = 'x'"),
+      ).toMatch(/permission denied/);
+      expect(
+        await asRole(
+          db,
+          patient,
+          "UPDATE patient.record_addenda SET text = 'x'",
+        ),
+      ).toMatch(/permission denied/);
+    });
+  });
+
   it("refuses a patient role name that is not a plain identifier", async () => {
     const db = await freshDb();
     await expect(grantPatientAccess(db, "x; DROP TABLE users")).rejects.toThrow(
@@ -803,7 +968,7 @@ describe("protection beside the application (Security-Audit 2, N4)", () => {
     for (const sql of [
       "UPDATE patient_record_template_versions SET content = '{}'",
       "DELETE FROM patient_record_template_versions",
-      "TRUNCATE patient_record_template_versions",
+      "TRUNCATE patient_record_template_versions CASCADE",
       "UPDATE patient_record_texts SET body = 'anders'",
       "DELETE FROM patient_record_texts",
       "TRUNCATE patient_record_texts",
