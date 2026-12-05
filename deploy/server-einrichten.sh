@@ -22,8 +22,8 @@
 #            Passwort-Manager übernehmen, dann die Datei löschen.
 #   Sicherung  stündlich per cron (/etc/cron.d/einsatz-sicherung).
 #
-# Erneut aufrufen ist harmlos: Vorhandene .env-Dateien, Zertifikate und
-# Schlüssel bleiben, wie sie sind.
+# Erneut aufrufen ist harmlos: Vorhandene .env-Dateien, Zertifikate,
+# compose.yaml und Caddyfile in /opt/infra bleiben, wie sie sind.
 #
 # Optionen:
 #   --domain NAME    Domain der App (Pflicht beim ersten Lauf)
@@ -234,8 +234,11 @@ setup_files() {
 
   say "Postgres und Caddy in $INFRA_DIR"
   install -d -m 755 "$INFRA_DIR" "$INFRA_DIR/initdb"
-  install -m 644 "$APP_DIR/deploy/infra/compose.yaml" "$INFRA_DIR/compose.yaml"
-  install -m 644 "$APP_DIR/deploy/infra/Caddyfile" "$INFRA_DIR/Caddyfile"
+  # Eigene Änderungen (etwa ein Site-Block für Traccar) bleiben bei einem
+  # erneuten Aufruf erhalten: kopiert wird nur, was noch fehlt.
+  for file in compose.yaml Caddyfile; do
+    [ -f "$INFRA_DIR/$file" ] || install -m 644 "$APP_DIR/deploy/infra/$file" "$INFRA_DIR/$file"
+  done
   install -m 755 "$APP_DIR/deploy/infra/initdb/10-rollen.sh" "$INFRA_DIR/initdb/10-rollen.sh"
 
   if [ ! -f "$infra_env" ]; then
