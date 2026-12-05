@@ -335,7 +335,7 @@ Mehrere Beurteilungen je Protokoll, je mit Zeitpunkt (Reiter „09:26“, „+�
 | 08.R | Risikofaktoren | memo + set | keine, Nikotin, Alkohol, Übergewicht, Diabetes, Drogen, Schwangerschaft |
 
 ### C-09 Messwerte / Überwachung
-| 09.1 | Messwerttabelle | series | Spalten = Zeitpunkte (aus xABCDE übernommen oder neu) · Zeilen: AF/min, SpO₂ %, O₂-Zufuhr l/min, HF/min, RR mmHg, BZ mmol/l, Temp. °C, weitere Zeilen hinzufügbar |
+| 09.1 | Messwerttabelle | series | Spalten = Zeitpunkte, per „+“ neue Spalte mit aktueller Zeit; Werte aus einer xABCDE-Beurteilung erscheinen in deren Spalte („10:37 (ABCDE)“) · Zeilen: AF/min, SpO₂ %, O₂-Zufuhr l/min, HF/min, RR mmHg, BZ mmol/l, Temp. °C, weitere Zeilen mit eigener Bezeichnung im Protokoll hinzufügbar |
 |---|---|---|---|
 
 ### C-10 Maßnahmen
@@ -343,7 +343,7 @@ Mehrere Beurteilungen je Protokoll, je mit Zeitpunkt (Reiter „09:26“, „+�
 |---|---|---|---|
 
 ### C-11 Datenschutz-Erklärung
-| 11.1 | Einwilligung Weitergabe an nachbehandelnde Stelle | enum | JA / NEIN (Text fest) |
+| 11.1 | Einwilligung Weitergabe an nachbehandelnde Stelle | enum | Erklärungstext aus den Einstellungen (Organisation, Zweck, Weitergabe, Aufbewahrung 10 Jahre, Widerruf), darunter JA / NEIN |
 |---|---|---|---|
 | 11.2 | Unterschrift Patient | sig | |
 | 11.3 | Patient nicht in der Lage zuzustimmen | bool | |
@@ -375,9 +375,10 @@ Mehrere Beurteilungen je Protokoll, je mit Zeitpunkt (Reiter „09:26“, „+�
 |---|---|---|---|
 | 15.1 | Foto-Upload | Bild | Galerie oder Kamera |
 | 15.2 | Wertsachen | memo | |
-| 15.3 | Verweigerungserklärung | set + memo + datetime + sig | Verweigert: medizinische Behandlung, Transport · Bemerkungen · Zeitpunkt · Unterschrift Patient · Personal 1/2 + Unterschrift; Text aus Einstellungen |
-| 15.4 | Statistik | konfigurierbar | in der Vorlage leer |
-| 15.5 | Verwendetes Material | set + memo | Auswahl aus Materialliste des Einsatzes, sonst Freitext |
+| 15.3 | Verweigerungserklärung | set + memo + datetime + sig | Erklärungstext aus den Einstellungen (aufgeklärt, entscheidet sich aus eigenem Willen gegen Behandlung und/oder Transport, übernimmt die Verantwortung, keine Ansprüche) · Verweigert: medizinische Behandlung, Transport · Bemerkungen · Zeitpunkt · Unterschrift Patient · Personal 1/2 + Unterschrift |
+| 15.4 | Statistik: Einsatzart | enum, farbig | Beratung, Betreuung, chirurgischer Notfall, internistischer Notfall, pädiatrischer Notfall |
+| 15.4a | Statistik: Einsatzkriterien | set | Alkohol/Drogen, kein Patient aufgefunden, Nachalarm RD/Notarzt, Patient unter 18 Jahre |
+| 15.5 | Verwendetes Material | set + memo | Suche in der Materialliste des Einsatzes, sonst Freitext |
 
 ---
 
@@ -461,7 +462,9 @@ Patientenkontakt 1 ── 0..1 Verzicht      (Unterzeichner + Unterschrift)
 | NACA | enum | 14 | neu |
 | Unterschriften | sig | 11–13, 15.3 | Patient, Personal 1/2, Transport |
 | Einwilligung Weitergabe, Aufklärung | enum / bool | 11, 12 | konfigurierbar, nicht in mitgelieferten Vorlagen (Entscheidung 27) |
-| Foto, Material | Bild / memo | 15.1, 15.5 | Foto später, Material als Freitext (Entscheidungen 22, 26) |
+| Foto, Material | Bild / memo | 15.1, 15.5 | Foto später, Material als Freitext, Suche in einer Materialliste später (Entscheidungen 22, 26) |
+| Statistik | enum + set | 15.4 | neu; Werte im Admin pflegbar, Grundlage für Auswertungen je Rahmeneinsatz |
+| Erklärungstexte | Text | 11.1, 12.1, 15.3 | im Admin pflegbar, je Vorlagenfassung festgehalten; Wortlaut vom DSB, nicht aus der Vorlage übernehmen |
 
 ### Empfehlung für das Datenmodell
 - Die Wertelisten von C sind Leitschema für die strukturierte Erfassung (xABCDE, SAMPLER/OPQRST, GCS, NACA), die von B für die Felder, die C nicht hat (WASB, FAST); die Zusatzfelder aus A (Zuführung, Verletzungsmatrix, Entlassungsart) werden optional übernommen.
