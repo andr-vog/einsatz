@@ -23,6 +23,47 @@ const cliPath = () =>
     "prepare-image-cli.ts",
   );
 
+/**
+ * Was der Kindprozess aus der Umgebung des Servers erbt: nur, was Node, tsx
+ * und die Bildbibliotheken brauchen (die letzte Zeile für Windows).
+ */
+const CHILD_ENV = [
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "NODE_ENV",
+  "LANG",
+  "LC_ALL",
+  "TZ",
+  "LD_LIBRARY_PATH",
+  "FONTCONFIG_PATH",
+  "FONTCONFIG_FILE",
+  "SystemRoot",
+  "TEMP",
+  "TMP",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+] as const;
+
+/**
+ * Die Umgebung für den Kindprozess. Zugangsdaten und Schlüssel des Servers
+ * (Datenbank, AUTH_ENCRYPTION_KEY, MapTiler …) gehören nicht dazu: Ein
+ * Prozess, der hochgeladene Dateien dekodiert, soll sie nicht mitbekommen.
+ * Gegen jemanden, der im Kindprozess Code ausführt, hilft das allein nicht;
+ * im selben Container bleibt die Umgebung des Servers über /proc lesbar.
+ */
+export function childEnv(
+  env: Record<string, string | undefined>,
+): Record<string, string> {
+  return Object.fromEntries(
+    CHILD_ENV.flatMap((name) => {
+      const value = env[name];
+      return value === undefined ? [] : [[name, value]];
+    }),
+  );
+}
+
 // Immer nur eine Datei zugleich: Mehrere große Uploads auf einmal brächten
 // sonst den Server an die Speichergrenze.
 let queue: Promise<unknown> = Promise.resolve();
@@ -58,7 +99,10 @@ function runChild(
         cliPath(),
         kind,
       ],
-      { stdio: ["pipe", "pipe", "pipe"] },
+      {
+        stdio: ["pipe", "pipe", "pipe"],
+        env: childEnv(process.env) as NodeJS.ProcessEnv,
+      },
     );
     const out: Buffer[] = [];
     const err: Buffer[] = [];
