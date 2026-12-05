@@ -20,14 +20,24 @@ export interface RecordRead {
 }
 
 /**
+ * So lange nach einem Eintrag gehen gleiche Lesezugriffe (dasselbe
+ * Protokoll, derselbe Leser, dasselbe Gerät) in ihm auf, etwa die
+ * Live-Aktualisierungen beim Mitlesen (Andreas, 05.12.2026).
+ */
+export const READ_MERGE_MS = 60_000;
+
+/**
  * Hält einen Lesezugriff auf ein Patientenprotokoll fest (Spezifikation 20,
- * Voraussetzung 4), ohne Inhalte. Gehört in dieselbe Transaktion wie das
- * Lesen; ändern oder löschen lässt sich der Eintrag danach nicht mehr.
+ * Voraussetzung 4), ohne Inhalte. Ein gleicher Zugriff innerhalb einer
+ * Minute nach dem letzten Eintrag ist in diesem schon enthalten und ergibt
+ * keinen neuen; der Eintrag selbst bleibt, wie er ist. Ändern oder löschen
+ * lässt sich ein Eintrag nicht.
  */
 export async function logRecordRead(
   db: Queryable,
   recordId: string,
   reader: Reader,
+  now: Date = new Date(),
 ): Promise<void> {
   assertUuid(recordId);
   if (reader.userId !== null) assertUuid(reader.userId);
@@ -38,9 +48,22 @@ export async function logRecordRead(
     throw new ValidationError("Das Gerät fehlt.");
   }
   await db.query(
-    `INSERT INTO patient.read_log (id, record_id, reader, reader_user_id, device)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [randomUUID(), recordId, reader.name, reader.userId, reader.device],
+    `INSERT INTO patient.read_log (id, record_id, reader, reader_user_id, device, read_at)
+     SELECT $1, $2, $3, $4, $5, $6
+      WHERE NOT EXISTS (
+        SELECT 1 FROM patient.read_log
+         WHERE record_id = $2 AND reader = $3
+           AND reader_user_id IS NOT DISTINCT FROM $4 AND device = $5
+           AND read_at <= $6 AND read_at > $6::timestamptz - $7 * interval '1 millisecond')`,
+    [
+      randomUUID(),
+      recordId,
+      reader.name,
+      reader.userId,
+      reader.device,
+      now,
+      READ_MERGE_MS,
+    ],
   );
 }
 

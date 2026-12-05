@@ -689,7 +689,7 @@ export async function readRecord(
   const access = recordAccess(viewer, row, holders, frameClosed, now);
   if (!access.read) return null;
 
-  await logRecordRead(ctx.pdb, row.id, readerOf(viewer));
+  await logRecordRead(ctx.pdb, row.id, readerOf(viewer), now);
   const record = { id: row.id, frameOperationId };
   let history = await readValues(ctx.pdb, ctx.keys, record);
   const hide =

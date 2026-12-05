@@ -375,7 +375,7 @@ describe("saveRecordValues", () => {
 });
 
 describe("access", () => {
-  it("shows a record to Führung and Mitarbeit with contents, to Admin only after the Rahmeneinsatz, and logs every read", async () => {
+  it("shows a record to Führung and Mitarbeit with contents, to Admin only after the Rahmeneinsatz, and logs reads, the same read once a minute", async () => {
     const db = await freshDb();
     const { op, uhs1, ctx } = await setup(db);
     const device = await uhsDevice(db, uhs1.id);
@@ -409,7 +409,15 @@ describe("access", () => {
       ["chef", "Browser 3f9a1c2e"],
       ["mitarbeit", "Browser 3f9a1c2e"],
       ["admin", "Browser 3f9a1c2e"],
-      ["chef", "Browser 3f9a1c2e"],
+    ]);
+    // Der zweite Zugriff der Führung liegt in derselben Minute: kein neuer Eintrag.
+    const inAMinute = new Date(Date.now() + 61_000);
+    await readRecord({ ...ctx, now: inAMinute }, asUser("fuehrung", op.id), 1);
+    expect((await listRecordReads(db, id)).map((r) => r.reader)).toEqual([
+      "chef",
+      "mitarbeit",
+      "admin",
+      "chef",
     ]);
   });
 
