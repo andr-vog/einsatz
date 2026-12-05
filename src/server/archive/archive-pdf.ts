@@ -68,11 +68,14 @@ export const archiveTime = (date: Date) => BERLIN.format(date);
  * Setzt das Archiv eines abgeschlossenen Rahmeneinsatzes als PDF/A-2b:
  * Kopf, ETB samt früherer Fassungen und Annullierungen, je Einsatz Kopf und
  * ETB, dann das technische Einsatzprotokoll. Jede Seite nennt Seitenzahl und
- * Erzeugungszeitpunkt (`generatedAt`).
+ * Erzeugungszeitpunkt (`generatedAt`). Als Zwischenstand (`interim`) eines
+ * laufenden Rahmeneinsatzes fehlt das technische Einsatzprotokoll, und jede
+ * Seite sagt, dass sie nicht das Archiv ist.
  */
 export async function renderArchivePdf(
   content: ArchiveContent,
   generatedAt: Date,
+  { interim = false }: { interim?: boolean } = {},
 ): Promise<Buffer> {
   const title = `${content.kind === "single" ? "Einzeleinsatz" : "Rahmeneinsatz"} „${content.name}“`;
   const doc = new PDFDocument({
@@ -88,8 +91,10 @@ export async function renderArchivePdf(
       bottom: MARGIN + FOOTER_HEIGHT,
     },
     info: {
-      Title: `Einsatzdokumentation – ${title}`,
-      Subject: "ETB und technisches Einsatzprotokoll",
+      Title: `Einsatzdokumentation${interim ? " – Zwischenstand" : ""} – ${title}`,
+      Subject: interim
+        ? "Zwischenstand des ETB"
+        : "ETB und technisches Einsatzprotokoll",
       Creator: "Lageführung",
       CreationDate: generatedAt,
       ModDate: generatedAt,
@@ -104,7 +109,7 @@ export async function renderArchivePdf(
   doc.registerFont(REGULAR, join(FONTS_DIR, "LiberationSans-Regular.ttf"));
   doc.registerFont(BOLD, join(FONTS_DIR, "LiberationSans-Bold.ttf"));
 
-  writeHead(doc, title, content);
+  writeHead(doc, title, content, interim ? generatedAt : null);
   if (content.kind === "single" && content.incidents[0]) {
     heading(doc, "Einsatz");
     incidentDetails(doc, content.incidents[0]);
@@ -125,6 +130,19 @@ export async function renderArchivePdf(
     heading(doc, "Bereitstellungsräume");
     for (const room of content.stagingRooms) stagingRoom(doc, room);
   }
+  if (!interim) technicalLog(doc, content);
+
+  footer(
+    doc,
+    interim
+      ? `${content.name} · Zwischenstand vom ${archiveTime(generatedAt)}, nicht das Archiv`
+      : `${content.name} · Archiv erzeugt ${archiveTime(generatedAt)}`,
+  );
+  doc.end();
+  return done;
+}
+
+function technicalLog(doc: PDFKit.PDFDocument, content: ArchiveContent): void {
   doc.addPage();
   heading(doc, "Technisches Einsatzprotokoll");
   if (content.log.length === 0) dimmed(doc, "Keine Einträge.");
@@ -142,22 +160,24 @@ export async function renderArchivePdf(
       .text(entry.text)
       .moveDown(0.4);
   }
-
-  footer(doc, content.name, generatedAt);
-  doc.end();
-  return done;
 }
 
+/** Der Kopf; `interimAt` ist der Stand eines Zwischenstands, sonst null. */
 function writeHead(
   doc: PDFKit.PDFDocument,
   title: string,
   content: ArchiveContent,
+  interimAt: Date | null,
 ): void {
   doc
     .font(BOLD)
     .fontSize(16)
     .fillColor(BLACK)
-    .text("Einsatzdokumentation")
+    .text(
+      interimAt
+        ? "Einsatzdokumentation – Zwischenstand"
+        : "Einsatzdokumentation",
+    )
     .fontSize(13)
     .text(title)
     .moveDown(0.5);
@@ -166,6 +186,7 @@ function writeHead(
   }
   fields(doc, [
     ["Beginn", archiveTime(content.startedAt)],
+    ["Stand", interimAt ? archiveTime(interimAt) : null],
     ["Abschluss", content.closedAt ? archiveTime(content.closedAt) : null],
     ["Abgeschlossen von", content.closedBy],
   ]);
@@ -340,11 +361,7 @@ function route(
     .text(parts.filter(Boolean).join(" · "), { strike: struck });
 }
 
-function footer(
-  doc: PDFKit.PDFDocument,
-  name: string,
-  generatedAt: Date,
-): void {
+function footer(doc: PDFKit.PDFDocument, text: string): void {
   const { start, count } = doc.bufferedPageRange();
   for (let i = start; i < start + count; i++) {
     doc.switchToPage(i);
@@ -356,12 +373,10 @@ function footer(
       .font(REGULAR)
       .fontSize(8)
       .fillColor(DIMMED)
-      .text(
-        `${name} · Archiv erzeugt ${archiveTime(generatedAt)}`,
-        MARGIN,
-        height - MARGIN,
-        { width: width - 2 * MARGIN, lineBreak: false },
-      )
+      .text(text, MARGIN, height - MARGIN, {
+        width: width - 2 * MARGIN,
+        lineBreak: false,
+      })
       .text(`Seite ${i + 1} von ${count}`, MARGIN, height - MARGIN, {
         width: width - 2 * MARGIN,
         align: "right",

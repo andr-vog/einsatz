@@ -22,7 +22,7 @@ import {
 import { createStation } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
-import { loadArchiveContent } from "./archive-content";
+import { loadArchiveContent, loadInterimContent } from "./archive-content";
 
 async function closedWithEverything(db: Db) {
   const op = await createFrameOperation(db, {
@@ -268,6 +268,59 @@ describe("loadArchiveContent", () => {
       await expect(loadArchiveContent(db, id)).rejects.toThrow(
         new ValidationError(
           "Ein Archiv gibt es nur für einen abgeschlossenen Rahmeneinsatz.",
+        ),
+      );
+    }
+  });
+});
+
+describe("loadInterimContent", () => {
+  it("holds the ETB of a running Rahmeneinsatz with its Einsätze, but no technisches Einsatzprotokoll", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Läuft" });
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer km 23",
+      actor: "anna",
+    });
+    await addIncidentEntry(db, {
+      incidentId: incident.id,
+      content: { text: "Patient übergeben", ...NO_ROUTE },
+      actor: "bernd",
+    });
+    await appendEntry(db, {
+      frameOperationId: op.id,
+      text: "Lage ruhig",
+      type: "manuell",
+      author: "anna",
+      route: NO_ROUTE,
+    });
+
+    const content = await loadInterimContent(db, op.id);
+
+    expect(content.name).toBe("Läuft");
+    expect(content.closedAt).toBeNull();
+    expect(content.journal.map((e) => e.text)).toContain("Lage ruhig");
+    expect(content.incidents).toHaveLength(1);
+    expect(content.incidents[0].journal.map((e) => e.text)).toEqual([
+      "Patient übergeben",
+    ]);
+    expect(content.log).toEqual([]);
+  });
+
+  it("refuses a Rahmeneinsatz in preparation or closed, where there is no running ETB", async () => {
+    const db = await freshDb();
+    const prepared = await prepareFrameOperation(db, {
+      name: "Morgen",
+      actor: "chef",
+    });
+    const closed = await createFrameOperation(db, { name: "Vorbei" });
+    await closeFrameOperation(db, closed.id, "chef");
+
+    for (const id of [prepared.id, closed.id]) {
+      await expect(loadInterimContent(db, id)).rejects.toThrow(
+        new ValidationError(
+          "Einen Zwischenstand gibt es nur für einen laufenden Rahmeneinsatz.",
         ),
       );
     }

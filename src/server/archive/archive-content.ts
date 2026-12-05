@@ -5,6 +5,7 @@ import type { JournalEntryType } from "@/journal/entry-type";
 import type { Queryable } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import {
+  type FrameOperation,
   type FrameOperationKind,
   getFrameOperation,
 } from "@/server/frame-operations/frame-operations";
@@ -122,6 +123,36 @@ export async function loadArchiveContent(
       "Ein Archiv gibt es nur für einen abgeschlossenen Rahmeneinsatz.",
     );
   }
+  return collectContent(db, frameOperation, true);
+}
+
+/**
+ * Lädt den Zwischenstand eines laufenden Rahmeneinsatzes: dasselbe wie das
+ * Archiv, aber ohne technisches Einsatzprotokoll, denn er ist für den
+ * Rückfall auf Papier und für jeden gedacht, der das ETB lesen darf.
+ */
+export async function loadInterimContent(
+  db: Queryable,
+  frameOperationId: string,
+): Promise<ArchiveContent> {
+  const frameOperation = await getFrameOperation(db, frameOperationId);
+  if (!frameOperation) {
+    throw new ValidationError("Rahmeneinsatz nicht gefunden.");
+  }
+  if (frameOperation.status !== "active") {
+    throw new ValidationError(
+      "Einen Zwischenstand gibt es nur für einen laufenden Rahmeneinsatz.",
+    );
+  }
+  return collectContent(db, frameOperation, false);
+}
+
+async function collectContent(
+  db: Queryable,
+  frameOperation: FrameOperation,
+  withLog: boolean,
+): Promise<ArchiveContent> {
+  const frameOperationId = frameOperation.id;
   const {
     rows: [closing],
   } = await db.query<{ closed_at: Date | null; closed_by: string | null }>(
@@ -215,10 +246,12 @@ export async function loadArchiveContent(
     journal,
     incidents,
     stagingRooms,
-    log: (await listLogEntries(db, frameOperationId)).map((e) => ({
-      occurredAt: e.occurredAt,
-      actor: e.actor,
-      text: e.text,
-    })),
+    log: withLog
+      ? (await listLogEntries(db, frameOperationId)).map((e) => ({
+          occurredAt: e.occurredAt,
+          actor: e.actor,
+          text: e.text,
+        }))
+      : [],
   };
 }

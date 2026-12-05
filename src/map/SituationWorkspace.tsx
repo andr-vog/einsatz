@@ -110,6 +110,8 @@ export interface SituationWorkspaceProps
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /** Wo das ETB eines laufenden als PDF (Zwischenstand) liegt; sonst null. */
+  interimPdfUrl?: string | null;
   /** Wo die Patientenprotokolle liegen; ohne Patientenprotokoll null. */
   patientsUrl?: string | null;
   /**
@@ -245,6 +247,7 @@ export function SituationWorkspace({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  interimPdfUrl = null,
   patientsUrl = null,
   windowRole = "main",
   onOpenService = null,
@@ -602,6 +605,7 @@ export function SituationWorkspace({
       plannedStart={plannedStart}
       notConducted={notConducted}
       archiveUrl={archiveUrl}
+      interimPdfUrl={interimPdfUrl}
       patientsUrl={patientsUrl}
       onOpenMapWindow={mapWindow ? null : () => openMapWindow(frameOperationId)}
       onOpenService={onOpenService}
