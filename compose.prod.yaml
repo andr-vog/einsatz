@@ -48,6 +48,9 @@ services:
     volumes:
       - uploads:/data/uploads
       - backups:/data/backups
+      # Schlüssel der Patientenprotokolle: eigenes Volume, nicht in den
+      # Datenbank-Sicherungen (siehe README, „Patientenprotokoll“).
+      - patient-keys:/data/patient-keys
 
 networks:
   database_network:
@@ -60,3 +63,4 @@ networks:
 volumes:
   uploads:
   backups:
+  patient-keys:

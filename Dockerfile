@@ -25,10 +25,12 @@ COPY --from=builder /app/src ./src
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh \
-  && mkdir -p /data/uploads /data/backups \
-  && chown node:node /data/uploads /data/backups
+  && mkdir -p /data/uploads /data/backups /data/patient-keys \
+  && chown node:node /data/uploads /data/backups /data/patient-keys \
+  && chmod 700 /data/patient-keys
 EXPOSE 3000
-ENV PORT=3000 HOSTNAME=0.0.0.0 UPLOADS_DIR=/data/uploads BACKUP_DIR=/data/backups
+ENV PORT=3000 HOSTNAME=0.0.0.0 UPLOADS_DIR=/data/uploads BACKUP_DIR=/data/backups \
+  PATIENT_KEY_DIR=/data/patient-keys
 # Gesund erst, wenn nach Migration und Seed der Server antwortet; darauf wartet
 # `docker compose up --wait`.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \

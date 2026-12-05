@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkPasskeySettings,
@@ -227,6 +230,15 @@ describe("warnAboutPlainDatabase", () => {
 });
 
 describe("refuseInvalidPatientSettings (Spezifikation 20)", () => {
+  let keyDir: string;
+  beforeEach(() => {
+    keyDir = mkdtempSync(join(tmpdir(), "einsatz-patient-keys-"));
+    vi.stubEnv("PATIENT_KEY_DIR", keyDir);
+  });
+  afterEach(() => {
+    rmSync(keyDir, { recursive: true, force: true });
+  });
+
   const separated = {
     DATABASE_URL: "postgres://einsatz_app:pw@localhost:5432/einsatz",
     MIGRATION_DATABASE_URL: "postgres://einsatz:geheim@localhost:5432/einsatz",
@@ -280,6 +292,25 @@ describe("refuseInvalidPatientSettings (Spezifikation 20)", () => {
       expect(String(logged.mock.calls[0])).not.toMatch(/geheim|pw/);
     },
   );
+
+  it("creates a missing key directory, readable only by the owner", () => {
+    stub(separated);
+    const missing = join(keyDir, "fehlt");
+    vi.stubEnv("PATIENT_KEY_DIR", missing);
+    refuseInvalidPatientSettings();
+    expect(exit).not.toHaveBeenCalled();
+    expect(statSync(missing).mode & 0o077).toBe(0);
+  });
+
+  it("stops when the key directory cannot be written", () => {
+    stub(separated);
+    const file = join(keyDir, "datei");
+    writeFileSync(file, "");
+    vi.stubEnv("PATIENT_KEY_DIR", file);
+    refuseInvalidPatientSettings();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(/PATIENT_KEY_DIR/);
+  });
 
   it("starts in production with TLS to a remote database", () => {
     stub(
