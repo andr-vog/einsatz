@@ -46,7 +46,7 @@ Andreas hat Bildschirmfotos einer bestehenden Sanitätsdienst-App als Vorlage ge
 6. **Unterschriften** digital am Gerät.
 7. **Übergabe an den Rettungsdienst:** Anzeige am Gerät, dazu optional ein Ausdruck; Papier bleibt Rückfall.
 8. **ETB:** Aufnahme und Übergabe mit Protokollnummer, ohne Namen und ohne Gesundheitsdaten.
-9. Patientenzähler: Vorschlag siehe Frage 9, ohne Widerspruch; bei der Umsetzung bestätigen.
+9. **Patientenzähler (08):** Der Handzähler an der Station bleibt, weil er auch Betroffene und Fälle ohne Protokoll zählt; offene Protokolle erscheinen in der Übersicht zusätzlich als eigene Zahl.
 10. **Rückfall auf Papier:** Papierprotokolle werden nachträglich erfasst und als „nacherfasst“ gekennzeichnet.
 11. **Verschlüsselung:** ein Schlüssel je Rahmeneinsatz, getrennt von der Datenbank, nach 10 Jahren vernichtet.
 12. **Lesezugriffs-Protokoll** einschließlich Mitlesen der Führung, 10 Jahre aufbewahrt.
@@ -57,6 +57,15 @@ Andreas hat Bildschirmfotos einer bestehenden Sanitätsdienst-App als Vorlage ge
 17. **Ortssuche** in Patientenfeldern gesperrt; nur Gerätestandort und Freitext.
 18. **Zwei-Faktor** Pflicht für Admin, Führung und alle Konten mit Zugriff auf Protokolle.
 19. **Ablage:** Bei Ende des Rahmeneinsatzes entsteht je Protokoll zusätzlich ein PDF/A mit Unterschriften, das Andreas bzw. der Kreisverband revisionssicher außerhalb der Anwendung ablegt. Die Anwendung behält die Daten ebenfalls 10 Jahre.
+20. **Protokollarten:** alle vier (Einfaches Ereignis, Kleines Protokoll, Verzichtserklärung, Patientenprotokoll).
+21. **Konfigurierbar** wie unter „Protokollarten und Vorlagen“: fester Feldkatalog plus eigene einfache Felder, Fachbausteine fest, Vorlagen versioniert, anwendungsweit gepflegt und je Rahmeneinsatz ausgewählt; die Masken 2006/2026 werden mitgelieferte Vorlagen.
+22. **Foto-Upload:** vorerst nicht; als spätere Ausbaustufe vorgemerkt (siehe „Später“).
+23. **Kein Teilen** des PDF per E-Mail oder QR-Code; nur Anzeige und Ausdruck am Gerät.
+24. **Keine Offline-Erfassung;** keine Gesundheitsdaten auf dem Gerät, Rückfall ist Papier mit Nacherfassung.
+25. **Erhöhte Vertraulichkeit:** Name und Anschrift sehen nur die versorgende Stelle und die Führung, nicht das ELW-Personal mit Rolle Mitarbeit; im Ausdruck unverändert.
+26. **Verwendetes Material:** vorerst Freitext.
+27. **Einwilligung zur Weitergabe und Patientenaufklärung:** als konfigurierbare Felder möglich, Text vom DSB; vorerst nicht in den mitgelieferten Vorlagen.
+28. **Zeiten der Einsatzabwicklung und Einsatzinformationen:** aus dem verknüpften Einsatz übernehmen, wo vorhanden, sonst im Protokoll erfassen.
 
 ## Begriffe (Vorschlag)
 
@@ -101,8 +110,8 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 
 ### Protokollarten und Vorlagen
 
-- Vier **Protokollarten** wie in der Vorlage: Einfaches Ereignis (Hilfeleistung ohne Personalien, z. B. Pflaster), Kleines Protokoll, Verzichtserklärung, Patientenprotokoll. Ob alle vier kommen, ist offen (siehe Frage 20).
-- Der Admin pflegt **Protokollvorlagen** (Entscheidung „Felder im Admin konfigurierbar“). Vorschlag für den Umfang (siehe Frage 21):
+- Vier **Protokollarten** wie in der Vorlage: Einfaches Ereignis (Hilfeleistung ohne Personalien, z. B. Pflaster), Kleines Protokoll, Verzichtserklärung, Patientenprotokoll. Alle vier kommen (Entscheidung 20).
+- Der Admin pflegt **Protokollvorlagen** (Entscheidung „Felder im Admin konfigurierbar“). Umfang (Entscheidung 21):
   - Die Felder kommen aus einem festen **Feldkatalog** mit fester Bedeutung (Anhang, gemeinsames Kernmodell). Der Admin wählt aus, ordnet Abschnitte und Felder, ändert Beschriftungen, blendet aus, legt Pflichtfelder fest und ergänzt Auswahlwerte.
   - Zusätzlich eigene Felder der Grundtypen Text, Mehrzeilig, Auswahl, Mehrfachauswahl, Zahl, Zeitpunkt, Ja/Nein und Unterschrift.
   - Fachlogik (xABCDE, SAMPLER/OPQRST, GCS-Summe, NACA, Messwerttabelle, Körperskizze) ist fest eingebaut und als Baustein einfügbar, nicht frei zusammenklickbar.
@@ -149,7 +158,7 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 
 - Gesundheitsdaten sind besondere Kategorien personenbezogener Daten (Art. 9 DSGVO). Die Rechtsfragen klärt der Datenschutzbeauftragte (Voraussetzung 1).
 - Jede Action und Route prüft serverseitig Rahmeneinsatz, Status, Stelle bzw. Helfer und Protokoll, nicht nur die Oberfläche.
-- Antworten mit `Cache-Control: no-store`; kein Service Worker, kein `localStorage`, keine Offline-Daten auf dem Gerät (siehe Frage 24).
+- Antworten mit `Cache-Control: no-store`; kein Service Worker, kein `localStorage`, keine Offline-Daten auf dem Gerät (Entscheidung 24).
 - Keine Protokollinhalte in Logs, im Systemprotokoll, im technischen Einsatzprotokoll, im ETB, in Ansichtslinks oder in Live-Updates an Unbeteiligte.
 - Das allgemeine PDF/A-Archiv (Spezifikation 11) enthält keine Protokolle, weil jeder, der im Rahmeneinsatz mitarbeiten darf, es herunterladen kann.
 - Datenschutzerklärung um das Patientenprotokoll ergänzen.
@@ -171,25 +180,11 @@ Technische Seite; die Rechtsfragen klärt der Datenschutzbeauftragte. Erst wenn 
 
 ## Offene Fragen
 
-Die Fragen 1 bis 8 und 10 bis 19 sind entschieden (siehe „Entscheidungen“). Offen:
-
-9. **Patientenzähler (08):** Spezifikation 08 zählt von Hand an der Station, ohne Namen und ohne Protokoll. *Vorschlag:* der Handzähler bleibt, weil er auch Betroffene und Fälle ohne Protokoll zählt; offene Protokolle erscheinen in der Übersicht zusätzlich als eigene Zahl.
-
-Aus der Vorlage vom 05.12.2026:
-
-20. **Protokollarten:** alle vier (Einfaches Ereignis, Kleines Protokoll, Verzichtserklärung, Patientenprotokoll)? Vorschlag: ja.
-21. **Wie weit konfigurierbar?** Vorschlag wie unter „Protokollarten und Vorlagen“: fester Feldkatalog plus eigene einfache Felder, Fachbausteine fest, Vorlagen versioniert, anwendungsweit gepflegt und je Rahmeneinsatz ausgewählt. Die beiden Masken 2006/2026 werden mitgelieferte Vorlagen.
-22. **Foto-Upload:** Fotos sind Gesundheitsdaten und belasten die 10-jährige Aufbewahrung. Vorschlag: vorerst nicht.
-23. **PDF teilen per E-Mail oder QR-Code:** Vorschlag: nein, nur Anzeige und Ausdruck am Gerät (Entscheidung 7).
-24. **Offline-Erfassung** (die Vorlage speichert wahlweise nur lokal): Vorschlag: nein, keine Gesundheitsdaten auf dem Gerät; Rückfall ist Papier mit Nacherfassung.
-25. **Erhöhte Vertraulichkeit:** Was bewirkt das Kennzeichen? Vorschlag: Name und Anschrift sehen nur die versorgende Stelle und die Führung, nicht das ELW-Personal mit Rolle Mitarbeit; im Ausdruck unverändert.
-26. **Verwendetes Material:** In der Anwendung gibt es keine Materialliste. Vorschlag: vorerst Freitext.
-27. **Einwilligung zur Weitergabe** an die nachbehandelnde Stelle (JA/NEIN in der Vorlage) und **Patientenaufklärung:** Vorschlag: als konfigurierbare Felder möglich, Text vom DSB; vorerst nicht in den mitgelieferten Vorlagen.
-28. **Zeiten der Einsatzabwicklung** (Alarmierung, Ausrücken, Eintreffen, Abrücken usw.) und **Einsatzinformationen** (Einsatzstichwort, Meldender, Fahrzeug): Vorschlag: aus dem verknüpften Einsatz übernehmen, wo vorhanden, sonst im Protokoll erfassen.
+Alle fachlichen Fragen sind entschieden (siehe „Entscheidungen“). Offen sind nur noch die Rechtsfragen beim Datenschutzbeauftragten (Voraussetzung 1).
 
 ## Schritte (Vorschlag)
 
-1. Offene Fragen klären, Rechtsfragen mit dem Datenschutzbeauftragten, Voraussetzungen vor dem Bau erfüllen; Ergebnis hier eintragen.
+1. Rechtsfragen mit dem Datenschutzbeauftragten klären und die Voraussetzungen vor dem Bau erfüllen; Ergebnis hier eintragen.
 2. Datenmodell, Feldkatalog und die Protokollart Patientenprotokoll mit einer fest mitgelieferten Vorlage in der Hauptanwendung, für Nutzer in einer UHS; Mitlesen für Führung und ELW.
 3. UHS-Ansicht für Tablet und Smartphone und UHS-Gerät per QR-Code (zieht die geparkte „UHS-Ansicht“ ähnlich der Raumansicht vor), mit PIN-Sperre.
 4. Unterschriften, Abschluss, Übergabe an den Rettungsdienst mit Anzeige und Ausdruck.
@@ -210,6 +205,11 @@ Aus der Vorlage vom 05.12.2026:
 - Jede Änderung ist mit Urheber und Zeitpunkt im Verlauf sichtbar; ein abgeschlossenes Protokoll lässt sich nur per Nachtrag ergänzen.
 - Keine Protokollinhalte im ETB, im technischen Einsatzprotokoll, in Ansichtslinks oder im allgemeinen Archiv.
 - Tests für Rechte, Isolation zwischen Rahmeneinsätzen und Stellen, Ende des Zugriffs, Übergabe, Änderungsverlauf, Vorlagenfassungen und das `no-store`-Verhalten.
+
+## Später
+
+- **Foto-Upload** (Galerie oder Kamera) im Protokoll, nachziehen nach dem ersten Ausbau (Entscheidung 22). Vorher klären: Fotos sind Gesundheitsdaten, Speicherbedarf über 10 Jahre, Verschlüsselung wie die übrigen Inhalte, keine Metadaten wie Standort im Bild, nicht im Ausdruck für den Rettungsdienst ohne Zustimmung.
+- Materialliste je Einsatz statt Freitext für verwendetes Material.
 
 ## Nicht in diesem Schritt
 
