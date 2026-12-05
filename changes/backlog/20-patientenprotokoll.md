@@ -2,7 +2,7 @@
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Stelle, Mitarbeit, Raumkonto, technisches Einsatzprotokoll). Felder und gemeinsames Datenmodell: siehe Anhang `20-patientenprotokoll-feldliste.md`. Bezug: Spezifikation 04 (Helfer-Zugang, zurückgestellt), 08 (Patienten- und Betroffenenzähler), 11 (Archiv), 19 (Raumkonto als Muster).
 
-**Zeitpunkt:** nächstes größeres Vorhaben nach den Security-Themen. Vor der Umsetzung sind die offenen Fragen (siehe unten) und die Rechtsfragen mit dem Datenschutzbeauftragten zu klären; bis dahin nicht implementieren.
+**Stand:** in vier Etappen umgesetzt (05.12.2026, siehe „Stand der Umsetzung“); die fachlichen Fragen sind entschieden. Offen sind nur die Rechtsfragen beim Datenschutzbeauftragten (Voraussetzung 1). Bis sie geklärt sind und die Datenschutzerklärung angepasst ist, keine echten Patientendaten erfassen.
 
 ## Ziel
 
@@ -188,7 +188,7 @@ Umsetzung in vier Etappen (Andreas, 05.12.2026): 1. Unterbau, 2. Feldkatalog und
 **Etappe 1, Unterbau** (Migrationen 063 bis 065):
 
 - Voraussetzung 3: Schema `patient` mit eigener Rolle (`PATIENT_DATABASE_URL`); die Laufzeit-Rolle kommt nicht heran, die Patientenrolle darf nicht löschen. Ohne `PATIENT_DATABASE_URL` ist das Patientenprotokoll aus.
-- Voraussetzung 2: Verschlüsselung mit einem Schlüssel je Rahmeneinsatz (AES-256-GCM, Version für die Rotation). Die Schlüssel liegen als Dateien im eigenen Volume `PATIENT_KEY_DIR`, mit `AUTH_ENCRYPTION_KEY` umhüllt (Entscheidung Andreas, 05.12.2026: Dateien statt Datenbank oder Schlüsseldienst). Mit Patientenprotokoll ist TLS zur Datenbank in Produktion Pflicht. Offen: verschlüsselte Sicherungen im Werkzeug selbst.
+- Voraussetzung 2: Verschlüsselung mit einem Schlüssel je Rahmeneinsatz (AES-256-GCM, Version für die Rotation). Die Schlüssel liegen als Dateien im eigenen Volume `PATIENT_KEY_DIR`, mit `AUTH_ENCRYPTION_KEY` umhüllt (Entscheidung Andreas, 05.12.2026: Dateien statt Datenbank oder Schlüsseldienst). Mit Patientenprotokoll ist TLS zur Datenbank in Produktion Pflicht. Verschlüsselte Sicherungen im Werkzeug selbst kamen gleich danach (Schlüssel aus `AUTH_ENCRYPTION_KEY` abgeleitet; ältere unverschlüsselte Sicherungen bleiben lesbar). Das Volume `PATIENT_KEY_DIR` wird getrennt von der Datenbank gesichert.
 - Voraussetzung 4: Lesezugriffs-Protokoll `patient.read_log`, nur anhängen.
 - Voraussetzung 8: Nach Abschluss des Rahmeneinsatzes verweigert die Datenbank neue und geänderte Protokolle.
 - Voraussetzung 10 und Entscheidung 18: Mit Patientenprotokoll gilt der zweite Faktor für alle Rollen; jede Sitzung hält fest, ob sie mit zweitem Faktor entstand.
