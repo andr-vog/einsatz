@@ -10,17 +10,26 @@ describe("mapTileConfig", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("MAPTILER_API_KEY", "");
     const config = mapTileConfig();
-    expect(config.tileUrl).toContain("tile.openstreetmap.org");
+    expect(config.tileUrl).toBe("/kacheln/{z}/{x}/{y}.png");
     expect(config.attribution).toMatch(/OpenStreetMap/);
+    expect(config.attribution).not.toMatch(/MapTiler/);
   });
 
-  it("uses MapTiler tiles when a key is set, still crediting OSM", () => {
+  it("loads tiles from the app, keeps the MapTiler key off the page and credits MapTiler and OSM", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     const config = mapTileConfig();
-    expect(config.tileUrl).toContain("api.maptiler.com");
-    expect(config.tileUrl).toContain("key=test-key");
+    expect(config.tileUrl).toBe("/kacheln/{z}/{x}/{y}.png");
+    expect(JSON.stringify(config)).not.toContain("test-key");
     expect(config.attribution).toMatch(/OpenStreetMap/);
+    expect(config.attribution).toMatch(/MapTiler/);
+  });
+
+  it("puts the tiles of a view link under the link's own path", () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    expect(mapTileConfig("/view/abc").tileUrl).toBe(
+      "/view/abc/kacheln/{z}/{x}/{y}.png",
+    );
   });
 
   it.each([

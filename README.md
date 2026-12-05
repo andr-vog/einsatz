@@ -141,7 +141,7 @@ Einrichtung einer Authenticator-App.
 | `DATABASE_URL`     | Verbindungs-URL zu PostgreSQL. Liegt die Datenbank nicht auf derselben Maschine, mit `?sslmode=verify-full` (CA über `sslrootcert=…` oder `PGSSLROOTCERT`): Ohne `sslmode` spricht `pg` Klartext, und jeder Container im selben Docker-Netz könnte mitlesen. In Produktion warnt der Start dann (auch für `MIGRATION_DATABASE_URL`). |
 | `ADMIN_USERNAME`   | Benutzername des ersten Admins, angelegt von `npm run db:seed`. Nur nötig, solange es keine Benutzer gibt. |
 | `ADMIN_PASSWORD`   | Passwort des ersten Admins. Nur nötig, solange es keine Benutzer gibt. Passwortregeln siehe unten. |
-| `MAPTILER_API_KEY` | MapTiler-Schlüssel für die Kartenkacheln. In Produktion Pflicht, sonst startet die App nicht. In der Entwicklung wird der öffentliche OSM-Kachelserver verwendet. |
+| `MAPTILER_API_KEY` | MapTiler-Schlüssel für die Kartenkacheln. Bleibt auf dem Server: Der Browser lädt Kacheln von der App (`/kacheln`, über Ansichtslinks `/view/<token>/kacheln`), die App holt sie bei MapTiler und hält bis zu 3000 Kacheln eine Woche im Speicher; je Konto und Ansichtslink höchstens 1200 Kacheln pro Minute. In Produktion Pflicht, sonst startet die App nicht. In der Entwicklung holt die App die Kacheln vom öffentlichen OSM-Kachelserver. Den Key bei MapTiler auf die Server-Adresse beschränken. |
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
 | `BACKUP_DIR`       | Optional. Ablage der Sicherungen von `npm run backup`; Standard `data/backups`, im Container `/data/backups`. |
 | `BACKUP_KEEP`      | Optional. Wie viele Sicherungen `npm run backup` behält, Standard 14. |

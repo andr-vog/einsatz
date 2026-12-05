@@ -260,13 +260,18 @@ function tokenArea(source: string): string | undefined {
   return ["src/app/view/"].find((area) => source.startsWith(area));
 }
 
-/** A dynamic segment other than the Rahmeneinsatz-ID and the link token. */
+/**
+ * Dynamic segments that are no object id: the Rahmeneinsatz-ID and the link
+ * token have their own checks, the coordinates of a map tile are numbers.
+ */
+const NO_OBJECT_ID = ["[id]", "[token]", "[z]", "[x]", "[y]"];
+
+/** A dynamic segment that names an object by its UUID. */
 function hasObjectIdInPath(source: string): boolean {
   return source
     .split("/")
     .some(
-      (segment) =>
-        /^\[.+\]$/.test(segment) && !["[id]", "[token]"].includes(segment),
+      (segment) => /^\[.+\]$/.test(segment) && !NO_OBJECT_ID.includes(segment),
     );
 }
 

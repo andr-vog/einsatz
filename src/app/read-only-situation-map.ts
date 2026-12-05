@@ -71,7 +71,7 @@ export async function loadReadOnlySituationMap(
       aspect: o.widthPx / o.heightPx,
       visible: o.visible,
     }));
-  const { tileUrl, attribution } = mapTileConfig();
+  const { tileUrl, attribution } = mapTileConfig(`${basePath}/${token}`);
 
   return {
     token,
