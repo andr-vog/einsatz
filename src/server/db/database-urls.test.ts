@@ -5,7 +5,11 @@ describe("maintenanceDatabase", () => {
   it("uses DATABASE_URL alone when no separate migration role is set", () => {
     expect(
       maintenanceDatabase({ DATABASE_URL: "postgres://einsatz:pw@db/einsatz" }),
-    ).toEqual({ url: "postgres://einsatz:pw@db/einsatz", runtimeRole: null });
+    ).toEqual({
+      url: "postgres://einsatz:pw@db/einsatz",
+      runtimeRole: null,
+      patientRole: null,
+    });
   });
 
   it("migrates as the owner and grants the runtime role of DATABASE_URL", () => {
@@ -17,6 +21,7 @@ describe("maintenanceDatabase", () => {
     ).toEqual({
       url: "postgres://einsatz:geheim@db:5432/einsatz",
       runtimeRole: "einsatz_app",
+      patientRole: null,
     });
   });
 
@@ -48,5 +53,56 @@ describe("maintenanceDatabase", () => {
 
   it("needs DATABASE_URL", () => {
     expect(() => maintenanceDatabase({})).toThrow(/DATABASE_URL/);
+  });
+
+  describe("with PATIENT_DATABASE_URL (Patientenprotokoll)", () => {
+    const separated = {
+      DATABASE_URL: "postgres://einsatz_app:pw@db:5432/einsatz",
+      MIGRATION_DATABASE_URL: "postgres://einsatz:geheim@db:5432/einsatz",
+    };
+
+    it("grants the patient role of PATIENT_DATABASE_URL", () => {
+      expect(
+        maintenanceDatabase({
+          ...separated,
+          PATIENT_DATABASE_URL:
+            "postgres://einsatz_patient:pw2@db:5432/einsatz",
+        }),
+      ).toEqual({
+        url: "postgres://einsatz:geheim@db:5432/einsatz",
+        runtimeRole: "einsatz_app",
+        patientRole: "einsatz_patient",
+      });
+    });
+
+    it("needs a separate owner and runtime role, or the runtime role could read the records", () => {
+      expect(() =>
+        maintenanceDatabase({
+          DATABASE_URL: "postgres://einsatz:pw@db:5432/einsatz",
+          PATIENT_DATABASE_URL:
+            "postgres://einsatz_patient:pw2@db:5432/einsatz",
+        }),
+      ).toThrow(/MIGRATION_DATABASE_URL/);
+    });
+
+    it("refuses the runtime or owner role as patient role", () => {
+      for (const user of ["einsatz_app", "einsatz"]) {
+        expect(() =>
+          maintenanceDatabase({
+            ...separated,
+            PATIENT_DATABASE_URL: `postgres://${user}:pw@db:5432/einsatz`,
+          }),
+        ).toThrow(/eigene Rolle/);
+      }
+    });
+
+    it("refuses a patient URL that points to another database", () => {
+      expect(() =>
+        maintenanceDatabase({
+          ...separated,
+          PATIENT_DATABASE_URL: "postgres://einsatz_patient:pw@db:5432/anders",
+        }),
+      ).toThrow(/dieselbe Datenbank/);
+    });
   });
 });

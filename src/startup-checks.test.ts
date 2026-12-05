@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkPasskeySettings,
   checkProxySettings,
+  refuseInvalidPatientSettings,
   refuseToStartWithoutAuthKey,
   refuseToStartWithoutTiles,
   warnAboutPlainDatabase,
@@ -222,5 +223,74 @@ describe("warnAboutPlainDatabase", () => {
     vi.stubEnv("DATABASE_URL", "postgres://app:x@db/einsatz");
     warnAboutPlainDatabase();
     expect(warned).not.toHaveBeenCalled();
+  });
+});
+
+describe("refuseInvalidPatientSettings (Spezifikation 20)", () => {
+  const separated = {
+    DATABASE_URL: "postgres://einsatz_app:pw@localhost:5432/einsatz",
+    MIGRATION_DATABASE_URL: "postgres://einsatz:geheim@localhost:5432/einsatz",
+    PATIENT_DATABASE_URL:
+      "postgres://einsatz_patient:geheim2@localhost:5432/einsatz",
+  };
+  const stub = (env: Record<string, string>) => {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+  };
+
+  it("does nothing while the Patientenprotokoll is off", () => {
+    stub({ DATABASE_URL: "postgres://einsatz:pw@db/einsatz" });
+    vi.stubEnv("PATIENT_DATABASE_URL", "");
+    refuseInvalidPatientSettings();
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it("starts with separate roles on one database", () => {
+    stub(separated);
+    refuseInvalidPatientSettings();
+    expect(exit).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("stops when the runtime role is also the owner", () => {
+    stub({ ...separated, MIGRATION_DATABASE_URL: "" });
+    vi.stubEnv("DATABASE_URL", "postgres://einsatz:pw@localhost/einsatz");
+    refuseInvalidPatientSettings();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(/MIGRATION_DATABASE_URL/);
+  });
+
+  it.each([
+    "DATABASE_URL",
+    "MIGRATION_DATABASE_URL",
+    "PATIENT_DATABASE_URL",
+  ] as const)(
+    "stops in production when %s goes over the network without TLS, without logging the password",
+    (name) => {
+      const remote = Object.fromEntries(
+        Object.entries(separated).map(([key, url]) => [
+          key,
+          `${url.replace("localhost", "db")}?sslmode=verify-full`,
+        ]),
+      );
+      stub(remote);
+      vi.stubEnv(name, separated[name].replace("localhost", "db"));
+      refuseInvalidPatientSettings();
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(String(logged.mock.calls[0])).toMatch(new RegExp(`${name}.*TLS`));
+      expect(String(logged.mock.calls[0])).not.toMatch(/geheim|pw/);
+    },
+  );
+
+  it("starts in production with TLS to a remote database", () => {
+    stub(
+      Object.fromEntries(
+        Object.entries(separated).map(([key, url]) => [
+          key,
+          `${url.replace("localhost", "db")}?sslmode=verify-full`,
+        ]),
+      ),
+    );
+    refuseInvalidPatientSettings();
+    expect(exit).not.toHaveBeenCalled();
   });
 });

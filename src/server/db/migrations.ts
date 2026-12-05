@@ -55,13 +55,33 @@ export async function migrate(
  * Migration, damit auch neue Tabellen erfasst sind (idempotent).
  */
 export async function grantRuntimeAccess(db: Db, role: string): Promise<void> {
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) {
-    throw new Error(`Ungültiger Rollenname für die Laufzeit: „${role}“.`);
-  }
+  assertRoleName(role, "die Laufzeit");
   await db.exec(
     `GRANT USAGE ON SCHEMA public TO ${role};
      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role};
      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role};
      REVOKE ALL ON schema_migrations FROM ${role};`,
   );
+}
+
+/**
+ * Gibt der Rolle des Patientenmoduls (Spezifikation 20, Voraussetzung 3)
+ * Lesen, Anlegen und Ändern im Schema `patient`, aber kein Löschen und kein
+ * Recht am Schema und an `public`. Gelöscht wird nur nach Ablauf der
+ * Aufbewahrung, als Eigentümer. Läuft wie {@link grantRuntimeAccess} nach
+ * jeder Migration (idempotent).
+ */
+export async function grantPatientAccess(db: Db, role: string): Promise<void> {
+  assertRoleName(role, "das Patientenprotokoll");
+  await db.exec(
+    `GRANT USAGE ON SCHEMA patient TO ${role};
+     GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA patient TO ${role};
+     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA patient TO ${role};`,
+  );
+}
+
+function assertRoleName(role: string, purpose: string): void {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) {
+    throw new Error(`Ungültiger Rollenname für ${purpose}: „${role}“.`);
+  }
 }

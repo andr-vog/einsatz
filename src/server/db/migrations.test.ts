@@ -5,7 +5,12 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { resolveViewAccess } from "@/server/viewlinks/view-links";
 import { emptyDb, freshDb } from "@/test/db";
 import type { Db } from "./db";
-import { grantRuntimeAccess, loadMigrations, migrate } from "./migrations";
+import {
+  grantPatientAccess,
+  grantRuntimeAccess,
+  loadMigrations,
+  migrate,
+} from "./migrations";
 
 describe("migrate", () => {
   it("creates the core tables", async () => {
@@ -548,25 +553,25 @@ describe("migrate", () => {
   });
 });
 
-describe("the runtime role", () => {
-  /**
-   * Führt `sql` als `role` aus (SET LOCAL ROLE in einer Transaktion, die
-   * zurückgerollt wird) und liefert die Fehlermeldung, sonst `null`.
-   */
-  async function asRole(db: Db, role: string, sql: string) {
-    try {
-      await db.transaction(async (tx) => {
-        await tx.exec(`SET LOCAL ROLE ${role}`);
-        await tx.exec(sql);
-        throw new Error("ok");
-      });
-    } catch (error) {
-      const message = (error as Error).message;
-      return message === "ok" ? null : message;
-    }
-    return null;
+/**
+ * Führt `sql` als `role` aus (SET LOCAL ROLE in einer Transaktion, die
+ * zurückgerollt wird) und liefert die Fehlermeldung, sonst `null`.
+ */
+async function asRole(db: Db, role: string, sql: string) {
+  try {
+    await db.transaction(async (tx) => {
+      await tx.exec(`SET LOCAL ROLE ${role}`);
+      await tx.exec(sql);
+      throw new Error("ok");
+    });
+  } catch (error) {
+    const message = (error as Error).message;
+    return message === "ok" ? null : message;
   }
+  return null;
+}
 
+describe("the runtime role", () => {
   it("may read and write every table but change no schema", async () => {
     const db = await freshDb();
     // Rollen gelten für den ganzen Server; ein eigener Name je Lauf.
@@ -612,6 +617,142 @@ describe("the runtime role", () => {
   it("refuses a role name that is not a plain identifier", async () => {
     const db = await freshDb();
     await expect(grantRuntimeAccess(db, "x; DROP TABLE users")).rejects.toThrow(
+      /Rollenname/,
+    );
+  });
+});
+
+describe("the patient schema (Spezifikation 20, Voraussetzung 3)", () => {
+  /** Laufzeit- und Patientenrolle wie in Produktion, je Lauf eigene Namen. */
+  async function withRoles(
+    db: Db,
+    test: (roles: { runtime: string; patient: string }) => Promise<void>,
+  ) {
+    const suffix = randomUUID().slice(0, 8);
+    const runtime = `einsatz_app_${suffix}`;
+    const patient = `einsatz_patient_${suffix}`;
+    await db.exec(
+      `CREATE ROLE ${runtime} NOLOGIN; CREATE ROLE ${patient} NOLOGIN`,
+    );
+    try {
+      await grantRuntimeAccess(db, runtime);
+      await grantPatientAccess(db, patient);
+      await test({ runtime, patient });
+    } finally {
+      await db.exec(
+        `DROP OWNED BY ${runtime}, ${patient}; DROP ROLE ${runtime}, ${patient}`,
+      );
+    }
+  }
+
+  async function insertRecord(db: Db, frameOperationId: string, number = 1) {
+    const id = randomUUID();
+    await db.query(
+      `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
+       VALUES ($1, $2, $3, 'anna')`,
+      [id, frameOperationId, number],
+    );
+    return id;
+  }
+
+  it("keeps the runtime role out of the patient schema", async () => {
+    const db = await freshDb();
+    await withRoles(db, async ({ runtime }) => {
+      for (const sql of [
+        "SELECT count(*) FROM patient.records",
+        `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
+         VALUES (gen_random_uuid(), gen_random_uuid(), 1, 'x')`,
+      ]) {
+        expect(await asRole(db, runtime, sql), sql).toMatch(
+          /permission denied for schema patient/,
+        );
+      }
+    });
+  });
+
+  it("lets the patient role read and write the records, but not delete them or change the schema", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    await withRoles(db, async ({ patient }) => {
+      expect(
+        await asRole(
+          db,
+          patient,
+          `INSERT INTO patient.records (id, frame_operation_id, number, created_by)
+           VALUES (gen_random_uuid(), '${op.id}', 1, 'anna');
+           SELECT count(*) FROM patient.records;
+           UPDATE patient.records SET created_by = created_by;`,
+        ),
+      ).toBeNull();
+      await insertRecord(db, op.id);
+      expect(await asRole(db, patient, "DELETE FROM patient.records")).toMatch(
+        /permission denied/,
+      );
+      expect(
+        await asRole(db, patient, "CREATE TABLE patient.evil (id int)"),
+      ).toMatch(/permission denied/);
+      expect(await asRole(db, patient, "SELECT count(*) FROM users")).toMatch(
+        /permission denied/,
+      );
+    });
+  });
+
+  it("refuses new or changed records in a closed Rahmeneinsatz, also for the patient role", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const record = await insertRecord(db, op.id);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
+      [op.id],
+    );
+    await expect(insertRecord(db, op.id, 2)).rejects.toThrow(
+      /Rahmeneinsatz ist abgeschlossen/,
+    );
+    await withRoles(db, async ({ patient }) => {
+      expect(
+        await asRole(
+          db,
+          patient,
+          `UPDATE patient.records SET created_by = 'x' WHERE id = '${record}'`,
+        ),
+      ).toMatch(/Rahmeneinsatz ist abgeschlossen/);
+    });
+  });
+
+  it("keeps number, Rahmeneinsatz and origin of a record fixed", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, {
+      name: "Lauf",
+      description: null,
+    });
+    const other = await insertFrameOperation(db, {
+      name: "Fest",
+      description: null,
+    });
+    const record = await insertRecord(db, op.id);
+    for (const set of [
+      "number = 2",
+      `frame_operation_id = '${other.id}'`,
+      "created_at = now() - interval '1 hour'",
+      "created_by = 'bert'",
+      `id = '${randomUUID()}'`,
+    ]) {
+      await expect(
+        db.query(`UPDATE patient.records SET ${set} WHERE id = $1`, [record]),
+        set,
+      ).rejects.toThrow(/Patientenprotokoll/);
+    }
+  });
+
+  it("refuses a patient role name that is not a plain identifier", async () => {
+    const db = await freshDb();
+    await expect(grantPatientAccess(db, "x; DROP TABLE users")).rejects.toThrow(
       /Rollenname/,
     );
   });
