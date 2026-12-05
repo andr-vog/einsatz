@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { maintenanceDatabase } from "./database-urls";
+import {
+  assertSeparatePatientRole,
+  maintenanceDatabase,
+} from "./database-urls";
 
 describe("maintenanceDatabase", () => {
   it("uses DATABASE_URL alone when no separate migration role is set", () => {
@@ -104,5 +107,53 @@ describe("maintenanceDatabase", () => {
         }),
       ).toThrow(/dieselbe Datenbank/);
     });
+  });
+});
+
+describe("assertSeparatePatientRole (the app without the owner's URL)", () => {
+  const runtime = "postgres://einsatz_app:pw@db:5432/einsatz";
+
+  it("accepts a patient role of its own on the same database", () => {
+    expect(() =>
+      assertSeparatePatientRole({
+        DATABASE_URL: runtime,
+        PATIENT_DATABASE_URL: "postgres://einsatz_patient:pw2@db:5432/einsatz",
+      }),
+    ).not.toThrow();
+  });
+
+  it("has nothing to check while the Patientenprotokoll is off", () => {
+    expect(() =>
+      assertSeparatePatientRole({ DATABASE_URL: runtime }),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ["the runtime role", "postgres://einsatz_app:pw2@db:5432/einsatz"],
+    ["no role", "postgres://db:5432/einsatz"],
+  ])("refuses %s as patient role", (_, patient) => {
+    expect(() =>
+      assertSeparatePatientRole({
+        DATABASE_URL: runtime,
+        PATIENT_DATABASE_URL: patient,
+      }),
+    ).toThrow(/eigene Rolle/);
+  });
+
+  it("refuses a patient URL that points to another database", () => {
+    expect(() =>
+      assertSeparatePatientRole({
+        DATABASE_URL: runtime,
+        PATIENT_DATABASE_URL: "postgres://einsatz_patient:pw@db:5432/anders",
+      }),
+    ).toThrow(/dieselbe Datenbank/);
+  });
+
+  it("needs DATABASE_URL", () => {
+    expect(() =>
+      assertSeparatePatientRole({
+        PATIENT_DATABASE_URL: "postgres://einsatz_patient:pw@db:5432/einsatz",
+      }),
+    ).toThrow(/DATABASE_URL ist nicht gesetzt/);
   });
 });

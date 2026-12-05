@@ -1,31 +1,66 @@
 name: einsatz
 
+# Was App, Migration und Sicherung teilen: dasselbe Image und dieselbe
+# Abschottung. Umgebung, Netze und Volumes führt jeder Dienst selbst auf,
+# denn jeder bekommt nur, was er braucht.
+x-einsatz: &einsatz
+  image: einsatz/app:latest
+  pull_policy: never
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 2816m
+  memswap_limit: 2816m
+  pids_limit: 256
+  read_only: true
+
 services:
+  # Läuft bei jedem `docker compose up` einmal vor der App und endet dann:
+  # bringt das Schema auf den Stand des Images und legt beim ersten Start den
+  # Admin an. Nur dieser Dienst und `backup` kennen die URL des Eigentümers
+  # der Datenbank (MIGRATION_DATABASE_URL), nur dieser das Passwort des
+  # Erst-Admins. Der Server kennt beides nicht: Wer die App übernimmt, kann
+  # damit weder Tabellen ändern noch Schutz-Trigger entfernen.
+  migrate:
+    <<: *einsatz
+    restart: "no"
+    command: ["migrate"]
+    healthcheck:
+      disable: true
+    # Schreibgeschützt bis auf den tsx-Cache und die npm-Logs.
+    tmpfs:
+      - /tmp:size=256m
+      - /home/node/.npm:size=16m,uid=1000,gid=1000
+    environment:
+      - DATABASE_URL=$DATABASE_URL
+      - MIGRATION_DATABASE_URL=$MIGRATION_DATABASE_URL
+      - PATIENT_DATABASE_URL=$PATIENT_DATABASE_URL
+      # Nur nötig, solange es keine Benutzer gibt; danach aus der .env nehmen.
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+    networks:
+      - database_network
+    volumes:
+      - ${DATABASE_CA_DIR:-./db-ca}:/etc/einsatz/db-ca:ro
+
   app:
-    image: einsatz/app:latest
-    pull_policy: never
-    restart: unless-stopped
+    <<: *einsatz
     build: .
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    mem_limit: 2816m
-    memswap_limit: 2816m
-    pids_limit: 256
+    restart: unless-stopped
+    command: ["serve"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     # Schreibgeschützt bis auf die Volumes und diese tmpfs: /tmp (tsx-Cache der
-    # Kommandozeilen-Skripte, Arbeitsdateien), npm-Logs des Entrypoints und den
-    # Bild-Cache von `next start`.
-    read_only: true
+    # Kommandozeilen-Skripte, Arbeitsdateien), npm-Logs und den Bild-Cache von
+    # `next start`.
     tmpfs:
       - /tmp:size=256m
       - /home/node/.npm:size=16m,uid=1000,gid=1000
       - /app/.next/cache:size=256m,uid=1000,gid=1000
     environment:
       - DATABASE_URL=$DATABASE_URL
-      - MIGRATION_DATABASE_URL=$MIGRATION_DATABASE_URL
       - PATIENT_DATABASE_URL=$PATIENT_DATABASE_URL
-      - ADMIN_USERNAME=$ADMIN_USERNAME
-      - ADMIN_PASSWORD=$ADMIN_PASSWORD
       - MAPTILER_API_KEY=$MAPTILER_API_KEY
       - W3W_API_KEY=$W3W_API_KEY
       - TRACCAR_URL=$TRACCAR_URL
@@ -39,7 +74,6 @@ services:
       - WEBAUTHN_ORIGINS=$WEBAUTHN_ORIGINS
       - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1}
       - PROXY_SECRET=$PROXY_SECRET
-      - BACKUP_KEEP=${BACKUP_KEEP:-14}
     networks:
       database_network:
       service_network:
@@ -47,13 +81,40 @@ services:
           - einsatz
     volumes:
       - uploads:/data/uploads
-      - backups:/data/backups
       # Schlüssel der Patientenprotokolle: eigenes Volume, nicht in den
       # Datenbank-Sicherungen (siehe README, „Patientenprotokoll“).
       - patient-keys:/data/patient-keys
       # CA-Zertifikat der Datenbank für sslmode=verify-full: ca.crt in
       # DATABASE_CA_DIR (Standard ./db-ca neben dieser Datei) ablegen und in
       # den URLs sslrootcert=/etc/einsatz/db-ca/ca.crt angeben.
+      - ${DATABASE_CA_DIR:-./db-ca}:/etc/einsatz/db-ca:ro
+
+  # Sicherung auf Abruf, nicht Teil von `docker compose up` (Profil):
+  #   docker compose -f compose.prod.yaml run --rm -T backup
+  #   docker compose -f compose.prod.yaml run --rm -T backup list
+  # Sichert und spielt zurück als Eigentümer der Datenbank; das Volume der
+  # Sicherungen hängt nur hier, nicht an der App (siehe README, „Sicherung
+  # und Wiederherstellung“).
+  backup:
+    <<: *einsatz
+    profiles: [sicherung]
+    restart: "no"
+    entrypoint: ["npm", "run", "-s", "backup", "--"]
+    healthcheck:
+      disable: true
+    tmpfs:
+      - /tmp:size=256m
+      - /home/node/.npm:size=16m,uid=1000,gid=1000
+    environment:
+      - DATABASE_URL=$DATABASE_URL
+      - MIGRATION_DATABASE_URL=$MIGRATION_DATABASE_URL
+      - AUTH_ENCRYPTION_KEY=$AUTH_ENCRYPTION_KEY
+      - BACKUP_KEEP=${BACKUP_KEEP:-14}
+    networks:
+      - database_network
+    volumes:
+      - uploads:/data/uploads
+      - backups:/data/backups
       - ${DATABASE_CA_DIR:-./db-ca}:/etc/einsatz/db-ca:ro
 
 networks:

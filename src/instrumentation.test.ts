@@ -1,4 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { register } from "./instrumentation";
 
 const traccar = vi.hoisted(() => ({ startTraccar: vi.fn() }));
@@ -7,12 +18,20 @@ const pruning = vi.hoisted(() => ({ startLoginLogPruning: vi.fn() }));
 vi.mock("@/server/systemlog/login-log-pruning", () => pruning);
 const retention = vi.hoisted(() => ({ startPatientRetention: vi.fn() }));
 vi.mock("@/server/patient-records/retention", () => retention);
+// Was die Datenbank über die Rollen der App sagt, gibt der Test vor.
+const database = vi.hoisted(() => ({ roleRights: vi.fn() }));
+vi.mock("@/server/db/role-rights", () => database);
+vi.mock("@/server/db/pg", () => ({ getDb: () => ({}) }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => ({}),
+}));
 
 let exit: ReturnType<typeof vi.spyOn>;
+let logged: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  logged = vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("AUTH_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
@@ -27,6 +46,7 @@ afterEach(() => {
   traccar.startTraccar.mockClear();
   pruning.startLoginLogPruning.mockClear();
   retention.startPatientRetention.mockClear();
+  database.roleRights.mockReset();
 });
 
 describe("server start-up", () => {
@@ -71,6 +91,44 @@ describe("server start-up", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     await register();
     expect(warned.mock.calls.join("\n")).toMatch(/DATABASE_URL nutzt kein TLS/);
+  });
+
+  it("warns when the server's own environment holds the owner's URL of the database", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("DATABASE_URL", "postgres://einsatz_app:x@localhost/einsatz");
+    vi.stubEnv(
+      "MIGRATION_DATABASE_URL",
+      "postgres://einsatz:x@localhost/einsatz",
+    );
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await register();
+    expect(warned.mock.calls.join("\n")).toMatch(
+      /MIGRATION_DATABASE_URL steht in der Umgebung des Servers/,
+    );
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it("stops when the database shows that a role of the Patientenprotokoll is not separated", async () => {
+    const keyDir = mkdtempSync(join(tmpdir(), "einsatz-patient-keys-"));
+    onTestFinished(() => rmSync(keyDir, { recursive: true, force: true }));
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    vi.stubEnv("PATIENT_KEY_DIR", keyDir);
+    vi.stubEnv("DATABASE_URL", "postgres://einsatz_app:x@localhost/einsatz");
+    vi.stubEnv(
+      "PATIENT_DATABASE_URL",
+      "postgres://einsatz_patient:x@localhost/einsatz",
+    );
+    database.roleRights.mockResolvedValue({
+      role: "einsatz_app",
+      superuser: false,
+      owner: true,
+      patientSchema: true,
+    });
+    await register();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(String(logged.mock.calls[0])).toMatch(
+      /„einsatz_app“ ist Eigentümer/,
+    );
   });
 
   it("starts the Traccar feed in Node.js", async () => {
