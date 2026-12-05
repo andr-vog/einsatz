@@ -168,6 +168,56 @@ describe("prepareFrameOperation", () => {
   });
 });
 
+describe("the number of a Vorbereitung", () => {
+  it("counts in the year of the geplanter Beginn", async () => {
+    const db = await freshDb();
+    const op = await prepareFrameOperation(db, {
+      name: "Silvesterlauf",
+      plannedStart: new Date("2030-12-31T23:30:00Z"),
+      actor: "chef",
+    });
+    // 00:30 deutscher Zeit: schon 2031.
+    expect(op.number).toBe("2031-001");
+  });
+
+  it("gets a new number when the geplanter Beginn moves to another year, and keeps it on opening", async () => {
+    const db = await freshDb();
+    await prepareFrameOperation(db, {
+      name: "Andere",
+      plannedStart: new Date("2031-03-01T08:00:00Z"),
+      actor: "chef",
+    });
+    const op = await prepareFrameOperation(db, {
+      name: "Stadtlauf",
+      plannedStart: new Date("2030-06-01T08:00:00Z"),
+      actor: "chef",
+    });
+    expect(op.number).toBe("2030-001");
+
+    await changePlannedStart(
+      db,
+      op.id,
+      new Date("2031-06-01T08:00:00Z"),
+      "anna",
+    );
+    expect((await getFrameOperation(db, op.id))?.number).toBe("2031-002");
+    expect((await listLogEntries(db, op.id)).at(-1)?.text).toMatch(
+      /; neue Nummer 2031-002$/,
+    );
+
+    await changePlannedStart(
+      db,
+      op.id,
+      new Date("2031-07-01T08:00:00Z"),
+      "anna",
+    );
+    expect((await getFrameOperation(db, op.id))?.number).toBe("2031-002");
+
+    await openPreparedFrameOperation(db, op.id, "anna");
+    expect((await getFrameOperation(db, op.id))?.number).toBe("2031-002");
+  });
+});
+
 describe("changePlannedStart", () => {
   const NINE = new Date("2026-12-05T08:00:00Z");
   const EIGHT = new Date("2026-12-05T07:00:00Z");
