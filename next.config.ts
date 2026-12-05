@@ -53,6 +53,12 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
         ],
       },
+      {
+        // Die Mobilansicht hinterlässt nichts auf dem Gerät (Spezifikation
+        // 05), auch nicht im Browser-Cache oder für den Zurück-Knopf.
+        source: "/m/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
     ];
   },
 };

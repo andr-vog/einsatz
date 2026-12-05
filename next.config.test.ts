@@ -36,6 +36,27 @@ describe("security headers from next.config.ts", () => {
   });
 });
 
+describe("caching of the mobile view from next.config.ts", () => {
+  it.each([["/m"], ["/m/abc"], ["/m/abc/kacheln/1/0/0.png"]])(
+    "forbids every cache to keep %s",
+    async (path) => {
+      const response = await unstable_getResponseFromNextConfig({
+        url: `http://localhost${path}`,
+        nextConfig,
+      });
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    },
+  );
+
+  it("leaves other paths to Next", async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: "http://localhost/mitarbeit",
+      nextConfig,
+    });
+    expect(response.headers.get("cache-control")).toBeNull();
+  });
+});
+
 describe("request body limits from next.config.ts", () => {
   it("leaves server actions at Next's 1 MB and lets the proxy buffer at most 1 MB", () => {
     expect(
