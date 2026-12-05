@@ -2,33 +2,70 @@
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Stelle, Mitarbeit, Raumkonto, technisches Einsatzprotokoll). Felder und gemeinsames Datenmodell: siehe Anhang `20-patientenprotokoll-feldliste.md`. Bezug: Spezifikation 04 (Helfer-Zugang, zurückgestellt), 08 (Patienten- und Betroffenenzähler), 11 (Archiv), 19 (Raumkonto als Muster).
 
-**Zeitpunkt:** nächstes größeres Vorhaben nach den Security-Themen. Vor der Umsetzung sind die offenen Fragen zum Datenschutz zu klären (siehe unten); bis dahin nicht implementieren.
+**Zeitpunkt:** nächstes größeres Vorhaben nach den Security-Themen. Vor der Umsetzung sind die offenen Fragen (siehe unten) und die Rechtsfragen mit dem Datenschutzbeauftragten zu klären; bis dahin nicht implementieren.
 
 ## Ziel
 
-Patienten werden digital mit einem Protokoll erfasst, statt auf dem Papierformular. Am intensivsten wird das in der **UHS** gebraucht, wo ein Patient über längere Zeit versorgt und an den Rettungsdienst übergeben wird. Grundsätzlich soll aber **jeder eingeteilte Helfer** für sich Protokolle schreiben können, z. B. eine San-Streife an der Strecke.
+Patienten werden digital mit einem Protokoll erfasst, statt auf dem Papierformular. Am intensivsten wird das in der **UHS** gebraucht, wo ein Patient über längere Zeit versorgt und an den Rettungsdienst übergeben wird. Grundsätzlich soll aber **jeder eingeteilte Helfer** für sich Protokolle schreiben können, z. B. eine San-Streife an der Strecke. Führung und ELW lesen live mit, damit sie z. B. den Patienten im Krankenhaus anmelden können.
 
 ## Ausgangslage
 
 ### Wunsch (Andreas, 04.12.2026)
 
 - Hauptnutzung in der UHS; daneben schreibt jeder eingeteilte Helfer eigene Protokolle.
-- **Zugriff nur während der Veranstaltung bzw. des Einsatzes.** Nach Ende des Rahmeneinsatzes kein Zugriff mehr.
 - **Die UHS braucht den längeren Zugriff.** Eine Versorgung mit der vollständigen Versorgungskette kann 2 bis 3 Stunden dauern, manchmal länger. Eine feste Zeitgrenze je Protokoll gibt es deshalb nicht.
+- Der ursprüngliche Wunsch „nach Ende des Rahmeneinsatzes kein Zugriff mehr“ ist durch die Entscheidung vom 05.12.2026 ersetzt (Aufbewahrung 10 Jahre, siehe unten).
 
 ### Wunsch der Zugführung (02.12.2026)
 
 - Ein gemeinsames Datenmodell, zwei **Eingabemasken**: nach dem DRK-Patientenprotokoll (2006) und nach dem SANprotokoll (2026), damit Helfer in der gewohnten Reihenfolge erfassen.
 - Standard-Maske je Nutzer bzw. Gerät; Umschalten jederzeit, auch mitten im Protokoll, ohne Werteverlust.
 - Felder ohne Gegenstück in der anderen Maske stehen dort in einem Zusatzbereich. Nicht eindeutig umrechenbare Werte (z. B. „getrübt“ → WASB A oder S) werden als „bitte ergänzen“ markiert.
-- Druck/PDF je Formular optional später.
+
+Mit der Vorlage vom 05.12.2026 gehen diese beiden Masken in **konfigurierbaren Protokollvorlagen** auf (siehe „Protokollarten und Vorlagen“); 2006 und 2026 werden als mitgelieferte Vorlagen vorgeschlagen.
+
+### Vorlage (Andreas, 05.12.2026)
+
+Andreas hat Bildschirmfotos einer bestehenden Sanitätsdienst-App als Vorlage geschickt: „So kann ich mir das vorstellen. Felder im Admin konfigurierbar.“ Die Felder sind im Anhang als Quelle **C** erfasst. Kernpunkte:
+
+- Mehrere **Protokollarten**: Einfaches Ereignis, Kleines Protokoll, Verzichtserklärung, Patientenprotokoll.
+- Gegliedert in Abschnitte; strukturierte Erfassung mit großen Auswahlknöpfen statt Freitext: **xABCDE** (je Buchstabe Beurteilung, Messwerte, Maßnahmen; mehrere Zeitpunkte), **SAMPLER** mit **OPQRST**, Befunde/Verdachtsdiagnose, Messwerte als Tabelle über die Zeit, Maßnahmen mit Zeit, **NACA-Score**, Körperskizze, Zeiten der Einsatzabwicklung, Übergabe und Entlassung, Verweigerungserklärung, Wertsachen.
+- Zeitfelder mit Knopf „jetzt“, Personalfelder mit Auswahl aus dem Personal, Ortsfelder mit Standort.
+- Digitale Unterschriften von Patient und Personal.
+- Kennzeichen „Erhöhte Vertraulichkeit“.
+- PDF-Ansicht des Protokolls.
+- Die Felder sind in den Einstellungen konfigurierbar.
+
+### Entscheidungen (Andreas, 05.12.2026)
+
+1. **Aufbewahrung:** Protokolle werden **10 Jahre revisionssicher** aufbewahrt. Nach Ende des Rahmeneinsatzes bleibt der Zugriff möglich, aber nur lesend und nur für **Admin und Führung**.
+2. **Informationsblatt** zum Datenschutz: vorerst weglassen.
+3. **Eingeteilte Helfer** melden sich mit einem persönlichen Gerät per QR-Code nach dem Muster des Raumkontos an. „Eingeteilt“ ist, wer von der UHS oder der Führung einen Code bekommen hat. Spezifikation 04 bleibt zurückgestellt.
+4. **Führung und ELW lesen das Protokoll live mit**, mit Inhalten (z. B. für die Anmeldung im Krankenhaus).
+5. **Zugriff eines Helfers** endet 20 Minuten nach Übergabe oder Abschluss seines Protokolls. Die UHS behält den Zugriff bis zum Ende des Rahmeneinsatzes.
+6. **Unterschriften** digital am Gerät.
+7. **Übergabe an den Rettungsdienst:** Anzeige am Gerät, dazu optional ein Ausdruck; Papier bleibt Rückfall.
+8. **ETB:** Aufnahme und Übergabe mit Protokollnummer, ohne Namen und ohne Gesundheitsdaten.
+9. Patientenzähler: Vorschlag siehe Frage 9, ohne Widerspruch; bei der Umsetzung bestätigen.
+10. **Rückfall auf Papier:** Papierprotokolle werden nachträglich erfasst und als „nacherfasst“ gekennzeichnet.
+11. **Verschlüsselung:** ein Schlüssel je Rahmeneinsatz, getrennt von der Datenbank, nach 10 Jahren vernichtet.
+12. **Lesezugriffs-Protokoll** einschließlich Mitlesen der Führung, 10 Jahre aufbewahrt.
+13. **Revisionssicher:** abgeschlossene Protokolle unveränderbar, Korrektur nur als Nachtrag, automatisches Löschen nach 10 Jahren, Auskunft durch Admin oder Führung.
+14. **Rechte** wie unter „Wer sieht was“; Admins sehen Inhalte erst nach Ende des Rahmeneinsatzes.
+15. **Eigenes Schema mit eigener Datenbankrolle.**
+16. **UHS-Tablet:** PIN-Bildschirmsperre und Name je Eintrag.
+17. **Ortssuche** in Patientenfeldern gesperrt; nur Gerätestandort und Freitext.
+18. **Zwei-Faktor** Pflicht für Admin, Führung und alle Konten mit Zugriff auf Protokolle.
+19. **Ablage:** Bei Ende des Rahmeneinsatzes entsteht je Protokoll zusätzlich ein PDF/A mit Unterschriften, das Andreas bzw. der Kreisverband revisionssicher außerhalb der Anwendung ablegt. Die Anwendung behält die Daten ebenfalls 10 Jahre.
 
 ## Begriffe (Vorschlag)
 
 - **Patientenprotokoll**: die Dokumentation eines Patientenkontakts in einem Rahmeneinsatz, von der Aufnahme bis zu Übergabe, Entlassung oder Verzicht. Laufende Nummer je Rahmeneinsatz („P 12“), analog zu „E 3“.
+- **Protokollart**: Einfaches Ereignis, Kleines Protokoll, Verzichtserklärung oder Patientenprotokoll. Alle teilen dieselbe laufende Nummer.
+- **Protokollvorlage**: legt für eine Protokollart fest, welche Abschnitte und Felder in welcher Reihenfolge, mit welcher Beschriftung und welchen Auswahlwerten erscheinen. Wird vom Admin gepflegt.
 - **UHS**: eine Stelle der Art `uhs` (gibt es seit Spezifikation 19 Schritt 2).
 - **Übergabe**: das Protokoll wechselt innerhalb des Rahmeneinsatzes in die Verantwortung einer anderen Stelle oder eines anderen Helfers, z. B. Streife → UHS. Die Übergabe an den Rettungsdienst ist dagegen ein Abschluss des Protokolls.
-- **Eingabemaske**: eine der beiden Darstellungen des Protokolls (2006 oder 2026) auf demselben Datenmodell.
+- **Nachtrag**: Ergänzung oder Korrektur an einem abgeschlossenen Protokoll; das Protokoll selbst bleibt unverändert.
 
 Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 
@@ -37,36 +74,57 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 ### Wer schreibt
 
 - In der **UHS**: alle, die dort eingesetzt sind. Das kann ein angemeldeter Nutzer sein (Admin, Führung, Mitarbeit mit Zuweisung) oder ein Gerät der UHS ohne eigenes Konto, angemeldet per QR-Code nach dem Muster des Raumkontos (Spezifikation 19). Ein solches **UHS-Gerät** sieht nur seine UHS und deren Protokolle.
-- **Eingeteilte Helfer** außerhalb der UHS schreiben eigene Protokolle. Wie sie sich anmelden, ist offen (siehe Frage 3).
+- **Eingeteilte Helfer** außerhalb der UHS schreiben eigene Protokolle auf einem persönlichen Gerät, angemeldet per QR-Code, den die UHS oder die Führung ausgibt (Entscheidung 3). Das Helfergerät sieht nur die eigenen Protokolle.
 - Urheber jeder Erfassung und Änderung wird festgehalten: Nutzername bzw. Stelle und Gerät (wie beim Raumkonto), als Momentaufnahme.
 
 ### Wer sieht was
 
-- Ein Helfer sieht nur die Protokolle, die er angelegt hat oder die ihm übergeben wurden.
-- Eine UHS sieht die Protokolle, die bei ihr angelegt oder an sie übergeben wurden.
-- Welche Inhalte Führung und ELW sehen, ist offen (siehe Frage 4).
+- Ein Helfer sieht nur die Protokolle, die er angelegt hat oder die ihm übergeben wurden, bis 20 Minuten nach Übergabe oder Abschluss (Entscheidung 5).
+- Eine UHS sieht die Protokolle, die bei ihr angelegt oder an sie übergeben wurden, bis zum Ende des Rahmeneinsatzes.
+- **Führung und ELW** sehen alle Protokolle des Rahmeneinsatzes mit Inhalten und live aktualisiert, nur lesend (Entscheidung 4). Jeder dieser Lesezugriffe wird protokolliert (Voraussetzung 4).
+- Nach Ende des Rahmeneinsatzes lesen nur **Admin und Führung**, niemand schreibt mehr (Entscheidung 1).
 - Nie sichtbar in Ansichtslinks, in der Lagekarte und im Raumkonto eines Bereitstellungsraums.
 
 ### Zugriffsdauer
 
-- Der Zugriff hängt am **Rahmeneinsatz**: Protokolle lassen sich nur in einem aktiven Rahmeneinsatz anlegen, lesen und bearbeiten. Mit dem **Abschluss des Rahmeneinsatzes** endet jeder Zugriff über die Anwendung, auch das Lesen, und alle UHS-Geräte werden abgemeldet.
+- Anlegen und Bearbeiten nur in einem aktiven Rahmeneinsatz.
 - **Keine feste Zeitgrenze je Protokoll.** Ein Protokoll bleibt offen, bis es abgeschlossen wird (Übergabe an den Rettungsdienst, Entlassung, Verzicht). Eine Versorgung von mehreren Stunden darf nicht an einem Ablauf scheitern.
+- Mit dem **Abschluss des Rahmeneinsatzes** werden alle offenen Protokolle schreibgeschützt, alle UHS- und Helfergeräte abgemeldet; lesen können danach nur Admin und Führung.
 - UHS-Geräte bleiben angemeldet, bis sie abgemeldet werden, der Rahmeneinsatz endet oder sie wie Raumgeräte zu lange unbenutzt waren; die Bildschirmsperre greift viel früher (siehe Voraussetzung 5).
-- Ob der Zugriff einzelner Helfer schon früher endet (z. B. nach der Übergabe an die UHS), ist offen (siehe Frage 5).
 - In der **Vorbereitung** (Spezifikation 15) sind Protokolle gesperrt, wie ETB und Stärke.
+
+### Aufbewahrung
+
+- Protokolle werden **10 Jahre** ab Ende des Rahmeneinsatzes **revisionssicher** aufbewahrt: nichts wird geändert oder gelöscht, jede Ergänzung ist ein Nachtrag mit Urheber und Zeit.
+- Nach Ablauf der Frist werden die Protokolle gelöscht, einschließlich Änderungsverlauf; Sicherungen über die Schlüsselvernichtung (Voraussetzungen 2 und 7).
+- Bei Ende des Rahmeneinsatzes entsteht je Protokoll ein **PDF/A** mit Unterschriften zur revisionssicheren Ablage außerhalb der Anwendung (Entscheidung 19). Es steht nur Admin und Führung zum Herunterladen bereit, nicht im allgemeinen Archiv.
+
+### Protokollarten und Vorlagen
+
+- Vier **Protokollarten** wie in der Vorlage: Einfaches Ereignis (Hilfeleistung ohne Personalien, z. B. Pflaster), Kleines Protokoll, Verzichtserklärung, Patientenprotokoll. Ob alle vier kommen, ist offen (siehe Frage 20).
+- Der Admin pflegt **Protokollvorlagen** (Entscheidung „Felder im Admin konfigurierbar“). Vorschlag für den Umfang (siehe Frage 21):
+  - Die Felder kommen aus einem festen **Feldkatalog** mit fester Bedeutung (Anhang, gemeinsames Kernmodell). Der Admin wählt aus, ordnet Abschnitte und Felder, ändert Beschriftungen, blendet aus, legt Pflichtfelder fest und ergänzt Auswahlwerte.
+  - Zusätzlich eigene Felder der Grundtypen Text, Mehrzeilig, Auswahl, Mehrfachauswahl, Zahl, Zeitpunkt, Ja/Nein und Unterschrift.
+  - Fachlogik (xABCDE, SAMPLER/OPQRST, GCS-Summe, NACA, Messwerttabelle, Körperskizze) ist fest eingebaut und als Baustein einfügbar, nicht frei zusammenklickbar.
+  - Vorlagen sind **versioniert**: ein Protokoll behält die Fassung der Vorlage, mit der es angelegt wurde, damit es auch nach 10 Jahren unverändert lesbar ist.
+  - Die Vorlagen gelten anwendungsweit; je Rahmeneinsatz wird festgelegt, welche Protokollarten angeboten werden.
+  - Mitgeliefert werden Vorlagen nach dem Patientenprotokoll 2006 und dem SANprotokoll 2026 sowie eine nach Quelle C. Das Umschalten der Vorlage mitten im Protokoll ist möglich, weil alle auf dem gemeinsamen Kernmodell liegen; Werte ohne Feld in der neuen Vorlage erscheinen in einem Zusatzbereich.
 
 ### Erfassung
 
-- Grundlage ist das gemeinsame Kernmodell im Anhang; die Wertelisten des SANprotokolls 2026 sind Leitschema, die Zusatzfelder aus 2006 kommen optional dazu.
-- Zwei Eingabemasken wie oben beschrieben; Standard-Maske je Nutzer bzw. Gerät.
-- Gut bedienbar am Tablet und Smartphone, mit großen Bedienelementen. Pflichtangaben auf das Nötigste beschränken; ein Protokoll lässt sich ohne Namen anlegen, wenn der Patient unbekannt ist.
-- Messwerte, Maßnahmen und Nachforderungen als Zeitreihe bzw. Ereignisliste mit Zeitstempel, vorbelegt mit „jetzt“, nachträglich änderbar.
+- Gut bedienbar am Tablet und Smartphone, mit großen Auswahlknöpfen statt Freitext, wo es geht (wie in der Vorlage). Pflichtangaben auf das Nötigste beschränken; ein Protokoll lässt sich ohne Namen anlegen, wenn der Patient unbekannt ist.
+- Zeitfelder mit Knopf „jetzt“; Personalfelder mit Auswahl aus dem eingesetzten Personal (Freitext möglich); Ortsfelder mit dem Gerätestandort, ohne Dienste Dritter (Voraussetzung 9).
+- xABCDE-Beurteilung mehrfach je Protokoll, jeweils mit Zeitpunkt (Verlauf).
+- Messwerte, Maßnahmen und Nachforderungen als Zeitreihe bzw. Ereignisliste mit Zeitstempel, vorbelegt mit „jetzt“, nachträglich änderbar (solange das Protokoll offen ist).
+- **Unterschriften** digital am Gerät: Patient (Aufklärung, Verzicht), Personal, Übernahme durch den Transport. Die Unterschrift wird als Bild fest im Protokoll gespeichert, mit Zeit und Urheber des Geräts (Entscheidung 6).
 - Optional Verknüpfung mit einem **Einsatz** (z. B. verletzter Läufer „E 3“, Patient kommt danach in die UHS) und mit eingesetzten Fahrzeugen für Nachforderung und Transport.
+- **Nacherfassung** von Papierprotokollen: als „nacherfasst“ gekennzeichnet, Zeiten frei eintragbar, Urheber ist, wer nacherfasst (Entscheidung 10).
+- Ansicht und Ausdruck (PDF) eines Protokolls am Gerät für die Übergabe an den Rettungsdienst (Entscheidung 7).
 
 ### Änderungen
 
-- Werte werden nie still überschrieben oder gelöscht: jede Änderung behält Urheber, Zeitpunkt und den vorherigen Wert und ist im Verlauf des Protokolls sichtbar (wie die Fassungen eines ETB-Eintrags).
-- Ein abgeschlossenes Protokoll ist schreibgeschützt; ein versehentlich angelegtes wird als „ohne Patientenkontakt“ abgeschlossen, nicht gelöscht.
+- Solange ein Protokoll offen ist, werden Werte nie still überschrieben oder gelöscht: jede Änderung behält Urheber, Zeitpunkt und den vorherigen Wert und ist im Verlauf des Protokolls sichtbar (wie die Fassungen eines ETB-Eintrags).
+- Ein abgeschlossenes Protokoll ist unveränderbar; Korrekturen nur als **Nachtrag**. Ein versehentlich angelegtes wird als „ohne Patientenkontakt“ abgeschlossen, nicht gelöscht.
 
 ### Versorgungskette
 
@@ -75,75 +133,83 @@ Die Begriffe kommen bei der Umsetzung in `UBIQUITOUS_LANGUAGE.md`.
 
 ### ETB und Protokolle
 
-- Das ETB enthält **keine Gesundheitsdaten und keine Namen**. Vorschlag: nur Ereignisse mit Protokollnummer, z. B. „P 12 in UHS 1 aufgenommen“, „P 12 an RTW 1/83-1 übergeben“. Ob überhaupt etwas ins ETB geht, ist offen (siehe Frage 8).
-- Ins technische Einsatzprotokoll: Anlegen, Übergabe, Abschluss eines Protokolls, An- und Abmeldung von UHS-Geräten. Keine Inhalte.
+- Das ETB enthält **keine Gesundheitsdaten und keine Namen**, nur Aufnahme und Übergabe mit Protokollnummer, z. B. „P 12 in UHS 1 aufgenommen“, „P 12 an RTW 1/83-1 übergeben“ (Entscheidung 8).
+- Ins technische Einsatzprotokoll: Anlegen, Übergabe, Abschluss eines Protokolls, An- und Abmeldung von UHS- und Helfergeräten. Keine Inhalte.
 
 ## Datenmodell (Skizze)
 
-- `patient_records`: Rahmeneinsatz, laufende Nummer, Stelle (UHS) bzw. verantwortlicher Helfer, optional Einsatz, Status (offen, abgeschlossen), Abschlussart, angelegt von/um, zuletzt geändert. Nicht löschbar.
-- Werte nach dem Kernmodell im Anhang: Personendaten, Befunde, Verletzungen, Maßnahmen, Messungen, Nachforderungen, Abschluss, Verzicht; Zeitreihen und Ereignislisten als eigene Tabellen mit Zeitstempel.
-- Änderungsverlauf je Wert mit Urheber und Zeitpunkt.
-- UHS-Geräte nach dem Muster von `room_devices`, ggf. dieselbe Tabelle mit der Art der Stelle.
-- Wo und wie die Daten liegen (eigene Datenbank oder Rolle, Verschlüsselung), hängt an Frage 2.
+- `patient_records`: Rahmeneinsatz, laufende Nummer, Protokollart, Vorlage mit Fassung, Stelle (UHS) bzw. verantwortlicher Helfer, optional Einsatz, Status (offen, abgeschlossen), Abschlussart, nacherfasst, angelegt von/um, zuletzt geändert. Nicht löschbar bis Fristende.
+- Werte nach dem Kernmodell im Anhang: Personendaten, Befunde, Verletzungen, Maßnahmen, Messungen, Nachforderungen, Abschluss, Verzicht, Unterschriften; Zeitreihen und Ereignislisten als eigene Tabellen mit Zeitstempel. Eigene Felder aus Vorlagen als Wert mit Feldkennung.
+- `patient_record_templates`: Protokollart, Fassung, Abschnitte und Felder (Katalogfeld oder eigenes Feld, Beschriftung, Reihenfolge, Pflicht, Auswahlwerte). Eine veröffentlichte Fassung ist unveränderbar.
+- Änderungsverlauf je Wert und Nachträge mit Urheber und Zeitpunkt.
+- UHS- und Helfergeräte nach dem Muster von `room_devices`, ggf. dieselbe Tabelle mit der Art der Stelle.
+- Eigenes Schema mit eigener Rolle und Feldverschlüsselung, siehe Voraussetzungen 2 und 3.
 
 ## Sicherheit und Datenschutz
 
-- Gesundheitsdaten sind besondere Kategorien personenbezogener Daten (Art. 9 DSGVO). Vor der Umsetzung klären, siehe Fragen 1 und 2.
+- Gesundheitsdaten sind besondere Kategorien personenbezogener Daten (Art. 9 DSGVO). Die Rechtsfragen klärt der Datenschutzbeauftragte (Voraussetzung 1).
 - Jede Action und Route prüft serverseitig Rahmeneinsatz, Status, Stelle bzw. Helfer und Protokoll, nicht nur die Oberfläche.
-- Antworten mit `Cache-Control: no-store`; kein Service Worker, kein `localStorage`, keine Offline-Daten auf dem Gerät.
+- Antworten mit `Cache-Control: no-store`; kein Service Worker, kein `localStorage`, keine Offline-Daten auf dem Gerät (siehe Frage 24).
 - Keine Protokollinhalte in Logs, im Systemprotokoll, im technischen Einsatzprotokoll, im ETB, in Ansichtslinks oder in Live-Updates an Unbeteiligte.
 - Das allgemeine PDF/A-Archiv (Spezifikation 11) enthält keine Protokolle, weil jeder, der im Rahmeneinsatz mitarbeiten darf, es herunterladen kann.
 - Datenschutzerklärung um das Patientenprotokoll ergänzen.
 
 ## Voraussetzungen vor dem Bau (Security-Audit, Dezember 2026)
 
-Technische Seite; die Rechtsfragen klärt der Datenschutzbeauftragte (Fragen 1 und 2). Erst wenn diese Punkte erfüllt oder bewusst entschieden sind, beginnt Schritt 2.
+Technische Seite; die Rechtsfragen klärt der Datenschutzbeauftragte. Erst wenn diese Punkte erfüllt sind, beginnt Schritt 2. Die Punkte 2 bis 10 sind mit den Entscheidungen 11 bis 18 vom 05.12.2026 bestätigt.
 
-1. **Verantwortlicher und Grundlage.** Die Datenschutzerklärung nennt heute eine Privatperson und schließt Gesundheitsdaten ausdrücklich aus. Zu klären: verantwortliche Stelle, Grundlage nach Art. 9 DSGVO, Verzeichnis der Verarbeitungstätigkeiten, voraussichtlich eine Datenschutz-Folgenabschätzung (Art. 35), ein Auftragsverarbeitungsvertrag mit dem Hoster, der Gesundheitsdaten abdeckt, und die Information des Patienten.
-2. **Verschlüsselung im Ruhezustand.** Heute sind nur TOTP-Geheimnisse verschlüsselt. Nötig: Feldverschlüsselung der Protokollinhalte mit eigenem Schlüssel, Schlüsselkennung und Rotation. Am besten ein Schlüssel je Rahmeneinsatz: wird er vernichtet, sind auch alte Sicherungen unlesbar. Dazu verschlüsselte Sicherungen im Werkzeug selbst und TLS zur Datenbank als Pflicht, nicht nur als Warnung.
+1. **Verantwortlicher und Grundlage.** Die Datenschutzerklärung nennt heute eine Privatperson und schließt Gesundheitsdaten ausdrücklich aus. Zu klären: verantwortliche Stelle, Grundlage nach Art. 9 DSGVO, Verzeichnis der Verarbeitungstätigkeiten, voraussichtlich eine Datenschutz-Folgenabschätzung (Art. 35), ein Auftragsverarbeitungsvertrag mit dem Hoster, der Gesundheitsdaten abdeckt, und die Information des Patienten (Informationsblatt vorerst weggelassen, Entscheidung 2).
+2. **Verschlüsselung im Ruhezustand.** Heute sind nur TOTP-Geheimnisse verschlüsselt. Nötig: Feldverschlüsselung der Protokollinhalte mit eigenem Schlüssel, Schlüsselkennung und Rotation. Ein Schlüssel je Rahmeneinsatz, getrennt von der Datenbank gelagert und **nach Ablauf der 10 Jahre** vernichtet; damit sind auch alte Sicherungen unlesbar. Dazu verschlüsselte Sicherungen im Werkzeug selbst und TLS zur Datenbank als Pflicht, nicht nur als Warnung.
 3. **Getrennte Datenbankrolle.** Patiententabellen in einem eigenen Schema mit eigener Rolle, die nur das Patientenmodul nutzt; die allgemeine Laufzeitrolle kommt nicht an sie heran.
-4. **Protokoll der Lesezugriffe.** Jeder Lesezugriff auf ein Protokoll wird festgehalten (wer, welches Gerät, wann, welches Protokoll), unveränderbar wie das Systemprotokoll und ohne Inhalte.
+4. **Protokoll der Lesezugriffe.** Jeder Lesezugriff auf ein Protokoll wird festgehalten (wer, welches Gerät, wann, welches Protokoll), auch das Mitlesen der Führung, unveränderbar wie das Systemprotokoll, ohne Inhalte und so lange aufbewahrt wie die Protokolle.
 5. **Personenbezug auf geteilten Geräten.** Ein UHS-Tablet braucht eine Bildschirmsperre mit PIN und eine Namensangabe je Eintrag. Die Sitzung darf lang leben, die Sperre nicht. Gerätenummer im Urheber und Leerlaufgrenze wie beim Raumgerät.
-6. **Rechte je Protokoll.** Rechte je Stelle und Helfer statt nur der Zugehörigkeit zum Rahmeneinsatz. Admins sehen keine Inhalte, höchstens über einen begründeten und protokollierten Notzugriff.
-7. **Löschkonzept.** Die Anwendung ist auf „nichts löschbar“ gebaut, und Sicherungen behalten Daten weiter. Nötig: eine festgelegte Frist, Export, Löschen einschließlich Änderungsverlauf und Sicherungen (siehe Punkt 2) sowie ein Weg für Auskunft und Berichtigung.
-8. **Ende des Zugriffs in der Datenbank.** „Nach Abschluss kein Zugriff“ gilt in der Datenbank, nicht nur in der App; ein abgeschlossener Rahmeneinsatz lässt sich nicht wieder öffnen.
-9. **Kein Abfluss an Dritte.** Fundort und Adresse eines Patienten gehen nicht an Photon, What3Words oder MapTiler. Die Ortssuche in Patientenfeldern ist gesperrt oder läuft über einen selbst betriebenen Dienst.
-10. **Verfügbarkeit und Anmeldung.** Die Anmeldung darf sich von außen weder blockieren noch erschöpfen lassen (Audit-Funde M1 und M2). Zwei-Faktor ist Pflicht für Konten mit Zugriff auf Patientenprotokolle.
+6. **Rechte je Protokoll.** Rechte je Stelle und Helfer statt nur der Zugehörigkeit zum Rahmeneinsatz, wie unter „Wer sieht was“. Admins sehen Inhalte erst nach Ende des Rahmeneinsatzes (Entscheidung 1), jeder Zugriff protokolliert.
+7. **Löschkonzept.** Die Anwendung ist auf „nichts löschbar“ gebaut, und Sicherungen behalten Daten weiter. Frist 10 Jahre ab Ende des Rahmeneinsatzes, danach automatisches Löschen einschließlich Änderungsverlauf und Sicherungen (über Punkt 2). Auskunft an Patienten durch Admin oder Führung; Berichtigung nur als Nachtrag.
+8. **Ende des Schreibzugriffs in der Datenbank.** „Nach Abschluss kein Schreiben“ und „danach nur Admin und Führung lesen“ gelten in der Datenbank, nicht nur in der App; ein abgeschlossener Rahmeneinsatz lässt sich nicht wieder öffnen.
+9. **Kein Abfluss an Dritte.** Fundort und Adresse eines Patienten gehen nicht an Photon, What3Words oder MapTiler. Die Ortssuche in Patientenfeldern ist gesperrt oder läuft über einen selbst betriebenen Dienst; der Gerätestandort als Koordinate ist erlaubt.
+10. **Verfügbarkeit und Anmeldung.** Die Anmeldung darf sich von außen weder blockieren noch erschöpfen lassen (Audit-Funde M1 und M2). Zwei-Faktor ist Pflicht für Konten mit Zugriff auf Patientenprotokolle, also auch für Admin und Führung.
 
 ## Offene Fragen
 
-Nicht entschieden; vor der Umsetzung mit Andreas, Zugführung und Datenschutzbeauftragtem des DRK klären.
+Die Fragen 1 bis 8 und 10 bis 19 sind entschieden (siehe „Entscheidungen“). Offen:
 
-1. **Was passiert mit den Protokollen nach Ende des Rahmeneinsatzes?** In der Anwendung gibt es dann keinen Zugriff mehr. Offen ist, ob die Daten sofort gelöscht werden, nach einer Frist, oder vorher exportiert werden (z. B. PDF je Protokoll an Kreisverband oder Bereitschaftsleitung) und von wem. Dazu klären, welche Aufbewahrungspflicht für Patientenprotokolle im Sanitätsdienst gilt und wer verantwortliche Stelle ist.
-2. **Datenschutz:** Rechtsgrundlage, Verzeichnis der Verarbeitungstätigkeiten, ob eine Datenschutz-Folgenabschätzung nötig ist, Informationspflicht gegenüber dem Patienten (das SANprotokoll hat dafür „DSGVO-Infoblatt ausgehändigt“), Verschlüsselung der Daten in der Datenbank und ggf. eigene Datenbank mit eigener Rolle (Anregung aus THOT, siehe Entscheidungsliste).
-3. **Wie melden sich eingeteilte Helfer an?** Möglich sind ein Konto mit der Rolle Mitarbeit und Zuweisung, ein persönliches Gerät per QR-Code nach dem Muster des Raumkontos, oder der Helfer-Zugang aus Spezifikation 04 (zurückgestellt), der dafür wieder aufgenommen würde. Woher weiß die Anwendung, wer „eingeteilt“ ist?
-4. **Was sehen Führung und ELW?** Vorschlag zur Diskussion: eine Übersicht ohne Gesundheitsdaten (Nummer, Stelle, Status, Aufnahme, Übergabe), Inhalte nur für die versorgende Stelle. Soll ein Arzt oder die UHS-Leitung alle Protokolle des Rahmeneinsatzes sehen?
-5. **Endet der Zugriff eines einzelnen Helfers früher** als mit dem Rahmeneinsatz, z. B. nach Übergabe oder Abschluss seines Protokolls, während die UHS bis zum Ende Zugriff behält?
-6. **Unterschriften** (Helfer, Verzicht/Revers des Patienten): digital am Gerät, oder bleibt der Revers auf Papier und das Protokoll vermerkt nur „unterschrieben“?
-7. **Was bekommt der Rettungsdienst bei der Übergabe mit?** Ausdruck vor Ort, Anzeige am Gerät, weiterhin Papier?
-8. **ETB:** Sollen Aufnahme und Übergabe mit Protokollnummer ins ETB, oder bleibt das ETB ganz frei von Patientenbezug?
-9. **Patientenzähler (08):** eigenständig lassen oder aus den Protokollen speisen?
-10. **Rückfall auf Papier:** Werden Papierprotokolle nachträglich erfasst, wenn die Anwendung ausfällt?
+9. **Patientenzähler (08):** Spezifikation 08 zählt von Hand an der Station, ohne Namen und ohne Protokoll. *Vorschlag:* der Handzähler bleibt, weil er auch Betroffene und Fälle ohne Protokoll zählt; offene Protokolle erscheinen in der Übersicht zusätzlich als eigene Zahl.
+
+Aus der Vorlage vom 05.12.2026:
+
+20. **Protokollarten:** alle vier (Einfaches Ereignis, Kleines Protokoll, Verzichtserklärung, Patientenprotokoll)? Vorschlag: ja.
+21. **Wie weit konfigurierbar?** Vorschlag wie unter „Protokollarten und Vorlagen“: fester Feldkatalog plus eigene einfache Felder, Fachbausteine fest, Vorlagen versioniert, anwendungsweit gepflegt und je Rahmeneinsatz ausgewählt. Die beiden Masken 2006/2026 werden mitgelieferte Vorlagen.
+22. **Foto-Upload:** Fotos sind Gesundheitsdaten und belasten die 10-jährige Aufbewahrung. Vorschlag: vorerst nicht.
+23. **PDF teilen per E-Mail oder QR-Code:** Vorschlag: nein, nur Anzeige und Ausdruck am Gerät (Entscheidung 7).
+24. **Offline-Erfassung** (die Vorlage speichert wahlweise nur lokal): Vorschlag: nein, keine Gesundheitsdaten auf dem Gerät; Rückfall ist Papier mit Nacherfassung.
+25. **Erhöhte Vertraulichkeit:** Was bewirkt das Kennzeichen? Vorschlag: Name und Anschrift sehen nur die versorgende Stelle und die Führung, nicht das ELW-Personal mit Rolle Mitarbeit; im Ausdruck unverändert.
+26. **Verwendetes Material:** In der Anwendung gibt es keine Materialliste. Vorschlag: vorerst Freitext.
+27. **Einwilligung zur Weitergabe** an die nachbehandelnde Stelle (JA/NEIN in der Vorlage) und **Patientenaufklärung:** Vorschlag: als konfigurierbare Felder möglich, Text vom DSB; vorerst nicht in den mitgelieferten Vorlagen.
+28. **Zeiten der Einsatzabwicklung** (Alarmierung, Ausrücken, Eintreffen, Abrücken usw.) und **Einsatzinformationen** (Einsatzstichwort, Meldender, Fahrzeug): Vorschlag: aus dem verknüpften Einsatz übernehmen, wo vorhanden, sonst im Protokoll erfassen.
 
 ## Schritte (Vorschlag)
 
-1. Offene Fragen 1 und 2 mit dem Datenschutzbeauftragten klären und die Voraussetzungen vor dem Bau erfüllen; Ergebnis hier eintragen.
-2. Datenmodell und eine Eingabemaske (SANprotokoll 2026) in der Hauptanwendung, für Nutzer in einer UHS.
-3. UHS-Ansicht für Tablet und Smartphone und UHS-Gerät per QR-Code (zieht die geparkte „UHS-Ansicht“ ähnlich der Raumansicht vor).
-4. Übergabe innerhalb der Versorgungskette.
-5. Zweite Eingabemaske (2006) mit Umschalten.
-6. Protokolle eingeteilter Helfer außerhalb der UHS (nach Frage 3).
-7. Export bzw. Löschen nach Ende des Rahmeneinsatzes (nach Frage 1).
+1. Offene Fragen klären, Rechtsfragen mit dem Datenschutzbeauftragten, Voraussetzungen vor dem Bau erfüllen; Ergebnis hier eintragen.
+2. Datenmodell, Feldkatalog und die Protokollart Patientenprotokoll mit einer fest mitgelieferten Vorlage in der Hauptanwendung, für Nutzer in einer UHS; Mitlesen für Führung und ELW.
+3. UHS-Ansicht für Tablet und Smartphone und UHS-Gerät per QR-Code (zieht die geparkte „UHS-Ansicht“ ähnlich der Raumansicht vor), mit PIN-Sperre.
+4. Unterschriften, Abschluss, Übergabe an den Rettungsdienst mit Anzeige und Ausdruck.
+5. Übergabe innerhalb der Versorgungskette.
+6. Vorlagenpflege im Admin, weitere Protokollarten und die mitgelieferten Vorlagen 2006 und 2026.
+7. Protokolle eingeteilter Helfer auf persönlichen Geräten.
+8. Aufbewahrung, Nachträge, Lesen nach Ende des Rahmeneinsatzes, Löschen nach Frist.
 
 ## Akzeptanzkriterien (vorläufig)
 
 - In einer UHS lässt sich ein Protokoll am Tablet anlegen, über mehrere Stunden fortführen und mit Übergabe an den Rettungsdienst abschließen, ohne dass ein Zeitlimit greift.
-- Nach Abschluss des Rahmeneinsatzes liefert jeder Zugriff auf ein Protokoll einen Fehler, offene Live-Verbindungen werden beendet und UHS-Geräte sind abgemeldet.
+- Führung und ELW sehen Änderungen eines offenen Protokolls live; jeder Lesezugriff steht im Lesezugriffs-Protokoll.
+- Ein Helfer kommt 20 Minuten nach Übergabe oder Abschluss nicht mehr an sein Protokoll.
+- Nach Abschluss des Rahmeneinsatzes kann niemand mehr schreiben, UHS- und Helfergeräte sind abgemeldet, und nur Admin und Führung können lesen.
 - Ein Helfer bzw. eine UHS kommt serverseitig nur an die eigenen bzw. übergebenen Protokolle, nie an die eines anderen Rahmeneinsatzes.
-- Umschalten der Eingabemaske verliert keine Werte.
-- Jede Änderung ist mit Urheber und Zeitpunkt im Verlauf sichtbar; nichts wird gelöscht.
+- Ein Protokoll wird immer mit der Vorlagenfassung angezeigt, mit der es angelegt wurde; eine spätere Änderung der Vorlage ändert es nicht.
+- Umschalten der Vorlage verliert keine Werte.
+- Jede Änderung ist mit Urheber und Zeitpunkt im Verlauf sichtbar; ein abgeschlossenes Protokoll lässt sich nur per Nachtrag ergänzen.
 - Keine Protokollinhalte im ETB, im technischen Einsatzprotokoll, in Ansichtslinks oder im allgemeinen Archiv.
-- Tests für Rechte, Isolation zwischen Rahmeneinsätzen und Stellen, Ende des Zugriffs, Übergabe, Änderungsverlauf und das `no-store`-Verhalten.
+- Tests für Rechte, Isolation zwischen Rahmeneinsätzen und Stellen, Ende des Zugriffs, Übergabe, Änderungsverlauf, Vorlagenfassungen und das `no-store`-Verhalten.
 
 ## Nicht in diesem Schritt
 

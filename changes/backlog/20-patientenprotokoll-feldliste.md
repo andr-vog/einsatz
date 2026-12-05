@@ -3,6 +3,7 @@
 Quellen:
 - **A** = DRK „Patientenprotokoll“, Stand 07/2006, Art.-Nr. 410200 (2 Seiten)
 - **B** = DRK „SANprotokoll“, © 2026, Art.-Nr. 03738 (1 Seite, nur als Bild vorliegend)
+- **C** = Vorlage von Andreas vom 05.12.2026: Bildschirmfotos einer bestehenden Sanitätsdienst-App (Protokollart „Patientenprotokoll“ und weitere). Liegt nicht im Repository.
 
 ## Legende Datentypen
 
@@ -246,6 +247,140 @@ Positionsangabe: `S<Seite>-<Spalte L/R/G=ganze Breite>-<Blocknr.>.<Feldnr.>`, Le
 
 ---
 
+## C – Vorlage App (05.12.2026)
+
+Gegliedert in Abschnitte; Auswahlwerte als große Knöpfe, meist mit zusätzlichem Freitext. Positionsangabe hier nur `<Abschnitt>.<Feld>`.
+
+### Protokollarten
+| Art | Inhalt |
+|---|---|
+| Einfaches Ereignis | Behandelnde Person, Zeit-Eintritt, Erhöhte Vertraulichkeit, Ereignis-Text, Foto |
+| Kleines Protokoll | Personalien, Angaben zur Betreuung (Behandlungs-Ort, Behandelnde Person, Zeit Eintritt/Entlassung, Entlassung), Art der Verletzung, Art der Hilfeleistung, Datenschutz-Erklärung, Unterschriften, Statistik, Material, Foto |
+| Verzichtserklärung | Personalien, Zeit, Beurteilung, Verweigerte Maßnahmen, Unterschrift Patient (mit Aufklärungstext), Unterschrift Betreuung (Personal 1/2) |
+| Patientenprotokoll | alle Abschnitte unten |
+
+### C-01 Personalien
+| Pos | Feld | Typ | Werte / Hinweis |
+|---|---|---|---|
+| 01.1 | Geschlecht | enum | weiblich, männlich, non-binär, unbekannt |
+| 01.2 | Vorname / Nachname | text ×2 | |
+| 01.3 | Straße & Nummer, PLZ & Ort | text ×2 | |
+| 01.4 | Land | enum | Liste |
+| 01.5 | Geburtsdatum | date | |
+| 01.6 | Telefon | text | |
+| 01.7 | Kontaktangaben von Angehörigen | text | |
+| 01.8 | Personalnummer | text | |
+| 01.9 | PLS-Nummer | text | Patientenleitsystem |
+| 01.10 | Krankenversicherung / -nummer | text ×2 | |
+| 01.11 | Erhöhte Vertraulichkeit | bool | |
+
+### C-02 Einsatzinformationen
+| Pos | Feld | Typ | Werte / Hinweis |
+|---|---|---|---|
+| 02.1 | Organisation | text | vorbelegt |
+| 02.2 | Einsatz / Externe Einsatznummer | text ×2 | |
+| 02.3 | Behandelnde Person, Team | ref:Personal ×2 | Auswahl aus Personal |
+| 02.4 | Einsatzstichwort, Einsatzmeldung, Meldende Person | text, memo, text | |
+| 02.5 | Ereignis-Ort, Einsatzadresse | text ×2 | Ort per Standort |
+| 02.6 | Koordinaten Breite/Länge, what3words | dec ×2, text | w3w entfällt (Voraussetzung 9) |
+| 02.7 | Behandlungs-Ort | text | Ort per Standort |
+| 02.8 | Fahrzeugnummer | enum | Liste |
+
+### C-03 Zeiten
+| Pos | Feld | Typ | Werte / Hinweis |
+|---|---|---|---|
+| 03.1 | Ereignis/Alarmierung, Benachrichtigung SanDienst, Ausrücken Trupp, Erstkontakt Patient | datetime ×4 | je Knopf „jetzt“ |
+| 03.2 | Alarmierung ext. Einsatzkräfte | datetime + set | RTW, KTW, Notarzt, Polizei, Luftrettung, Feuerwehr + Freitext |
+| 03.3 | Eintreffen Einsatzkräfte, Übergabe/Entlassung, Abrücken Einsatzkräfte, Abrücken Trupp, Eintreffen Stützpunkt, Einsatzende | datetime ×6 | |
+
+### C-04 Patient-Skizze
+| 04.1 | Körperskizze vorn/hinten | bodymap | |
+|---|---|---|---|
+
+### C-05 Notfallsituation
+| 05.1 | Notfallsituation (Wo? Wer? Wann? Was? Weiteres?) | memo | |
+|---|---|---|---|
+
+### C-06 xABCDE
+Mehrere Beurteilungen je Protokoll, je mit Zeitpunkt (Reiter „09:26“, „+“). Je Buchstabe: Beurteilung (set + Freitext), Messwerte, Maßnahmen (set + Freitext); Zusammenfassung je Buchstabe in der Übersicht.
+
+| Pos | Bereich | Beurteilung | Messwerte | Maßnahmen |
+|---|---|---|---|---|
+| 06.X | Ausblutung | Äußere Blutung: keine, arteriell, venös · Ort: Kopf, Nacken, Thorax, Abdomen, Becken, Oberarm, Unterarm, Oberschenkel, Unterschenkel | – | Druckverband, Beckengurt, Tourniquet |
+| 06.A | Atemweg | frei, verlegt | – | manuell ausgeräumt, abgesaugt, Bolus entfernt, Stiff-Neck, Guedel-, Larynx-, Wendl-, Endotrachealtubus |
+| 06.B | Atmung | suffizient, Apnoe, Dyspnoe, Tachypnoe/Hyperventilation, Bradypnoe, Schnappatmung · Atemgeräusche: normal, insp./exsp. Stridor · Lunge re/li: normal, nicht belüftet, obstruktiv, Rasselgeräusch | Atemfrequenz, SpO₂, freier Messwert | Sauerstoffgabe, Beatmung, Entlastungspunktion re/li |
+| 06.C | Kreislauf | Puls: pulslos, rhythmisch, arrhythmisch, schwach, stark, bradykard, tachykard · Rekap-Zeit < / > 2 s · starke Blutungen (Regionen) · EKG: Sinusrhythmus, Asystolie, PEA, Brady-/Tachykardie, Schrittmacher, Kammerflimmern, Kammertachykardie, Infarkt-EKG, PSVT, AV-Block I/II Wenckebach/II Mobitz/III, Vorhofflimmern, SVES, VES mono-/polymorph | Herzfrequenz, Blutdruck, freier Messwert | Druckverband, Tourniquet, Beckengurt, CPR, Defibrillation |
+| 06.D | Bewusstsein | orientiert/desorientiert je örtlich, zeitlich, Person, situativ · somnolent, soporös, bewusstlos · Meningismus · Pupillen re/li: eng, mittel, weit, entrundet, verlangsamt, auf Licht reagierend, fehlt/Prothese · Extremitätenbewegung re/li: Arm/Bein normal, vermindert, fehlt · GCS Augen (4–1), verbal (5–1), motorisch (6–1) · AVPU je Ja/Nein | Blutzucker | Freitext |
+| 06.E | Exposure | Haut: blass, feucht, rosig, warm, kalt, zittert, trocken | Temperatur | Wärmeerhalt |
+
+### C-07 Befunde / Verdachtsdiagnose / Differentialdiagnose
+| 07.1 | Befunde / Verdachtsdiagnose | memo | |
+|---|---|---|---|
+
+### C-08 SAMPLER
+| Pos | Feld | Typ | Werte / Hinweis |
+|---|---|---|---|
+| 08.S | Symptome | memo + set | Allg. Unwohlsein, Schmerzen, AZ-Reduktion, Schwindel, Übelkeit, Erbrechen, Schwäche, Temperatur, Dyspnoe; dazu OPQRST: |
+| 08.S.O | Onset | set | plötzlich, allmählich, früher schon gleiche Beschwerden |
+| 08.S.P | Palliation | set | Ruhigstellung, Extension, Nitro, Sauerstoffgabe, sitzend, liegend |
+| 08.S.Q | Quality | set | stechend, drückend, reißend, pulsierend, brennend |
+| 08.S.R | Radiation | set | keine, Arm, Nacken, Schulter, Rücken, Abdomen, links, rechts |
+| 08.S.S | Severity | enum | 0–10 |
+| 08.S.T | Time | set | andauernd + Freitext |
+| 08.A | Allergien | memo + set | keine, ASS, Paracetamol, Antibiotika, Opiate, Jod, Latex, Pollen, Insektengifte, Laktose |
+| 08.M | Medikamente | memo + set | keine |
+| 08.P | Krankheitsgeschichte | memo + set | keine, Diabetes, Epilepsie, zerebrales Ereignis, KHK, Hypertonie, Lungenembolie, Asthma, COPD, Tumorleiden, psychische Erkrankung, Hepatitis, HIV |
+| 08.L | Letzte Mahlzeit | memo + set | keine, Morgen, Mittag, Abend |
+| 08.E | Ereignis davor | memo | |
+| 08.R | Risikofaktoren | memo + set | keine, Nikotin, Alkohol, Übergewicht, Diabetes, Drogen, Schwangerschaft |
+
+### C-09 Messwerte / Überwachung
+| 09.1 | Messwerttabelle | series | Spalten = Zeitpunkte (aus xABCDE übernommen oder neu) · Zeilen: AF/min, SpO₂ %, O₂-Zufuhr l/min, HF/min, RR mmHg, BZ mmol/l, Temp. °C, weitere Zeilen hinzufügbar |
+|---|---|---|---|
+
+### C-10 Maßnahmen
+| 10.1 | Maßnahmenliste | series | Zeit + Maßnahme, beliebig viele |
+|---|---|---|---|
+
+### C-11 Datenschutz-Erklärung
+| 11.1 | Einwilligung Weitergabe an nachbehandelnde Stelle | enum | JA / NEIN (Text fest) |
+|---|---|---|---|
+| 11.2 | Unterschrift Patient | sig | |
+| 11.3 | Patient nicht in der Lage zuzustimmen | bool | |
+| 11.4 | Personal 1/2 + Unterschrift | ref:Personal + sig ×2 | |
+
+### C-12 Patientenaufklärung
+| 12.1 | Aufklärungstext | Text aus Einstellungen | |
+|---|---|---|---|
+| 12.2 | Hinweise verstanden | bool | |
+| 12.3 | Unterschrift Patient | sig | |
+
+### C-13 Übergabe & Entlassung
+| Pos | Feld | Typ | Werte / Hinweis |
+|---|---|---|---|
+| 13.1 | Zustand bei Entlassung | enum | verbessert, unverändert, verschlechtert |
+| 13.2 | Entlassung | enum | Liste |
+| 13.3 | Patient übergeben an | set + enum | RTW, KTW, Polizei, Luftrettung · Liste |
+| 13.4 | Transportziel | enum | Liste |
+| 13.5 | Übergabe/Entlassung | datetime | |
+| 13.6 | Bemerkungen | memo | |
+| 13.7 | Unterschrift Transport, Unterschrift Personal | sig ×2 | |
+
+### C-14 NACA-Score
+| 14.1 | NACA | enum | 0 unverletzt … 7 tot |
+|---|---|---|---|
+
+### C-15 Weitere
+| Pos | Feld | Typ | Werte / Hinweis |
+|---|---|---|---|
+| 15.1 | Foto-Upload | Bild | Galerie oder Kamera |
+| 15.2 | Wertsachen | memo | |
+| 15.3 | Verweigerungserklärung | set + memo + datetime + sig | Verweigert: medizinische Behandlung, Transport · Bemerkungen · Zeitpunkt · Unterschrift Patient · Personal 1/2 + Unterschrift; Text aus Einstellungen |
+| 15.4 | Statistik | konfigurierbar | in der Vorlage leer |
+| 15.5 | Verwendetes Material | set + memo | Auswahl aus Materialliste des Einsatzes, sonst Freitext |
+
+---
+
 ## Gemeinsames Kernmodell
 
 ### Entitäten und Beziehungen
@@ -309,7 +444,27 @@ Patientenkontakt 1 ── 0..1 Verzicht      (Unterzeichner + Unterschrift)
 | DSGVO-Info | bool | – | 01.8 | nur B |
 | Bemerkungen | memo | 12 | 03.7, 08.5 | |
 
+### Ergänzungen aus C
+
+| Konzept | Typ | C | Anmerkung |
+|---|---|---|---|
+| Geschlecht | enum | 01.1 | um „unbekannt“ erweitern |
+| PLS-Nummer, Krankenversicherung | text | 01.9–01.10 | neu |
+| Erhöhte Vertraulichkeit | bool | 01.11 | neu, Wirkung offen (Frage 25) |
+| Zeiten der Einsatzabwicklung | datetime | 03 | aus verknüpftem Einsatz, sonst erfassen (Frage 28) |
+| Bewusstsein | enum / set | 06.D | GCS (mit Summe) und AVPU zusätzlich zu WASB |
+| Neurologie | set | 06.D | Pupillen wie A, dazu Extremitätenbewegung |
+| xABCDE | set + series | 06 | statt einmaliger Beobachtung: mehrere Beurteilungen mit Zeitpunkt; X (Blutung) neu |
+| EKG | enum | 06.C | Werteliste von C ersetzt A 08.7 |
+| Anamnese | memo + set | 08 | SAMPLER mit OPQRST statt SAMPLE-Freitext |
+| Messwerte | series | 09 | O₂-Zufuhr und BZ als Zeilen; freie Zeilen |
+| NACA | enum | 14 | neu |
+| Unterschriften | sig | 11–13, 15.3 | Patient, Personal 1/2, Transport |
+| Einwilligung Weitergabe, Aufklärung | enum / bool | 11, 12 | offen (Frage 27) |
+| Foto, Material | Bild / memo | 15.1, 15.5 | offen (Fragen 22, 26) |
+
 ### Empfehlung für das Datenmodell
-- Die Wertelisten von B sind Leitschema (ABCDE, WASB, m/w/d), die Zusatzfelder aus A (Zuführung, Pupillen, EKG, Verletzungsmatrix, Wertsachen, Entlassungsart) werden optional übernommen.
+- Die Wertelisten von C sind Leitschema für die strukturierte Erfassung (xABCDE, SAMPLER/OPQRST, GCS, NACA), die von B für die Felder, die C nicht hat (WASB, FAST); die Zusatzfelder aus A (Zuführung, Verletzungsmatrix, Entlassungsart) werden optional übernommen.
+- Das Kernmodell ist der **Feldkatalog** für die Protokollvorlagen (Spezifikation 20, „Protokollarten und Vorlagen“): jede Vorlage wählt daraus aus und ergänzt eigene einfache Felder.
 - Messwerte, Maßnahmen und Nachforderungen werden als Zeitreihe bzw. Ereignisliste mit Zeitstempel gespeichert, nicht als feste Spalten. So passen beide Formulare dazu, und die Daten lassen sich im ETB-Verlauf anzeigen.
 - Nachforderung und Übergabe/Transport werden als Verweis (`ref`) auf ETB-Einträge bzw. Fahrzeuge aus der Fahrzeugliste geführt.
