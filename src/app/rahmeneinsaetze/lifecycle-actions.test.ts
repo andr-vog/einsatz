@@ -270,7 +270,10 @@ describe("closeFrameOperationAction with Patientenprotokollen", () => {
       "closed",
     );
     expect(await getArchiveInfo(state.db as Db, op.id)).not.toBeNull();
-    expect(await listRecordArchives(state.db as Db, op.id)).toEqual([]);
+    // Nur das eine fehlt; das andere Protokoll ist abgelegt.
+    expect(
+      (await listRecordArchives(state.db as Db, op.id)).map((a) => a.number),
+    ).toEqual([2]);
 
     expect(await createArchiveAction(op.id)).toEqual({});
     expect(await listRecordArchives(state.db as Db, op.id)).toHaveLength(2);

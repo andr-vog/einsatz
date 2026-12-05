@@ -12,6 +12,7 @@ import {
   signInUhsDevice,
   testPatientContext,
 } from "@/test/patient-device";
+import { sealPatientData } from "./patient-crypto";
 import { findPatientDevice, type PatientDevice } from "./patient-devices";
 import { listRecordReads } from "./read-log";
 import {
@@ -25,6 +26,7 @@ import {
   createRecord,
   type PatientContext,
   saveRecordValues,
+  valueContext,
 } from "./records";
 
 const user = (role: Role): AuthenticatedUser =>
@@ -107,9 +109,60 @@ describe("createRecordArchives", () => {
     await ctx.keys.destroy(op.id);
 
     await expect(createRecordArchives(ctx, op.id, "chef")).rejects.toThrow();
-    const kinds = (await listLogEntries(db, op.id)).map((e) => e.kind);
-    expect(kinds).toContain("patientenablage-fehlgeschlagen");
-    expect(kinds).not.toContain("patientenprotokolle-abgelegt");
+    const failure = (await listLogEntries(db, op.id)).find(
+      (e) => e.kind === "patientenablage-fehlgeschlagen",
+    );
+    expect(failure?.text).toMatch(/fehlt: P 1\b/);
+  });
+  it("archives the other records when one cannot be rendered, and says which failed", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const ctx: PatientContext = testPatientContext(db);
+    const token = await signInUhsDevice(db, await aUhs(db, op.id));
+    const device = (await findPatientDevice(db, token)) as PatientDevice;
+    const broken = await createRecord(ctx, device, {
+      kind: "patientenprotokoll",
+    });
+    // Ein Wert, wie ihn die Prüfung vor dem Speichern heute abweist.
+    await db.query(
+      `INSERT INTO patient.record_values (id, record_id, key, value, changed_by, device)
+       VALUES (gen_random_uuid(), $1, 'xabcde', $2, 'alt', 'alt')`,
+      [
+        broken.id,
+        await sealPatientData(
+          ctx.keys,
+          op.id,
+          JSON.stringify({
+            assessments: [
+              {
+                id: "a",
+                at: "2026-12-05T10:00:00Z",
+                findings: { "x-blutung": "arteriell" },
+              },
+            ],
+          }),
+          valueContext(broken.id, "xabcde"),
+        ),
+      ],
+    );
+    await createRecord(ctx, device, { kind: "einfaches-ereignis" });
+    await closeFrameOperation(db, op.id, "chef");
+
+    await expect(createRecordArchives(ctx, op.id, "chef")).rejects.toThrow(
+      /P 1/,
+    );
+    expect((await listRecordArchives(db, op.id)).map((a) => a.number)).toEqual([
+      2,
+    ]);
+    const log = await listLogEntries(db, op.id);
+    expect(
+      log.find((e) => e.kind === "patientenablage-fehlgeschlagen")?.text,
+    ).toBe(
+      "PDF/A der Patientenprotokolle unvollständig (1 von 2 erzeugt, fehlt: P 1)",
+    );
+    expect(
+      log.find((e) => e.kind === "patientenprotokolle-abgelegt")?.text,
+    ).toBe("1 Patientenprotokolle als PDF/A abgelegt");
   });
 });
 

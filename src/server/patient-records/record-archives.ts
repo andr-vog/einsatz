@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 import { recordLabel } from "@/patient-records/closures";
 import type { Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
-import { getFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  type FrameOperation,
+  getFrameOperation,
+} from "@/server/frame-operations/frame-operations";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { openPatientData, sealPatientData } from "./patient-crypto";
 import { logRecordRead } from "./read-log";
@@ -65,7 +68,9 @@ async function closedFrameOperation(ctx: PatientContext, id: string) {
  * Setzt für jedes Protokoll des abgeschlossenen Rahmeneinsatzes, das noch
  * keines hat, das PDF/A und speichert es; liefert, wie viele neu sind. Läuft
  * beim Abschluss und mit „Archiv erzeugen“ erneut, ohne Vorhandenes
- * anzufassen. Das technische Einsatzprotokoll erfährt nur die Zahl.
+ * anzufassen. Ein Protokoll, das sich nicht setzen lässt, hält die übrigen
+ * nicht auf; danach scheitert der Aufruf mit seiner Nummer. Das technische
+ * Einsatzprotokoll erfährt nur Zahl und Nummern.
  */
 export async function createRecordArchives(
   ctx: PatientContext,
@@ -79,53 +84,21 @@ export async function createRecordArchives(
       "Das PDF/A der Patientenprotokolle entsteht erst nach dem Ende des Rahmeneinsatzes.",
     );
   }
-  const { rows } = await ctx.pdb.query<{ id: string }>(
-    `SELECT r.id FROM patient.records r
+  const { rows } = await ctx.pdb.query<{ id: string; number: number }>(
+    `SELECT r.id, r.number FROM patient.records r
       WHERE r.frame_operation_id = $1
         AND NOT EXISTS (SELECT 1 FROM patient.record_archives a WHERE a.record_id = r.id)
       ORDER BY r.number`,
     [frameOperationId],
   );
   let created = 0;
-  try {
-    for (const { id } of rows) {
-      const record = await readRecordForArchive(ctx, id);
-      const pdf = await renderRecordPdf(
-        {
-          frameOperationNumber: frameOperation.number,
-          frameOperationName: frameOperation.name,
-          record,
-        },
-        ctx.now ?? new Date(),
-      );
-      const sealed = await sealPatientData(
-        ctx.keys,
-        frameOperationId,
-        pdf.toString("base64"),
-        archiveContext(id),
-      );
-      const { rows: inserted } = await ctx.pdb.query(
-        `INSERT INTO patient.record_archives (record_id, created_by, sha256, size, pdf)
-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (record_id) DO NOTHING
-         RETURNING record_id`,
-        [
-          id,
-          actor,
-          createHash("sha256").update(pdf).digest("hex"),
-          pdf.length,
-          sealed,
-        ],
-      );
-      created += inserted.length;
+  const failed: { number: number; error: unknown }[] = [];
+  for (const { id, number } of rows) {
+    try {
+      created += await archiveRecord(ctx, frameOperation, id, actor);
+    } catch (error) {
+      failed.push({ number, error });
     }
-  } catch (error) {
-    await appendLogEntry(ctx.db, {
-      frameOperationId,
-      kind: "patientenablage-fehlgeschlagen",
-      actor,
-      text: `PDF/A der Patientenprotokolle unvollständig (${created} von ${rows.length} erzeugt)`,
-    });
-    throw error;
   }
   if (created > 0) {
     await appendLogEntry(ctx.db, {
@@ -135,7 +108,56 @@ export async function createRecordArchives(
       text: `${created} Patientenprotokolle als PDF/A abgelegt`,
     });
   }
+  if (failed.length > 0) {
+    const missing = failed.map((f) => recordLabel(f.number)).join(", ");
+    await appendLogEntry(ctx.db, {
+      frameOperationId,
+      kind: "patientenablage-fehlgeschlagen",
+      actor,
+      text: `PDF/A der Patientenprotokolle unvollständig (${created} von ${rows.length} erzeugt, fehlt: ${missing})`,
+    });
+    throw new Error(`PDF/A nicht erzeugt für ${missing}`, {
+      cause: failed[0].error,
+    });
+  }
   return created;
+}
+
+/** Setzt, verschlüsselt und speichert das PDF/A eines Protokolls; 1, wenn neu. */
+async function archiveRecord(
+  ctx: PatientContext,
+  frameOperation: FrameOperation,
+  id: string,
+  actor: string,
+): Promise<number> {
+  const record = await readRecordForArchive(ctx, id);
+  const pdf = await renderRecordPdf(
+    {
+      frameOperationNumber: frameOperation.number,
+      frameOperationName: frameOperation.name,
+      record,
+    },
+    ctx.now ?? new Date(),
+  );
+  const sealed = await sealPatientData(
+    ctx.keys,
+    frameOperation.id,
+    pdf.toString("base64"),
+    archiveContext(id),
+  );
+  const { rows } = await ctx.pdb.query(
+    `INSERT INTO patient.record_archives (record_id, created_by, sha256, size, pdf)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT (record_id) DO NOTHING
+     RETURNING record_id`,
+    [
+      id,
+      actor,
+      createHash("sha256").update(pdf).digest("hex"),
+      pdf.length,
+      sealed,
+    ],
+  );
+  return rows.length;
 }
 
 /** Die PDF/A des Rahmeneinsatzes nach Nummer, ohne Inhalt und ohne Lesezugriff. */
