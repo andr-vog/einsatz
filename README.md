@@ -317,7 +317,7 @@ und startet daraus drei Dienste:
 
 Für einen eigenen Server (Ubuntu 24.04) richtet
 [deploy/server-einrichten.sh](deploy/server-einrichten.sh) alles Weitere ein:
-Updates, Firewall, Docker, SSH nur mit FIDO2-Schlüsseln, dazu unter
+Updates, Firewall, Docker, SSH nur mit Schlüssel (ed25519 oder FIDO2), dazu unter
 `/opt/infra` Postgres mit TLS und den drei Rollen sowie Caddy
 ([deploy/infra/](deploy/infra/)), die `.env` mit allen Geheimnissen und die
 stündliche Sicherung per cron. `--help` zeigt die Optionen.
