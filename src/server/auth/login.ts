@@ -31,6 +31,12 @@ import { findUserByUsername } from "./users";
 /** Langlebige Anmeldung: „angemeldet bleiben" ~30 Tage. */
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+/**
+ * Die Mobilansicht ist übers Gateway erreichbar: Nach 12 Stunden meldet sich
+ * Einsatzleiter mobil neu per Passkey an, auch bei ständiger Nutzung.
+ */
+const MOBILE_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+
 /** Prüft Anmeldedaten. Liefert den Nutzer oder null (Aufrufer meldet generisch). */
 export async function authenticate(
   db: Queryable,
@@ -343,7 +349,15 @@ export async function createSession(
   secondFactor = false,
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(now + SESSION_TTL_MS);
+  const { rows } = await db.query<{ role: string }>(
+    "SELECT role FROM users WHERE id = $1",
+    [userId],
+  );
+  const ttl =
+    rows[0]?.role === "einsatzleiter_mobil"
+      ? MOBILE_SESSION_TTL_MS
+      : SESSION_TTL_MS;
+  const expiresAt = new Date(now + ttl);
   await insertSession(
     db,
     { token, userId, expiresAt, secondFactor },

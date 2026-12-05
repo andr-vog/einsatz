@@ -549,6 +549,27 @@ describe("createSession", () => {
     expect(after).toBeNull();
   });
 
+  it("ends a session of Einsatzleiter mobil after 12 hours, used or not", async () => {
+    const db = await freshDb();
+    const user = await insertUser(db, {
+      username: "el-mobil",
+      passwordHash: await hashPassword("a-good-password"),
+      role: "einsatzleiter_mobil",
+    });
+    const now = 1_000_000;
+    const twelveHours = 12 * 60 * 60_000;
+    const { token, expiresAt } = await createSession(db, user.id, now);
+
+    expect(expiresAt.getTime()).toBe(now + twelveHours);
+    await recordSessionUse(db, token, new Date(now + twelveHours - 60_000));
+    expect(
+      await findUserBySessionToken(db, token, new Date(now + twelveHours - 1)),
+    ).toMatchObject({ id: user.id });
+    expect(
+      await findUserBySessionToken(db, token, new Date(now + twelveHours)),
+    ).toBeNull();
+  });
+
   it("counts the login as the session's last use", async () => {
     const db = await freshDb();
     const user = await seedAnna(db);
