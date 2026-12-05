@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as accountActions from "@/app/account/actions";
 import * as settingsActions from "@/app/admin/einstellungen/actions";
+import * as patientRecordTemplateActions from "@/app/admin/patientenprotokoll/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as defaultViewActions from "@/app/admin/stammdaten/default-view-actions";
 import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
@@ -37,12 +38,14 @@ export type ActAs = (caller: "anonymous" | Role) => Promise<void>;
 /**
  * Admin-only by AC-6, whatever a test file declares: every export of the user
  * administration, the Systemprotokoll and the Einstellungen, including the
+ * Protokollvorlagen of the Patientenprotokoll and the
  * Standardausschnitt der Organisation in the Stammdaten.
  */
 const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(adminUsersActions),
   ...Object.values(systemLogActions),
   ...Object.values(settingsActions),
+  ...Object.values(patientRecordTemplateActions),
   ...Object.values(defaultViewActions),
 ]);
 
