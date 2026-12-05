@@ -143,12 +143,28 @@ export function pgConnectionEnv(databaseUrl: string): Record<string, string> {
   set("PGUSER", decodeURIComponent(url.username));
   set("PGPASSWORD", decodeURIComponent(url.password));
   set("PGDATABASE", decodeURIComponent(url.pathname.slice(1)));
-  // `no-verify` kennt nur node-postgres; libpq verschlüsselt mit `require`
-  // ebenso, ohne das Zertifikat zu prüfen.
-  const sslmode = url.searchParams.get("sslmode");
-  set("PGSSLMODE", sslmode === "no-verify" ? "require" : sslmode);
+  set("PGSSLMODE", libpqSslMode(url.searchParams));
   set("PGSSLROOTCERT", url.searchParams.get("sslrootcert"));
   return env;
+}
+
+/**
+ * Der TLS-Modus für libpq, so streng wie node-postgres ihn für die App
+ * liest: Dort heißen `prefer`, `require` und `verify-ca` dasselbe wie
+ * `verify-full` (Zertifikat und Name geprüft), bei libpq prüfen sie weniger
+ * oder nichts. Nur mit `uselibpqcompat=true` gilt für beide libpq. `no-verify`
+ * kennt nur node-postgres; libpq verschlüsselt mit `require` ebenso, ohne zu
+ * prüfen.
+ */
+function libpqSslMode(params: URLSearchParams): string | null {
+  const sslmode = params.get("sslmode");
+  if (sslmode === "no-verify") return "require";
+  if (params.get("uselibpqcompat") === "true") return sslmode;
+  return sslmode === "prefer" ||
+    sslmode === "require" ||
+    sslmode === "verify-ca"
+    ? "verify-full"
+    : sslmode;
 }
 
 /**
