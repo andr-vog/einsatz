@@ -366,6 +366,36 @@ describe("checkTestFiles: pages", () => {
     ]);
   });
 
+  it("requires the Einsatzleiter-mobil checks under m/ instead of the login", () => {
+    expect(
+      check({
+        "src/app/m/page.tsx": "",
+        "src/app/m/page.test.ts": "expectPageRequiresLogin(Page, { actAs });",
+        "src/app/m/[id]/events/route.ts": "",
+        "src/app/m/[id]/events/route.test.ts":
+          "expectRouteRequiresLogin(route, {});",
+      }),
+    ).toEqual([
+      `src/app/m/page.tsx: its test file src/app/m/page.test.ts does not call expectPageForEinsatzleiterMobil (${PAGE_CHECKS})`,
+      `src/app/m/[id]/events/route.ts: its test file src/app/m/[id]/events/route.test.ts does not call expectRouteRequiresEinsatzleiterMobil (${ROUTE_CHECKS})`,
+    ]);
+  });
+
+  it("accepts the Einsatzleiter-mobil checks under m/ and refuses a public page there", () => {
+    expect(
+      check({
+        "src/app/m/page.tsx": "",
+        "src/app/m/page.test.ts":
+          "expectPageForEinsatzleiterMobil(Page, { actAs });\nexpectPublicPage(Page);",
+        "src/app/m/[id]/events/route.ts": "",
+        "src/app/m/[id]/events/route.test.ts":
+          "expectRouteRequiresEinsatzleiterMobil(route, {}, { actAs });",
+      }),
+    ).toEqual([
+      `src/app/m/page.tsx: its test file src/app/m/page.test.ts declares the page public with expectPublicPage, but a page under src/app/m/ cannot be public - remove that call (${PAGE_CHECKS})`,
+    ]);
+  });
+
   it("requires the device checks under patienten/ instead of the login", () => {
     expect(
       check({

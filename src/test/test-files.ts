@@ -198,7 +198,9 @@ function routeChecks(source: string, content: string): RequiredChecks {
           ? "expectRouteRequiresRoomDevice"
           : source.startsWith(PATIENT_AREA)
             ? "expectRouteRequiresPatientDevice"
-            : "expectRouteRequiresLogin",
+            : source.startsWith(MOBILE_AREA)
+              ? "expectRouteRequiresEinsatzleiterMobil"
+              : "expectRouteRequiresLogin",
     ],
   ];
   if (hasObjectIdInPath(source)) helpers.push(["expectNonUuidObjectIdRefused"]);
@@ -247,6 +249,13 @@ function pageChecks(source: string): RequiredChecks {
       publicRefusedIn: PATIENT_AREA,
     };
   }
+  if (source.startsWith(MOBILE_AREA)) {
+    return {
+      definedIn,
+      helpers: [["expectPageForEinsatzleiterMobil"]],
+      publicRefusedIn: MOBILE_AREA,
+    };
+  }
   if (source.startsWith(ADMIN_AREA)) {
     return {
       definedIn,
@@ -277,6 +286,12 @@ const ROOM_AREA = "src/app/raum/";
  * not of a user.
  */
 const PATIENT_AREA = "src/app/patienten/";
+
+/**
+ * The mobile view of Einsatzleiter mobil (Spezifikation 05): reachable from
+ * outside through the gateway, so every page and route checks the role.
+ */
+const MOBILE_AREA = "src/app/m/";
 
 /** The area under `src/app/` whose routes and pages are opened by a link token. */
 function tokenArea(source: string): string | undefined {
