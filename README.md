@@ -399,16 +399,22 @@ nicht über den Server.
 
 `npm run backup` sichert **Datenbank und Uploads** in ein Verzeichnis
 `einsatz-<Zeit>` unter `BACKUP_DIR` (im Container das Volume `backups`):
-`datenbank.dump` (pg_dump, Custom-Format), `uploads.tar.gz` und
-`sicherung.json` mit Zeitpunkt, Migrationsstand und SHA-256 der beiden
-Dateien. Danach bleiben nur die `BACKUP_KEEP` neuesten. Eine abgebrochene
+`datenbank.dump.enc` (pg_dump, Custom-Format), `uploads.tar.gz.enc` und
+`sicherung.json` mit Zeitpunkt, Migrationsstand, SHA-256 der beiden
+Dateien und den Angaben zur Verschlüsselung. Beide Dateien sind mit
+AES-256-GCM verschlüsselt, mit einem aus `AUTH_ENCRYPTION_KEY` abgeleiteten
+Schlüssel; ohne ihn lässt sich eine Sicherung weder prüfen noch
+zurückspielen. Ältere Sicherungen ohne Verschlüsselung (`datenbank.dump`,
+`uploads.tar.gz`) gehen weiterhin. Danach bleiben nur die `BACKUP_KEEP` neuesten. Eine abgebrochene
 Sicherung bleibt als `….unfertig` liegen und zählt nie. Die Archiv-PDFs
 abgeschlossener Rahmeneinsätze liegen in der Datenbank und sind damit dabei.
 
 **Nicht** in der Sicherung: die `.env` und vor allem **`AUTH_ENCRYPTION_KEY`**.
-Beides getrennt aufbewahren, etwa im Passwort-Manager der Einheit – eine
-Sicherung ohne den Schlüssel stellt zwar alle Daten wieder her, aber keine
-Zwei-Faktor-Anmeldung (siehe Konfiguration).
+Beides getrennt aufbewahren, etwa im Passwort-Manager der Einheit: Ohne den
+Schlüssel lässt sich keine Sicherung zurückspielen, und auch keine
+Zwei-Faktor-Anmeldung (siehe Konfiguration). Wird der Schlüssel gewechselt,
+sind ältere Sicherungen nur mit dem alten Schlüssel lesbar; ihn deshalb so
+lange aufheben wie die Sicherungen.
 
 ```sh
 # Sicherung anlegen (z. B. per cron/systemd-Timer stündlich während eines Einsatzes)
@@ -422,10 +428,9 @@ Mit `17 * * * *` im cron des Hosts und `BACKUP_KEEP=48` liegen die letzten zwei
 Tage stündlich vor. **Die Sicherungen gehören zusätzlich weg vom Server**
 (z. B. restic oder rsync auf ein anderes System; das Volume liegt unter
 `/var/lib/docker/volumes/einsatz_backups/_data`): Ein Backup auf derselben
-Platte hilft nicht, wenn der Server ausfällt. Die Sicherungen selbst sind
-**unverschlüsselt** (Lage, ETB, Kontodaten): Für die Ablage woanders deshalb
-ein Werkzeug nehmen, das verschlüsselt (restic tut das immer), oder das Ziel
-selbst verschlüsseln.
+Platte hilft nicht, wenn der Server ausfällt. Die Sicherungen sind
+verschlüsselt; ein Werkzeug, das zusätzlich verschlüsselt (restic tut das
+immer), schadet trotzdem nicht.
 
 **Zurückspielen** geht nur in eine **leere** Datenbank und ein leeres
 Upload-Volume – so mischt sich nie ein alter mit einem neuen Stand:

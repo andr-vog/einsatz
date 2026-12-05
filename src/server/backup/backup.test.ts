@@ -1,3 +1,4 @@
+import { createDecipheriv, randomBytes } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -8,7 +9,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { derivedKey } from "@/server/auth/secret-box";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { databaseUrlOf, emptyDb, freshDb } from "@/test/db";
@@ -154,9 +156,9 @@ describe("createBackup and restoreBackup", () => {
     const { dir } = await aBackup();
     expect(dir).toMatch(/einsatz-2026-12-03T113012Z$/);
     expect((await readdir(dir)).sort()).toEqual([
-      "datenbank.dump",
+      "datenbank.dump.enc",
       "sicherung.json",
-      "uploads.tar.gz",
+      "uploads.tar.gz.enc",
     ]);
 
     const target = await emptyDb();
@@ -249,10 +251,10 @@ describe("verifyBackup", () => {
       erstellt: "2026-12-03T11:30:12.000Z",
     });
 
-    await writeFile(join(dir, "uploads.tar.gz"), "kaputt");
+    await writeFile(join(dir, "uploads.tar.gz.enc"), "kaputt");
 
     await expect(verifyBackup(dir, DOCKER_PG)).rejects.toThrow(
-      new BackupError(`${dir}: uploads.tar.gz ist beschädigt (Prüfsumme).`),
+      new BackupError(`${dir}: uploads.tar.gz.enc ist beschädigt (Prüfsumme).`),
     );
   });
 
@@ -260,6 +262,146 @@ describe("verifyBackup", () => {
     const dir = await tempDir();
     await expect(verifyBackup(dir, DOCKER_PG)).rejects.toThrow(
       new BackupError(`${dir}: keine Sicherung (sicherung.json fehlt).`),
+    );
+  });
+});
+
+/** Öffnet eine verschlüsselte Datei der Sicherung so, wie es nur mit dem Schlüssel geht. */
+async function decrypted(dir: string, name: string): Promise<Buffer> {
+  const manifest = JSON.parse(
+    await readFile(join(dir, "sicherung.json"), "utf8"),
+  );
+  const { iv, tag } = manifest.verschlüsselung.dateien[name];
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    derivedKey("einsatz-sicherung"),
+    Buffer.from(iv, "base64"),
+    { authTagLength: 16 },
+  );
+  decipher.setAAD(Buffer.from(name, "utf8"));
+  decipher.setAuthTag(Buffer.from(tag, "base64"));
+  return Buffer.concat([
+    decipher.update(await readFile(join(dir, name))),
+    decipher.final(),
+  ]);
+}
+
+describe("encrypted backups (Spezifikation 20, Voraussetzung 2)", () => {
+  it("writes database and uploads only encrypted, and says so in the manifest", {
+    timeout: 60_000,
+  }, async () => {
+    const { dir } = await aBackup();
+    const dump = await readFile(join(dir, "datenbank.dump.enc"));
+    // Ein Dump im Custom-Format beginnt mit „PGDMP“, ein gzip mit 1f 8b.
+    expect(dump.subarray(0, 5).toString()).not.toBe("PGDMP");
+    expect(
+      (await decrypted(dir, "datenbank.dump.enc")).subarray(0, 5).toString(),
+    ).toBe("PGDMP");
+    const uploads = await readFile(join(dir, "uploads.tar.gz.enc"));
+    expect([...uploads.subarray(0, 2)]).not.toEqual([0x1f, 0x8b]);
+    expect([
+      ...(await decrypted(dir, "uploads.tar.gz.enc")).subarray(0, 2),
+    ]).toEqual([0x1f, 0x8b]);
+    const manifest = JSON.parse(
+      await readFile(join(dir, "sicherung.json"), "utf8"),
+    );
+    expect(manifest.verschlüsselung).toMatchObject({
+      verfahren: "aes-256-gcm",
+      schlüssel: "AUTH_ENCRYPTION_KEY",
+    });
+  });
+
+  it("refuses a backup made with another AUTH_ENCRYPTION_KEY", {
+    timeout: 60_000,
+  }, async () => {
+    const { dir } = await aBackup();
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    await expect(verifyBackup(dir, DOCKER_PG)).rejects.toThrow(
+      /datenbank\.dump\.enc lässt sich nicht entschlüsseln.*AUTH_ENCRYPTION_KEY/,
+    );
+  });
+
+  it("refuses a file swapped for the other one of the same backup", {
+    timeout: 60_000,
+  }, async () => {
+    const { dir } = await aBackup();
+    const manifest = JSON.parse(
+      await readFile(join(dir, "sicherung.json"), "utf8"),
+    );
+    const files = manifest.verschlüsselung.dateien;
+    [files["datenbank.dump.enc"], files["uploads.tar.gz.enc"]] = [
+      files["uploads.tar.gz.enc"],
+      files["datenbank.dump.enc"],
+    ];
+    const dump = await readFile(join(dir, "datenbank.dump.enc"));
+    const uploads = await readFile(join(dir, "uploads.tar.gz.enc"));
+    await writeFile(join(dir, "datenbank.dump.enc"), uploads);
+    await writeFile(join(dir, "uploads.tar.gz.enc"), dump);
+    [
+      manifest.dateien["datenbank.dump.enc"],
+      manifest.dateien["uploads.tar.gz.enc"],
+    ] = [
+      manifest.dateien["uploads.tar.gz.enc"],
+      manifest.dateien["datenbank.dump.enc"],
+    ];
+    await writeFile(join(dir, "sicherung.json"), JSON.stringify(manifest));
+
+    await expect(verifyBackup(dir, DOCKER_PG)).rejects.toThrow(
+      /lässt sich nicht entschlüsseln/,
+    );
+  });
+
+  it("still restores an older backup without encryption", {
+    timeout: 60_000,
+  }, async () => {
+    const { dir } = await aBackup();
+    const manifest = JSON.parse(
+      await readFile(join(dir, "sicherung.json"), "utf8"),
+    );
+    await writeFile(
+      join(dir, "datenbank.dump"),
+      await decrypted(dir, "datenbank.dump.enc"),
+    );
+    await writeFile(
+      join(dir, "uploads.tar.gz"),
+      await decrypted(dir, "uploads.tar.gz.enc"),
+    );
+    await rm(join(dir, "datenbank.dump.enc"));
+    await rm(join(dir, "uploads.tar.gz.enc"));
+    const { createHash } = await import("node:crypto");
+    const sha = async (name: string) =>
+      createHash("sha256")
+        .update(await readFile(join(dir, name)))
+        .digest("hex");
+    await writeFile(
+      join(dir, "sicherung.json"),
+      JSON.stringify({
+        erstellt: manifest.erstellt,
+        migration: manifest.migration,
+        dateien: {
+          "datenbank.dump": await sha("datenbank.dump"),
+          "uploads.tar.gz": await sha("uploads.tar.gz"),
+        },
+      }),
+    );
+
+    const target = await emptyDb();
+    const uploadsDir = join(await tempDir(), "uploads");
+    await restoreBackup({
+      dir,
+      db: target,
+      databaseUrl: await databaseUrlOf(target),
+      uploadsDir,
+      tools: DOCKER_PG,
+    });
+    expect((await listFrameOperations(target)).map((o) => o.name)).toEqual([
+      "Hochwasser",
+    ]);
+    expect(await readFile(join(uploadsDir, "op1", "plan.png"), "utf8")).toBe(
+      "BILD",
     );
   });
 });
