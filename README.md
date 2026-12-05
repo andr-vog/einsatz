@@ -315,7 +315,7 @@ und startet daraus drei Dienste:
   Migrationen und Start.
 - `backup` läuft nur auf Abruf (siehe „Sicherung und Wiederherstellung“).
 
-Für einen eigenen Server (Ubuntu 24.04) richtet
+Für einen eigenen Server (Ubuntu 24.04 oder 26.04) richtet
 [deploy/server-einrichten.sh](deploy/server-einrichten.sh) alles Weitere ein:
 Updates, Firewall, Docker, SSH nur mit Schlüssel (ed25519 oder FIDO2), dazu unter
 `/opt/infra` Postgres mit TLS und den drei Rollen sowie Caddy
