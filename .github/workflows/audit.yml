@@ -1,0 +1,29 @@
+name: audit
+
+# check.yml prüft bekannte Schwachstellen nur bei Push und Pull Request. Eine
+# neue Lücke in einer Laufzeit-Abhängigkeit fiele sonst erst beim nächsten
+# Push auf. Dieser Lauf prüft jeden Montag und lässt sich von Hand starten;
+# schlägt er fehl, benachrichtigt GitHub wie bei jedem fehlgeschlagenen Lauf.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Actions per Commit-SHA gepinnt wie in check.yml.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+
+      # Liest nur package-lock.json; installiert wird nichts.
+      - run: npm audit --omit=dev
