@@ -110,6 +110,8 @@ export interface SituationWorkspaceProps
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /** Wo die Patientenprotokolle liegen; ohne Patientenprotokoll null. */
+  patientsUrl?: string | null;
   /**
    * Hauptfenster (Lageansicht) oder Kartenfenster (nur die Lagekarte mit
    * ihrem Panel). Beide eines Rechners koppeln sich (Spezifikation 17).
@@ -243,6 +245,7 @@ export function SituationWorkspace({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  patientsUrl = null,
   windowRole = "main",
   onOpenService = null,
   onChangePlannedStart = null,
@@ -599,6 +602,7 @@ export function SituationWorkspace({
       plannedStart={plannedStart}
       notConducted={notConducted}
       archiveUrl={archiveUrl}
+      patientsUrl={patientsUrl}
       onOpenMapWindow={mapWindow ? null : () => openMapWindow(frameOperationId)}
       onOpenService={onOpenService}
       onChangePlannedStart={onChangePlannedStart}

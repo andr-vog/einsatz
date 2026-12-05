@@ -67,6 +67,7 @@ export function LageansichtShell({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  patientsUrl = null,
   onOpenMapWindow = null,
   onOpenService = null,
   onChangePlannedStart = null,
@@ -93,6 +94,8 @@ export function LageansichtShell({
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /** Wo die Patientenprotokolle liegen; ohne Patientenprotokoll null. */
+  patientsUrl?: string | null;
   /**
    * Knopf „Karte“ (nur am Desktop): öffnet das Kartenfenster oder holt es nach
    * vorne. Ohne ihn (null) kein Knopf, etwa im Kartenfenster selbst.
@@ -183,6 +186,11 @@ export function LageansichtShell({
         {status === "planned" && onChangePlannedStart && (
           <Menu.Item onClick={plannedStartDialog.open}>
             Geplanten Beginn ändern
+          </Menu.Item>
+        )}
+        {patientsUrl && (
+          <Menu.Item component={Link} href={patientsUrl}>
+            Patientenprotokolle
           </Menu.Item>
         )}
         {archiveUrl && (

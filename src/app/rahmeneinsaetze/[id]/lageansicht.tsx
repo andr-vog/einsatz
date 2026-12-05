@@ -40,6 +40,7 @@ import {
 } from "@/server/journal/journal";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import { listSections } from "@/server/sections/sections";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { listRoomDevices } from "@/server/staging/room-devices";
@@ -379,6 +380,11 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       notConducted={frameOperation.notConducted}
       archiveUrl={
         archive ? `/rahmeneinsaetze/${frameOperation.id}/archiv` : null
+      }
+      patientsUrl={
+        patientRecordsEnabled() && frameOperation.status !== "planned"
+          ? `/rahmeneinsaetze/${frameOperation.id}/patienten`
+          : null
       }
       onOpenService={
         canLead && frameOperation.status === "planned"
