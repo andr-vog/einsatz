@@ -1,0 +1,24 @@
+# Reverse-Proxy vor der App (siehe README, „Reverse-Proxy“). DOMAIN und
+# PROXY_SECRET kommen aus /opt/infra/.env.
+#
+# Ohne `log`-Direktive schreibt Caddy keine Zugriffslogs; so bleiben die
+# Tokens in /view/…, /einrichten/…, /raum/anmelden/… und
+# /patienten/anmelden/… aus jedem Log.
+{$DOMAIN} {
+	# Ersetzt den HSTS-Header der App (der ohne includeSubDomains kommt).
+	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	reverse_proxy einsatz:3000 {
+		# Live-Aktualisierungen (SSE) sofort durchreichen.
+		flush_interval -1
+		# Nur mit diesem Geheimnis glaubt die App X-Forwarded-For; ein vom
+		# Client geschickter Header gleichen Namens wird ersetzt.
+		header_up X-Einsatz-Proxy {env.PROXY_SECRET}
+	}
+}
+
+# Später Traccar auf demselben Server: eigener Site-Block, Traccar in einem
+# eigenen Netz, das nur Caddy mit ihm teilt (nicht service_network).
+# traccar.example.org {
+# 	reverse_proxy traccar:8082
+# }
