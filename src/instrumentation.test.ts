@@ -5,6 +5,8 @@ const traccar = vi.hoisted(() => ({ startTraccar: vi.fn() }));
 vi.mock("@/server/traccar/traccar", () => traccar);
 const pruning = vi.hoisted(() => ({ startLoginLogPruning: vi.fn() }));
 vi.mock("@/server/systemlog/login-log-pruning", () => pruning);
+const retention = vi.hoisted(() => ({ startPatientRetention: vi.fn() }));
+vi.mock("@/server/patient-records/retention", () => retention);
 
 let exit: ReturnType<typeof vi.spyOn>;
 
@@ -24,6 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   traccar.startTraccar.mockClear();
   pruning.startLoginLogPruning.mockClear();
+  retention.startPatientRetention.mockClear();
 });
 
 describe("server start-up", () => {
@@ -80,6 +83,12 @@ describe("server start-up", () => {
     vi.stubEnv("MAPTILER_API_KEY", "test-key");
     await register();
     expect(pruning.startLoginLogPruning).toHaveBeenCalled();
+  });
+
+  it("starts the daily deletion of Patientenprotokolle past their retention in Node.js", async () => {
+    vi.stubEnv("MAPTILER_API_KEY", "test-key");
+    await register();
+    expect(retention.startPatientRetention).toHaveBeenCalled();
   });
 
   it("starts without W3W_API_KEY and warns that What3Words stays off", async () => {

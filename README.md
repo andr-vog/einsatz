@@ -174,6 +174,14 @@ unlesbar.
 - Sicherungen des Volumes nicht länger aufheben als nötig: Ein vernichteter
   Schlüssel ist erst weg, wenn er auch in keiner Sicherung des Volumes mehr
   steckt.
+- Gelöscht wird automatisch: Die App prüft beim Start und danach täglich,
+  welche Rahmeneinsätze seit mehr als 10 Jahren beendet sind, löscht deren
+  Protokolle samt Verlauf, PDF/A und Lesezugriffs-Protokoll und vernichtet
+  den Schlüssel. Das technische Einsatzprotokoll nennt nur die Zahl.
+- Bei Ende des Rahmeneinsatzes entsteht je Protokoll ein PDF/A. Admin und
+  Führung laden es auf der Seite „Patientenprotokolle“ einzeln oder alle als
+  ZIP mit SHA-256-Prüfsummen herunter und legen es außerhalb der App
+  revisionssicher ab.
 
 **`AUTH_ENCRYPTION_KEY` unbedingt sichern**, getrennt von den
 Datenbank-Backups. Geht er verloren oder wird er geändert, sind alle

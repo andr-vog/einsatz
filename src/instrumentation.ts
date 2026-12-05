@@ -27,5 +27,9 @@ export async function register() {
       "@/server/systemlog/login-log-pruning"
     );
     startLoginLogPruning();
+    const { startPatientRetention } = await import(
+      "@/server/patient-records/retention"
+    );
+    startPatientRetention();
   }
 }
