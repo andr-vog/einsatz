@@ -10,10 +10,11 @@
 #            Firewall (ufw), Docker aus dem Docker-Repository mit
 #            Log-Rotation, Docker-Netze der App.
 #   SSH      Anmeldung nur noch als --nutzer (sudo ohne Passwort) und nur mit
-#            FIDO2-Schlüsseln (ssh-keygen -t ed25519-sk), kein Passwort, kein
-#            root. Die Schlüssel kommen aus /root/.ssh/authorized_keys (dort
-#            legt Hetzner den Schlüssel aus der Konsole ab) und aus dem
-#            authorized_keys des Nutzers. Ohne FIDO2-Schlüssel bricht das
+#            ed25519-Schlüssel (ssh-keygen -t ed25519, mit Passphrase) oder
+#            FIDO2-Schlüssel (-t ed25519-sk), kein Passwort, kein root. Die
+#            Schlüssel kommen aus /root/.ssh/authorized_keys (dort legt
+#            Hetzner den Schlüssel aus der Konsole ab) und aus dem
+#            authorized_keys des Nutzers. Ohne passenden Schlüssel bricht das
 #            Script ab, statt dich auszusperren.
 #   Dateien  /opt/infra (Postgres mit TLS, Caddy), die Passwörter der drei
 #            Datenbank-Rollen, ein Zertifikat für die Datenbank, PROXY_SECRET
@@ -30,8 +31,7 @@
 #   --nutzer NAME    Login-Nutzer für SSH (Pflicht, außer mit --nur-dateien)
 #   --admin NAME     Benutzername des ersten Admins der App (Standard: admin)
 #   --ssh-von CIDR   SSH nur von dieser Adresse oder diesem Netz erlauben
-#   --ohne-fido2     auch normale SSH-Schlüssel (ed25519 mit Passphrase) zulassen;
-#                    weiter ohne Passwort-Login und ohne root
+#   --nur-fido2      nur FIDO2-Schlüssel (Hardware-Schlüssel) zulassen
 #   --nur-dateien    nur /opt/infra und .env anlegen, das System nicht anfassen
 set -euo pipefail
 
@@ -43,7 +43,7 @@ DOMAIN=""
 LOGIN_USER=""
 ADMIN_USER="admin"
 SSH_FROM=""
-FIDO2_ONLY=1
+FIDO2_ONLY=0
 FILES_ONLY=0
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -55,7 +55,7 @@ while [ $# -gt 0 ]; do
     --nutzer) LOGIN_USER="${2:?}"; shift 2 ;;
     --admin) ADMIN_USER="${2:?}"; shift 2 ;;
     --ssh-von) SSH_FROM="${2:?}"; shift 2 ;;
-    --ohne-fido2) FIDO2_ONLY=0; shift ;;
+    --nur-fido2) FIDO2_ONLY=1; shift ;;
     --nur-dateien) FILES_ONLY=1; shift ;;
     -h | --help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) die "unbekannte Option $1 (--help zeigt alle)" ;;
@@ -76,11 +76,12 @@ fi
 # ---------------------------------------------------------------- System ---
 
 FIDO2_TYPES='sk-ssh-ed25519@openssh.com|sk-ecdsa-sha2-nistp256@openssh.com'
+FIDO2_ALGORITHMS='sk-ssh-ed25519@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com'
 
 collect_ssh_keys() {
   local files=(/root/.ssh/authorized_keys "/home/$LOGIN_USER/.ssh/authorized_keys")
   local pattern="$FIDO2_TYPES"
-  [ "$FIDO2_ONLY" -eq 1 ] || pattern="$pattern|ssh-ed25519|ecdsa-sha2-nistp[0-9]+|ssh-rsa"
+  [ "$FIDO2_ONLY" -eq 1 ] || pattern="$pattern|ssh-ed25519"
   # Nur Schlüssel der erlaubten Typen, ohne Optionen davor: cloud-init setzt
   # vor die Schlüssel von root mitunter ein command="…", das jede Anmeldung
   # sofort beendet.
@@ -92,12 +93,11 @@ setup_system() {
   local keys
   keys="$(collect_ssh_keys)"
   if [ -z "$keys" ]; then
-    die "kein FIDO2-SSH-Schlüssel gefunden. Auf deinem Rechner erzeugen:
-  ssh-keygen -t ed25519-sk -O resident -O verify-required
-und die Zeile aus ~/.ssh/id_ed25519_sk.pub in /root/.ssh/authorized_keys
-eintragen (am besten auch den zweiten Schlüssel als Ersatz). Dann erneut aufrufen.
-Ohne Hardware-Schlüssel: mit --ohne-fido2 gelten auch normale Schlüssel
-(ssh-keygen -t ed25519, mit Passphrase)."
+    die "kein passender SSH-Schlüssel gefunden.
+Auf deinem Rechner erzeugen, mit Passphrase:
+  ssh-keygen -t ed25519            (mit Hardware-Schlüssel: -t ed25519-sk)
+und die Zeile aus der .pub-Datei in /root/.ssh/authorized_keys eintragen.
+Dann erneut aufrufen."
   fi
 
   say "Pakete aktualisieren"
@@ -139,16 +139,14 @@ EOF
   chown "$LOGIN_USER:$LOGIN_USER" "/home/$LOGIN_USER/.ssh/authorized_keys"
   chmod 600 "/home/$LOGIN_USER/.ssh/authorized_keys"
   # Kein Passwort am Konto, darum sudo ohne Passwort; geschützt ist der
-  # Zugang durch den Hardware-Schlüssel.
+  # Zugang durch den SSH-Schlüssel und seine Passphrase.
   echo "$LOGIN_USER ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-einsatz
   chmod 440 /etc/sudoers.d/90-einsatz
   visudo -cqf /etc/sudoers.d/90-einsatz
 
   say "SSH härten"
-  local algorithms=""
-  if [ "$FIDO2_ONLY" -eq 1 ]; then
-    algorithms="PubkeyAcceptedAlgorithms sk-ssh-ed25519@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
-  fi
+  local algorithms="$FIDO2_ALGORITHMS"
+  [ "$FIDO2_ONLY" -eq 1 ] || algorithms="ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,$algorithms"
   # 00-…: sshd nimmt den ersten Wert, also gilt diese Datei vor der von
   # cloud-init (50-cloud-init.conf, die Passwörter erlauben kann).
   cat > /etc/ssh/sshd_config.d/00-einsatz.conf <<EOF
@@ -156,7 +154,7 @@ PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
-$algorithms
+PubkeyAcceptedAlgorithms $algorithms
 AllowUsers $LOGIN_USER
 MaxAuthTries 3
 LoginGraceTime 30
