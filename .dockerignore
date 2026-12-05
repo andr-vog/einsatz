@@ -41,3 +41,4 @@ data
 # (siehe changes/backlog/10-betrieb-haertung.md)
 secrets.prod.env
 .sops.yaml
+db-ca

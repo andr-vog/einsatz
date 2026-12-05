@@ -51,6 +51,10 @@ services:
       # Schlüssel der Patientenprotokolle: eigenes Volume, nicht in den
       # Datenbank-Sicherungen (siehe README, „Patientenprotokoll“).
       - patient-keys:/data/patient-keys
+      # CA-Zertifikat der Datenbank für sslmode=verify-full: ca.crt in
+      # DATABASE_CA_DIR (Standard ./db-ca neben dieser Datei) ablegen und in
+      # den URLs sslrootcert=/etc/einsatz/db-ca/ca.crt angeben.
+      - ${DATABASE_CA_DIR:-./db-ca}:/etc/einsatz/db-ca:ro
 
 networks:
   database_network:
