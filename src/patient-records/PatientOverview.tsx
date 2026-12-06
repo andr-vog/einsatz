@@ -79,6 +79,8 @@ export interface PatientOverviewProps {
   ablage: PatientArchiveShelf | null;
   /** Nur Admin und Führung, solange der Rahmeneinsatz läuft. */
   settings?: FramePatientSettingsPanelProps | null;
+  /** Die Belegungstafeln der UHS (Spezifikation 22), solange der Rahmeneinsatz läuft. */
+  uhsBoards?: ReactNode;
   /** Für Tests: ersetzt die Live-Verbindung. */
   eventsHook?: typeof useFrameOperationEvents;
 }
@@ -124,6 +126,7 @@ export function PatientOverview(props: PatientOverviewProps) {
             </Button>
           </Group>
         </Group>
+        {props.uhsBoards}
         {!props.canRead && (
           <Text size="sm" c="dimmed">
             Inhalte liest die Führung; ein Admin erst nach dem Abschluss des

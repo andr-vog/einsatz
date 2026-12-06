@@ -50,6 +50,7 @@ import {
   testPatientContext,
 } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
+import type { UhsBoard } from "@/uhs/UhsBoard";
 import Page from "./page";
 
 const db = () => state.db as Db;
@@ -145,6 +146,38 @@ describe("PatientenPage", () => {
     expect(home.onCreateHelperCode).toBeDefined();
   });
 
+  it("shows an unlocked UHS-Gerät the Belegungstafel of its UHS with the record in the entrance", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    await aUhs(db(), op.id, "UHS 2");
+    const token = await signInUhsDevice(db(), stationId);
+    state.cookies.set(PATIENT_COOKIE, token);
+    const device = await findPatientDevice(db(), token);
+    if (!device) throw new Error("kein Gerät");
+    await createRecord(testPatientContext(db(), state.keys as never), device, {
+      kind: "patientenprotokoll",
+    });
+
+    const home = ((await Page()) as Shell).props.children.props;
+
+    expect(home.board?.numbers).toEqual([1]);
+    const board = home.board?.node as ReactElement<
+      ComponentProps<typeof UhsBoard>
+    >;
+    expect(board.props.sections.map((s) => s.name)).toEqual([
+      "Sichtung",
+      "Behandlung liegend",
+      "Behandlung sitzend",
+      "Beobachtung",
+      "Abtransport",
+    ]);
+    expect(board.props.records).toMatchObject([
+      { number: 1, sectionId: null, kindLabel: "Patientenprotokoll" },
+    ]);
+    expect(board.props.onPlace).toBeDefined();
+    expect(board.props.manage).toBeDefined();
+  });
+
   it("shows a Helfergerät no lock and no helper QR code", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
@@ -156,6 +189,7 @@ describe("PatientenPage", () => {
       locks: false,
     });
     expect(shell.props.children.props.onCreateHelperCode).toBeUndefined();
+    expect(shell.props.children.props.board).toBeUndefined();
   });
 
   it("shows a Helfergerät on a vehicle only the Einsatz its vehicle is alarmed to", async () => {

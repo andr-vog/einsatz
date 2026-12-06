@@ -32,7 +32,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { PatientSecondFactorRequired } from "@/patient-records/DevicePages";
 import type { PatientOverview } from "@/patient-records/PatientOverview";
 import { assignMember } from "@/server/auth/frame-operation-members";
@@ -57,6 +57,7 @@ import {
   testPatientContext,
 } from "@/test/patient-device";
 import { signIn, signInWithSecondFactor } from "@/test/sign-in";
+import type { UhsBoard } from "@/uhs/UhsBoard";
 import Page from "./page";
 
 let db: Db;
@@ -79,6 +80,14 @@ expectPageRequiresLogin(Page, {
   props: () => ({ params: Promise.resolve({ id: randomUUID() }) }),
   refuses: ["mitarbeit"],
 });
+
+/** Die Tafeln je UHS, wie die Seite sie in Überschrift und Tafel rendert. */
+function boardsOf(props: ComponentProps<typeof PatientOverview>) {
+  const boards = props.uhsBoards as ReactElement<{
+    children: [ReactElement, ReactElement<ComponentProps<typeof UhsBoard>>];
+  }>[];
+  return boards.map((b) => b.props.children[1]);
+}
 
 const visit = async (id: string) =>
   (await Page({ params: Promise.resolve({ id }) })) as {
@@ -167,6 +176,23 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     expect(props.canRead).toBe(true);
     expect(props.devices).toBeNull();
     expect(props.settings).toBeNull();
+    const [board] = boardsOf(props);
+    expect(board.props.records).toMatchObject([{ number: 1 }]);
+    expect(board.props.manage).toBeUndefined();
+    expect(board.props.onPlace).toBeUndefined();
+  });
+
+  it("shows the Führung each UHS's Belegungstafel to read, with managing its sections", async () => {
+    await actAs("fuehrung");
+    const { op } = await aFrameOperationWithRecord();
+
+    const [board] = boardsOf((await visit(op.id)).props);
+
+    expect(board.props.records).toMatchObject([{ number: 1, sectionId: null }]);
+    expect(board.props.sections).toHaveLength(5);
+    expect(board.props.hrefBase).toBe(`/rahmeneinsaetze/${op.id}/patienten/`);
+    expect(board.props.onPlace).toBeUndefined();
+    expect(board.props.manage).toBeDefined();
   });
 
   it("offers the Führung no Ablage while the Rahmeneinsatz runs", async () => {

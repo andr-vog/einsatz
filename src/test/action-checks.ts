@@ -13,6 +13,7 @@ import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
 import * as patientActions from "@/app/rahmeneinsaetze/[id]/patient-actions";
 import * as roomDeviceActions from "@/app/rahmeneinsaetze/[id]/room-device-actions";
 import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
+import * as uhsSectionActions from "@/app/rahmeneinsaetze/[id]/uhs-section-actions";
 import * as vehicleActions from "@/app/rahmeneinsaetze/[id]/vehicle-actions";
 import * as viewLinkActions from "@/app/rahmeneinsaetze/[id]/view-link-actions";
 import * as createActions from "@/app/rahmeneinsaetze/actions";
@@ -59,7 +60,7 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
  * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
  * Traccar, the Zuweisung of Mitarbeit, the Raumgeräte of a
  * Bereitstellungsraum, the devices, settings and Ablage of the
- * Patientenprotokoll, deploying and releasing vehicles (also
+ * Patientenprotokoll, the UHS-Bereiche, deploying and releasing vehicles (also
  * adding them to and removing them from an Einzeleinsatz) and
  * reopening an Einsatz.
  */
@@ -72,6 +73,7 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(memberActions),
   ...Object.values(roomDeviceActions),
   ...Object.values(patientActions),
+  ...Object.values(uhsSectionActions),
   vehicleActions.deployVehicleAction,
   vehicleActions.deployForeignVehicleAction,
   vehicleActions.releaseVehicleAction,
