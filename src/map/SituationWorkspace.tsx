@@ -38,6 +38,7 @@ import { locateSite } from "@/incidents/locate-site";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
+import type { AddJournalEntry } from "@/journal/useOfflineJournal";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 import { StagingPanel, type StagingPanelProps } from "@/staging/StagingPanel";
@@ -171,7 +172,7 @@ export interface SituationWorkspaceProps
   journalEntries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen ETB-Eintrags und einer Korrektur. */
   correspondents: string[];
-  onAddJournalEntry: (entry: EntryContent) => Promise<ActionResult>;
+  onAddJournalEntry: AddJournalEntry;
   onCorrectJournalEntry: (
     id: string,
     content: EntryContent,
@@ -540,6 +541,7 @@ export function SituationWorkspace({
   // Die Einsätze, wie Einsatzpanel, Einsatzleiste und Einsatzmaske sie zeigen.
   const incidentProps: IncidentPanelProps = {
     ...incidents,
+    offlineAuthor: currentUsername,
     vehicles: vehicles.vehicles.map((v) => ({
       ...v,
       incidentId: v.incidentId ?? null,
@@ -710,6 +712,7 @@ export function SituationWorkspace({
                 entries={journalEntries}
                 correspondents={correspondents}
                 onAdd={onAddJournalEntry}
+                offlineAuthor={currentUsername}
                 onCorrect={onCorrectJournalEntry}
                 onAnnul={onAnnulJournalEntry}
                 newEntryRef={newEntryRef}

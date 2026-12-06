@@ -14,7 +14,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconMap, IconWifiOff } from "@tabler/icons-react";
+import { IconMap } from "@tabler/icons-react";
 import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
@@ -36,6 +36,7 @@ import {
 } from "@/map/FrameOperationLogPanel";
 import { HEADER_HEIGHT } from "@/map/lageansicht-sizes";
 import { MemberPanel, type MemberPanelProps } from "@/map/MemberPanel";
+import { OfflineIndicator } from "@/map/OfflineIndicator";
 import { useKeyboardOpen } from "@/map/useKeyboardOpen";
 import {
   type CreateViewLinkResult,
@@ -45,28 +46,6 @@ import {
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 
 const FOOTER_HEIGHT = 56;
-const CONNECTION_LOST_LABEL =
-  "Verbindung getrennt – wird automatisch wiederhergestellt";
-
-function ConnectionIndicator() {
-  return (
-    <Popover position="bottom" withArrow>
-      <Popover.Target>
-        <IconButton
-          color="orange"
-          variant="light"
-          label={CONNECTION_LOST_LABEL}
-        >
-          <IconWifiOff size={18} />
-        </IconButton>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Text size="sm">{CONNECTION_LOST_LABEL}</Text>
-      </Popover.Dropdown>
-    </Popover>
-  );
-}
-
 export function LageansichtShell({
   frameOperationName,
   frameOperationNumber = null,
@@ -289,7 +268,7 @@ export function LageansichtShell({
             <ExerciseBadge exercise={exercise} />
           </Group>
           <Group gap="sm" wrap="nowrap">
-            {!connected && <ConnectionIndicator />}
+            <OfflineIndicator connected={connected} />
             {onOpenMapWindow && (
               <Button
                 size="xs"
@@ -348,7 +327,7 @@ export function LageansichtShell({
             </Popover>
           </Title>
           <ExerciseBadge exercise={exercise} />
-          {!connected && <ConnectionIndicator />}
+          <OfflineIndicator connected={connected} compact />
           {help}
           {statusBadge}
           {menu}

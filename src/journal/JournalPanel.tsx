@@ -19,17 +19,29 @@ import {
   type JournalEntryView,
   shownNumber,
 } from "@/journal/JournalEntry";
+import { QueuedJournalEntry } from "@/journal/QueuedJournalEntry";
 import { useEntryRouteMemory } from "@/journal/useEntryRouteMemory";
+import {
+  type AddJournalEntry,
+  useOfflineJournal,
+} from "@/journal/useOfflineJournal";
 import { SHOW_END, useScrollToEnd } from "@/journal/useScrollToEnd";
 
 const SAVE_ERROR = "Speichern fehlgeschlagen. Bitte erneut versuchen.";
 
 export interface JournalPanelProps {
+  /** Das ETB: Rahmeneinsatz oder Einsatz (Schlüssel für Merkliste und Warteschlange). */
   frameOperationId: string;
   entries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen Eintrags und einer Korrektur. */
   correspondents: string[];
-  onAdd: (entry: EntryContent) => Promise<ActionResult>;
+  /** Ein neuer Eintrag; `device` trägt die Gerätedaten des Offline-Modus. */
+  onAdd: AddJournalEntry;
+  /**
+   * Der angemeldete Name: Mit ihm wartet ein neuer Eintrag ohne Verbindung auf
+   * dem Gerät und geht nach, sobald das Netz zurück ist (Offline-Modus).
+   */
+  offlineAuthor?: string;
   onCorrect: (id: string, content: EntryContent) => Promise<ActionResult>;
   onAnnul: (id: string) => Promise<ActionResult>;
   newEntryRef?: Ref<HTMLTextAreaElement>;
@@ -50,6 +62,7 @@ export function JournalPanel({
   entries,
   correspondents,
   onAdd,
+  offlineAuthor,
   onCorrect,
   onAnnul,
   newEntryRef,
@@ -69,6 +82,7 @@ export function JournalPanel({
   const [partner, setPartner] = useState<string | null>(null);
   const [presetRoute, setPresetRoute] = useState<PresetRoute>();
   const memory = useEntryRouteMemory(frameOperationId);
+  const offline = useOfflineJournal(frameOperationId, offlineAuthor, onAdd);
 
   const shown = entries.filter(
     (e) =>
@@ -96,7 +110,7 @@ export function JournalPanel({
 
   const addEntry = async (content: EntryContent) => {
     try {
-      const { error } = await onAdd(content);
+      const { error } = await offline.add(content);
       if (error) {
         setNewEntryError(error);
         return false;
@@ -199,6 +213,14 @@ export function JournalPanel({
                 />
               )
             }
+          />
+        ))}
+        {/* Auch im abgeschlossenen ETB: Ein abgewiesener Eintrag bleibt sichtbar. */}
+        {offline.waiting.map((queued) => (
+          <QueuedJournalEntry
+            key={queued.device.id}
+            entry={queued}
+            onDiscard={() => offline.discard(queued.device.id)}
           />
         ))}
         {/* Deckt die letzten 8 px der Liste ab: Am Ende gescrollt fehlen dem

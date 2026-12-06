@@ -24,6 +24,7 @@ import {
   panelProps,
   setup,
 } from "./JournalPanel.fixtures";
+import { clearOfflineQueue } from "./offline-queue";
 
 const SAVE_ERROR = "Speichern fehlgeschlagen. Bitte erneut versuchen.";
 const CORRESPONDENTS = ["UHSt 2", "EAL", "Leitstelle", "Deichwache"];
@@ -609,5 +610,37 @@ describe("a read-only JournalPanel", () => {
     expect(screen.getByText("Gestürzt")).toBeInTheDocument();
     expect(screen.queryByLabelText("Neuer Eintrag")).toBeNull();
     expect(screen.queryByRole("button", { name: /Aktionen/ })).toBeNull();
+  });
+});
+
+describe("JournalPanel without a connection (offline mode)", () => {
+  afterEach(() => {
+    cleanup();
+    clearOfflineQueue();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps a new entry on the device, empties the field and shows it as waiting", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const props = setup({ offlineAuthor: "anna", entries: [] });
+
+    await add("Pegel 4,20 m");
+
+    expect(props.onAdd).not.toHaveBeenCalled();
+    expect(newEntryField()).toHaveValue("");
+    expect(screen.getByText("wartet auf Verbindung")).toBeInTheDocument();
+    expect(screen.getByText("Pegel 4,20 m")).toBeInTheDocument();
+  });
+
+  it("sends a new entry with its device data when online", async () => {
+    const props = setup({ offlineAuthor: "anna" });
+
+    await add("Neue Lage");
+
+    expect(props.onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Neue Lage" }),
+      { id: expect.any(String), recordedAt: null, author: "anna" },
+    );
+    expect(screen.queryByText("wartet auf Verbindung")).toBeNull();
   });
 });

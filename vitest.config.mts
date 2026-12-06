@@ -14,6 +14,7 @@ const browserTestsInTs = [
   "src/map/kml-layer.test.ts",
   "src/map/last-view-storage.test.ts",
   "src/journal/entry-route-storage.test.ts",
+  "src/journal/offline-queue.test.ts",
   "src/app/start-choice.test.ts",
 ];
 
