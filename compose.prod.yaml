@@ -45,7 +45,13 @@ services:
 
   app:
     <<: *einsatz
-    build: .
+    # EINSATZ_VERSION: Commit, aus dem das Image gebaut ist; setzt der
+    # Update-Dienst (deploy/aktualisieren.sh), die Seite „Aktualisierung“
+    # zeigt ihn an.
+    build:
+      context: .
+      args:
+        EINSATZ_VERSION: ${EINSATZ_VERSION:-}
     restart: unless-stopped
     command: ["serve"]
     depends_on:
@@ -73,6 +79,7 @@ services:
       - WEBAUTHN_ORIGINS=$WEBAUTHN_ORIGINS
       - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1}
       - PROXY_SECRET=$PROXY_SECRET
+      - UPDATE_DIR=/data/update
     networks:
       database_network:
       service_network:
@@ -87,6 +94,11 @@ services:
       # DATABASE_CA_DIR (Standard ./db-ca neben dieser Datei) ablegen und in
       # den URLs sslrootcert=/etc/einsatz/db-ca/ca.crt angeben.
       - ${DATABASE_CA_DIR:-./db-ca}:/etc/einsatz/db-ca:ro
+      # Updates aus dem Admin (siehe README, „Updates aus dem Admin“): Den
+      # Stand meldet der Update-Dienst des Hosts, die App liest ihn nur; in
+      # auftrag/ legt sie ihren Auftrag ab, mehr darf sie dort nicht.
+      - ./update/status:/data/update/status:ro
+      - ./update/auftrag:/data/update/auftrag
 
   # Sicherung auf Abruf, nicht Teil von `docker compose up` (Profil):
   #   docker compose -f compose.prod.yaml run --rm -T backup

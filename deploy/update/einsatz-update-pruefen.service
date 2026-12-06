@@ -1,0 +1,9 @@
+[Unit]
+Description=Einsatz: auf main nach einer neuen Version sehen
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@APP_DIR@/deploy/aktualisieren.sh pruefen
+TimeoutStartSec=5min

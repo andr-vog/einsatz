@@ -42,3 +42,4 @@ data
 secrets.prod.env
 .sops.yaml
 db-ca
+update

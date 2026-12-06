@@ -36,7 +36,8 @@ export type SystemLogKind =
   | "wiederherstellungscodes-erzeugt"
   | "wiederherstellungscode-genutzt"
   | "einstellung-geändert"
-  | "patientenauskunft";
+  | "patientenauskunft"
+  | "aktualisierung-angefordert";
 
 export interface SystemLogEntry {
   id: string;

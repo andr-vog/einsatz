@@ -1,0 +1,12 @@
+# Startet den Update-Dienst, sobald die App einen Auftrag ablegt
+# (Seite „Aktualisierung“ im Admin). Eingerichtet von
+# deploy/update-dienst-einrichten.sh; @APP_DIR@ setzt das Script ein.
+[Unit]
+Description=Einsatz: Auftrag aus dem Admin abholen
+
+[Path]
+DirectoryNotEmpty=@APP_DIR@/update/auftrag
+Unit=einsatz-update.service
+
+[Install]
+WantedBy=paths.target

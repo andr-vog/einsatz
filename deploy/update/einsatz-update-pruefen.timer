@@ -1,0 +1,10 @@
+[Unit]
+Description=Einsatz: stündlich nach einer neuen Version sehen
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
