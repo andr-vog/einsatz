@@ -7,6 +7,13 @@
 {$DOMAIN} {
 	# Ersetzt den HSTS-Header der App (der ohne includeSubDomains kommt).
 	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# Verrät nicht, welcher Proxy davor steht.
+	header -Server
+	header -Via
+
+	# TRACE/TRACK braucht niemand; die App antwortet darauf sonst mit 500.
+	@trace method TRACE TRACK
+	respond @trace 405
 
 	reverse_proxy einsatz:3000 {
 		# Live-Aktualisierungen (SSE) sofort durchreichen.
