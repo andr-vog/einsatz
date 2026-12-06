@@ -565,7 +565,8 @@ sudo bash /opt/einsatz/deploy/extern-sichern.sh status    # letzte Sicherung, Sn
 sudo bash /opt/einsatz/deploy/extern-sichern.sh pruefen   # Rücksicherungstest
 ```
 
-**Rücksicherungstest einmal im Monat und vor jedem größeren Update:**
+**Rücksicherungstest einmal im Monat** (cron, am 1. um 4:23) **und vor jedem
+größeren Update:**
 `pruefen` prüft beide Repositories (mit 5 % der Daten), holt die neueste
 Sicherung der App und alle Schlüssel in ein Wegwerf-Verzeichnis und öffnet sie
 im Image der App mit `AUTH_ENCRYPTION_KEY` (`backup verify`, `npm run
@@ -573,10 +574,35 @@ patient:keys -- verify`). Danach ist das Verzeichnis wieder weg. Eine
 Warnung zur Zahl der Schlüssel heißt nur, dass seit der letzten externen
 Sicherung ein Rahmeneinsatz einen Schlüssel bekam.
 
-Eine gescheiterte externe Sicherung meldet niemand von selbst: Sie steht in
-`/var/log/einsatz-extern-sichern.log`, und `status` nennt die letzte
-erfolgreiche. `patientenprotokoll-einschalten.sh` verweigert das Einschalten,
-wenn sie älter als zwei Stunden ist.
+Sicherung und Prüfung schreiben nach `/var/log/einsatz-extern-sichern.log`; `status` nennt
+den letzten erfolgreichen Lauf. `patientenprotokoll-einschalten.sh`
+verweigert das Einschalten, wenn die letzte externe Sicherung älter als zwei
+Stunden ist. Die stündliche Sicherung gilt außerdem nur dann als gelungen,
+wenn die neueste Sicherung der App höchstens zwei Stunden alt ist; sonst
+schöbe sie nur alte Stände weg.
+
+**Melden, wenn etwas ausbleibt oder scheitert**, über
+[healthchecks.io](https://healthchecks.io) (kostenloser Tarif reicht) oder
+eine eigene Instanz. Dort zwei Checks anlegen:
+
+| Check | Schedule | Grace Time |
+| ----- | -------- | ---------- |
+| Einsatz: externe Sicherung | Cron `47 * * * *`, Zeitzone Europe/Berlin | 30 Minuten |
+| Einsatz: Rücksicherungstest | Cron `23 4 1 * *`, Zeitzone Europe/Berlin | 1 Stunde |
+
+Dann die beiden Ping-URLs eintragen (sie stehen nur in
+`/etc/einsatz/extern-sichern.env`, nicht im Repository):
+
+```sh
+sudo bash /opt/einsatz/deploy/extern-sichern.sh healthchecks \
+  https://hc-ping.com/<uuid-sicherung> https://hc-ping.com/<uuid-pruefung>
+sudo bash /opt/einsatz/deploy/extern-sichern.sh cron   # Monatsprüfung in cron, falls noch nicht da
+```
+
+Jeder Lauf meldet Start, Ende und Exit-Code; bei einem Fehler steht das Ende
+der Ausgabe im Check. Bleibt ein Lauf aus (Server aus, cron kaputt), meldet
+healthchecks.io das nach der Grace Time. Ist healthchecks.io nicht
+erreichbar, läuft die Sicherung trotzdem.
 
 **Nach einem Ausfall des Servers** (neuer Server, `server-einrichten.sh`
 gelaufen, `AUTH_ENCRYPTION_KEY` aus dem Passwort-Manager in die neue `.env`):

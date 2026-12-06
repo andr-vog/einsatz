@@ -23,6 +23,10 @@
 #   extern-sichern.sh status      letzte erfolgreiche Sicherung, Snapshots
 #   extern-sichern.sh cron        nur cron einrichten (nach einer
 #        Wiederherstellung auf einem neuen Server, siehe README)
+#   extern-sichern.sh healthchecks SICHERN-URL PRUEFEN-URL
+#        Ping-URLs von healthchecks.io (oder einer eigenen Instanz) für die
+#        stündliche Sicherung und den monatlichen Rücksicherungstest; meldet
+#        Start, Erfolg und Fehler samt dem Ende der Ausgabe. "" schaltet aus.
 #
 # Voraussetzung in der Hetzner-Konsole (Storage Box → Einstellungen):
 # „SSH-Support“ an. „Externe Erreichbarkeit“ bleibt aus: Der Server steht
@@ -164,10 +168,12 @@ EOF
 }
 
 install_cron() {
-  say "Stündlich per cron, 30 Minuten nach der Sicherung der App"
+  say "cron: stündlich sichern (:47), am 1. jedes Monats um 4:23 prüfen"
   cat > /etc/cron.d/einsatz-extern-sichern <<EOF
 # Externe Sicherung auf die Storage Box, siehe deploy/extern-sichern.sh.
 47 * * * * root $APP_DIR/deploy/extern-sichern.sh sichern >> /var/log/einsatz-extern-sichern.log 2>&1
+# Rücksicherungstest einmal im Monat.
+23 4 1 * * root $APP_DIR/deploy/extern-sichern.sh pruefen >> /var/log/einsatz-extern-sichern.log 2>&1
 EOF
   cat > /etc/logrotate.d/einsatz-extern-sichern <<'EOF'
 /var/log/einsatz-extern-sichern.log {
@@ -243,6 +249,57 @@ cmd_sichern() {
   fi
   date '+%Y-%m-%d %H:%M:%S' > "$OK_FILE"
   echo "--- fertig"
+}
+
+# Die externe Sicherung kann durchlaufen, obwohl die Sicherung der App seit
+# Stunden scheitert; dann schiebt sie nur alte Stände weg. Darum gilt der
+# Lauf aus cron nur, wenn die neueste Sicherung der App höchstens 2 h alt ist.
+sichern_aus_cron() {
+  cmd_sichern
+  local backups
+  backups="$(volume_dir "${SICHERUNGEN_DIR:-}" backups)"
+  [ -n "$(find "$backups" -mindepth 1 -maxdepth 1 -type d -name 'einsatz-*' ! -name '*.unfertig' -mmin -120 -print -quit)" ] ||
+    die "die neueste Sicherung der App ist älter als 2 Stunden; siehe /var/log/einsatz-backup.log"
+}
+
+# ----------------------------------------------------------- healthchecks ---
+
+cmd_healthchecks() {
+  [ $# -eq 2 ] || die "Aufruf: $0 healthchecks SICHERN-URL PRUEFEN-URL (\"\" schaltet einen aus)"
+  load_conf
+  local url
+  for url in "$1" "$2"; do
+    [ -z "$url" ] || [[ "$url" =~ ^https://[A-Za-z0-9./_:-]+$ ]] || die "keine https-URL: $url"
+  done
+  sed -i '/^HC_SICHERN=/d; /^HC_PRUEFEN=/d' "$CONF"
+  printf 'HC_SICHERN=%s\nHC_PRUEFEN=%s\n' "$1" "$2" >> "$CONF"
+  for url in "$1" "$2"; do
+    [ -z "$url" ] || curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "eingerichtet auf $(hostname)" "$url/log" ||
+      die "$url antwortet nicht"
+  done
+  echo "Eingetragen in $CONF; je eine Testmeldung als Log-Eintrag geschickt."
+}
+
+# Führt ein Kommando aus und meldet es an eine Ping-URL von healthchecks.io:
+# /start vorher, danach /<Exit-Code> mit den letzten 10 kB der Ausgabe. Eine
+# nicht erreichbare Ping-URL hält die Sicherung nie auf.
+with_ping() {
+  local url="$1"
+  shift
+  if [ -z "$url" ]; then
+    "$@"
+    return
+  fi
+  local log rc
+  log="$(mktemp)"
+  curl -fsS -m 10 --retry 3 -o /dev/null "$url/start" || true
+  set +e
+  ("$@") 2>&1 | tee "$log"
+  rc=${PIPESTATUS[0]}
+  set -e
+  tail -c 10000 "$log" | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$url/$rc" || true
+  rm -f "$log"
+  return "$rc"
 }
 
 # ---------------------------------------------------------------- pruefen ---
@@ -325,8 +382,9 @@ cmd_status() {
 
 case "${1:-}" in
   einrichten) shift; cmd_einrichten "$@" ;;
-  sichern) cmd_sichern ;;
-  pruefen) cmd_pruefen ;;
+  sichern) load_conf; with_ping "${HC_SICHERN:-}" sichern_aus_cron ;;
+  pruefen) load_conf; with_ping "${HC_PRUEFEN:-}" cmd_pruefen ;;
+  healthchecks) shift; cmd_healthchecks "$@" ;;
   status) cmd_status ;;
   cron) load_conf; install_cron ;;
   -h | --help | "") usage ;;
