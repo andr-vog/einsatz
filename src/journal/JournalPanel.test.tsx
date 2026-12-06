@@ -299,6 +299,85 @@ describe("JournalPanel – Korrigieren", () => {
   });
 });
 
+describe("JournalPanel – Antworten", () => {
+  it("fills Neuer Eintrag with Von and An swapped and the Weg, focusing the text", async () => {
+    setup({
+      entries: [
+        entry({ sender: "UHSt 2", recipient: "EAL", channel: "Telefon" }),
+      ],
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Antworten auf Eintrag #1" }),
+    );
+
+    expect(routeField("Von")).toHaveValue("EAL");
+    expect(routeField("An")).toHaveValue("UHSt 2");
+    expect(channelSelect()).toHaveDisplayValue("Telefon");
+    expect(newEntryField()).toHaveFocus();
+  });
+});
+
+describe("JournalPanel – Gesprächspartner", () => {
+  const entries = [
+    entry({ id: "e1", number: 1, text: "RTW frei", ...ROUTED }),
+    entry({
+      id: "e2",
+      number: 2,
+      text: "Pegel steigt",
+      sender: "Leitstelle",
+      recipient: "eal",
+    }),
+    entry({ id: "e3", number: 3, text: "Notiz ohne Partner" }),
+  ];
+  const partnerFilter = () =>
+    screen.getByRole("combobox", { name: "Gesprächspartner" });
+  const shownTexts = () =>
+    ["RTW frei", "Pegel steigt", "Notiz ohne Partner"].filter((text) =>
+      screen.queryByText(text),
+    );
+
+  async function filterBy(name: string) {
+    await userEvent.click(partnerFilter());
+    await userEvent.click(await screen.findByRole("option", { name }));
+  }
+
+  it("offers each Von and An of the entries once", async () => {
+    setup({ entries });
+
+    await userEvent.click(partnerFilter());
+
+    expect(
+      within(await screen.findByRole("listbox"))
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["EAL", "Leitstelle", "UHSt 2"]);
+  });
+
+  it("shows only the entries from or to the chosen one, in any case", async () => {
+    setup({ entries });
+
+    await filterBy("EAL");
+    expect(shownTexts()).toEqual(["RTW frei", "Pegel steigt"]);
+
+    await filterBy("UHSt 2");
+    expect(shownTexts()).toEqual(["RTW frei"]);
+  });
+
+  it("shows all entries again once cleared", async () => {
+    setup({ entries });
+    await filterBy("UHSt 2");
+
+    await userEvent.click(screen.getByLabelText("Filter aufheben"));
+
+    expect(shownTexts()).toEqual([
+      "RTW frei",
+      "Pegel steigt",
+      "Notiz ohne Partner",
+    ]);
+  });
+});
+
 describe("JournalPanel – Annullieren", () => {
   it("asks for confirmation before annulling and annuls only once confirmed", async () => {
     const props = setup();

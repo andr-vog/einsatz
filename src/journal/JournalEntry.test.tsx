@@ -245,3 +245,46 @@ describe("JournalEntry", () => {
     expect(screen.queryByText(/^annulliert/)).toBeNull();
   });
 });
+
+describe("JournalEntry – Antworten", () => {
+  const replyButton = () =>
+    screen.queryByRole("button", { name: "Antworten auf Eintrag #1" });
+
+  function setupReply(over: Partial<JournalEntryView> = {}, readOnly = false) {
+    const onReply = vi.fn();
+    render(
+      <JournalEntry
+        entry={entry({ ...ROUTED, ...over })}
+        onOpenCorrection={vi.fn()}
+        onOpenAnnulConfirmation={vi.fn()}
+        onReply={onReply}
+        readOnly={readOnly}
+      />,
+    );
+    return onReply;
+  }
+
+  it("answers an entry with Von or An on a tap", async () => {
+    const onReply = setupReply();
+
+    await userEvent.click(replyButton() as HTMLElement);
+
+    expect(onReply).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["without Von and An", { sender: null, recipient: null }, false],
+    ["annulled", { state: "annulliert" as const }, false],
+    ["in a closed ETB", {}, true],
+  ])("offers no answer to an entry %s", (_, over, readOnly) => {
+    setupReply(over, readOnly);
+
+    expect(replyButton()).toBeNull();
+  });
+
+  it("offers no answer without onReply", () => {
+    setup(ROUTED);
+
+    expect(replyButton()).toBeNull();
+  });
+});

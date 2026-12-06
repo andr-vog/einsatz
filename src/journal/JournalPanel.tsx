@@ -1,13 +1,18 @@
 "use client";
 
-import { Checkbox, Stack, Text } from "@mantine/core";
+import { Checkbox, Group, Select, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { type Ref, useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
-import { EntryForm } from "@/journal/EntryForm";
+import { EntryForm, type PresetRoute } from "@/journal/EntryForm";
 import { DEFAULT_CHANNEL } from "@/journal/EntryRouteFields";
-import { type EntryContent, NO_ROUTE } from "@/journal/entry-route";
+import {
+  correspondentKey,
+  type EntryContent,
+  NO_ROUTE,
+  sameCorrespondent,
+} from "@/journal/entry-route";
 import { isAutomaticEntry } from "@/journal/entry-type";
 import {
   JournalEntry,
@@ -61,11 +66,27 @@ export function JournalPanel({
     entryId: string;
     message: string;
   } | null>(null);
+  const [partner, setPartner] = useState<string | null>(null);
+  const [presetRoute, setPresetRoute] = useState<PresetRoute>();
   const memory = useEntryRouteMemory(frameOperationId);
 
-  const shown = hideAuto
-    ? entries.filter((e) => !isAutomaticEntry(e.type))
-    : entries;
+  const shown = entries.filter(
+    (e) =>
+      !(hideAuto && isAutomaticEntry(e.type)) &&
+      (partner === null ||
+        sameCorrespondent(partner, e.sender) ||
+        sameCorrespondent(partner, e.recipient)),
+  );
+
+  const reply = (entry: JournalEntryView) =>
+    setPresetRoute((current) => ({
+      route: {
+        sender: entry.recipient,
+        recipient: entry.sender,
+        channel: entry.channel,
+      },
+      seq: (current?.seq ?? 0) + 1,
+    }));
   const scroll = useScrollToEnd(visible, entries.at(-1)?.id);
 
   // Am Handy steht die Meldung mit „Eintrag hinzufügen" darunter im Bild.
@@ -123,11 +144,25 @@ export function JournalPanel({
   return (
     // Lange Wörter umbrechen statt waagerecht zu scrollen (360 px).
     <Stack className="journal-panel" style={{ overflowWrap: "break-word" }}>
-      <Checkbox
-        label="Automatische ausblenden"
-        checked={hideAuto}
-        onChange={(e) => setHideAuto(e.currentTarget.checked)}
-      />
+      <Group gap="sm" justify="space-between">
+        <Checkbox
+          label="Automatische ausblenden"
+          checked={hideAuto}
+          onChange={(e) => setHideAuto(e.currentTarget.checked)}
+        />
+        <Select
+          size="xs"
+          aria-label="Gesprächspartner"
+          placeholder="Gesprächspartner"
+          searchable
+          clearable
+          clearButtonProps={{ "aria-label": "Filter aufheben" }}
+          data={partnersOf(entries, correspondents)}
+          value={partner}
+          onChange={setPartner}
+          w={180}
+        />
+      </Group>
 
       <Stack gap="sm" className="journal-entries">
         {hideAuto && shown.length === 0 && entries.length > 0 && (
@@ -143,6 +178,7 @@ export function JournalPanel({
             readOnly={readOnly}
             onOpenCorrection={() => openCorrection(entry.id)}
             onOpenAnnulConfirmation={() => openAnnulConfirmation(entry)}
+            onReply={() => reply(entry)}
             correction={
               editingId === entry.id && (
                 <EntryForm
@@ -184,6 +220,7 @@ export function JournalPanel({
             correspondents={correspondents}
             lastUsed={memory.remembered}
             presetChannel={memory.remembered.channel}
+            presetRoute={presetRoute}
             submitLabel="Eintrag hinzufügen"
             onSubmit={addEntry}
             error={newEntryError}
@@ -207,5 +244,31 @@ export function JournalPanel({
         </ConfirmationModal>
       )}
     </Stack>
+  );
+}
+
+/**
+ * Von und An der gültigen Einträge, je Gesprächspartner einmal, in der
+ * Schreibweise der Gesprächspartner des Rahmeneinsatzes, sonst der ersten.
+ */
+function partnersOf(
+  entries: JournalEntryView[],
+  correspondents: string[],
+): string[] {
+  const partners = new Map<string, string>();
+  for (const e of entries) {
+    if (e.state !== "gueltig") continue;
+    for (const party of [e.sender, e.recipient]) {
+      if (!party) continue;
+      const key = correspondentKey(party);
+      if (partners.has(key)) continue;
+      partners.set(
+        key,
+        correspondents.find((c) => correspondentKey(c) === key) ?? party,
+      );
+    }
+  }
+  return [...partners.values()].toSorted((a, b) =>
+    a.localeCompare(b, "de", { sensitivity: "base" }),
   );
 }
