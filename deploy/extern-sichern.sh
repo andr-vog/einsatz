@@ -7,6 +7,9 @@
 #   einsatz-schluessel   das Volume einsatz_patient-keys (die Schlüssel der
 #                        Patientenprotokolle, je Rahmeneinsatz einer)
 #
+# Läuft Traccar auf dem Server (deploy/traccar.sh), kommt dessen Datenbank als
+# pg_dump mit ins Repository einsatz-sicherungen (Tag traccar).
+#
 # Aufbewahrt werden 30 Tage. Die Schlüssel bewusst nicht länger: Ein nach
 # 10 Jahren vernichteter Schlüssel ist erst weg, wenn er in keiner Sicherung
 # mehr steckt (siehe README, „Patientenprotokoll: Schlüssel“).
@@ -40,6 +43,8 @@ STATE_DIR="${EINSATZ_STATE_DIR:-/var/lib/einsatz}"
 OK_FILE="$STATE_DIR/extern-sichern.ok"
 SECRETS_FILE="${SECRETS_FILE:-/root/einsatz-storagebox-geheimnisse.txt}"
 COMPOSE_PROJECT="${COMPOSE_PROJECT:-einsatz}"
+TRACCAR_DIR="${TRACCAR_DIR:-/opt/traccar}"
+TRACCAR_DUMP_DIR="${TRACCAR_SICHERUNG_DIR:-/var/lib/einsatz/traccar}"
 KEEP="30d"
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -220,6 +225,8 @@ EOF
 
 # --------------------------------------------------------------- sichern ---
 
+traccar_here() { [ -f "$TRACCAR_DIR/compose.yaml" ]; }
+
 # Nie zwei restic-Läufe gleichzeitig: `check` sperrt das Repository.
 lock() {
   exec 9> "$STATE_DIR/lock"
@@ -239,6 +246,10 @@ cmd_sichern() {
   # und halbfertige Schlüsseldateien (.….tmp) gehören nicht dazu.
   repo sicherungen backup --host einsatz --tag einsatz --exclude '*.unfertig' "$backups"
   repo schluessel backup --host einsatz --tag einsatz --exclude '.*.tmp' "$keys"
+  if traccar_here; then
+    bash "$APP_DIR/deploy/traccar.sh" sichern
+    repo sicherungen backup --host einsatz --tag traccar --exclude '.*.tmp' "$TRACCAR_DUMP_DIR"
+  fi
 
   # Einmal am Tag aufräumen: alles älter als 30 Tage weg, auch aus dem
   # Speicher der Storage Box.
@@ -321,13 +332,13 @@ cmd_pruefen() {
 
   say "Neueste Sicherung der App zurückholen"
   local newest
-  newest="$(repo sicherungen ls --host einsatz latest "$backups" |
+  newest="$(repo sicherungen ls --host einsatz --path "$backups" latest "$backups" |
     sed -n "s|^$backups/\(einsatz-[^/]*\)\$|\1|p" | grep -v '\.unfertig$' | sort | tail -n 1)"
   [ -n "$newest" ] || die "keine Sicherung im Repository"
-  repo sicherungen restore --host einsatz "latest:$backups/$newest" --target "$work/sicherungen/$newest"
+  repo sicherungen restore --host einsatz --path "$backups" "latest:$backups/$newest" --target "$work/sicherungen/$newest"
 
   say "Schlüssel der Patientenprotokolle zurückholen"
-  repo schluessel restore --host einsatz "latest:$keys" --target "$work/schluessel"
+  repo schluessel restore --host einsatz --path "$keys" "latest:$keys" --target "$work/schluessel"
 
   # Die App läuft als UID 1000. restic stellt Besitzer und Rechte der Dateien
   # wieder her, legt aber die Zielverzeichnisse selbst als root mit 0700 an
@@ -344,6 +355,18 @@ cmd_pruefen() {
     run_in_app "$work/sicherungen" /pruefung npm run -s backup -- verify "$newest"
     say "Schlüssel mit AUTH_ENCRYPTION_KEY öffnen"
     run_in_app "$work/schluessel" /pruefung npm run -s patient:keys -- verify /pruefung
+  fi
+
+  if traccar_here; then
+    say "Sicherung von Traccar zurückholen und lesen"
+    repo sicherungen restore --host einsatz --path "$TRACCAR_DUMP_DIR" "latest:$TRACCAR_DUMP_DIR" --target "$work/traccar"
+    if [ -n "${PRUEFEN_OHNE_DOCKER:-}" ]; then
+      [ -s "$work/traccar/traccar.dump" ] || die "traccar.dump fehlt in der Sicherung"
+    else
+      docker run --rm -i --network none postgres:18 pg_restore --list < "$work/traccar/traccar.dump" | grep -q 'TABLE public tc_devices' ||
+        die "traccar.dump aus der Sicherung ist nicht lesbar"
+      echo "traccar.dump lesbar."
+    fi
   fi
 
   local live restored

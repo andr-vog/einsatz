@@ -439,6 +439,44 @@ sperrt ein verlorenes Gerät sofort. Ein erneuter Lauf von
 dann in der Hetzner-Firewall TCP 22 wieder erlauben. Ohne Notfall-Passwort:
 Hetzner-Oberfläche → Rescue → „Root-Passwort zurücksetzen“, dann wie eben.
 
+### Traccar auf demselben Server
+
+[deploy/traccar.sh](deploy/traccar.sh) betreibt Traccar neben der App, in
+`/opt/traccar` mit eigener Postgres-Datenbank (Netz `traccar_db` ohne Weg
+nach draußen). Traccar teilt nur mit Caddy ein Netz (`traccar_network`) und
+erreicht die App nicht. Caddy stellt unter einer eigenen Subdomain die
+Weboberfläche bereit und nimmt dort auch die Positionen der
+Traccar-Client-App (Protokoll OsmAnd) per HTTPS an; die App spricht Traccar
+über Caddy im Docker-Netz an (`TRACCAR_URL=http://traccar-intern:8082`, dazu
+`TRACCAR_ALLOW_HTTP=true`), der Weg verlässt den Server nicht.
+
+- `sudo bash /opt/einsatz/deploy/traccar.sh einrichten --domain traccar.example.org`
+  legt alles an, startet Traccar, legt einen Admin und den nur lesenden
+  Benutzer `einsatz-app` an und schaltet die Registrierung aus. Zugangsdaten
+  stehen danach in `/root/traccar-geheimnisse.txt`. Ältere Fassungen von
+  `compose.yaml` und `Caddyfile` in `/opt/infra` ersetzt es durch die aus
+  dem Repository (die alte bleibt als `….vorher-DATUM`).
+- **Ports:** Tracker senden an einen Port je Protokoll. `… protokolle
+  teltonika,gt06` öffnet genau diese und schließt alle anderen; ohne Liste
+  zeigt es den Stand. Docker veröffentlicht Ports an ufw vorbei, darum
+  veröffentlicht Compose nur diese (`/opt/traccar/compose.override.yaml`,
+  vom Script geschrieben). In der Hetzner-Firewall dieselben Ports (TCP und
+  UDP) freigeben.
+- **Umzug:** `… uebernehmen --von https://traccar.alt.example.org` holt
+  Gruppen und Geräte über die API des alten Servers (ohne Verlauf) und zeigt,
+  welche Protokolle die Geräte dort benutzt haben. Den Verlauf mitnehmen geht
+  nur von einem Traccar mit Postgres: dort `pg_dump -Fc`, hier
+  `… zurueckspielen DATEI --ja`.
+- **Sicherung:** `deploy/extern-sichern.sh sichern` sichert stündlich auch
+  die Datenbank von Traccar (`pg_dump` nach `/var/lib/einsatz/traccar`,
+  Repository `einsatz-sicherungen`, Tag `traccar`); `pruefen` liest sie zur
+  Probe zurück. Wiederherstellen: Datei mit restic zurückholen, dann
+  `… zurueckspielen`.
+- Neue Geräte der App zeigen: `… app-rechte` (oder das Gerät einer Gruppe
+  geben, die `einsatz-app` schon sieht).
+- Die Weboberfläche ist öffentlich: Für jeden Benutzer mit Schreibrechten in
+  Traccar die Zwei-Faktor-Anmeldung einschalten (Konto → Einstellungen).
+
 ### Reverse-Proxy: HTTP/2 und Live-Verbindungen
 
 Jede offene Lageansicht und jedes Kartenfenster hält eine Live-Verbindung
