@@ -224,6 +224,9 @@ export function LageansichtShell({
         {frameOperationLog && (
           <Menu.Item onClick={log.open}>Technisches Protokoll</Menu.Item>
         )}
+        <Menu.Item component={Link} href="/">
+          Zur allgemeinen Lagekarte
+        </Menu.Item>
         <Menu.Item component={Link} href="/rahmeneinsaetze">
           Zurück zu Rahmeneinsätze
         </Menu.Item>
