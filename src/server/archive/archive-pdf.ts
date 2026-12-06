@@ -2,7 +2,15 @@ import { join } from "node:path";
 import PDFDocument from "pdfkit";
 import { formatEntryRoute } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
+import { formatDecimalDegrees } from "@/map/coordinates";
 import { formatStrength } from "@/strength/strength";
+import {
+  distanceMeters,
+  formatDistance,
+  type Track,
+  trackColor,
+  trackLength,
+} from "@/tracks/track";
 import type {
   ArchiveContent,
   ArchiveEntry,
@@ -130,6 +138,12 @@ export async function renderArchivePdf(
     heading(doc, "Bereitstellungsräume");
     for (const room of content.stagingRooms) stagingRoom(doc, room);
   }
+  if (content.tracks.length > 0) {
+    doc.addPage();
+    heading(doc, "Fahrzeugbewegungen");
+    trackSketch(doc, content.tracks);
+    trackTable(doc, content.tracks);
+  }
   if (!interim) technicalLog(doc, content);
 
   footer(
@@ -254,6 +268,113 @@ function stagingRoom(doc: PDFKit.PDFDocument, room: ArchiveStagingRoom): void {
       0.5,
     );
   }
+}
+
+const SKETCH_HEIGHT = 330;
+
+/**
+ * Die Spuren als Skizze ohne Kartenhintergrund, flächentreu genug für ein
+ * Einsatzgebiet (Länge mit dem Kosinus der mittleren Breite gestaucht), mit
+ * Maßstab. Jede Spur in ihrer Farbe, ihr Ende als Punkt.
+ */
+function trackSketch(doc: PDFKit.PDFDocument, tracks: Track[]): void {
+  const points = tracks.flatMap((t) => t.points);
+  const lats = points.map((p) => p.lat);
+  const lngs = points.map((p) => p.lng);
+  const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const squeeze = Math.cos((midLat * Math.PI) / 180);
+  const minX = Math.min(...lngs) * squeeze;
+  const maxX = Math.max(...lngs) * squeeze;
+  const minY = Math.min(...lats);
+  const maxY = Math.max(...lats);
+  const width = doc.page.width - 2 * MARGIN;
+  const top = doc.y;
+  const pad = 12;
+  // Grad je Punkt; ohne Ausdehnung (ein einziger Punkt) etwa 1 km im Bild.
+  const span = Math.max(maxX - minX, maxY - minY, 0.01);
+  const scale = Math.min(
+    (width - 2 * pad) / span,
+    (SKETCH_HEIGHT - 2 * pad) / span,
+  );
+  const offsetX = MARGIN + (width - (maxX - minX) * scale) / 2;
+  const offsetY = top + (SKETCH_HEIGHT - (maxY - minY) * scale) / 2;
+  const at = (p: { lat: number; lng: number }): [number, number] => [
+    offsetX + (p.lng * squeeze - minX) * scale,
+    offsetY + (maxY - p.lat) * scale,
+  ];
+
+  doc.save();
+  doc.rect(MARGIN, top, width, SKETCH_HEIGHT).lineWidth(0.5).stroke(DIMMED);
+  tracks.forEach((track, index) => {
+    const color = trackColor(index);
+    const [first, ...rest] = track.points.map(at);
+    doc.lineWidth(1.5).lineJoin("round").lineCap("round");
+    doc.moveTo(...first);
+    for (const point of rest) doc.lineTo(...point);
+    if (rest.length > 0) doc.stroke(color);
+    doc.circle(...(rest.at(-1) ?? first), 2.5).fill(color);
+  });
+
+  // Maßstab: eine runde Länge, etwa ein Viertel der Breite.
+  const metresPerPoint =
+    distanceMeters({ lat: midLat, lng: 0 }, { lat: midLat + 1, lng: 0 }) /
+    scale;
+  const target = (width / 4) * metresPerPoint;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const bar =
+    [5, 2, 1].map((f) => f * magnitude).find((m) => m <= target) ?? magnitude;
+  const barWidth = bar / metresPerPoint;
+  const barY = top + SKETCH_HEIGHT - 10;
+  doc
+    .moveTo(MARGIN + 8, barY)
+    .lineTo(MARGIN + 8 + barWidth, barY)
+    .lineWidth(2)
+    .stroke(BLACK);
+  doc
+    .font(REGULAR)
+    .fontSize(8)
+    .fillColor(BLACK)
+    .text(formatDistance(bar), MARGIN + 12 + barWidth, barY - 4, {
+      lineBreak: false,
+    });
+  doc.restore();
+  doc.x = MARGIN;
+  doc.y = top + SKETCH_HEIGHT + 10;
+}
+
+/** Je Spur: Farbe, Name, Gerät, erster und letzter Punkt, Strecke. */
+function trackTable(doc: PDFKit.PDFDocument, tracks: Track[]): void {
+  tracks.forEach((track, index) => {
+    const first = track.points[0];
+    const last = track.points.at(-1) ?? first;
+    if (doc.y > doc.page.height - MARGIN - FOOTER_HEIGHT - 60) doc.addPage();
+    const y = doc.y;
+    doc.rect(MARGIN, y + 2, 10, 6).fill(trackColor(index));
+    doc
+      .font(BOLD)
+      .fontSize(10)
+      .fillColor(BLACK)
+      .text(track.label, MARGIN + 16, y, { continued: true })
+      .font(REGULAR)
+      .fillColor(DIMMED)
+      .text(
+        `  Traccar-Gerät ${track.traccarDeviceId} · ${formatDistance(trackLength(track.points))} · ${track.points.length} Punkte`,
+      );
+    fields(
+      doc,
+      [
+        [
+          "Erste Position",
+          `${archiveTime(first.at)} ${formatDecimalDegrees(first)}`,
+        ],
+        [
+          "Letzte Position",
+          `${archiveTime(last.at)} ${formatDecimalDegrees(last)}`,
+        ],
+      ],
+      0.5,
+    );
+  });
 }
 
 function fields(

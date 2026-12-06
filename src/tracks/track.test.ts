@@ -4,6 +4,8 @@ import {
   formatDistance,
   isTrackStep,
   MAX_TRACK_GAP_MS,
+  TRACK_COLORS,
+  trackColor,
   trackLength,
 } from "./track";
 
@@ -76,5 +78,12 @@ describe("formatDistance", () => {
   it("shows metres below one kilometre and kilometres above", () => {
     expect(formatDistance(849.6)).toBe("850 m");
     expect(formatDistance(12_345)).toBe("12,3 km");
+  });
+});
+
+describe("trackColor", () => {
+  it("starts over after the last colour", () => {
+    expect(trackColor(0)).toBe(TRACK_COLORS[0]);
+    expect(trackColor(TRACK_COLORS.length + 1)).toBe(TRACK_COLORS[1]);
   });
 });
