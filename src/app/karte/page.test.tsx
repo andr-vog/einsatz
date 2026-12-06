@@ -40,9 +40,14 @@ beforeEach(async () => {
 expectPageRequiresLogin(KarteWartetPage, { actAs });
 
 describe("Kartenfenster without Rahmeneinsatz", () => {
-  it("waits for the main window, also for Mitarbeit", async () => {
+  it("shows the Lagekarte and follows the main window, also for Mitarbeit", async () => {
     await actAs("mitarbeit");
-    const page = (await KarteWartetPage()) as { type: unknown };
+    const page = (await KarteWartetPage()) as {
+      type: unknown;
+      props: { map: { tileUrl: string; newIncident: unknown } };
+    };
     expect(page.type).toBe(MapWindowWaiting);
+    expect(page.props.map.tileUrl).toBe("/kacheln/{source}/{z}/{x}/{y}.png");
+    expect(page.props.map.newIncident).toBeNull();
   });
 });

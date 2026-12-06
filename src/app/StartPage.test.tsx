@@ -27,6 +27,31 @@ const tiles = () =>
     .map((tile) => tile.textContent);
 
 describe("StartPage", () => {
+  it("opens the Lagekarte in a second window", async () => {
+    const mapWindow = {
+      location: { href: "about:blank" },
+      focus: vi.fn(),
+    };
+    const open = vi
+      .spyOn(window, "open")
+      .mockReturnValue(mapWindow as unknown as Window);
+    setup();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Lagekarte in zweitem Fenster" }),
+    );
+
+    expect(open).toHaveBeenCalledWith("", "einsatz-karte");
+    expect(mapWindow.location.href).toBe("/karte");
+    open.mockRestore();
+  });
+
+  it("marks the start of this tab as made", () => {
+    sessionStorage.clear();
+    setup();
+    expect(sessionStorage.getItem("einsatz:startGewaehlt")).toBe("1");
+  });
+
   it("lets an admin open the Datenversorgung", () => {
     setup({ isAdmin: true });
     expect(
