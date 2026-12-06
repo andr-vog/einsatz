@@ -11,6 +11,7 @@ import {
   type RoomDeviceItem,
   RoomDevicesDialog,
 } from "@/staging/RoomDevicesDialog";
+import type { UhsOccupancyView } from "@/uhs/uhs-section";
 import { NameForm } from "./NameForm";
 import { CorrectionForm, ReportForm, valuesOf } from "./ReportForms";
 import { runAction } from "./run-action";
@@ -40,6 +41,10 @@ export interface StationView {
   roomHref?: string;
   /** Das verknüpfte Kartenzeichen, sonst null. */
   mapSymbolId?: string | null;
+  /** Bei einer UHS: ihre Belegung in Zahlen (Spezifikation 22). */
+  uhs?: UhsOccupancyView;
+  /** Bei einer UHS: wo die Belegungstafeln stehen. */
+  boardHref?: string;
   reports: StrengthReportView[];
 }
 
@@ -285,7 +290,8 @@ export function StrengthPanel({
                   }}
                   symbol={
                     onLinkStationSymbol &&
-                    station.kind === "bereitstellungsraum"
+                    (station.kind === "bereitstellungsraum" ||
+                      station.kind === "uhs")
                       ? {
                           label:
                             symbols.find((s) => s.id === station.mapSymbolId)
@@ -418,7 +424,11 @@ function SymbolLinkForm({
             ? "Kartenzeichen wählen"
             : "Noch kein Kartenzeichen"
         }
-        description="Am Kartenzeichen steht dann die Zahl der Fahrzeuge im Raum."
+        description={
+          station.kind === "uhs"
+            ? "Am Kartenzeichen stehen dann die Zahl der Patienten und die freien Plätze."
+            : "Am Kartenzeichen steht dann die Zahl der Fahrzeuge im Raum."
+        }
         data={symbols.map((s) => ({ value: s.id, label: s.label }))}
         value={chosen}
         onChange={setChosen}

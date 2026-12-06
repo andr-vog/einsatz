@@ -27,6 +27,7 @@ import { StrengthFigures } from "@/strength/StrengthFigures";
 import { berlinTimeOfDay, totalPersonsOf } from "@/strength/strength";
 import { isTotalStale } from "@/strength/total";
 import { formatBerlinShort } from "@/time/berlin-clock";
+import { type UhsStationOccupancy, uhsSummary } from "@/uhs/uhs-section";
 import { fmsStatusText, isFmsStatus } from "@/vehicles/fms";
 import { StatusBadge } from "@/vehicles/VehiclePanel";
 
@@ -39,6 +40,8 @@ export type MobileSituationViewProps = ReadOnlySituationMapData &
     situation: MobileSituation;
     /** Zahl der Patientenprotokolle; null ohne Patientenprotokoll. */
     patients: { open: number; total: number } | null;
+    /** Je UHS die Belegung in Zahlen (Spezifikation 22); leer ohne. */
+    uhs?: UhsStationOccupancy[];
   };
 
 type Sheet = "einsaetze" | "kraefte" | null;
@@ -53,6 +56,7 @@ export function MobileSituationView({
   exercise = false,
   situation,
   patients,
+  uhs = [],
   ...map
 }: MobileSituationViewProps) {
   const focus = useMapFocus(map.frameOperationDefaultView);
@@ -64,7 +68,7 @@ export function MobileSituationView({
       basePath="/m"
       focus={focus}
       onSelect={(target) => focus.jumpTo(target.lat, target.lng)}
-      homeButtonBottom={patients ? 164 : 136}
+      homeButtonBottom={(patients ? 164 : 136) + 24 * uhs.length}
     >
       <Paper
         pos="absolute"
@@ -93,6 +97,11 @@ export function MobileSituationView({
               {`Patienten: ${patients.open} in Versorgung, ${patients.total} gesamt`}
             </Text>
           )}
+          {uhs.map((u) => (
+            <Text key={u.name} c="dark.9" truncate>
+              {`${u.name}: ${uhsSummary(u)}`}
+            </Text>
+          ))}
           <Group gap="xs" wrap="nowrap">
             <Button
               component={Link}

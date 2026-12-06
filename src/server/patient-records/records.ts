@@ -761,6 +761,16 @@ export interface RecordHolder {
   until: Date | null;
 }
 
+/** Ein Aufenthalt in einem UHS-Bereich (Spezifikation 22). */
+export interface RecordPlacementView {
+  /** „UHS 1 · Sichtung“. */
+  section: string;
+  since: Date;
+  /** Bis zur Verlegung, Übergabe oder zum Abschluss; offen null. */
+  until: Date | null;
+  placedBy: string;
+}
+
 export interface RecordAddendum {
   text: string;
   createdAt: Date;
@@ -781,6 +791,8 @@ export interface RecordDetail extends RecordSummary {
   /** Alle Änderungen, älteste zuerst. */
   history: ValueChange[];
   holders: RecordHolder[];
+  /** Die Bereiche, in denen es in einer UHS lag, älteste zuerst. */
+  placements: RecordPlacementView[];
   addenda: RecordAddendum[];
   access: RecordAccess;
   /** Ob Name und Anschrift wegen „Erhöhter Vertraulichkeit“ verborgen sind. */
@@ -933,10 +945,56 @@ async function detailOf(
       since: new Date(h.since),
       until: h.until === null ? null : new Date(h.until),
     })),
+    placements: await placementsOf(ctx, row),
     addenda,
     access,
     confidentialHidden: hide,
   };
+}
+
+/**
+ * Die Bereiche eines Protokolls mit Namen. Eine Belegung endet mit der
+ * Verlegung, der Übergabe an eine andere Stelle oder dem Abschluss, je
+ * nachdem, was zuerst kam.
+ */
+async function placementsOf(
+  ctx: PatientContext,
+  row: RecordRow,
+): Promise<RecordPlacementView[]> {
+  const { rows } = await ctx.pdb.query<{
+    section_id: string;
+    since: Date | string;
+    ended: Date | string | null;
+    placed_by: string;
+  }>(
+    `SELECT p.section_id, p.since, p.placed_by,
+            nullif(least(coalesce(p.until, 'infinity'),
+                         coalesce(h.until, 'infinity'),
+                         coalesce(r.closed_at, 'infinity')),
+                   'infinity') AS ended
+       FROM patient.record_placements p
+       JOIN patient.records r ON r.id = p.record_id
+       LEFT JOIN patient.record_holders h
+         ON h.record_id = p.record_id AND h.station_id = p.station_id
+        AND h.since <= p.since AND (h.until IS NULL OR h.until > p.since)
+      WHERE p.record_id = $1
+      ORDER BY p.since, p.id`,
+    [row.id],
+  );
+  if (rows.length === 0) return [];
+  const { rows: names } = await ctx.db.query<{ id: string; name: string }>(
+    `SELECT u.id, st.name || ' · ' || u.name AS name
+       FROM uhs_sections u JOIN stations st ON st.id = u.station_id
+      WHERE u.id = ANY($1::uuid[])`,
+    [rows.map((r) => r.section_id)],
+  );
+  const nameOf = new Map(names.map((n) => [n.id, n.name]));
+  return rows.map((r) => ({
+    section: nameOf.get(r.section_id) ?? "Bereich",
+    since: new Date(r.since),
+    until: r.ended === null ? null : new Date(r.ended),
+    placedBy: r.placed_by,
+  }));
 }
 
 /**

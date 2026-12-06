@@ -140,6 +140,24 @@ describe("MobileSituationView", () => {
     expect(screen.queryByText(/Patienten/)).toBeNull();
   });
 
+  it("shows per UHS its patients and free places, nothing more", () => {
+    renderView({
+      patients: { open: 3, total: 12 },
+      uhs: [
+        {
+          name: "UHS Nord",
+          patients: 3,
+          entrance: 1,
+          sections: [{ name: "Liegend", count: 2, places: 4 }],
+        },
+      ],
+    });
+    expect(
+      screen.getByText("UHS Nord: 3 Patienten · 2 Plätze frei"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Liegend/)).toBeNull();
+  });
+
   it("marks an exercise", () => {
     renderView({ exercise: true });
     expect(screen.getByText("Übung")).toBeInTheDocument();

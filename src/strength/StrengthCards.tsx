@@ -3,6 +3,7 @@
 import {
   Anchor,
   Badge,
+  Box,
   Button,
   Group,
   Paper,
@@ -18,6 +19,7 @@ import { useId } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { IconButton } from "@/app/IconButton";
+import { uhsSectionsLine, uhsSummary } from "@/uhs/uhs-section";
 import { StrengthFigures } from "./StrengthFigures";
 import type { StationView } from "./StrengthPanel";
 import {
@@ -150,6 +152,27 @@ export function StationCard({
         <Text size="sm" c="dimmed">
           noch keine Meldung
         </Text>
+      )}
+      {station.uhs && (
+        <Box>
+          <Text size="sm">{uhsSummary(station.uhs)}</Text>
+          {station.uhs.patients > 0 && (
+            <Text size="xs" c="dimmed">
+              {uhsSectionsLine(station.uhs)}
+            </Text>
+          )}
+        </Box>
+      )}
+      {station.boardHref && (
+        <Anchor
+          component={Link}
+          href={station.boardHref}
+          size="sm"
+          w="fit-content"
+          onClick={(e) => e.stopPropagation()}
+        >
+          Belegung öffnen
+        </Anchor>
       )}
       {station.roomHref && (
         <Anchor

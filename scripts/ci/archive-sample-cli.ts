@@ -106,6 +106,17 @@ async function main() {
       },
       { name: "BR Süd", stays: [] },
     ],
+    uhs: [
+      {
+        name: "UHS Nord",
+        patients: 14,
+        sections: [
+          { name: "Sichtung", places: null, highest: 3, retired: false },
+          { name: "Behandlung liegend", places: 4, highest: 4, retired: false },
+          { name: "Behandlung sitzend", places: 6, highest: 5, retired: false },
+        ],
+      },
+    ],
     tracks: ["Rotkreuz Steinheim 83-1", "Florian Steinheim 1/44"].map(
       (label, n) => ({
         mapSymbolId: `symbol-${n}`,

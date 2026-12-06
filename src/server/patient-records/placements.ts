@@ -234,3 +234,85 @@ export async function recordPlacements(
     placedBy: r.placed_by,
   }));
 }
+
+/** Die Kennzahlen einer UHS fürs Archiv: keine Nummern, keine Inhalte. */
+export interface UhsArchiveFigures {
+  stationId: string;
+  /** Wie viele Protokolle die UHS je geführt hat. */
+  patients: number;
+  /** Je Bereich die höchste Zahl gleichzeitig darin liegender Patienten. */
+  highest: Record<string, number>;
+}
+
+/**
+ * Die Kennzahlen jeder UHS für das Rahmen-Archiv (Spezifikation 22):
+ * Patienten gesamt und die höchste Belegung je Bereich. Eine Belegung endet
+ * mit der Verlegung, der Übergabe an eine andere Stelle oder dem Abschluss,
+ * je nachdem, was zuerst kam. Zählen ist kein Lesezugriff.
+ */
+export async function uhsArchiveFigures(
+  pdb: Queryable,
+  frameOperationId: string,
+): Promise<UhsArchiveFigures[]> {
+  assertUuid(frameOperationId);
+  const { rows: totals } = await pdb.query<{
+    station_id: string;
+    patients: number;
+  }>(
+    `SELECT h.station_id, count(DISTINCT h.record_id)::int AS patients
+       FROM patient.record_holders h
+       JOIN patient.records r ON r.id = h.record_id
+      WHERE r.frame_operation_id = $1 AND h.station_id IS NOT NULL
+      GROUP BY h.station_id`,
+    [frameOperationId],
+  );
+  const { rows: stays } = await pdb.query<{
+    station_id: string;
+    section_id: string;
+    since: Date | string;
+    ended: Date | string | null;
+  }>(
+    `SELECT p.station_id, p.section_id, p.since,
+            nullif(least(coalesce(p.until, 'infinity'),
+                         coalesce(h.until, 'infinity'),
+                         coalesce(r.closed_at, 'infinity')),
+                   'infinity') AS ended
+       FROM patient.record_placements p
+       JOIN patient.records r ON r.id = p.record_id
+       JOIN patient.record_holders h
+         ON h.record_id = p.record_id AND h.station_id = p.station_id
+        AND h.since <= p.since AND (h.until IS NULL OR h.until > p.since)
+      WHERE r.frame_operation_id = $1`,
+    [frameOperationId],
+  );
+  const figures = new Map<string, UhsArchiveFigures>(
+    totals.map((t) => [
+      t.station_id,
+      { stationId: t.station_id, patients: t.patients, highest: {} },
+    ]),
+  );
+  const bySection = new Map<string, { station: string; at: number[][] }>();
+  for (const stay of stays) {
+    const entry = bySection.get(stay.section_id) ?? {
+      station: stay.station_id,
+      at: [],
+    };
+    entry.at.push([new Date(stay.since).getTime(), 1]);
+    if (stay.ended !== null)
+      entry.at.push([new Date(stay.ended).getTime(), -1]);
+    bySection.set(stay.section_id, entry);
+  }
+  for (const [sectionId, { station, at }] of bySection) {
+    // Wer im selben Augenblick geht und kommt, lag nicht gleichzeitig da.
+    at.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let now = 0;
+    let highest = 0;
+    for (const [, step] of at) {
+      now += step;
+      highest = Math.max(highest, now);
+    }
+    const figure = figures.get(station);
+    if (figure) figure.highest[sectionId] = highest;
+  }
+  return [...figures.values()];
+}

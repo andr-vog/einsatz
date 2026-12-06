@@ -28,6 +28,8 @@ export interface StatefulSymbol {
   incident?: SymbolIncident | null;
   /** Der Bereitstellungsraum, dessen Kartenzeichen es ist (Spezifikation 19). */
   stagingRoom?: { name: string; vehicles: number } | null;
+  /** Die UHS, deren Kartenzeichen es ist, mit ihrer Belegung (Spezifikation 22). */
+  uhs?: { name: string; detail: string } | null;
 }
 
 /** „3 Fahrzeuge im Raum“ unter dem Kartenzeichen eines Bereitstellungsraums. */
@@ -62,12 +64,13 @@ export function toPlacedSymbols(
       pin,
       // Ohne eigene Bezeichnung trägt das Zeichen eines Raums dessen Namen.
       label: incidentSymbolLabel(
-        s.composition.text || s.stagingRoom?.name,
+        s.composition.text || s.stagingRoom?.name || s.uhs?.name,
         s.incident,
       ),
       detail:
         incidentSymbolDetail(s.incident) ??
-        (s.stagingRoom ? roomDetail(s.stagingRoom) : undefined),
+        (s.stagingRoom ? roomDetail(s.stagingRoom) : undefined) ??
+        s.uhs?.detail,
       opacity: stale || (!pin && s.incident?.closed) ? STALE_OPACITY : 1,
       live: liveState(s.positionSource, s.reportedAt, now),
       vehicle: s.vehicle ?? null,

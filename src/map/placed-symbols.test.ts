@@ -130,6 +130,20 @@ describe("toPlacedSymbols", () => {
     expect(labelOf("BR 1")).toBe("BR 1");
   });
 
+  it("names the Kartenzeichen of an UHS after it and puts its Belegung below", () => {
+    const [placed] = toPlacedSymbols(
+      [
+        symbol({
+          composition: { grundzeichen: "stelle" },
+          uhs: { name: "UHS Nord", detail: "7 Patienten · 3 Plätze frei" },
+        }),
+      ],
+      NOW,
+    );
+    expect(placed.label).toBe("UHS Nord");
+    expect(placed.detail).toBe("7 Patienten · 3 Plätze frei");
+  });
+
   it("labels an Einsatzstelle with its Einsatz and lists its vehicles below", () => {
     const [placed] = toPlacedSymbols(
       [

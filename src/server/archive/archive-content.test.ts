@@ -13,6 +13,9 @@ import { addIncidentEntry, createIncident } from "@/server/incidents/incidents";
 import { createSingleIncident } from "@/server/incidents/single-incident";
 import { appendEntry, listEntries } from "@/server/journal/journal";
 import { annulEntry, correctEntry } from "@/server/journal/journal-history";
+import { findPatientDevice } from "@/server/patient-records/patient-devices";
+import { placeRecord } from "@/server/patient-records/placements";
+import { createRecord } from "@/server/patient-records/records";
 import { createSection } from "@/server/sections/sections";
 import {
   acceptVehicle,
@@ -21,8 +24,14 @@ import {
 } from "@/server/staging/staging-stays";
 import { createStation } from "@/server/strength/stations";
 import { recordTrackPoints } from "@/server/tracks/track-points";
+import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
+import {
+  aUhs,
+  signInUhsDevice,
+  testPatientContext,
+} from "@/test/patient-device";
 import { loadArchiveContent, loadInterimContent } from "./archive-content";
 
 async function closedWithEverything(db: Db) {
@@ -230,6 +239,39 @@ describe("loadArchiveContent", () => {
       { callSign: "Florian Murr 2/11", departure: null },
     ]);
     expect(stagingRooms[0].stays[0].departedAt).toBeInstanceOf(Date);
+  });
+
+  it("holds each UHS with its Bereiche and figures, but only with the Patientenprotokoll", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const uhs = await aUhs(db, op.id, "UHS Nord");
+    const device = await findPatientDevice(db, await signInUhsDevice(db, uhs));
+    if (!device) throw new Error("kein Gerät");
+    const ctx = testPatientContext(db);
+    const record = await createRecord(ctx, device, {
+      kind: "patientenprotokoll",
+    });
+    const sichtung = (await listUhsSections(db, op.id)).find(
+      (s) => s.name === "Sichtung",
+    );
+    await placeRecord(ctx, device, record.id, sichtung?.id ?? "");
+    await closeFrameOperation(db, op.id, "chef");
+
+    expect((await loadArchiveContent(db, op.id)).uhs).toEqual([]);
+    const [archived] = (await loadArchiveContent(db, op.id, db)).uhs;
+    expect(archived).toMatchObject({ name: "UHS Nord", patients: 1 });
+    expect(archived.sections).toContainEqual({
+      name: "Sichtung",
+      places: null,
+      highest: 1,
+      retired: false,
+    });
+    expect(archived.sections).toContainEqual({
+      name: "Behandlung liegend",
+      places: 4,
+      highest: 0,
+      retired: false,
+    });
   });
 
   it("holds the Fahrzeugspuren", async () => {

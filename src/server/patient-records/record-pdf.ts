@@ -160,6 +160,17 @@ export async function renderRecordPdf(
   }
   doc.moveDown(0.5);
 
+  if (record.placements.length > 0) {
+    heading(doc, "Bereiche der UHS");
+    for (const p of record.placements) {
+      line(
+        doc,
+        `${p.until ? `${archiveTime(p.since)} bis ${archiveTime(p.until)}` : `ab ${archiveTime(p.since)}`}: ${p.section} (${p.placedBy})`,
+      );
+    }
+    doc.moveDown(0.5);
+  }
+
   heading(doc, "Änderungsverlauf");
   const items = templateItems(content);
   if (record.history.length === 0) dimmed(doc, "Keine Änderungen.");

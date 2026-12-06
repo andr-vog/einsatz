@@ -16,6 +16,7 @@ import {
   patientRecordsEnabled,
 } from "@/server/patient-records/patient-db";
 import { countRecords } from "@/server/patient-records/records";
+import { loadUhsOccupancy } from "@/server/uhs/uhs-situation";
 
 /**
  * Ein Rahmeneinsatz in der Mobilansicht. Einen, den sie nicht (mehr) zeigt,
@@ -34,6 +35,7 @@ export default async function MobileFrameOperationPage({
     frameOperation &&
     (await loadReadOnlySituationMap(db, frameOperation.id, "/m", id));
   if (!frameOperation || !map) redirect("/m");
+  const pdb = patientRecordsEnabled() ? getPatientDb() : null;
   return (
     <>
       <SessionEndReload endsAt={await currentSessionEnd()} />
@@ -43,11 +45,16 @@ export default async function MobileFrameOperationPage({
         closedAt={frameOperation.closedAt}
         exercise={frameOperation.exercise}
         situation={await loadMobileSituation(db, frameOperation.id)}
-        patients={
-          patientRecordsEnabled()
-            ? await countRecords(getPatientDb(), frameOperation.id)
-            : null
-        }
+        patients={pdb && (await countRecords(pdb, frameOperation.id))}
+        uhs={[
+          ...(
+            await loadUhsOccupancy(
+              db,
+              frameOperation.closedAt ? null : pdb,
+              frameOperation.id,
+            )
+          ).values(),
+        ]}
       />
     </>
   );

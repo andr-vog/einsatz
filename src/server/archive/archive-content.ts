@@ -16,13 +16,15 @@ import {
   listEntries,
   listIncidentEntriesOf,
 } from "@/server/journal/journal";
+import { uhsArchiveFigures } from "@/server/patient-records/placements";
 import { listSections } from "@/server/sections/sections";
 import {
   listStagingStays,
   type StagingStay,
 } from "@/server/staging/staging-stays";
-import { listStations } from "@/server/strength/stations";
+import { listStations, type Station } from "@/server/strength/stations";
 import { listTracks } from "@/server/tracks/track-points";
+import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { ValidationError } from "@/server/validation";
 import type { Track } from "@/tracks/track";
 
@@ -90,6 +92,20 @@ export interface ArchiveStagingRoom {
   stays: ArchiveStay[];
 }
 
+/** Eine UHS mit Bereichen und Kennzahlen, ohne Patientendaten (Spezifikation 22). */
+export interface ArchiveUhs {
+  name: string;
+  /** Wie viele Patienten sie geführt hat. */
+  patients: number;
+  sections: {
+    name: string;
+    places: number | null;
+    /** Die höchste Zahl gleichzeitig darin liegender Patienten. */
+    highest: number;
+    retired: boolean;
+  }[];
+}
+
 /** Alles, was ins Archiv eines abgeschlossenen Rahmeneinsatzes geht. */
 export interface ArchiveContent {
   /** „2026-014“. */
@@ -109,6 +125,8 @@ export interface ArchiveContent {
   incidents: ArchiveIncident[];
   /** In der Reihenfolge der Stellen; leer ohne Bereitstellungsraum. */
   stagingRooms: ArchiveStagingRoom[];
+  /** In der Reihenfolge der Stellen; leer ohne UHS oder Patientenprotokoll. */
+  uhs: ArchiveUhs[];
   /** Die Fahrzeugspuren, nach Bezeichnung; leer ohne Traccar. */
   tracks: Track[];
   log: { occurredAt: Date; actor: string | null; text: string }[];
@@ -121,6 +139,8 @@ export interface ArchiveContent {
 export async function loadArchiveContent(
   db: Queryable,
   frameOperationId: string,
+  /** Die Patienten-Datenbank für die Kennzahlen der UHS; ohne keine. */
+  pdb: Queryable | null = null,
 ): Promise<ArchiveContent> {
   const frameOperation = await getFrameOperation(db, frameOperationId);
   if (!frameOperation) {
@@ -131,7 +151,7 @@ export async function loadArchiveContent(
       "Ein Archiv gibt es nur für einen abgeschlossenen Rahmeneinsatz.",
     );
   }
-  return collectContent(db, frameOperation, true);
+  return collectContent(db, frameOperation, true, pdb);
 }
 
 /**
@@ -142,6 +162,7 @@ export async function loadArchiveContent(
 export async function loadInterimContent(
   db: Queryable,
   frameOperationId: string,
+  pdb: Queryable | null = null,
 ): Promise<ArchiveContent> {
   const frameOperation = await getFrameOperation(db, frameOperationId);
   if (!frameOperation) {
@@ -152,13 +173,14 @@ export async function loadInterimContent(
       "Einen Zwischenstand gibt es nur für einen laufenden Rahmeneinsatz.",
     );
   }
-  return collectContent(db, frameOperation, false);
+  return collectContent(db, frameOperation, false, pdb);
 }
 
 async function collectContent(
   db: Queryable,
   frameOperation: FrameOperation,
   withLog: boolean,
+  pdb: Queryable | null,
 ): Promise<ArchiveContent> {
   const frameOperationId = frameOperation.id;
   const {
@@ -222,7 +244,8 @@ async function collectContent(
         .map(({ entry }) => toArchiveEntry(entry))
     : frameEntries.map(toArchiveEntry);
   const stays = await listStagingStays(db, frameOperationId);
-  const stagingRooms = (await listStations(db, frameOperationId))
+  const stations = await listStations(db, frameOperationId);
+  const stagingRooms = stations
     .filter((station) => station.kind === "bereitstellungsraum")
     .map(
       (room): ArchiveStagingRoom => ({
@@ -245,6 +268,7 @@ async function collectContent(
           })),
       }),
     );
+  const uhs = await archiveUhs(db, pdb, frameOperationId, stations);
   return {
     number: frameOperation.number,
     name: frameOperation.name,
@@ -256,6 +280,7 @@ async function collectContent(
     journal,
     incidents,
     stagingRooms,
+    uhs,
     tracks: await listTracks(db, frameOperationId),
     log: withLog
       ? (await listLogEntries(db, frameOperationId)).map((e) => ({
@@ -265,4 +290,38 @@ async function collectContent(
         }))
       : [],
   };
+}
+
+/**
+ * Je UHS ihre Bereiche mit der höchsten Belegung und die Zahl ihrer
+ * Patienten. Ein stillgelegter Bereich nur, wenn je jemand darin lag.
+ */
+async function archiveUhs(
+  db: Queryable,
+  pdb: Queryable | null,
+  frameOperationId: string,
+  stations: Station[],
+): Promise<ArchiveUhs[]> {
+  const uhsStations = stations.filter((s) => s.kind === "uhs");
+  if (!pdb || uhsStations.length === 0) return [];
+  const sections = await listUhsSections(db, frameOperationId, {
+    includeRetired: true,
+  });
+  const figures = await uhsArchiveFigures(pdb, frameOperationId);
+  return uhsStations.map((station) => {
+    const figure = figures.find((f) => f.stationId === station.id);
+    return {
+      name: station.name,
+      patients: figure?.patients ?? 0,
+      sections: sections
+        .filter((s) => s.stationId === station.id)
+        .map((s) => ({
+          name: s.name,
+          places: s.places,
+          highest: figure?.highest[s.id] ?? 0,
+          retired: s.retired,
+        }))
+        .filter((s) => !s.retired || s.highest > 0),
+    };
+  });
 }

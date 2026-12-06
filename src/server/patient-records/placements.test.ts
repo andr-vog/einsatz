@@ -22,6 +22,7 @@ import {
   placeRecord,
   recordPlacements,
   sectionOccupied,
+  uhsArchiveFigures,
   uhsBoard,
 } from "./placements";
 import {
@@ -230,6 +231,39 @@ describe("Belegung", () => {
     expect(await sectionOccupied(db, op.id, of(uhs1.id, "Sichtung"))).toBe(
       true,
     );
+  });
+
+  it("gives the archive per UHS the patients in all and the highest occupancy per section", async () => {
+    const db = await freshDb();
+    const { op, uhs1, uhs2, ctx, of } = await setup(db);
+    const device = await uhsDevice(db, uhs1.id);
+    const sichtung = of(uhs1.id, "Sichtung");
+    const liegend = of(uhs1.id, "Behandlung liegend");
+    const a = await createRecord(ctx, device, { kind: "patientenprotokoll" });
+    const b = await createRecord(ctx, device, { kind: "patientenprotokoll" });
+    const c = await createRecord(ctx, device, { kind: "einfaches-ereignis" });
+    // Nacheinander je einer in der Sichtung, zuletzt a ein zweites Mal:
+    // Verlegen, Übergabe und Abschluss beenden die Belegung.
+    await placeRecord(ctx, device, a.id, sichtung);
+    await placeRecord(ctx, device, a.id, liegend);
+    await placeRecord(ctx, device, b.id, sichtung);
+    await handOverRecord(ctx, device, b.id, uhs2.id);
+    await placeRecord(ctx, device, c.id, sichtung);
+    await closeRecord(ctx, device, c.id, { closure: "ohne-patientenkontakt" });
+    await placeRecord(ctx, device, a.id, sichtung);
+
+    const figures = await uhsArchiveFigures(db, op.id);
+
+    expect(figures.find((f) => f.stationId === uhs1.id)).toEqual({
+      stationId: uhs1.id,
+      patients: 3,
+      highest: { [sichtung]: 1, [liegend]: 1 },
+    });
+    expect(figures.find((f) => f.stationId === uhs2.id)).toEqual({
+      stationId: uhs2.id,
+      patients: 1,
+      highest: {},
+    });
   });
 
   it("cannot be changed or deleted afterwards", async () => {
