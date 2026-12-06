@@ -14,10 +14,12 @@ import {
 } from "@mantine/core";
 import { IconChevronDown, IconHome, IconInfoCircle } from "@tabler/icons-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { IconButton } from "@/app/IconButton";
 import type { RunningFrameOperation } from "@/app/StartPage";
+import { startsOnLagefuehrung } from "@/app/start-choice";
 import type { LocateResult } from "@/incidents/IncidentForm";
 import {
   type NewSingleIncident,
@@ -53,6 +55,11 @@ export interface GeneralMapViewProps {
     onCreate: (incident: NewSingleIncident) => Promise<ActionResult>;
     onLocate: (address: string) => Promise<LocateResult>;
   } | null;
+  /**
+   * Im Kartenfenster neben der Lageführung: ohne Wechsel in Einsätze, ohne
+   * Übersicht und ohne „Einsatz anlegen“; das alles bleibt im Hauptfenster.
+   */
+  mapWindow?: boolean;
   factory?: MapAdapterFactory;
 }
 
@@ -71,9 +78,17 @@ export function GeneralMapView({
   hasAdminNotices,
   onGeocode,
   locationServices,
-  newIncident = null,
+  newIncident: givenNewIncident = null,
+  mapWindow = false,
   factory,
 }: GeneralMapViewProps) {
+  const router = useRouter();
+  // Am PC beginnt ein neuer Tab auf der Lageführung, die Karte kommt ins
+  // zweite Fenster (`start-choice.ts`).
+  useEffect(() => {
+    if (!mapWindow && startsOnLagefuehrung()) router.replace("/uebersicht");
+  }, [mapWindow, router]);
+  const newIncident = mapWindow ? null : givenNewIncident;
   // Offen ist der Dialog „Einsatz anlegen“, mit dem Punkt der Karte oder ohne.
   const [creating, setCreating] = useState<{ at?: LatLng } | null>(null);
   const noneActive = !running.some((o) => o.status === "active");
@@ -97,25 +112,34 @@ export function GeneralMapView({
           borderBottom: "1px solid var(--mantine-color-default-border)",
         }}
       >
-        <Title order={1} size="h4">
-          Lagekarte
-        </Title>
         <Group gap="xs" wrap="nowrap">
-          <FrameOperationSwitch running={running} />
-          <Indicator disabled={!hasAdminNotices} color="orange" size={10}>
-            <Button
-              component={Link}
-              href="/uebersicht"
-              variant="default"
-              size="xs"
-              aria-label={
-                hasAdminNotices ? "Übersicht (Hinweise warten)" : undefined
-              }
-            >
-              Übersicht
-            </Button>
-          </Indicator>
+          <Title order={1} size="h4">
+            Lagekarte
+          </Title>
+          {mapWindow && (
+            <Text size="sm" c="dimmed">
+              Kartenfenster
+            </Text>
+          )}
         </Group>
+        {!mapWindow && (
+          <Group gap="xs" wrap="nowrap">
+            <FrameOperationSwitch running={running} />
+            <Indicator disabled={!hasAdminNotices} color="orange" size={10}>
+              <Button
+                component={Link}
+                href="/uebersicht"
+                variant="default"
+                size="xs"
+                aria-label={
+                  hasAdminNotices ? "Übersicht (Hinweise warten)" : undefined
+                }
+              >
+                Übersicht
+              </Button>
+            </Indicator>
+          </Group>
+        )}
       </Group>
       {noneActive && (
         <Alert

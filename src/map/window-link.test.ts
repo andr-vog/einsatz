@@ -223,6 +223,14 @@ describe("openMapWindow", () => {
     expect(created.focus).toHaveBeenCalled();
   });
 
+  it("opens the Lagekarte without Rahmeneinsatz from the Lageführung", () => {
+    const created = fakeWindow("about:blank");
+
+    openMapWindow(null, () => created as unknown as Window);
+
+    expect(created.location.href).toBe("/karte");
+  });
+
   it("brings an open map window to the front without reloading it", () => {
     const existing = fakeWindow("http://localhost/rahmeneinsaetze/op-1/karte");
     openMapWindow("op-1", () => existing as unknown as Window);

@@ -17,10 +17,11 @@ import {
   IconAlertTriangle,
   IconCalendarEvent,
   IconDatabase,
+  IconExternalLink,
   IconListDetails,
 } from "@tabler/icons-react";
 import Link from "next/link";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
@@ -29,6 +30,7 @@ import {
   type NewSingleIncident,
   NewSingleIncidentForm,
 } from "@/incidents/NewSingleIncidentForm";
+import { openMapWindow } from "@/map/window-link";
 import type {
   FrameOperationKind,
   FrameOperationStatus,
@@ -38,6 +40,7 @@ import {
   type FrameOperationFormAction,
   NewFrameOperationForm,
 } from "./rahmeneinsaetze/NewFrameOperationForm";
+import { markStartChosen } from "./start-choice";
 
 /** Ein laufender Einzel- oder Rahmeneinsatz oder eine Vorbereitung. */
 export interface RunningFrameOperation {
@@ -75,6 +78,8 @@ export function StartPage({
   adminNotices,
   isAdmin = false,
 }: StartPageProps) {
+  // Wer hier ist, hat seinen Start; „Lagekarte“ führt danach auf die Karte.
+  useEffect(markStartChosen, []);
   const [singleOpened, singleDialog] = useDisclosure(false);
   const [prepareOpened, prepareDialog] = useDisclosure(false);
   const active = running.filter((o) => o.status === "active");
@@ -89,6 +94,14 @@ export function StartPage({
       <Group justify="space-between">
         <Title order={1}>Lageführung</Title>
         <Group gap="md">
+          <Button
+            visibleFrom="sm"
+            size="xs"
+            leftSection={<IconExternalLink size={14} />}
+            onClick={() => openMapWindow(null)}
+          >
+            Lagekarte in zweitem Fenster
+          </Button>
           <Anchor component={Link} href="/" size="sm">
             Lagekarte
           </Anchor>

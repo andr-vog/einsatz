@@ -1,6 +1,14 @@
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@/test/render";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubMatchMedia } from "@/test/match-media";
+import {
+  act,
+  render,
+  routerReplace,
+  screen,
+  waitFor,
+  within,
+} from "@/test/render";
 import { fakeMapAdapterFactory } from "./adapter.fixtures";
 import {
   GENERAL_MAP_KEY,
@@ -30,6 +38,34 @@ function renderView(over: Partial<GeneralMapViewProps> = {}) {
 }
 
 describe("GeneralMapView", () => {
+  describe("the start in a new tab", () => {
+    beforeEach(() => {
+      sessionStorage.clear();
+      routerReplace.mockReset();
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("moves a PC on to the Lageführung, once", async () => {
+      stubMatchMedia(true);
+      renderView();
+      await waitFor(() =>
+        expect(routerReplace).toHaveBeenCalledWith("/uebersicht"),
+      );
+    });
+
+    it("stays on the Lagekarte on a phone", () => {
+      stubMatchMedia(false);
+      renderView();
+      expect(routerReplace).not.toHaveBeenCalled();
+    });
+
+    it("stays on the Lagekarte in the map window", () => {
+      stubMatchMedia(true);
+      renderView({ mapWindow: true });
+      expect(routerReplace).not.toHaveBeenCalled();
+    });
+  });
+
   it("opens the map at the fallback view without objects of an Einsatz", async () => {
     localStorage.removeItem(`einsatz:lastView:${GENERAL_MAP_KEY}`);
     const { create, adapter } = renderView();

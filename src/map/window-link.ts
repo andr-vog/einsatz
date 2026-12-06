@@ -169,10 +169,11 @@ export const MAP_WINDOW_NAME = "einsatz-karte";
 /**
  * Knopf „Karte“: holt ein offenes Kartenfenster nach vorne oder öffnet eines.
  * Nur auf Klick; die App öffnet nie von sich aus ein Fenster. Ein vorhandenes
- * Fenster wird nicht neu geladen, ein neues öffnet die Karte des Rahmeneinsatzes.
+ * Fenster wird nicht neu geladen, ein neues öffnet die Karte des
+ * Rahmeneinsatzes, ohne Rahmeneinsatz (`null`, Lageführung) die Lagekarte.
  */
 export function openMapWindow(
-  frameOperationId: string,
+  frameOperationId: string | null,
   open: (url: string, target: string) => Window | null = (url, target) =>
     window.open(url, target),
 ): void {
@@ -185,7 +186,9 @@ export function openMapWindow(
     blank = false;
   }
   if (blank) {
-    existing.location.href = `/rahmeneinsaetze/${frameOperationId}/karte`;
+    existing.location.href = frameOperationId
+      ? `/rahmeneinsaetze/${frameOperationId}/karte`
+      : "/karte";
   }
   existing.focus();
 }
