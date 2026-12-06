@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { MapAdapter, MapAdapterFactory } from "./adapter";
+import type { MapAdapter, MapAdapterFactory, TrackSpec } from "./adapter";
 import type { AreaGeometry, AreaShape } from "./area";
 import type { SymbolComposition } from "./composition";
 import type { ImagePlacement } from "./image-overlay";
@@ -108,6 +108,8 @@ export interface SituationMapProps {
   drawShape?: AreaShape | null;
   onDrawComplete?: (geometry: AreaGeometry) => void;
   kmlOverlays?: RenderedKmlOverlay[];
+  /** Die eingeschalteten Fahrzeugspuren; ohne keine. */
+  tracks?: TrackSpec[];
   imageOverlays?: RenderedImageOverlay[];
   /** Ein Bild-Overlay wird per Griff bearbeitet; Griffe erscheinen auf der Karte. */
   editingImageId?: string | null;
@@ -133,6 +135,7 @@ export interface SituationMapProps {
 const EMPTY: PlacedSymbol[] = [];
 const EMPTY_AREAS: RenderedArea[] = [];
 const EMPTY_KML: RenderedKmlOverlay[] = [];
+const EMPTY_TRACKS: TrackSpec[] = [];
 const EMPTY_IMAGES: RenderedImageOverlay[] = [];
 
 export function SituationMap({
@@ -152,6 +155,7 @@ export function SituationMap({
   drawShape = null,
   onDrawComplete,
   kmlOverlays = EMPTY_KML,
+  tracks = EMPTY_TRACKS,
   imageOverlays = EMPTY_IMAGES,
   editingImageId = null,
   onEditImagePlacement,
@@ -365,6 +369,13 @@ export function SituationMap({
       }),
     );
   }, [ready, kmlOverlays]);
+
+  // Fahrzeugspuren: immer alle auf einmal, sie ändern sich nur zusammen.
+  useEffect(() => {
+    const adapter = adapterRef.current;
+    if (!ready || !adapter) return;
+    adapter.setTracks(tracks);
+  }, [ready, tracks]);
 
   // Bild-Overlay-Reconciliation: jede Ebene mit Platzierung und Sichtbarkeit setzen, entfernte lösen.
   useEffect(() => {

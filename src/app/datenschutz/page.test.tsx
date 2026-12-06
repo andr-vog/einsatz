@@ -424,7 +424,10 @@ describe("what the privacy statement says the application keeps and deletes", ()
       [/TOTP-Geheimnis verschlüsselt/, /Wiederherstellungscodes/],
     ],
     ["the setup links", [/Einrichtungslink/, /Hash/]],
-    ["the Traccar positions", [/Traccar/, /zuletzt gemeldete Position/]],
+    [
+      "the Traccar positions and the Fahrzeugspur",
+      [/Traccar/, /zuletzt gemeldete Position/, /Fahrzeugspur/, /25 m/],
+    ],
     ["the Raumgeräte", [/Raumgerät/, /__Secure-einsatz_raum/, /zwölf Stunden/]],
   ])("names %s", (_what, parts) => {
     render(<DatenschutzPage />);

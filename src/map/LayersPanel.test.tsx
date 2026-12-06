@@ -17,6 +17,7 @@ const KML = {
 
 function renderPanel(over: Partial<LayersPanelProps> = {}) {
   const props: LayersPanelProps = {
+    tracks: { shown: false, onToggle: vi.fn(), tracks: [], gpxUrl: null },
     kmlOverlays: [KML],
     onAddKmlFile: vi.fn(async () => ({})),
     onAddKmlUrl: vi.fn(async () => ({})),
@@ -58,6 +59,15 @@ const follows = (first: HTMLElement, second: HTMLElement) =>
   Boolean(
     first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
+
+describe("LayersPanel", () => {
+  it("holds the Fahrzeugspuren", () => {
+    renderPanel();
+    expect(
+      screen.getByRole("region", { name: "Fahrzeugspuren" }),
+    ).toBeVisible();
+  });
+});
 
 describe("LayersPanel", () => {
   it("splits into KML-Datei, KML-URL and Bild-Overlays sections in order", () => {

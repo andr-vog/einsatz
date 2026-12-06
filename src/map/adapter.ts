@@ -51,6 +51,13 @@ export interface ImageOverlaySpec {
   visible: boolean;
 }
 
+/** Eine Fahrzeugspur auf der Karte: eine Linie in ihrer Farbe. */
+export interface TrackSpec {
+  id: string;
+  color: string;
+  points: LatLng[];
+}
+
 /** Look of the preview circle while a circle area is being moved. */
 export interface CirclePreviewSpec {
   radius: number;
@@ -82,6 +89,8 @@ export interface MapAdapter {
   /** Rendert (bei visible) das Bild als gedrehte Ebene; entfernt sie bei !visible. */
   setImageOverlay(id: string, overlay: ImageOverlaySpec): void;
   removeImageOverlay(id: string): void;
+  /** Zeigt genau diese Fahrzeugspuren; leer nimmt alle von der Karte. */
+  setTracks(tracks: TrackSpec[]): void;
   /**
    * Draws the overlay and, while it is edited, its handles on the placement
    * last set, undoing a gesture whose saving failed.

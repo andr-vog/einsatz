@@ -9,6 +9,7 @@ import { createImageOverlayLayers } from "./leaflet-image-overlays";
 import { createKmlOverlayLayers } from "./leaflet-kml-overlays";
 import { addMapStyles } from "./leaflet-map-styles";
 import { createMarkerLayers } from "./leaflet-markers";
+import { createTrackLayers } from "./leaflet-tracks";
 import { createLocationPopup } from "./location-popup";
 import { createSearchHitPin } from "./search-hit-pin";
 import type { MapView, ViewExtent } from "./view";
@@ -72,6 +73,7 @@ export const leafletMapAdapterFactory: MapAdapterFactory = {
     const areas = createAreaLayers(map);
     const kmlOverlays = createKmlOverlayLayers(map);
     const imageOverlays = createImageOverlayLayers(map);
+    const tracks = createTrackLayers(map);
     const searchHitPin = createSearchHitPin(map);
     const locationPopup = createLocationPopup(map);
 
@@ -111,6 +113,7 @@ export const leafletMapAdapterFactory: MapAdapterFactory = {
       setImageOverlay: imageOverlays.set,
       removeImageOverlay: imageOverlays.remove,
       restoreImageOverlay: imageOverlays.restore,
+      setTracks: tracks.set,
       startImageOverlayEdit: imageOverlays.startEdit,
       stopImageOverlayEdit: imageOverlays.stopEdit,
       startDrawing: areas.startDrawing,

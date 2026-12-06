@@ -32,6 +32,7 @@ export function fakeMapAdapterFactory(
     setImageOverlay: vi.fn(),
     removeImageOverlay: vi.fn(),
     restoreImageOverlay: vi.fn(),
+    setTracks: vi.fn(),
     startImageOverlayEdit: vi.fn(),
     stopImageOverlayEdit: vi.fn(),
     startDrawing: vi.fn(),
