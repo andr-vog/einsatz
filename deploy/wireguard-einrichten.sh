@@ -31,6 +31,11 @@
 #        Mit --pubkey (am Laptop: wg genkey | tee wg.key | wg pubkey) bleibt
 #        der private Schlüssel auf dem Gerät. Endpoint ist die Domain aus
 #        /opt/infra/.env, sonst die öffentliche IPv4-Adresse.
+#        Jeder Peer bekommt zusätzlich einen PresharedKey (wg genpsk): eine
+#        zweite, symmetrische Schicht über dem Schlüsselaustausch.
+#   psk NAME              neuen PresharedKey für ein Gerät erzeugen (auch zum
+#        Nachrüsten von Geräten ohne); der alte gilt sofort nicht mehr, also
+#        den neuen gleich in der App eintragen.
 #   peer-entfernen NAME   Gerät sperren (verlorenes Handy)
 #   peers                 Geräte, Adressen, letzter Handshake
 #   abschliessen [--ohne-notfall-passwort]
@@ -163,15 +168,18 @@ cmd_peer() {
   [ -n "$endpoint" ] || endpoint="$(default_endpoint)"
   [ -n "$endpoint" ] || die "Endpoint nicht ermittelbar, bitte --endpoint angeben"
   address="$(next_address)"
+  local psk
+  psk="$(wg genpsk)"
 
   cat >> "$WG_CONF" <<EOF
 
 # Peer: $name
 [Peer]
 PublicKey = $pubkey
+PresharedKey = $psk
 AllowedIPs = $address/32
 EOF
-  wg set wg0 peer "$pubkey" allowed-ips "$address/32"
+  wg set wg0 peer "$pubkey" allowed-ips "$address/32" preshared-key <(printf '%s\n' "$psk")
   printf '%s %s\n' "$address" "$pubkey" > "$PEER_DIR/$name"
   chmod 600 "$PEER_DIR/$name"
 
@@ -184,6 +192,7 @@ Address = $address/32
 
 [Peer]
 PublicKey = $(cat "$WG_DIR/server.pub")
+PresharedKey = $psk
 Endpoint = $endpoint:$(listen_port)
 AllowedIPs = $(net_prefix).1/32
 PersistentKeepalive = 25"
@@ -197,9 +206,43 @@ PersistentKeepalive = 25"
     echo "Die Konfiguration wird nur jetzt angezeigt; der private Schlüssel ist nicht gespeichert."
   else
     echo
-    echo "Als wg-einsatz.conf auf dem Gerät speichern, PrivateKey aus wg.key eintragen."
+    echo "Als wg-einsatz.conf auf dem Gerät speichern, PrivateKey aus wg.key eintragen,"
+    echo "oder in der App beim selbst angelegten Tunnel die Felder so ausfüllen:"
+    echo "  Schnittstelle: Adressen $address/32"
+    echo "  Peer: Öffentlicher Schlüssel $(cat "$WG_DIR/server.pub")"
+    echo "        Pre-shared Key $psk"
+    echo "        Endpoint $endpoint:$(listen_port)"
+    echo "        Zulässige IPs $(net_prefix).1/32, Keepalive 25"
   fi
   echo "Test mit WireGuard an: ssh $(login_user)@$(net_prefix).1"
+}
+
+cmd_psk() {
+  require_wg
+  local name="${1:?Name fehlt: psk NAME}" pubkey psk tmp
+  [ -f "$PEER_DIR/$name" ] || die "Gerät $name gibt es nicht (peers zeigt alle)"
+  pubkey="$(cut -d' ' -f2 "$PEER_DIR/$name")"
+  psk="$(wg genpsk)"
+  tmp="$(mktemp "$WG_DIR/.wg0.XXXXXX")"
+  # Im Block des Geräts einen alten PresharedKey streichen und den neuen
+  # hinter PublicKey setzen.
+  awk -v n="# Peer: $name" -v k="PublicKey = $pubkey" -v p="PresharedKey = $psk" '
+    $0==n {inblock=1}
+    inblock && /^$/ {inblock=0}
+    inblock && /^PresharedKey/ {next}
+    {print}
+    inblock && $0==k {print p}
+  ' "$WG_CONF" > "$tmp"
+  grep -qxF "PresharedKey = $psk" "$tmp" || { rm -f "$tmp"; die "Block für $name in $WG_CONF nicht gefunden"; }
+  chmod 600 "$tmp"
+  mv "$tmp" "$WG_CONF"
+  wg set wg0 peer "$pubkey" preshared-key <(printf '%s\n' "$psk")
+  cat <<EOF
+Neuer PresharedKey für $name (gilt ab sofort, nur jetzt angezeigt):
+  $psk
+In der WireGuard-App: Tunnel bearbeiten → Peer → „Pre-shared Key“ eintragen,
+speichern, Tunnel aus und wieder an.
+EOF
 }
 
 cmd_peer_entfernen() {
@@ -326,6 +369,7 @@ esac
 case "$1" in
   einrichten) shift; cmd_einrichten "$@" ;;
   peer) shift; cmd_peer "$@" ;;
+  psk) shift; cmd_psk "$@" ;;
   peer-entfernen) shift; cmd_peer_entfernen "$@" ;;
   peers) cmd_peers ;;
   abschliessen) shift; cmd_abschliessen "$@" ;;
