@@ -427,6 +427,7 @@ export function SituationMapView({
                 onSetImageVisibility={onSetImageVisibility}
                 onEditImage={startEditImage}
                 imageEditing={imageEditing}
+                getViewExtent={() => mapRef.current?.getViewExtent() ?? null}
               />
             )}
           </MapPanelSheet>
