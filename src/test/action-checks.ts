@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as accountActions from "@/app/account/actions";
+import * as startActions from "@/app/actions";
 import * as settingsActions from "@/app/admin/einstellungen/actions";
 import * as patientRecordTemplateActions from "@/app/admin/patientenprotokoll/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
@@ -73,10 +74,14 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   incidentActions.reopenIncidentAction,
 ]);
 
-/** What every signed-in role of the full application may call: its own account. */
-const FOR_EVERY_ROLE: ReadonlySet<unknown> = new Set(
-  Object.values(accountActions),
-);
+/**
+ * What every signed-in role of the full application may call: its own account
+ * and the address search of the Lagekarte without Rahmeneinsatz.
+ */
+const FOR_EVERY_ROLE: ReadonlySet<unknown> = new Set([
+  ...Object.values(accountActions),
+  ...Object.values(startActions),
+]);
 
 /**
  * Registers tests that every export of `module` sends an anonymous caller to

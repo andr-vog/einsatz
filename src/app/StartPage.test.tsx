@@ -27,6 +27,18 @@ const tiles = () =>
     .map((tile) => tile.textContent);
 
 describe("StartPage", () => {
+  it("leads back to the Lagekarte and to the own account", () => {
+    setup();
+    expect(screen.getByRole("link", { name: "Lagekarte" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(screen.getByRole("link", { name: "Konto" })).toHaveAttribute(
+      "href",
+      "/account",
+    );
+  });
+
   it("shows an admin the notices it is given", () => {
     setup({
       adminNotices: { locked: [], ownPasskeyMissing: true, setupLinksUsed: [] },

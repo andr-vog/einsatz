@@ -287,6 +287,7 @@ describe("LageansichtShell", () => {
         "Teilen",
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
+        "Zur allgemeinen Lagekarte",
         "Zurück zu Rahmeneinsätze",
       ]);
     });
@@ -322,6 +323,7 @@ describe("LageansichtShell", () => {
         "Mitarbeit",
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
+        "Zur allgemeinen Lagekarte",
         "Zurück zu Rahmeneinsätze",
       ]);
       await userEvent.click(
@@ -371,6 +373,16 @@ describe("LageansichtShell", () => {
       expect(
         within(dialog).getByText("Traccar-Gerät zugeordnet"),
       ).toBeInTheDocument();
+    });
+
+    it("leads to the Lagekarte without Rahmeneinsatz", async () => {
+      renderShell();
+      await openMenu(testId);
+      expect(
+        await screen.findByRole("menuitem", {
+          name: "Zur allgemeinen Lagekarte",
+        }),
+      ).toHaveAttribute("href", "/");
     });
 
     it("leads back to the list of Rahmeneinsätze", async () => {

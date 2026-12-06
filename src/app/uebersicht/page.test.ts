@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "@/server/db/db";
+
+const state = vi.hoisted(() => ({
+  db: undefined as unknown,
+  token: undefined as string | undefined,
+}));
+
+vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({
+    get: () => (state.token ? { value: state.token } : undefined),
+  }),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
+  },
+}));
+
+import { assignMember } from "@/server/auth/frame-operation-members";
+import { findUserBySessionToken } from "@/server/auth/sessions";
+import {
+  insertFrameOperation,
+  setFrameOperationStatus,
+} from "@/server/frame-operations/frame-operations";
+import type { ActAs } from "@/test/action-checks";
+import { freshDb } from "@/test/db";
+import { expectPageRequiresLogin } from "@/test/page-checks";
+import { signIn } from "@/test/sign-in";
+import Uebersicht from "./page";
+
+let db: Db;
+
+const actAs: ActAs = async (caller) => {
+  state.token = caller === "anonymous" ? undefined : await signIn(db, caller);
+};
+
+beforeEach(async () => {
+  db = await freshDb();
+  state.db = db;
+});
+
+expectPageRequiresLogin(Uebersicht, { actAs });
+
+async function start() {
+  const page = (await Uebersicht()) as {
+    props: {
+      children: {
+        props: {
+          running: { name: string }[];
+          canLead: boolean;
+          adminNotices?: unknown;
+        };
+      };
+    };
+  };
+  const { running, canLead, adminNotices } = page.props.children.props;
+  return { names: running.map((o) => o.name), canLead, adminNotices };
+}
+
+describe("Übersicht", () => {
+  it("lists the running and prepared Einsätze, not the closed ones, and lets Führung lead", async () => {
+    await insertFrameOperation(db, { name: "Marathon", description: null });
+    await insertFrameOperation(db, {
+      name: "Brand",
+      description: null,
+      kind: "single",
+    });
+    await insertFrameOperation(db, {
+      name: "Weihnachtsmarkt",
+      description: null,
+      status: "planned",
+    });
+    const closed = await insertFrameOperation(db, {
+      name: "Vorbei",
+      description: null,
+    });
+    await setFrameOperationStatus(db, closed.id, "closed");
+    await actAs("fuehrung");
+
+    const { names, canLead } = await start();
+
+    expect(names.sort()).toEqual(["Brand", "Marathon", "Weihnachtsmarkt"]);
+    expect(canLead).toBe(true);
+  });
+
+  it("shows Mitarbeit only the Einsätze it is assigned to, without leading", async () => {
+    const mine = await insertFrameOperation(db, {
+      name: "Brand",
+      description: null,
+      kind: "single",
+    });
+    await insertFrameOperation(db, { name: "Marathon", description: null });
+    await actAs("mitarbeit");
+    const me = await findUserBySessionToken(db, state.token as string);
+    await assignMember(db, mine.id, me!.id, "chef");
+
+    expect(await start()).toEqual({
+      names: ["Brand"],
+      canLead: false,
+      adminNotices: null,
+    });
+  });
+
+  it("reminds an admin without a passkey to add one", async () => {
+    await actAs("admin");
+
+    expect((await start()).adminNotices).toEqual({
+      locked: [],
+      ownPasskeyMissing: true,
+      setupLinksUsed: [],
+    });
+  });
+});

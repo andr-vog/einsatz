@@ -59,7 +59,7 @@ export interface StartPageProps {
 }
 
 /**
- * Die Startseite: große Kacheln für das, was die Rolle beginnen darf, und
+ * Die Übersicht: große Kacheln für das, was die Rolle beginnen darf, und
  * darunter, was gerade läuft oder vorbereitet ist.
  */
 export function StartPage({
@@ -83,9 +83,14 @@ export function StartPage({
     <Stack gap="xl">
       <Group justify="space-between">
         <Title order={1}>Lageführung</Title>
-        <Anchor component={Link} href="/account" size="sm">
-          Konto
-        </Anchor>
+        <Group gap="md">
+          <Anchor component={Link} href="/" size="sm">
+            Lagekarte
+          </Anchor>
+          <Anchor component={Link} href="/account" size="sm">
+            Konto
+          </Anchor>
+        </Group>
       </Group>
 
       {adminNotices && <AdminNotices notices={adminNotices} />}

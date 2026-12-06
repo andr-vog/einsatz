@@ -1,61 +1,51 @@
-import { Container } from "@mantine/core";
+import { GeneralMapView } from "@/map/GeneralMapView";
+import { mapTileUrl } from "@/map/tiles";
 import { adminNotices } from "@/server/auth/admin-notices";
 import { requireUser } from "@/server/auth/current-user";
-import { listFrameOperationIdsOfMember } from "@/server/auth/frame-operation-members";
-import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
-import { listFrameOperations } from "@/server/frame-operations/frame-operations";
+import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
+import { readOrganizationDefaultView } from "@/server/settings/app-settings";
+import { what3wordsClient } from "@/server/what3words/what3words-service";
 import {
-  createSingleIncidentAction,
-  locateSiteAction,
-  prepareFrameOperationAction,
-} from "./rahmeneinsaetze/actions";
-import { StartPage } from "./StartPage";
+  geocodeAddressAction,
+  nearestAddressAction,
+  what3wordsAtAction,
+  what3wordsPositionAction,
+} from "./actions";
+import { listRunningFrameOperations } from "./running-frame-operations";
 
 /**
- * Die Startseite: Einsatz anlegen, Dienst vorbereiten, Rahmeneinsätze und
- * was gerade läuft oder vorbereitet ist (Mitarbeit nur Zugewiesenes).
+ * Die Startseite: die Lagekarte, auch ohne laufenden Einsatz. Sie zeigt keine
+ * Einsatzobjekte, nur Karte, Suche und Standortanzeige; jede Rolle der vollen
+ * Anwendung darf sie sehen. In laufende Einsätze (Mitarbeit nur
+ * zugewiesene) und zur Übersicht geht es von hier aus.
  */
 export default async function Home() {
   const user = await requireUser();
   const db = getDb();
-  const assigned = seesAllFrameOperations(user.role)
-    ? null
-    : new Set(await listFrameOperationIdsOfMember(db, user.id));
-  const running = (await listFrameOperations(db))
-    .filter((o) => o.status !== "closed")
-    .filter((o) => !assigned || assigned.has(o.id))
-    .map((o) => ({
-      id: o.id,
-      name: o.name,
-      status: o.status,
-      kind: o.kind,
-      plannedStart: o.plannedStart?.toISOString() ?? null,
-    }));
   const notices = await adminNotices(db, user);
-
   return (
-    <Container py="lg">
-      <StartPage
-        canLead={hasRight(user.role, "einsätze-führen")}
-        running={running}
-        createSingleAction={createSingleIncidentAction}
-        locateSite={locateSiteAction}
-        prepareAction={prepareFrameOperationAction}
-        adminNotices={
-          notices && {
-            locked: notices.locked.map((a) => ({
-              username: a.username,
-              lockedUntil: a.lockedUntil.toISOString(),
-            })),
-            ownPasskeyMissing: notices.ownPasskeyMissing,
-            setupLinksUsed: notices.setupLinksUsed.map((l) => ({
-              username: l.username,
-              usedAt: l.usedAt.toISOString(),
-            })),
-          }
-        }
-      />
-    </Container>
+    <GeneralMapView
+      running={await listRunningFrameOperations(db, user)}
+      organizationDefaultView={await readOrganizationDefaultView(db)}
+      tileUrl={mapTileUrl()}
+      geocoderAttribution={GEOCODER_ATTRIBUTION}
+      hasAdminNotices={
+        !!notices &&
+        (notices.locked.length > 0 ||
+          notices.ownPasskeyMissing ||
+          notices.setupLinksUsed.length > 0)
+      }
+      onGeocode={geocodeAddressAction}
+      locationServices={{
+        what3words: what3wordsClient()
+          ? {
+              wordsAt: what3wordsAtAction,
+              positionOf: what3wordsPositionAction,
+            }
+          : null,
+        nearestAddress: nearestAddressAction,
+      }}
+    />
   );
 }
