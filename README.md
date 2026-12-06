@@ -472,7 +472,10 @@ Traccar-Client-App (Protokoll OsmAnd) per HTTPS an; die App spricht Traccar
 - **Umzug mit allem** (Verlauf, Benutzer, Einstellungen, Branding): von
   einem Traccar mit Postgres, dessen Sicherung (`traccar_*.dump` und
   `traccar-config_*.tgz` mit `compose.yaml`, `.env`, `override/`) in einem
-  restic-Repository auf derselben Storage Box liegt: `… holen --repo NAME`
+  restic-Repository auf der Storage Box liegt: `… holen --repo NAME`
+  (auf einer anderen Storage Box mit `--storagebox uNNN`: Das Script legt
+  dafür einen Schlüssel nur für den Umzug an, sagt, wie er dort hinterlegt
+  wird, und löscht ihn danach)
   übernimmt `override/` und die Umgebung (nach `traccar.env` und `db.env`),
   stellt das Image der Datenbank um und legt den Dump bereit; dann
   `… zurueckspielen /var/lib/einsatz/traccar/umzug.dump --ja` (mit
