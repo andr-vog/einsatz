@@ -46,6 +46,25 @@ describe("StartPage", () => {
     open.mockRestore();
   });
 
+  it("opens the Dashboard in another window", async () => {
+    const dashboardWindow = {
+      location: { href: "about:blank" },
+      focus: vi.fn(),
+    };
+    const open = vi
+      .spyOn(window, "open")
+      .mockReturnValue(dashboardWindow as unknown as Window);
+    setup();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Dashboard in weiterem Fenster" }),
+    );
+
+    expect(open).toHaveBeenCalledWith("", "einsatz-dashboard");
+    expect(dashboardWindow.location.href).toBe("/dashboard");
+    open.mockRestore();
+  });
+
   it("marks the start of this tab as made", () => {
     sessionStorage.clear();
     setup();

@@ -69,6 +69,9 @@ describe("isMainWindowPage", () => {
     ["/karte", false],
     [`/rahmeneinsaetze/${OP}/karte`, false],
     ["/view/abc", false],
+    ["/dashboard", false],
+    [`/rahmeneinsaetze/${OP}/dashboard`, false],
+    ["/dashboards", true],
   ])("%s → %s", (pathname, expected) => {
     expect(isMainWindowPage(pathname)).toBe(expected);
   });

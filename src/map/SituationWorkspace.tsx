@@ -72,7 +72,11 @@ import { useBoundToMainWindow } from "./useBoundToMainWindow";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { useMapLock } from "./useMapLock";
 import { useWindowLink } from "./useWindowLink";
-import { openMapWindow, type WindowRole } from "./window-link";
+import {
+  openDashboardWindow,
+  openMapWindow,
+  type WindowRole,
+} from "./window-link";
 
 /** Im Kartenfenster ohne Hauptfenster: wohin der Klick gehen müsste. */
 export const NO_MAIN_WINDOW =
@@ -639,6 +643,9 @@ export function SituationWorkspace({
       interimPdfUrl={interimPdfUrl}
       patientsUrl={patientsUrl}
       onOpenMapWindow={mapWindow ? null : () => openMapWindow(frameOperationId)}
+      onOpenDashboardWindow={
+        mapWindow ? null : () => openDashboardWindow(frameOperationId)
+      }
       onOpenService={onOpenService}
       onChangePlannedStart={onChangePlannedStart}
       single={single}

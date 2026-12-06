@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   type ChannelLike,
+  DASHBOARD_WINDOW_NAME,
   GONE_AFTER_MS,
   HEARTBEAT_MS,
   isWindowMessage,
   MAP_WINDOW_NAME,
+  openDashboardWindow,
   openMapWindow,
   openWindowLink,
   type WindowLinkOptions,
@@ -158,6 +160,59 @@ describe("openWindowLink", () => {
     expect(main.peer().open).toBe(false);
   });
 
+  it("lets a Dashboard-Fenster follow the main window without the main window taking it for a map window", () => {
+    const { open } = setup();
+    const mainPeer = vi.fn();
+    const main = open({
+      role: "main",
+      frameOperationId: "op-1",
+      onPeerChange: mainPeer,
+    });
+    const dashboard = open({ role: "dashboard", frameOperationId: "" });
+    const map = open({ role: "map", frameOperationId: "op-1" });
+    map.close();
+
+    expect(dashboard.peer()).toEqual({ open: true, frameOperationId: "op-1" });
+    expect(main.peer().frameOperationId).toBe("op-1");
+    expect(mainPeer).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a Dashboard-Fenster opened after the main window at once", () => {
+    const { open, time } = setup();
+    open({ role: "main", frameOperationId: "op-1" });
+    time.advance(HEARTBEAT_MS / 2);
+    const dashboard = open({ role: "dashboard", frameOperationId: "" });
+
+    expect(dashboard.peer()).toEqual({ open: true, frameOperationId: "op-1" });
+  });
+
+  it("does not let a map window follow a Dashboard-Fenster", () => {
+    const { open } = setup();
+    const map = open({ role: "map", frameOperationId: "" });
+    open({ role: "dashboard", frameOperationId: "op-1" });
+
+    expect(map.peer().open).toBe(false);
+  });
+
+  it("lets a Dashboard-Fenster open an Einsatz in the main window", () => {
+    const { open } = setup();
+    const onMessage = vi.fn();
+    open({ role: "main", frameOperationId: "op-1", onMessage });
+    const dashboard = open({ role: "dashboard", frameOperationId: "op-1" });
+
+    dashboard.send({
+      kind: "open-incident",
+      frameOperationId: "op-1",
+      number: 3,
+    });
+
+    expect(onMessage).toHaveBeenCalledWith({
+      kind: "open-incident",
+      frameOperationId: "op-1",
+      number: 3,
+    });
+  });
+
   it("delivers orders only for its own Rahmeneinsatz", () => {
     const { open } = setup();
     const onMessage = vi.fn();
@@ -188,6 +243,7 @@ describe("openWindowLink", () => {
 describe("isWindowMessage", () => {
   it.each([
     [{ kind: "alive", role: "map", frameOperationId: "x" }, true],
+    [{ kind: "alive", role: "dashboard", frameOperationId: "x" }, true],
     [{ kind: "show", frameOperationId: "x", lat: 1, lng: 2 }, true],
     [{ kind: "open-incident", frameOperationId: "x", number: 3 }, true],
     [
@@ -243,5 +299,39 @@ describe("openMapWindow", () => {
 
   it("does nothing when the browser refuses the window", () => {
     expect(() => openMapWindow("op-1", () => null)).not.toThrow();
+  });
+});
+
+describe("openDashboardWindow", () => {
+  const fakeWindow = (href: string) => ({
+    location: { href },
+    focus: vi.fn(),
+  });
+
+  it("opens the Dashboard-Fenster of the Rahmeneinsatz under its own name", () => {
+    const created = fakeWindow("about:blank");
+    const open = vi.fn(() => created as unknown as Window);
+
+    openDashboardWindow("op-1", open);
+
+    expect(open).toHaveBeenCalledWith("", DASHBOARD_WINDOW_NAME);
+    expect(DASHBOARD_WINDOW_NAME).not.toBe(MAP_WINDOW_NAME);
+    expect(created.location.href).toBe("/rahmeneinsaetze/op-1/dashboard");
+    expect(created.focus).toHaveBeenCalled();
+  });
+
+  it("opens the following Dashboard-Fenster without Rahmeneinsatz", () => {
+    const created = fakeWindow("about:blank");
+    openDashboardWindow(null, () => created as unknown as Window);
+    expect(created.location.href).toBe("/dashboard");
+  });
+
+  it("brings an open Dashboard-Fenster to the front without reloading it", () => {
+    const existing = fakeWindow("https://x/rahmeneinsaetze/op-1/dashboard");
+    openDashboardWindow("op-2", () => existing as unknown as Window);
+    expect(existing.location.href).toBe(
+      "https://x/rahmeneinsaetze/op-1/dashboard",
+    );
+    expect(existing.focus).toHaveBeenCalled();
   });
 });

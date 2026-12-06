@@ -6,11 +6,15 @@ import { CHANNEL_NAME, openWindowLink } from "./window-link";
 
 const FRAME_OPERATION_PAGE = /^\/rahmeneinsaetze\/([0-9a-f-]{36})(?:\/|$)/i;
 
-/** Seiten, die kein Hauptfenster sind: das Kartenfenster selbst und Ansichtslinks. */
+/**
+ * Seiten, die kein Hauptfenster sind: das Kartenfenster, das
+ * Dashboard-Fenster (Spezifikation 23) und Ansichtslinks.
+ */
 export function isMainWindowPage(pathname: string): boolean {
   return !(
     pathname === "/karte" ||
-    /^\/rahmeneinsaetze\/[^/]+\/karte(?:\/|$)/.test(pathname) ||
+    pathname === "/dashboard" ||
+    /^\/rahmeneinsaetze\/[^/]+\/(?:karte|dashboard)(?:\/|$)/.test(pathname) ||
     pathname.startsWith("/view")
   );
 }

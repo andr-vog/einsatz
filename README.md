@@ -598,6 +598,14 @@ Spezifikation 17 ([changes/backlog/17-mehrfensterbetrieb-elw.md](changes/backlog
    Ausschnitt fest. Der andere Platz behält seinen Ausschnitt, sieht die
    Änderungen aber live.
 
+5. Für einen weiteren Bildschirm (Monitor, Fernseher, Tablet) **„Dashboard“**
+   in der Lageansicht klicken (oder Startseite → „Dashboard in weiterem
+   Fenster“, oder Rechtsklick auf das App-Symbol → „Dashboard“). Es zeigt die
+   Lage aus frei angeordneten Bausteinen und folgt dem Hauptfenster. Admin und
+   Führung stellen Dashboards mit „Bearbeiten“ zusammen; Vollbild, Zoom und
+   dunkle Darstellung merkt sich jedes Gerät. Spezifikation 23
+   ([changes/backlog/23-dashboard.md](changes/backlog/23-dashboard.md)).
+
 Fenster eines Platzes verständigen sich nur im Browser (`BroadcastChannel`),
 nicht über den Server.
 

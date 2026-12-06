@@ -31,7 +31,7 @@ import {
   type NewSingleIncident,
   NewSingleIncidentForm,
 } from "@/incidents/NewSingleIncidentForm";
-import { openMapWindow } from "@/map/window-link";
+import { openDashboardWindow, openMapWindow } from "@/map/window-link";
 import type {
   FrameOperationKind,
   FrameOperationStatus,
@@ -104,6 +104,15 @@ export function StartPage({
             onClick={() => openMapWindow(null)}
           >
             Lagekarte in zweitem Fenster
+          </Button>
+          <Button
+            visibleFrom="sm"
+            size="xs"
+            variant="default"
+            leftSection={<IconExternalLink size={14} />}
+            onClick={() => openDashboardWindow(null)}
+          >
+            Dashboard in weiterem Fenster
           </Button>
           <Anchor component={Link} href="/" size="sm">
             Lagekarte

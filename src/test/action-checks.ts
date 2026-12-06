@@ -8,6 +8,7 @@ import * as defaultViewActions from "@/app/admin/stammdaten/default-view-actions
 import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as exerciseActions from "@/app/admin/uebungen/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
+import * as dashboardActions from "@/app/dashboard/actions";
 import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
 import * as patientActions from "@/app/rahmeneinsaetze/[id]/patient-actions";
@@ -61,8 +62,8 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
  * Traccar, the Zuweisung of Mitarbeit, the Raumgeräte of a
  * Bereitstellungsraum, the devices, settings and Ablage of the
  * Patientenprotokoll, the UHS-Bereiche, deploying and releasing vehicles (also
- * adding them to and removing them from an Einzeleinsatz) and
- * reopening an Einsatz.
+ * adding them to and removing them from an Einzeleinsatz),
+ * reopening an Einsatz and the Dashboards.
  */
 const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(masterDataActions),
@@ -80,6 +81,7 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   vehicleActions.addVehicleToSingleIncidentAction,
   vehicleActions.removeVehicleFromSingleIncidentAction,
   incidentActions.reopenIncidentAction,
+  ...Object.values(dashboardActions),
 ]);
 
 /**
