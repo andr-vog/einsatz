@@ -272,10 +272,11 @@ cmd_pruefen() {
   say "Schlüssel der Patientenprotokolle zurückholen"
   repo schluessel restore --host einsatz "latest:$keys" --target "$work/schluessel"
 
-  # Die App läuft als UID 1000; restic stellt Besitzer und Rechte wieder her,
-  # nur die beiden Wurzeln legt es selbst an.
+  # Die App läuft als UID 1000. restic stellt Besitzer und Rechte der Dateien
+  # wieder her, legt aber die Zielverzeichnisse selbst als root mit 0700 an
+  # (auch das der Sicherung); darum alles in der Wegwerf-Kopie an UID 1000.
   chmod 755 "$work"
-  chown 1000:1000 "$work/sicherungen" "$work/schluessel"
+  chown -R 1000:1000 "$work/sicherungen" "$work/schluessel"
   chmod 700 "$work/sicherungen" "$work/schluessel"
 
   if [ -n "${PRUEFEN_OHNE_DOCKER:-}" ]; then

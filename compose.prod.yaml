@@ -34,7 +34,7 @@ services:
     environment:
       - DATABASE_URL=$DATABASE_URL
       - MIGRATION_DATABASE_URL=$MIGRATION_DATABASE_URL
-      - PATIENT_DATABASE_URL=$PATIENT_DATABASE_URL
+      - PATIENT_DATABASE_URL=${PATIENT_DATABASE_URL:-}
       # Nur nötig, solange es keine Benutzer gibt; danach aus der .env nehmen.
       - ADMIN_USERNAME=${ADMIN_USERNAME:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
@@ -66,7 +66,7 @@ services:
       - /app/.next/cache:size=256m,uid=1000,gid=1000
     environment:
       - DATABASE_URL=$DATABASE_URL
-      - PATIENT_DATABASE_URL=$PATIENT_DATABASE_URL
+      - PATIENT_DATABASE_URL=${PATIENT_DATABASE_URL:-}
       - W3W_API_KEY=$W3W_API_KEY
       - TRACCAR_URL=$TRACCAR_URL
       - TRACCAR_TOKEN=$TRACCAR_TOKEN
