@@ -21,6 +21,7 @@ import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { IconButton } from "@/app/IconButton";
 import { useActionRunner } from "@/app/useActionRunner";
+import type { DeviceEntryInput } from "@/journal/device-entry";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
@@ -125,7 +126,10 @@ export interface IncidentPanelProps {
   onAddEntry: (
     incidentId: string,
     content: EntryContent,
+    device?: DeviceEntryInput,
   ) => Promise<ActionResult>;
+  /** Der angemeldete Name für den Offline-Modus des ETB (siehe `JournalPanel`). */
+  offlineAuthor?: string;
   onCorrectEntry: (id: string, content: EntryContent) => Promise<ActionResult>;
   onAnnulEntry: (id: string) => Promise<ActionResult>;
 }
@@ -716,7 +720,10 @@ export function IncidentDetail(
           frameOperationId={incident.id}
           entries={incident.entries}
           correspondents={props.correspondents}
-          onAdd={(content) => props.onAddEntry(incident.id, content)}
+          onAdd={(content, device) =>
+            props.onAddEntry(incident.id, content, device)
+          }
+          offlineAuthor={props.offlineAuthor}
           onCorrect={props.onCorrectEntry}
           onAnnul={props.onAnnulEntry}
           visible

@@ -1419,7 +1419,11 @@ describe("SituationWorkspace", () => {
     [
       "onAddJournalEntry",
       addJournalEntry,
-      [expect.objectContaining({ text: "Deich", sender: "EAL" })],
+      [
+        expect.objectContaining({ text: "Deich", sender: "EAL" }),
+        // Gerätedaten des Offline-Modus, unter dem angemeldeten Namen.
+        expect.objectContaining({ recordedAt: null, author: "anna" }),
+      ],
     ],
     [
       "onCorrectJournalEntry",

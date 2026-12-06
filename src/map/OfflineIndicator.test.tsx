@@ -1,0 +1,70 @@
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  clearOfflineQueue,
+  enqueue,
+  type QueuedEntry,
+} from "@/journal/offline-queue";
+import { act, cleanup, render, screen } from "@/test/render";
+import { CONNECTION_LOST_LABEL, OfflineIndicator } from "./OfflineIndicator";
+
+const queued = (id: string, error?: string): QueuedEntry => ({
+  journalId: "op-1",
+  content: { text: "Pegel", sender: null, recipient: null, channel: null },
+  device: { id, recordedAt: "2026-12-06T13:32:00.000Z", author: "anna" },
+  ...(error ? { error } : {}),
+});
+
+afterEach(() => {
+  cleanup();
+  act(() => clearOfflineQueue());
+  vi.restoreAllMocks();
+});
+
+describe("OfflineIndicator", () => {
+  it("shows nothing while connected with nothing waiting", () => {
+    render(<OfflineIndicator connected />);
+
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says since when it is offline and how many entries wait, and explains it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-06T13:32:00Z") });
+    act(() => enqueue(queued("a")));
+    act(() => enqueue(queued("b")));
+    render(<OfflineIndicator connected={false} />);
+    vi.useRealTimers();
+
+    const button = screen.getByRole("button", { name: CONNECTION_LOST_LABEL });
+    expect(button).toHaveTextContent("Offline seit 14:32 · 2 warten");
+    await userEvent.click(button);
+    expect(
+      await screen.findByText(/Das ETB lässt sich weiter schreiben/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("2 Einträge warten auf diesem Gerät."),
+    ).toBeInTheDocument();
+  });
+
+  it("counts as offline when the browser reports no network, though the live connection still stands", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<OfflineIndicator connected compact />);
+
+    expect(
+      screen.getByRole("button", { name: CONNECTION_LOST_LABEL }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows entries still being sent once back online, and refused ones", () => {
+    act(() => enqueue(queued("a")));
+    render(<OfflineIndicator connected />);
+    expect(
+      screen.getByRole("button", { name: "1 Eintrag wird übertragen" }),
+    ).toBeInTheDocument();
+
+    act(() => enqueue(queued("b", "Der Rahmeneinsatz ist abgeschlossen.")));
+    expect(
+      screen.getByRole("button", { name: "1 Eintrag nicht übertragen" }),
+    ).toBeInTheDocument();
+  });
+});
