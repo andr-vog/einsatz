@@ -240,6 +240,7 @@ export interface SituationWorkspaceProps
     | "onRenameSection"
     | "onUpdate"
     | "onClose"
+    | "uhs"
     | "onReopen"
     | "onAssign"
     | "onReturnToPool"

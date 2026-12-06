@@ -3,6 +3,7 @@ import { listAnnouncements } from "@/server/patient-records/announcements";
 import { countUhsOccupancy } from "@/server/patient-records/placements";
 import { listStations } from "@/server/strength/stations";
 import type { UhsStationOccupancy } from "@/uhs/uhs-section";
+import { listHandedIncidents } from "./uhs-handovers";
 import { listUhsSections } from "./uhs-sections";
 
 /**
@@ -23,6 +24,7 @@ export async function loadUhsOccupancy(
   const sections = await listUhsSections(db, frameOperationId);
   const counts = await countUhsOccupancy(pdb, frameOperationId);
   const announcements = await listAnnouncements(pdb, frameOperationId);
+  const handed = await listHandedIncidents(db, frameOperationId);
   return new Map(
     stations.map((station) => {
       const count = counts.find((c) => c.stationId === station.id);
@@ -31,8 +33,9 @@ export async function loadUhsOccupancy(
         {
           name: station.name,
           patients: count?.total ?? 0,
-          announced: announcements.filter((a) => a.stationId === station.id)
-            .length,
+          announced:
+            announcements.filter((a) => a.stationId === station.id).length +
+            handed.filter((h) => h.stationId === station.id).length,
           entrance: count?.entrance ?? 0,
           sections: sections
             .filter((s) => s.stationId === station.id)

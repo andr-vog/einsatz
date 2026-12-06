@@ -97,6 +97,8 @@ export async function updateIncidentAction(
 /** Schließt einen Einsatz ab; seine Fahrzeuge kehren in den Pool zurück (auch Mitarbeit). */
 export async function closeIncidentAction(
   incidentId: string,
+  /** „An UHS übergeben“: die UHS, die den Einsatz übernimmt. */
+  handOverTo: string | null = null,
 ): Promise<ActionResult> {
   return frameOperationAction(
     {
@@ -107,6 +109,7 @@ export async function closeIncidentAction(
       const incident = await closeIncident(db, {
         id: incidentId,
         actor: user.username,
+        handOverTo,
       });
       return incident.frameOperationId;
     },

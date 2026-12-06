@@ -37,6 +37,8 @@ import {
 import { listEntries, listIncidentEntries } from "@/server/journal/journal";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { createSection } from "@/server/sections/sections";
+import { createStation } from "@/server/strength/stations";
+import { listHandedIncidents } from "@/server/uhs/uhs-handovers";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -209,6 +211,9 @@ expectBadCallsRejected(
       rejects("a non-UUID ID", "Einsatz nicht gefunden.", () =>
         closeIncidentAction(NOT_A_UUID),
       ),
+      rejects("an unknown UHS", "Stelle nicht gefunden.", (f) =>
+        closeIncidentAction(f.incidentId, randomUUID()),
+      ),
     ],
     reopenIncidentAction: [
       rejects("an open Einsatz", "Einsatz 1 ist nicht abgeschlossen.", (f) =>
@@ -318,6 +323,34 @@ describe("incident actions", () => {
       status: "closed",
       closedBy: "carla",
     });
+  });
+
+  it("closes an Einsatz with „an UHS übergeben“, which the UHS then sees", async () => {
+    await actAs("fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Stadtlauf",
+      description: null,
+    });
+    const uhs = await createStation(db(), {
+      frameOperationId: op.id,
+      name: "UHS 1",
+      kind: "uhs",
+      author: "anna",
+    });
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer km 23",
+      actor: "anna",
+    });
+
+    expect(await closeIncidentAction(incident.id, uhs.id)).toEqual({});
+
+    expect(await listHandedIncidents(db(), op.id, uhs.id)).toMatchObject([
+      { id: incident.id, label: "E 1", title: "Läufer km 23" },
+    ]);
+    expect((await listEntries(db(), op.id)).map((e) => e.text)).toContain(
+      "Einsatz 1 an UHS 1 übergeben und abgeschlossen: Läufer km 23",
+    );
   });
 
   it("puts the Einsatzstelle at a position when editing (also Mitarbeit)", async () => {

@@ -31,7 +31,7 @@ import type { DeviceHome } from "@/patient-records/DeviceHome";
 import { LockScreen } from "@/patient-records/DevicePages";
 import type { DeviceShell } from "@/patient-records/DeviceShell";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
-import { createIncident } from "@/server/incidents/incidents";
+import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { announceRecord } from "@/server/patient-records/announcements";
 import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import { findPatientDevice } from "@/server/patient-records/patient-devices";
@@ -203,7 +203,33 @@ describe("PatientenPage", () => {
       ComponentProps<typeof UhsBoard>
     >;
 
-    expect(board.props.announced).toMatchObject([{ number: 1 }]);
+    expect(board.props.announced).toMatchObject([{ label: "P 1" }]);
+  });
+
+  it("shows a UHS-Gerät an Einsatz handed over to its UHS, to mark as done", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer km 23",
+      actor: "anna",
+    });
+    await closeIncident(db(), {
+      id: incident.id,
+      actor: "chef",
+      handOverTo: stationId,
+    });
+    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
+
+    const home = ((await Page()) as Shell).props.children.props;
+    const board = home.board?.node as ReactElement<
+      ComponentProps<typeof UhsBoard>
+    >;
+
+    expect(board.props.announced).toMatchObject([
+      { label: "E 1", detail: "Läufer km 23", incident: true },
+    ]);
+    expect(board.props.onFinishHandover).toBeDefined();
   });
 
   it("shows a Helfergerät no lock and no helper QR code", async () => {

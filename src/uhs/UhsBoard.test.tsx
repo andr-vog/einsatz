@@ -54,11 +54,12 @@ describe("UhsBoard", () => {
         announced={[
           {
             id: "r9",
-            number: 20,
-            kindLabel: "Patientenprotokoll",
+            label: "P 20",
+            detail: "Patientenprotokoll",
             source: "RTW 1/83-1",
             announcedAt: "2026-12-06T10:42:00Z",
             expectedAt: "2026-12-06T10:52:00Z",
+            incident: false,
           },
         ]}
         hrefBase="/patienten/"
@@ -72,6 +73,44 @@ describe("UhsBoard", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /P 20/ })).toBeNull();
+  });
+
+  it("lets the UHS mark an Einsatz handed over by the Einsatzleitung as done", async () => {
+    const onFinishHandover = vi.fn(async () => ({}));
+    const handed = {
+      id: "i3",
+      label: "E 3",
+      detail: "Läufer km 23",
+      source: "RTW 1/83-1",
+      announcedAt: "2026-12-06T10:42:00Z",
+      expectedAt: null,
+      incident: true,
+    };
+    const { rerender } = render(
+      <UhsBoard
+        sections={sections}
+        records={records}
+        announced={[handed]}
+        hrefBase="/patienten/"
+        onFinishHandover={onFinishHandover}
+      />,
+    );
+    expect(
+      within(column("Angekündigt")).getByText("Läufer km 23"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "E 3 erledigt" }));
+    expect(onFinishHandover).toHaveBeenCalledWith("i3");
+
+    rerender(
+      <UhsBoard
+        sections={sections}
+        records={records}
+        announced={[handed]}
+        hrefBase="/patienten/"
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "E 3 erledigt" })).toBeNull();
   });
 
   it("leaves out „Angekündigt“ while no one is announced", () => {

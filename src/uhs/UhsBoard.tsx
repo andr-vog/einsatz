@@ -50,15 +50,23 @@ export interface BoardItem {
   sectionId: string | null;
 }
 
-/** Ein angekündigter Patient: noch nicht in der UHS, nur zur Vorbereitung. */
+/**
+ * Ein angekündigter Patient, noch nicht in der UHS: ein Protokoll, das ein
+ * Helfer ankündigt („P 20“), oder ein Einsatz, den die Einsatzleitung an die
+ * UHS übergab („E 3“).
+ */
 export interface AnnouncedItem {
   id: string;
-  number: number;
-  kindLabel: string;
-  /** Wer meldet: Funkrufname des Fahrzeugs oder „Helfer 3“. */
+  /** „P 20“ bzw. „E 3“. */
+  label: string;
+  /** Protokollart bzw. Stichwort des Einsatzes. */
+  detail: string;
+  /** Wer meldet: Fahrzeuge, „Helfer 3“ oder „Einsatzleitung“. */
   source: string;
   announcedAt: string;
   expectedAt: string | null;
+  /** Ein übergebener Einsatz, den die UHS als erledigt markiert. */
+  incident: boolean;
 }
 
 export interface UhsBoardProps {
@@ -73,6 +81,8 @@ export interface UhsBoardProps {
     recordId: string,
     sectionId: string | null,
   ) => Promise<ActionResult>;
+  /** Einen übergebenen Einsatz als erledigt markieren; ohne nur lesen. */
+  onFinishHandover?: (incidentId: string) => Promise<ActionResult>;
   /** Neuer Patient direkt in einem Bereich (Selbstvorsteller). */
   onAdmit?: (sectionId: string) => Promise<ActionResult & { number?: number }>;
   /** „Bereiche verwalten“: ohne nur die Tafel. */
@@ -129,6 +139,18 @@ export function UhsBoard(props: UhsBoardProps) {
     }
   };
 
+  const finishHandover = async (incidentId: string) => {
+    if (!props.onFinishHandover) return;
+    setBusy(incidentId);
+    setError(null);
+    try {
+      const result = await props.onFinishHandover(incidentId);
+      if (result.error) setError(result.error);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const drop = (target: string) => (event: DragEvent) => {
     event.preventDefault();
     setOver(null);
@@ -176,16 +198,31 @@ export function UhsBoard(props: UhsBoardProps) {
               </Group>
               {announced.map((item) => (
                 <Paper key={item.id} withBorder p={6}>
-                  <Text fw={700}>{recordLabel(item.number)}</Text>
-                  <Text size="xs" c="dimmed">
-                    {item.kindLabel}
-                  </Text>
-                  <Text size="xs">
-                    {`${item.source} · gemeldet ${timeOfDay(item.announcedAt)}`}
-                    {item.expectedAt
-                      ? ` · Eintreffen ca. ${timeOfDay(item.expectedAt)}`
-                      : ""}
-                  </Text>
+                  <Group justify="space-between" align="flex-start" gap={4}>
+                    <Box>
+                      <Text fw={700}>{item.label}</Text>
+                      <Text size="xs" c="dimmed">
+                        {item.detail}
+                      </Text>
+                      <Text size="xs">
+                        {`${item.source} · gemeldet ${timeOfDay(item.announcedAt)}`}
+                        {item.expectedAt
+                          ? ` · Eintreffen ca. ${timeOfDay(item.expectedAt)}`
+                          : ""}
+                      </Text>
+                    </Box>
+                    {item.incident && props.onFinishHandover && (
+                      <Button
+                        size="compact-xs"
+                        variant="default"
+                        loading={busy === item.id}
+                        aria-label={`${item.label} erledigt`}
+                        onClick={() => finishHandover(item.id)}
+                      >
+                        Erledigt
+                      </Button>
+                    )}
+                  </Group>
                 </Paper>
               ))}
             </Stack>

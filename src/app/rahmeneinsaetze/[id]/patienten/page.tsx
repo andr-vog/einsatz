@@ -29,9 +29,10 @@ import {
   userReadsRecords,
 } from "@/server/patient-records/records";
 import { listStations } from "@/server/strength/stations";
+import { listHandedIncidents } from "@/server/uhs/uhs-handovers";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
-import { toAnnouncedItem, toBoardItem } from "@/uhs/board-item";
+import { toAnnouncedItem, toBoardItem, toHandedItem } from "@/uhs/board-item";
 import { UhsBoard } from "@/uhs/UhsBoard";
 import {
   createHelperCodeAsLeadAction,
@@ -100,7 +101,12 @@ export default async function PatientenUebersichtPage({
       station,
       sections: sections.filter((s) => s.stationId === station.id),
       records: await uhsBoard(getPatientDb(), id, station.id),
-      announced: await listAnnouncements(getPatientDb(), id, station.id),
+      announced: [
+        ...(await listAnnouncements(getPatientDb(), id, station.id)).map(
+          toAnnouncedItem,
+        ),
+        ...(await listHandedIncidents(db, id, station.id)).map(toHandedItem),
+      ],
     })),
   );
   const vehicles = leads ? await listFrameOperationVehicles(db, id) : [];
@@ -124,7 +130,7 @@ export default async function PatientenUebersichtPage({
               color,
             }))}
             records={records.map(toBoardItem)}
-            announced={announced.map(toAnnouncedItem)}
+            announced={announced}
             hrefBase={`/rahmeneinsaetze/${id}/patienten/`}
             manage={
               leads

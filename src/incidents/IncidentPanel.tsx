@@ -7,6 +7,7 @@ import {
   Button,
   Group,
   Modal,
+  NativeSelect,
   Paper,
   Select,
   Stack,
@@ -135,7 +136,10 @@ export interface IncidentPanelProps {
     /** Nur die geänderten Angaben; was fehlt, bleibt. */
     values: IncidentUpdate,
   ) => Promise<ActionResult>;
-  onClose: (id: string) => Promise<ActionResult>;
+  /** Abschließen; mit `handOverTo` „an UHS übergeben“. */
+  onClose: (id: string, handOverTo?: string | null) => Promise<ActionResult>;
+  /** Die UHS, an die sich ein Einsatz beim Abschluss übergeben lässt. */
+  uhs?: { id: string; name: string }[];
   onReopen: (id: string) => Promise<ActionResult>;
   onAssign: (vehicleId: string, incidentId: string) => Promise<ActionResult>;
   onReturnToPool: (vehicleId: string) => Promise<ActionResult>;
@@ -661,6 +665,9 @@ export function IncidentDetail(
   // Der Stand beim Öffnen des Formulars: nur was davon abweicht, wird gesendet.
   const [editing, setEditing] = useState<IncidentView | null>(null);
   const [closing, setClosing] = useState(false);
+  // Beim Abschluss: an welche UHS übergeben, leer für einen schlichten Abschluss.
+  const [closeTo, setCloseTo] = useState("");
+  const uhs = props.uhs ?? [];
   const assigned = vehicles.filter((v) => v.incidentId === incident.id);
   const changeable = !readOnly && !incident.closed;
   const site = props.siteOptions.find((o) => o.id === incident.mapSymbolId);
@@ -899,14 +906,39 @@ export function IncidentDetail(
         opened={closing}
         onClose={() => setClosing(false)}
         title={`${label} abschließen`}
-        confirmLabel="Abschließen"
-        onConfirm={() => props.onClose(incident.id)}
+        confirmLabel={
+          closeTo
+            ? `An ${uhs.find((u) => u.id === closeTo)?.name ?? "UHS"} übergeben`
+            : "Abschließen"
+        }
+        onConfirm={() => props.onClose(incident.id, closeTo || null)}
       >
-        <Text size="sm">
-          „{incident.title}“ abschließen?
-          {assigned.length > 0 &&
-            ` ${assigned.map((v) => v.callSign).join(", ")} ${assigned.length === 1 ? "kehrt" : "kehren"} in den Pool zurück.`}
-        </Text>
+        <Stack gap="sm">
+          <Text size="sm">
+            „{incident.title}“ abschließen?
+            {assigned.length > 0 &&
+              ` ${assigned.map((v) => v.callSign).join(", ")} ${assigned.length === 1 ? "kehrt" : "kehren"} in den Pool zurück.`}
+          </Text>
+          {uhs.length > 0 && (
+            <NativeSelect
+              label="Wie endet der Einsatz?"
+              value={closeTo}
+              onChange={(e) => setCloseTo(e.currentTarget.value)}
+              data={[
+                { value: "", label: "Abgeschlossen" },
+                ...uhs.map((u) => ({
+                  value: u.id,
+                  label: `An ${u.name} übergeben`,
+                })),
+              ]}
+              description={
+                closeTo
+                  ? "Die UHS sieht den Einsatz unter „Angekündigt“."
+                  : undefined
+              }
+            />
+          )}
+        </Stack>
       </ConfirmationModal>
     </Stack>
   );

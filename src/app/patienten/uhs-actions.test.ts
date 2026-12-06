@@ -31,6 +31,7 @@ vi.mock("next/headers", () => ({
 
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import {
   findPatientDevice,
@@ -42,6 +43,10 @@ import {
   NOT_WRITABLE,
   RECORD_NOT_FOUND,
 } from "@/server/patient-records/records";
+import {
+  HANDOVER_NOT_FOUND,
+  listHandedIncidents,
+} from "@/server/uhs/uhs-handovers";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
 import {
   type ActAs,
@@ -69,6 +74,7 @@ import * as actions from "./uhs-actions";
 const {
   admitToSectionAction,
   createUhsSectionAction,
+  finishHandoverAction,
   moveUhsSectionAction,
   placeRecordAction,
   retireUhsSectionAction,
@@ -189,6 +195,11 @@ expectBadCallsRejected(
         retireUhsSectionAction(UNKNOWN),
       ),
     ],
+    finishHandoverAction: [
+      rejects("an Einsatz not handed over", HANDOVER_NOT_FOUND, () =>
+        finishHandoverAction(UNKNOWN),
+      ),
+    ],
   },
   {
     db,
@@ -269,6 +280,23 @@ describe("as UHS-Gerät", () => {
       error:
         "Im Bereich liegen noch Patienten; erst verlegen, dann stilllegen.",
     });
+  });
+
+  it("marks an Einsatz handed over to its UHS as done", async () => {
+    const { op, stationId } = await aSignedInUhs();
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer km 23",
+      actor: "anna",
+    });
+    await closeIncident(db(), {
+      id: incident.id,
+      actor: "chef",
+      handOverTo: stationId,
+    });
+
+    expect(await finishHandoverAction(incident.id)).toEqual({});
+    expect(await listHandedIncidents(db(), op.id)).toEqual([]);
   });
 
   it("does nothing while locked", async () => {

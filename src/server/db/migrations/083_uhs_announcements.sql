@@ -109,3 +109,38 @@ BEGIN
   RETURN cardinality(purged);
 END;
 $$ LANGUAGE plpgsql;
+
+-- Die Einsatzleitung beendet einen Einsatz mit „an UHS übergeben“ (Andreas,
+-- 06.12.2026): Die UHS sieht ihn unter „Angekündigt“, bis sie ihn als
+-- erledigt markiert. Keine Patientendaten, nur Einsatz und Fahrzeuge.
+ALTER TABLE incidents
+  ADD COLUMN handed_to_station_id uuid REFERENCES stations (id),
+  ADD COLUMN handed_vehicles      text,
+  ADD COLUMN uhs_done_at          timestamptz,
+  ADD COLUMN uhs_done_by          text,
+  ADD CONSTRAINT incidents_handover_check CHECK (
+    (handed_to_station_id IS NOT NULL OR
+       (handed_vehicles IS NULL AND uhs_done_at IS NULL))
+    AND (uhs_done_at IS NULL) = (uhs_done_by IS NULL)
+    AND (handed_to_station_id IS NULL OR closed_at IS NOT NULL));
+
+CREATE INDEX incidents_handed_open_idx ON incidents (handed_to_station_id)
+  WHERE handed_to_station_id IS NOT NULL AND uhs_done_at IS NULL;
+
+CREATE FUNCTION incidents_handover_uhs() RETURNS trigger
+  SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.handed_to_station_id IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM stations s
+        WHERE s.id = NEW.handed_to_station_id
+          AND s.frame_operation_id = NEW.frame_operation_id
+          AND s.kind = 'uhs') THEN
+    RAISE EXCEPTION 'Übergeben lässt sich nur an eine UHS des Rahmeneinsatzes.';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER incidents_handover_uhs
+  BEFORE INSERT OR UPDATE OF handed_to_station_id ON incidents
+  FOR EACH ROW EXECUTE FUNCTION incidents_handover_uhs();
