@@ -8,10 +8,16 @@
 #
 # Aufrufe:
 #   einrichten --domain traccar.example.org [--protokolle LISTE]
+#              [--datenbank-image IMAGE]
 #        Einmal: /opt/traccar anlegen, Caddy um Traccar erweitern, starten,
-#        Admin und Benutzer der App anlegen, Registrierung aus. LISTE sind
-#        Protokolle, deren Port offen sein soll (etwa teltonika,gt06), siehe
-#        "protokolle". Erneut aufrufen ist harmlos.
+#        bei leerer Datenbank einen Admin anlegen, Benutzer der App anlegen,
+#        Registrierung aus. LISTE sind Protokolle, deren Port offen sein soll
+#        (etwa teltonika,gt06), siehe "protokolle". IMAGE ersetzt postgres:18,
+#        etwa timescale/timescaledb:2.26.1-pg17 für den Umzug eines Traccar mit
+#        Timescale; nur vor dem ersten Start. Erneut aufrufen ist harmlos.
+#        Das Script selbst spricht Traccar mit dem Token des Dienstkontos an
+#        (web.serviceAccountToken, TRACCAR_SERVICE_TOKEN in .env), nicht mit
+#        einem Benutzer: Zwei-Faktor-Anmeldung der Admins stört es nicht.
 #   protokolle [LISTE]
 #        Ohne LISTE: welche Protokolle lauschen, auf welchen Ports. Mit LISTE:
 #        genau diese öffnen (Komma-getrennt, "-" für keines), alle anderen
@@ -25,12 +31,15 @@
 #        Kennung) bleiben. Zeigt danach, welche Protokolle die Geräte dort
 #        benutzt haben. --dateien: groups.json, devices.json und (optional)
 #        positions.json, vorher auf dem alten Server mit curl geholt.
+#   holen --repo restic-hom-one
+#        Umzug mit allem: den neuesten Stand eines anderen Traccar aus dessen
+#        restic-Repository auf derselben Storage Box holen (fragt dessen
+#        Passwort). Übernimmt override/ (Branding) und die Einstellungen aus
+#        dessen compose.yaml und .env nach traccar.env und db.env und legt den
+#        Dump bereit; dann "zurueckspielen" und "einrichten".
 #   app-rechte
 #        Dem Benutzer der App alle Gruppen und Geräte zuordnen (nach neuen
 #        Geräten aufrufen, oder die Geräte einer zugeordneten Gruppe geben).
-#   zugang NAME
-#        Andere Admin-Anmeldung für dieses Script hinterlegen (fragt das
-#        Passwort), etwa nach "zurueckspielen" einer fremden Datenbank.
 #   sichern
 #        Datenbank nach /var/lib/einsatz/traccar/traccar.dump (pg_dump);
 #        ruft deploy/extern-sichern.sh sichern stündlich mit auf.
@@ -44,8 +53,6 @@ shopt -s inherit_errexit
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TRACCAR_DIR="${TRACCAR_DIR:-/opt/traccar}"
 INFRA_DIR="${INFRA_DIR:-/opt/infra}"
-CONF_DIR="${EINSATZ_CONF_DIR:-/etc/einsatz}"
-CONF="$CONF_DIR/traccar.env"
 DUMP_DIR="${TRACCAR_SICHERUNG_DIR:-/var/lib/einsatz/traccar}"
 SECRETS_FILE="${SECRETS_FILE:-/root/traccar-geheimnisse.txt}"
 APP_USER="einsatz-app"
@@ -77,9 +84,8 @@ set_var() {
 # ------------------------------------------------------------------- API ---
 
 load_conf() {
-  [ -f "$CONF" ] || die "$CONF fehlt: zuerst $SELF einrichten"
-  # shellcheck disable=SC1090
-  . "$CONF"
+  TRACCAR_SERVICE_TOKEN="$(sed -n 's#^TRACCAR_SERVICE_TOKEN=##p' "$TRACCAR_DIR/.env" 2>/dev/null)"
+  [ -n "$TRACCAR_SERVICE_TOKEN" ] || die "TRACCAR_SERVICE_TOKEN fehlt in $TRACCAR_DIR/.env: $SELF einrichten aufrufen"
 }
 
 traccar_ip() {
@@ -92,7 +98,7 @@ traccar_ip() {
 # api METHODE PFAD [JSON]: als Admin, Ausgabe JSON; scheitert bei HTTP-Fehler.
 api() {
   local method="$1" path="$2" data="${3:-}"
-  local args=(-fsS -m 30 -X "$method" -u "$TRACCAR_ADMIN_USER:$TRACCAR_ADMIN_PASSWORD"
+  local args=(-fsS -m 30 -X "$method" -H "Authorization: Bearer $TRACCAR_SERVICE_TOKEN"
     -H 'Accept: application/json')
   [ -z "$data" ] || args+=(-H 'Content-Type: application/json' --data-binary "$data")
   local ip
@@ -113,18 +119,18 @@ wait_for_traccar() {
 # ------------------------------------------------------------ einrichten ---
 
 cmd_einrichten() {
-  local domain="" protocols=""
+  local domain="" protocols="" db_image=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --domain) domain="${2:?}"; shift 2 ;;
       --protokolle) protocols="${2:?}"; shift 2 ;;
+      --datenbank-image) db_image="${2:?}"; shift 2 ;;
       *) die "unbekannte Option $1" ;;
     esac
   done
   command -v docker >/dev/null || die "Docker fehlt: zuerst deploy/server-einrichten.sh"
   [ -f "$INFRA_DIR/compose.yaml" ] || die "$INFRA_DIR fehlt: zuerst deploy/server-einrichten.sh"
   require_jq
-  install -d -m 700 "$CONF_DIR"
   install -d -m 755 "$TRACCAR_DIR"
   local env="$TRACCAR_DIR/.env"
 
@@ -139,12 +145,14 @@ cmd_einrichten() {
   # compose.yaml gehört dem Repository und wird ersetzt; Eigenes gehört in
   # .env (Version) oder bleibt in der Datenbank (Protokolle, Geräte).
   install -m 644 "$APP_DIR/deploy/traccar/compose.yaml" "$TRACCAR_DIR/compose.yaml"
+  install -d -m 755 "$TRACCAR_DIR/override"
   if [ ! -f "$env" ]; then
     umask 077
     cat > "$env" <<EOF
 # Erzeugt von deploy/traccar.sh einrichten
 TRACCAR_DOMAIN=$domain
 TRACCAR_DB_PASSWORD=$(secret)
+TRACCAR_DB_IMAGE=${db_image:-postgres:18}
 # Neue Version: Nummer ändern, dann docker compose up -d (Traccar migriert
 # seine Datenbank beim Start selbst; vorher deploy/traccar.sh sichern).
 TRACCAR_VERSION=6.18.1
@@ -154,6 +162,12 @@ EOF
     umask 022
   fi
   set_var "$env" TRACCAR_DOMAIN "$domain"
+  if [ -n "$db_image" ] && ! grep -qx "TRACCAR_DB_IMAGE=$db_image" "$env"; then
+    docker volume inspect traccar_pgdata >/dev/null 2>&1 &&
+      die "Die Datenbank gibt es schon mit anderem Image. Ist sie leer oder verzichtbar: cd $TRACCAR_DIR && docker compose down -v, dann erneut"
+    set_var "$env" TRACCAR_DB_IMAGE "$db_image"
+  fi
+  grep -q '^TRACCAR_SERVICE_TOKEN=.' "$env" || set_var "$env" TRACCAR_SERVICE_TOKEN "$(secret 32)"
   # Die Ports schreibt "protokolle"; bis dahin nur die Weboberfläche.
   [ -f "$TRACCAR_DIR/compose.override.yaml" ] || write_override ""
 
@@ -167,8 +181,8 @@ EOF
     docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile)
   wait_for_traccar
 
-  setup_admin
   load_conf
+  setup_admin
   say "Registrierung aus"
   api GET /server | jq -c '.registration = false' | api PUT /server "$(cat)" >/dev/null
   setup_app_user
@@ -176,8 +190,10 @@ EOF
   if [ -n "$protocols" ]; then
     cmd_protokolle "$protocols"
   else
+    # Die Liste aus .env, nicht aus der Datenbank: Nach einem Umzug sind
+    # dort oft alle Protokolle an.
     local open
-    open="$(enabled_protocols | { grep -vx osmand || true; } | paste -sd, -)"
+    open="$(sed -n 's#^TRACCAR_PROTOKOLLE=##p' "$TRACCAR_DIR/.env" | sed 's#^osmand,\{0,1\}##')"
     cmd_protokolle "${open:--}"
   fi
 
@@ -186,13 +202,13 @@ EOF
 Geheimnisse aus $SECRETS_FILE in den Passwort-Manager, dann die Datei löschen.
 DNS: $domain als A- (und AAAA-)Eintrag auf diesen Server, wie die App.
 Weboberfläche: https://$domain (sobald der DNS-Eintrag auf diesen Server zeigt)
-Als Nächstes Geräte übernehmen: $SELF uebernehmen --von https://…
+Umzug von einem anderen Traccar: $SELF holen (mit Verlauf) oder uebernehmen (nur Geräte).
 EOF
 }
 
 check_protocol_list() {
   [ "$1" = "-" ] || [[ "$1" =~ ^[a-z0-9]+(,[a-z0-9]+)*$ ]] ||
-    die "Protokolle: Namen klein und Komma-getrennt, etwa teltonika,gt06 (\"-\" für keines)"
+    die "Protokolle: Namen oder Ports, klein und Komma-getrennt, etwa teltonika,gt06 oder 5027,5023 (\"-\" für keines)"
 }
 
 # Caddy: Site für die Subdomain und den Weg der App zu Traccar. Ältere
@@ -244,19 +260,16 @@ http://traccar-intern:8082 {
 EOF
 }
 
+# Nur bei leerer Datenbank: ein Admin für die Weboberfläche. Nach einem
+# Umzug gibt es die Admins schon.
 setup_admin() {
-  [ -f "$CONF" ] && return 0
+  [ "$(api GET /users | jq 'map(select(.administrator)) | length')" -eq 0 ] || return 0
   say "Admin anlegen"
-  local password ip
+  local password
   password="$(secret 16)"
-  ip="$(traccar_ip)"
-  # Den ersten Benutzer macht Traccar zum Admin, auch ohne Registrierung.
-  curl -fsS -m 30 -H 'Content-Type: application/json' \
-    --data-binary "$(jq -nc --arg p "$password" '{name: "admin", email: "admin", password: $p}')" \
-    "http://$ip:8082/api/users" >/dev/null ||
-    die "Admin nicht angelegt: Hat die Datenbank schon Benutzer? Dann $SELF zugang NAME"
+  jq -nc --arg p "$password" '{name: "admin", email: "admin", password: $p, administrator: true}' |
+    api POST /users "$(cat)" >/dev/null
   umask 077
-  printf 'TRACCAR_ADMIN_USER=admin\nTRACCAR_ADMIN_PASSWORD=%s\n' "$password" > "$CONF"
   {
     echo "Traccar auf diesem Server, erzeugt $(date '+%Y-%m-%d %H:%M')"
     echo "In den Passwort-Manager übernehmen, dann diese Datei löschen."
@@ -298,10 +311,6 @@ setup_app_user() {
 
 # ------------------------------------------------------------ protokolle ---
 
-enabled_protocols() {
-  api GET /protocols | jq -r '.[] | select(.transport != "DISABLED") | .protocol' | sort
-}
-
 # compose.override.yaml: veröffentlicht die Ports der offenen Protokolle.
 # $1: Ports, durch Leerzeichen oder Zeilen getrennt.
 write_override() {
@@ -310,7 +319,7 @@ write_override() {
     echo "# Erzeugt von deploy/traccar.sh; nicht von Hand ändern, sondern:"
     echo "#   deploy/traccar.sh protokolle LISTE"
     echo "# Docker veröffentlicht diese Ports an ufw vorbei; die Hetzner-Firewall"
-    echo "# muss die Tracker-Ports (TCP und UDP) eingehend erlauben."
+    echo "# muss die Tracker-Ports (TCP) eingehend erlauben."
     echo "services:"
     echo "  traccar:"
     if [ -z "$ports" ]; then
@@ -320,7 +329,6 @@ write_override() {
     fi
     for port in $ports; do
       echo "      - \"$port:$port/tcp\""
-      echo "      - \"$port:$port/udp\""
     done
   } > "$TRACCAR_DIR/compose.override.yaml"
 }
@@ -337,9 +345,18 @@ cmd_protokolle() {
     grep -oE '"[0-9.:]+/(tcp|udp)"' "$TRACCAR_DIR/compose.override.yaml" 2>/dev/null | tr -d '"' | sed 's/^/  /' || true
     return
   fi
-  local list="$1" name
+  local list="$1" name entry
   check_protocol_list "$list"
   [ "$list" = "-" ] && list=""
+  # Statt eines Namens geht auch der Port (5027 = teltonika).
+  list="$(for entry in ${list//,/ }; do
+    if [[ "$entry" =~ ^[0-9]+$ ]]; then
+      jq -r --argjson p "$entry" 'first(.[] | select(.port == $p) | .protocol) // empty' <<< "$all" | grep . ||
+        die "kein Protokoll auf Port $entry"
+    else
+      echo "$entry"
+    fi
+  done | paste -sd, -)"
   for name in ${list//,/ }; do
     jq -e --arg n "$name" 'any(.[]; .protocol == $n)' <<< "$all" >/dev/null ||
       die "Protokoll $name kennt Traccar nicht ($SELF protokolle zeigt die offenen; alle: curl …/api/protocols)"
@@ -357,8 +374,8 @@ cmd_protokolle() {
   write_override "$ports"
   set_var "$TRACCAR_DIR/.env" TRACCAR_PROTOKOLLE "osmand${list:+,$list}"
   compose up -d --wait
-  if [ -n "$ports" ]; then echo "Offene Tracker-Ports: ${ports//$'\n'/, } (TCP und UDP)"; else echo "Keine Tracker-Ports offen (osmand läuft über Caddy, 443)."; fi
-  [ -z "$ports" ] || echo "In der Hetzner-Firewall dieselben Ports eingehend erlauben (TCP und UDP)."
+  if [ -n "$ports" ]; then echo "Offene Tracker-Ports: ${ports//$'\n'/, } (TCP)"; else echo "Keine Tracker-Ports offen (osmand läuft über Caddy, 443)."; fi
+  [ -z "$ports" ] || echo "In der Hetzner-Firewall dieselben Ports eingehend erlauben (TCP)."
 }
 
 # ----------------------------------------------------------- uebernehmen ---
@@ -410,7 +427,7 @@ cmd_uebernehmen() {
         continue
       fi
       name="$(jq -r .name <<< "$group")"
-      new="$(api GET /groups | jq -r --arg n "$name" 'first(.[] | select(.name == $n) | .id) // empty')"
+      new="$(api GET "/groups?all=true" | jq -r --arg n "$name" 'first(.[] | select(.name == $n) | .id) // empty')"
       if [ -z "$new" ]; then
         new="$(jq -c --argjson m "$map" '{name, attributes, groupId: (if (.groupId // 0) == 0 then 0 else $m[(.groupId | tostring)] end)}' <<< "$group" |
           api POST /groups "$(cat)" | jq -r .id)"
@@ -427,7 +444,7 @@ cmd_uebernehmen() {
 
   say "Geräte"
   local existing device unique count=0
-  existing="$(api GET /devices | jq -c 'map(.uniqueId)')"
+  existing="$(api GET "/devices?all=true" | jq -c 'map(.uniqueId)')"
   while read -r device; do
     unique="$(jq -r .uniqueId <<< "$device")"
     if jq -e --arg u "$unique" 'index($u) != null' <<< "$existing" >/dev/null; then
@@ -455,6 +472,9 @@ cmd_uebernehmen() {
   fi
 }
 
+# Abfrage an die Datenbank von Traccar, Ergebnis ohne Kopf, je Zeile ein Wert.
+sql() { compose exec -T db psql -qtA -v ON_ERROR_STOP=1 -U traccar -d traccar -c "$1"; }
+
 cmd_app_rechte() {
   load_conf
   require_jq
@@ -462,30 +482,110 @@ cmd_app_rechte() {
   app_id="$(api GET /users | jq -r --arg u "$APP_USER" 'first(.[] | select(.email == $u) | .id) // empty')"
   [ -n "$app_id" ] || die "Benutzer $APP_USER fehlt ($SELF einrichten)"
   say "Rechte für $APP_USER"
+  # Was der Benutzer schon sieht, steht nur in der Datenbank: Die API filtert
+  # für das Dienstkonto nicht nach userId.
   local linked id kind
   for kind in group device; do
-    linked="$(api GET "/${kind}s?userId=$app_id" | jq -c 'map(.id)')"
-    for id in $(api GET "/${kind}s" | jq -r --argjson l "$linked" '.[] | select(.id as $i | $l | index($i) | not) | .id'); do
+    linked="$(sql "SELECT ${kind}id FROM tc_user_${kind} WHERE userid = $app_id" | jq -sc '.')"
+    for id in $(api GET "/${kind}s?all=true" | jq -r --argjson l "$linked" '.[] | select(.id as $i | $l | index($i) | not) | .id'); do
       api POST /permissions "$(jq -nc --argjson u "$app_id" --argjson i "$id" --arg k "${kind}Id" '{userId: $u, ($k): $i}')" >/dev/null
     done
   done
-  echo "  $(api GET "/devices?userId=$app_id" | jq length) Geräte sichtbar für die App."
+  echo "  Direkt zugeordnet: $(sql "SELECT count(*) FROM tc_user_device WHERE userid = $app_id") Geräte, $(sql "SELECT count(*) FROM tc_user_group WHERE userid = $app_id") Gruppen."
 }
 
-cmd_zugang() {
-  local user="${1:?Aufruf: $SELF zugang NAME}" password ip
+# ------------------------------------------------------------------ holen ---
+
+# Den neuesten Stand eines anderen Traccar aus dessen restic-Repository auf
+# der Storage Box holen (Sicherung wie auf hom-one: pg_dump traccar_*.dump und
+# traccar-config_*.tgz mit compose.yaml, .env und override/). Übernimmt
+# Branding und Einstellungen; die Datenbank spielt danach "zurueckspielen" ein.
+cmd_holen() {
+  local repo="" box_conf="${EINSATZ_CONF_DIR:-/etc/einsatz}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --repo) repo="${2:?}"; shift 2 ;;
+      *) die "unbekannte Option $1" ;;
+    esac
+  done
+  [[ "$repo" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--repo: Verzeichnis des Repositories auf der Storage Box, etwa restic-hom-one"
+  [ -f "$TRACCAR_DIR/.env" ] || die "zuerst $SELF einrichten --domain …"
+  [ -n "${HOLEN_LOKAL:-}" ] || [ -f "$box_conf/storagebox-ssh.conf" ] || die "Storage Box nicht eingerichtet (deploy/extern-sichern.sh einrichten)"
+  command -v restic >/dev/null || die "restic fehlt"
   require_jq
-  ip="$(traccar_ip)"
-  read -rsp "Passwort von $user: " password
-  echo
-  curl -fsS -m 30 --data-urlencode "email=$user" --data-urlencode "password=$password" \
-    "http://$ip:8082/api/session" | jq -e '.administrator' >/dev/null ||
-    die "$user ist kein Admin oder das Passwort stimmt nicht"
-  install -d -m 700 "$CONF_DIR"
+  local password
+  if [ -z "${RESTIC_ALT_PASSWORT:-}" ]; then
+    read -rsp "Passwort des Repositories $repo: " password
+    echo
+  else
+    password="$RESTIC_ALT_PASSWORT"
+  fi
+  # Global, damit der trap es am Ende noch kennt.
+  work="$(mktemp -d /var/tmp/traccar-holen.XXXXXX)"
+  trap 'rm -rf "$work"' EXIT
+  printf '%s\n' "$password" > "$work/pw"
+
+  local opts=(--password-file "$work/pw" --no-lock)
+  if [ -n "${HOLEN_LOKAL:-}" ]; then
+    # Nur zum Testen: Repository in einem lokalen Verzeichnis.
+    opts+=(-r "$HOLEN_LOKAL/$repo")
+  else
+    opts+=(-r "sftp:einsatz-storagebox:$repo"
+      -o "sftp.command=ssh -F $box_conf/storagebox-ssh.conf einsatz-storagebox -s sftp")
+  fi
+  say "Neuesten Stand aus $repo holen"
+  restic "${opts[@]}" snapshots --latest 1 ||
+    die "Repository nicht lesbar: Liegt $repo auf derselben Storage Box (ssh -F $box_conf/storagebox-ssh.conf einsatz-storagebox ls)? Passwort richtig?"
+  restic "${opts[@]}" restore latest --target "$work/r" >/dev/null
+  local dump config
+  dump="$(find "$work/r" -name 'traccar_*.dump' | sort | tail -n 1)"
+  config="$(find "$work/r" -name 'traccar-config_*.tgz' | sort | tail -n 1)"
+  [ -n "$dump" ] && [ -n "$config" ] || die "keine traccar_*.dump und traccar-config_*.tgz im neuesten Snapshot"
+  echo "Dump: $(basename "$dump"), Einstellungen: $(basename "$config")"
+  install -d -m 700 "$work/c"
+  tar xzf "$config" -C "$work/c"
+
+  say "Branding (override/)"
+  if [ -d "$work/c/override" ]; then
+    rm -rf "$TRACCAR_DIR/override"
+    cp -a "$work/c/override" "$TRACCAR_DIR/override"
+    chown -R root:root "$TRACCAR_DIR/override"
+    chmod -R u=rwX,go=rX "$TRACCAR_DIR/override"
+    find "$TRACCAR_DIR/override" -type f | sed "s#^$TRACCAR_DIR/#  #"
+  fi
+
+  say "Einstellungen (traccar.env, db.env)"
+  # Compose der Quelle auswerten (setzt die Geheimnisse aus ihrer .env ein);
+  # was dieser Server selbst festlegt (Datenbank, Speicher, Konfig-Art), bleibt weg.
+  local json
+  json="$(cd "$work/c" && docker compose -f compose.yaml --env-file .env config --format json)"
+  # Werte in einfachen Anführungszeichen: Compose setzt darin nichts ein
+  # (ein $ in einem Passwort bleibt ein $).
+  local q='if (.value | tostring | test("\u0027")) then "\(.key)=\(.value | tostring | gsub("\\$"; "$$"))" else "\(.key)=\u0027\(.value)\u0027" end'
   umask 077
-  printf 'TRACCAR_ADMIN_USER=%s\nTRACCAR_ADMIN_PASSWORD=%s\n' "$user" "$password" > "$CONF"
+  jq -r '.services[] | select(.image | test("traccar/traccar")) | .environment // {} | to_entries[]
+      | select(.key | test("^(CONFIG_USE_ENVIRONMENT_VARIABLES|DATABASE_.*|JAVA_TOOL_OPTIONS|WEB_OVERRIDE|LOGGER_.*|PROTOCOLS_ENABLE|WEB_SERVICE_ACCOUNT_TOKEN|WEB_SHOW_STACK_TRACES)$") | not)
+      | '"$q" <<< "$json" > "$TRACCAR_DIR/traccar.env"
+  jq -r '.services[] | select(.image | test("timescale|postgres")) | .environment // {} | to_entries[]
+      | select(.key | test("^POSTGRES_") | not) | '"$q" <<< "$json" > "$TRACCAR_DIR/db.env"
   umask 022
-  echo "Hinterlegt in $CONF."
+  sed 's#^\([A-Z_]*\(PASSWORD\|KEY\|SECRET\|TOKEN\)[A-Z_]*\)=.*#\1=…#' "$TRACCAR_DIR/traccar.env" "$TRACCAR_DIR/db.env" | sed 's/^/  /'
+  local image ports
+  image="$(jq -r '.services[] | select(.image | test("timescale|postgres")) | .image' <<< "$json" | head -n1)"
+  ports="$(jq -r '[.services[] | select(.image | test("traccar/traccar")) | .ports[]? | .published | tostring] | unique | join(",")' <<< "$json")"
+  echo "  Datenbank-Image der Quelle: $image"
+  echo "  Tracker-Ports der Quelle: ${ports:-keine}"
+
+  [ -z "$image" ] || set_var "$TRACCAR_DIR/.env" TRACCAR_DB_IMAGE "$image"
+  install -d -m 700 "$DUMP_DIR"
+  install -m 600 "$dump" "$DUMP_DIR/umzug.dump"
+  say "Bereit"
+  cat <<EOF
+Dump liegt in $DUMP_DIR/umzug.dump. Weiter:
+  $SELF zurueckspielen $DUMP_DIR/umzug.dump --ja
+  $SELF einrichten${ports:+ --protokolle $ports}
+TRACCAR_DB_IMAGE in $TRACCAR_DIR/.env ist jetzt ${image:-unverändert}, wie bei der Quelle.
+EOF
 }
 
 # --------------------------------------------------------------- sichern ---
@@ -494,7 +594,10 @@ cmd_sichern() {
   install -d -m 700 "$DUMP_DIR"
   # Erst fertig schreiben, dann umbenennen: Die externe Sicherung sieht nie
   # eine halbe Datei.
-  compose exec -T db pg_dump -U traccar -d traccar -Fc > "$DUMP_DIR/.traccar.dump.tmp"
+  # Timescale warnt bei jedem Dump vor zyklischen Fremdschlüsseln in seinem
+  # Katalog; für einen vollen Dump ohne Belang, darum ausgefiltert.
+  compose exec -T db pg_dump -U traccar -d traccar -Fc > "$DUMP_DIR/.traccar.dump.tmp" \
+    2> >(grep -vE '^pg_dump: (warning: there are circular|detail: |hint: )' >&2)
   mv "$DUMP_DIR/.traccar.dump.tmp" "$DUMP_DIR/traccar.dump"
   echo "Traccar gesichert: $DUMP_DIR/traccar.dump ($(du -h "$DUMP_DIR/traccar.dump" | cut -f1))"
 }
@@ -503,22 +606,51 @@ cmd_zurueckspielen() {
   local file="${1:-}"
   [ -f "$file" ] || die "Aufruf: $SELF zurueckspielen DATEI --ja"
   [ "${2:-}" = "--ja" ] || die "ersetzt die ganze Datenbank von Traccar; mit --ja bestätigen"
-  say "Traccar anhalten, Datenbank ersetzen"
-  compose stop traccar
-  compose exec -T db psql -q -U traccar -d postgres -c 'DROP DATABASE IF EXISTS traccar WITH (FORCE)' -c 'CREATE DATABASE traccar OWNER traccar'
-  compose exec -T db pg_restore -U traccar -d traccar --no-owner --no-acl --exit-on-error < "$file"
+  say "Traccar anhalten, Datenbank neu anlegen"
+  # Ganz neu, mit dem Image aus .env (TRACCAR_DB_IMAGE): so passt auch ein
+  # Wechsel auf Timescale, und nichts Altes bleibt liegen.
+  compose down -v
+  compose up -d --wait db
+  # Den Dump einmal in den Container der Datenbank, dort zurückspielen.
+  compose exec -T db sh -c 'cat > /tmp/traccar.dump' < "$file"
+  # Eigentümer in der Quelle (etwa ein anderer Rollenname): Timescale legt
+  # seine Hintergrund-Jobs (Aufbewahrung) mit Eigentümer ab, und den gibt es
+  # beim Zurückspielen sonst nicht. Danach geht alles an traccar.
+  local owners owner
+  owners="$(compose exec -T db pg_restore --list /tmp/traccar.dump | awk '/^[0-9]+;/ && !/EXTENSION/ && NF > 6 {print $NF}' | sort -u | grep -vx traccar || true)"
+  for owner in $owners; do
+    [[ "$owner" =~ ^[a-z_][a-z0-9_]*$ ]] || die "unerwarteter Eigentümer im Dump: $owner"
+    compose exec -T db psql -q -U traccar -d postgres -c "DO \$\$BEGIN CREATE ROLE $owner NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END\$\$" >/dev/null
+  done
+  if compose exec -T db pg_restore --list /tmp/traccar.dump | grep -q 'EXTENSION - timescaledb'; then
+    # Timescale: Erweiterung vorher anlegen und in den Restore-Modus; das
+    # Image der Datenbank muss dieselbe Timescale-Version haben wie die Quelle.
+    compose exec -T db psql -q -v ON_ERROR_STOP=1 -U traccar -d traccar \
+      -c 'CREATE EXTENSION IF NOT EXISTS timescaledb' -c 'SELECT timescaledb_pre_restore()' >/dev/null ||
+      die "Der Dump braucht Timescale: TRACCAR_DB_IMAGE in $TRACCAR_DIR/.env auf das Image der Quelle setzen, dann erneut"
+    # Die Erweiterung steht schon in der Datenbank, ihr Eintrag im Dump bleibt weg.
+    compose exec -T db sh -c "pg_restore --list /tmp/traccar.dump | grep -vE '(EXTENSION - |COMMENT - EXTENSION )timescaledb' > /tmp/traccar.list &&
+      pg_restore -U traccar -d traccar --no-owner --no-acl --exit-on-error -L /tmp/traccar.list /tmp/traccar.dump" ||
+      die "pg_restore meldet Fehler (siehe oben)"
+    compose exec -T db psql -q -U traccar -d traccar -c 'SELECT timescaledb_post_restore()' >/dev/null
+    compose exec -T db psql -q -v ON_ERROR_STOP=1 -U traccar -d traccar \
+      -c "UPDATE _timescaledb_config.bgw_job SET owner = 'traccar'::regrole WHERE owner <> 'traccar'::regrole" >/dev/null
+  else
+    compose exec -T db pg_restore -U traccar -d traccar --no-owner --no-acl --exit-on-error /tmp/traccar.dump
+  fi
+  compose exec -T db rm -f /tmp/traccar.dump /tmp/traccar.list
+  for owner in $owners; do
+    compose exec -T db psql -q -U traccar -d traccar -c "REASSIGN OWNED BY $owner TO traccar" -c "DROP OWNED BY $owner" >/dev/null
+    compose exec -T db psql -q -U traccar -d postgres -c "DROP ROLE IF EXISTS $owner" >/dev/null
+  done
   say "Traccar starten (migriert eine ältere Datenbank selbst)"
   compose up -d --wait
-  echo "Kommen die Benutzer aus der Datei, gilt die Anmeldung dieses Scripts nicht mehr: $SELF zugang NAME"
-  echo "Danach: $SELF einrichten (legt den Benutzer der App an, Registrierung aus) und $SELF protokolle"
+  echo "Danach: $SELF einrichten (Benutzer der App, Registrierung aus, Ports)"
 }
 
 cmd_status() {
   compose ps
-  if [ -f "$CONF" ]; then
-    load_conf
-    cmd_protokolle
-  fi
+  cmd_protokolle
   echo "Letzte Sicherung: $(stat -c '%y' "$DUMP_DIR/traccar.dump" 2>/dev/null | cut -d. -f1 || echo nie)"
   echo "Weboberfläche: https://$(sed -n 's#^TRACCAR_DOMAIN=##p' "$TRACCAR_DIR/.env")"
 }
@@ -527,8 +659,8 @@ case "${1:-}" in
   einrichten) shift; cmd_einrichten "$@" ;;
   protokolle) shift; cmd_protokolle "$@" ;;
   uebernehmen) shift; cmd_uebernehmen "$@" ;;
+  holen) shift; cmd_holen "$@" ;;
   app-rechte) cmd_app_rechte ;;
-  zugang) shift; cmd_zugang "$@" ;;
   sichern) cmd_sichern ;;
   zurueckspielen) shift; cmd_zurueckspielen "$@" ;;
   status) cmd_status ;;

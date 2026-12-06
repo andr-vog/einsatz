@@ -447,7 +447,7 @@ Hetzner-Oberfläche → Rescue → „Root-Passwort zurücksetzen“, dann wie e
 
 [deploy/traccar.sh](deploy/traccar.sh) betreibt Traccar neben der App, in
 `/opt/traccar` mit eigener Postgres-Datenbank (Netz `traccar_db` ohne Weg
-nach draußen). Traccar teilt nur mit Caddy ein Netz (`traccar_network`) und
+nach draußen; Image wählbar, etwa Timescale für einen Umzug). Traccar teilt nur mit Caddy ein Netz (`traccar_network`) und
 erreicht die App nicht. Caddy stellt unter einer eigenen Subdomain die
 Weboberfläche bereit und nimmt dort auch die Positionen der
 Traccar-Client-App (Protokoll OsmAnd) per HTTPS an; die App spricht Traccar
@@ -455,22 +455,31 @@ Traccar-Client-App (Protokoll OsmAnd) per HTTPS an; die App spricht Traccar
 `TRACCAR_ALLOW_HTTP=true`), der Weg verlässt den Server nicht.
 
 - `sudo bash /opt/einsatz/deploy/traccar.sh einrichten --domain traccar.example.org`
-  legt alles an, startet Traccar, legt einen Admin und den nur lesenden
-  Benutzer `einsatz-app` an und schaltet die Registrierung aus. Zugangsdaten
+  legt alles an, startet Traccar, legt bei leerer Datenbank einen Admin und
+  immer den nur lesenden Benutzer `einsatz-app` an und schaltet die
+  Registrierung aus. Das Script selbst spricht Traccar mit dem Token des
+  Dienstkontos an (`TRACCAR_SERVICE_TOKEN` in `/opt/traccar/.env`), so stört
+  die Zwei-Faktor-Anmeldung der Admins nicht. Zugangsdaten
   stehen danach in `/root/traccar-geheimnisse.txt`. Ältere Fassungen von
   `compose.yaml` und `Caddyfile` in `/opt/infra` ersetzt es durch die aus
   dem Repository (die alte bleibt als `….vorher-DATUM`).
 - **Ports:** Tracker senden an einen Port je Protokoll. `… protokolle
-  teltonika,gt06` öffnet genau diese und schließt alle anderen; ohne Liste
-  zeigt es den Stand. Docker veröffentlicht Ports an ufw vorbei, darum
+  teltonika,gt06` (oder die Ports, `5027,5023`) öffnet genau diese und
+  schließt alle anderen; ohne Liste zeigt es den Stand. Docker veröffentlicht Ports an ufw vorbei, darum
   veröffentlicht Compose nur diese (`/opt/traccar/compose.override.yaml`,
-  vom Script geschrieben). In der Hetzner-Firewall dieselben Ports (TCP und
-  UDP) freigeben.
-- **Umzug:** `… uebernehmen --von https://traccar.alt.example.org` holt
-  Gruppen und Geräte über die API des alten Servers (ohne Verlauf) und zeigt,
-  welche Protokolle die Geräte dort benutzt haben. Den Verlauf mitnehmen geht
-  nur von einem Traccar mit Postgres: dort `pg_dump -Fc`, hier
-  `… zurueckspielen DATEI --ja`.
+  vom Script geschrieben), nur TCP. In der Hetzner-Firewall dieselben Ports
+  freigeben.
+- **Umzug mit allem** (Verlauf, Benutzer, Einstellungen, Branding): von
+  einem Traccar mit Postgres, dessen Sicherung (`traccar_*.dump` und
+  `traccar-config_*.tgz` mit `compose.yaml`, `.env`, `override/`) in einem
+  restic-Repository auf derselben Storage Box liegt: `… holen --repo NAME`
+  übernimmt `override/` und die Umgebung (nach `traccar.env` und `db.env`),
+  stellt das Image der Datenbank um und legt den Dump bereit; dann
+  `… zurueckspielen /var/lib/einsatz/traccar/umzug.dump --ja` (mit
+  Timescale-Vorbereitung) und `… einrichten --protokolle PORTS`.
+- **Umzug nur der Geräte:** `… uebernehmen --von https://traccar.alt.example.org`
+  holt Gruppen und Geräte über die API (ohne Verlauf) und zeigt, welche
+  Protokolle sie dort benutzt haben.
 - **Sicherung:** `deploy/extern-sichern.sh sichern` sichert stündlich auch
   die Datenbank von Traccar (`pg_dump` nach `/var/lib/einsatz/traccar`,
   Repository `einsatz-sicherungen`, Tag `traccar`); `pruefen` liest sie zur
