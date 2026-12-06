@@ -16,6 +16,7 @@ const MATRIX: Record<Right, Role[]> = {
   "systemprotokoll-lesen": ["admin"],
   "einstellungen-ändern": ["admin"],
   "stammdaten-pflegen": ["admin", "fuehrung"],
+  "helfer-verwalten": ["admin", "fuehrung"],
   "einsätze-führen": ["admin", "fuehrung"],
   "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
 };
@@ -37,6 +38,12 @@ describe("hasRight", () => {
       ),
     ).toEqual([]);
   });
+
+  it("gives Helfer no right in the full application", () => {
+    expect(
+      (Object.keys(MATRIX) as Right[]).filter((r) => hasRight("helfer", r)),
+    ).toEqual([]);
+  });
 });
 
 describe("roleLabel", () => {
@@ -46,6 +53,7 @@ describe("roleLabel", () => {
       "Führung",
       "Mitarbeit",
       "Einsatzleiter mobil",
+      "Helfer",
     ]);
   });
 });

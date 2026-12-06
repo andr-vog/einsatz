@@ -17,6 +17,11 @@ const ENTRIES: Entry[] = [
     text: "Fahrzeuge, Fahrzeugtypen, Standardausschnitt",
   },
   {
+    href: "/admin/helfer",
+    title: "Helfer",
+    text: "Helfer vorab anlegen und einladen",
+  },
+  {
     href: "/admin/users",
     title: "Nutzerverwaltung",
     text: "Konten, Rollen, Passkeys und Sperren",

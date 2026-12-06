@@ -1,6 +1,6 @@
 import { Container, Divider, Group, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
-import { requireUser } from "@/server/auth/current-user";
+import { requireAccountHolder } from "@/server/auth/current-user";
 import { listPasskeys } from "@/server/auth/passkeys";
 import { totpStatus } from "@/server/auth/totp";
 import { twoFactorRequired } from "@/server/auth/two-factor";
@@ -25,7 +25,7 @@ import { PasskeyPanel } from "./PasskeyPanel";
 import { TwoFactorPanel } from "./TwoFactorPanel";
 
 export default async function AccountPage() {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const db = getDb();
   const totp = await totpStatus(db, user.id);
   const required = await twoFactorRequired(db, user.role);
@@ -34,7 +34,11 @@ export default async function AccountPage() {
     <Container size="sm" py="lg">
       <Stack>
         <Group justify="space-between">
-          <BackLink href="/uebersicht" label="Lageführung" />
+          {user.role === "helfer" ? (
+            <BackLink href="/h" label="Mein Dienst" />
+          ) : (
+            <BackLink href="/uebersicht" label="Lageführung" />
+          )}
           <LogoutButton action={logoutAction} />
         </Group>
         <Title order={2}>Konto: {user.username}</Title>

@@ -390,6 +390,21 @@ describe("checkTestFiles: pages", () => {
     ]);
   });
 
+  it("requires the Helfer checks under h/ instead of the login", () => {
+    expect(
+      check({
+        "src/app/h/page.tsx": "",
+        "src/app/h/page.test.tsx": "expectPageRequiresLogin(Page, { actAs });",
+        "src/app/h/actions.ts": '"use server";',
+        "src/app/h/actions.test.ts":
+          "expectEveryActionRequiresLogin(a, { actAs });\nexpectBadCallsRejected(a);",
+      }),
+    ).toEqual([
+      `src/app/h/page.tsx: its test file src/app/h/page.test.tsx does not call expectPageForHelfer (${PAGE_CHECKS})`,
+      `src/app/h/actions.ts: its test file src/app/h/actions.test.ts does not call expectEveryActionRequiresHelfer (${ACTION_CHECKS})`,
+    ]);
+  });
+
   it("requires the Einsatzleiter-mobil checks under m/ instead of the login", () => {
     expect(
       check({

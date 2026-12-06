@@ -16,6 +16,7 @@ describe("DataSupply", () => {
 
     expect(links()).toEqual([
       ["Stammdaten", "/admin/stammdaten"],
+      ["Helfer", "/admin/helfer"],
       ["Nutzerverwaltung", "/admin/users"],
       ["Einstellungen", "/admin/einstellungen"],
       ["Patientenprotokoll", "/admin/patientenprotokoll"],

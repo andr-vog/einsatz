@@ -271,6 +271,11 @@ export function FrameOperationsOverview({
               Stammdaten
             </Anchor>
           )}
+          {canLead && (
+            <Anchor component={Link} href="/admin/helfer" size="sm">
+              Helfer
+            </Anchor>
+          )}
           {canLead && patientDisclosure && (
             <Anchor component={Link} href="/patientenauskunft" size="sm">
               Patientenauskunft

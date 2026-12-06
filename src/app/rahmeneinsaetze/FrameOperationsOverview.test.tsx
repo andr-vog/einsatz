@@ -129,6 +129,10 @@ describe("FrameOperationsOverview", () => {
       "href",
       "/admin/stammdaten",
     );
+    expect(screen.getByRole("link", { name: "Helfer" })).toHaveAttribute(
+      "href",
+      "/admin/helfer",
+    );
   });
 
   it("links admins, and only admins, to the Einstellungen", () => {
@@ -277,6 +281,7 @@ describe("FrameOperationsOverview", () => {
         />,
       );
       expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Helfer" })).toBeNull();
       expect(
         screen.queryByRole("button", { name: /Neuer Rahmeneinsatz/ }),
       ).toBeNull();

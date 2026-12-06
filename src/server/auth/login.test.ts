@@ -514,6 +514,8 @@ describe("completeLogin and the second factor of the session", () => {
     ["Wiederherstellungscode", true],
     ["Passkey", true],
     ["Passkey über Einrichtungslink", true],
+    ["Passwort über Einladung", false],
+    ["Passwort über Registrierungs-QR", false],
   ] as const)(
     "marks a login with %s: second factor %s",
     async (method, expected) => {

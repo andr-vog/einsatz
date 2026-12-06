@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import type { RegistrationPanelProps } from "@/helfer/RegistrationPanel";
 import {
   entryNumberLabel,
   type JournalNumbering,
@@ -23,10 +24,15 @@ import {
   listMembers,
 } from "@/server/auth/frame-operation-members";
 import { hasRight } from "@/server/auth/permissions";
+import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
+import {
+  attendanceOf,
+  currentRegistrationCode,
+} from "@/server/helfer/registration";
 import { listImageOverlays } from "@/server/image-overlays/image-overlays";
 import { overlayCacheToken } from "@/server/image-overlays/image-storage";
 import {
@@ -117,6 +123,11 @@ import {
   updateMapSymbolCompositionAction,
 } from "./map-symbol-actions";
 import { assignMemberAction, unassignMemberAction } from "./member-actions";
+import {
+  createRegistrationCodeAction,
+  resolveRegistrationAction,
+  revokeRegistrationCodeAction,
+} from "./registration-actions";
 import {
   createRoomCodeAction,
   signOutRoomDevicesAction,
@@ -308,6 +319,11 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         readOnly: frameOperation.status === "closed",
       }
     : null;
+  const registration = canLead
+    ? await registrationView(db, frameOperation.id, {
+        readOnly: frameOperation.status === "closed",
+      })
+    : null;
   const frameOperationLog = canLead
     ? (await listLogEntries(db, frameOperation.id)).map((e) => ({
         id: e.id,
@@ -489,6 +505,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       // Ansichtslinks eines abgeschlossenen funktionieren nicht mehr.
       canShare={canLead && frameOperation.status !== "closed"}
       members={members}
+      registration={registration}
       onCreateViewLink={createViewLinkAction.bind(null, frameOperation.id)}
       onRevokeViewLink={revokeViewLinkAction.bind(null, frameOperation.id)}
       frameOperationLog={frameOperationLog}
@@ -634,4 +651,22 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       }}
     />
   );
+}
+
+/** Registrierungs-QR und Anwesenheit für den Dialog „Helfer-Registrierung“. */
+async function registrationView(
+  db: Queryable,
+  frameOperationId: string,
+  { readOnly }: { readOnly: boolean },
+): Promise<RegistrationPanelProps> {
+  const { pending, present } = await attendanceOf(db, frameOperationId);
+  return {
+    code: (await currentRegistrationCode(db, frameOperationId))?.code ?? null,
+    pending: pending.map((p) => ({ ...p, at: p.at.toISOString() })),
+    present: present.map((p) => ({ ...p, since: p.since.toISOString() })),
+    onCreate: createRegistrationCodeAction.bind(null, frameOperationId),
+    onRevoke: revokeRegistrationCodeAction.bind(null, frameOperationId),
+    onResolve: resolveRegistrationAction.bind(null, frameOperationId),
+    readOnly,
+  };
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import * as accountActions from "@/app/account/actions";
 import * as startActions from "@/app/actions";
 import * as settingsActions from "@/app/admin/einstellungen/actions";
+import * as helferActions from "@/app/admin/helfer/actions";
 import * as patientRecordTemplateActions from "@/app/admin/patientenprotokoll/actions";
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as defaultViewActions from "@/app/admin/stammdaten/default-view-actions";
@@ -12,6 +13,7 @@ import * as dashboardActions from "@/app/dashboard/actions";
 import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
 import * as patientActions from "@/app/rahmeneinsaetze/[id]/patient-actions";
+import * as registrationActions from "@/app/rahmeneinsaetze/[id]/registration-actions";
 import * as roomDeviceActions from "@/app/rahmeneinsaetze/[id]/room-device-actions";
 import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
 import * as uhsSectionActions from "@/app/rahmeneinsaetze/[id]/uhs-section-actions";
@@ -63,10 +65,12 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
  * Bereitstellungsraum, the devices, settings and Ablage of the
  * Patientenprotokoll, the UHS-Bereiche, deploying and releasing vehicles (also
  * adding them to and removing them from an Einzeleinsatz),
- * reopening an Einsatz and the Dashboards.
+ * reopening an Einsatz, the Dashboards and the Helfer (Spezifikation 24).
  */
 const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(masterDataActions),
+  ...Object.values(helferActions),
+  ...Object.values(registrationActions),
   ...Object.values(createActions),
   ...Object.values(lifecycleActions),
   ...Object.values(viewLinkActions),
@@ -93,9 +97,13 @@ const FOR_EVERY_ROLE: ReadonlySet<unknown> = new Set([
   ...Object.values(startActions),
 ]);
 
+/** What Helfer may call outside „Mein Dienst“: their own account. */
+const FOR_HELFER: ReadonlySet<unknown> = new Set(Object.values(accountActions));
+
 /**
  * Registers tests that every export of `module` sends an anonymous caller to
- * the login and Einsatzleiter mobil to its own page, except those declared
+ * the login, Einsatzleiter mobil to its own page and Helfer (except to their
+ * own account) to „Mein Dienst“, except those declared
  * `public`; that every export declared `adminOnly` sends Führung and
  * Mitarbeit to the overview, every one declared `leadOnly` sends Mitarbeit
  * there, and every other one sends Mitarbeit there unless it is assigned to
@@ -160,6 +168,13 @@ export function expectEveryActionRequiresLogin(
           await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
         });
 
+        if (!FOR_HELFER.has(action)) {
+          it("sends Helfer to Mein Dienst", async () => {
+            await actAs("helfer");
+            await expect(action()).rejects.toMatchObject({ redirectTo: "/h" });
+          });
+        }
+
         const refused: Role[] = adminOnly.includes(name)
           ? ["fuehrung", "mitarbeit"]
           : FOR_EVERY_ROLE.has(action)
@@ -171,6 +186,44 @@ export function expectEveryActionRequiresLogin(
             await expect(action()).rejects.toMatchObject({
               redirectTo: "/uebersicht",
             });
+          });
+        }
+      });
+    }
+  });
+}
+
+/**
+ * Registers tests that every export of `module` – a module of „Mein Dienst“
+ * (Spezifikation 24) under `src/app/h/` – belongs to Helfer alone: an
+ * anonymous caller goes to the login, Einsatzleiter mobil to its own page and
+ * every other role to the start page. Each export is called without
+ * arguments: every action checks the caller before its input.
+ */
+export function expectEveryActionRequiresHelfer(
+  module: ActionModule,
+  options: { actAs: ActAs },
+): void {
+  const { actAs } = options;
+  describe("Helfer required", () => {
+    for (const [name, action] of exportedActions(module)) {
+      describe(name, () => {
+        it("sends an anonymous caller to the login", async () => {
+          await actAs("anonymous");
+          await expect(action()).rejects.toMatchObject({
+            redirectTo: "/login",
+          });
+        });
+
+        it("sends Einsatzleiter mobil to its own page", async () => {
+          await actAs("einsatzleiter_mobil");
+          await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
+        });
+
+        for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
+          it(`sends ${role} to the start page`, async () => {
+            await actAs(role);
+            await expect(action()).rejects.toMatchObject({ redirectTo: "/" });
           });
         }
       });
@@ -318,7 +371,9 @@ export interface ForeignCall {
 /**
  * Per export its call with another Rahmeneinsatz's object, or why it has none: it
  * takes only the Rahmeneinsatz-ID, no Rahmeneinsatz-ID, or besides it only objects of
- * the Stammdaten, which belong to no Rahmeneinsatz.
+ * the Stammdaten, which belong to no Rahmeneinsatz, or a Registrierung of a
+ * Helfer, which {@link oneOfEachIn} does not make: its test file then tests
+ * the call with another Rahmeneinsatz's Registrierung itself.
  */
 export type ForeignCalls = Record<
   string,
@@ -326,6 +381,7 @@ export type ForeignCalls = Record<
   | "takes only the Rahmeneinsatz-ID"
   | "takes no Rahmeneinsatz-ID"
   | "takes the Rahmeneinsatz-ID and Stammdaten"
+  | "takes a Registrierung, tested with another Rahmeneinsatz in its own file"
 >;
 
 /**

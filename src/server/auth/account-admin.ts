@@ -42,6 +42,7 @@ export async function createAccount(
   actor: string | null = null,
 ): Promise<User> {
   assertRole(input.role);
+  if (input.role === "helfer") throw new ValidationError(HELFER_ELSEWHERE);
   const username = trimmedText(
     input.username,
     "Der Nutzername",
@@ -87,6 +88,10 @@ export async function createAccount(
 
 export const MAX_USERNAME_LENGTH = 200;
 
+/** Helfer haben Namen und Gliederung; sie entstehen und wechseln nur unter „Helfer“. */
+export const HELFER_ELSEWHERE =
+  "Helfer werden unter „Helfer“ angelegt; ihre Rolle ändert sich hier nicht.";
+
 /**
  * Ändert die Rolle, beendet alle Sitzungen des Nutzers, damit die neue Rolle
  * sofort gilt, und hält den Wechsel im Systemprotokoll fest. Der letzte
@@ -104,6 +109,9 @@ export async function setRole(
     const user = await lockUser(tx, id);
     if (!user) throw userNotFound();
     if (user.role === role) return;
+    if (user.role === "helfer" || role === "helfer") {
+      throw new ValidationError(HELFER_ELSEWHERE);
+    }
     if (user.role === "admin") {
       await guardLastAdmin(tx, id, "einer anderen Rolle zugeordnet");
     }

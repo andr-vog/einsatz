@@ -345,6 +345,29 @@ describe("LageansichtShell", () => {
       expect(within(dialog).getByText("carla")).toBeInTheDocument();
     });
 
+    it("offers Admin and Führung the Helfer-Registrierung", async () => {
+      renderShell({
+        registration: {
+          code: "abc",
+          pending: [],
+          present: [],
+          onCreate: vi.fn(async () => ({})),
+          onRevoke: vi.fn(async () => ({})),
+          onResolve: vi.fn(async () => ({})),
+        },
+      });
+      await openMenu(testId);
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Helfer-Registrierung" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Helfer-Registrierung",
+      });
+      expect(
+        within(dialog).getByRole("img", { name: "Registrierungs-QR" }),
+      ).toBeInTheDocument();
+    });
+
     it("leaves out Technisches Protokoll for Mitarbeit", async () => {
       renderShell({ canShare: false, frameOperationLog: null });
       await openMenu(testId);

@@ -31,6 +31,10 @@ import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStat
 import { PlannedStartForm } from "@/frame-operations/PlannedStartForm";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
 import {
+  RegistrationPanel,
+  type RegistrationPanelProps,
+} from "@/helfer/RegistrationPanel";
+import {
   type FrameOperationLogItem,
   FrameOperationLogPanel,
 } from "@/map/FrameOperationLogPanel";
@@ -72,6 +76,7 @@ export function LageansichtShell({
   setDefaultViewDisabled,
   canShare = false,
   members = null,
+  registration = null,
   navigation = null,
   help = null,
   children,
@@ -135,6 +140,8 @@ export function LageansichtShell({
   canShare?: boolean;
   /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */
   members?: MemberPanelProps | null;
+  /** Registrierungs-QR und Anwesenheit der Helfer, nur für Admin und Führung. */
+  registration?: RegistrationPanelProps | null;
   /** Die Hauptansichten-Leiste unten am Handy. */
   navigation?: ReactNode;
   /** Der Knopf „Kurzhilfe“ in der Kopfzeile. */
@@ -144,6 +151,7 @@ export function LageansichtShell({
   const [shareOpened, share] = useDisclosure(false);
   const [logOpened, log] = useDisclosure(false);
   const [membersOpened, membersDialog] = useDisclosure(false);
+  const [registrationOpened, registrationDialog] = useDisclosure(false);
   const [openServiceOpened, openServiceConfirmation] = useDisclosure(false);
   const [plannedStartOpened, plannedStartDialog] = useDisclosure(false);
   const [expandOpened, expandConfirmation] = useDisclosure(false);
@@ -218,6 +226,11 @@ export function LageansichtShell({
         {canShare && <Menu.Item onClick={share.open}>Teilen</Menu.Item>}
         {members && (
           <Menu.Item onClick={membersDialog.open}>Mitarbeit</Menu.Item>
+        )}
+        {registration && (
+          <Menu.Item onClick={registrationDialog.open}>
+            Helfer-Registrierung
+          </Menu.Item>
         )}
         {status !== "closed" && (
           <Menu.Item
@@ -432,6 +445,18 @@ export function LageansichtShell({
             title="Mitarbeit"
           >
             <MemberPanel {...members} />
+          </Modal>
+        )}
+        {registration && (
+          <Modal
+            stackId="helfer-registrierung"
+            opened={registrationOpened}
+            onClose={registrationDialog.close}
+            returnFocus={false}
+            onExitTransitionEnd={focusMenuButton}
+            title="Helfer-Registrierung"
+          >
+            <RegistrationPanel {...registration} />
           </Modal>
         )}
         <Modal

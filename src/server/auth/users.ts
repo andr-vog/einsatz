@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
 
-export type Role = "admin" | "fuehrung" | "mitarbeit" | "einsatzleiter_mobil";
+export type Role =
+  | "admin"
+  | "fuehrung"
+  | "mitarbeit"
+  | "einsatzleiter_mobil"
+  | "helfer";
 
 /**
  * Der breit durch die App gereichte Identitätstyp – **ohne** Passwort-Hash.
@@ -25,6 +30,8 @@ export interface User extends AuthenticatedUser {
   /** Ob das Passwort von einem Admin stammt und bei der nächsten Anmeldung
    *  durch ein eigenes ersetzt werden muss. */
   passwordChangeRequired: boolean;
+  /** Ob das Konto einen Zugang hat; vorab angelegte Helfer haben keinen. */
+  hasAccess: boolean;
 }
 
 /** Ein Konto, wie die Nutzerverwaltung es zeigt. */
@@ -43,10 +50,11 @@ interface UserRow {
   role: Role;
   deactivated_at: Date | string | null;
   password_change_required: boolean;
+  has_access: boolean;
 }
 
 const USER_COLUMNS =
-  "id, username, password_hash, role, deactivated_at, password_change_required";
+  "id, username, password_hash, role, deactivated_at, password_change_required, access_since IS NOT NULL AS has_access";
 
 const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -55,6 +63,7 @@ const toUser = (row: UserRow): User => ({
   role: row.role,
   active: row.deactivated_at === null,
   passwordChangeRequired: row.password_change_required,
+  hasAccess: row.has_access,
 });
 
 const toAuthenticatedUser = (row: {

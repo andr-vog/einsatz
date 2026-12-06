@@ -18,6 +18,7 @@ import type {
   ArchiveMailInput,
   ArchiveMailPresetView,
 } from "@/frame-operations/ArchiveMailDialog";
+import type { RegistrationPanelProps } from "@/helfer/RegistrationPanel";
 import type {
   IncidentFormValues,
   LocateResult,
@@ -173,6 +174,8 @@ export interface SituationWorkspaceProps
   canShare?: boolean;
   /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */
   members?: MemberPanelProps | null;
+  /** Registrierungs-QR und Anwesenheit der Helfer, nur für Admin und Führung. */
+  registration?: RegistrationPanelProps | null;
   onSetDefaultView: (view: MapView) => Promise<ActionResult>;
   journalEntries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen ETB-Eintrags und einer Korrektur. */
@@ -290,6 +293,7 @@ export function SituationWorkspace({
   frameOperationLog,
   canShare,
   members,
+  registration,
   onSetDefaultView,
   journalEntries,
   correspondents,
@@ -657,6 +661,7 @@ export function SituationWorkspace({
       frameOperationLog={frameOperationLog}
       canShare={canShare}
       members={members}
+      registration={registration}
       onSetDefaultView={saveDefaultView}
       setDefaultViewDisabled={!mapShown}
       navigation={grid ? null : mainViewBar}

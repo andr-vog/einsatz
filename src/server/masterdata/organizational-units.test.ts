@@ -151,3 +151,60 @@ describe("a Gliederung in the database", () => {
     expect(await listOrganizationalUnits(db)).toHaveLength(1);
   });
 });
+
+describe("the Kürzel of a Gliederung (Spezifikation 24)", () => {
+  it("stores it in capitals and records it", async () => {
+    const db = await freshDb();
+    const unit = await createOrganizationalUnit(
+      db,
+      { ...OV, abbreviation: " stm " },
+      "admin",
+    );
+    expect(unit.abbreviation).toBe("STM");
+    expect(await listSystemLogEntries(db)).toMatchObject([
+      { text: "Gliederung „OV Musterstadt“ (Ortsverein, STM) angelegt" },
+    ]);
+  });
+
+  it("leaves it empty when none is given", async () => {
+    const db = await freshDb();
+    const unit = await createOrganizationalUnit(db, OV, "admin");
+    expect(unit.abbreviation).toBeNull();
+  });
+
+  it("refuses one that is not 2 to 4 letters", async () => {
+    const db = await freshDb();
+    for (const abbreviation of ["S", "STEIN", "ST1", "ÄÖ"]) {
+      await expect(
+        createOrganizationalUnit(db, { ...OV, abbreviation }, "admin"),
+      ).rejects.toThrow("Das Kürzel muss aus 2 bis 4 Buchstaben bestehen");
+    }
+  });
+
+  it("refuses one another Gliederung has", async () => {
+    const db = await freshDb();
+    await createOrganizationalUnit(db, { ...OV, abbreviation: "STM" }, "admin");
+    await expect(
+      createOrganizationalUnit(
+        db,
+        { name: "OV Anders", kind: "ortsverein", abbreviation: "stm" },
+        "admin",
+      ),
+    ).rejects.toThrow("Das Kürzel STM hat schon „OV Musterstadt“.");
+  });
+
+  it("changes it and records the change", async () => {
+    const db = await freshDb();
+    const unit = await createOrganizationalUnit(db, OV, "admin");
+    await updateOrganizationalUnit(
+      db,
+      unit.id,
+      { ...OV, abbreviation: "MST" },
+      "admin",
+    );
+    expect((await listOrganizationalUnits(db))[0].abbreviation).toBe("MST");
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      text: "Gliederung „OV Musterstadt“ geändert: Kürzel MST",
+    });
+  });
+});

@@ -170,6 +170,13 @@ describe("DatenschutzPage", () => {
     expect(paragraphsWith(/„Überall abmelden"/)).not.toHaveLength(0);
   });
 
+  it("describes what is stored about Helfer", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(/Helfer/, /Gliederung/, /Registrierungs-QR/, /anwesend/),
+    ).not.toHaveLength(0);
+  });
+
   it("names the production session cookie", () => {
     render(<DatenschutzPage />);
     expect(paragraphsWith(/„__Host-einsatz_session"/)).not.toHaveLength(0);

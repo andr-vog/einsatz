@@ -9,6 +9,7 @@ export const ROLES = [
   "fuehrung",
   "mitarbeit",
   "einsatzleiter_mobil",
+  "helfer",
 ] as const satisfies readonly Role[];
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -16,6 +17,7 @@ const ROLE_LABELS: Record<Role, string> = {
   fuehrung: "Führung",
   mitarbeit: "Mitarbeit",
   einsatzleiter_mobil: "Einsatzleiter mobil",
+  helfer: "Helfer",
 };
 
 export const roleLabel = (role: Role): string => ROLE_LABELS[role];
@@ -34,6 +36,8 @@ const RIGHTS = {
   "systemprotokoll-lesen": ["admin"],
   "einstellungen-ändern": ["admin"],
   "stammdaten-pflegen": ["admin", "fuehrung"],
+  /** Helfer anlegen, einladen, Registrierungen zuordnen, Helfer deaktivieren (Spez. 24). */
+  "helfer-verwalten": ["admin", "fuehrung"],
   /** Rahmeneinsätze anlegen, abschließen, wieder öffnen; Ansichtslinks, Traccar, Zuweisung. */
   "einsätze-führen": ["admin", "fuehrung"],
   /** Rahmeneinsatz ansehen; ETB, Stärke, Lagekarte. */

@@ -33,4 +33,14 @@ describe("twoFactorRequired", () => {
       expect(await twoFactorRequired(db, role), role).toBe(true);
     }
   });
+
+  it("is never required for Helfer (Spezifikation 24)", async () => {
+    const db = await freshDb();
+    vi.stubEnv(
+      "PATIENT_DATABASE_URL",
+      "postgres://einsatz_patient:pw@localhost/einsatz",
+    );
+    await db.query("UPDATE app_settings SET two_factor_for_all = true");
+    expect(await twoFactorRequired(db, "helfer")).toBe(false);
+  });
 });

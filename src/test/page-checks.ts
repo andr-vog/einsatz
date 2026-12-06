@@ -13,18 +13,24 @@ import type { ActAs } from "./action-checks";
  * Who calls the page, and `props`: what Next.js would pass the page.
  * `refuses`: the signed-in roles the page sends to the overview.
  */
-type PageOptions<P> = { actAs: ActAs; props?: () => P; refuses?: Role[] };
+type PageOptions<P> = {
+  actAs: ActAs;
+  props?: () => P;
+  refuses?: Role[];
+  /** The page is open to Helfer too (their own account). */
+  forHelfer?: boolean;
+};
 
 /**
  * Registers tests that an anonymous caller is sent to the login,
- * Einsatzleiter mobil to its own page and each role in `refuses` to the
- * overview.
+ * Einsatzleiter mobil to its own page, Helfer to „Mein Dienst“ (unless
+ * `forHelfer`) and each role in `refuses` to the overview.
  */
 export function expectPageRequiresLogin<P>(
   page: (props: P) => unknown,
   options: PageOptions<P>,
 ): void {
-  const { actAs, props, refuses = [] } = options;
+  const { actAs, props, refuses = [], forHelfer = false } = options;
   describe("login required", () => {
     itSendsAnAnonymousCallerToTheLogin(page, options);
 
@@ -32,6 +38,13 @@ export function expectPageRequiresLogin<P>(
       await actAs("einsatzleiter_mobil");
       expect(await visit(page, props)).toEqual({ redirectTo: "/m" });
     });
+
+    if (!forHelfer) {
+      it("sends Helfer to Mein Dienst", async () => {
+        await actAs("helfer");
+        expect(await visit(page, props)).toEqual({ redirectTo: "/h" });
+      });
+    }
 
     for (const role of refuses) {
       it(`sends ${role} to the overview`, async () => {
@@ -76,7 +89,7 @@ export function expectPageForEinsatzleiterMobil<P>(
   describe("for Einsatzleiter mobil only", () => {
     itSendsAnAnonymousCallerToTheLogin(page, options);
 
-    for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
+    for (const role of ["admin", "fuehrung", "mitarbeit", "helfer"] as const) {
       it(`sends ${role} to the start page`, async () => {
         await actAs(role);
         expect(await visit(page, props)).toEqual({ redirectTo: "/" });
@@ -85,6 +98,39 @@ export function expectPageForEinsatzleiterMobil<P>(
 
     it("shows Einsatzleiter mobil the page", async () => {
       await actAs("einsatzleiter_mobil");
+      expect(await visit(page, props)).toBe("rendered");
+    });
+  });
+}
+
+/**
+ * Registers tests that the page belongs to Helfer alone („Mein Dienst“,
+ * Spezifikation 24): an anonymous caller goes to the login, Einsatzleiter
+ * mobil to its own page, every other role to the start page, and a Helfer
+ * sees it.
+ */
+export function expectPageForHelfer<P>(
+  page: (props: P) => unknown,
+  options: PageOptions<P>,
+): void {
+  const { actAs, props } = options;
+  describe("for Helfer only", () => {
+    itSendsAnAnonymousCallerToTheLogin(page, options);
+
+    it("sends Einsatzleiter mobil to its own page", async () => {
+      await actAs("einsatzleiter_mobil");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/m" });
+    });
+
+    for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
+      it(`sends ${role} to the start page`, async () => {
+        await actAs(role);
+        expect(await visit(page, props)).toEqual({ redirectTo: "/" });
+      });
+    }
+
+    it("shows a Helfer the page", async () => {
+      await actAs("helfer");
       expect(await visit(page, props)).toBe("rendered");
     });
   });

@@ -191,13 +191,35 @@ export async function currentSessionEnd(): Promise<Date | null> {
 
 /**
  * Wie {@link getCurrentUser}, leitet aber unangemeldete Zugriffe auf /login
- * um. Einsatzleiter mobil hat in der vollen Anwendung nichts zu suchen und
- * landet auf seiner eigenen Seite.
+ * um. Einsatzleiter mobil und Helfer haben in der vollen Anwendung nichts zu
+ * suchen und landen auf ihrer eigenen Seite (`/m` bzw. „Mein Dienst“ `/h`).
  */
 export async function requireUser(): Promise<AuthenticatedUser> {
+  const user = await requireAccountHolder();
+  if (user.role === "helfer") redirect("/h");
+  return user;
+}
+
+/**
+ * Für die eigene Kontoseite: jeder Angemeldete außer Einsatzleiter mobil,
+ * auch Helfer (Passwort ändern, Passkey anlegen).
+ */
+export async function requireAccountHolder(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "einsatzleiter_mobil") redirect("/m");
+  return user;
+}
+
+/**
+ * Für „Mein Dienst“ (`/h`): nur Helfer; Unangemeldete gehen zur Anmeldung,
+ * alle anderen Rollen in ihre Anwendung.
+ */
+export async function requireHelfer(): Promise<AuthenticatedUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role === "einsatzleiter_mobil") redirect("/m");
+  if (user.role !== "helfer") redirect("/");
   return user;
 }
 
