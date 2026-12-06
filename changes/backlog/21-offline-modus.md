@@ -1,0 +1,46 @@
+# 21 Offline-Modus im ELW
+
+**Status:** umgesetzt (Dezember 2026), Variante „Browser-Offline je Gerät“ (Andreas, 06.12.2026).
+
+## Ziel
+
+Fällt im ELW das Netz aus, steht die App nicht: Das ETB lässt sich weiterschreiben, die Lagekarte zeigt den zuletzt geladenen Stand mit vorab gespeicherten Kacheln, und jeder sieht, dass er offline ist.
+
+## Verworfene Varianten
+
+- **Lokaler Server im ELW** (Mini-PC mit eigener Instanz und Zwei-Wege-Abgleich): Alle Geräte im ELW sähen sich offline gegenseitig, aber großer Umbau. Später möglich.
+- **Nur Hinweis und Kachelvorrat**: ETB-Rückfall wäre Papier mit Nacherfassung.
+
+## Umsetzung
+
+1. **Offline-Hinweis** im Kopf der Lageansicht: orange „Offline seit 14:32 · 2 warten“, sobald die Live-Verbindung abreißt oder der Browser kein Netz meldet; blau, solange wartende Einträge übertragen werden; rot, wenn der Server einen abgewiesen hat. Ein Klick erklärt, was offline geht.
+2. **ETB weiterschreiben:** Ein neuer Eintrag (Rahmeneinsatz und Einsatz, mit Von/An/Weg) geht wie bisher an den Server. Fehlt die Verbindung (Browser offline, Aufruf scheitert oder antwortet nicht binnen 10 s), wartet er in der **Warteschlange** im `localStorage` und geht beim Wiederverbinden von selbst nach (alle 20 s, solange die Lageansicht offen ist). Bearbeiten und Annullieren gehen offline nicht.
+3. **Zeit, Urheber, Revisionssicherheit** (Migration 079):
+   - Nummer und `created_at` vergibt weiter der Server beim Eingang; die Reihenfolge im ETB ist die des Eingangs.
+   - `recorded_at`: die Gerätezeit der Erfassung, nur wenn plausibel (höchstens 5 min in der Zukunft, höchstens 72 h alt); Anzeige „offline erfasst 14:32, nachgetragen“ neben der Eingangszeit, auch im PDF.
+   - `client_id`: Kennung des Geräts je Eintrag; ein zweiter Versand (Antwort ging verloren) legt nichts doppelt an. Gehört die Kennung zu einem anderen ETB oder Urheber, weist der Server ab.
+   - Urheber bleibt die angemeldete Person. Ein offline geschriebener Eintrag geht nur unter dem Namen ein, unter dem er geschrieben wurde; ist jemand anderes angemeldet, bleibt er auf dem Gerät mit dem Hinweis, sich als dieser Nutzer anzumelden. Ist die Sitzung abgelaufen, meldet man sich neu an (mit zweitem Faktor), danach geht der Abgleich weiter.
+   - Beide Spalten sind nach dem Anlegen unveränderbar (Trigger `journal_entry_fixed`).
+   - Konflikte: Das ETB hängt nur an. Ist der Rahmeneinsatz oder Einsatz inzwischen abgeschlossen, bleibt der Eintrag rot im ETB stehen, mit „Text kopieren“ und „Verwerfen“; nichts geht unbemerkt verloren.
+4. **Lageansicht ohne Netz:** Ein Service Worker (`public/sw.js`), registriert nur für `/rahmeneinsaetze/`, legt die Lageansicht (`/rahmeneinsaetze/<id>` und `/karte`) bei jedem Laden ab und zeigt ohne Netz die zuletzt geladene. Programmdateien (`/_next/static`) liefert er aus dem Speicher. Eine nie geöffnete Seite zeigt einen kurzen Hinweis.
+5. **Offline-Karte:** Im Ebenen-Panel „Ausschnitt offline speichern“ für die gewählten Kartenstile, Zoom 10 bis 17; nennt vorher die Zahl der Kacheln, höchstens 10.000 (Tagesgrenze des Kachel-Proxys je Konto), lädt höchstens 15 Kacheln je Sekunde (unter dem Minutenbudget), mit Fortschritt und Abbrechen. Zuletzt gesehene Kacheln (bis 3.000) hält der Service Worker zusätzlich.
+
+## Sicherheit
+
+- Der Service Worker gilt nur für `/rahmeneinsaetze/` und legt nur die Lageansicht ab. Patientenprotokoll (`/rahmeneinsaetze/<id>/patienten`, `/patienten`), Mobilansicht (`/m`), Downloads (Archiv, Zwischenstand), Live-Strom und Server-Actions gehen unverändert ans Netz und werden nie abgelegt (Spezifikationen 04, 05, 20: keine Offline-Daten).
+- Auf dem Gerät liegen: die Warteschlange (nur ETB-Text, Von, An, Weg, Name), die zuletzt geladene Lageansicht (wie sie ohnehin im Browser war), Programmdateien und Kacheln.
+- **Abmelden** löscht alles davon und meldet den Service Worker ab (`/login?abgemeldet`). Liegen noch Einträge in der Warteschlange, fragt „Abmelden“ vorher nach.
+- Content-Security-Policy: `worker-src 'self'`.
+
+## Grenzen
+
+- Jedes Gerät puffert für sich: Zwei Plätze im ELW sehen ihre Offline-Einträge erst nach dem Abgleich.
+- Eine Seite, die auf dem Gerät nie offen war, geht offline nicht auf; ein Wechsel innerhalb der App (Links) braucht Netz.
+- Safari (iPhone/iPad) löscht Speicher einer Website nach einigen Tagen ohne Nutzung; als installierte Web-App seltener.
+- Ein Router mit zweiter SIM oder Satellit im ELW bleibt der wirksamste Schutz.
+
+## Später
+
+- Bearbeiten und Annullieren offline.
+- Lokaler Server im ELW (siehe verworfene Varianten).
+- Offline-Karte für einen gezeichneten **Bereich** statt des sichtbaren Ausschnitts.
