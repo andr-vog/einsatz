@@ -169,7 +169,6 @@ function UnitForm({
         value={kind}
         onChange={(value) => value && setKind(value as OrganizationalUnitKind)}
         allowDeselect={false}
-        comboboxProps={{ withinPortal: false }}
       />
       <ErrorAlert error={submit.error} onClose={() => submit.setError(null)} />
       <Group justify="flex-end">

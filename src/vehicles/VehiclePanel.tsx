@@ -279,7 +279,6 @@ export function VehiclePanel(props: VehiclePanelProps) {
             }))}
             value={filterApplies ? filter : null}
             onChange={setFilter}
-            comboboxProps={{ withinPortal: false }}
           />
           {dispatch ? (
             <>
@@ -594,7 +593,6 @@ function DeployForm({
         onChange={setChosen}
         searchable
         nothingFoundMessage="Kein Fahrzeug gefunden"
-        comboboxProps={{ withinPortal: false }}
         disabled={deployable.length === 0}
         style={{ flex: 1 }}
       />
@@ -1013,7 +1011,6 @@ function SymbolForm({
         value={chosen}
         onChange={setChosen}
         searchable
-        comboboxProps={{ withinPortal: false }}
         disabled={symbols.length === 0}
         style={{ flex: 1 }}
       />
@@ -1056,7 +1053,6 @@ function IncidentForm({
         }))}
         value={chosen}
         onChange={setChosen}
-        comboboxProps={{ withinPortal: false }}
         disabled={incidents.length === 0}
         style={{ flex: 1 }}
       />

@@ -423,7 +423,6 @@ function SymbolLinkForm({
         value={chosen}
         onChange={setChosen}
         searchable
-        comboboxProps={{ withinPortal: false }}
       />
       <Group gap="xs">
         <Button

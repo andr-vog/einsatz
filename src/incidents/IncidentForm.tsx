@@ -282,7 +282,6 @@ export function IncidentForm({
             ]}
             value={sectionId}
             onChange={(value) => setSectionId(value ?? NO_SECTION)}
-            comboboxProps={{ withinPortal: false }}
           />
         )}
         <TextInput
@@ -340,7 +339,6 @@ export function IncidentForm({
           ]}
           value={site}
           onChange={(value) => setSite(value ?? NONE)}
-          comboboxProps={{ withinPortal: false }}
         />
         <TextInput
           label="Melder"

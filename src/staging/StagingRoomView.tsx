@@ -441,7 +441,6 @@ function ArrivalForm(props: StagingRoomProps & { onCancel?: () => void }) {
             onOptionSubmit={pick}
             data={props.knownVehicles.map((v) => v.callSign)}
             description={known ? "Aus den Stammdaten" : undefined}
-            comboboxProps={{ withinPortal: false }}
           />
           <Autocomplete
             label="Fahrzeugart"
@@ -449,7 +448,6 @@ function ArrivalForm(props: StagingRoomProps & { onCancel?: () => void }) {
             value={vehicleType}
             onChange={setVehicleType}
             data={props.vehicleTypes}
-            comboboxProps={{ withinPortal: false }}
           />
           <Group grow gap="xs">
             {(
@@ -499,7 +497,6 @@ function ArrivalForm(props: StagingRoomProps & { onCancel?: () => void }) {
                 value={unit}
                 onChange={setUnit}
                 data={props.organizationalUnitNames}
-                comboboxProps={{ withinPortal: false }}
               />
               <TextInput
                 label="Eintreffen"
@@ -601,7 +598,6 @@ function DepartureForm(
           value={incidentId}
           onChange={setIncidentId}
           searchable
-          comboboxProps={{ withinPortal: false }}
         />
       )}
       {kind === "raum" && (
@@ -610,7 +606,6 @@ function DepartureForm(
           data={props.otherRooms.map((r) => ({ value: r.id, label: r.name }))}
           value={stationId}
           onChange={setStationId}
-          comboboxProps={{ withinPortal: false }}
         />
       )}
       {kind === "entlassen" && (
