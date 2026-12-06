@@ -16,6 +16,7 @@ import { useDisclosure } from "@mantine/hooks";
 import Link from "next/link";
 import { type ReactNode, useId } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { BackLink } from "@/app/BackLink";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
 import type { LocateResult } from "@/incidents/IncidentForm";
@@ -197,6 +198,7 @@ export function FrameOperationsOverview({
 
   return (
     <Stack>
+      <BackLink href="/uebersicht" label="Lageführung" />
       <Group justify="space-between">
         <Title order={1}>Rahmeneinsätze</Title>
         <Group gap="sm">

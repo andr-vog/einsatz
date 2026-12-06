@@ -20,7 +20,7 @@ export default async function PatientenAuskunftPage() {
   return (
     <Container size="md" py="lg">
       <Stack>
-        <BackLink href="/rahmeneinsaetze" label="Rahmeneinsätze" />
+        <BackLink href="/uebersicht" label="Lageführung" />
         <Title order={2}>Patientenauskunft</Title>
         <Text size="sm" c="dimmed">
           Für die Auskunft an einen Patienten über die zu ihm gespeicherten

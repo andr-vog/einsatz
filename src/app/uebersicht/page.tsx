@@ -26,6 +26,7 @@ export default async function Uebersicht() {
     <Container py="lg">
       <StartPage
         canLead={hasRight(user.role, "einsätze-führen")}
+        isAdmin={user.role === "admin"}
         running={running}
         createSingleAction={createSingleIncidentAction}
         locateSite={locateSiteAction}

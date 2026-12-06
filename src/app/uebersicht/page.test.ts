@@ -51,13 +51,14 @@ async function start() {
         props: {
           running: { name: string }[];
           canLead: boolean;
+          isAdmin: boolean;
           adminNotices?: unknown;
         };
       };
     };
   };
-  const { running, canLead, adminNotices } = page.props.children.props;
-  return { names: running.map((o) => o.name), canLead, adminNotices };
+  const { running, canLead, isAdmin, adminNotices } = page.props.children.props;
+  return { names: running.map((o) => o.name), canLead, isAdmin, adminNotices };
 }
 
 describe("Übersicht", () => {
@@ -100,8 +101,16 @@ describe("Übersicht", () => {
     expect(await start()).toEqual({
       names: ["Brand"],
       canLead: false,
+      isAdmin: false,
       adminNotices: null,
     });
+  });
+
+  it("offers only an admin the Datenversorgung", async () => {
+    await actAs("fuehrung");
+    expect((await start()).isAdmin).toBe(false);
+    await actAs("admin");
+    expect((await start()).isAdmin).toBe(true);
   });
 
   it("reminds an admin without a passkey to add one", async () => {

@@ -218,7 +218,7 @@ describe("patient device actions", () => {
 
     await expect(
       signOutPatientDeviceAction(device?.id ?? ""),
-    ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
+    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
   });
 });
 

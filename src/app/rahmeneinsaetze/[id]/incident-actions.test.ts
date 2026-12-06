@@ -451,7 +451,7 @@ describe("incident actions", () => {
     ).rows;
     await assignMember(db(), op.id, carla.id, "anna");
     await expect(reopenIncidentAction(incident.id)).rejects.toMatchObject({
-      redirectTo: "/rahmeneinsaetze",
+      redirectTo: "/uebersicht",
     });
 
     state.token = await signInAs(db(), "chef", "fuehrung");
@@ -480,7 +480,7 @@ describe("incident actions", () => {
       () => closeIncidentAction(incident.id),
     ]) {
       await expect(call()).rejects.toMatchObject({
-        redirectTo: "/rahmeneinsaetze",
+        redirectTo: "/uebersicht",
       });
     }
     expect((await getIncident(db(), incident.id))?.status).toBe("open");

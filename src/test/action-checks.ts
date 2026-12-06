@@ -159,7 +159,7 @@ export function expectEveryActionRequiresLogin(
           it(`sends ${role} to the overview`, async () => {
             await actAs(role);
             await expect(action()).rejects.toMatchObject({
-              redirectTo: "/rahmeneinsaetze",
+              redirectTo: "/uebersicht",
             });
           });
         }
@@ -393,14 +393,14 @@ export function expectForeignObjectsRejected(
         const before = await snapshotDbAndUploads(db(), uploadsDir());
 
         await expect(entry.call(objects, a.id)).rejects.toMatchObject({
-          redirectTo: "/rahmeneinsaetze",
+          redirectTo: "/uebersicht",
         });
         expect(await snapshotDbAndUploads(db(), uploadsDir())).toEqual(before);
 
         await assignMember(db(), a.id, await newestMitarbeit(db()), "lead");
         if (leadOnly) {
           await expect(entry.call(objects, a.id)).rejects.toMatchObject({
-            redirectTo: "/rahmeneinsaetze",
+            redirectTo: "/uebersicht",
           });
         } else {
           expect(await entry.call(objects, a.id)).not.toHaveProperty("error");

@@ -167,7 +167,7 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     const { token } = await createSession(db(), carla.id);
     state.token = token;
     await expect(openLiveEvents(frameOperationId)).rejects.toMatchObject({
-      redirectTo: "/rahmeneinsaetze",
+      redirectTo: "/uebersicht",
     });
 
     await assignMember(db(), frameOperationId, carla.id, "anna");

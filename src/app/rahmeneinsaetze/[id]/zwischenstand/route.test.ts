@@ -100,7 +100,7 @@ describe("GET /rahmeneinsaetze/[id]/zwischenstand", () => {
     state.token = await signIn(db(), "mitarbeit");
 
     await expect(get(op.id)).rejects.toMatchObject({
-      redirectTo: "/rahmeneinsaetze",
+      redirectTo: "/uebersicht",
     });
   });
 });

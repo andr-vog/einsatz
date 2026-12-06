@@ -132,7 +132,7 @@ describe("section actions", () => {
     await actAs("mitarbeit");
 
     await expect(renameSectionAction(section.id, "Süd")).rejects.toMatchObject({
-      redirectTo: "/rahmeneinsaetze",
+      redirectTo: "/uebersicht",
     });
     expect((await listSections(db(), op.id)).map((s) => s.name)).toEqual([
       "Nord",

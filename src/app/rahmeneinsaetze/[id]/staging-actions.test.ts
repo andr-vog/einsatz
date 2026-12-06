@@ -170,7 +170,7 @@ describe("staging actions", () => {
 
     await expect(
       acceptVehicleAction(op.id, room.id, ARRIVAL),
-    ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
+    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
 
     const user = await findUserBySessionToken(db(), state.token as string);
     await assignMember(db(), op.id, user?.id as string, "lead");

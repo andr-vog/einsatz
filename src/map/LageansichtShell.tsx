@@ -227,8 +227,8 @@ export function LageansichtShell({
         <Menu.Item component={Link} href="/">
           Zur allgemeinen Lagekarte
         </Menu.Item>
-        <Menu.Item component={Link} href="/rahmeneinsaetze">
-          Zurück zu Rahmeneinsätze
+        <Menu.Item component={Link} href="/uebersicht">
+          Zur Lageführung
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

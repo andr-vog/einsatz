@@ -372,7 +372,7 @@ describe("vehicle actions", () => {
         }),
     ]) {
       await expect(call()).rejects.toMatchObject({
-        redirectTo: "/rahmeneinsaetze",
+        redirectTo: "/uebersicht",
       });
     }
     expect((await listFrameOperationVehicles(db(), other.id))[0].status).toBe(

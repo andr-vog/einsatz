@@ -27,6 +27,18 @@ const tiles = () =>
     .map((tile) => tile.textContent);
 
 describe("StartPage", () => {
+  it("lets an admin open the Datenversorgung", () => {
+    setup({ isAdmin: true });
+    expect(
+      screen.getByRole("link", { name: "Datenversorgung öffnen" }),
+    ).toHaveAttribute("href", "/admin");
+  });
+
+  it("offers others no Datenversorgung", () => {
+    setup();
+    expect(screen.queryByRole("link", { name: /Datenversorgung/ })).toBeNull();
+  });
+
   it("leads back to the Lagekarte and to the own account", () => {
     setup();
     expect(screen.getByRole("link", { name: "Lagekarte" })).toHaveAttribute(

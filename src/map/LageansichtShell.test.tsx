@@ -288,7 +288,7 @@ describe("LageansichtShell", () => {
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
         "Zur allgemeinen Lagekarte",
-        "Zurück zu Rahmeneinsätze",
+        "Zur Lageführung",
       ]);
     });
 
@@ -324,7 +324,7 @@ describe("LageansichtShell", () => {
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
         "Zur allgemeinen Lagekarte",
-        "Zurück zu Rahmeneinsätze",
+        "Zur Lageführung",
       ]);
       await userEvent.click(
         screen.getByRole("menuitem", { name: "Mitarbeit" }),
@@ -385,14 +385,14 @@ describe("LageansichtShell", () => {
       ).toHaveAttribute("href", "/");
     });
 
-    it("leads back to the list of Rahmeneinsätze", async () => {
+    it("leads back to the Lageführung", async () => {
       renderShell();
       await openMenu(testId);
       expect(
         await screen.findByRole("menuitem", {
-          name: "Zurück zu Rahmeneinsätze",
+          name: "Zur Lageführung",
         }),
-      ).toHaveAttribute("href", "/rahmeneinsaetze");
+      ).toHaveAttribute("href", "/uebersicht");
     });
 
     it.each([
