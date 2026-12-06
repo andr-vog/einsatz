@@ -1,3 +1,4 @@
+import { Stack, Title } from "@mantine/core";
 import { notFound } from "next/navigation";
 import { PatientSecondFactorRequired } from "@/patient-records/DevicePages";
 import { PatientOverview } from "@/patient-records/PatientOverview";
@@ -20,13 +21,17 @@ import {
   patientContext,
   sessionMaySeePatients,
 } from "@/server/patient-records/patient-session";
+import { uhsBoard } from "@/server/patient-records/placements";
 import { listRecordArchives } from "@/server/patient-records/record-archives";
 import {
   listRecords,
   userReadsRecords,
 } from "@/server/patient-records/records";
 import { listStations } from "@/server/strength/stations";
+import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
+import { toBoardItem } from "@/uhs/board-item";
+import { UhsBoard } from "@/uhs/UhsBoard";
 import {
   createHelperCodeAsLeadAction,
   createRecordArchivesAction,
@@ -35,6 +40,12 @@ import {
   signOutPatientDeviceAction,
   signOutUhsDevicesAction,
 } from "../patient-actions";
+import {
+  createUhsSectionAsLeadAction,
+  moveUhsSectionAsLeadAction,
+  retireUhsSectionAsLeadAction,
+  updateUhsSectionAsLeadAction,
+} from "../uhs-section-actions";
 
 /**
  * Die Patientenprotokolle eines Rahmeneinsatzes für Führung und ELW: die
@@ -78,9 +89,18 @@ export default async function PatientenUebersichtPage({
     closed && userReadsRecords(user.role, true)
       ? await listRecordArchives(getPatientDb(), id)
       : null;
-  const stations = leads
-    ? (await listStations(db, id)).filter((s) => s.kind === "uhs")
-    : [];
+  const uhs = closed
+    ? []
+    : (await listStations(db, id)).filter((s) => s.kind === "uhs");
+  const stations = leads ? uhs : [];
+  const sections = uhs.length ? await listUhsSections(db, id) : [];
+  const boards = await Promise.all(
+    uhs.map(async (station) => ({
+      station,
+      sections: sections.filter((s) => s.stationId === station.id),
+      records: await uhsBoard(getPatientDb(), id, station.id),
+    })),
+  );
   const vehicles = leads ? await listFrameOperationVehicles(db, id) : [];
 
   return (
@@ -89,6 +109,36 @@ export default async function PatientenUebersichtPage({
       frameOperationName={frameOperation.name}
       records={records.map(toRecordListItem)}
       canRead={userReadsRecords(user.role, closed)}
+      uhsBoards={boards.map(({ station, sections, records }) => (
+        <Stack key={station.id} gap={4}>
+          <Title order={2} size="h4">
+            {station.name}
+          </Title>
+          <UhsBoard
+            sections={sections.map(({ id, name, places, color }) => ({
+              id,
+              name,
+              places,
+              color,
+            }))}
+            records={records.map(toBoardItem)}
+            hrefBase={`/rahmeneinsaetze/${id}/patienten/`}
+            manage={
+              leads
+                ? {
+                    onCreate: createUhsSectionAsLeadAction.bind(
+                      null,
+                      station.id,
+                    ),
+                    onUpdate: updateUhsSectionAsLeadAction,
+                    onMove: moveUhsSectionAsLeadAction,
+                    onRetire: retireUhsSectionAsLeadAction,
+                  }
+                : undefined
+            }
+          />
+        </Stack>
+      ))}
       ablage={
         archives
           ? {

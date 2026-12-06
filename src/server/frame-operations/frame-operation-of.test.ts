@@ -5,6 +5,7 @@ import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { createSection } from "@/server/sections/sections";
 import { acceptVehicle } from "@/server/staging/staging-stays";
 import { createStation } from "@/server/strength/stations";
+import { listUhsSections } from "@/server/uhs/uhs-sections";
 import {
   deployVehicle,
   releaseVehicle,
@@ -20,11 +21,25 @@ import {
   frameOperationOfStagingStay,
   frameOperationOfStation,
   frameOperationOfStrengthReport,
+  frameOperationOfUhsSection,
   frameOperationOfVehicle,
 } from "./frame-operation-of";
 import { insertFrameOperation } from "./frame-operations";
 
 describe("the Rahmeneinsatz of an object", () => {
+  it("is found from a UHS-Bereich", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, { name: "A", description: null });
+    await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHS 1",
+      kind: "uhs",
+      author: "anna",
+    });
+    const [section] = await listUhsSections(db, op.id);
+    expect(await frameOperationOfUhsSection(section.id)(db)).toBe(op.id);
+  });
+
   it("is found from an ETB-Eintrag, a Stelle and a Stärkemeldung", async () => {
     const db = await freshDb();
     const f = await aJournalAndStrength(db);
@@ -47,6 +62,7 @@ describe("the Rahmeneinsatz of an object", () => {
       frameOperationOfStagingStay,
       frameOperationOfStation,
       frameOperationOfStrengthReport,
+      frameOperationOfUhsSection,
       frameOperationOfVehicle,
     ]) {
       expect(await of("00000000-0000-0000-0000-000000000099")(db)).toBeNull();

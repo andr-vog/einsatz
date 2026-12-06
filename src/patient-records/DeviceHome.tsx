@@ -17,7 +17,7 @@ import {
 } from "@mantine/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import QRCode from "react-qr-code";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
@@ -53,6 +53,11 @@ export interface DeviceHomeProps {
     ActionResult & { code?: string; expiresAt?: string }
   >;
   onSignOut: () => Promise<ActionResult>;
+  /**
+   * UHS-Gerät: die Belegungstafel (Spezifikation 22) statt der Liste offener
+   * Protokolle, mit den Nummern der Protokolle darauf.
+   */
+  board?: { node: ReactNode; numbers: number[] };
 }
 
 /**
@@ -207,11 +212,25 @@ export function DeviceHome(props: DeviceHomeProps) {
         </Stack>
       )}
 
-      <RecordList
-        title="Offen"
-        records={open}
-        empty="Keine offenen Protokolle."
-      />
+      {props.board ? (
+        <>
+          {props.board.node}
+          {open.some((r) => !props.board?.numbers.includes(r.number)) && (
+            <RecordList
+              title="Übergeben, noch offen"
+              records={open.filter(
+                (r) => !props.board?.numbers.includes(r.number),
+              )}
+            />
+          )}
+        </>
+      ) : (
+        <RecordList
+          title="Offen"
+          records={open}
+          empty="Keine offenen Protokolle."
+        />
+      )}
       {closed.length > 0 && (
         <RecordList title="Abgeschlossen oder übergeben" records={closed} />
       )}

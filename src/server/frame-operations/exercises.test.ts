@@ -10,11 +10,13 @@ import {
   findPatientDevice,
   type PatientDevice,
 } from "@/server/patient-records/patient-devices";
+import { placeRecord } from "@/server/patient-records/placements";
 import {
   createRecord,
   saveRecordValues,
 } from "@/server/patient-records/records";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
+import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { freshDb } from "@/test/db";
 import {
   journalAndStrengthIn,
@@ -57,6 +59,7 @@ async function rowsOf(db: Db, frameOperationId: string) {
     "room_devices",
     "patient_devices",
     "patient.records",
+    "uhs_sections",
   ]) {
     const column = table === "frame_operations" ? "id" : "frame_operation_id";
     const { rows } = await db.query<{ n: number }>(
@@ -116,6 +119,10 @@ async function aFullExercise(db: Db) {
   await saveRecordValues(ctx, device, recordId, [
     { key: "befund.notfallsituation", value: "Pflaster", base: null },
   ]);
+  const [section] = (await listUhsSections(db, op.id)).filter(
+    (s) => s.stationId === device.stationId,
+  );
+  await placeRecord(ctx, device, recordId, section.id);
   await db.query(
     "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
     [op.id],

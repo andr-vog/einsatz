@@ -62,6 +62,9 @@ describe("Patientenprotokoll page", () => {
       "DRK-Kreisverband Ludwigsburg e.V. und seine angeschlossenen Einsatzeinheiten und Ortsvereine",
     );
     expect(screen.getByRole("heading", { name: "Statistik" })).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "Name von Zeile 2" }),
+    ).toHaveValue("Behandlung liegend");
   });
 
   it("says when the Patientenprotokoll is not set up yet", async () => {

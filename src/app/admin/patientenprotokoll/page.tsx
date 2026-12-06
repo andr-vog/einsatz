@@ -7,8 +7,11 @@ import {
   listPatientRecordTemplates,
   readPatientRecordSettings,
 } from "@/server/patient-records/templates";
+import { listUhsSectionTemplates } from "@/server/uhs/uhs-sections";
+import { UhsSectionTemplatesPanel } from "@/uhs/UhsSectionTemplatesPanel";
 import {
   savePatientRecordTextAction,
+  saveUhsSectionTemplatesAction,
   setPatientOrganizationAction,
   setPatientStatisticsAction,
 } from "./actions";
@@ -21,6 +24,7 @@ export default async function PatientRecordTemplatesPage() {
   const db = getDb();
   const templates = await listPatientRecordTemplates(db);
   const settings = await readPatientRecordSettings(db);
+  const uhsSections = await listUhsSectionTemplates(db);
   return (
     <Container size="md" py="lg">
       <Stack>
@@ -44,6 +48,14 @@ export default async function PatientRecordTemplatesPage() {
           onSetOrganization={setPatientOrganizationAction}
           onSaveText={savePatientRecordTextAction}
           onSetStatistics={setPatientStatisticsAction}
+        />
+        <UhsSectionTemplatesPanel
+          sections={uhsSections.map(({ name, places, color }) => ({
+            name,
+            places,
+            color,
+          }))}
+          onSave={saveUhsSectionTemplatesAction}
         />
       </Stack>
     </Container>

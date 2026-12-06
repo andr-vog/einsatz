@@ -10,7 +10,11 @@ import {
   patientContext,
   patientDevicePage,
 } from "@/server/patient-records/patient-session";
+import { uhsBoard } from "@/server/patient-records/placements";
 import { listRecords } from "@/server/patient-records/records";
+import { listUhsSections } from "@/server/uhs/uhs-sections";
+import { toBoardItem } from "@/uhs/board-item";
+import { UhsBoard } from "@/uhs/UhsBoard";
 import {
   createHelperCodeAction,
   createRecordAction,
@@ -19,6 +23,14 @@ import {
   signOutDeviceAction,
   unlockDeviceAction,
 } from "./actions";
+import {
+  admitToSectionAction,
+  createUhsSectionAction,
+  moveUhsSectionAction,
+  placeRecordAction,
+  retireUhsSectionAction,
+  updateUhsSectionAction,
+} from "./uhs-actions";
 
 /**
  * Die Startseite eines UHS- oder Helfergeräts (Spezifikation 20, Etappe 3):
@@ -40,6 +52,10 @@ export default async function PatientenPage() {
     kind: "device",
     device,
   });
+  const board =
+    device.kind === "uhs" && device.stationId
+      ? await uhsBoardOf(device.frameOperationId, device.stationId)
+      : undefined;
   const settings = await readFramePatientSettings(
     getDb(),
     device.frameOperationId,
@@ -64,7 +80,43 @@ export default async function PatientenPage() {
           device.kind === "uhs" ? createHelperCodeAction : undefined
         }
         onSignOut={signOutDeviceAction}
+        board={board}
       />
     </DeviceShell>
   );
+}
+
+/** Die Belegungstafel eines UHS-Geräts mit Verlegen und Bereichepflege. */
+async function uhsBoardOf(frameOperationId: string, stationId: string) {
+  const sections = (await listUhsSections(getDb(), frameOperationId)).filter(
+    (s) => s.stationId === stationId,
+  );
+  const records = await uhsBoard(
+    patientContext().pdb,
+    frameOperationId,
+    stationId,
+  );
+  return {
+    numbers: records.map((r) => r.number),
+    node: (
+      <UhsBoard
+        sections={sections.map(({ id, name, places, color }) => ({
+          id,
+          name,
+          places,
+          color,
+        }))}
+        records={records.map(toBoardItem)}
+        hrefBase="/patienten/"
+        onPlace={placeRecordAction}
+        onAdmit={admitToSectionAction}
+        manage={{
+          onCreate: createUhsSectionAction,
+          onUpdate: updateUhsSectionAction,
+          onMove: moveUhsSectionAction,
+          onRetire: retireUhsSectionAction,
+        }}
+      />
+    ),
+  };
 }

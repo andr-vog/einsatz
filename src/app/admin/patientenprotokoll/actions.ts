@@ -20,6 +20,7 @@ import {
   setPatientOrganization,
   setPatientStatistics,
 } from "@/server/patient-records/templates";
+import { saveUhsSectionTemplates } from "@/server/uhs/uhs-sections";
 import { ValidationError } from "@/server/validation";
 
 /**
@@ -81,4 +82,13 @@ export async function setPatientStatisticsAction(
   statistics: PatientStatistics,
 ): Promise<ActionResult> {
   return asAdmin((actor) => setPatientStatistics(getDb(), statistics, actor));
+}
+
+/** Ersetzt die Standardvorlage der UHS-Bereiche (Spezifikation 22). */
+export async function saveUhsSectionTemplatesAction(
+  sections: unknown,
+): Promise<ActionResult> {
+  return asAdmin((actor) =>
+    saveUhsSectionTemplates(getDb(), { sections, actor }),
+  );
 }

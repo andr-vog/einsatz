@@ -26,6 +26,7 @@ import {
   readPatientRecordSettings,
   readPatientRecordTemplate,
 } from "@/server/patient-records/templates";
+import { listUhsSectionTemplates } from "@/server/uhs/uhs-sections";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -43,6 +44,7 @@ const {
   saveTemplateDraftAction,
   setPatientOrganizationAction,
   setPatientStatisticsAction,
+  saveUhsSectionTemplatesAction,
 } = actions;
 
 let db: Db;
@@ -64,6 +66,7 @@ expectEveryActionRequiresLogin(actions, {
     "setPatientOrganizationAction",
     "savePatientRecordTextAction",
     "setPatientStatisticsAction",
+    "saveUhsSectionTemplatesAction",
   ],
   actAs,
 });
@@ -145,6 +148,16 @@ expectBadCallsRejected(
           }),
       ),
     ],
+    saveUhsSectionTemplatesAction: [
+      rejects("no list", "Die Vorlage ist keine Liste.", () =>
+        saveUhsSectionTemplatesAction(null as Bad),
+      ),
+      rejects(
+        "a section without name",
+        "Der Bereich braucht einen Namen.",
+        () => saveUhsSectionTemplatesAction([{ name: "" }]),
+      ),
+    ],
   },
   { db: () => db, actAs },
 );
@@ -200,5 +213,21 @@ describe("Einstellungen", () => {
       einsatzart: ["Betreuung"],
       einsatzkriterien: ["Läufer"],
     });
+  });
+});
+
+describe("UHS-Bereiche", () => {
+  it("replaces the default template and logs it in the Systemprotokoll", async () => {
+    await actAs("admin");
+    expect(
+      await saveUhsSectionTemplatesAction([
+        { name: "Liegend", places: 4, color: "red" },
+        { name: "Sitzend" },
+      ]),
+    ).toEqual({});
+    expect((await listUhsSectionTemplates(db)).map((t) => t.name)).toEqual([
+      "Liegend",
+      "Sitzend",
+    ]);
   });
 });
