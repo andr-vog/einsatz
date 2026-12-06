@@ -26,6 +26,7 @@ import {
   addVehicleToSingleIncident,
   assignVehicle,
   createVehicleSymbol,
+  deployForeignVehicleDirect,
   deployVehicle,
   linkVehicleSymbol,
   listDeployableVehicles,
@@ -1374,5 +1375,181 @@ describe("vehicles of an Einzeleinsatz", () => {
     await expect(
       removeVehicleFromSingleIncident(db, { id: deployed.id, actor: "anna" }),
     ).rejects.toThrow(new ValidationError("Nur in einem Einzeleinsatz."));
+  });
+});
+
+describe("deployForeignVehicleDirect", () => {
+  const foreign = {
+    callSign: "Florian Remseck 1/83-1",
+    vehicleType: "HLF",
+    organizationalUnitName: "FF Remseck",
+    composition: { grundzeichen: "kraftfahrzeug-landgebunden", text: "HLF" },
+    crew: { leaders: 1, subLeaders: 1, crew: 7 },
+  };
+
+  it("deploys a Fremdfahrzeug without Stammdaten, with status 2, recorded in ETB and log", async () => {
+    const db = await freshDb();
+    const { op } = await setUp(db);
+
+    const deployed = await deployForeignVehicleDirect(db, {
+      frameOperationId: op.id,
+      vehicle: foreign,
+      actor: "anna",
+    });
+
+    expect(deployed).toMatchObject({
+      vehicleId: null,
+      callSign: "Florian Remseck 1/83-1",
+      vehicleType: "HLF",
+      organizationalUnitName: "FF Remseck",
+      composition: foreign.composition,
+      crew: foreign.crew,
+      status: 2,
+      incidentId: null,
+    });
+    expect(await listFrameOperationVehicles(db, op.id)).toEqual([deployed]);
+    expect(await journalTexts(db, op.id)).toContainEqual([
+      "fahrzeug-eingesetzt",
+      "Florian Remseck 1/83-1 (HLF, FF Remseck) als Fremdfahrzeug eingesetzt",
+      "anna",
+    ]);
+    expect(await logOf(db, op.id)).toEqual([
+      [
+        "fahrzeug-eingesetzt",
+        "anna",
+        "Fremdfahrzeug „Florian Remseck 1/83-1“ (HLF) eingesetzt, Besatzung 1/1/7/9, Status 2",
+      ],
+    ]);
+    // Nicht in den Stammdaten, also auch nicht zum Einsetzen angeboten.
+    expect(
+      (await listDeployableVehicles(db, op.id)).map((v) => v.callSign),
+    ).toEqual(["RK 83/1", "RK 85/1"]);
+  });
+
+  it("works without Gliederung and Zeichen, and trims the text", async () => {
+    const db = await freshDb();
+    const { op } = await setUp(db);
+
+    const deployed = await deployForeignVehicleDirect(db, {
+      frameOperationId: op.id,
+      vehicle: {
+        ...foreign,
+        callSign: "  Akkon 1  ",
+        organizationalUnitName: "  ",
+        composition: null,
+      },
+      actor: "anna",
+    });
+
+    expect(deployed).toMatchObject({
+      callSign: "Akkon 1",
+      organizationalUnitName: null,
+      composition: null,
+    });
+  });
+
+  it("is used like an own vehicle: status, assignment, release, and the row stays", async () => {
+    const db = await freshDb();
+    const { op } = await setUp(db);
+    const deployed = await deployForeignVehicleDirect(db, {
+      frameOperationId: op.id,
+      vehicle: foreign,
+      actor: "anna",
+    });
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Brand",
+      actor: "anna",
+    });
+
+    await assignVehicle(db, {
+      id: deployed.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    await setVehicleStatus(db, { id: deployed.id, status: 3, actor: "anna" });
+    await returnVehicleToPool(db, { id: deployed.id, actor: "anna" });
+    await releaseVehicle(db, { id: deployed.id, actor: "anna" });
+
+    expect(await listFrameOperationVehicles(db, op.id)).toEqual([]);
+    const { rows } = await db.query(
+      "SELECT call_sign, released_at FROM frame_operation_vehicles WHERE id = $1",
+      [deployed.id],
+    );
+    expect(rows[0].call_sign).toBe("Florian Remseck 1/83-1");
+    expect(rows[0].released_at).not.toBeNull();
+  });
+
+  it("refuses a Funkrufname deployed already or one of the Stammdaten", async () => {
+    const db = await freshDb();
+    const { op } = await setUp(db);
+    await deployForeignVehicleDirect(db, {
+      frameOperationId: op.id,
+      vehicle: foreign,
+      actor: "anna",
+    });
+
+    await expect(
+      deployForeignVehicleDirect(db, {
+        frameOperationId: op.id,
+        vehicle: { ...foreign, callSign: "florian remseck 1/83-1" },
+        actor: "anna",
+      }),
+    ).rejects.toThrow(
+      new ValidationError(
+        "Das Fahrzeug „florian remseck 1/83-1“ ist bereits eingesetzt.",
+      ),
+    );
+    await expect(
+      deployForeignVehicleDirect(db, {
+        frameOperationId: op.id,
+        vehicle: { ...foreign, callSign: "rk 83/1" },
+        actor: "anna",
+      }),
+    ).rejects.toThrow(
+      new ValidationError(
+        "„rk 83/1“ steht in den Stammdaten – bitte über „Fahrzeug einsetzen“ wählen.",
+      ),
+    );
+  });
+
+  it("refuses missing Funkrufname or Fahrzeugart, a bad crew or Zeichen and a closed Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op } = await setUp(db);
+    const attempt = (vehicle: unknown, frameOperationId = op.id) =>
+      deployForeignVehicleDirect(db, { frameOperationId, vehicle, actor: "a" });
+
+    await expect(attempt({ ...foreign, callSign: " " })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(attempt({ ...foreign, vehicleType: "" })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(
+      attempt({ ...foreign, crew: { leaders: -1, subLeaders: 0, crew: 0 } }),
+    ).rejects.toThrow(ValidationError);
+    await expect(
+      attempt({ ...foreign, composition: { unbekannt: "x" } }),
+    ).rejects.toThrow(ValidationError);
+    await expect(attempt(null)).rejects.toThrow(ValidationError);
+    await setFrameOperationStatus(db, op.id, "closed");
+    await expect(attempt(foreign)).rejects.toThrow(ValidationError);
+  });
+
+  it("goes straight into E 1 of an Einzeleinsatz", async () => {
+    const db = await freshDb();
+    await setUp(db);
+    const { frameOperationId, incidentId } = await createSingleIncident(db, {
+      title: "Brand",
+      actor: "chef",
+    });
+
+    const deployed = await deployForeignVehicleDirect(db, {
+      frameOperationId,
+      vehicle: foreign,
+      actor: "anna",
+    });
+
+    expect(deployed).toMatchObject({ vehicleId: null, incidentId });
   });
 });

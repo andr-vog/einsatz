@@ -18,10 +18,19 @@ import {
   lockOpenFrameOperation,
 } from "@/server/frame-operations/frame-operations";
 import { appendEntry } from "@/server/journal/journal";
-import { createMapSymbol, symbolName } from "@/server/mapsymbols/map-symbols";
+import {
+  assertComposition,
+  createMapSymbol,
+  symbolName,
+} from "@/server/mapsymbols/map-symbols";
 import { requireCrew } from "@/server/masterdata/vehicles";
 import { closeOpenStay } from "@/server/staging/stay-close";
-import { assertUuid, ValidationError } from "@/server/validation";
+import {
+  assertObject,
+  assertUuid,
+  trimmedText,
+  ValidationError,
+} from "@/server/validation";
 import { formatStrength } from "@/strength/strength";
 import {
   fmsStatusText,
@@ -288,28 +297,35 @@ export async function deployIn(
   return deployed;
 }
 
+/** Was ein Fremdfahrzeug mitbringt: alles, was sonst die Stammdaten liefern. */
+export interface ForeignVehicleInput {
+  callSign: string;
+  vehicleType: string;
+  organizationalUnitName: string | null;
+  composition: SymbolComposition | null;
+  crew: Crew;
+}
+
 /**
  * Setzt ein Fremdfahrzeug ohne Stammdaten ein (Spezifikation 19), mit Status
- * 2 in den Pool. Nur ins technische Protokoll; die Annahme im
- * Bereitstellungsraum schreibt ins ETB. Der Rahmeneinsatz ist vom Aufrufer
- * gesperrt, der Funkrufname noch frei.
+ * 2 in den Pool. Ohne `journal: true` nur ins technische Protokoll; die
+ * Annahme im Bereitstellungsraum schreibt selbst ins ETB. Der Rahmeneinsatz
+ * ist vom Aufrufer gesperrt, der Funkrufname noch frei.
  */
 export async function deployForeignVehicle(
   tx: Queryable,
-  input: {
+  input: Omit<ForeignVehicleInput, "composition"> & {
+    composition?: SymbolComposition | null;
     frameOperationId: string;
-    callSign: string;
-    vehicleType: string;
-    organizationalUnitName: string | null;
-    crew: Crew;
     actor: string;
   },
+  options: { journal?: boolean } = {},
 ): Promise<FrameOperationVehicle> {
   const { rows } = await tx.query<Row>(
     `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id,
-       call_sign, vehicle_type, organizational_unit_name, leaders, sub_leaders,
-       crew)
-     VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8)
+       call_sign, vehicle_type, organizational_unit_name, composition, leaders,
+       sub_leaders, crew)
+     VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8, $9)
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
@@ -317,21 +333,115 @@ export async function deployForeignVehicle(
       input.callSign,
       input.vehicleType,
       input.organizationalUnitName,
+      input.composition ? JSON.stringify(input.composition) : null,
       input.crew.leaders,
       input.crew.subLeaders,
       input.crew.crew,
     ],
   );
   const deployed = toFrameOperationVehicle(rows[0]);
-  await appendLogEntry(tx, {
-    frameOperationId: deployed.frameOperationId,
-    kind: "fahrzeug-eingesetzt",
-    actor: input.actor,
-    text:
-      `Fremdfahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
-      `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
-  });
+  const described = [deployed.vehicleType, deployed.organizationalUnitName]
+    .filter(Boolean)
+    .join(", ");
+  await record(
+    tx,
+    deployed,
+    input.actor,
+    {
+      journal: [
+        "fahrzeug-eingesetzt",
+        `${deployed.callSign} (${described}) als Fremdfahrzeug eingesetzt`,
+      ],
+      log: [
+        "fahrzeug-eingesetzt",
+        `Fremdfahrzeug „${deployed.callSign}“ (${deployed.vehicleType}) eingesetzt, ` +
+          `Besatzung ${formatStrength(deployed.crew)}, Status ${deployed.status}`,
+      ],
+    },
+    options.journal ? rahmenEtb(deployed) : null,
+  );
   return deployed;
+}
+
+function requireForeignVehicle(raw: unknown): ForeignVehicleInput {
+  assertObject(raw, "Ungültiges Fremdfahrzeug.");
+  const text = (value: unknown, field: string, max: number) =>
+    value === null || value === undefined ? "" : trimmedText(value, field, max);
+  const callSign = text(raw.callSign, "Der Funkrufname", 100);
+  if (!callSign) throw new ValidationError("Der Funkrufname fehlt.");
+  const vehicleType = text(raw.vehicleType, "Die Fahrzeugart", 100);
+  if (!vehicleType) throw new ValidationError("Die Fahrzeugart fehlt.");
+  const composition = (raw.composition ?? null) as SymbolComposition | null;
+  if (composition !== null) assertComposition(composition);
+  return {
+    callSign,
+    vehicleType,
+    organizationalUnitName:
+      text(raw.organizationalUnitName, "Die Gliederung", 200) || null,
+    composition,
+    crew: requireCrew(raw.crew),
+  };
+}
+
+/**
+ * „Fremdfahrzeug einsetzen“: ein Fahrzeug anderer Einheiten oder
+ * Organisationen nur für diesen Rahmeneinsatz, ohne Eintrag in den
+ * Stammdaten. Danach wie jedes eingesetzte Fahrzeug nutzbar; im Einzeleinsatz
+ * gleich seinem einzigen Einsatz zugewiesen. Steht im ETB des Rahmeneinsatzes
+ * und im technischen Einsatzprotokoll; herausgelöst bleibt die Zeile stehen.
+ */
+export async function deployForeignVehicleDirect(
+  db: Db,
+  input: { frameOperationId: string; vehicle: unknown; actor: string },
+): Promise<FrameOperationVehicle> {
+  assertUuid(input.frameOperationId);
+  const vehicle = requireForeignVehicle(input.vehicle);
+  const taken = () => alreadyDeployed(vehicle.callSign);
+  try {
+    return await db.transaction(async (tx) => {
+      await lockOpenFrameOperation(tx, input.frameOperationId);
+      if (
+        await lockDeployedByCallSign(
+          tx,
+          input.frameOperationId,
+          vehicle.callSign,
+        )
+      ) {
+        throw taken();
+      }
+      const { rows: known } = await tx.query(
+        "SELECT 1 FROM vehicles WHERE lower(call_sign) = lower($1) AND active",
+        [vehicle.callSign],
+      );
+      if (known[0]) {
+        throw new ValidationError(
+          `„${vehicle.callSign}“ steht in den Stammdaten – bitte über „Fahrzeug einsetzen“ wählen.`,
+        );
+      }
+      const deployed = await deployForeignVehicle(
+        tx,
+        {
+          ...vehicle,
+          frameOperationId: input.frameOperationId,
+          actor: input.actor,
+        },
+        { journal: true },
+      );
+      if ((await frameOperationKind(tx, input.frameOperationId)) !== "single") {
+        return deployed;
+      }
+      const { rows } = await tx.query<{ id: string }>(
+        `SELECT id FROM incidents WHERE frame_operation_id = $1
+          ORDER BY number LIMIT 1`,
+        [input.frameOperationId],
+      );
+      return assignLocked(tx, deployed, rows[0].id, input.actor);
+    });
+  } catch (error) {
+    // Ein gleichzeitiger Aufruf mit demselben Funkrufnamen war schneller.
+    if (isUniqueViolation(error)) throw taken();
+    throw error;
+  }
 }
 
 /** Das eingesetzte Fahrzeug mit diesem Funkrufnamen, gesperrt; sonst `null`. */

@@ -8,6 +8,7 @@ import {
   Checkbox,
   Group,
   Menu,
+  Modal,
   NumberInput,
   Paper,
   Select,
@@ -29,6 +30,10 @@ import type { Crew } from "@/masterdata/master-data";
 import { StrengthFigures } from "@/strength/StrengthFigures";
 import { berlinTimeOfDay, totalPersonsOf } from "@/strength/strength";
 import type { Total } from "@/strength/total";
+import {
+  ForeignVehicleForm,
+  type ForeignVehicleValues,
+} from "./ForeignVehicleForm";
 import {
   FMS_STATES,
   type FmsStatus,
@@ -62,6 +67,15 @@ export interface VehicleView {
   live?: LiveState;
   /** Steht in einem Bereitstellungsraum (Spezifikation 19): dessen Name. */
   stagingRoomName?: string | null;
+  /** Ein Fremdfahrzeug, ohne Eintrag in den Stammdaten. */
+  foreign?: boolean;
+}
+
+/** „Fremdfahrzeug einsetzen“: Vorschläge fürs Formular und die Action. */
+export interface ForeignDeploy {
+  vehicleTypes: string[];
+  organizationalUnitNames: string[];
+  onDeploy: (values: ForeignVehicleValues) => Promise<ActionResult>;
 }
 
 /** Ein offener Einsatz, zur Wahl für die Zuweisung. */
@@ -101,6 +115,8 @@ export interface VehiclePanelProps {
   /** Die Summe der Stärkemeldungen, getrennt neben der der Fahrzeuge. */
   stationsTotal: Total;
   onDeploy: (vehicleId: string) => Promise<ActionResult>;
+  /** Fremdfahrzeug einsetzen; fehlt, wer nicht einsetzen darf. */
+  foreign?: ForeignDeploy | null;
   onRelease: (id: string) => Promise<ActionResult>;
   onSetStatus: (id: string, status: number) => Promise<ActionResult>;
   onRequestSpeech: (id: string, request: number) => Promise<ActionResult>;
@@ -250,6 +266,7 @@ export function VehiclePanel(props: VehiclePanelProps) {
         <DeployForm
           single={props.singleIncident ?? false}
           deployable={props.deployable}
+          foreign={props.foreign ?? null}
           busy={action.busy}
           onDeploy={(vehicleId, done) =>
             run(() => props.onDeploy(vehicleId), done)
@@ -264,7 +281,15 @@ export function VehiclePanel(props: VehiclePanelProps) {
                 props.singleIncident
                   ? "Fahrzeug hinzufügen"
                   : "Fahrzeug einsetzen"
-              }“ eines aus den Stammdaten einsetzen.`
+              }“ eines aus den Stammdaten einsetzen${
+                props.foreign
+                  ? `, mit „${
+                      props.singleIncident
+                        ? "Fremdfahrzeug hinzufügen"
+                        : "Fremdfahrzeug einsetzen"
+                    }“ eines anderer Einheiten nur für diesen Einsatz`
+                  : ""
+              }.`
             : "Noch kein Fahrzeug eingesetzt."}
         </Text>
       ) : (
@@ -551,22 +576,51 @@ export function StatusBadge({
 
 function DeployForm({
   deployable,
+  foreign,
   busy,
   onDeploy,
   single,
 }: {
   single: boolean;
   deployable: DeployableVehicleView[];
+  foreign: ForeignDeploy | null;
   busy: boolean;
   onDeploy: (vehicleId: string, done: () => void) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [foreignOpen, setForeignOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
+  const foreignLabel = single
+    ? "Fremdfahrzeug hinzufügen"
+    : "Fremdfahrzeug einsetzen";
+  const foreignModal = foreign && (
+    <Modal
+      opened={foreignOpen}
+      onClose={() => setForeignOpen(false)}
+      title={foreignLabel}
+    >
+      <ForeignVehicleForm
+        vehicleTypes={foreign.vehicleTypes}
+        organizationalUnitNames={foreign.organizationalUnitNames}
+        submitLabel={single ? "Hinzufügen" : "Einsetzen"}
+        onSubmit={foreign.onDeploy}
+        onDone={() => setForeignOpen(false)}
+      />
+    </Modal>
+  );
   if (!open) {
     return (
-      <Button variant="light" onClick={() => setOpen(true)}>
-        {single ? "Fahrzeug hinzufügen" : "Fahrzeug einsetzen"}
-      </Button>
+      <Group gap="xs">
+        <Button variant="light" onClick={() => setOpen(true)}>
+          {single ? "Fahrzeug hinzufügen" : "Fahrzeug einsetzen"}
+        </Button>
+        {foreign && (
+          <Button variant="subtle" onClick={() => setForeignOpen(true)}>
+            {foreignLabel}
+          </Button>
+        )}
+        {foreignModal}
+      </Group>
     );
   }
   return (
@@ -733,6 +787,19 @@ function VehicleRow({
                     style={{ textTransform: "none" }}
                   >
                     im {vehicle.stagingRoomName}
+                  </Badge>
+                )}
+                {vehicle.foreign && (
+                  <Badge
+                    component="span"
+                    ml={6}
+                    color="grape"
+                    variant="light"
+                    size="sm"
+                    title="Fremdfahrzeug, nicht in den Stammdaten"
+                    style={{ textTransform: "none" }}
+                  >
+                    Fremd
                   </Badge>
                 )}
               </Text>
