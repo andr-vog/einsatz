@@ -411,6 +411,11 @@ Der Ablauf hält Port 22 offen, bis SSH über WireGuard nachweislich geht:
 6. In einem **neuen** Terminal über WireGuard anmelden: `… bestaetigen`.
 7. Hetzner-Konsole → Firewalls → die Regel für **TCP 22** löschen.
 
+Jedes Gerät bekommt zusätzlich einen PresharedKey; er steht in der
+angezeigten Konfiguration (mit `--pubkey` als eigene Zeile zum Eintragen in
+der App). `… psk laptop` erzeugt einen neuen, auch für Geräte, die noch ohne
+angelegt sind; der alte gilt dann sofort nicht mehr.
+
 `… peers` zeigt die Geräte mit letztem Handshake, `… peer-entfernen handy`
 sperrt ein verlorenes Gerät sofort. Ein erneuter Lauf von
 `server-einrichten.sh` behält die Einschränkung bei.
