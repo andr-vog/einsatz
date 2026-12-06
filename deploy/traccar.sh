@@ -10,9 +10,10 @@
 #   einrichten --domain traccar.example.org [--protokolle LISTE]
 #              [--datenbank-image IMAGE]
 #        Einmal: /opt/traccar anlegen, Caddy um Traccar erweitern, starten,
-#        bei leerer Datenbank einen Admin anlegen, Benutzer der App anlegen,
-#        Registrierung aus. LISTE sind Protokolle, deren Port offen sein soll
-#        (etwa teltonika,gt06), siehe "protokolle". IMAGE ersetzt postgres:18,
+#        bei leerer Datenbank einen Admin anlegen, Benutzer der App anlegen
+#        und ihm alle Geräte geben (app-rechte), Registrierung aus. LISTE
+#        sind Protokolle, deren Port offen sein soll (etwa teltonika,gt06),
+#        siehe "protokolle". IMAGE ersetzt postgres:18,
 #        etwa timescale/timescaledb:2.26.1-pg17 für den Umzug eines Traccar mit
 #        Timescale; nur vor dem ersten Start. Erneut aufrufen ist harmlos.
 #        Das Script selbst spricht Traccar mit dem Token des Dienstkontos an
@@ -186,6 +187,7 @@ EOF
   say "Registrierung aus"
   api GET /server | jq -c '.registration = false' | api PUT /server "$(cat)" >/dev/null
   setup_app_user
+  cmd_app_rechte
 
   if [ -n "$protocols" ]; then
     cmd_protokolle "$protocols"
