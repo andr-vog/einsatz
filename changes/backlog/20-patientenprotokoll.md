@@ -55,7 +55,7 @@ Andreas hat Bildschirmfotos einer bestehenden Sanitätsdienst-App als Vorlage ge
 15. **Eigenes Schema mit eigener Datenbankrolle.**
 16. **UHS-Tablet:** PIN-Bildschirmsperre und Name je Eintrag.
 17. **Ortssuche** in Patientenfeldern gesperrt; nur Gerätestandort und Freitext.
-18. **Zwei-Faktor** Pflicht für Admin, Führung und alle Konten mit Zugriff auf Protokolle.
+18. **Zwei-Faktor** Pflicht für Admin, Führung und alle Konten mit Zugriff auf Protokolle. Ausnahme (Andreas, 06.12.2026, Spez. 24): Helfer, die auf ein Fahrzeug oder einen Trupp eingeteilt sind, legen Protokolle auch ohne zweiten Faktor an, weil sie nur ihre eigenen lesen.
 19. **Ablage:** Bei Ende des Rahmeneinsatzes entsteht je Protokoll zusätzlich ein PDF/A mit Unterschriften, das Andreas bzw. der Kreisverband revisionssicher außerhalb der Anwendung ablegt. Die Anwendung behält die Daten ebenfalls 10 Jahre.
 20. **Protokollarten:** alle vier (Einfaches Ereignis, Kleines Protokoll, Verzichtserklärung, Patientenprotokoll).
 21. **Konfigurierbar** wie unter „Protokollarten und Vorlagen“: fester Feldkatalog plus eigene einfache Felder, Fachbausteine fest, Vorlagen versioniert, anwendungsweit gepflegt und je Rahmeneinsatz ausgewählt; die Masken 2006/2026 werden mitgelieferte Vorlagen.
