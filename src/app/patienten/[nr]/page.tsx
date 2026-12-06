@@ -12,6 +12,7 @@ import {
 import { readRecord } from "@/server/patient-records/records";
 import {
   addRecordAddendumAction,
+  closeIncidentAction,
   closeRecordAction,
   handOverRecordAction,
   keepUnlockedAction,
@@ -70,6 +71,9 @@ export default async function PatientenProtokollPage({
           onSave={saveRecordValuesAction}
           onClose={closeRecordAction}
           onHandOver={handOverRecordAction}
+          onCloseIncident={
+            device.kind === "helfer" ? closeIncidentAction : undefined
+          }
           onLinkIncident={linkRecordIncidentAction}
         />
       ) : (

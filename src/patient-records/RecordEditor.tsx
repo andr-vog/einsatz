@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import {
   CLOSURE_LABELS,
@@ -48,13 +49,23 @@ export interface RecordEditorProps {
   onClose: (
     recordId: string,
     input: { closure: string; callSign?: string; destination?: string },
-  ) => Promise<ActionResult>;
-  onHandOver: (recordId: string, stationId: string) => Promise<ActionResult>;
+  ) => Promise<FinishResult>;
+  onHandOver: (recordId: string, stationId: string) => Promise<FinishResult>;
+  /**
+   * Schließt den Einsatz ab, nach dem das Gerät nach Abschluss oder Übergabe
+   * fragt; ohne fragt es nicht.
+   */
+  onCloseIncident?: (incidentId: string) => Promise<ActionResult>;
   onLinkIncident: (
     recordId: string,
     incidentId: string | null,
   ) => Promise<ActionResult>;
 }
+
+/** Abschluss oder Übergabe; mit dem Einsatz, nach dessen Abschluss gefragt wird. */
+export type FinishResult = ActionResult & {
+  incidentToClose?: { id: string; label: string };
+};
 
 interface Edit {
   value: unknown;
@@ -77,7 +88,12 @@ export function RecordEditor(props: RecordEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
-  const [handingOver, setHandingOver] = useState(false);
+  // Nach Abschluss oder Übergabe: ob auch der Einsatz abgeschlossen wird.
+  const [askIncident, setAskIncident] = useState<{
+    id: string;
+    label: string;
+    then: () => void;
+  } | null>(null);
   // Gespeichertes, bis der Server das Protokoll neu liefert: sonst sprängen
   // Felder kurz auf den alten Wert zurück, und die nächste Änderung nennte
   // einen veralteten Stand.
@@ -295,11 +311,6 @@ export function RecordEditor(props: RecordEditorProps) {
                   : ""}
           </Text>
           <Group gap="xs" wrap="nowrap">
-            {props.stations.length > 0 && (
-              <Button variant="default" onClick={() => setHandingOver(true)}>
-                Übergeben
-              </Button>
-            )}
             <Button variant="default" onClick={() => setClosing(true)}>
               Abschließen
             </Button>
@@ -316,70 +327,104 @@ export function RecordEditor(props: RecordEditorProps) {
 
       <CloseModal
         opened={closing}
+        stations={props.stations}
         onCancel={() => setClosing(false)}
         onConfirm={async (input) => {
           if (!(await save())) return { error: "Erst speichern." };
-          const result = await props.onClose(data.id, input);
+          const result =
+            "handOverTo" in input
+              ? await props.onHandOver(data.id, input.handOverTo)
+              : await props.onClose(data.id, input);
           if (!result.error) {
             setClosing(false);
-            router.refresh();
+            const then =
+              "handOverTo" in input
+                ? () => router.push("/patienten")
+                : () => router.refresh();
+            if (result.incidentToClose && props.onCloseIncident) {
+              setAskIncident({ ...result.incidentToClose, then });
+            } else {
+              then();
+            }
           }
           return result;
         }}
       />
-      <HandOverModal
-        opened={handingOver}
-        stations={props.stations}
-        onCancel={() => setHandingOver(false)}
-        onConfirm={async (stationId) => {
-          if (!(await save())) return { error: "Erst speichern." };
-          const result = await props.onHandOver(data.id, stationId);
-          if (!result.error) {
-            setHandingOver(false);
-            router.push("/patienten");
-          }
-          return result;
+      <ConfirmationModal
+        opened={askIncident !== null}
+        title="Einsatz auch abschließen?"
+        confirmLabel="Einsatz abschließen"
+        cancelLabel="Einsatz bleibt offen"
+        onClose={() => {
+          askIncident?.then();
+          setAskIncident(null);
         }}
-      />
+        onConfirm={async () => {
+          if (!askIncident || !props.onCloseIncident) return {};
+          return props.onCloseIncident(askIncident.id);
+        }}
+      >
+        <Text size="sm">
+          {askIncident?.label} abschließen? Das Fahrzeug ist dann wieder frei.
+        </Text>
+      </ConfirmationModal>
     </Stack>
   );
 }
 
+/** Wie die Versorgung am Gerät endet: ein Abschluss oder die Übergabe an eine UHS. */
+type End =
+  | { closure: Closure; callSign?: string; destination?: string }
+  | { handOverTo: string };
+
+const UHS_PREFIX = "uhs:";
+
 function CloseModal({
   opened,
+  stations,
   onCancel,
   onConfirm,
 }: {
   opened: boolean;
+  /** Die UHS, an die sich übergeben lässt („Übergabe an UHS 1“). */
+  stations: { id: string; name: string }[];
   onCancel: () => void;
-  onConfirm: (input: {
-    closure: Closure;
-    callSign?: string;
-    destination?: string;
-  }) => Promise<ActionResult>;
+  onConfirm: (end: End) => Promise<ActionResult>;
 }) {
-  const [closure, setClosure] = useState<Closure | "">("");
+  const [choice, setChoice] = useState("");
   const [callSign, setCallSign] = useState("");
   const [destination, setDestination] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handOver = choice.startsWith(UHS_PREFIX);
+  const closure = handOver ? null : (choice as Closure | "");
   return (
     <Modal opened={opened} onClose={onCancel} title="Protokoll abschließen">
       <Stack gap="sm">
-        <Text size="sm">
-          Danach lässt sich nichts mehr ändern, nur noch ein Nachtrag schreiben.
-        </Text>
         <Radio.Group
           label="Wie endet die Versorgung?"
-          value={closure}
-          onChange={(v) => setClosure(v as Closure)}
+          value={choice}
+          onChange={setChoice}
         >
           <Stack gap="xs" mt="xs">
             {CLOSURES.map((c) => (
               <Radio key={c} value={c} label={CLOSURE_LABELS[c]} size="md" />
             ))}
+            {stations.map((s) => (
+              <Radio
+                key={s.id}
+                value={`${UHS_PREFIX}${s.id}`}
+                label={`Übergabe an ${s.name}`}
+                size="md"
+              />
+            ))}
           </Stack>
         </Radio.Group>
+        <Text size="sm" c="dimmed">
+          {handOver
+            ? "Die UHS führt das Protokoll weiter."
+            : "Danach lässt sich nichts mehr ändern, nur noch ein Nachtrag schreiben."}
+        </Text>
         {closure === "rettungsdienst" && (
           <>
             <TextInput
@@ -401,75 +446,29 @@ function CloseModal({
             Abbrechen
           </Button>
           <Button
-            disabled={!closure}
+            disabled={!choice}
             loading={busy}
             onClick={async () => {
-              if (!closure) return;
+              if (!choice) return;
               setBusy(true);
               try {
-                const result = await onConfirm({
-                  closure,
-                  ...(closure === "rettungsdienst"
-                    ? { callSign, destination }
-                    : {}),
-                });
+                const result = await onConfirm(
+                  handOver
+                    ? { handOverTo: choice.slice(UHS_PREFIX.length) }
+                    : {
+                        closure: choice as Closure,
+                        ...(closure === "rettungsdienst"
+                          ? { callSign, destination }
+                          : {}),
+                      },
+                );
                 setError(result.error ?? null);
               } finally {
                 setBusy(false);
               }
             }}
           >
-            Abschließen
-          </Button>
-        </Group>
-      </Stack>
-    </Modal>
-  );
-}
-
-function HandOverModal({
-  opened,
-  stations,
-  onCancel,
-  onConfirm,
-}: {
-  opened: boolean;
-  stations: { id: string; name: string }[];
-  onCancel: () => void;
-  onConfirm: (stationId: string) => Promise<ActionResult>;
-}) {
-  const [stationId, setStationId] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <Modal opened={opened} onClose={onCancel} title="An eine UHS übergeben">
-      <Stack gap="sm">
-        <Radio.Group value={stationId} onChange={setStationId}>
-          <Stack gap="xs">
-            {stations.map((s) => (
-              <Radio key={s.id} value={s.id} label={s.name} size="md" />
-            ))}
-          </Stack>
-        </Radio.Group>
-        <ErrorAlert error={error} onClose={() => setError(null)} />
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onCancel}>
-            Abbrechen
-          </Button>
-          <Button
-            disabled={!stationId}
-            loading={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const result = await onConfirm(stationId);
-                setError(result.error ?? null);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Übergeben
+            {handOver ? "Übergeben" : "Abschließen"}
           </Button>
         </Group>
       </Stack>

@@ -21,6 +21,7 @@ export function ConfirmationModal({
   onClose,
   title,
   confirmLabel,
+  cancelLabel = "Abbrechen",
   confirmColor = "red",
   onConfirm,
   stackId,
@@ -31,6 +32,8 @@ export function ConfirmationModal({
   onClose: () => void;
   title: string;
   confirmLabel: string;
+  /** Der Knopf, der nichts tut und schließt. */
+  cancelLabel?: string;
   confirmColor?: string;
   onConfirm: () => Promise<ActionResult>;
   stackId?: string;
@@ -91,7 +94,7 @@ export function ConfirmationModal({
             disabled={pending}
             onClick={close}
           >
-            Abbrechen
+            {cancelLabel}
           </Button>
           <Button
             color={confirmColor}

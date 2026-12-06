@@ -30,6 +30,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import {
   findPatientDevice,
@@ -41,6 +42,10 @@ import {
   NOT_WRITABLE,
   RECORD_NOT_FOUND,
 } from "@/server/patient-records/records";
+import {
+  assignVehicle,
+  deployForeignVehicleDirect,
+} from "@/server/vehicles/frame-operation-vehicles";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -66,6 +71,7 @@ import * as actions from "./actions";
 
 const {
   addRecordAddendumAction,
+  closeIncidentAction,
   closeRecordAction,
   createHelperCodeAction,
   createRecordAction,
@@ -175,6 +181,16 @@ expectBadCallsRejected(
       ),
       rejects("an unknown Einsatz", "Einsatz nicht gefunden.", async () =>
         linkRecordIncidentAction(await firstRecordId(), UNKNOWN),
+      ),
+    ],
+    closeIncidentAction: [
+      rejects("a non-UUID Einsatz", INVALID_ID, () =>
+        closeIncidentAction(NOT_A_UUID),
+      ),
+      rejects(
+        "an Einsatz the device may not close",
+        "Diesen Einsatz kann dieses Gerät nicht abschließen.",
+        () => closeIncidentAction(UNKNOWN),
       ),
     ],
     unlockDeviceAction: [
@@ -298,6 +314,57 @@ describe("as Helfergerät", () => {
     expect(await unlockDeviceAction("4711", "Max")).toEqual({
       error: "Nur ein UHS-Gerät hat eine Sperre.",
     });
+  });
+
+  it("records a patient for the incident of its vehicle and then closes the incident on request", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const rtw = await deployForeignVehicleDirect(db(), {
+      frameOperationId: op.id,
+      vehicle: {
+        callSign: "RTW 1/83-1",
+        vehicleType: "RTW",
+        crew: { leaders: 0, subLeaders: 1, crew: 1 },
+      },
+      actor: "anna",
+    });
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer gestürzt",
+      actor: "anna",
+    });
+    await assignVehicle(db(), {
+      id: rtw.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    const uhs = await aUhs(db(), op.id);
+    state.cookies.set(
+      PATIENT_COOKIE,
+      await signInHelperDevice(db(), op.id, rtw.id),
+    );
+
+    expect(
+      await createRecordAction("einfaches-ereignis", incident.id, false),
+    ).toEqual({ number: 1 });
+    expect(await handOverRecordAction(await firstRecordId(), uhs)).toEqual({
+      incidentToClose: { id: incident.id, label: "E 1 Läufer gestürzt" },
+    });
+    expect(await closeIncidentAction(incident.id)).toEqual({});
+
+    expect(
+      (await listEntries(db(), op.id)).map((e) => [e.author, e.text]),
+    ).toEqual(
+      expect.arrayContaining([
+        [
+          "Helfer 1 · Max Muster · RTW 1/83-1",
+          "P 1 von Helfer 1 (RTW 1/83-1) aufgenommen",
+        ],
+        [
+          "Helfer 1 · Max Muster · RTW 1/83-1",
+          "Einsatz 1 abgeschlossen: Läufer gestürzt",
+        ],
+      ]),
+    );
   });
 
   it("is signed out after signing out", async () => {

@@ -34,8 +34,13 @@ import { formatDateTime, timeOfDay } from "./record-format";
 export interface DeviceHomeProps {
   kind: "uhs" | "helfer";
   records: RecordListItem[];
-  /** Offene Einsätze zum Verknüpfen: nur Nummer und Stichwort. */
-  incidents: { id: string; label: string }[];
+  /**
+   * Offene Einsätze zum Verknüpfen, nur Nummer, Stichwort und Adresse: am
+   * UHS-Gerät alle, am Helfergerät nur der seines Fahrzeugs.
+   */
+  incidents: { id: string; label: string; address?: string | null }[];
+  /** Helfergerät: der Funkrufname des Fahrzeugs, dem der Helfer zugeteilt ist. */
+  vehicleCallSign?: string | null;
   /** Die Protokollarten, die angeboten werden. */
   kinds?: readonly ProtocolKind[];
   onCreate: (
@@ -54,7 +59,9 @@ export interface DeviceHomeProps {
  * Die Startseite eines UHS- oder Helfergeräts: neues Protokoll je
  * Protokollart (auch als Nacherfassung eines Papierprotokolls, Entscheidung
  * 10), die eigenen Protokolle, offene zuerst, und an der UHS der QR-Code für
- * Helfer.
+ * Helfer. Ein Helfergerät zeigt statt der Protokollarten groß „Patient zu
+ * Einsatz erfassen“ für den Einsatz seines Fahrzeugs und klein „Patient ohne
+ * Einsatz erfassen“ (Andreas, 06.12.2026); die Protokollart wählt es danach.
  */
 export function DeviceHome(props: DeviceHomeProps) {
   const router = useRouter();
@@ -62,19 +69,22 @@ export function DeviceHome(props: DeviceHomeProps) {
   const [incidentId, setIncidentId] = useState("");
   const [busy, setBusy] = useState<ProtocolKind | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Helfergerät: für welchen Einsatz (oder ohne, "") die Protokollart gewählt wird.
+  const [choosingFor, setChoosingFor] = useState<string | null>(null);
   const [helperCode, setHelperCode] = useState<{
     url: string;
     until: string;
   } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
-  const create = async (kind: ProtocolKind) => {
+  const create = async (kind: ProtocolKind, forIncident = incidentId) => {
     setBusy(kind);
     setError(null);
     try {
-      const result = await props.onCreate(kind, incidentId || null, lateEntry);
+      const result = await props.onCreate(kind, forIncident || null, lateEntry);
       if (result.error || !result.number) {
         setError(result.error ?? "Das hat nicht geklappt.");
+        setChoosingFor(null);
         return;
       }
       router.push(`/patienten/${result.number}`);
@@ -99,52 +109,103 @@ export function DeviceHome(props: DeviceHomeProps) {
 
   const open = props.records.filter((r) => r.status === "offen");
   const closed = props.records.filter((r) => r.status !== "offen");
+  const kinds = props.kinds ?? PROTOCOL_KINDS;
+  const helper = props.kind === "helfer";
+  const vehicle = props.vehicleCallSign ?? null;
+  const alarm = helper && vehicle ? (props.incidents[0] ?? null) : null;
 
   return (
     <Stack gap="lg">
       <ErrorAlert error={error} onClose={() => setError(null)} />
-      <Stack gap="sm">
-        <Title order={2} size="h4">
-          Neues Protokoll
-        </Title>
-        <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
-          {(props.kinds ?? PROTOCOL_KINDS).map((kind) => (
-            <Button
-              key={kind}
-              size="lg"
-              h={72}
-              variant="light"
-              loading={busy === kind}
-              disabled={busy !== null}
-              onClick={() => create(kind)}
-              styles={{ label: { whiteSpace: "normal", textAlign: "center" } }}
-            >
-              {PROTOCOL_KIND_LABELS[kind]}
-            </Button>
-          ))}
-        </SimpleGrid>
-        <Group gap="md" align="flex-end">
-          {props.incidents.length > 0 && (
-            <NativeSelect
-              label="Einsatz"
-              value={incidentId}
-              onChange={(e) => setIncidentId(e.currentTarget.value)}
-              data={[
-                { value: "", label: "ohne Einsatz" },
-                ...props.incidents.map((i) => ({
-                  value: i.id,
-                  label: i.label,
-                })),
-              ]}
+      {helper && (
+        <Paper withBorder p="md">
+          <Stack gap="sm">
+            {vehicle ? (
+              <>
+                <Title order={2} size="h4">
+                  {vehicle}
+                </Title>
+                {alarm ? (
+                  <Text>
+                    Alarmiert zu <b>{alarm.label}</b>
+                    {alarm.address ? ` · ${alarm.address}` : ""}
+                  </Text>
+                ) : (
+                  <Text c="dimmed">
+                    {vehicle} ist gerade keinem Einsatz zugewiesen. Wird es
+                    alarmiert, erscheint der Einsatz hier.
+                  </Text>
+                )}
+                <Button
+                  size="xl"
+                  h={96}
+                  fullWidth
+                  disabled={!alarm || busy !== null}
+                  onClick={() => alarm && setChoosingFor(alarm.id)}
+                >
+                  Patient zu Einsatz erfassen
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="xl"
+                h={96}
+                fullWidth
+                disabled={busy !== null}
+                onClick={() => setChoosingFor("")}
+              >
+                Patient erfassen
+              </Button>
+            )}
+          </Stack>
+        </Paper>
+      )}
+      {!helper && (
+        <Stack gap="sm">
+          <Title order={2} size="h4">
+            Neues Protokoll
+          </Title>
+          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+            {kinds.map((kind) => (
+              <Button
+                key={kind}
+                size="lg"
+                h={72}
+                variant="light"
+                loading={busy === kind}
+                disabled={busy !== null}
+                onClick={() => create(kind)}
+                styles={{
+                  label: { whiteSpace: "normal", textAlign: "center" },
+                }}
+              >
+                {PROTOCOL_KIND_LABELS[kind]}
+              </Button>
+            ))}
+          </SimpleGrid>
+          <Group gap="md" align="flex-end">
+            {props.incidents.length > 0 && (
+              <NativeSelect
+                label="Einsatz"
+                value={incidentId}
+                onChange={(e) => setIncidentId(e.currentTarget.value)}
+                data={[
+                  { value: "", label: "ohne Einsatz" },
+                  ...props.incidents.map((i) => ({
+                    value: i.id,
+                    label: i.label,
+                  })),
+                ]}
+              />
+            )}
+            <Switch
+              label="Papierprotokoll nacherfassen"
+              checked={lateEntry}
+              onChange={(e) => setLateEntry(e.currentTarget.checked)}
             />
-          )}
-          <Switch
-            label="Papierprotokoll nacherfassen"
-            checked={lateEntry}
-            onChange={(e) => setLateEntry(e.currentTarget.checked)}
-          />
-        </Group>
-      </Stack>
+          </Group>
+        </Stack>
+      )}
 
       <RecordList
         title="Offen"
@@ -153,6 +214,18 @@ export function DeviceHome(props: DeviceHomeProps) {
       />
       {closed.length > 0 && (
         <RecordList title="Abgeschlossen oder übergeben" records={closed} />
+      )}
+
+      {helper && vehicle && (
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          style={{ alignSelf: "flex-start" }}
+          disabled={busy !== null}
+          onClick={() => setChoosingFor("")}
+        >
+          Patient ohne Einsatz erfassen
+        </Button>
       )}
 
       <Group gap="sm">
@@ -170,6 +243,42 @@ export function DeviceHome(props: DeviceHomeProps) {
         </Button>
       </Group>
 
+      <Modal
+        opened={choosingFor !== null}
+        onClose={() => setChoosingFor(null)}
+        title={
+          choosingFor
+            ? `Patient zu ${props.incidents.find((i) => i.id === choosingFor)?.label ?? "Einsatz"}`
+            : "Patient ohne Einsatz"
+        }
+      >
+        <Stack gap="sm">
+          <Text size="sm">Welches Protokoll?</Text>
+          <SimpleGrid cols={2} spacing="sm">
+            {kinds.map((kind) => (
+              <Button
+                key={kind}
+                size="lg"
+                h={72}
+                variant="light"
+                loading={busy === kind}
+                disabled={busy !== null}
+                onClick={() => create(kind, choosingFor ?? "")}
+                styles={{
+                  label: { whiteSpace: "normal", textAlign: "center" },
+                }}
+              >
+                {PROTOCOL_KIND_LABELS[kind]}
+              </Button>
+            ))}
+          </SimpleGrid>
+          <Switch
+            label="Papierprotokoll nacherfassen"
+            checked={lateEntry}
+            onChange={(e) => setLateEntry(e.currentTarget.checked)}
+          />
+        </Stack>
+      </Modal>
       <Modal
         opened={helperCode !== null}
         onClose={() => setHelperCode(null)}
