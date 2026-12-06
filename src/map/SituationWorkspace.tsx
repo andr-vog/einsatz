@@ -244,6 +244,8 @@ export interface SituationWorkspaceProps
     | "onAddEntry"
     | "onCorrectEntry"
     | "onAnnulEntry"
+    | "patients"
+    | "patientsUrl"
   > & {
     incidents: IncidentView[];
     onCreate: (

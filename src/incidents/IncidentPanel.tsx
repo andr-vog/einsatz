@@ -15,6 +15,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
+import Link from "next/link";
 import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
@@ -32,6 +33,7 @@ import {
   type SitePinState,
   sitePinState,
 } from "@/map/site-pin";
+import { recordLabel } from "@/patient-records/closures";
 import { berlinTimeOfDay } from "@/strength/strength";
 import {
   StatusBadge,
@@ -70,12 +72,31 @@ export interface IncidentView {
   entries: JournalEntryView[];
 }
 
+/**
+ * Ein offenes Patientenprotokoll in der Lage: nur Nummer, Einsatz und wer es
+ * führt, wie im ETB; keine Inhalte.
+ */
+export interface IncidentPatientView {
+  number: number;
+  incidentId: string | null;
+  holder: string;
+  /** ISO-Zeitpunkt der Aufnahme. */
+  createdAt: string;
+}
+
 /** Ein eingesetztes Fahrzeug samt dem Einsatz, dem es zugewiesen ist. */
 export type IncidentVehicleView = VehicleView & { incidentId: string | null };
 
 export interface IncidentPanelProps {
   incidents: IncidentView[];
   vehicles: IncidentVehicleView[];
+  /**
+   * Die offenen Patientenprotokolle (Spezifikation 20): „P 12“ am Einsatz,
+   * Patienten ohne Einsatz in einer eigenen Gruppe unter den Einsätzen.
+   */
+  patients?: IncidentPatientView[];
+  /** Die Seite der Patientenprotokolle; ein Patient ohne Einsatz verlinkt darauf. */
+  patientsUrl?: string | null;
   /** Kartenzeichen zur Wahl als Einsatzstelle. */
   siteOptions: SiteOption[];
   /** Die Abschnitte des Rahmeneinsatzes, nach Name. */
@@ -215,6 +236,8 @@ export function IncidentList(
   const action = useActionRunner();
   const { incidents, vehicles, sections, readOnly, showClosed, selectedId } =
     props;
+  const patients = props.patients ?? [];
+  const withoutIncident = patients.filter((p) => p.incidentId === null);
   const canCreate = props.canCreate ?? true;
   const [editingSections, setEditingSections] = useState(false);
   const [sectionFilter, setSectionFilter] = useState(ALL_SECTIONS);
@@ -279,6 +302,7 @@ export function IncidentList(
               : (sectionName.get(incident.sectionId) ?? null)
           }
           vehicles={vehicles.filter((v) => v.incidentId === incident.id)}
+          patients={patients.filter((p) => p.incidentId === incident.id)}
           selected={incident.id === selectedId}
           onSelect={() => props.onSelect(incident.id)}
           onDropVehicle={
@@ -385,6 +409,13 @@ export function IncidentList(
         </Box>
       )}
 
+      {withoutIncident.length > 0 && (
+        <PatientsWithoutIncident
+          patients={withoutIncident}
+          patientsUrl={props.patientsUrl ?? null}
+        />
+      )}
+
       <SectionsModal
         opened={editingSections}
         onClose={() => setEditingSections(false)}
@@ -466,11 +497,65 @@ const STATE_HEADINGS: Record<SitePinState, string> = {
   abgeschlossen: "Abgeschlossen",
 };
 
+/**
+ * Patienten ohne Einsatz (Andreas, 06.12.2026), etwa einer, der an den RTW
+ * kam: „P 4 · Helfer 3 (RTW 1/83-1) · seit 10:12“, verlinkt auf die
+ * Patientenprotokolle.
+ */
+function PatientsWithoutIncident({
+  patients,
+  patientsUrl,
+}: {
+  patients: IncidentPatientView[];
+  patientsUrl: string | null;
+}) {
+  return (
+    <Stack gap={4} component="section" aria-label="Patienten ohne Einsatz">
+      <Text fw={600} size="sm" c="dimmed">
+        Patienten ohne Einsatz ({patients.length})
+      </Text>
+      <Stack gap="xs" component="ul" p={0} m={0} style={{ listStyle: "none" }}>
+        {patients.map((patient) => {
+          const content = (
+            <Group gap="xs" wrap="nowrap" p="xs">
+              <Badge variant="light" color="red">
+                {recordLabel(patient.number)}
+              </Badge>
+              <Text size="sm" style={{ flex: 1, minWidth: 0 }}>
+                {patient.holder}
+              </Text>
+              <Text size="xs" c="dimmed">
+                seit {berlinTimeOfDay(patient.createdAt)}
+              </Text>
+            </Group>
+          );
+          return (
+            <Paper withBorder component="li" key={patient.number}>
+              {patientsUrl ? (
+                <UnstyledButton
+                  component={Link}
+                  href={`${patientsUrl}/${patient.number}`}
+                  w="100%"
+                >
+                  {content}
+                </UnstyledButton>
+              ) : (
+                content
+              )}
+            </Paper>
+          );
+        })}
+      </Stack>
+    </Stack>
+  );
+}
+
 function IncidentRow({
   incident,
   state,
   sectionName,
   vehicles,
+  patients,
   selected,
   onSelect,
   onDropVehicle,
@@ -481,6 +566,8 @@ function IncidentRow({
   /** Der Abschnitt, wenn die Liste nicht schon danach gruppiert ist. */
   sectionName: string | null;
   vehicles: IncidentVehicleView[];
+  /** Die offenen Patientenprotokolle des Einsatzes. */
+  patients: IncidentPatientView[];
   selected: boolean;
   onSelect: () => void;
   /** Ein hierher gezogenes Fahrzeug; ohne nimmt die Zeile keins an. */
@@ -533,6 +620,21 @@ function IncidentRow({
                     <Text size="xs">{v.callSign}</Text>
                     <StatusBadge status={v.status} />
                   </Group>
+                ))}
+              </Group>
+            )}
+            {patients.length > 0 && (
+              <Group gap={4} mt={4} aria-label="Patienten">
+                {patients.map((p) => (
+                  <Badge
+                    key={p.number}
+                    size="sm"
+                    variant="light"
+                    color="red"
+                    title={p.holder}
+                  >
+                    {recordLabel(p.number)}
+                  </Badge>
                 ))}
               </Group>
             )}
