@@ -209,14 +209,14 @@ export async function requireUser(): Promise<AuthenticatedUser> {
 export async function requireEinsatzleiterMobil(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "einsatzleiter_mobil") redirect("/rahmeneinsaetze");
+  if (user.role !== "einsatzleiter_mobil") redirect("/");
   return user;
 }
 
-/** Erzwingt ein Recht; wem es fehlt, der landet auf der Einsatzübersicht. */
+/** Erzwingt ein Recht; wem es fehlt, der landet auf der Lageführung (Übersicht). */
 export async function requireRight(right: Right): Promise<AuthenticatedUser> {
   const user = await requireUser();
-  if (!hasRight(user.role, right)) redirect("/rahmeneinsaetze");
+  if (!hasRight(user.role, right)) redirect("/uebersicht");
   return user;
 }
 
@@ -248,7 +248,7 @@ export async function requireFrameOperationRight(
     frameOperationId === null ||
     !(await mayWorkInFrameOperation(db, user, frameOperationId))
   ) {
-    redirect("/rahmeneinsaetze");
+    redirect("/uebersicht");
   }
   return user;
 }

@@ -103,7 +103,7 @@ describe("GET /rahmeneinsaetze/[id]/archiv", () => {
     state.token = await signIn(db(), "mitarbeit");
 
     await expect(get(op.id)).rejects.toMatchObject({
-      redirectTo: "/rahmeneinsaetze",
+      redirectTo: "/uebersicht",
     });
   });
 });

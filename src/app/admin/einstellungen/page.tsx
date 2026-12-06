@@ -23,7 +23,7 @@ export default async function SettingsPage() {
   return (
     <Container size="sm" py="lg">
       <Stack>
-        <BackLink href="/rahmeneinsaetze" label="Rahmeneinsätze" />
+        <BackLink href="/admin" label="Datenversorgung" />
         <Title order={2}>Einstellungen</Title>
         <SettingsPanel
           twoFactorForAll={settings.twoFactorForAll}

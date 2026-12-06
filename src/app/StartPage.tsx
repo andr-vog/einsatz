@@ -2,6 +2,7 @@
 
 import {
   Anchor,
+  Button,
   Card,
   Group,
   Modal,
@@ -15,6 +16,7 @@ import { useDisclosure } from "@mantine/hooks";
 import {
   IconAlertTriangle,
   IconCalendarEvent,
+  IconDatabase,
   IconListDetails,
 } from "@tabler/icons-react";
 import Link from "next/link";
@@ -56,6 +58,8 @@ export interface StartPageProps {
   prepareAction: FrameOperationFormAction;
   /** Hinweise nur für Admins: gesperrte Konten, fehlender eigener Passkey. */
   adminNotices?: AdminNoticesView | null;
+  /** „Datenversorgung öffnen“ nur für Admins. */
+  isAdmin?: boolean;
 }
 
 /**
@@ -69,6 +73,7 @@ export function StartPage({
   locateSite,
   prepareAction,
   adminNotices,
+  isAdmin = false,
 }: StartPageProps) {
   const [singleOpened, singleDialog] = useDisclosure(false);
   const [prepareOpened, prepareDialog] = useDisclosure(false);
@@ -124,6 +129,20 @@ export function StartPage({
           href="/rahmeneinsaetze"
         />
       </SimpleGrid>
+
+      {isAdmin && (
+        <Group>
+          <Button
+            component={Link}
+            href="/admin"
+            variant="default"
+            size="xs"
+            leftSection={<IconDatabase size={14} />}
+          >
+            Datenversorgung öffnen
+          </Button>
+        </Group>
+      )}
 
       {running.length === 0 ? (
         <Text c="dimmed">Gerade läuft kein Einsatz.</Text>

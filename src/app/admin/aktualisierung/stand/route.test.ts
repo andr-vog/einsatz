@@ -79,7 +79,7 @@ describe("GET /admin/aktualisierung/stand", () => {
     async (role) => {
       state.token = await signIn(db(), role);
       await expect(GET()).rejects.toMatchObject({
-        redirectTo: "/rahmeneinsaetze",
+        redirectTo: "/uebersicht",
       });
     },
   );

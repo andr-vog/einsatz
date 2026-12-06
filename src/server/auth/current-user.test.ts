@@ -281,7 +281,7 @@ describe("role checks", () => {
       role: "fuehrung",
     });
     await expect(requireRight("nutzer-verwalten")).rejects.toMatchObject({
-      redirectTo: "/rahmeneinsaetze",
+      redirectTo: "/uebersicht",
     });
   });
 
@@ -293,7 +293,7 @@ describe("role checks", () => {
     const helper = await signInAs("mitarbeit");
     await expect(
       requireFrameOperationRight("einsätze-mitarbeiten", op.id),
-    ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
+    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
 
     await assignMember(db(), op.id, helper.id, "anna");
 
@@ -302,7 +302,7 @@ describe("role checks", () => {
     ).resolves.toMatchObject({ id: helper.id });
     await expect(
       requireFrameOperationRight("einsätze-führen", op.id),
-    ).rejects.toMatchObject({ redirectTo: "/rahmeneinsaetze" });
+    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
   });
 
   it("keeps the mobile view to Einsatzleiter mobil", async () => {
@@ -314,7 +314,7 @@ describe("role checks", () => {
     for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
       await signInAs(role);
       await expect(requireEinsatzleiterMobil()).rejects.toMatchObject({
-        redirectTo: "/rahmeneinsaetze",
+        redirectTo: "/",
       });
     }
 

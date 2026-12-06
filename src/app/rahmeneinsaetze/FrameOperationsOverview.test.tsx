@@ -32,6 +32,16 @@ describe("FrameOperationsOverview", () => {
     ).toBeInTheDocument();
   });
 
+  it("leads back to the Lageführung", () => {
+    render(
+      <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
+    );
+    expect(screen.getByRole("link", { name: /Lageführung/ })).toHaveAttribute(
+      "href",
+      "/uebersicht",
+    );
+  });
+
   it("links to the Konto page", () => {
     render(
       <FrameOperationsOverview frameOperations={[]} createAction={noop} />,

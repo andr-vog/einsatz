@@ -24,7 +24,7 @@ export default async function PatientRecordTemplatesPage() {
   return (
     <Container size="md" py="lg">
       <Stack>
-        <BackLink href="/rahmeneinsaetze" label="Rahmeneinsätze" />
+        <BackLink href="/admin" label="Datenversorgung" />
         <Title order={2}>Patientenprotokoll</Title>
         {!patientRecordsEnabled() && (
           <Alert color="yellow" title="Noch nicht eingerichtet">
