@@ -234,6 +234,17 @@ describe("createFrameOperationAction", () => {
     const [frameOperation] = await listFrameOperations(db);
     expect(frameOperation).toMatchObject({ name, description });
     expect(redirect).toBe(`/rahmeneinsaetze/${frameOperation.id}`);
+    expect(frameOperation.exercise).toBe(false);
+  });
+
+  it("creates an exercise when Übung/Test is ticked", async () => {
+    await createFrameOperationAction(
+      {},
+      form({ name: "Übung", exercise: "on" }),
+    ).catch(() => {});
+    const [frameOperation] = await listFrameOperations(db);
+    expect(frameOperation).toMatchObject({ exercise: true });
+    expect(frameOperation.number).toMatch(/^T-/);
   });
 });
 
@@ -261,6 +272,15 @@ describe("prepareFrameOperationAction", () => {
     expect(await listLogEntries(db, frameOperation.id)).toMatchObject([
       { kind: "dienst-vorbereitet", actor: "chefin" },
     ]);
+  });
+
+  it("prepares an exercise when Übung/Test is ticked", async () => {
+    await prepareFrameOperationAction(
+      {},
+      form({ name: "Übung", exercise: "on" }),
+    ).catch(() => {});
+    const [frameOperation] = await listFrameOperations(db);
+    expect(frameOperation).toMatchObject({ status: "planned", exercise: true });
   });
 
   it("prepares a Dienst without a geplanter Beginn", async () => {
@@ -293,6 +313,17 @@ describe("createSingleIncidentAction", () => {
       defaultView: { lat: 49.1, lng: 9.2, zoom: 16 },
     });
     expect(redirect).toBe(`/rahmeneinsaetze/${frameOperation.id}`);
+  });
+
+  it("creates an exercise when asked to", async () => {
+    await createSingleIncidentAction({
+      ...SINGLE,
+      site: null,
+      freeText: null,
+      exercise: true,
+    }).catch(() => {});
+    const [frameOperation] = await listFrameOperations(db);
+    expect(frameOperation).toMatchObject({ kind: "single", exercise: true });
   });
 
   it("puts a new Einsatzstelle in the middle of the organisation's Standardausschnitt", async () => {

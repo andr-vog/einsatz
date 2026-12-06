@@ -21,6 +21,7 @@ import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { IconButton } from "@/app/IconButton";
 import { OpenServiceConfirmation } from "@/app/rahmeneinsaetze/FrameOperationLifecycleActions";
+import { ExerciseBadge } from "@/frame-operations/ExerciseBadge";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { PlannedStartForm } from "@/frame-operations/PlannedStartForm";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
@@ -64,6 +65,7 @@ function ConnectionIndicator() {
 export function LageansichtShell({
   frameOperationName,
   frameOperationNumber = null,
+  exercise = false,
   status,
   plannedStart = null,
   notConducted = false,
@@ -91,6 +93,8 @@ export function LageansichtShell({
   frameOperationName: string;
   /** „2026-014“: die Nummer des Rahmeneinsatzes, vor dem Namen. */
   frameOperationNumber?: string | null;
+  /** Übung/Test: deutlich gekennzeichnet, auf Desktop und Handy. */
+  exercise?: boolean;
   status: FrameOperationStatus;
   /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
   plannedStart?: string | null;
@@ -262,6 +266,7 @@ export function LageansichtShell({
               </Text>
             )}
             <Title order={4}>{frameOperationName}</Title>
+            <ExerciseBadge exercise={exercise} />
           </Group>
           <Group gap="sm" wrap="nowrap">
             {!connected && <ConnectionIndicator />}
@@ -322,6 +327,7 @@ export function LageansichtShell({
               </Popover.Dropdown>
             </Popover>
           </Title>
+          <ExerciseBadge exercise={exercise} />
           {!connected && <ConnectionIndicator />}
           {help}
           {statusBadge}

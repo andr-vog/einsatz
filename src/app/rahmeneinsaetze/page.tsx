@@ -48,6 +48,7 @@ export default async function FrameOperationsPage() {
       description: frameOperation.description,
       status: frameOperation.status,
       kind: frameOperation.kind,
+      exercise: frameOperation.exercise,
       plannedStart: frameOperation.plannedStart?.toISOString() ?? null,
       notConducted: frameOperation.notConducted,
       hasArchive:

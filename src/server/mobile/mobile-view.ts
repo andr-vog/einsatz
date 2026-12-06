@@ -20,6 +20,8 @@ export interface MobileFrameOperation {
   /** Null, solange er läuft. */
   closedAt: Date | null;
   openIncidents: number;
+  /** Übung/Test. */
+  exercise: boolean;
 }
 
 interface Row {
@@ -28,6 +30,7 @@ interface Row {
   started_at: string | Date;
   closed_at: string | Date | null;
   open_incidents: number;
+  exercise: boolean;
 }
 
 const toMobileFrameOperation = (row: Row): MobileFrameOperation => ({
@@ -36,6 +39,7 @@ const toMobileFrameOperation = (row: Row): MobileFrameOperation => ({
   startedAt: new Date(row.started_at),
   closedAt: row.closed_at ? new Date(row.closed_at) : null,
   openIncidents: row.open_incidents,
+  exercise: row.exercise,
 });
 
 /**
@@ -46,7 +50,7 @@ const toMobileFrameOperation = (row: Row): MobileFrameOperation => ({
 const VISIBLE = `(o.status = 'active'
   OR (o.status = 'closed' AND o.closed_at > $1::timestamptz))`;
 
-const SELECT = `SELECT o.id, o.name, o.started_at, o.closed_at,
+const SELECT = `SELECT o.id, o.name, o.started_at, o.closed_at, o.exercise,
     (SELECT count(*)::int FROM incidents i
       WHERE i.frame_operation_id = o.id AND i.closed_at IS NULL) AS open_incidents
   FROM frame_operations o`;

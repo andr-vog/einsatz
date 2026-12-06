@@ -41,6 +41,7 @@ export default async function MobileFrameOperationPage({
         {...map}
         name={frameOperation.name}
         closedAt={frameOperation.closedAt}
+        exercise={frameOperation.exercise}
         situation={await loadMobileSituation(db, frameOperation.id)}
         patients={
           patientRecordsEnabled()

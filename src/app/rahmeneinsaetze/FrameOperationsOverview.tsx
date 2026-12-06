@@ -17,6 +17,7 @@ import Link from "next/link";
 import { type ReactNode, useId } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { BackLink } from "@/app/BackLink";
+import { ExerciseBadge } from "@/frame-operations/ExerciseBadge";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
 import type { LocateResult } from "@/incidents/IncidentForm";
@@ -43,6 +44,8 @@ export interface FrameOperationSummary {
   status: FrameOperationStatus;
   /** Ein Einzeleinsatz (`single`) oder ein Rahmeneinsatz. */
   kind?: FrameOperationKind;
+  /** Übung/Test. */
+  exercise?: boolean;
   /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
   plannedStart?: string | null;
   /** Abgeschlossen, ohne je eröffnet worden zu sein. */
@@ -141,10 +144,15 @@ export function FrameOperationsOverview({
               {frameOperation.name}
             </Text>
           </Group>
-          {frameOperation.kind === "single" && (
-            <Badge color="blue" variant="light" mt={4}>
-              Einzeleinsatz
-            </Badge>
+          {(frameOperation.kind === "single" || frameOperation.exercise) && (
+            <Group gap="xs" mt={4}>
+              <ExerciseBadge exercise={frameOperation.exercise} />
+              {frameOperation.kind === "single" && (
+                <Badge color="blue" variant="light">
+                  Einzeleinsatz
+                </Badge>
+              )}
+            </Group>
           )}
           {frameOperation.status === "planned" &&
             frameOperation.plannedStart && (

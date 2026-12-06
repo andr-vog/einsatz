@@ -135,6 +135,31 @@ describe("StartPage", () => {
     expect(within(prepare).getByLabelText(/Geplanter Beginn/)).toBeVisible();
   });
 
+  it("marks a running exercise", () => {
+    setup({
+      running: [
+        {
+          id: "u",
+          name: "Übung Hochwasser",
+          status: "active",
+          kind: "frame",
+          exercise: true,
+        },
+        { id: "b", name: "Marathon", status: "active", kind: "frame" },
+      ],
+    });
+    expect(
+      within(screen.getByRole("link", { name: /Übung Hochwasser/ })).getByText(
+        "Übung",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Marathon/ })).queryByText(
+        "Übung",
+      ),
+    ).toBeNull();
+  });
+
   it("lists the running Einzel- and Rahmeneinsätze and the Vorbereitungen as links", () => {
     setup({
       running: [

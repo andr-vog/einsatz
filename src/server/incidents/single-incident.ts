@@ -34,6 +34,8 @@ export async function createSingleIncident(
     site?: { lat: number; lng: number } | null;
     freeText?: string | null;
     actor: string;
+    /** Übung/Test: der Einzeleinsatz zählt in der Reihe der Übungen. */
+    exercise?: boolean;
   },
 ): Promise<{ frameOperationId: string; incidentId: string }> {
   const checked = requireNewIncident({ ...input, sectionId: null });
@@ -46,6 +48,7 @@ export async function createSingleIncident(
       name: checked.details.title,
       description: null,
       kind: "single",
+      exercise: input.exercise === true,
       defaultView: site
         ? { lat: site.lat, lng: site.lng, zoom: SITE_ZOOM }
         : await readOrganizationDefaultView(tx),

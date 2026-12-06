@@ -11,6 +11,7 @@ import {
   Title,
 } from "@mantine/core";
 import Link from "next/link";
+import { ExerciseBadge } from "@/frame-operations/ExerciseBadge";
 import type { MobileFrameOperation } from "@/server/mobile/mobile-view";
 import { formatBerlinShort } from "@/time/berlin-clock";
 
@@ -51,6 +52,7 @@ export function MobileFrameOperationList({
                 <Text size="xl" fw={700} c="dark.9">
                   {op.name}
                 </Text>
+                <ExerciseBadge exercise={op.exercise} />
                 {op.closedAt && (
                   <Badge color="gray" size="lg" variant="filled">
                     Abgeschlossen

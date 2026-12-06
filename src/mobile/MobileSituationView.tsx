@@ -12,6 +12,7 @@ import {
 import { IconArrowLeft } from "@tabler/icons-react";
 import Link from "next/link";
 import { useState } from "react";
+import { ExerciseBadge } from "@/frame-operations/ExerciseBadge";
 import {
   ReadOnlySituationMap,
   type ReadOnlySituationMapData,
@@ -33,6 +34,8 @@ export type MobileSituationViewProps = ReadOnlySituationMapData &
   ReadOnlySituationMapSeams & {
     name: string;
     closedAt: Date | null;
+    /** Übung/Test. */
+    exercise?: boolean;
     situation: MobileSituation;
     /** Zahl der Patientenprotokolle; null ohne Patientenprotokoll. */
     patients: { open: number; total: number } | null;
@@ -47,6 +50,7 @@ type Sheet = "einsaetze" | "kraefte" | null;
 export function MobileSituationView({
   name,
   closedAt,
+  exercise = false,
   situation,
   patients,
   ...map
@@ -77,6 +81,7 @@ export function MobileSituationView({
             <Text size="lg" fw={700} c="dark.9" truncate>
               {name}
             </Text>
+            <ExerciseBadge exercise={exercise} />
             {closedAt && (
               <Badge color="gray" variant="filled" style={{ flexShrink: 0 }}>
                 Abgeschlossen

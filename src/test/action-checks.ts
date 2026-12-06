@@ -6,6 +6,7 @@ import * as patientRecordTemplateActions from "@/app/admin/patientenprotokoll/ac
 import * as masterDataActions from "@/app/admin/stammdaten/actions";
 import * as defaultViewActions from "@/app/admin/stammdaten/default-view-actions";
 import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
+import * as exerciseActions from "@/app/admin/uebungen/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
 import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
@@ -39,7 +40,7 @@ export type ActAs = (caller: "anonymous" | Role) => Promise<void>;
 
 /**
  * Admin-only by AC-6, whatever a test file declares: every export of the user
- * administration, the Systemprotokoll and the Einstellungen, including the
+ * administration, the Systemprotokoll, the Einstellungen and the Übungen, including the
  * Protokollvorlagen of the Patientenprotokoll and the
  * Standardausschnitt der Organisation in the Stammdaten.
  */
@@ -47,6 +48,7 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(adminUsersActions),
   ...Object.values(systemLogActions),
   ...Object.values(settingsActions),
+  ...Object.values(exerciseActions),
   ...Object.values(patientRecordTemplateActions),
   ...Object.values(defaultViewActions),
 ]);

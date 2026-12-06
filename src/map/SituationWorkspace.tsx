@@ -105,6 +105,8 @@ export interface SituationWorkspaceProps
   frameOperationName: string;
   /** „2026-014“, im Kopf vor dem Namen. */
   frameOperationNumber?: string | null;
+  /** Übung/Test: im Kopf deutlich gekennzeichnet. */
+  exercise?: boolean;
   status: FrameOperationStatus;
   /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
   plannedStart?: string | null;
@@ -246,6 +248,7 @@ export function SituationWorkspace({
   frameOperationId,
   frameOperationName,
   frameOperationNumber = null,
+  exercise = false,
   status,
   plannedStart = null,
   notConducted = false,
@@ -605,6 +608,7 @@ export function SituationWorkspace({
     <LageansichtShell
       frameOperationName={frameOperationName}
       frameOperationNumber={frameOperationNumber}
+      exercise={exercise}
       status={status}
       plannedStart={plannedStart}
       notConducted={notConducted}

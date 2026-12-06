@@ -33,6 +33,22 @@ describe("NewFrameOperationForm", () => {
     const formData = action.mock.calls[0][1];
     expect(formData.get("name")).toBe("Hochwasser");
     expect(formData.get("description")).toBe("Deich Nord");
+    expect(formData.get("exercise")).toBeNull();
+  });
+
+  it("submits Übung/Test when ticked", async () => {
+    const action = vi.fn<FrameOperationFormAction>(async () => ({}));
+    render(<NewFrameOperationForm action={action} />);
+    fireEvent.change(screen.getByLabelText(/Bezeichnung/), {
+      target: { value: "Übung Hochwasser" },
+    });
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Übung\/Test/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Rahmeneinsatz eröffnen" }),
+    );
+    expect(action.mock.calls[0][1].get("exercise")).toBe("on");
   });
 
   it("shows the validation error the action returns in the form", async () => {

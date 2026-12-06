@@ -57,7 +57,29 @@ describe("NewSingleIncidentForm", () => {
       reportedAt: null,
       site: null,
       freeText: "Rauch sichtbar",
+      exercise: false,
     });
+  });
+
+  it("creates an exercise when Übung/Test is ticked", async () => {
+    const onCreate = vi.fn(async () => ({}));
+    render(
+      <NewSingleIncidentForm
+        onCreate={onCreate}
+        onLocate={async () => ({ error: "nicht gefunden" })}
+        onCancel={() => {}}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Brand");
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Übung\/Test/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Einsatz anlegen" }),
+    );
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Brand", exercise: true }),
+    );
   });
 
   it("puts the Einsatzstelle at the address found on the map", async () => {

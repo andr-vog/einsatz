@@ -140,6 +140,16 @@ describe("MobileSituationView", () => {
     expect(screen.queryByText(/Patienten/)).toBeNull();
   });
 
+  it("marks an exercise", () => {
+    renderView({ exercise: true });
+    expect(screen.getByText("Übung")).toBeInTheDocument();
+  });
+
+  it("marks a real Rahmeneinsatz as nothing special", () => {
+    renderView();
+    expect(screen.queryByText("Übung")).toBeNull();
+  });
+
   it("marks a closed Rahmeneinsatz", () => {
     renderView({ closedAt: new Date() });
     expect(screen.getByText("Abgeschlossen")).toBeInTheDocument();
