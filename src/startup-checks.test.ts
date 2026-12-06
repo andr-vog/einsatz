@@ -10,6 +10,7 @@ import {
   refuseInvalidPatientSettings,
   refuseToStartWithoutAuthKey,
   refuseUnseparatedRoles,
+  warnAboutBrokenMail,
   warnAboutOwnerUrl,
   warnAboutPlainDatabase,
   warnAboutPlainTraccar,
@@ -95,6 +96,34 @@ describe("checkPasskeySettings", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     checkPasskeySettings();
     expect(exit).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalled();
+  });
+});
+
+describe("warnAboutBrokenMail", () => {
+  it("starts with half an SMTP configuration and warns that mailing stays off", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("SMTP_HOST", "mail.example.org");
+    vi.stubEnv("SMTP_FROM", "");
+    vi.stubEnv("SMTP_PASSWORD", "geheim-42");
+    warnAboutBrokenMail();
+    expect(exit).not.toHaveBeenCalled();
+    expect(String(warned.mock.calls[0])).toMatch(/SMTP_FROM/);
+    expect(String(warned.mock.calls)).not.toContain("geheim-42");
+  });
+
+  it("says nothing without SMTP configuration: mailing is simply off", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const name of [
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_USER",
+      "SMTP_PASSWORD",
+      "SMTP_FROM",
+    ]) {
+      vi.stubEnv(name, "");
+    }
+    warnAboutBrokenMail();
     expect(warned).not.toHaveBeenCalled();
   });
 });

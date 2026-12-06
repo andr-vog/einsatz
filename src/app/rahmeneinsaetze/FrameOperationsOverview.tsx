@@ -14,9 +14,14 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import Link from "next/link";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { BackLink } from "@/app/BackLink";
+import {
+  ArchiveMailDialog,
+  type ArchiveMailInput,
+  type ArchiveMailPresetView,
+} from "@/frame-operations/ArchiveMailDialog";
 import { ExerciseBadge } from "@/frame-operations/ExerciseBadge";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
@@ -80,6 +85,8 @@ export function FrameOperationsOverview({
   patientDisclosure = false,
   traccarProblem = null,
   what3wordsProblem = null,
+  mailProblem = null,
+  archiveMail = null,
 }: {
   frameOperations: FrameOperationSummary[];
   createAction: FrameOperationFormAction;
@@ -106,8 +113,25 @@ export function FrameOperationsOverview({
   traccarProblem?: string | null;
   /** Dass What3Words nicht eingerichtet ist; nur Admins sehen es. */
   what3wordsProblem?: string | null;
+  /** Was am SMTP-Zugang nicht stimmt; nur Admins sehen es. */
+  mailProblem?: string | null;
+  /**
+   * Versand des Archivs per E-Mail (Admin und Führung, SMTP eingerichtet);
+   * ohne fehlt er, und der Abschluss fragt nicht danach.
+   */
+  archiveMail?: {
+    preset: ArchiveMailPresetView;
+    onSend: (
+      frameOperationId: string,
+      mail: ArchiveMailInput,
+    ) => Promise<ActionResult>;
+  } | null;
 }) {
   const [opened, { open, close }] = useDisclosure(false);
+  // Der Rahmeneinsatz, dessen Archiv gerade verschickt wird. Der Dialog liegt
+  // hier, nicht an der Karte: Die wandert beim Abschluss nach „Abgeschlossen“.
+  const [mailing, setMailing] = useState<FrameOperationSummary | null>(null);
+  const [mailOpened, mailDialog] = useDisclosure(false);
   const [prepareOpened, prepareDialog] = useDisclosure(false);
   const [singleOpened, singleDialog] = useDisclosure(false);
   const groups = [
@@ -194,6 +218,14 @@ export function FrameOperationsOverview({
               openIncidents={frameOperation.openIncidents}
               hasArchive={frameOperation.hasArchive}
               onClose={() => onCloseFrameOperation(frameOperation.id)}
+              onMailArchive={
+                archiveMail
+                  ? () => {
+                      setMailing(frameOperation);
+                      mailDialog.open();
+                    }
+                  : null
+              }
               onCreateArchive={() => onCreateArchive(frameOperation.id)}
               onOpenService={() => onOpenService(frameOperation.id)}
               onMarkNotConducted={() => onMarkNotConducted(frameOperation.id)}
@@ -269,6 +301,12 @@ export function FrameOperationsOverview({
         </Alert>
       )}
 
+      {isAdmin && mailProblem && (
+        <Alert color="yellow" role="alert" title="E-Mail">
+          {mailProblem}
+        </Alert>
+      )}
+
       {isAdmin && what3wordsProblem && (
         <Alert color="gray" role="alert" title="What3Words">
           {what3wordsProblem}
@@ -321,6 +359,17 @@ export function FrameOperationsOverview({
         >
           <NewFrameOperationForm action={prepareAction} prepare />
         </Modal>
+      )}
+
+      {archiveMail && mailing && (
+        <ArchiveMailDialog
+          opened={mailOpened}
+          onClose={mailDialog.close}
+          number={mailing.number}
+          name={mailing.name}
+          preset={archiveMail.preset}
+          onSend={(mail) => archiveMail.onSend(mailing.id, mail)}
+        />
       )}
     </Stack>
   );

@@ -114,6 +114,46 @@ describe("FrameOperationLifecycleActions", () => {
     expect(props.onCreateArchive).toHaveBeenCalled();
   });
 
+  it("asks to mail the archive right after a successful Abschluss, if mailing is set up", async () => {
+    const onMailArchive = vi.fn();
+    setup({ status: "active", onMailArchive });
+
+    const dialog = await askToClose();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Abschließen" }),
+    );
+
+    await waitFor(() => expect(onMailArchive).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not ask to mail when the Abschluss was refused", async () => {
+    const onMailArchive = vi.fn();
+    setup({
+      onClose: async () => ({ error: "Ungültige ID." }),
+      onMailArchive,
+    });
+
+    const dialog = await askToClose();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Abschließen" }),
+    );
+
+    await within(dialog).findByRole("alert");
+    expect(onMailArchive).not.toHaveBeenCalled();
+  });
+
+  it("offers only „Archiv per E-Mail senden“ for a closed Rahmeneinsatz with its archive, if mailing is set up", async () => {
+    const onMailArchive = vi.fn();
+    setup({ status: "closed", hasArchive: true, onMailArchive });
+    await openMenu();
+    const item = await screen.findByRole("menuitem", {
+      name: "Archiv per E-Mail senden",
+    });
+    expect(screen.getAllByRole("menuitem")).toEqual([item]);
+    await userEvent.click(item);
+    expect(onMailArchive).toHaveBeenCalled();
+  });
+
   it("has nothing to offer for a closed Rahmeneinsatz with its archive: closing is final", () => {
     setup({ status: "closed", hasArchive: true });
     expect(

@@ -1,5 +1,10 @@
 import { openSecret, sealSecret } from "@/server/auth/secret-box";
 import type { Queryable } from "@/server/db/db";
+import {
+  smtpFromProblem,
+  smtpHostProblem,
+  smtpPortProblem,
+} from "@/server/mail/smtp-config";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
 import { traccarUrlProblem } from "@/server/traccar/traccar-config";
 import { ValidationError } from "@/server/validation";
@@ -30,6 +35,19 @@ export const SERVICE_KEYS = {
     service: "Traccar",
     secret: true,
   },
+  SMTP_HOST: { label: "SMTP-Server", service: "E-Mail", secret: false },
+  SMTP_PORT: {
+    label: "SMTP-Port (587 oder 465)",
+    service: "E-Mail",
+    secret: false,
+  },
+  SMTP_USER: { label: "SMTP-Benutzer", service: "E-Mail", secret: false },
+  SMTP_PASSWORD: {
+    label: "SMTP-Passwort",
+    service: "E-Mail",
+    secret: true,
+  },
+  SMTP_FROM: { label: "Absender", service: "E-Mail", secret: false },
 } as const;
 
 export type ServiceKeyName = keyof typeof SERVICE_KEYS;
@@ -111,10 +129,16 @@ function checkedValue(name: unknown, value: unknown): string {
   if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
     throw new ValidationError(`„${label}“ enthält Steuerzeichen.`);
   }
-  if (name === "TRACCAR_URL") {
-    const problem = traccarUrlProblem(trimmed);
-    if (problem) throw new ValidationError(problem);
-  }
+  const check: Partial<
+    Record<ServiceKeyName, (value: string) => string | null>
+  > = {
+    TRACCAR_URL: traccarUrlProblem,
+    SMTP_HOST: smtpHostProblem,
+    SMTP_PORT: smtpPortProblem,
+    SMTP_FROM: smtpFromProblem,
+  };
+  const problem = check[name]?.(trimmed);
+  if (problem) throw new ValidationError(problem);
   return trimmed;
 }
 

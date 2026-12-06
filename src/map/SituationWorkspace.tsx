@@ -15,6 +15,10 @@ import {
 import { showActionError } from "@/app/action-notification";
 import type { ActionResult } from "@/app/action-result";
 import type {
+  ArchiveMailInput,
+  ArchiveMailPresetView,
+} from "@/frame-operations/ArchiveMailDialog";
+import type {
   IncidentFormValues,
   LocateResult,
 } from "@/incidents/IncidentForm";
@@ -114,6 +118,14 @@ export interface SituationWorkspaceProps
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /**
+   * „Archiv per E-Mail senden“ (Admin und Führung, SMTP eingerichtet, Archiv
+   * vorhanden); sonst null.
+   */
+  archiveMail?: {
+    preset: ArchiveMailPresetView;
+    onSend: (mail: ArchiveMailInput) => Promise<ActionResult>;
+  } | null;
   /** Wo das ETB eines laufenden als PDF (Zwischenstand) liegt; sonst null. */
   interimPdfUrl?: string | null;
   /** Wo die Patientenprotokolle liegen; ohne Patientenprotokoll null. */
@@ -253,6 +265,7 @@ export function SituationWorkspace({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  archiveMail = null,
   interimPdfUrl = null,
   patientsUrl = null,
   windowRole = "main",
@@ -613,6 +626,7 @@ export function SituationWorkspace({
       plannedStart={plannedStart}
       notConducted={notConducted}
       archiveUrl={archiveUrl}
+      archiveMail={archiveMail}
       interimPdfUrl={interimPdfUrl}
       patientsUrl={patientsUrl}
       onOpenMapWindow={mapWindow ? null : () => openMapWindow(frameOperationId)}

@@ -94,6 +94,36 @@ describe("setServiceKey", () => {
     );
     expect(serviceKey("TRACCAR_URL")).toBe("https://traccar.example.org");
   });
+
+  it("checks the SMTP server, port and sender before storing them, and keeps the password sealed", async () => {
+    for (const name of [
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_FROM",
+      "SMTP_PASSWORD",
+    ]) {
+      vi.stubEnv(name, "");
+    }
+    const db = await freshDb();
+    await expect(
+      setServiceKey(db, "SMTP_HOST", "smtp://mail.example.org", "chef"),
+    ).rejects.toThrow("SMTP_HOST ist nur der Name des Mailservers");
+    await expect(setServiceKey(db, "SMTP_PORT", "25a", "chef")).rejects.toThrow(
+      "SMTP_PORT ist eine Zahl von 1 bis 65535",
+    );
+    await expect(
+      setServiceKey(db, "SMTP_FROM", "lageführung", "chef"),
+    ).rejects.toThrow("SMTP_FROM ist eine Adresse");
+    await setServiceKey(db, "SMTP_HOST", "mail.example.org", "chef");
+    await setServiceKey(db, "SMTP_PORT", "465", "chef");
+    await setServiceKey(db, "SMTP_FROM", "Lage <lage@example.org>", "chef");
+    await setServiceKey(db, "SMTP_PASSWORD", "mail-geheim", "chef");
+    expect(serviceKey("SMTP_PORT")).toBe("465");
+    const { rows } = await db.query<{ sealed: string }>(
+      "SELECT sealed FROM service_keys WHERE name = 'SMTP_PASSWORD'",
+    );
+    expect(rows[0].sealed).not.toContain("mail-geheim");
+  });
 });
 
 describe("serviceKey", () => {
@@ -150,8 +180,19 @@ describe("listServiceKeys", () => {
     vi.stubEnv("TRACCAR_TOKEN", "");
     vi.stubEnv("TRACCAR_USER", "");
     vi.stubEnv("TRACCAR_PASSWORD", "");
+    for (const name of [
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_USER",
+      "SMTP_PASSWORD",
+      "SMTP_FROM",
+    ]) {
+      vi.stubEnv(name, "");
+    }
     const db = await freshDb();
     await setServiceKey(db, "W3W_API_KEY", "GEHEIM12", "chef");
+    await setServiceKey(db, "SMTP_HOST", "mail.example.org", "chef");
+    await setServiceKey(db, "SMTP_PASSWORD", "mail-geheim", "chef");
     await setServiceKey(
       db,
       "TRACCAR_TOKEN",
@@ -188,7 +229,23 @@ describe("listServiceKeys", () => {
         updatedBy: "chef",
       },
       { name: "TRACCAR_PASSWORD", source: null, shown: null, updatedBy: null },
+      {
+        name: "SMTP_HOST",
+        source: "admin",
+        shown: "mail.example.org",
+        updatedBy: "chef",
+      },
+      { name: "SMTP_PORT", source: null, shown: null, updatedBy: null },
+      { name: "SMTP_USER", source: null, shown: null, updatedBy: null },
+      {
+        name: "SMTP_PASSWORD",
+        source: "admin",
+        shown: null,
+        updatedBy: "chef",
+      },
+      { name: "SMTP_FROM", source: null, shown: null, updatedBy: null },
     ]);
+    expect(JSON.stringify(keys)).not.toContain("mail-geheim");
     expect(JSON.stringify(keys)).not.toContain("GEHEIM12");
     expect(JSON.stringify(keys)).not.toContain("abcdefghijklmnopqrstuv");
   });

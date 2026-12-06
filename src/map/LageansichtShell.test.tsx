@@ -464,6 +464,46 @@ describe("LageansichtShell", () => {
       expect(item).toHaveAttribute("download");
     });
 
+    it("mails the archive from the menu when mailing is set up", async () => {
+      const onSend = vi.fn(async () => ({}));
+      renderShell({
+        status: "closed",
+        frameOperationNumber: "2026-014",
+        archiveUrl: "/rahmeneinsaetze/op-1/archiv",
+        archiveMail: {
+          preset: { recipients: ["leitung@example.org"], suggestions: [] },
+          onSend,
+        },
+      });
+      await openMenu("desktop-header");
+      await userEvent.click(
+        await screen.findByRole("menuitem", {
+          name: "Archiv per E-Mail senden",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Archiv per E-Mail senden",
+      });
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Senden" }),
+      );
+      expect(onSend).toHaveBeenCalledWith(
+        expect.objectContaining({ recipients: ["leitung@example.org"] }),
+      );
+    });
+
+    it("offers no mailing without it", async () => {
+      renderShell({
+        status: "closed",
+        archiveUrl: "/rahmeneinsaetze/op-1/archiv",
+      });
+      await openMenu("desktop-header");
+      await screen.findByRole("menuitem", {
+        name: "Archiv herunterladen (PDF/A)",
+      });
+      expect(screen.queryByRole("menuitem", { name: /per E-Mail/ })).toBeNull();
+    });
+
     it("offers no Standard-Ausschnitt: nothing changes any more", async () => {
       renderShell({ status: "closed" });
       await openMenu("desktop-header");

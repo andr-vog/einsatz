@@ -21,6 +21,11 @@ import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { IconButton } from "@/app/IconButton";
 import { OpenServiceConfirmation } from "@/app/rahmeneinsaetze/FrameOperationLifecycleActions";
+import {
+  ArchiveMailDialog,
+  type ArchiveMailInput,
+  type ArchiveMailPresetView,
+} from "@/frame-operations/ArchiveMailDialog";
 import { ExerciseBadge } from "@/frame-operations/ExerciseBadge";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { PlannedStartForm } from "@/frame-operations/PlannedStartForm";
@@ -70,6 +75,7 @@ export function LageansichtShell({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  archiveMail = null,
   interimPdfUrl = null,
   patientsUrl = null,
   onOpenMapWindow = null,
@@ -102,6 +108,14 @@ export function LageansichtShell({
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /**
+   * „Archiv per E-Mail senden“ (Admin und Führung, SMTP eingerichtet, Archiv
+   * vorhanden); sonst null.
+   */
+  archiveMail?: {
+    preset: ArchiveMailPresetView;
+    onSend: (mail: ArchiveMailInput) => Promise<ActionResult>;
+  } | null;
   /** Wo das ETB eines laufenden als PDF (Zwischenstand) liegt; sonst null. */
   interimPdfUrl?: string | null;
   /** Wo die Patientenprotokolle liegen; ohne Patientenprotokoll null. */
@@ -151,6 +165,7 @@ export function LageansichtShell({
   const [openServiceOpened, openServiceConfirmation] = useDisclosure(false);
   const [plannedStartOpened, plannedStartDialog] = useDisclosure(false);
   const [expandOpened, expandConfirmation] = useDisclosure(false);
+  const [archiveMailOpened, archiveMailDialog] = useDisclosure(false);
   const [setDefaultViewConfirmationOpened, setDefaultViewConfirmation] =
     useDisclosure(false);
   const keyboardOpen = useKeyboardOpen();
@@ -211,6 +226,11 @@ export function LageansichtShell({
         {archiveUrl && (
           <Menu.Item component="a" href={archiveUrl} download>
             Archiv herunterladen (PDF/A)
+          </Menu.Item>
+        )}
+        {archiveUrl && archiveMail && (
+          <Menu.Item onClick={archiveMailDialog.open}>
+            Archiv per E-Mail senden
           </Menu.Item>
         )}
         {canShare && <Menu.Item onClick={share.open}>Teilen</Menu.Item>}
@@ -448,6 +468,16 @@ export function LageansichtShell({
           Rahmeneinsatzes.
         </Text>
       </ConfirmationModal>
+      {archiveMail && (
+        <ArchiveMailDialog
+          opened={archiveMailOpened}
+          onClose={archiveMailDialog.close}
+          number={frameOperationNumber ?? ""}
+          name={frameOperationName}
+          preset={archiveMail.preset}
+          onSend={archiveMail.onSend}
+        />
+      )}
     </AppShell>
   );
 }

@@ -18,6 +18,20 @@ vi.mock("@/server/patient-records/key-store", async (original) => ({
   ...(await original<object>()),
   patientKeyStore: () => state.keys,
 }));
+// Der Mailserver: nimmt an, was die Tests ihm geben, und merkt es sich.
+const smtp = vi.hoisted(() => ({
+  sent: [] as Record<string, unknown>[],
+  refuse: null as Error | null,
+}));
+vi.mock("nodemailer", () => ({
+  createTransport: () => ({
+    sendMail: async (message: Record<string, unknown>) => {
+      if (smtp.refuse) throw smtp.refuse;
+      smtp.sent.push(message);
+    },
+    close: () => {},
+  }),
+}));
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => state.revalidatedPaths.push(path),
 }));
@@ -42,6 +56,7 @@ vi.mock("next/navigation", () => ({
 
 import * as archivePdf from "@/server/archive/archive-pdf";
 import { ARCHIVE_FAILED, getArchiveInfo } from "@/server/archive/archives";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import {
   createFrameOperation,
   prepareFrameOperation,
@@ -89,6 +104,7 @@ const {
   createArchiveAction,
   setPlannedStartAction,
   expandToFrameOperationAction,
+  sendArchiveMailAction,
 } = actions;
 
 const actAs: ActAs = async (caller) => {
@@ -105,6 +121,7 @@ expectEveryActionRequiresLogin(actions, {
     "markNotConductedAction",
     "setPlannedStartAction",
     "expandToFrameOperationAction",
+    "sendArchiveMailAction",
   ],
 });
 
@@ -163,9 +180,40 @@ expectBadCallsRejected(
         markNotConductedAction(NOT_A_UUID),
       ),
     ],
+    sendArchiveMailAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        sendArchiveMailAction(NOT_A_UUID, MAIL),
+      ),
+      rejects("a message of null", "Ungültige Nachricht.", (f) =>
+        sendArchiveMailAction(f.frameOperationId, null as Bad),
+      ),
+      rejects(
+        "a recipient with an injected header",
+        "„a@example.org bcc: b@example.org“ ist keine gültige E-Mail-Adresse.",
+        (f) =>
+          sendArchiveMailAction(f.frameOperationId, {
+            ...MAIL,
+            recipients: ["a@example.org\r\nBcc: b@example.org"],
+          }),
+      ),
+    ],
   },
   { db: () => state.db as Db, actAs },
 );
+
+const MAIL = {
+  recipients: ["leitung@example.org"],
+  subject: "Archiv Hochwasser",
+  text: "Anbei das Archiv.",
+};
+
+function configureSmtp() {
+  vi.stubEnv("SMTP_HOST", "mail.example.org");
+  vi.stubEnv("SMTP_PORT", "");
+  vi.stubEnv("SMTP_USER", "");
+  vi.stubEnv("SMTP_PASSWORD", "");
+  vi.stubEnv("SMTP_FROM", "lage@example.org");
+}
 
 async function frameOperationWithUpload(status: "active" | "closed") {
   const db = state.db as Db;
@@ -188,6 +236,9 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  smtp.sent = [];
+  smtp.refuse = null;
 });
 
 describe("closeFrameOperationAction", () => {
@@ -288,6 +339,90 @@ describe("createArchiveAction", () => {
     expect(await createArchiveAction(op.id)).toEqual({
       error: "Ein Archiv gibt es nur für einen abgeschlossenen Rahmeneinsatz.",
     });
+  });
+});
+
+describe("sendArchiveMailAction", () => {
+  it("mails the archive of a closed Rahmeneinsatz and notes it in the technisches Einsatzprotokoll", async () => {
+    configureSmtp();
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const op = await frameOperationWithUpload("active");
+    expect(await closeFrameOperationAction(op.id)).toEqual({});
+
+    expect(await sendArchiveMailAction(op.id, MAIL)).toEqual({});
+
+    expect(smtp.sent).toHaveLength(1);
+    expect(smtp.sent[0]).toMatchObject({
+      from: "lage@example.org",
+      to: ["leitung@example.org"],
+      subject: "Archiv Hochwasser",
+    });
+    const attachments = smtp.sent[0].attachments as { filename: string }[];
+    expect(attachments.map((a) => a.filename)).toEqual([
+      "Hochwasser - Archiv.pdf",
+    ]);
+    expect((await listLogEntries(state.db as Db, op.id)).at(-1)).toMatchObject({
+      kind: "archiv-versendet",
+      actor: "chefin",
+    });
+  });
+
+  it("sends no Patientenprotokoll along, only the archive", async () => {
+    configureSmtp();
+    const db = state.db as Db;
+    state.patients = true;
+    state.token = await signInAs(db, "chefin", "fuehrung");
+    const op = await frameOperationWithUpload("active");
+    const ctx = testPatientContext(db, state.keys as never);
+    const token = await signInUhsDevice(db, await aUhs(db, op.id));
+    const device = (await findPatientDevice(db, token)) as PatientDevice;
+    await createRecord(ctx, device, { kind: "einfaches-ereignis" });
+    expect(await closeFrameOperationAction(op.id)).toEqual({});
+    expect(await listRecordArchives(db, op.id)).toHaveLength(1);
+
+    expect(await sendArchiveMailAction(op.id, MAIL)).toEqual({});
+
+    const attachments = smtp.sent[0].attachments as { filename: string }[];
+    expect(attachments.map((a) => a.filename)).toEqual([
+      "Hochwasser - Archiv.pdf",
+    ]);
+  });
+
+  it("reports a refusing mail server as an error and notes it", async () => {
+    configureSmtp();
+    smtp.refuse = Object.assign(new Error("Greeting never received"), {
+      code: "ETIMEDOUT",
+    });
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const op = await frameOperationWithUpload("active");
+    await closeFrameOperationAction(op.id);
+
+    expect(await sendArchiveMailAction(op.id, MAIL)).toEqual({
+      error: "Der Versand ist fehlgeschlagen: Greeting never received",
+    });
+    expect((await listLogEntries(state.db as Db, op.id)).at(-1)).toMatchObject({
+      kind: "archiv-versand-fehlgeschlagen",
+    });
+  });
+
+  it("is refused without SMTP configuration", async () => {
+    for (const name of [
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_USER",
+      "SMTP_PASSWORD",
+      "SMTP_FROM",
+    ]) {
+      vi.stubEnv(name, "");
+    }
+    state.token = await signInAs(state.db as Db, "chefin", "fuehrung");
+    const op = await frameOperationWithUpload("active");
+    await closeFrameOperationAction(op.id);
+
+    expect(await sendArchiveMailAction(op.id, MAIL)).toEqual({
+      error: "Der Versand per E-Mail ist nicht eingerichtet.",
+    });
+    expect(smtp.sent).toEqual([]);
   });
 });
 
