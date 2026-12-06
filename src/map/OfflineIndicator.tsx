@@ -95,12 +95,15 @@ export function OfflineIndicator({
             </Text>
           )}
           {waiting > 0 && (
-            <Text size="sm">{entries(waiting)} warten auf diesem Gerät.</Text>
+            <Text size="sm">
+              {entries(waiting)} {waiting === 1 ? "wartet" : "warten"} auf
+              diesem Gerät.
+            </Text>
           )}
           {refused > 0 && (
             <Text size="sm" c="red.8">
               {entries(refused)} hat der Server abgewiesen. Sie stehen rot im
-              ETB; dort lässt sich der Text kopieren.
+              ETB; dort lässt sich ihr Text kopieren.
             </Text>
           )}
         </Stack>
