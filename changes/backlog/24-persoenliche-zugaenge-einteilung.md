@@ -1,6 +1,6 @@
 # 24 Persönliche Zugänge und Einteilung
 
-**Status:** Fragen 2–14 entschieden (Andreas, 06.12.2026). Offen ist nur noch das Rollenmodell (Frage 1). Nicht umsetzen, bevor es entschieden ist.
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen). Umsetzung in vier Etappen, beginnend mit Migration 085.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Rolle, Mitarbeit, Zuweisung, Eingesetztes Fahrzeug, Besatzung, Stelle, UHS, Bereitstellungsraum, Raumgerät, UHS-Gerät, Helfergerät, Ansichtslink). Bezug: Spezifikation 02 (Rollen, 2FA, Passkeys, Einrichtungslink), 03 (Ansichtslinks), 04 (Helfer-Zugang per QR, zurückgestellt; wird hiermit abgelöst), 06 (Besatzung), 15 (Dienstvorbereitung), 18 (Hauptfenster), 19 (Raumgerät), 20 (UHS- und Helfergerät, Helfer über das Fahrzeug), 22 (UHS-Modul), 23 (Dashboard, Etappe 3 Anzeigegerät).
 
@@ -49,7 +49,7 @@ Folgen: Ein Helfer ist nur ein getippter Name auf einem Gerät. Die Einteilung h
 
 ## Vorschlag
 
-### Rollenmodell (Vorschlag, Frage 1)
+### Rollenmodell
 
 Zwei Ebenen: die **Kontorolle** gilt immer, die **Funktion in der Einteilung** nur in einem Rahmeneinsatz und nur, solange die Einteilung läuft.
 
@@ -198,16 +198,9 @@ In einer UHS arbeiten oft sehr viele Helfer (Andreas, 06.12.2026). Deshalb unter
 
 Später: **Helferkarte** (Andreas, 06.12.2026): eine Kartenebene für Helfer mit eigenem Standort, Einsatzort und dem, was die Führung freigibt (z. B. Verpflegungsstationen). Import aus HiOrg-Server, Qualifikationen (SanH, RS, NotSan, Gruppenführer) als Hilfe bei der Einteilung, Helferstunden aus den Einteilungen, Status vom Handy.
 
-## Offene Fragen
-
-1. **Rollenmodell** (siehe Abschnitt „Rollenmodell“). Andreas will es als Ganzes anschauen. Zu entscheiden:
-   a. **Mitarbeit** geht in Helfer + Einteilung auf. *Empfehlung:* ja.
-   b. **Einsatzleiter mobil** entfällt; die Mobilansicht ist die Handy-Ansicht für alle, die die Lage sehen dürfen. *Empfehlung:* ja.
-   c. In der Führung zwei Funktionen, **Einsatzleitung** (darf einteilen, mitlesen, Ansichtslinks) und **Führungsassistenz** (wie heute Mitarbeit). *Empfehlung:* ja.
-   d. Kontorolle **Führung** bleibt für feste Führungskräfte, die alle Rahmeneinsätze sehen; wer nur in einem Dienst führt, ist Helfer mit Einteilung Einsatzleitung. *Empfehlung:* ja.
-
 ## Entscheidungen (06.12.2026)
 
+1. **Rollenmodell** wie im Abschnitt „Rollenmodell“: Kontorollen Admin, Führung, Helfer, Funktionskonto; **Mitarbeit** geht in Helfer + Einteilung auf; **Einsatzleiter mobil** entfällt, `/m` ist die Handy-Ansicht für alle, die die Lage sehen dürfen; in der Führung die Funktionen **Einsatzleitung** und **Führungsassistenz**; die Kontorolle Führung bleibt für feste Führungskräfte, wer nur in einem Dienst führt, ist Helfer mit Einteilung Einsatzleitung.
 2. **Wege zum Konto:** Einladung (Mail oder Einmallink/QR) **und** Registrierungs-QR beim Dienst.
 3. **Registrierung:** Wer sich per QR registriert, ist registriert; es gibt kein vorläufiges Konto. Die Kontrolle liegt bei der Einteilung („er muss ja so oder so eingeteilt werden“).
 4. **Anmeldung:** Passkey keine Pflicht, Passwort reicht in der Regel. Helfer auf Fahrzeug oder Trupp und UHS-Helfer legen Patientenprotokolle auch ohne zweiten Faktor an, weil ihr Lesezugriff begrenzt ist und mit der Einteilung endet. UHS-Leitung, Mitlesen, Ablage und Auskunft verlangen ihn weiter (Schritt nach oben).
