@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fileKeyStore, patientKeyDir } from "./key-store";
+import { checkKeyDir, fileKeyStore, patientKeyDir } from "./key-store";
 
 let dir: string;
 
@@ -100,6 +100,60 @@ describe("fileKeyStore", () => {
     const store = fileKeyStore(dir);
     await expect(store.current("../x")).rejects.toThrow(/ID/);
     await expect(store.destroy("..")).rejects.toThrow(/ID/);
+  });
+});
+
+describe("checkKeyDir", () => {
+  it("opens every key of every Rahmeneinsatz and counts them", async () => {
+    const store = fileKeyStore(dir);
+    const a = randomUUID();
+    await store.current(a);
+    await store.rotate(a);
+    await store.current(randomUUID());
+
+    expect(await checkKeyDir(dir)).toEqual({
+      frameOperations: 2,
+      keys: 3,
+      problems: [],
+    });
+  });
+
+  it("names each key it cannot open, such as one sealed with another AUTH_ENCRYPTION_KEY", async () => {
+    const store = fileKeyStore(dir);
+    const op = randomUUID();
+    await store.current(op);
+    vi.stubEnv("AUTH_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    const fresh = randomUUID();
+    await fileKeyStore(dir).current(fresh);
+
+    const result = await checkKeyDir(dir);
+    expect(result.keys).toBe(1);
+    expect(result.problems).toEqual([expect.stringContaining(`${op}/1.key`)]);
+  });
+
+  it("names what does not belong in the directory and skips unfinished files", async () => {
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    const op = randomUUID();
+    await fileKeyStore(dir).current(op);
+    writeFileSync(join(dir, op, ".2.abc.tmp"), "");
+    writeFileSync(join(dir, op, "notiz.txt"), "");
+    mkdirSync(join(dir, "fremd"));
+
+    const result = await checkKeyDir(dir);
+    expect(result.keys).toBe(1);
+    expect(result.problems).toHaveLength(2);
+    expect(result.problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("fremd"),
+        expect.stringContaining(`${op}/notiz.txt`),
+      ]),
+    );
+  });
+
+  it("reports a missing directory as a problem, not as zero keys", async () => {
+    const result = await checkKeyDir(join(dir, "fehlt"));
+    expect(result.keys).toBe(0);
+    expect(result.problems).toEqual([expect.stringContaining("fehlt")]);
   });
 });
 

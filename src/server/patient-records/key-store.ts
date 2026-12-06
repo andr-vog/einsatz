@@ -149,6 +149,67 @@ export function fileKeyStore(dir: string = patientKeyDir()): PatientKeyStore {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ergebnis von {@link checkKeyDir}. */
+export interface KeyDirCheck {
+  frameOperations: number;
+  /** Schlüssel, die sich mit dem aktuellen `AUTH_ENCRYPTION_KEY` öffnen ließen. */
+  keys: number;
+  problems: string[];
+}
+
+/**
+ * Prüft ein Verzeichnis mit Schlüsseldateien, etwa eine zurückgeholte
+ * Sicherung des Volumes: Lässt sich jeder Schlüssel jedes Rahmeneinsatzes mit
+ * dem aktuellen `AUTH_ENCRYPTION_KEY` öffnen, und liegt dort nichts Fremdes?
+ * Halbfertige Dateien (`.<version>.….tmp`) zählen nicht.
+ */
+export async function checkKeyDir(dir: string): Promise<KeyDirCheck> {
+  const result: KeyDirCheck = { frameOperations: 0, keys: 0, problems: [] };
+  let entries: string[];
+  try {
+    entries = (await readdir(dir)).sort();
+  } catch (error) {
+    result.problems.push(
+      `${dir}: nicht lesbar (${(error as NodeJS.ErrnoException).code ?? error})`,
+    );
+    return result;
+  }
+  const store = fileKeyStore(dir);
+  for (const entry of entries) {
+    if (!UUID.test(entry)) {
+      result.problems.push(`${join(dir, entry)}: gehört nicht hierher`);
+      continue;
+    }
+    result.frameOperations += 1;
+    let files: string[];
+    try {
+      files = (await readdir(join(dir, entry))).sort();
+    } catch {
+      result.problems.push(`${join(dir, entry)}: kein lesbares Verzeichnis`);
+      continue;
+    }
+    for (const file of files) {
+      if (file.startsWith(".") && file.endsWith(".tmp")) continue;
+      const version = KEY_FILE.exec(file)?.[1];
+      if (version === undefined) {
+        result.problems.push(`${join(dir, entry, file)}: gehört nicht hierher`);
+        continue;
+      }
+      try {
+        await store.get(entry, Number(version));
+        result.keys += 1;
+      } catch (error) {
+        result.problems.push(
+          `${join(dir, entry, file)}: lässt sich nicht öffnen (${error instanceof Error ? error.message : error})`,
+        );
+      }
+    }
+  }
+  return result;
+}
+
 const globalForKeys = globalThis as unknown as {
   einsatzPatientKeyStore?: PatientKeyStore;
 };
