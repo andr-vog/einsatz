@@ -198,11 +198,11 @@ Unten rechts wählt man den Kartenstil; der Browser merkt sich die Wahl.
 | ---- | ------ | ------ |
 | Karte | basemap.de Web Raster Farbe (BKG, `sgx.geodatenzentrum.de`) | CC BY 4.0, „© GeoBasis-DE / BKG (Jahr) CC BY 4.0“ |
 | Gelände | basemap.de mit Schummerung (Hillshade aus dem DGM5, BKG) | CC BY 4.0, wie oben |
-| Luftbild (BW) | Digitale Orthophotos 20 cm (LGL Baden-Württemberg, `owsproxy.lgl-bw.de`), ab Zoom 13 mit Orts- und Straßennamen aus ALKIS | dl-de/by-2-0, „LGL-BW (Jahr) dl-de/by-2-0“ |
+| Luftbild (BW) | Digitale Orthophotos 20 cm (LGL Baden-Württemberg, `owsproxy.lgl-bw.de`, Dienst der Befliegungsjahre `WMS_LGL-BW_HIST_DOP_2020-2029`, neuester Jahrgang oben), ab Zoom 17 mit Straßennamen aus ALKIS | dl-de/by-2-0, „LGL-BW (Jahr) dl-de/by-2-0“ |
 
 Beide Lizenzen erlauben Vervielfältigen und Zwischenspeichern mit
 Quellenvermerk; den zeigt die Karte unten rechts für den gewählten Stil. Das
-Luftbild deckt nur Baden-Württemberg ab, außerhalb bleibt die Fläche leer. Der
+Luftbild deckt nur Baden-Württemberg ab, außerhalb bleibt die Fläche leer. Die Jahrgänge stehen in `AERIAL_YEARS` (`src/server/tiles/tile-proxy.ts`); ein neuer kommt hinzu, sobald der Dienst ihn anbietet. Der
 Server muss `sgx.geodatenzentrum.de` und `owsproxy.lgl-bw.de` per HTTPS
 erreichen.
 

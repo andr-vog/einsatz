@@ -59,7 +59,7 @@ it("lays the relief over the map for Gelände", () => {
 
 it("shows aerial images with street names for Luftbild and credits the LGL", () => {
   const { map, container } = mountPlainLeafletMap();
-  map.setZoom(15, { animate: false });
+  map.setZoom(17, { animate: false });
   addMapStyles(map, TILE_URL);
 
   styleRadio(container, "Luftbild (BW)").click();
@@ -72,13 +72,13 @@ it("shows aerial images with street names for Luftbild and credits the LGL", () 
 
 it("leaves out the street names where they would be too small to read", () => {
   const { map, container } = mountPlainLeafletMap();
-  map.setZoom(10, { animate: false });
+  map.setZoom(16, { animate: false });
   addMapStyles(map, TILE_URL);
 
   styleRadio(container, "Luftbild (BW)").click();
 
   expect(tileSources(container)).toEqual(new Set(["luftbild"]));
-  expect(map.getZoom()).toBe(10);
+  expect(map.getZoom()).toBe(16);
   expect(map.getMinZoom()).toBe(0);
 });
 

@@ -59,7 +59,13 @@ export function parseTile(
 
 const BKG = "https://sgx.geodatenzentrum.de";
 const LGL = "https://owsproxy.lgl-bw.de/owsproxy/ows";
-/** Halbe Erdumfang in Web Mercator (EPSG:3857), in Metern. */
+/**
+ * Befliegungsjahre des Luftbilds, ältestes zuerst. Ein neuer Jahrgang kommt
+ * hinzu, sobald ihn die Capabilities von WMS_LGL-BW_HIST_DOP_2020-2029 nennen;
+ * ein Jahr, das der Dienst nicht kennt, lässt die ganze Anfrage scheitern.
+ */
+export const AERIAL_YEARS = ["2022", "2023", "2024", "2025"];
+/** Halber Erdumfang in Web Mercator (EPSG:3857), in Metern. */
 const MERCATOR_HALF = 20037508.342789244;
 
 /** Das Rechteck einer Kachel in EPSG:3857: minX,minY,maxX,maxY. */
@@ -82,16 +88,21 @@ export function tileUpstreamUrl(tile: Tile): string {
     case "relief":
       return `${BKG}/wmts_basemapde_schummerung/tile/1.0.0/de_basemapde_web_raster_hillshade/default/GLOBAL_WEBMERCATOR/${z}/${y}/${x}.png`;
     case "luftbild":
-      return `${LGL}/WMTS_LGL-BW_ATKIS_DOP_20_C?${query({
-        SERVICE: "WMTS",
-        REQUEST: "GetTile",
-        VERSION: "1.0.0",
-        LAYER: "DOP_20_C",
-        STYLE: "default",
-        TILEMATRIXSET: "GoogleMapsCompatible",
-        TILEMATRIX: `GoogleMapsCompatible:${z}`,
-        TILEROW: String(y),
-        TILECOL: String(x),
+      // Der Dienst des aktuellen Luftbilds (WMTS/WMS_LGL-BW_ATKIS_DOP_20_C)
+      // liefert seit Dezember 2026 keine Kacheln mehr. Die Jahrgänge kommen
+      // aus dem Dienst der Befliegungen je Jahr; das Land wird im Wechsel je
+      // zur Hälfte beflogen, der neueste Jahrgang liegt oben, wo er fehlt,
+      // scheint der ältere durch.
+      return `${LGL}/WMS_LGL-BW_HIST_DOP_2020-2029?${query({
+        SERVICE: "WMS",
+        REQUEST: "GetMap",
+        VERSION: "1.3.0",
+        LAYERS: AERIAL_YEARS.join(","),
+        STYLES: "",
+        CRS: "EPSG:3857",
+        BBOX: mercatorBox(tile),
+        WIDTH: "256",
+        HEIGHT: "256",
         FORMAT: "image/jpeg",
       })}`;
     case "beschriftung":
