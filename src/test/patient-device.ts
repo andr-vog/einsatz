@@ -64,10 +64,12 @@ export async function signInUhsDevice(
 export async function signInHelperDevice(
   db: Db,
   frameOperationId: string,
+  vehicleId: string | null = null,
 ): Promise<string> {
   const { code } = await createHelperCode(db, {
     frameOperationId,
     stationId: null,
+    vehicleId,
     actor: "chef",
   });
   return (await redeemPatientCode(db, { code, holderName: "Max Muster" }))

@@ -22,6 +22,7 @@ export default async function PatientenAnmeldenPage({
     <PatientSignIn
       kind={info.kind}
       stationName={info.stationName}
+      vehicleCallSign={info.vehicleCallSign}
       frameOperationName={info.frameOperationName}
       onSignIn={redeemPatientCodeAction.bind(null, code)}
     />

@@ -26,6 +26,7 @@ import {
   userReadsRecords,
 } from "@/server/patient-records/records";
 import { listStations } from "@/server/strength/stations";
+import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
 import {
   createHelperCodeAsLeadAction,
   createRecordArchivesAction,
@@ -68,7 +69,9 @@ export default async function PatientenUebersichtPage({
     label:
       d.kind === "uhs"
         ? deviceName(d)
-        : `${deviceName(d)} · ${d.holderName ?? ""}`,
+        : [deviceName(d), d.holderName, d.vehicleCallSign]
+            .filter(Boolean)
+            .join(" · "),
     lastUsedAt: d.lastUsedAt.toISOString(),
   });
   const archives =
@@ -78,6 +81,7 @@ export default async function PatientenUebersichtPage({
   const stations = leads
     ? (await listStations(db, id)).filter((s) => s.kind === "uhs")
     : [];
+  const vehicles = leads ? await listFrameOperationVehicles(db, id) : [];
 
   return (
     <PatientOverview
@@ -119,6 +123,10 @@ export default async function PatientenUebersichtPage({
                 onSignOutAll: signOutUhsDevicesAction.bind(null, s.id),
               })),
               helpers: devices.filter((d) => d.kind === "helfer").map(item),
+              vehicles: vehicles.map((v) => ({
+                id: v.id,
+                callSign: v.callSign,
+              })),
               onCreateHelperCode: createHelperCodeAsLeadAction.bind(null, id),
               onSignOut: signOutPatientDeviceAction,
             }

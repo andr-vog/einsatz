@@ -10,6 +10,10 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
+import {
+  assignVehicle,
+  deployForeignVehicleDirect,
+} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import { saveFramePatientSettings } from "./frame-settings";
 import { fileKeyStore } from "./key-store";
@@ -24,14 +28,18 @@ import {
 import { listRecordReads } from "./read-log";
 import {
   addRecordAddendum,
+  closeIncidentFromDevice,
   closeRecord,
   countOpenRecords,
   countRecords,
   createRecord,
+  deviceIncidents,
+  finishRecord,
   HELPER_ACCESS_AFTER_MS,
   handOverRecord,
   KIND_NOT_OFFERED,
   linkRecordIncident,
+  listLagePatients,
   listRecords,
   NOT_WRITABLE,
   type PatientContext,
@@ -853,5 +861,272 @@ describe("linkRecordIncident", () => {
     expect(record?.values["einsatz.einsatz"]).toBe("E 1 Kreislauf");
     await linkRecordIncident(ctx, device, id, null);
     expect((await readRecord(ctx, asDevice(device), 1))?.incident).toBeNull();
+  });
+});
+
+describe("Helfer über das Fahrzeug", () => {
+  async function rtwHelper(db: Db, frameOperationId: string) {
+    const rtw = await deployForeignVehicleDirect(db, {
+      frameOperationId,
+      vehicle: {
+        callSign: "RTW 1/83-1",
+        vehicleType: "RTW",
+        crew: { leaders: 0, subLeaders: 1, crew: 1 },
+      },
+      actor: "anna",
+    });
+    const { code } = await createHelperCode(db, {
+      frameOperationId,
+      stationId: null,
+      vehicleId: rtw.id,
+      actor: "chef",
+    });
+    const { token } = await redeemPatientCode(db, {
+      code,
+      holderName: "Max Muster",
+    });
+    const device = async () =>
+      (await findPatientDevice(db, token)) as PatientDevice;
+    return { rtw, device };
+  }
+
+  async function alarmed(db: Db, frameOperationId: string) {
+    const helper = await rtwHelper(db, frameOperationId);
+    const incident = await createIncident(db, {
+      frameOperationId,
+      title: "Läufer gestürzt",
+      keyword: "RD 1",
+      actor: "anna",
+    });
+    await assignVehicle(db, {
+      id: helper.rtw.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    return { ...helper, incident };
+  }
+
+  it("offers a helper only the incident its vehicle is alarmed to, a UHS every open one", async () => {
+    const db = await freshDb();
+    const { op, uhs1 } = await setup(db);
+    const { rtw, device } = await rtwHelper(db, op.id);
+    const other = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Anderer Einsatz",
+      actor: "anna",
+    });
+    expect(await deviceIncidents(db, await device())).toEqual([]);
+    expect(await deviceIncidents(db, await helperDevice(db, op.id))).toEqual(
+      [],
+    );
+
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer gestürzt",
+      actor: "anna",
+    });
+    await assignVehicle(db, {
+      id: rtw.id,
+      incidentId: incident.id,
+      actor: "a",
+    });
+
+    expect(
+      (await deviceIncidents(db, await device())).map((i) => i.title),
+    ).toEqual(["Läufer gestürzt"]);
+    expect(
+      (await deviceIncidents(db, await uhsDevice(db, uhs1.id))).map(
+        (i) => i.id,
+      ),
+    ).toEqual([other.id, incident.id]);
+  });
+
+  it("links a new record to the incident of the vehicle and refuses any other", async () => {
+    const db = await freshDb();
+    const { op, ctx } = await setup(db);
+    const { device, incident } = await alarmed(db, op.id);
+    const other = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Anderer Einsatz",
+      actor: "anna",
+    });
+    const helper = await device();
+
+    await expect(
+      createRecord(ctx, helper, {
+        kind: "patientenprotokoll",
+        incidentId: other.id,
+      }),
+    ).rejects.toThrow("nur mit dem Einsatz seines Fahrzeugs");
+    await expect(
+      createRecord(ctx, await helperDevice(db, op.id), {
+        kind: "patientenprotokoll",
+        incidentId: incident.id,
+      }),
+    ).rejects.toThrow("nur mit dem Einsatz seines Fahrzeugs");
+
+    const { id, number } = await createRecord(ctx, helper, {
+      kind: "patientenprotokoll",
+      incidentId: incident.id,
+    });
+    const detail = await readRecord(ctx, asDevice(helper), number);
+    expect(detail?.incident?.id).toBe(incident.id);
+    expect(detail?.holder).toBe("Helfer 1 (RTW 1/83-1)");
+    expect((await listEntries(db, op.id)).map((e) => e.text)).toContain(
+      "P 1 von Helfer 1 (RTW 1/83-1) aufgenommen",
+    );
+    await expect(linkRecordIncident(ctx, helper, id, other.id)).rejects.toThrow(
+      "nur mit dem Einsatz seines Fahrzeugs",
+    );
+    await linkRecordIncident(ctx, helper, id, null);
+  });
+
+  it("asks to close the incident after the last record of the vehicle is closed, and closes it", async () => {
+    const db = await freshDb();
+    const { op, ctx } = await setup(db);
+    const { device, incident, rtw } = await alarmed(db, op.id);
+    const helper = await device();
+    const first = await createRecord(ctx, helper, {
+      kind: "einfaches-ereignis",
+      incidentId: incident.id,
+    });
+    const second = await createRecord(ctx, helper, {
+      kind: "einfaches-ereignis",
+      incidentId: incident.id,
+    });
+
+    expect(
+      await finishRecord(ctx, helper, first.id, {
+        closure: "ohne-patientenkontakt",
+      }),
+    ).toEqual({ number: first.number, incidentToClose: null });
+    const finished = await finishRecord(ctx, helper, second.id, {
+      closure: "ohne-patientenkontakt",
+    });
+    expect(finished.incidentToClose).toMatchObject({
+      id: incident.id,
+      title: "Läufer gestürzt",
+    });
+
+    await closeIncidentFromDevice(ctx, helper, incident.id);
+
+    const entries = (await listEntries(db, op.id)).map((e) => [
+      e.text,
+      e.author,
+    ]);
+    expect(entries).toContainEqual([
+      "Einsatz 1 abgeschlossen: Läufer gestürzt",
+      "Helfer 1 · Max Muster · RTW 1/83-1",
+    ]);
+    const after = await device();
+    expect(after.vehicle).toEqual({
+      id: rtw.id,
+      callSign: "RTW 1/83-1",
+      incidentId: null,
+    });
+    await expect(
+      closeIncidentFromDevice(ctx, helper, incident.id),
+    ).rejects.toThrow("kann dieses Gerät nicht abschließen");
+  });
+
+  it("counts a handover to a UHS as the end at the scene", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const { device, incident } = await alarmed(db, op.id);
+    const helper = await device();
+    const { id, number } = await createRecord(ctx, helper, {
+      kind: "patientenprotokoll",
+      incidentId: incident.id,
+    });
+
+    const finished = await finishRecord(ctx, helper, id, {
+      handOverTo: uhs1.id,
+    });
+
+    expect(finished.incidentToClose?.id).toBe(incident.id);
+    const uhs = await uhsDevice(db, uhs1.id);
+    const detail = await readRecord(ctx, asDevice(uhs), number);
+    expect(detail).toMatchObject({ status: "offen", holder: "UHS 1" });
+    expect(detail?.access.write).toBe(true);
+  });
+
+  it("offers no incident to close to a UHS, to another vehicle's helper or after the vehicle moved on", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const { device, incident, rtw } = await alarmed(db, op.id);
+    const helper = await device();
+    const { id } = await createRecord(ctx, helper, {
+      kind: "einfaches-ereignis",
+      incidentId: incident.id,
+    });
+    const uhs = await uhsDevice(db, uhs1.id);
+    const fromUhs = await createRecord(ctx, uhs, {
+      kind: "einfaches-ereignis",
+      incidentId: incident.id,
+    });
+    expect(
+      (
+        await finishRecord(ctx, uhs, fromUhs.id, {
+          closure: "ohne-patientenkontakt",
+        })
+      ).incidentToClose,
+    ).toBeNull();
+
+    const next = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Nächster",
+      actor: "anna",
+    });
+    await assignVehicle(db, { id: rtw.id, incidentId: next.id, actor: "a" });
+    expect(
+      (
+        await finishRecord(ctx, await device(), id, {
+          closure: "ohne-patientenkontakt",
+        })
+      ).incidentToClose,
+    ).toBeNull();
+    await expect(
+      closeIncidentFromDevice(ctx, await device(), incident.id),
+    ).rejects.toThrow("kann dieses Gerät nicht abschließen");
+  });
+});
+
+describe("listLagePatients", () => {
+  it("lists the open records with incident and holder, without contents", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const uhs = await uhsDevice(db, uhs1.id);
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer gestürzt",
+      actor: "anna",
+    });
+    const linked = await createRecord(ctx, uhs, {
+      kind: "einfaches-ereignis",
+      incidentId: incident.id,
+    });
+    await createRecord(ctx, await helperDevice(db, op.id), {
+      kind: "einfaches-ereignis",
+    });
+    const closed = await createRecord(ctx, uhs, { kind: "einfaches-ereignis" });
+    await closeRecord(ctx, uhs, closed.id, {
+      closure: "ohne-patientenkontakt",
+    });
+
+    expect(await listLagePatients(db, op.id)).toEqual([
+      {
+        number: linked.number,
+        incidentId: incident.id,
+        holder: "UHS 1",
+        createdAt: expect.any(Date),
+      },
+      {
+        number: 2,
+        incidentId: null,
+        holder: "Helfer 1",
+        createdAt: expect.any(Date),
+      },
+    ]);
+    expect(await listRecordReads(db, linked.id)).toEqual([]);
   });
 });

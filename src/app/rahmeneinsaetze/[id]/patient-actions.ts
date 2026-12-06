@@ -77,10 +77,12 @@ export async function signOutUhsDevicesAction(
 
 /**
  * Ein QR-Code für das Helfergerät eines eingeteilten Helfers, ausgegeben von
- * der Führung (Entscheidung 3).
+ * der Führung (Entscheidung 3), fest zugeteilt einem eingesetzten Fahrzeug
+ * (`vehicleId`, Andreas 06.12.2026) oder keinem.
  */
 export async function createHelperCodeAsLeadAction(
   frameOperationId: string,
+  vehicleId: string | null = null,
 ): Promise<CodeResult> {
   const user = await requireFrameOperationRight(
     "einsätze-führen",
@@ -91,6 +93,7 @@ export async function createHelperCodeAsLeadAction(
     created = await createHelperCode(getDb(), {
       frameOperationId,
       stationId: null,
+      vehicleId,
       actor: user.username,
     });
     revalidatePatients(frameOperationId);

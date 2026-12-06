@@ -29,6 +29,7 @@ import type {
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
+import { closeIncident } from "@/server/incidents/incidents";
 import { appendEntry } from "@/server/journal/journal";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { readFramePatientSettings } from "./frame-settings";
@@ -369,6 +370,50 @@ interface IncidentInfo {
   reportedAt: Date;
 }
 
+/**
+ * Ob ein Gerät ein Protokoll mit diesem Einsatz verknüpfen darf: ein
+ * UHS-Gerät mit jedem offenen Einsatz, ein Helfergerät nur mit dem Einsatz,
+ * dem sein Fahrzeug gerade zugewiesen ist (Andreas, 06.12.2026: ein Helfer
+ * sieht nicht alle Einsätze).
+ */
+function deviceMayLink(device: PatientDevice, incidentId: string): boolean {
+  return device.kind === "uhs" || device.vehicle?.incidentId === incidentId;
+}
+
+const NOT_THIS_INCIDENT =
+  "Dieses Gerät verknüpft nur mit dem Einsatz seines Fahrzeugs.";
+
+/** Ein Einsatz, wie ein Gerät ihn zur Auswahl sieht: ohne Meldende und ETB. */
+export interface DeviceIncident {
+  id: string;
+  number: number;
+  title: string;
+  keyword: string | null;
+  address: string | null;
+}
+
+/**
+ * Die offenen Einsätze, mit denen ein Gerät Protokolle verknüpfen darf (siehe
+ * {@link deviceMayLink}), nach Nummer.
+ */
+export async function deviceIncidents(
+  db: Queryable,
+  device: PatientDevice,
+): Promise<DeviceIncident[]> {
+  if (device.kind === "helfer" && !device.vehicle?.incidentId) return [];
+  const { rows } = await db.query<DeviceIncident>(
+    `SELECT id, number, title, keyword, address FROM incidents
+      WHERE frame_operation_id = $1 AND closed_at IS NULL
+        AND ($2::uuid IS NULL OR id = $2)
+      ORDER BY number`,
+    [
+      device.frameOperationId,
+      device.kind === "helfer" ? device.vehicle?.incidentId : null,
+    ],
+  );
+  return rows;
+}
+
 async function openIncidentOf(
   db: Queryable,
   frameOperationId: string,
@@ -428,17 +473,23 @@ const writer = (device: PatientDevice) => ({
   device: deviceName(device),
 });
 
-/** Der Name der Stelle bzw. des Helfers, der ein Protokoll führt. */
+/**
+ * Der Name der Stelle bzw. des Helfers, der ein Protokoll führt, mit
+ * Fahrzeug „Helfer 3 (RTW 1/83-1)“.
+ */
 const holderName = (device: PatientDevice) =>
   device.kind === "uhs"
     ? (device.stationName as string)
-    : `Helfer ${device.number}`;
+    : device.vehicle
+      ? `Helfer ${device.number} (${device.vehicle.callSign})`
+      : `Helfer ${device.number}`;
 
 /**
  * Legt ein Protokoll an, geführt von der UHS des Geräts bzw. vom Helfergerät,
  * mit der neuesten Fassung der Vorlage seiner Art und den Ergänzungen des
  * Rahmeneinsatzes; eine dort abgeschaltete Art weist es ab. Vorbelegt werden die
- * Organisation und, mit verknüpftem Einsatz, dessen Angaben. Ins ETB kommt
+ * Organisation und, mit verknüpftem Einsatz, dessen Angaben. Ein
+ * Helfergerät verknüpft nur mit dem Einsatz seines Fahrzeugs. Ins ETB kommt
  * „P 12 in UHS 1 aufgenommen“.
  */
 export async function createRecord(
@@ -456,14 +507,17 @@ export async function createRecord(
   if (status === "planned") {
     throw new ValidationError(NO_PATIENT_RECORDS_WHILE_PLANNED);
   }
-  const incident =
+  const incidentId =
     input.incidentId === null || input.incidentId === undefined
       ? null
-      : await openIncidentOf(
-          ctx.db,
-          frameOperationId,
-          String(input.incidentId),
-        );
+      : String(input.incidentId);
+  if (incidentId !== null && !deviceMayLink(device, incidentId)) {
+    throw new ValidationError(NOT_THIS_INCIDENT);
+  }
+  const incident =
+    incidentId === null
+      ? null
+      : await openIncidentOf(ctx.db, frameOperationId, incidentId);
   const settings = await readFramePatientSettings(ctx.db, frameOperationId);
   if (!offeredKinds(settings).includes(kind)) {
     throw new ValidationError(KIND_NOT_OFFERED);
@@ -526,7 +580,7 @@ export async function createRecord(
   const text =
     (device.kind === "uhs"
       ? `${label} in ${device.stationName} aufgenommen`
-      : `${label} von Helfer ${device.number} aufgenommen`) +
+      : `${label} von ${holderName(device)} aufgenommen`) +
     (lateEntry ? " (nacherfasst)" : "");
   await ctx.db.transaction(async (tx) => {
     await appendEntry(tx, {
@@ -656,6 +710,47 @@ export async function countRecords(
     [frameOperationId],
   );
   return rows[0];
+}
+
+/** Ein offenes Protokoll in der Lage: nur Nummer, Einsatz und wer es führt. */
+export interface LagePatient {
+  number: number;
+  incidentId: string | null;
+  /** Wer es gerade führt, z. B. „UHS 1“ oder „Helfer 3 (RTW 1/83-1)“. */
+  holder: string;
+  createdAt: Date;
+}
+
+/**
+ * Die offenen Protokolle des Rahmeneinsatzes für die Lage (Andreas,
+ * 06.12.2026: auch Patienten ohne Einsatz erscheinen in der Lage), nach
+ * Nummer: ohne Inhalte, wie im ETB („P 12 von Helfer 3 aufgenommen“), also
+ * kein Lesezugriff.
+ */
+export async function listLagePatients(
+  pdb: Queryable,
+  frameOperationId: string,
+): Promise<LagePatient[]> {
+  assertUuid(frameOperationId);
+  const { rows } = await pdb.query<{
+    number: number;
+    incident_id: string | null;
+    holder: string;
+    created_at: Date | string;
+  }>(
+    `SELECT r.number, r.incident_id, h.holder, r.created_at
+       FROM patient.records r
+       JOIN patient.record_holders h ON h.record_id = r.id AND h.until IS NULL
+      WHERE r.frame_operation_id = $1 AND r.status = 'offen'
+      ORDER BY r.number`,
+    [frameOperationId],
+  );
+  return rows.map((r) => ({
+    number: r.number,
+    incidentId: r.incident_id,
+    holder: r.holder,
+    createdAt: new Date(r.created_at),
+  }));
 }
 
 /** Ein Abschnitt der Versorgungskette. */
@@ -962,6 +1057,9 @@ export async function linkRecordIncident(
   incidentId: unknown,
 ): Promise<void> {
   const now = ctx.now ?? new Date();
+  if (incidentId !== null && !deviceMayLink(device, String(incidentId))) {
+    throw new ValidationError(NOT_THIS_INCIDENT);
+  }
   const incident =
     incidentId === null
       ? null
@@ -1030,7 +1128,7 @@ export async function closeRecord(
   device: PatientDevice,
   recordId: string,
   input: { closure: unknown; callSign?: unknown; destination?: unknown },
-): Promise<void> {
+): Promise<FinishedRecord> {
   const now = ctx.now ?? new Date();
   if (!(CLOSURES as readonly unknown[]).includes(input.closure)) {
     throw new ValidationError("Unbekannte Abschlussart.");
@@ -1043,7 +1141,7 @@ export async function closeRecord(
       ? input.destination.trim().slice(0, 200)
       : "";
   const actor = writer(device);
-  const number = await ctx.pdb.transaction(async (tx) => {
+  const finished = await ctx.pdb.transaction(async (tx) => {
     const { row, access } = await lockForDevice(tx, device, recordId, now);
     if (!access.write) throw new ValidationError(NOT_WRITABLE);
     const template = await recordTemplate(ctx.db, row);
@@ -1079,9 +1177,9 @@ export async function closeRecord(
         WHERE id = $1`,
       [row.id, closure, now, actor.name],
     );
-    return row.number;
+    return { number: row.number, incidentId: row.incident_id };
   });
-  const label = recordLabel(number);
+  const label = recordLabel(finished.number);
   await ctx.db.transaction(async (tx) => {
     if (callSign !== null) {
       await appendEntry(tx, {
@@ -1099,6 +1197,7 @@ export async function closeRecord(
       text: `${label} abgeschlossen: ${CLOSURE_LABELS[closure]}`,
     });
   });
+  return finished;
 }
 
 /**
@@ -1111,7 +1210,7 @@ export async function handOverRecord(
   device: PatientDevice,
   recordId: string,
   stationId: string,
-): Promise<void> {
+): Promise<FinishedRecord> {
   const now = ctx.now ?? new Date();
   assertUuid(stationId);
   const { rows: stations } = await ctx.db.query<{ name: string }>(
@@ -1122,7 +1221,7 @@ export async function handOverRecord(
   const station = stations[0];
   if (!station) throw new ValidationError("Stelle nicht gefunden.");
   const actor = writer(device);
-  const number = await ctx.pdb.transaction(async (tx) => {
+  const finished = await ctx.pdb.transaction(async (tx) => {
     const { row, access, holders } = await lockForDevice(
       tx,
       device,
@@ -1143,9 +1242,9 @@ export async function handOverRecord(
        VALUES ($1, $2, $3, $4)`,
       [randomUUID(), row.id, stationId, station.name],
     );
-    return row.number;
+    return { number: row.number, incidentId: row.incident_id };
   });
-  const label = recordLabel(number);
+  const label = recordLabel(finished.number);
   await ctx.db.transaction(async (tx) => {
     await appendEntry(tx, {
       frameOperationId: device.frameOperationId,
@@ -1161,6 +1260,112 @@ export async function handOverRecord(
       text: `${label} an ${station.name} übergeben`,
     });
   });
+  return finished;
+}
+
+/** Was nach Abschluss oder Übergabe vom Protokoll bleibt: Nummer und Einsatz. */
+export interface FinishedRecord {
+  number: number;
+  incidentId: string | null;
+}
+
+/**
+ * Wie die Versorgung an einem Gerät endet: ein Abschluss (siehe
+ * {@link closeRecord}) oder die Übergabe an eine UHS (siehe
+ * {@link handOverRecord}); bei der Übergabe bleibt das Protokoll offen und die
+ * UHS führt es weiter. Das UHS-Modul hängt die Aufnahme an diese Übergabe.
+ */
+export type RecordEnd =
+  | { closure: unknown; callSign?: unknown; destination?: unknown }
+  | { handOverTo: string };
+
+/**
+ * „Abschließen“ am Gerät (Andreas, 06.12.2026): schließt ab oder übergibt an
+ * eine UHS und meldet den verknüpften Einsatz, wenn das Gerät ihn jetzt
+ * abschließen darf (siehe {@link closableIncident}), damit es danach fragen
+ * kann; sonst null.
+ */
+export async function finishRecord(
+  ctx: PatientContext,
+  device: PatientDevice,
+  recordId: string,
+  end: RecordEnd,
+): Promise<{ number: number; incidentToClose: DeviceIncident | null }> {
+  if (typeof end !== "object" || end === null) {
+    throw new ValidationError("Unbekannte Abschlussart.");
+  }
+  const finished =
+    "handOverTo" in end
+      ? await handOverRecord(ctx, device, recordId, String(end.handOverTo))
+      : await closeRecord(ctx, device, recordId, end);
+  return {
+    number: finished.number,
+    incidentToClose: finished.incidentId
+      ? await closableIncident(ctx, device, finished.incidentId)
+      : null,
+  };
+}
+
+/**
+ * Der Einsatz, wenn ihn dieses Gerät abschließen darf, sonst null: ein
+ * Helfergerät, dessen Fahrzeug dem offenen Einsatz zugewiesen ist, in einem
+ * Rahmeneinsatz (nicht im Einzeleinsatz, der über die Lageführung endet), der
+ * selbst ein Protokoll zu diesem Einsatz geführt hat, und kein Protokoll zu
+ * diesem Einsatz ist noch offen bei einem Helfer. An eine UHS übergebene
+ * zählen nicht: Die UHS versorgt weiter, der Einsatz vor Ort ist vorbei.
+ */
+export async function closableIncident(
+  ctx: PatientContext,
+  device: PatientDevice,
+  incidentId: string,
+): Promise<DeviceIncident | null> {
+  assertUuid(incidentId);
+  if (device.kind !== "helfer" || device.vehicle?.incidentId !== incidentId) {
+    return null;
+  }
+  const incident = (await deviceIncidents(ctx.db, device)).find(
+    (i) => i.id === incidentId,
+  );
+  if (!incident) return null;
+  const { rows: kinds } = await ctx.db.query<{ kind: string }>(
+    "SELECT kind FROM frame_operations WHERE id = $1",
+    [device.frameOperationId],
+  );
+  if (kinds[0]?.kind === "single") return null;
+  const { rows } = await ctx.pdb.query<{ own: boolean; open_here: boolean }>(
+    `SELECT
+       EXISTS (SELECT 1 FROM patient.records r
+                 JOIN patient.record_holders h ON h.record_id = r.id
+                WHERE r.incident_id = $1 AND r.frame_operation_id = $3
+                  AND h.device_id = $2) AS own,
+       EXISTS (SELECT 1 FROM patient.records r
+                 JOIN patient.record_holders h
+                   ON h.record_id = r.id AND h.until IS NULL
+                WHERE r.incident_id = $1 AND r.frame_operation_id = $3
+                  AND r.status = 'offen'
+                  AND h.device_id IS NOT NULL) AS open_here`,
+    [incidentId, device.id, device.frameOperationId],
+  );
+  return rows[0].own && !rows[0].open_here ? incident : null;
+}
+
+/**
+ * Schließt am Helfergerät den Einsatz seines Fahrzeugs ab, nach dem
+ * Abschluss eines Protokolls (siehe {@link closableIncident}); das Fahrzeug
+ * kehrt damit in den Pool zurück. Im ETB steht der Helfer als Urheber.
+ */
+export async function closeIncidentFromDevice(
+  ctx: PatientContext,
+  device: PatientDevice,
+  incidentId: string,
+): Promise<void> {
+  const incident = await closableIncident(ctx, device, incidentId);
+  if (!incident) {
+    throw new ValidationError(
+      "Diesen Einsatz kann dieses Gerät nicht abschließen.",
+    );
+  }
+  await closeIncident(ctx.db, { id: incident.id, actor: deviceActor(device) });
 }
 
 /** Schreibt einen Nachtrag an ein abgeschlossenes Protokoll (Entscheidung 13). */

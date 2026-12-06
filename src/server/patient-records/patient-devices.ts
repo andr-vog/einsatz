@@ -30,7 +30,10 @@ import { assertUuid, ValidationError } from "@/server/validation";
  *   steht jeder Eintrag bis zur nächsten Sperre.
  * - Ein **Helfergerät** (persönliches Smartphone eines eingeteilten Helfers)
  *   sieht nur die eigenen Protokolle. Den Code gibt die UHS oder die Führung
- *   aus; „eingeteilt“ ist, wer einen bekommen hat.
+ *   aus; „eingeteilt“ ist, wer einen bekommen hat. Die Führung teilt den
+ *   Helfer dabei fest einem eingesetzten Fahrzeug zu (Andreas, 06.12.2026):
+ *   Ist das Fahrzeug einem Einsatz zugewiesen, gehören neue Protokolle zu
+ *   diesem Einsatz; andere Einsätze sieht das Gerät nicht.
  */
 
 export type PatientDeviceKind = "uhs" | "helfer";
@@ -73,6 +76,19 @@ export interface PatientDevice {
   locked: boolean;
   /** UHS-Gerät: wer es seit dem Entsperren bedient. */
   operator: string | null;
+  /**
+   * Helfergerät: das Fahrzeug, dem der Helfer fest zugeteilt ist, mit dem
+   * offenen Einsatz, dem es gerade zugewiesen ist; sonst null.
+   */
+  vehicle: PatientDeviceVehicle | null;
+}
+
+/** Das Fahrzeug eines Helfergeräts. */
+export interface PatientDeviceVehicle {
+  id: string;
+  callSign: string;
+  /** Der offene Einsatz, dem das Fahrzeug zugewiesen ist (alarmiert). */
+  incidentId: string | null;
 }
 
 /** „UHS-Gerät 2“ bzw. „Helfergerät 3“: das Gerät im Lesezugriffs-Protokoll. */
@@ -95,12 +111,24 @@ export function deviceActor(device: PatientDevice): string {
     : label;
 }
 
-/** „UHS 1 · UHS-Gerät 2“ bzw. „Helfer 3 · Max Muster“: der Kopf des Geräts. */
+/**
+ * „UHS 1 · UHS-Gerät 2“ bzw. „Helfer 3 · Max Muster“, mit Fahrzeug „Helfer 3 ·
+ * Max Muster · RTW 1“: der Kopf des Geräts.
+ */
 export function deviceLabel(device: PatientDevice): string {
   return device.kind === "helfer"
-    ? `Helfer ${device.number} · ${device.holderName}`
+    ? helperLabel(device.number, device.holderName, device.vehicle?.callSign)
     : `${device.stationName} · ${deviceName(device)}`;
 }
+
+const helperLabel = (
+  number: number,
+  holderName: string | null,
+  callSign: string | null | undefined,
+) =>
+  [`Helfer ${number}`, holderName, callSign]
+    .filter((part) => part !== null && part !== undefined)
+    .join(" · ");
 
 /** Nur Hashes liegen in der Datenbank. */
 const hash = (secret: string): string =>
@@ -166,6 +194,7 @@ async function insertCode(
     frameOperationId: string;
     kind: PatientDeviceKind;
     stationId: string | null;
+    vehicleId?: string | null;
     actor: string;
     now: Date;
   },
@@ -175,8 +204,8 @@ async function insertCode(
   await tx.query(
     `INSERT INTO patient_devices
        (id, frame_operation_id, kind, station_id, code_hash, code_expires_at,
-        created_at, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        created_at, created_by, frame_operation_vehicle_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       randomUUID(),
       input.frameOperationId,
@@ -186,6 +215,7 @@ async function insertCode(
       expiresAt,
       input.now,
       input.actor,
+      input.vehicleId ?? null,
     ],
   );
   return { code, expiresAt };
@@ -227,20 +257,32 @@ export async function createUhsCode(
 
 /**
  * Erzeugt einen Einmal-Code für das Helfergerät eines eingeteilten Helfers,
- * ausgegeben von der Führung (`stationId` null) oder einer UHS. Jeder Helfer
- * bekommt seinen eigenen Code; andere Codes bleiben gültig.
+ * ausgegeben von der Führung (`stationId` null) oder einer UHS. Die Führung
+ * teilt den Helfer dabei fest einem eingesetzten Fahrzeug zu (`vehicleId`,
+ * die Id in `frame_operation_vehicles`), oder keinem. Jeder Helfer bekommt
+ * seinen eigenen Code; andere Codes bleiben gültig.
  */
 export async function createHelperCode(
   db: Db,
   input: {
     frameOperationId: string;
     stationId: string | null;
+    vehicleId?: string | null;
     actor: string;
     now?: Date;
   },
 ): Promise<{ code: string; expiresAt: Date }> {
   const now = input.now ?? new Date();
   assertUuid(input.frameOperationId);
+  const vehicleId = input.vehicleId ?? null;
+  if (vehicleId !== null) {
+    assertUuid(vehicleId);
+    if (input.stationId !== null) {
+      throw new ValidationError(
+        "Einem Fahrzeug teilt nur die Führung einen Helfer zu.",
+      );
+    }
+  }
   return db.transaction(async (tx) => {
     let issuer = "der Führung";
     if (input.stationId !== null) {
@@ -252,10 +294,21 @@ export async function createHelperCode(
     } else {
       await lockOpenFrameOperation(tx, input.frameOperationId);
     }
+    let onVehicle = "";
+    if (vehicleId !== null) {
+      const { rows } = await tx.query<{ call_sign: string }>(
+        `SELECT call_sign FROM frame_operation_vehicles
+          WHERE id = $1 AND frame_operation_id = $2 AND released_at IS NULL`,
+        [vehicleId, input.frameOperationId],
+      );
+      if (!rows[0]) throw new ValidationError("Fahrzeug nicht gefunden.");
+      onVehicle = ` auf „${rows[0].call_sign}“`;
+    }
     const created = await insertCode(tx, {
       frameOperationId: input.frameOperationId,
       kind: "helfer",
       stationId: input.stationId,
+      vehicleId,
       actor: input.actor,
       now,
     });
@@ -263,7 +316,7 @@ export async function createHelperCode(
       frameOperationId: input.frameOperationId,
       kind: "helfercode-erzeugt",
       actor: input.actor,
-      text: `QR-Code für ein Helfergerät von ${issuer} erzeugt`,
+      text: `QR-Code für ein Helfergerät${onVehicle} von ${issuer} erzeugt`,
     });
     return created;
   });
@@ -274,6 +327,8 @@ export interface PatientCodeInfo {
   kind: PatientDeviceKind;
   /** UHS-Gerät: der Name der UHS. */
   stationName: string | null;
+  /** Helfergerät: der Funkrufname des Fahrzeugs, dem der Helfer zugeteilt ist. */
+  vehicleCallSign: string | null;
   frameOperationName: string;
 }
 
@@ -289,11 +344,15 @@ export async function patientCodeInfo(
   const { rows } = await db.query<{
     kind: PatientDeviceKind;
     station_name: string | null;
+    call_sign: string | null;
     frame_operation_name: string;
   }>(
-    `SELECT d.kind, s.name AS station_name, f.name AS frame_operation_name
+    `SELECT d.kind, s.name AS station_name, v.call_sign,
+            f.name AS frame_operation_name
        FROM patient_devices d
        LEFT JOIN stations s ON s.id = d.station_id
+       LEFT JOIN frame_operation_vehicles v
+         ON v.id = d.frame_operation_vehicle_id
        JOIN frame_operations f ON f.id = d.frame_operation_id
       WHERE d.code_hash = $1 AND d.session_hash IS NULL
         AND d.revoked_at IS NULL AND d.code_expires_at >= $2
@@ -305,6 +364,7 @@ export async function patientCodeInfo(
   return {
     kind: row.kind,
     stationName: row.kind === "uhs" ? row.station_name : null,
+    vehicleCallSign: row.call_sign,
     frameOperationName: row.frame_operation_name,
   };
 }
@@ -330,12 +390,15 @@ export async function redeemPatientCode(
       kind: PatientDeviceKind;
       station_id: string | null;
       station_name: string | null;
+      call_sign: string | null;
       frame_operation_id: string;
     }>(
       `SELECT d.id, d.kind, d.station_id, s.name AS station_name,
-              d.frame_operation_id
+              v.call_sign, d.frame_operation_id
          FROM patient_devices d
          LEFT JOIN stations s ON s.id = d.station_id
+         LEFT JOIN frame_operation_vehicles v
+           ON v.id = d.frame_operation_vehicle_id
          JOIN frame_operations f ON f.id = d.frame_operation_id
         WHERE d.code_hash = $1 AND d.session_hash IS NULL
           AND d.revoked_at IS NULL AND d.code_expires_at >= $2
@@ -381,7 +444,7 @@ export async function redeemPatientCode(
     const label =
       found.kind === "uhs"
         ? `${found.station_name} · UHS-Gerät ${next.number}`
-        : `Helfer ${next.number} · ${holderName}`;
+        : helperLabel(next.number, holderName, found.call_sign);
     await appendLogEntry(tx, {
       frameOperationId: found.frame_operation_id,
       kind: "patientengerät-angemeldet",
@@ -389,7 +452,9 @@ export async function redeemPatientCode(
       text:
         found.kind === "uhs"
           ? `UHS-Gerät ${next.number} von „${found.station_name}“ angemeldet`
-          : `Helfergerät ${next.number} (${holderName}) angemeldet`,
+          : `Helfergerät ${next.number} (${holderName}${
+              found.call_sign ? `, ${found.call_sign}` : ""
+            }) angemeldet`,
     });
     return { token, frameOperationId: found.frame_operation_id };
   });
@@ -406,6 +471,9 @@ interface DeviceRow {
   operator: string | null;
   unlocked_until: Date | string | null;
   last_used_at: Date | string;
+  vehicle_id: string | null;
+  call_sign: string | null;
+  incident_id: string | null;
 }
 
 const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
@@ -421,6 +489,14 @@ const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
     (row.unlocked_until === null ||
       new Date(row.unlocked_until).getTime() <= now.getTime()),
   operator: row.kind === "uhs" ? row.operator : null,
+  vehicle:
+    row.vehicle_id === null
+      ? null
+      : {
+          id: row.vehicle_id,
+          callSign: row.call_sign as string,
+          incidentId: row.incident_id,
+        },
 });
 
 /**
@@ -441,9 +517,13 @@ export async function findPatientDevice(
   const { rows } = await db.query<DeviceRow>(
     `SELECT d.id, d.kind, d.frame_operation_id, d.station_id,
             s.name AS station_name, d.number, d.holder_name, d.operator,
-            d.unlocked_until, d.last_used_at
+            d.unlocked_until, d.last_used_at,
+            d.frame_operation_vehicle_id AS vehicle_id, v.call_sign,
+            v.incident_id
        FROM patient_devices d
        LEFT JOIN stations s ON s.id = d.station_id
+       LEFT JOIN frame_operation_vehicles v
+         ON v.id = d.frame_operation_vehicle_id
        JOIN frame_operations f ON f.id = d.frame_operation_id
       WHERE d.session_hash = $1 AND d.revoked_at IS NULL
         AND (d.kind = 'helfer' OR s.kind = 'uhs') AND f.status <> 'closed'`,
@@ -643,6 +723,8 @@ export interface PatientDeviceView {
   stationId: string | null;
   number: number;
   holderName: string | null;
+  /** Helfergerät: der Funkrufname seines Fahrzeugs. */
+  vehicleCallSign: string | null;
   signedInAt: Date;
   lastUsedAt: Date;
 }
@@ -663,15 +745,18 @@ export async function listPatientDevices(
     station_id: string | null;
     number: number;
     holder_name: string | null;
+    call_sign: string | null;
     signed_in_at: Date | string;
     last_used_at: Date | string;
   }>(
-    `SELECT id, kind, station_id, number, holder_name, signed_in_at,
-            last_used_at
-       FROM patient_devices
-      WHERE frame_operation_id = $1 AND session_hash IS NOT NULL
-        AND revoked_at IS NULL AND last_used_at > $2
-      ORDER BY kind DESC, station_id, number`,
+    `SELECT d.id, d.kind, d.station_id, d.number, d.holder_name, v.call_sign,
+            d.signed_in_at, d.last_used_at
+       FROM patient_devices d
+       LEFT JOIN frame_operation_vehicles v
+         ON v.id = d.frame_operation_vehicle_id
+      WHERE d.frame_operation_id = $1 AND d.session_hash IS NOT NULL
+        AND d.revoked_at IS NULL AND d.last_used_at > $2
+      ORDER BY d.kind DESC, d.station_id, d.number`,
     [frameOperationId, new Date(now.getTime() - PATIENT_DEVICE_IDLE_LIMIT_MS)],
   );
   return rows.map((r) => ({
@@ -680,6 +765,7 @@ export async function listPatientDevices(
     stationId: r.station_id,
     number: r.number,
     holderName: r.holder_name,
+    vehicleCallSign: r.call_sign,
     signedInAt: new Date(r.signed_in_at),
     lastUsedAt: new Date(r.last_used_at),
   }));
