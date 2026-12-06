@@ -3,6 +3,7 @@ import {
   WHAT3WORDS_UNKNOWN_WORDS,
 } from "@/map/location-services";
 import { RateGate } from "@/server/geocoder/geocoder";
+import { serviceKey } from "@/server/settings/service-keys";
 import { isValidLatLng } from "@/server/validation";
 import {
   createWhat3WordsApi,
@@ -24,12 +25,12 @@ const globalForGate = globalThis as unknown as { what3wordsGate?: RateGate };
 globalForGate.what3wordsGate ??= new RateGate(250);
 export const what3wordsGate = globalForGate.what3wordsGate;
 
-/** Der Schlüssel aus `W3W_API_KEY`, oder null, wenn er fehlt. */
+/** Der Schlüssel aus `W3W_API_KEY` oder den Einstellungen, oder null. */
 function what3wordsApiKey(): string | null {
-  return process.env.W3W_API_KEY?.trim() || null;
+  return serviceKey("W3W_API_KEY");
 }
 
-/** Der Dienst mit dem Schlüssel aus der Umgebung; ohne Schlüssel keiner. */
+/** Der Dienst mit dem Schlüssel; ohne Schlüssel keiner. */
 export function what3wordsClient(): What3WordsClient | null {
   const key = what3wordsApiKey();
   return key ? createWhat3WordsApi(key) : null;
@@ -39,7 +40,7 @@ export function what3wordsClient(): What3WordsClient | null {
 export function what3wordsProblem(): string | null {
   return what3wordsApiKey()
     ? null
-    : "What3Words ist nicht eingerichtet: W3W_API_KEY fehlt. Alles andere funktioniert ohne.";
+    : "What3Words ist nicht eingerichtet: Schlüssel fehlt (unter Einstellungen hinterlegen oder W3W_API_KEY setzen). Alles andere funktioniert ohne.";
 }
 
 /** Die drei Wörter eines Punkts; nur nach Prüfung der Eingabe und im Rate-Limit. */

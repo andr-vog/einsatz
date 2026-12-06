@@ -159,6 +159,29 @@ Einrichtung einer Authenticator-App.
 | `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`, in Produktion nur `https`. Standard `https://<WEBAUTHN_RP_ID>`. |
 | `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
 
+`W3W_API_KEY`, `TRACCAR_URL`, `TRACCAR_TOKEN`, `TRACCAR_USER` und
+`TRACCAR_PASSWORD` lassen sich statt hier auch im Admin unter
+**Einstellungen → Schlüssel für externe Dienste** hinterlegen:
+
+- **Vorrang:** Ist die Umgebungsvariable gesetzt (nicht leer), gilt sie; der im
+  Admin hinterlegte Wert ist dann unwirksam, die Einstellungen sagen das. Wer
+  auf den Admin umstellen will, trägt den Wert dort ein und entfernt danach die
+  Variable (Neustart nötig, weil die Umgebung nur beim Start gelesen wird).
+- **Wirkung:** sofort, ohne Neustart; bei Traccar baut die App die Verbindung
+  neu auf.
+- **Schutz:** Die Werte liegen nur verschlüsselt in der Datenbank (Tabelle
+  `service_keys`, AES-256-GCM mit `AUTH_ENCRYPTION_KEY`, der Name als Kontext)
+  und damit auch in Sicherungen. Geheimnisse (Schlüssel, Token, Passwort)
+  zeigt die Oberfläche nie wieder an, bei langen Werten höchstens die letzten
+  vier Zeichen; URL und Benutzer stehen offen da. Ändern dürfen nur Admins,
+  deren Sitzung mit zweitem Faktor entstand. Jede Änderung steht im
+  Systemprotokoll, ohne den Wert. Geht `AUTH_ENCRYPTION_KEY` verloren oder
+  wechselt er, lassen sich die Werte nicht mehr öffnen: Das Log nennt beim
+  Start den Namen, der Schlüssel ist neu einzutragen.
+- **Nicht im Admin:** Datenbank-URLs, `AUTH_ENCRYPTION_KEY`, `PROXY_SECRET`,
+  `TRACCAR_ALLOW_HTTP` und alles andere hier bleiben bewusst
+  Umgebungsvariablen.
+
 ### Kartenkacheln
 
 Die Lagekarte braucht keinen Schlüssel. Der Browser lädt Kacheln nur von der
@@ -226,8 +249,9 @@ umgekehrt) verhindert nie den Start: Traccar bleibt aus, das Log warnt mit
 
 What3Words stellt Einsatzorganisationen einen kostenlosen Tarif bereit
 (Umwandlung What3Words ↔ Koordinaten). **Jede Einheit beantragt ihren eigenen
-Schlüssel** unter <https://accounts.what3words.com> und setzt ihn als
-`W3W_API_KEY` auf ihrem Server; ein Schlüssel steht nie im Repository und wird
+Schlüssel** unter <https://accounts.what3words.com> und hinterlegt ihn im
+Admin unter Einstellungen oder setzt ihn als `W3W_API_KEY` auf ihrem Server;
+ein Schlüssel steht nie im Repository und wird
 nicht weitergegeben.
 
 - Der Schlüssel bleibt auf dem Server: Er geht nur im Header `X-Api-Key` an
@@ -236,7 +260,7 @@ nicht weitergegeben.
 - Gefragt wird nur auf Knopfdruck angemeldeter Nutzer („What3Words“ in der
   Standortanzeige, „Auflösen“ in der Kartensuche), mit höchstens vier Anfragen
   je Sekunde. Ansichtslinks bieten What3Words nicht an.
-- Ohne `W3W_API_KEY` startet der Server wie sonst. Das Log warnt einmal, Admins
+- Ohne Schlüssel startet der Server wie sonst. Das Log warnt einmal, Admins
   sehen den Hinweis auf der Einsatzübersicht, und die Oberfläche sagt an den
   What3Words-Knöpfen „What3Words ist nicht eingerichtet.“
 - Lehnt What3Words eine Anfrage ab (Kontingent, Tarif, Schlüssel), zeigt die

@@ -22,6 +22,12 @@ vi.mock("@/server/patient-records/retention", () => retention);
 const database = vi.hoisted(() => ({ roleRights: vi.fn() }));
 vi.mock("@/server/db/role-rights", () => database);
 vi.mock("@/server/db/pg", () => ({ getDb: () => ({}) }));
+// Die im Admin hinterlegten Schlüssel; was geladen wird, prüft service-keys.test.ts.
+const keys = vi.hoisted(() => ({ loadServiceKeys: vi.fn() }));
+vi.mock("@/server/settings/service-keys", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadServiceKeys: keys.loadServiceKeys,
+}));
 vi.mock("@/server/patient-records/patient-db", () => ({
   getPatientDb: () => ({}),
 }));
@@ -47,6 +53,7 @@ afterEach(() => {
   pruning.startLoginLogPruning.mockClear();
   retention.startPatientRetention.mockClear();
   database.roleRights.mockReset();
+  keys.loadServiceKeys.mockReset();
 });
 
 describe("server start-up", () => {
@@ -123,6 +130,14 @@ describe("server start-up", () => {
     expect(traccar.startTraccar).toHaveBeenCalled();
   });
 
+  it("loads the keys stored in the Einstellungen before Traccar starts", async () => {
+    await register();
+    expect(keys.loadServiceKeys).toHaveBeenCalled();
+    expect(keys.loadServiceKeys.mock.invocationCallOrder[0]).toBeLessThan(
+      traccar.startTraccar.mock.invocationCallOrder[0],
+    );
+  });
+
   it("starts the daily pruning of login entries in Node.js", async () => {
     await register();
     expect(pruning.startLoginLogPruning).toHaveBeenCalled();
@@ -138,7 +153,7 @@ describe("server start-up", () => {
     vi.stubEnv("W3W_API_KEY", "");
     await register();
     expect(exit).not.toHaveBeenCalled();
-    expect(String(warned.mock.calls[0])).toMatch(/What3Words/);
+    expect(warned.mock.calls.join("\n")).toMatch(/What3Words/);
   });
 
   it("starts with half a Traccar configuration; Traccar itself stays off", async () => {

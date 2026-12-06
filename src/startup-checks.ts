@@ -11,6 +11,7 @@ import { type RoleRights, roleRights } from "@/server/db/role-rights";
 import { trustedProxyHops } from "@/server/http/client-ip";
 import { patientKeyDir } from "@/server/patient-records/key-store";
 import { getPatientDb } from "@/server/patient-records/patient-db";
+import { loadServiceKeys } from "@/server/settings/service-keys";
 import {
   plainTraccarWarning,
   traccarConfig,
@@ -60,7 +61,27 @@ export function checkProxySettings() {
 }
 
 /**
- * Warns when What3Words is not set up. This does not stop the server: everything but What3Words works without W3W_API_KEY.
+ * Loads the keys for external services stored in the Einstellungen, before
+ * What3Words and Traccar look for them. Without the database the server
+ * still starts: the environment then holds the only keys until an admin
+ * opens the Einstellungen, which loads them again. The log names only the
+ * error code, never a message that might carry a connection string.
+ */
+export async function loadStoredServiceKeys(): Promise<void> {
+  try {
+    await loadServiceKeys(getDb());
+  } catch (error) {
+    const code =
+      (error as { code?: unknown })?.code ??
+      (error instanceof Error ? error.name : "Unbekannt");
+    console.warn(
+      `Schlüssel aus den Einstellungen nicht geladen (${String(code)}); es gelten nur die Umgebungsvariablen, bis jemand die Einstellungen öffnet.`,
+    );
+  }
+}
+
+/**
+ * Warns when What3Words is not set up. This does not stop the server: everything but What3Words works without a key.
  */
 export function warnWithoutWhat3Words() {
   const problem = what3wordsProblem();

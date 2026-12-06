@@ -2,6 +2,11 @@ import { format } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { geocodeGate } from "@/server/geocoder/geocode-service";
 import {
+  forgetServiceKeys,
+  setServiceKey,
+} from "@/server/settings/service-keys";
+import { freshDb } from "@/test/db";
+import {
   type What3WordsClient,
   What3WordsError,
   type What3WordsSquare,
@@ -9,6 +14,7 @@ import {
 import {
   positionOf,
   WHAT3WORDS_NOT_CONFIGURED,
+  what3wordsClient,
   what3wordsGate,
   what3wordsProblem,
   wordsAt,
@@ -38,6 +44,7 @@ const failingWith = (error: unknown) =>
 
 beforeEach(() => what3wordsGate.reset());
 afterEach(() => {
+  forgetServiceKeys();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -195,13 +202,20 @@ describe("when What3Words fails", () => {
 });
 
 describe("what3wordsProblem", () => {
-  it("says that W3W_API_KEY is missing", () => {
+  it("says that the key is missing", () => {
     vi.stubEnv("W3W_API_KEY", "");
     expect(what3wordsProblem()).toBe(
-      "What3Words ist nicht eingerichtet: W3W_API_KEY fehlt. Alles andere funktioniert ohne.",
+      "What3Words ist nicht eingerichtet: Schlüssel fehlt (unter Einstellungen hinterlegen oder W3W_API_KEY setzen). Alles andere funktioniert ohne.",
     );
     vi.stubEnv("W3W_API_KEY", "   ");
     expect(what3wordsProblem()).not.toBeNull();
+  });
+
+  it("takes the key stored in the Einstellungen", async () => {
+    vi.stubEnv("W3W_API_KEY", "");
+    await setServiceKey(await freshDb(), "W3W_API_KEY", "SECRET42", "chef");
+    expect(what3wordsProblem()).toBeNull();
+    expect(what3wordsClient()).not.toBeNull();
   });
 
   it("has nothing to say with a key, and does not name it", () => {

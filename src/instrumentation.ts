@@ -4,6 +4,7 @@ export async function register() {
     const {
       checkPasskeySettings,
       checkProxySettings,
+      loadStoredServiceKeys,
       refuseInvalidPatientSettings,
       refuseToStartWithoutAuthKey,
       refuseUnseparatedRoles,
@@ -16,13 +17,14 @@ export async function register() {
     refuseToStartWithoutAuthKey();
     checkPasskeySettings();
     checkProxySettings();
-    warnWithoutWhat3Words();
-    warnAboutPlainTraccar();
     warnWithoutProxySecret();
     warnAboutPlainDatabase();
     warnAboutOwnerUrl();
     refuseInvalidPatientSettings();
     await refuseUnseparatedRoles();
+    await loadStoredServiceKeys();
+    warnWithoutWhat3Words();
+    warnAboutPlainTraccar();
     const { startTraccar } = await import("@/server/traccar/traccar");
     startTraccar();
     const { startLoginLogPruning } = await import(

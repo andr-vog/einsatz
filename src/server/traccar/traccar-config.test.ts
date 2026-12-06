@@ -1,8 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { plainTraccarWarning, traccarConfig } from "./traccar-config";
+import {
+  forgetServiceKeys,
+  setServiceKey,
+} from "@/server/settings/service-keys";
+import { freshDb } from "@/test/db";
+import {
+  plainTraccarWarning,
+  traccarConfig,
+  traccarUrlProblem,
+} from "./traccar-config";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  forgetServiceKeys();
 });
 
 function stub(env: Record<string, string>) {
@@ -72,6 +82,37 @@ describe("traccarConfig", () => {
   it("does not repeat an invalid TRACCAR_URL, which may hold a secret", () => {
     stub({ TRACCAR_URL: "geheim token", TRACCAR_TOKEN: "t" });
     expect(() => traccarConfig()).not.toThrow(/geheim/);
+  });
+});
+
+describe("traccarConfig from the Einstellungen", () => {
+  it("takes what the admin stored, and the environment first", async () => {
+    stub({});
+    const db = await freshDb();
+    await setServiceKey(db, "TRACCAR_URL", "https://admin.example", "chef");
+    await setServiceKey(db, "TRACCAR_TOKEN", "admin-token", "chef");
+    expect(traccarConfig()).toEqual({
+      url: "https://admin.example",
+      credentials: { token: "admin-token" },
+    });
+    stub({ TRACCAR_URL: "https://env.example" });
+    expect(traccarConfig()).toEqual({
+      url: "https://env.example",
+      credentials: { token: "admin-token" },
+    });
+  });
+});
+
+describe("traccarUrlProblem", () => {
+  it("accepts a plain base URL and names what is wrong otherwise", () => {
+    stub({});
+    expect(traccarUrlProblem("https://traccar.example/")).toBeNull();
+    expect(traccarUrlProblem("ftp://traccar.example")).toBe(
+      "TRACCAR_URL muss mit http:// oder https:// beginnen.",
+    );
+    expect(traccarUrlProblem("https://traccar.example/?token=x")).toMatch(
+      /nur die Basis-URL/,
+    );
   });
 });
 
