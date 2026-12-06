@@ -11,6 +11,8 @@ export interface MarkerSpec {
   lng: number;
   /** SVG-data:-URI des taktischen Zeichens; ohne Zeichen ist der Kasten der Marker. */
   iconUrl: string | null;
+  /** Größe des Zeichens in Pixeln; fehlt sie, gilt die alte feste Größe. */
+  iconSize?: [number, number];
   /**
    * Eine Stecknadel (selbst angelegte Einsatzstelle) statt eines Zeichens:
    * Spitze auf der Position, der Kasten rechts neben dem Kopf.

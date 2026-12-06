@@ -2,7 +2,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@/test/render";
 import { AdvancedSymbolForm } from "./AdvancedSymbolForm";
-import { MAX_COMPOSITION_FIELD_LENGTH } from "./composition";
+import {
+  MAX_COMPOSITION_FIELD_LENGTH,
+  MAX_KURZBEZEICHNUNG_LENGTH,
+} from "./composition";
 
 describe("AdvancedSymbolForm", () => {
   it("submits sensible defaults (Hilfsorganisation, Taktische Formation)", async () => {
@@ -108,6 +111,64 @@ describe("AdvancedSymbolForm", () => {
       "src",
       expect.stringMatching(/^data:image\/svg/),
     );
+  });
+
+  it("submits the Kurzbezeichnung and Organisationsname for inside the sign", async () => {
+    const onSubmit = vi.fn();
+    render(<AdvancedSymbolForm submitLabel="Platzieren" onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("Kurzbezeichnung im Zeichen"), {
+      target: { value: "RTW" },
+    });
+    fireEvent.change(screen.getByLabelText("Organisationsname"), {
+      target: { value: "DRK" },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Platzieren" }));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      kurzbezeichnung: "RTW",
+      organisationsname: "DRK",
+    });
+  });
+
+  it("keeps the Kurzbezeichnung short enough to stay legible", () => {
+    render(<AdvancedSymbolForm submitLabel="Platzieren" onSubmit={vi.fn()} />);
+    expect(
+      screen.getByRole("textbox", { name: "Kurzbezeichnung im Zeichen" }),
+    ).toHaveAttribute("maxlength", String(MAX_KURZBEZEICHNUNG_LENGTH));
+  });
+
+  it("updates the preview when the Kurzbezeichnung changes", () => {
+    render(<AdvancedSymbolForm submitLabel="Platzieren" onSubmit={vi.fn()} />);
+    const before = screen.getByAltText("Vorschau").getAttribute("src");
+    fireEvent.change(screen.getByLabelText("Kurzbezeichnung im Zeichen"), {
+      target: { value: "RTW" },
+    });
+    expect(screen.getByAltText("Vorschau").getAttribute("src")).not.toBe(
+      before,
+    );
+  });
+
+  it("drops Kurzbezeichnung and Organisationsname without tactical sign", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <AdvancedSymbolForm
+        initial={{
+          grundzeichen: "kraftfahrzeug-landgebunden",
+          kurzbezeichnung: "RTW",
+          organisationsname: "DRK",
+          text: "RTW 1",
+        }}
+        submitLabel="Speichern"
+        onSubmit={onSubmit}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Ohne taktisches Zeichen" }),
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Kurzbezeichnung im Zeichen" }),
+    ).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(onSubmit).toHaveBeenCalledWith({ text: "RTW 1" });
   });
 
   it("places a Kartenzeichen without tactical sign, only with its Bezeichnung", async () => {

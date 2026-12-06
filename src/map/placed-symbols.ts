@@ -10,7 +10,7 @@ import type { PlacedSymbol } from "./SituationMap";
 import { sitePinDataUrl, sitePinState } from "./site-pin";
 import { isStale } from "./staleness";
 import type { SymbolVehicle } from "./symbol-label";
-import { renderSymbolDataUrl } from "./tactical-symbol";
+import { renderMapSymbol } from "./tactical-symbol";
 
 const STALE_OPACITY = 0.4;
 
@@ -52,11 +52,13 @@ export function toPlacedSymbols(
   return symbols.map((s) => {
     const pin = s.incident?.ownsSite ? sitePinState(s.incident) : null;
     const stale = isStale(s.positionSource, s.reportedAt, now);
+    const sign = pin ? null : renderMapSymbol(s.composition);
     return {
       id: s.id,
       lat: s.lat,
       lng: s.lng,
-      iconUrl: pin ? sitePinDataUrl(pin) : renderSymbolDataUrl(s.composition),
+      iconUrl: pin ? sitePinDataUrl(pin) : (sign?.iconUrl ?? null),
+      iconSize: sign?.iconSize,
       pin,
       // Ohne eigene Bezeichnung trägt das Zeichen eines Raums dessen Namen.
       label: incidentSymbolLabel(

@@ -35,6 +35,8 @@ export interface PlacedSymbol {
   lng: number;
   /** Das taktische Zeichen; ohne ist der Kasten mit der Bezeichnung der Marker. */
   iconUrl: string | null;
+  /** Größe des taktischen Zeichens in Pixeln (gemeinsamer Kartenmaßstab). */
+  iconSize?: [number, number];
   /** Eine selbst angelegte Einsatzstelle: `iconUrl` ist dann ihre Stecknadel. */
   pin?: SitePinState | null;
   /** Bezeichnung, als Kasten mittig unter dem Marker (oder keine). */
@@ -266,6 +268,7 @@ export function SituationMap({
         lat: symbol.lat,
         lng: symbol.lng,
         iconUrl: symbol.iconUrl,
+        iconSize: symbol.iconSize,
         pin: symbol.pin,
         label: symbol.label,
         opacity: symbol.opacity,

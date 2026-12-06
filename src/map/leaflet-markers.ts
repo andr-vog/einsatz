@@ -4,7 +4,7 @@ import type { MarkerSpec } from "./adapter";
 import { SITE_PIN_SIZE } from "./site-pin";
 import { symbolLabel } from "./symbol-label";
 
-/** Kantenlänge (px) eines Kartenzeichen-Markers. */
+/** Kantenlänge (px) eines Kartenzeichen-Markers ohne eigene Größe. */
 const MARKER_SIZE = 40;
 
 /** Die Marker der Kartenzeichen, per id gesetzt und entfernt. */
@@ -83,16 +83,7 @@ const iconFor = (spec: MarkerSpec) =>
         className: "einsatzstelle-pin",
       })
     : spec.iconUrl
-      ? L.icon({
-          iconUrl: spec.iconUrl,
-          iconSize: [MARKER_SIZE, MARKER_SIZE],
-          iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
-          // Der Kasten mit der Bezeichnung (direction "bottom") setzt am Anker
-          // an; um die untere Symbolhälfte nach unten gerückt, steht er mittig
-          // unter dem Zeichen. 4 px weniger, weil das SVG unten etwas Rand lässt:
-          // Zeichen und Kasten sollen eine Einheit ergeben.
-          tooltipAnchor: [0, MARKER_SIZE / 2 - 4],
-        })
+      ? signIcon(spec.iconUrl, spec.iconSize ?? [MARKER_SIZE, MARKER_SIZE])
       : // Ohne taktisches Zeichen ist der Kasten selbst der Marker: mittig auf
         // der Position, verschiebbar und anklickbar wie ein Zeichen (siehe CSS).
         L.divIcon({
@@ -101,6 +92,19 @@ const iconFor = (spec: MarkerSpec) =>
           iconSize: [0, 0],
           iconAnchor: [0, 0],
         });
+
+/** Ein taktisches Zeichen in seiner Größe, mittig auf der Position. */
+const signIcon = (iconUrl: string, [width, height]: [number, number]) =>
+  L.icon({
+    iconUrl,
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height / 2],
+    // Der Kasten mit der Bezeichnung (direction "bottom") setzt am Anker an;
+    // um die untere Symbolhälfte nach unten gerückt, steht er mittig unter dem
+    // Zeichen. 4 px weniger, weil das SVG unten etwas Rand lässt: Zeichen und
+    // Kasten sollen eine Einheit ergeben.
+    tooltipAnchor: [0, height / 2 - 4],
+  });
 
 /** Der Kasten: Live-Punkt, Bezeichnung, Status; ohne alles „Ohne Bezeichnung“. */
 const labelOf = (spec: MarkerSpec) =>
@@ -136,6 +140,7 @@ function applyLabel(marker: L.Marker, spec: MarkerSpec) {
 export function markerVisualSignature(spec: MarkerSpec): string {
   return JSON.stringify({
     iconUrl: spec.iconUrl,
+    iconSize: spec.iconSize,
     pin: spec.pin,
     label: spec.label,
     opacity: spec.opacity,
