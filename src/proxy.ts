@@ -30,7 +30,7 @@ export const config = {
   matcher: [
     {
       source:
-        "/((?!_next/static|_next/image|icon\\.svg|manifest\\.webmanifest|(?:rahmeneinsaetze|view|m)/[^/]+/(?:events|geocode|overlays|kml|archiv|zwischenstand|kacheln)(?:/|$)|rahmeneinsaetze/[^/]+/patienten/(?:ablage|[^/]+/pdf)(?:/|$)|patientenauskunft/[^/]+/[^/]+(?:/|$)|(?:raum|patienten)/events(?:/|$)|kacheln/).*)",
+        "/((?!_next/static|_next/image|icon\\.svg|manifest\\.webmanifest|(?:rahmeneinsaetze|view|m)/[^/]+/(?:events|geocode|overlays|kml|archiv|zwischenstand|kacheln)(?:/|$)|rahmeneinsaetze/[^/]+/patienten/(?:ablage|[^/]+/pdf)(?:/|$)|patientenauskunft/[^/]+/[^/]+(?:/|$)|(?:raum|patienten)/events(?:/|$)|kacheln/|admin/aktualisierung/stand(?:/|$)).*)",
       missing: [
         { type: "header", key: "next-action" },
         { type: "header", key: "next-router-prefetch" },
