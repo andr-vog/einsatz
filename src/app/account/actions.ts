@@ -11,7 +11,7 @@ import {
 import {
   clearSessionCookie,
   currentSessionToken,
-  requireUser,
+  requireAccountHolder,
   setSessionCookie,
 } from "@/server/auth/current-user";
 import { createSession } from "@/server/auth/login";
@@ -53,7 +53,7 @@ export async function changePasswordAction(
   _prev: ChangePasswordState,
   formData: FormData,
 ): Promise<ChangePasswordState> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   if (!(formData instanceof FormData)) return { error: INVALID_FORM_DATA };
   const ip = clientIp(await headers());
   const token = await currentSessionToken();
@@ -94,7 +94,7 @@ export async function logoutAction(): Promise<void> {
 }
 
 export async function logoutOtherSessionsAction(): Promise<ActionResult> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const token = await currentSessionToken();
   if (token) await deleteOtherSessionsOfUser(getDb(), user.id, token);
   return {};
@@ -108,7 +108,7 @@ export async function logoutOtherSessionsAction(): Promise<ActionResult> {
 export async function startTotpSetupAction(
   currentPassword: unknown,
 ): Promise<ActionResult & { uri?: string; secret?: string }> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const db = getDb();
   if (typeof currentPassword !== "string") {
     return { error: "Das aktuelle Passwort muss Text sein." };
@@ -137,7 +137,7 @@ export async function confirmTotpSetupAction(
   _prev: EnrollmentState,
   formData: FormData,
 ): Promise<EnrollmentState> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const read = await readCode(formData);
   if ("error" in read) return read;
   const token = await currentSessionToken();
@@ -172,7 +172,7 @@ export async function regenerateRecoveryCodesAction(
   _prev: TotpCodeState,
   formData: FormData,
 ): Promise<TotpCodeState> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const read = await readCode(formData);
   if ("error" in read) return read;
   const confirmed = await confirmPassword(user.id, read.currentPassword);
@@ -195,7 +195,7 @@ export async function disableTotpAction(
   _prev: TotpCodeState,
   formData: FormData,
 ): Promise<TotpCodeState> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const read = await readCode(formData);
   if ("error" in read) return read;
   const confirmed = await confirmPassword(user.id, read.currentPassword);
@@ -277,7 +277,7 @@ export async function passkeyRegistrationOptionsAction(
 ): Promise<
   ActionResult & { options?: PublicKeyCredentialCreationOptionsJSON }
 > {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const config = webauthnConfig();
   if (!config) return { error: PASSKEYS_OFF };
   if (typeof currentPassword !== "string") {
@@ -304,7 +304,7 @@ export async function addPasskeyAction(
   name: unknown,
   response: unknown,
 ): Promise<ActionResult> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   const config = webauthnConfig();
   if (!config) return { error: PASSKEYS_OFF };
   try {
@@ -325,7 +325,7 @@ export async function deletePasskeyAction(
   id: unknown,
   currentPassword: unknown,
 ): Promise<ActionResult> {
-  const user = await requireUser();
+  const user = await requireAccountHolder();
   try {
     assertUuid(id);
     if (typeof currentPassword !== "string") {

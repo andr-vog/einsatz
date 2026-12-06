@@ -179,7 +179,9 @@ function actionChecks(source: string): RequiredChecks {
         ? "expectEveryActionRequiresRoomDevice"
         : source.startsWith(PATIENT_AREA)
           ? "expectEveryActionRequiresPatientDevice"
-          : "expectEveryActionRequiresLogin",
+          : source.startsWith(HELFER_AREA)
+            ? "expectEveryActionRequiresHelfer"
+            : "expectEveryActionRequiresLogin",
     ],
     ["expectBadCallsRejected"],
   ];
@@ -258,6 +260,13 @@ function pageChecks(source: string): RequiredChecks {
       publicRefusedIn: MOBILE_AREA,
     };
   }
+  if (source.startsWith(HELFER_AREA)) {
+    return {
+      definedIn,
+      helpers: [["expectPageForHelfer"]],
+      publicRefusedIn: HELFER_AREA,
+    };
+  }
   if (source.startsWith(ADMIN_AREA)) {
     return {
       definedIn,
@@ -301,6 +310,9 @@ const PATIENT_AREA = "src/app/patienten/";
  * outside through the gateway, so every page and route checks the role.
  */
 const MOBILE_AREA = "src/app/m/";
+
+/** „Mein Dienst“ of the Helfer (Spezifikation 24): pages and actions for Helfer alone. */
+const HELFER_AREA = "src/app/h/";
 
 /** The area under `src/app/` whose routes and pages are opened by a link token. */
 function tokenArea(source: string): string | undefined {

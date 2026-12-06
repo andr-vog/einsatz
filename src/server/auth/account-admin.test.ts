@@ -4,7 +4,9 @@ import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { createHelfer } from "@/server/helfer/helfer";
 import { appendEntry, listEntries } from "@/server/journal/journal";
+import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { ValidationError } from "@/server/validation";
 import { freshDb, raceBehindLock } from "@/test/db";
@@ -15,6 +17,7 @@ import {
   confirmCurrentPassword,
   createAccount,
   deleteAccount,
+  HELFER_ELSEWHERE,
   removePasskeyOf,
   replaceStartPassword,
   resetPassword,
@@ -200,6 +203,42 @@ describe("createAccount", () => {
       expect(await listUsers(db)).toHaveLength(1);
     },
   );
+});
+
+describe("Helfer in the user administration", () => {
+  it("neither creates a Helfer nor changes a role to or from Helfer", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const anna = await createAnna(db);
+    await expect(
+      createAccount(db, {
+        username: "hanna",
+        password: "a-good-password",
+        role: "helfer",
+      }),
+    ).rejects.toThrow(HELFER_ELSEWHERE);
+    await expect(setRole(db, anna.id, "helfer", "chef")).rejects.toThrow(
+      HELFER_ELSEWHERE,
+    );
+    const unit = await createOrganizationalUnit(
+      db,
+      { name: "OV Steinheim", kind: "ortsverein", abbreviation: "STM" },
+      "chef",
+    );
+    const helfer = await createHelfer(
+      db,
+      {
+        firstName: "Vico",
+        lastName: "Vogelgesang",
+        organizationalUnitId: unit.id,
+        email: null,
+      },
+      "chef",
+    );
+    await expect(setRole(db, helfer.id, "fuehrung", "chef")).rejects.toThrow(
+      HELFER_ELSEWHERE,
+    );
+  });
 });
 
 describe("setRole (last-admin protection)", () => {

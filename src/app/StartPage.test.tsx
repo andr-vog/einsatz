@@ -78,6 +78,19 @@ describe("StartPage", () => {
     ).toHaveAttribute("href", "/admin");
   });
 
+  it("lets Admin and Führung manage the Helfer", () => {
+    setup();
+    expect(screen.getByRole("link", { name: "Helfer" })).toHaveAttribute(
+      "href",
+      "/admin/helfer",
+    );
+  });
+
+  it("offers Mitarbeit no Helfer", () => {
+    setup({ canLead: false });
+    expect(screen.queryByRole("link", { name: "Helfer" })).toBeNull();
+  });
+
   it("offers others no Datenversorgung", () => {
     setup();
     expect(screen.queryByRole("link", { name: /Datenversorgung/ })).toBeNull();

@@ -15,10 +15,16 @@ import {
 export interface OrganizationalUnitInput {
   name: string;
   kind: OrganizationalUnitKind;
+  /**
+   * Kürzel aus 2 bis 4 Großbuchstaben (z. B. „STM“), Teil der Nutzernamen der
+   * Helfer dieser Gliederung (Spezifikation 24); leer: keins.
+   */
+  abbreviation?: string | null;
 }
 
 export interface OrganizationalUnit extends OrganizationalUnitInput {
   id: string;
+  abbreviation: string | null;
   active: boolean;
 }
 
@@ -26,6 +32,7 @@ interface Row {
   id: string;
   name: string;
   kind: OrganizationalUnitKind;
+  abbreviation: string | null;
   active: boolean;
 }
 
@@ -33,10 +40,28 @@ const toUnit = (row: Row): OrganizationalUnit => ({
   id: row.id,
   name: row.name,
   kind: row.kind,
+  abbreviation: row.abbreviation,
   active: row.active,
 });
 
-const COLUMNS = "id, name, kind, active";
+const COLUMNS = "id, name, kind, abbreviation, active";
+
+const ABBREVIATION = /^[A-Z]{2,4}$/;
+
+function requireAbbreviation(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") {
+    throw new ValidationError("Ungültiges Kürzel.");
+  }
+  const abbreviation = value.trim().toUpperCase();
+  if (!abbreviation) return null;
+  if (!ABBREVIATION.test(abbreviation)) {
+    throw new ValidationError(
+      "Das Kürzel muss aus 2 bis 4 Buchstaben bestehen (A–Z, ohne Umlaute).",
+    );
+  }
+  return abbreviation;
+}
 
 function requireInput(input: unknown): OrganizationalUnitInput {
   assertObject(input, "Ungültige Gliederung.");
@@ -50,7 +75,28 @@ function requireInput(input: unknown): OrganizationalUnitInput {
   ) {
     throw new ValidationError("Ungültige Art der Gliederung.");
   }
-  return { name, kind: input.kind as OrganizationalUnitKind };
+  return {
+    name,
+    kind: input.kind as OrganizationalUnitKind,
+    abbreviation: requireAbbreviation(input.abbreviation),
+  };
+}
+
+async function assertAbbreviationFree(
+  tx: Queryable,
+  abbreviation: string | null | undefined,
+  exceptId?: string,
+) {
+  if (!abbreviation) return;
+  const { rows } = await tx.query<{ name: string }>(
+    "SELECT name FROM organizational_units WHERE abbreviation = $1 AND id IS DISTINCT FROM $2",
+    [abbreviation, exceptId ?? null],
+  );
+  if (rows[0]) {
+    throw new ValidationError(
+      `Das Kürzel ${abbreviation} hat schon „${rows[0].name}“.`,
+    );
+  }
 }
 
 async function assertNameFree(tx: Queryable, name: string, exceptId?: string) {
@@ -93,15 +139,18 @@ export async function createOrganizationalUnit(
       "LOCK TABLE organizational_units IN SHARE ROW EXCLUSIVE MODE",
     );
     await assertNameFree(tx, input.name);
+    await assertAbbreviationFree(tx, input.abbreviation);
     const { rows } = await tx.query<Row>(
-      `INSERT INTO organizational_units (id, name, kind) VALUES ($1, $2, $3)
+      `INSERT INTO organizational_units (id, name, kind, abbreviation)
+       VALUES ($1, $2, $3, $4)
        RETURNING ${COLUMNS}`,
-      [randomUUID(), input.name, input.kind],
+      [randomUUID(), input.name, input.kind, input.abbreviation],
     );
+    const kind = ORGANIZATIONAL_UNIT_KINDS[input.kind];
     await appendSystemLogEntry(tx, {
       kind: "gliederung-angelegt",
       actor,
-      text: `Gliederung „${input.name}“ (${ORGANIZATIONAL_UNIT_KINDS[input.kind]}) angelegt`,
+      text: `Gliederung „${input.name}“ (${input.abbreviation ? `${kind}, ${input.abbreviation}` : kind}) angelegt`,
     });
     return toUnit(rows[0]);
   });
@@ -124,11 +173,17 @@ export async function updateOrganizationalUnit(
     if (before.kind !== input.kind) {
       changes.push(`Art ${ORGANIZATIONAL_UNIT_KINDS[input.kind]}`);
     }
+    if (before.abbreviation !== input.abbreviation) {
+      changes.push(
+        input.abbreviation ? `Kürzel ${input.abbreviation}` : "ohne Kürzel",
+      );
+    }
     if (changes.length === 0) return;
     await assertNameFree(tx, input.name, id);
+    await assertAbbreviationFree(tx, input.abbreviation, id);
     await tx.query(
-      "UPDATE organizational_units SET name = $2, kind = $3 WHERE id = $1",
-      [id, input.name, input.kind],
+      "UPDATE organizational_units SET name = $2, kind = $3, abbreviation = $4 WHERE id = $1",
+      [id, input.name, input.kind, input.abbreviation],
     );
     await appendSystemLogEntry(tx, {
       kind: "gliederung-geändert",

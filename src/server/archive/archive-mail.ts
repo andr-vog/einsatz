@@ -227,7 +227,7 @@ function checkedMail(mail: unknown): ArchiveMail {
  * Warum der Mailserver ablehnte, kurz und ohne Zugangsdaten: die Antwort des
  * Servers bzw. der Fehlercode, nie die ganze Fehlermeldung mit Stack.
  */
-function failureReason(error: unknown): string {
+export function failureReason(error: unknown): string {
   const { response, code, message } = (error ?? {}) as {
     response?: unknown;
     code?: unknown;

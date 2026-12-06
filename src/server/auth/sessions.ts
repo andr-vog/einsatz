@@ -145,6 +145,10 @@ export async function revokeLoginsOfUser(
     "DELETE FROM passkey_setup_links WHERE user_id = $1 AND used_at IS NULL",
     [userId],
   );
+  await db.query(
+    "DELETE FROM invitations WHERE user_id = $1 AND used_at IS NULL",
+    [userId],
+  );
 }
 
 /** „Überall abmelden": beendet alle Sessions des Nutzers außer dieser. */

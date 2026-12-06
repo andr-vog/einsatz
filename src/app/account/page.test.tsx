@@ -51,7 +51,7 @@ beforeEach(async () => {
   state.db = db;
 });
 
-expectPageRequiresLogin(AccountPage, { actAs });
+expectPageRequiresLogin(AccountPage, { actAs, forHelfer: true });
 
 describe("account page", () => {
   it("offers to log out everywhere else", async () => {
@@ -60,6 +60,18 @@ describe("account page", () => {
     expect(
       screen.getByRole("button", { name: "Überall abmelden" }),
     ).toBeVisible();
+  });
+});
+
+describe("account page for Helfer", () => {
+  it("leads back to Mein Dienst instead of the Lageführung", async () => {
+    await actAs("helfer");
+    render(await AccountPage());
+    expect(screen.getByRole("link", { name: /Mein Dienst/ })).toHaveAttribute(
+      "href",
+      "/h",
+    );
+    expect(screen.queryByRole("link", { name: /Lageführung/ })).toBeNull();
   });
 });
 

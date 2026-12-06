@@ -70,6 +70,7 @@ async function checkCredentials(
   if (user.role === "einsatzleiter_mobil") {
     return { user: null, refused: "nur per Passkey" };
   }
+  if (!user.hasAccess) return { user: null, refused: "ohne Zugang" };
   return { user, refused: null };
 }
 
@@ -213,7 +214,9 @@ export type LoginMethod =
   | "Passwort und TOTP"
   | "Wiederherstellungscode"
   | "Passkey"
-  | "Passkey über Einrichtungslink";
+  | "Passkey über Einrichtungslink"
+  | "Passwort über Einladung"
+  | "Passwort über Registrierungs-QR";
 
 /**
  * Schließt eine Anmeldung ab: Die Fehlversuche verfallen, das
@@ -235,8 +238,16 @@ export async function completeLogin(
     text: `Anmeldung von „${user.username}“ mit ${method}`,
     ip: truncatedIp(ip),
   });
-  return createSession(db, user.id, Date.now(), method !== "Passwort");
+  return createSession(db, user.id, Date.now(), WITH_SECOND_FACTOR.has(method));
 }
+
+/** Verfahren, nach denen die Sitzung als „mit zweitem Faktor“ gilt. */
+const WITH_SECOND_FACTOR: ReadonlySet<LoginMethod> = new Set<LoginMethod>([
+  "Passwort und TOTP",
+  "Wiederherstellungscode",
+  "Passkey",
+  "Passkey über Einrichtungslink",
+]);
 
 export type SecondFactorResult =
   | { status: "ok"; user: Challenge; method: LoginMethod }
@@ -353,8 +364,9 @@ export async function createSession(
     "SELECT role FROM users WHERE id = $1",
     [userId],
   );
+  // Helfer arbeiten am Handy wie Einsatzleiter mobil: 12 Stunden (Spez. 24).
   const ttl =
-    rows[0]?.role === "einsatzleiter_mobil"
+    rows[0]?.role === "einsatzleiter_mobil" || rows[0]?.role === "helfer"
       ? MOBILE_SESSION_TTL_MS
       : SESSION_TTL_MS;
   const expiresAt = new Date(now + ttl);

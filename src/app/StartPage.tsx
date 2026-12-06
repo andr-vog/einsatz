@@ -19,6 +19,7 @@ import {
   IconDatabase,
   IconExternalLink,
   IconListDetails,
+  IconUsers,
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId } from "react";
@@ -155,17 +156,30 @@ export function StartPage({
         />
       </SimpleGrid>
 
-      {isAdmin && (
+      {(isAdmin || canLead) && (
         <Group>
-          <Button
-            component={Link}
-            href="/admin"
-            variant="default"
-            size="xs"
-            leftSection={<IconDatabase size={14} />}
-          >
-            Datenversorgung öffnen
-          </Button>
+          {isAdmin && (
+            <Button
+              component={Link}
+              href="/admin"
+              variant="default"
+              size="xs"
+              leftSection={<IconDatabase size={14} />}
+            >
+              Datenversorgung öffnen
+            </Button>
+          )}
+          {canLead && (
+            <Button
+              component={Link}
+              href="/admin/helfer"
+              variant="default"
+              size="xs"
+              leftSection={<IconUsers size={14} />}
+            >
+              Helfer
+            </Button>
+          )}
         </Group>
       )}
 

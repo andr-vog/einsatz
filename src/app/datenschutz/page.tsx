@@ -154,17 +154,29 @@ export default function DatenschutzPage() {
             Zur Nutzung der geschützten Bereiche ist eine Anmeldung mit
             Nutzername und Passwort erforderlich; Admin und Führung melden sich
             zusätzlich mit einem zweiten Faktor an, mit eingeschaltetem
-            Patientenprotokoll alle Rollen. Gespeichert werden Nutzername, das
-            Passwort ausschließlich als kryptografischer Hash (bcrypt, im
-            Klartext nicht rekonstruierbar) sowie die zugewiesene Rolle. Nach
-            erfolgreicher Anmeldung wird ein technisch notwendiges Cookie
-            (Bezeichnung „__Host-einsatz_session") gesetzt, das ausschließlich
-            der Aufrechterhaltung der Sitzung dient. Es ist als „httpOnly"
-            gesetzt und nur über HTTPS gültig. Da dieses Cookie für den Betrieb
-            unbedingt erforderlich ist, bedarf es keiner Einwilligung (§ 25 Abs.
-            2 TDDDG). Rechtsgrundlage der Kontoverarbeitung ist die
-            Bereitstellung des Dienstes bzw. unser berechtigtes Interesse (Art.
-            6 Abs. 1 lit. b und f DSGVO).
+            Patientenprotokoll alle Rollen außer Helfern. Gespeichert werden
+            Nutzername, das Passwort ausschließlich als kryptografischer Hash
+            (bcrypt, im Klartext nicht rekonstruierbar) sowie die zugewiesene
+            Rolle. Nach erfolgreicher Anmeldung wird ein technisch notwendiges
+            Cookie (Bezeichnung „__Host-einsatz_session") gesetzt, das
+            ausschließlich der Aufrechterhaltung der Sitzung dient. Es ist als
+            „httpOnly" gesetzt und nur über HTTPS gültig. Da dieses Cookie für
+            den Betrieb unbedingt erforderlich ist, bedarf es keiner
+            Einwilligung (§ 25 Abs. 2 TDDDG). Rechtsgrundlage der
+            Kontoverarbeitung ist die Bereitstellung des Dienstes bzw. unser
+            berechtigtes Interesse (Art. 6 Abs. 1 lit. b und f DSGVO).
+          </Text>
+          <Text>
+            Für Helfer speichert die Anwendung zusätzlich Vor- und Nachname, die
+            Gliederung (Ortsverein) und, falls angegeben, eine E-Mail-Adresse
+            für die Einladung; der Nutzername wird daraus gebildet. Führung und
+            Admin können Helfer vorab anlegen, damit sie eingeteilt werden
+            können, bevor sie ein Konto nutzen. Wer den Registrierungs-QR eines
+            Dienstes scannt, legt ein Konto an oder meldet sich an; festgehalten
+            werden dann im technischen Einsatzprotokoll, dass und wann die
+            Person anwesend war. Eine Einladung gilt sieben Tage; gespeichert
+            ist nur ein Hash des Links. Die Sitzung eines Helfers endet
+            spätestens nach 12 Stunden.
           </Text>
           <Text>
             Eine Sitzung endet, wenn sie 24 Stunden lang nicht genutzt wurde,

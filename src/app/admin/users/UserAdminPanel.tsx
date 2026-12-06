@@ -63,6 +63,7 @@ const ROLE_LABELS: Record<Role, string> = {
   fuehrung: "Führung",
   mitarbeit: "Mitarbeit",
   einsatzleiter_mobil: "Einsatzleiter mobil",
+  helfer: "Helfer",
 };
 
 const SELECTABLE_ROLES: Role[] = [

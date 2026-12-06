@@ -16,11 +16,11 @@ export async function signInAs(
   role: Role = "fuehrung",
   options: { secondFactor?: boolean } = {},
 ): Promise<string> {
-  const user = await insertUser(db, {
-    username,
-    passwordHash: await hashPassword("a-very-good-password"),
-    role,
-  });
+  const passwordHash = await hashPassword("a-very-good-password");
+  const user =
+    role === "helfer"
+      ? await insertHelferUser(db, username, passwordHash)
+      : await insertUser(db, { username, passwordHash, role });
   const token = randomUUID();
   await insertSession(db, {
     token,
@@ -39,4 +39,24 @@ export async function signInWithSecondFactor(
   return signInAs(db, `u-${randomUUID().slice(0, 8)}`, role, {
     secondFactor: true,
   });
+}
+
+/** Ein Helfer braucht Vor-, Nachname und Gliederung (Migration 085). */
+async function insertHelferUser(
+  db: Db,
+  username: string,
+  passwordHash: string,
+): Promise<{ id: string }> {
+  const unitId = randomUUID();
+  await db.query(
+    `INSERT INTO organizational_units (id, name, kind) VALUES ($1, $2, 'ortsverein')`,
+    [unitId, `OV ${unitId}`],
+  );
+  const id = randomUUID();
+  await db.query(
+    `INSERT INTO users (id, username, password_hash, role, first_name, last_name, organizational_unit_id)
+     VALUES ($1, $2, $3, 'helfer', 'Hanna', 'Helfer', $4)`,
+    [id, username, passwordHash, unitId],
+  );
+  return { id };
 }

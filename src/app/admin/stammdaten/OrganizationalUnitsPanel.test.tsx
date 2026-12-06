@@ -11,9 +11,16 @@ const OV = {
   id: "u1",
   name: "OV Musterstadt",
   kind: "ortsverein",
+  abbreviation: "STM",
   active: true,
 } as const;
-const SEG = { id: "u2", name: "SEG Alt", kind: "seg", active: false } as const;
+const SEG = {
+  id: "u2",
+  name: "SEG Alt",
+  kind: "seg",
+  abbreviation: null,
+  active: false,
+} as const;
 
 function setup(over: Partial<OrganizationalUnitsPanelProps> = {}) {
   const props: OrganizationalUnitsPanelProps = {
@@ -34,6 +41,7 @@ describe("OrganizationalUnitsPanel", () => {
   it("lists the active Gliederungen with their kind", () => {
     setup();
     expect(within(row("OV Musterstadt")).getByText("Ortsverein")).toBeVisible();
+    expect(within(row("OV Musterstadt")).getByText("STM")).toBeVisible();
     expect(screen.queryByText("SEG Alt")).toBeNull();
   });
 
@@ -71,6 +79,10 @@ describe("OrganizationalUnitsPanel", () => {
       within(dialog).getByRole("textbox", { name: "Name" }),
       "Bereitschaft Nord",
     );
+    await userEvent.type(
+      within(dialog).getByRole("textbox", { name: "Kürzel" }),
+      "bn",
+    );
     await userEvent.click(
       within(dialog).getByRole("combobox", { name: "Art" }),
     );
@@ -84,6 +96,7 @@ describe("OrganizationalUnitsPanel", () => {
     expect(props.onCreate).toHaveBeenCalledWith({
       name: "Bereitschaft Nord",
       kind: "bereitschaft",
+      abbreviation: "BN",
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -111,6 +124,7 @@ describe("OrganizationalUnitsPanel", () => {
     expect(props.onUpdate).toHaveBeenCalledWith("u1", {
       name: "SEG Alt",
       kind: "ortsverein",
+      abbreviation: "STM",
     });
     expect(
       await within(dialog).findByText(

@@ -42,7 +42,11 @@ export type SystemLogKind =
   | "übung-gelöscht"
   | "dashboard-angelegt"
   | "dashboard-geändert"
-  | "dashboard-gelöscht";
+  | "dashboard-gelöscht"
+  | "helfer-angelegt"
+  | "helfer-geändert"
+  | "helfer-eingeladen"
+  | "helfer-einladung-eingelöst";
 
 export interface SystemLogEntry {
   id: string;

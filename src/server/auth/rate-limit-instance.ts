@@ -4,6 +4,7 @@ import { LoginRateLimiter } from "./rate-limit";
 const globalForLimiter = globalThis as unknown as {
   einsatzLoginLimiter?: LoginRateLimiter;
   einsatzPasskeyOptionsLimiter?: LoginRateLimiter;
+  einsatzRegistrationLimiter?: LoginRateLimiter;
 };
 
 globalForLimiter.einsatzLoginLimiter ??= new LoginRateLimiter();
@@ -22,3 +23,16 @@ globalForLimiter.einsatzPasskeyOptionsLimiter ??= new LoginRateLimiter(
 );
 export const passkeyOptionsLimiter =
   globalForLimiter.einsatzPasskeyOptionsLimiter;
+
+/**
+ * Registrieren und Einladungen einlösen geht ohne Anmeldung und prüft ein
+ * Passwort: höchstens 30 je Adresse in fünf Minuten, IPv6 je /48. Genug für
+ * eine Bereitschaft hinter einem gemeinsamen WLAN.
+ */
+globalForLimiter.einsatzRegistrationLimiter ??= new LoginRateLimiter(
+  30,
+  30,
+  5 * 60_000,
+  48,
+);
+export const registrationLimiter = globalForLimiter.einsatzRegistrationLimiter;

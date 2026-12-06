@@ -1,6 +1,6 @@
 # 24 Persönliche Zugänge und Einteilung
 
-**Status:** entschieden (Andreas, 06.12.2026: alle Fragen). Umsetzung in vier Etappen, beginnend mit Migration 085.
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen). Umsetzung in vier Etappen, beginnend mit Migration 085. Etappe 1 umgesetzt.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Rolle, Mitarbeit, Zuweisung, Eingesetztes Fahrzeug, Besatzung, Stelle, UHS, Bereitstellungsraum, Raumgerät, UHS-Gerät, Helfergerät, Ansichtslink). Bezug: Spezifikation 02 (Rollen, 2FA, Passkeys, Einrichtungslink), 03 (Ansichtslinks), 04 (Helfer-Zugang per QR, zurückgestellt; wird hiermit abgelöst), 06 (Besatzung), 15 (Dienstvorbereitung), 18 (Hauptfenster), 19 (Raumgerät), 20 (UHS- und Helfergerät, Helfer über das Fahrzeug), 22 (UHS-Modul), 23 (Dashboard, Etappe 3 Anzeigegerät).
 
@@ -191,8 +191,8 @@ In einer UHS arbeiten oft sehr viele Helfer (Andreas, 06.12.2026). Deshalb unter
 
 ## Etappen
 
-1. **Konten für Helfer:** Rolle Helfer, Kürzel je Gliederung, Nutzername nach Schema, Helfer vorab anlegen (ohne Zugang), Seite „Helfer“ (anlegen, einladen, zuordnen, deaktivieren) für Admin und Führung, Einladung per Mail oder Einmallink/QR, Registrierungs-QR je Rahmeneinsatz, Anmeldung per Passwort (Passkey freiwillig), zweiter Faktor als Schritt nach oben vor Patientendaten, „Mein Dienst“ mit „Ich bin da“. Migration **085**.
-2. **Einteilung:** Tabelle der Einteilungen, Einteilungstafel in Vorbereitung und Lageansicht, Trupps, Besatzung aus der Einteilung, Namen an Fahrzeug/UHS/BR, „Mein Dienst“ mit Fahrzeug und Patientenprotokoll über das Konto, Rollenmodell umstellen (Mitarbeit und Einsatzleiter mobil gehen auf), Helfergerät-QR entfällt, Einteilungsliste im Archiv.
+1. **Konten für Helfer:** Rolle Helfer, Kürzel je Gliederung, Nutzername nach Schema, Helfer vorab anlegen (ohne Zugang), Seite „Helfer“ (anlegen, einladen, zuordnen, deaktivieren) für Admin und Führung, Einladung per Mail oder Einmallink/QR, Registrierungs-QR je Rahmeneinsatz, Anmeldung per Passwort (Passkey freiwillig), „Mein Dienst“ mit „Ich bin da“. Migration **085**. Umgesetzt; Helfer brauchen keinen zweiten Faktor, auch nicht mit Patientenprotokoll, und haben in der vollen Anwendung kein Recht. „Ich bin da“ meldet ein angemeldeter Helfer, indem er den Registrierungs-QR scannt; eine Liste der Dienste sieht er nicht. Den zweiten Faktor als Schritt nach oben bringt Etappe 2 mit dem ersten Zugriff auf Patientendaten.
+2. **Einteilung:** zweiter Faktor als Schritt nach oben vor Patientendaten, Namen statt Nutzernamen als Urheber in ETB und Protokollen, Tabelle der Einteilungen, Einteilungstafel in Vorbereitung und Lageansicht, Trupps, Besatzung aus der Einteilung, Namen an Fahrzeug/UHS/BR, „Mein Dienst“ mit Fahrzeug und Patientenprotokoll über das Konto, Rollenmodell umstellen (Mitarbeit und Einsatzleiter mobil gehen auf), Helfergerät-QR entfällt, Einteilungsliste im Archiv.
 3. **Funktionskonten:** UHS-Tablet, BR-Tablet, Anzeige; Geräte-PIN je Person; UHS- und Raumgerät-QR entfallen.
 4. **Benachrichtigungen:** Web Push, PWA-Hinweis.
 

@@ -25,10 +25,15 @@ export interface OrganizationalUnitItem {
   id: string;
   name: string;
   kind: OrganizationalUnitKind;
+  abbreviation: string | null;
   active: boolean;
 }
 
-type UnitInput = { name: string; kind: OrganizationalUnitKind };
+type UnitInput = {
+  name: string;
+  kind: OrganizationalUnitKind;
+  abbreviation: string | null;
+};
 
 export interface OrganizationalUnitsPanelProps {
   units: OrganizationalUnitItem[];
@@ -72,6 +77,7 @@ export function OrganizationalUnitsPanel({
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
+            <Table.Th>Kürzel</Table.Th>
             <Table.Th>Art</Table.Th>
             <Table.Th />
           </Table.Tr>
@@ -80,6 +86,7 @@ export function OrganizationalUnitsPanel({
           {shown.map((unit) => (
             <Table.Tr key={unit.id}>
               <Table.Td>{unit.name}</Table.Td>
+              <Table.Td>{unit.abbreviation ?? "–"}</Table.Td>
               <Table.Td>
                 {ORGANIZATIONAL_UNIT_KINDS[unit.kind]}{" "}
                 {!unit.active && (
@@ -153,6 +160,7 @@ function UnitForm({
   const [kind, setKind] = useState<OrganizationalUnitKind>(
     initial?.kind ?? "ortsverein",
   );
+  const [abbreviation, setAbbreviation] = useState(initial?.abbreviation ?? "");
   const submit = useActionRunner();
 
   return (
@@ -162,6 +170,13 @@ function UnitForm({
         value={name}
         onChange={(e) => setName(e.currentTarget.value)}
         required
+      />
+      <TextInput
+        label="Kürzel"
+        description="2 bis 4 Buchstaben, z. B. STM. Daraus entstehen die Nutzernamen der Helfer (STMVicoVogelgesang)."
+        value={abbreviation}
+        maxLength={4}
+        onChange={(e) => setAbbreviation(e.currentTarget.value.toUpperCase())}
       />
       <Select
         label="Art"
@@ -174,7 +189,11 @@ function UnitForm({
       <Group justify="flex-end">
         <Button
           loading={submit.busy}
-          onClick={() => submit.run(() => onSubmit({ name, kind }))}
+          onClick={() =>
+            submit.run(() =>
+              onSubmit({ name, kind, abbreviation: abbreviation || null }),
+            )
+          }
         >
           {submitLabel}
         </Button>
