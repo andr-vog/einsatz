@@ -543,7 +543,10 @@ entweder verschlüsselte Protokolle ohne Schlüssel oder Schlüssel ohne
 Protokolle; beides ist zusätzlich mit `AUTH_ENCRYPTION_KEY` verschlüsselt.
 
 Einrichten, einmal als root, nachdem in der Hetzner-Konsole bei der Storage
-Box „SSH-Support“ und „Externe Erreichbarkeit“ eingeschaltet sind:
+Box „SSH-Support“ eingeschaltet ist. „Externe Erreichbarkeit“ bleibt aus:
+Ein Server bei Hetzner erreicht die Storage Box auch so, von außerhalb des
+Hetzner-Netzes dann niemand. Eine Anbindung über ein privates Cloud-Netzwerk
+bietet Hetzner für Storage Boxen nicht an.
 
 ```sh
 sudo bash /opt/einsatz/deploy/extern-sichern.sh einrichten --storagebox u123456
