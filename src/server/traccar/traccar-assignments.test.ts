@@ -12,7 +12,12 @@ import {
   createMapSymbol,
   listMapSymbols,
 } from "@/server/mapsymbols/map-symbols";
+import { listTracks } from "@/server/tracks/track-points";
 import { ValidationError } from "@/server/validation";
+import {
+  deployForeignVehicle,
+  linkVehicleSymbol,
+} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import {
   applyTraccarPositions,
@@ -212,6 +217,60 @@ describe("applyTraccarPositions", () => {
         reportedAt: new Date("2026-07-01T10:00:00Z"),
       });
     }
+  });
+
+  it("records the positions as the Fahrzeugspur of the Kartenzeichen", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+
+    await applyTraccarPositions(db, [
+      position(7, 53.5, "2026-07-01T10:00:00Z"),
+    ]);
+    await applyTraccarPositions(db, [
+      position(7, 53.6, "2026-07-01T10:01:00Z"),
+    ]);
+
+    expect(await listTracks(db, op.id)).toEqual([
+      {
+        mapSymbolId: symbol.id,
+        traccarDeviceId: 7,
+        label: "RTW 1",
+        points: [
+          { lat: 53.5, lng: 10, at: new Date("2026-07-01T10:00:00Z") },
+          { lat: 53.6, lng: 10, at: new Date("2026-07-01T10:01:00Z") },
+        ],
+      },
+    ]);
+  });
+
+  it("names the Fahrzeugspur after the linked vehicle, also a Fremdfahrzeug", async () => {
+    const db = await freshDb();
+    const { op, symbol } = await aSymbolIn(db);
+    await assignTraccarDevice(db, op.id, symbol.id, GPS_RTW, "anna");
+    const vehicle = await db.transaction((tx) =>
+      deployForeignVehicle(tx, {
+        frameOperationId: op.id,
+        callSign: "Florian Remseck 1/83-1",
+        vehicleType: "HLF",
+        organizationalUnitName: "FF Remseck",
+        crew: { leaders: 0, subLeaders: 1, crew: 5 },
+        actor: "anna",
+      }),
+    );
+    await linkVehicleSymbol(db, {
+      id: vehicle.id,
+      mapSymbolId: symbol.id,
+      actor: "anna",
+    });
+
+    await applyTraccarPositions(db, [
+      position(7, 53.5, "2026-07-01T10:00:00Z"),
+    ]);
+
+    expect((await listTracks(db, op.id))[0].label).toBe(
+      "Florian Remseck 1/83-1",
+    );
   });
 
   it("ignores devices assigned to no Kartenzeichen", async () => {

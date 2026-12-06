@@ -3,6 +3,7 @@ import { STALE_AFTER_MS } from "@/map/staleness";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { assertFound, symbolName } from "@/server/mapsymbols/map-symbols";
+import { recordTrackPoints } from "@/server/tracks/track-points";
 import {
   assertText,
   assertUuid,
@@ -192,7 +193,8 @@ export async function markStaleTrackers(
  * die dem jeweiligen Gerät folgen. Je Gerät zählt die jüngste Messung; eine,
  * die nicht jünger ist als die gespeicherte, ändert nichts. War ein Zeichen
  * veraltet und ist die neue Messung frisch, hält das technische
- * Einsatzprotokoll fest, dass es wieder live ist. Liefert die Rahmeneinsätze, in
+ * Einsatzprotokoll fest, dass es wieder live ist. Jede übernommene Position
+ * kann ein Punkt der Fahrzeugspur werden. Liefert die Rahmeneinsätze, in
  * denen sich etwas bewegt hat.
  */
 export async function applyTraccarPositions(
@@ -213,7 +215,15 @@ export async function applyTraccarPositions(
   return db.transaction(async (tx) => {
     // `before` ist dieselbe Zeile im Stand vor dem UPDATE; so zeigt RETURNING,
     // welches Zeichen gerade aufgehört hat, veraltet zu sein.
-    const { rows } = await tx.query<TrackerRow & { live_again: boolean }>(
+    const { rows } = await tx.query<
+      TrackerRow & {
+        id: string;
+        lat: number;
+        lng: number;
+        call_sign: string | null;
+        live_again: boolean;
+      }
+    >(
       `UPDATE map_symbols AS ms
         SET lat = p.lat, lng = p.lng, position_source = 'traccar', reported_at = p.fix_time,
             tracker_stale = ms.tracker_stale AND p.fix_time < $5
@@ -225,7 +235,11 @@ export async function applyTraccarPositions(
         AND o.id = ms.frame_operation_id AND o.status <> 'closed'
         AND before.id = ms.id
         AND (ms.reported_at IS NULL OR ms.reported_at < p.fix_time)
-      RETURNING ms.frame_operation_id, ms.composition, ms.traccar_device_id, ms.reported_at,
+      RETURNING ms.id, ms.frame_operation_id, ms.composition, ms.traccar_device_id,
+                ms.reported_at, ms.lat, ms.lng,
+                (SELECT v.call_sign FROM frame_operation_vehicles v
+                  WHERE v.map_symbol_id = ms.id AND v.released_at IS NULL
+                  LIMIT 1) AS call_sign,
                 before.tracker_stale AND NOT ms.tracker_stale AS live_again`,
       [
         latest.map((p) => p.deviceId),
@@ -243,6 +257,19 @@ export async function applyTraccarPositions(
         text: `${trackerName(row)} wieder live`,
       });
     }
+    await recordTrackPoints(
+      tx,
+      rows.map((row) => ({
+        frameOperationId: row.frame_operation_id,
+        mapSymbolId: row.id,
+        traccarDeviceId: row.traccar_device_id,
+        // Der Funkrufname des verknüpften Fahrzeugs, auch eines Fremdfahrzeugs.
+        label: row.call_sign ?? symbolName(row.composition),
+        lat: row.lat,
+        lng: row.lng,
+        at: new Date(row.reported_at),
+      })),
+    );
     return [...new Set(rows.map((r) => r.frame_operation_id))];
   });
 }
