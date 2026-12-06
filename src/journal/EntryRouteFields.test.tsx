@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@/test/render";
-import { EntryChannelSelect, EntryRouteChips } from "./EntryRouteFields";
+import { EntryChannelSelect, EntryRouteField } from "./EntryRouteFields";
 import type { LastUsed } from "./entry-route";
 
 /** Hält den Weg, wie es der Eingabebereich tut, und zeigt ihn zum Prüfen. */
@@ -138,32 +138,26 @@ describe("EntryChannelSelect", () => {
 });
 
 /** Hält Von, wie es der Eingabebereich tut, und zeigt es zum Prüfen. */
-function ChipsHarness({
+function FieldHarness({
   initial = null,
   options,
   lastUsed = {},
-  pinned,
   onSubmit,
 }: {
   initial?: string | null;
   options: string[];
   lastUsed?: LastUsed;
-  pinned?: string;
   onSubmit?: (value: string | null) => void;
 }) {
   const [sender, setSender] = useState(initial);
-  const [otherOpen, setOtherOpen] = useState(false);
   return (
     <>
-      <EntryRouteChips
+      <EntryRouteField
         label="Von"
         value={sender}
         onChange={setSender}
         options={options}
         lastUsed={lastUsed}
-        pinned={pinned}
-        otherOpen={otherOpen}
-        onOtherOpenChange={setOtherOpen}
         onSubmit={onSubmit}
       />
       <output>{JSON.stringify(sender)}</output>
@@ -171,165 +165,48 @@ function ChipsHarness({
   );
 }
 
-const chipRow = () => screen.getByRole("group", { name: "Von" });
-const chip = (name: string) =>
-  within(chipRow()).getByRole("checkbox", { name });
+const row = () => screen.getByRole("group", { name: "Von" });
+const field = () => within(row()).getByRole("combobox", { name: "Von" });
+const chip = (name: string) => within(row()).getByRole("checkbox", { name });
 const chipNames = () =>
-  within(chipRow())
-    .getAllByRole("checkbox")
+  within(row())
+    .queryAllByRole("checkbox")
     .map((c) => (c as HTMLInputElement).labels?.[0]?.textContent);
 const chosenSender = () => screen.getByRole("status").textContent;
-const otherButton = () =>
-  within(chipRow()).getByRole("button", { name: "andere …" });
-const otherField = () =>
-  within(chipRow()).getByRole("combobox", { name: "Von" });
 const suggestions = () =>
   within(screen.getByRole("listbox"))
     .getAllByRole("option")
     .map((option) => option.textContent);
 
-const CORRESPONDENTS = ["UHSt 1", "UHSt 2", "EAL"];
+const CORRESPONDENTS = ["UHSt 1", "UHSt 2", "EAL", "RK LB 83-1"];
 
-describe("EntryRouteChips", () => {
-  it("shows the chosen value as the only chosen chip", () => {
-    render(<ChipsHarness initial="EAL" options={["EAL", "UHSt 2"]} />);
+describe("EntryRouteField", () => {
+  it("shows the chosen value in the field", () => {
+    render(<FieldHarness initial="EAL" options={CORRESPONDENTS} />);
 
-    expect(chip("EAL")).toBeChecked();
-    expect(chip("UHSt 2")).not.toBeChecked();
+    expect(field()).toHaveValue("EAL");
   });
 
-  it("chooses a value on a tap", async () => {
-    render(<ChipsHarness options={["EAL", "UHSt 2"]} />);
+  it("gives what is typed", async () => {
+    render(<FieldHarness options={CORRESPONDENTS} />);
 
-    await userEvent.click(chip("EAL"));
+    await userEvent.type(field(), "Neu");
 
-    expect(chosenSender()).toBe('"EAL"');
-  });
-
-  it("unchooses the value on a second tap", async () => {
-    render(<ChipsHarness options={["EAL", "UHSt 2"]} />);
-
-    await userEvent.click(chip("EAL"));
-    await userEvent.click(chip("EAL"));
-
-    expect(chosenSender()).toBe("null");
-  });
-
-  it("switches to another value on a tap on it", async () => {
-    render(<ChipsHarness options={["EAL", "UHSt 2"]} />);
-
-    await userEvent.click(chip("EAL"));
-    await userEvent.click(chip("UHSt 2"));
-
-    expect(chosenSender()).toBe('"UHSt 2"');
-    expect(chip("EAL")).not.toBeChecked();
-  });
-
-  it("puts the values used last first, the others alphabetically", () => {
-    render(
-      <ChipsHarness
-        options={["UHSt 2", "EAL", "Leitstelle", "Deichwache"]}
-        lastUsed={{ eal: 1, "uhst 2": 2 }}
-      />,
-    );
-
-    expect(chipNames()).toEqual(["UHSt 2", "EAL", "Deichwache", "Leitstelle"]);
-  });
-
-  it("puts the pinned value before the one used last", () => {
-    render(
-      <ChipsHarness
-        options={["EAL", "UHSt 2", "Leitstelle"]}
-        lastUsed={{ eal: 1 }}
-        pinned="UHSt 2"
-      />,
-    );
-
-    expect(chipNames()).toEqual(["UHSt 2", "EAL", "Leitstelle"]);
-  });
-
-  it("puts the pinned value first", () => {
-    render(<ChipsHarness options={["EAL", "UHSt 2"]} pinned="UHSt 2" />);
-
-    expect(chipNames()).toEqual(["UHSt 2", "EAL"]);
-  });
-
-  it("keeps the pinned value as a chip once unchosen, though it is not among the values", async () => {
-    render(<ChipsHarness initial="ELW 1" options={["EAL"]} pinned="ELW 1" />);
-
-    await userEvent.click(chip("ELW 1"));
-
-    expect(chosenSender()).toBe("null");
-    expect(chipNames()).toEqual(["ELW 1", "EAL"]);
-  });
-
-  it("puts the pinned value in another spelling first and chosen, on the chip of the values", () => {
-    render(
-      <ChipsHarness
-        initial="UHST 2"
-        options={["EAL", "UHSt 2", "Leitstelle"]}
-        pinned="UHST 2"
-      />,
-    );
-
-    expect(chipNames()).toEqual(["UHSt 2", "EAL", "Leitstelle"]);
-    expect(chip("UHSt 2")).toBeChecked();
-  });
-
-  it("unchooses a value in another spelling on a tap on its chip", async () => {
-    render(<ChipsHarness initial="UHST 2" options={["EAL", "UHSt 2"]} />);
-
-    await userEvent.click(chip("UHSt 2"));
-
-    expect(chosenSender()).toBe("null");
-  });
-
-  it("keeps showing the chosen value once it has left the values", async () => {
-    const { rerender } = render(
-      <EntryRouteChips
-        label="Von"
-        value="ELW 1"
-        onChange={() => {}}
-        options={["EAL", "ELW 1"]}
-        lastUsed={{}}
-        otherOpen={false}
-        onOtherOpenChange={() => {}}
-      />,
-    );
-
-    rerender(
-      <EntryRouteChips
-        label="Von"
-        value="ELW 1"
-        onChange={() => {}}
-        options={["EAL", "ELW 2"]}
-        lastUsed={{}}
-        otherOpen={false}
-        onOtherOpenChange={() => {}}
-      />,
-    );
-
-    expect(chipNames()).toEqual(["EAL", "ELW 1", "ELW 2"]);
-    expect(chip("ELW 1")).toBeChecked();
-  });
-
-  it("opens an empty field for another value in place of the chips, unchoosing the chosen one", async () => {
-    render(<ChipsHarness initial="EAL" options={["EAL", "UHSt 2"]} />);
-
-    await userEvent.click(otherButton());
-
-    expect(within(chipRow()).queryAllByRole("checkbox")).toEqual([]);
-    expect(otherField()).toHaveValue("");
-    expect(otherField()).toHaveFocus();
-    expect(chosenSender()).toBe("null");
-    await userEvent.type(otherField(), "Neu");
     expect(chosenSender()).toBe('"Neu"');
   });
 
-  it("suggests nothing before anything is typed", async () => {
-    render(<ChipsHarness options={CORRESPONDENTS} />);
+  it("gives no value once the field is emptied", async () => {
+    render(<FieldHarness initial="EAL" options={CORRESPONDENTS} />);
 
-    await userEvent.click(otherButton());
+    await userEvent.clear(field());
+
+    expect(chosenSender()).toBe("null");
+  });
+
+  it("suggests nothing before anything is typed", async () => {
+    render(<FieldHarness options={CORRESPONDENTS} />);
+
+    await userEvent.click(field());
 
     expect(screen.queryByRole("listbox")).toBeNull();
   });
@@ -337,13 +214,13 @@ describe("EntryRouteChips", () => {
   it.each([
     ["2", ["UHSt 2"]],
     ["uh", ["UHSt 1", "UHSt 2"]],
+    ["83", ["RK LB 83-1"]],
   ])(
     "suggests the values containing %s in any case",
     async (typed, expected) => {
-      render(<ChipsHarness options={CORRESPONDENTS} />);
+      render(<FieldHarness options={CORRESPONDENTS} />);
 
-      await userEvent.click(otherButton());
-      await userEvent.type(otherField(), typed);
+      await userEvent.type(field(), typed);
 
       expect(suggestions()).toEqual(expected);
     },
@@ -351,13 +228,12 @@ describe("EntryRouteChips", () => {
 
   it("takes the marked suggestion on Enter, without submitting", async () => {
     const onSubmit = vi.fn();
-    render(<ChipsHarness options={CORRESPONDENTS} onSubmit={onSubmit} />);
+    render(<FieldHarness options={CORRESPONDENTS} onSubmit={onSubmit} />);
 
-    await userEvent.click(otherButton());
-    await userEvent.type(otherField(), "2{ArrowDown}{Enter}");
+    await userEvent.type(field(), "83{ArrowDown}{Enter}");
 
-    expect(otherField()).toHaveValue("UHSt 2");
-    expect(chosenSender()).toBe('"UHSt 2"');
+    expect(field()).toHaveValue("RK LB 83-1");
+    expect(chosenSender()).toBe('"RK LB 83-1"');
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -366,24 +242,69 @@ describe("EntryRouteChips", () => {
     ["the marked suggestion", "2{ArrowDown}", "UHSt 2"],
   ])("submits %s on Strg+Enter", async (_, typed, submitted) => {
     const onSubmit = vi.fn();
-    render(<ChipsHarness options={CORRESPONDENTS} onSubmit={onSubmit} />);
+    render(<FieldHarness options={CORRESPONDENTS} onSubmit={onSubmit} />);
 
-    await userEvent.click(otherButton());
-    await userEvent.type(otherField(), `${typed}{Control>}{Enter}{/Control}`);
+    await userEvent.type(field(), `${typed}{Control>}{Enter}{/Control}`);
 
     expect(onSubmit).toHaveBeenCalledWith(submitted);
   });
 
-  it("drops the other value and shows the chips again on ×", async () => {
-    render(<ChipsHarness options={["EAL", "UHSt 2"]} />);
+  describe("the chips", () => {
+    it("are none while nothing was used on this device", () => {
+      render(<FieldHarness options={CORRESPONDENTS} />);
 
-    await userEvent.click(otherButton());
-    await userEvent.type(otherField(), "Neu");
-    await userEvent.click(
-      within(chipRow()).getByRole("button", { name: "Zurück zur Auswahl" }),
-    );
+      expect(chipNames()).toEqual([]);
+    });
 
-    expect(chipNames()).toEqual(["EAL", "UHSt 2"]);
-    expect(chosenSender()).toBe("null");
+    it("are the three values used last, the latest first", () => {
+      render(
+        <FieldHarness
+          options={CORRESPONDENTS}
+          lastUsed={{ eal: 1, "uhst 2": 4, "uhst 1": 2, "rk lb 83-1": 3 }}
+        />,
+      );
+
+      expect(chipNames()).toEqual(["UHSt 2", "RK LB 83-1", "UHSt 1"]);
+    });
+
+    it("leave out a value used once but no longer among the values", () => {
+      render(
+        <FieldHarness options={["EAL"]} lastUsed={{ eal: 1, "elw 1": 2 }} />,
+      );
+
+      expect(chipNames()).toEqual(["EAL"]);
+    });
+
+    it("put the value into the field on a tap", async () => {
+      render(<FieldHarness options={CORRESPONDENTS} lastUsed={{ eal: 1 }} />);
+
+      await userEvent.click(chip("EAL"));
+
+      expect(chosenSender()).toBe('"EAL"');
+      expect(field()).toHaveValue("EAL");
+      expect(chip("EAL")).toBeChecked();
+    });
+
+    it("empty the field on a second tap", async () => {
+      render(<FieldHarness options={CORRESPONDENTS} lastUsed={{ eal: 1 }} />);
+
+      await userEvent.click(chip("EAL"));
+      await userEvent.click(chip("EAL"));
+
+      expect(chosenSender()).toBe("null");
+      expect(field()).toHaveValue("");
+    });
+
+    it("show a value in another spelling as chosen", () => {
+      render(
+        <FieldHarness
+          initial="UHST 2"
+          options={CORRESPONDENTS}
+          lastUsed={{ "uhst 2": 1 }}
+        />,
+      );
+
+      expect(chip("UHSt 2")).toBeChecked();
+    });
   });
 });

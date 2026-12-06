@@ -35,11 +35,10 @@ function setup(over: Partial<EntryFormProps> = {}) {
   };
 }
 
-/** Wie eine Korrektur: der Eintrag vorbelegt, Von und An vorne. */
+/** Wie eine Korrektur: der Eintrag vorbelegt. */
 const correcting = (initial: Partial<EntryContent> = {}) => ({
   label: "Korrektur",
   initial: { text: "Deich hält", ...ROUTED, ...initial },
-  pinned: true,
   submitLabel: "Speichern",
 });
 
@@ -49,37 +48,26 @@ const submitButton = () =>
   screen.getByRole("button", { name: /Eintrag hinzufügen|Speichern/ });
 const channelSelect = () => screen.getByRole("combobox", { name: "Weg" });
 const channelField = () => screen.getByRole("textbox", { name: "Weg" });
-const chipRow = (label: "Von" | "An") =>
-  screen.getByRole("group", { name: label });
+const row = (label: "Von" | "An") => screen.getByRole("group", { name: label });
+const routeField = (label: "Von" | "An") =>
+  within(row(label)).getByRole("combobox", { name: label });
 const chip = (label: "Von" | "An", name: string) =>
-  within(chipRow(label)).getByRole("checkbox", { name });
-const chipNames = (label: "Von" | "An") =>
-  within(chipRow(label))
-    .getAllByRole("checkbox")
-    .map((c) => (c as HTMLInputElement).labels?.[0]?.textContent);
-const chosenChips = (label: "Von" | "An") =>
-  within(chipRow(label))
-    .queryAllByRole("checkbox", { checked: true })
-    .map((c) => (c as HTMLInputElement).labels?.[0]?.textContent);
-const otherButton = (label: "Von" | "An") =>
-  within(chipRow(label)).getByRole("button", { name: "andere …" });
-const otherField = (label: "Von" | "An") =>
-  screen.getByRole("combobox", { name: label });
+  within(row(label)).getByRole("checkbox", { name });
+const swapButton = () =>
+  screen.getByRole("button", { name: "Von und An tauschen" });
 
-const chipRowScrollable = (label: "Von" | "An") =>
-  chipRow(label).querySelector(".entry-route-chips-row") as HTMLElement;
-/** jsdom misst kein Layout, merkt sich aber, wohin gescrollt wurde. */
-const scrollChipRows = (left: number) => {
-  chipRowScrollable("Von").scrollLeft = left;
-  chipRowScrollable("An").scrollLeft = left;
-};
+/** Tippt einen Wert in Von oder An, ohne einen Vorschlag zu übernehmen. */
+async function typeRoute(label: "Von" | "An", value: string) {
+  await userEvent.clear(routeField(label));
+  await userEvent.type(routeField(label), `${value}{Escape}`);
+}
 
 const STRG_ENTER = "{Control>}{Enter}{/Control}";
 
 /** Von UHSt 2, An EAL, Weg Telefon und der Text. */
 async function fillIn(text = "Deich hält") {
-  await userEvent.click(chip("Von", "UHSt 2"));
-  await userEvent.click(chip("An", "EAL"));
+  await typeRoute("Von", "UHSt 2");
+  await typeRoute("An", "EAL");
   await userEvent.selectOptions(channelSelect(), "Telefon");
   await userEvent.type(textField(), text);
 }
@@ -90,15 +78,28 @@ const isBefore = (first: Node, second: Node) =>
   );
 
 describe("EntryForm", () => {
-  it("offers the correspondents as Von and An chips above the text field, none chosen", () => {
+  it("offers empty Von and An fields above the text field", () => {
     setup();
 
     for (const label of ["Von", "An"] as const) {
-      expect(chipNames(label)).toEqual(["EAL", "Leitstelle", "UHSt 2"]);
-      expect(chosenChips(label)).toEqual([]);
-      expect(isBefore(chipRow(label), textField())).toBe(true);
+      expect(routeField(label)).toHaveValue("");
+      expect(isBefore(row(label), textField())).toBe(true);
     }
     expect(channelSelect()).toHaveDisplayValue("Funk");
+  });
+
+  it("offers the values used last on this device as chips", async () => {
+    const { props } = setup({
+      lastUsed: { sender: { eal: 1 }, recipient: { leitstelle: 1 } },
+    });
+
+    await userEvent.click(chip("Von", "EAL"));
+    await userEvent.click(chip("An", "Leitstelle"));
+    await userEvent.type(textField(), `Deich hält${STRG_ENTER}`);
+
+    expect(props.onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ sender: "EAL", recipient: "Leitstelle" }),
+    );
   });
 
   it("submits the text with the chosen Von, An and Weg", async () => {
@@ -123,7 +124,7 @@ describe("EntryForm", () => {
   ] as const)("submits with %s", async (_, labels, channel, route) => {
     const { props } = setup();
 
-    for (const label of labels) await userEvent.click(chip(label, "EAL"));
+    for (const label of labels) await typeRoute(label, "EAL");
     await userEvent.selectOptions(channelSelect(), channel);
     await userEvent.type(textField(), "Deich hält");
     await userEvent.click(submitButton());
@@ -152,93 +153,104 @@ describe("EntryForm", () => {
   ])("submits nothing with %j (%s), keeping Von and An", async (text) => {
     const { props } = setup();
 
-    await userEvent.click(chip("Von", "UHSt 2"));
-    await userEvent.click(chip("An", "EAL"));
+    await typeRoute("Von", "UHSt 2");
+    await typeRoute("An", "EAL");
     if (text) await userEvent.type(textField(), text);
     await userEvent.click(submitButton());
 
     expect(props.onSubmit).not.toHaveBeenCalled();
-    expect(chosenChips("Von")).toEqual(["UHSt 2"]);
-    expect(chosenChips("An")).toEqual(["EAL"]);
+    expect(routeField("Von")).toHaveValue("UHSt 2");
+    expect(routeField("An")).toHaveValue("EAL");
   });
 
-  it("submits a typed Von and An", async () => {
+  it("swaps Von and An", async () => {
     const { props } = setup();
 
-    await userEvent.click(otherButton("Von"));
-    await userEvent.type(otherField("Von"), "Kreis");
-    await userEvent.click(otherButton("An"));
-    await userEvent.type(otherField("An"), "Bürgermeister");
-    await userEvent.type(textField(), "Deich hält");
-    await userEvent.click(submitButton());
+    await typeRoute("Von", "UHSt 2");
+    await typeRoute("An", "EAL");
+    await userEvent.click(swapButton());
 
+    expect(routeField("Von")).toHaveValue("EAL");
+    await userEvent.type(textField(), `Verstanden${STRG_ENTER}`);
     expect(props.onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ sender: "Kreis", recipient: "Bürgermeister" }),
+      expect.objectContaining({ sender: "EAL", recipient: "UHSt 2" }),
     );
   });
 
+  describe("the preset route", () => {
+    it("replaces Von, An and Weg and puts the focus in the text field", () => {
+      const { rerender } = setup();
+
+      rerender({
+        presetRoute: {
+          route: { sender: "EAL", recipient: "UHSt 2", channel: "Telefon" },
+          seq: 1,
+        },
+      });
+
+      expect(routeField("Von")).toHaveValue("EAL");
+      expect(routeField("An")).toHaveValue("UHSt 2");
+      expect(channelSelect()).toHaveDisplayValue("Telefon");
+      expect(textField()).toHaveFocus();
+    });
+
+    it("keeps the text being typed", async () => {
+      const { rerender } = setup();
+      await userEvent.type(textField(), "Verstanden");
+
+      rerender({ presetRoute: { route: ROUTED, seq: 1 } });
+
+      expect(textField()).toHaveValue("Verstanden");
+    });
+
+    it("applies again for the same route asked again", async () => {
+      const { rerender } = setup();
+      rerender({ presetRoute: { route: ROUTED, seq: 1 } });
+      await typeRoute("Von", "Leitstelle");
+      await userEvent.click(textField());
+
+      rerender({ presetRoute: { route: ROUTED, seq: 2 } });
+
+      expect(routeField("Von")).toHaveValue("UHSt 2");
+    });
+  });
+
   describe("once submitted", () => {
-    it("empties text, Von and An, keeps the Weg and scrolls the chip rows back", async () => {
+    it("empties text, Von and An and keeps the Weg", async () => {
       setup();
 
       await fillIn();
-      scrollChipRows(200);
       await userEvent.click(submitButton());
 
       expect(textField()).toHaveValue("");
-      expect(chosenChips("Von")).toEqual([]);
-      expect(chosenChips("An")).toEqual([]);
+      expect(routeField("Von")).toHaveValue("");
+      expect(routeField("An")).toHaveValue("");
       expect(channelSelect()).toHaveDisplayValue("Telefon");
-      expect(chipRowScrollable("Von").scrollLeft).toBe(0);
-      expect(chipRowScrollable("An").scrollLeft).toBe(0);
     });
 
-    it("closes the fields for another Von and An and keeps a typed Weg", async () => {
+    it("keeps a typed Weg", async () => {
       setup();
 
-      await userEvent.click(otherButton("Von"));
-      await userEvent.type(otherField("Von"), "Kreis");
-      await userEvent.click(otherButton("An"));
-      await userEvent.type(otherField("An"), "EAL");
       await userEvent.selectOptions(channelSelect(), "Andere …");
       await userEvent.type(channelField(), "Melder");
       await userEvent.type(textField(), "Deich hält");
       await userEvent.click(submitButton());
 
-      expect(screen.queryByRole("combobox", { name: "Von" })).toBeNull();
-      expect(screen.queryByRole("combobox", { name: "An" })).toBeNull();
-      expect(otherButton("Von")).toBeVisible();
       expect(channelField()).toHaveValue("Melder");
     });
   });
 
   describe("when saving fails", () => {
-    const failing = () => vi.fn(async () => false);
-
-    it("keeps text, Von, An, Weg and where the chip rows are scrolled", async () => {
-      setup({ onSubmit: failing() });
+    it("keeps text, Von, An and Weg", async () => {
+      setup({ onSubmit: vi.fn(async () => false) });
 
       await fillIn();
-      scrollChipRows(200);
       await userEvent.click(submitButton());
 
       expect(textField()).toHaveValue("Deich hält");
-      expect(chosenChips("Von")).toEqual(["UHSt 2"]);
-      expect(chosenChips("An")).toEqual(["EAL"]);
+      expect(routeField("Von")).toHaveValue("UHSt 2");
+      expect(routeField("An")).toHaveValue("EAL");
       expect(channelSelect()).toHaveDisplayValue("Telefon");
-      expect(chipRowScrollable("Von").scrollLeft).toBe(200);
-      expect(chipRowScrollable("An").scrollLeft).toBe(200);
-    });
-
-    it("keeps the fields for another Von open with their input", async () => {
-      setup({ onSubmit: failing() });
-
-      await userEvent.click(otherButton("Von"));
-      await userEvent.type(otherField("Von"), "Kreis");
-      await userEvent.type(textField(), "Deich hält");
-      await userEvent.click(submitButton());
-
-      expect(otherField("Von")).toHaveValue("Kreis");
     });
   });
 
@@ -280,10 +292,9 @@ describe("EntryForm", () => {
       async (typed, chosen, route) => {
         const { props } = setup();
 
-        await userEvent.click(chip(chosen, "EAL"));
+        await typeRoute(chosen, "EAL");
         await userEvent.type(textField(), "Deich hält");
-        await userEvent.click(otherButton(typed));
-        await userEvent.type(otherField(typed), `Kreis${STRG_ENTER}`);
+        await userEvent.type(routeField(typed), `Kreis${STRG_ENTER}`);
 
         expect(props.onSubmit).toHaveBeenCalledWith({
           text: "Deich hält",
@@ -293,12 +304,11 @@ describe("EntryForm", () => {
       },
     );
 
-    it("submits the suggestion marked in the field for another Von", async () => {
+    it("submits the suggestion marked in Von", async () => {
       const { props } = setup();
 
       await userEvent.type(textField(), "Deich hält");
-      await userEvent.click(otherButton("Von"));
-      await userEvent.type(otherField("Von"), `2{ArrowDown}${STRG_ENTER}`);
+      await userEvent.type(routeField("Von"), `2{ArrowDown}${STRG_ENTER}`);
 
       expect(props.onSubmit).toHaveBeenCalledWith(
         expect.objectContaining({ sender: "UHSt 2" }),
@@ -315,31 +325,20 @@ describe("EntryForm", () => {
   });
 
   describe("prefilled, as a correction", () => {
-    it("shows the text and Von, An and Weg chosen, their chips first", () => {
+    it("shows the text and Von, An and Weg", () => {
       setup(correcting({ sender: "Leitstelle", recipient: "UHSt 2" }));
 
       expect(textField()).toHaveValue("Deich hält");
-      expect(chipNames("Von")[0]).toBe("Leitstelle");
-      expect(chosenChips("Von")).toEqual(["Leitstelle"]);
-      expect(chipNames("An")[0]).toBe("UHSt 2");
-      expect(chosenChips("An")).toEqual(["UHSt 2"]);
+      expect(routeField("Von")).toHaveValue("Leitstelle");
+      expect(routeField("An")).toHaveValue("UHSt 2");
       expect(channelSelect()).toHaveDisplayValue("Funk");
-    });
-
-    it("keeps the unchosen prefilled chip first in its row", async () => {
-      setup(correcting({ sender: "Leitstelle" }));
-
-      await userEvent.click(chip("Von", "Leitstelle"));
-
-      expect(chipNames("Von")[0]).toBe("Leitstelle");
-      expect(chosenChips("Von")).toEqual([]);
     });
 
     it("submits a changed Von, An and Weg", async () => {
       const { props } = setup(correcting());
 
-      await userEvent.click(chip("Von", "UHSt 2"));
-      await userEvent.click(chip("An", "Leitstelle"));
+      await userEvent.clear(routeField("Von"));
+      await typeRoute("An", "Leitstelle");
       await userEvent.selectOptions(channelSelect(), "Persönlich");
       await userEvent.click(submitButton());
 
@@ -351,11 +350,8 @@ describe("EntryForm", () => {
       });
     });
 
-    it("shows a Von in another spelling on its chip, first and chosen, and submits the entry's spelling", async () => {
+    it("submits the entry's spelling of Von unchanged", async () => {
       const { props } = setup(correcting({ sender: "UHST 2" }));
-
-      expect(chipNames("Von")).toEqual(["UHSt 2", "EAL", "Leitstelle"]);
-      expect(chosenChips("Von")).toEqual(["UHSt 2"]);
 
       await userEvent.click(submitButton());
 
