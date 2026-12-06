@@ -16,7 +16,13 @@ import {
 } from "@mantine/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
@@ -60,6 +66,8 @@ export interface RecordEditorProps {
     recordId: string,
     incidentId: string | null,
   ) => Promise<ActionResult>;
+  /** Steht unter dem Kopf, etwa „An UHS ankündigen“ am Helfergerät. */
+  header?: ReactNode;
 }
 
 /** Abschluss oder Übergabe; mit dem Einsatz, nach dessen Abschluss gefragt wird. */
@@ -213,6 +221,8 @@ export function RecordEditor(props: RecordEditorProps) {
           </Button>
         </Group>
       </Group>
+
+      {props.header}
 
       {props.incidents.length > 0 || data.incident ? (
         <NativeSelect

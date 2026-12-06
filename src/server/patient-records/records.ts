@@ -1001,7 +1001,7 @@ async function placementsOf(
  * Sperrt ein Protokoll des Geräts zum Schreiben und prüft, was das Gerät
  * darf. Nur in einer Transaktion auf `pdb`.
  */
-async function lockForDevice(
+export async function lockForDevice(
   tx: Queryable,
   device: PatientDevice,
   recordId: string,

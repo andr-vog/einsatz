@@ -4,14 +4,17 @@ import { DeviceShell } from "@/patient-records/DeviceShell";
 import { RecordEditor } from "@/patient-records/RecordEditor";
 import { AddendumForm, RecordView } from "@/patient-records/RecordView";
 import { toRecordData } from "@/patient-records/record-data";
+import { currentAnnouncement } from "@/server/patient-records/announcements";
 import { deviceLabel } from "@/server/patient-records/patient-devices";
 import {
   patientContext,
   patientDevicePage,
 } from "@/server/patient-records/patient-session";
 import { readRecord } from "@/server/patient-records/records";
+import { AnnouncePanel } from "@/uhs/AnnouncePanel";
 import {
   addRecordAddendumAction,
+  announceRecordAction,
   closeIncidentAction,
   closeRecordAction,
   handOverRecordAction,
@@ -20,6 +23,7 @@ import {
   lockDeviceAction,
   saveRecordValuesAction,
   unlockDeviceAction,
+  withdrawAnnouncementAction,
 } from "../actions";
 
 /**
@@ -48,6 +52,12 @@ export default async function PatientenProtokollPage({
     ? await readRecord(patientContext(), { kind: "device", device }, Number(nr))
     : null;
   const data = detail && toRecordData(detail);
+  // Ein Helfer kündigt sein offenes Protokoll einer UHS an (Spezifikation 22).
+  const announcing = device.kind === "helfer" && data?.access.write;
+  const announcement =
+    announcing && data
+      ? await currentAnnouncement(patientContext().pdb, data.id)
+      : null;
   return (
     <DeviceShell
       deviceLabel={deviceLabel(device)}
@@ -75,6 +85,22 @@ export default async function PatientenProtokollPage({
             device.kind === "helfer" ? closeIncidentAction : undefined
           }
           onLinkIncident={linkRecordIncidentAction}
+          header={
+            announcing && (
+              <AnnouncePanel
+                recordId={data.id}
+                stations={page.stations}
+                current={
+                  announcement && {
+                    stationId: announcement.stationId,
+                    expectedAt: announcement.expectedAt?.toISOString() ?? null,
+                  }
+                }
+                onAnnounce={announceRecordAction}
+                onWithdraw={withdrawAnnouncementAction}
+              />
+            )
+          }
         />
       ) : (
         <RecordView data={data} variant="voll" now={new Date()}>

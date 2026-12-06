@@ -4,6 +4,7 @@ import { DeviceShell } from "@/patient-records/DeviceShell";
 import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
 import { getDb } from "@/server/db/pg";
+import { listAnnouncements } from "@/server/patient-records/announcements";
 import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
 import { deviceLabel } from "@/server/patient-records/patient-devices";
 import {
@@ -13,7 +14,7 @@ import {
 import { uhsBoard } from "@/server/patient-records/placements";
 import { listRecords } from "@/server/patient-records/records";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
-import { toBoardItem } from "@/uhs/board-item";
+import { toAnnouncedItem, toBoardItem } from "@/uhs/board-item";
 import { UhsBoard } from "@/uhs/UhsBoard";
 import {
   createHelperCodeAction,
@@ -91,11 +92,9 @@ async function uhsBoardOf(frameOperationId: string, stationId: string) {
   const sections = (await listUhsSections(getDb(), frameOperationId)).filter(
     (s) => s.stationId === stationId,
   );
-  const records = await uhsBoard(
-    patientContext().pdb,
-    frameOperationId,
-    stationId,
-  );
+  const pdb = patientContext().pdb;
+  const records = await uhsBoard(pdb, frameOperationId, stationId);
+  const announced = await listAnnouncements(pdb, frameOperationId, stationId);
   return {
     numbers: records.map((r) => r.number),
     node: (
@@ -107,6 +106,7 @@ async function uhsBoardOf(frameOperationId: string, stationId: string) {
           color,
         }))}
         records={records.map(toBoardItem)}
+        announced={announced.map(toAnnouncedItem)}
         hrefBase="/patienten/"
         onPlace={placeRecordAction}
         onAdmit={admitToSectionAction}

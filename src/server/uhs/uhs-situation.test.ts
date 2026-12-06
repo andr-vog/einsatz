@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { announceRecord } from "@/server/patient-records/announcements";
 import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { placeRecord } from "@/server/patient-records/placements";
 import { createRecord } from "@/server/patient-records/records";
@@ -7,6 +8,7 @@ import { createStation } from "@/server/strength/stations";
 import { freshDb } from "@/test/db";
 import {
   aUhs,
+  signInHelperDevice,
   signInUhsDevice,
   testPatientContext,
 } from "@/test/patient-device";
@@ -33,6 +35,15 @@ describe("loadUhsOccupancy", () => {
       (s) => s.stationId === uhs1 && s.name === "Behandlung liegend",
     );
     await placeRecord(ctx, device, a.id, liegend?.id ?? "");
+    const helper = await findPatientDevice(
+      db,
+      await signInHelperDevice(db, op.id),
+    );
+    if (!helper) throw new Error("kein Gerät");
+    const coming = await createRecord(ctx, helper, {
+      kind: "einfaches-ereignis",
+    });
+    await announceRecord(ctx, helper, coming.id, { stationId: uhs1 });
 
     const occupancy = await loadUhsOccupancy(db, db, op.id);
 
@@ -40,6 +51,7 @@ describe("loadUhsOccupancy", () => {
     expect(occupancy.get(uhs1)).toMatchObject({
       name: "UHS 1",
       patients: 2,
+      announced: 1,
       entrance: 1,
       sections: expect.arrayContaining([
         { name: "Behandlung liegend", count: 1, places: 4 },

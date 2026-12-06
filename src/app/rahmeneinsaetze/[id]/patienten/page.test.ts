@@ -39,6 +39,7 @@ import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { announceRecord } from "@/server/patient-records/announcements";
 import {
   findPatientDevice,
   type PatientDevice,
@@ -193,6 +194,27 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     expect(board.props.hrefBase).toBe(`/rahmeneinsaetze/${op.id}/patienten/`);
     expect(board.props.onPlace).toBeUndefined();
     expect(board.props.manage).toBeDefined();
+  });
+
+  it("shows the Führung the patients announced at each UHS", async () => {
+    await actAs("fuehrung");
+    const { op, stationId } = await aFrameOperationWithRecord();
+    const helper = await findPatientDevice(
+      db,
+      await signInHelperDevice(db, op.id),
+    );
+    if (!helper) throw new Error("kein Gerät");
+    const ctx = testPatientContext(db, state.keys as never);
+    const { id } = await createRecord(ctx, helper, {
+      kind: "einfaches-ereignis",
+    });
+    await announceRecord(ctx, helper, id, { stationId, minutes: 10 });
+
+    const [board] = boardsOf((await visit(op.id)).props);
+
+    expect(board.props.announced).toMatchObject([
+      { number: 2, kindLabel: "Einfaches Ereignis", source: "Helfer 2" },
+    ]);
   });
 
   it("offers the Führung no Ablage while the Rahmeneinsatz runs", async () => {

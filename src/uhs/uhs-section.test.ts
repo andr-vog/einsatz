@@ -70,6 +70,9 @@ describe("UHS im Lagebild", () => {
   it("summarises a UHS for the map and lists its sections", () => {
     expect(uhsSummary(view)).toBe("7 Patienten · 3 Plätze frei");
     expect(uhsSummary({ ...view, sections: [] })).toBe("7 Patienten");
+    expect(uhsSummary({ ...view, announced: 2 })).toBe(
+      "7 Patienten · 2 angekündigt · 3 Plätze frei",
+    );
     expect(uhsSectionsLine(view)).toBe(
       "Eingang 1 · Sichtung 2 · Liegend 3/4 · Sitzend 1/3",
     );

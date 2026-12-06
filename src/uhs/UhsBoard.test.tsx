@@ -46,6 +46,41 @@ describe("UhsBoard", () => {
     );
   });
 
+  it("shows announced patients first, with vehicle and times, not as a link", () => {
+    render(
+      <UhsBoard
+        sections={sections}
+        records={records}
+        announced={[
+          {
+            id: "r9",
+            number: 20,
+            kindLabel: "Patientenprotokoll",
+            source: "RTW 1/83-1",
+            announcedAt: "2026-12-06T10:42:00Z",
+            expectedAt: "2026-12-06T10:52:00Z",
+          },
+        ]}
+        hrefBase="/patienten/"
+      />,
+    );
+    const announced = column("Angekündigt");
+    expect(within(announced).getByText("P 20")).toBeInTheDocument();
+    expect(
+      within(announced).getByText(
+        "RTW 1/83-1 · gemeldet 11:42 · Eintreffen ca. 11:52",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /P 20/ })).toBeNull();
+  });
+
+  it("leaves out „Angekündigt“ while no one is announced", () => {
+    render(
+      <UhsBoard sections={sections} records={records} hrefBase="/patienten/" />,
+    );
+    expect(screen.queryByTestId("bereich-Angekündigt")).toBeNull();
+  });
+
   it("offers no moving and no management when only reading", () => {
     render(
       <UhsBoard sections={sections} records={records} hrefBase="/patienten/" />,

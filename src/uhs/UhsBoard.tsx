@@ -20,6 +20,7 @@ import { type DragEvent, useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { recordLabel } from "@/patient-records/closures";
+import { timeOfDay } from "@/patient-records/record-format";
 import {
   UhsSectionsEditor,
   type UhsSectionsEditorProps,
@@ -49,9 +50,22 @@ export interface BoardItem {
   sectionId: string | null;
 }
 
+/** Ein angekündigter Patient: noch nicht in der UHS, nur zur Vorbereitung. */
+export interface AnnouncedItem {
+  id: string;
+  number: number;
+  kindLabel: string;
+  /** Wer meldet: Funkrufname des Fahrzeugs oder „Helfer 3“. */
+  source: string;
+  announcedAt: string;
+  expectedAt: string | null;
+}
+
 export interface UhsBoardProps {
   sections: BoardSection[];
   records: BoardItem[];
+  /** Angekündigte Patienten (Spezifikation 22, Etappe 3). */
+  announced?: AnnouncedItem[];
   /** Wohin ein Klick auf einen Patienten führt: davor, dann die Nummer. */
   hrefBase: string;
   /** Verlegen; ohne nur lesen (Führung, ELW). */
@@ -124,6 +138,7 @@ export function UhsBoard(props: UhsBoardProps) {
     if (record && record.sectionId !== sectionId) place(recordId, sectionId);
   };
 
+  const announced = props.announced ?? [];
   const columns = [
     { id: ENTRANCE, name: "Eingang", places: null, color: null },
     ...props.sections,
@@ -143,6 +158,39 @@ export function UhsBoard(props: UhsBoardProps) {
       </Group>
       <ErrorAlert error={error} onClose={() => setError(null)} />
       <SimpleGrid cols={{ base: 1, xs: 2, sm: 3 }}>
+        {announced.length > 0 && (
+          <Paper
+            withBorder
+            p="xs"
+            data-testid="bereich-Angekündigt"
+            style={{ borderStyle: "dashed" }}
+          >
+            <Stack gap="xs">
+              <Group justify="space-between" wrap="nowrap" gap="xs">
+                <Text fw={600} size="sm">
+                  Angekündigt
+                </Text>
+                <Badge variant="light" color="blue" style={{ flexShrink: 0 }}>
+                  {announced.length}
+                </Badge>
+              </Group>
+              {announced.map((item) => (
+                <Paper key={item.id} withBorder p={6}>
+                  <Text fw={700}>{recordLabel(item.number)}</Text>
+                  <Text size="xs" c="dimmed">
+                    {item.kindLabel}
+                  </Text>
+                  <Text size="xs">
+                    {`${item.source} · gemeldet ${timeOfDay(item.announcedAt)}`}
+                    {item.expectedAt
+                      ? ` · Eintreffen ca. ${timeOfDay(item.expectedAt)}`
+                      : ""}
+                  </Text>
+                </Paper>
+              ))}
+            </Stack>
+          </Paper>
+        )}
         {columns.map((column) => {
           const sectionId = column.id === ENTRANCE ? null : column.id;
           const records = props.records.filter(

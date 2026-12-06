@@ -80,6 +80,11 @@ function renderEditor(overrides: Partial<RecordEditorProps> = {}) {
 }
 
 describe("RecordEditor", () => {
+  it("shows its header below the head", () => {
+    renderEditor({ header: <p>An UHS ankündigen</p> });
+    expect(screen.getByText("An UHS ankündigen")).toBeInTheDocument();
+  });
+
   it("saves each changed field with the version the device knew, then the new one", async () => {
     const props = renderEditor();
     const field = screen.getByLabelText("Beschwerden");
