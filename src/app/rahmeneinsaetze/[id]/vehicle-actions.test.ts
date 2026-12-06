@@ -60,6 +60,7 @@ const {
   returnVehicleToPoolAction,
   setVehicleCrewAction,
   setVehicleStatusAction,
+  crewFromAssignmentsAction,
 } = actions;
 
 const FOREIGN = {
@@ -198,6 +199,11 @@ expectBadCallsRejected(
         ),
       ),
     ],
+    crewFromAssignmentsAction: [
+      rejects("a non-UUID ID", INVALID_ID, () =>
+        crewFromAssignmentsAction(NOT_A_UUID),
+      ),
+    ],
     linkVehicleSymbolAction: [
       rejects("a non-UUID ID", "Das Fahrzeug ist nicht eingesetzt.", (f) =>
         linkVehicleSymbolAction(NOT_A_UUID, f.symbolId),
@@ -297,6 +303,7 @@ expectForeignObjectsRejected(
     requestSpeechAction: "takes no Rahmeneinsatz-ID",
     acknowledgeSpeechRequestAction: "takes no Rahmeneinsatz-ID",
     setVehicleCrewAction: "takes no Rahmeneinsatz-ID",
+    crewFromAssignmentsAction: "takes no Rahmeneinsatz-ID",
     linkVehicleSymbolAction: "takes no Rahmeneinsatz-ID",
     createVehicleSymbolAction: "takes no Rahmeneinsatz-ID",
     assignVehicleAction: "takes no Rahmeneinsatz-ID",
@@ -443,6 +450,7 @@ describe("vehicle actions", () => {
           subLeaders: 1,
           crew: 2,
         }),
+      () => crewFromAssignmentsAction(deployed.id),
     ]) {
       await expect(call()).rejects.toMatchObject({
         redirectTo: "/uebersicht",

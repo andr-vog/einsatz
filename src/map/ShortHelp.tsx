@@ -70,6 +70,15 @@ export const SHORT_HELP: Record<
       "„Abschnitte …“ gliedert die Einsätze, etwa nach Ort.",
     ],
   },
+  einteilung: {
+    title: "Einteilung",
+    points: [
+      "Wer über den Registrierungs-QR kommt oder hier eingetragen wird, steht unter „Anwesend“.",
+      "⋯ an der Person: einteilen in Führung, Fahrzeug, Trupp, UHS oder Bereitstellungsraum, mit Funktion und Stärke.",
+      "Die Besatzung eines Fahrzeugs folgt seiner Einteilung; von Hand geändert bleibt sie, bis „aus Einteilung übernehmen“.",
+      "Jede Einteilung und jeder Wechsel steht im technischen Einsatzprotokoll.",
+    ],
+  },
   staging: {
     title: "Bereitstellung",
     points: [

@@ -9,6 +9,10 @@ import {
   type FrameOperationKind,
   getFrameOperation,
 } from "@/server/frame-operations/frame-operations";
+import {
+  type AssignmentRecord,
+  assignmentHistory,
+} from "@/server/helfer/assignments";
 import { listIncidents } from "@/server/incidents/incidents";
 import {
   type JournalEntry,
@@ -129,6 +133,8 @@ export interface ArchiveContent {
   uhs: ArchiveUhs[];
   /** Die Fahrzeugspuren, nach Bezeichnung; leer ohne Traccar. */
   tracks: Track[];
+  /** Alle Einteilungen, auch beendete, nach Beginn (Spezifikation 24). */
+  assignments: AssignmentRecord[];
   log: { occurredAt: Date; actor: string | null; text: string }[];
 }
 
@@ -282,6 +288,7 @@ async function collectContent(
     stagingRooms,
     uhs,
     tracks: await listTracks(db, frameOperationId),
+    assignments: await assignmentHistory(db, frameOperationId),
     log: withLog
       ? (await listLogEntries(db, frameOperationId)).map((e) => ({
           occurredAt: e.occurredAt,

@@ -1,6 +1,6 @@
 # 24 Persönliche Zugänge und Einteilung
 
-**Status:** entschieden (Andreas, 06.12.2026: alle Fragen). Umsetzung in vier Etappen, beginnend mit Migration 085. Etappe 1 umgesetzt.
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen). Umsetzung in vier Etappen, beginnend mit Migration 085. Etappe 1 umgesetzt. Etappe 2 in drei Schritten: 2a Einteilung (Migration 086: Einteilungstafel als Reiter „Einteilung“, Trupps, Besatzung aus der Einteilung, Namen an Fahrzeug/UHS/BR, Einteilungsliste im Archiv) umgesetzt; 2b Rechte aus der Einteilung und 2c Rollenmodell folgen.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Rolle, Mitarbeit, Zuweisung, Eingesetztes Fahrzeug, Besatzung, Stelle, UHS, Bereitstellungsraum, Raumgerät, UHS-Gerät, Helfergerät, Ansichtslink). Bezug: Spezifikation 02 (Rollen, 2FA, Passkeys, Einrichtungslink), 03 (Ansichtslinks), 04 (Helfer-Zugang per QR, zurückgestellt; wird hiermit abgelöst), 06 (Besatzung), 15 (Dienstvorbereitung), 18 (Hauptfenster), 19 (Raumgerät), 20 (UHS- und Helfergerät, Helfer über das Fahrzeug), 22 (UHS-Modul), 23 (Dashboard, Etappe 3 Anzeigegerät).
 

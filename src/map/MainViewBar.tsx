@@ -7,6 +7,7 @@ import {
   IconMap,
   IconNotebook,
   IconTruckLoading,
+  IconUserCheck,
   IconUsersGroup,
 } from "@tabler/icons-react";
 import "./main-view-bar.css";
@@ -17,7 +18,8 @@ export type MainView =
   | "strength"
   | "vehicles"
   | "incidents"
-  | "staging";
+  | "staging"
+  | "einteilung";
 
 const ITEMS: { view: MainView; label: string; Icon: typeof IconMap }[] = [
   { view: "map", label: "Lagekarte", Icon: IconMap },
@@ -27,6 +29,8 @@ const ITEMS: { view: MainView; label: string; Icon: typeof IconMap }[] = [
   { view: "incidents", label: "Einsätze", Icon: IconAlertTriangle },
   // Nur als Reiter im Raster und nur, wenn es einen Bereitstellungsraum gibt.
   { view: "staging", label: "Bereitstellung", Icon: IconTruckLoading },
+  // Nur für Admin und Führung (Spezifikation 24).
+  { view: "einteilung", label: "Einteilung", Icon: IconUserCheck },
 ];
 
 export function MainViewBar({
@@ -35,6 +39,7 @@ export function MainViewBar({
   newEtbEntries,
   withoutIncidents = false,
   withoutMap = false,
+  withAssignment = false,
   views,
 }: {
   activeView: MainView;
@@ -44,12 +49,17 @@ export function MainViewBar({
   withoutIncidents?: boolean;
   /** Steht die Karte in einem eigenen Kartenfenster, fehlt „Lagekarte“. */
   withoutMap?: boolean;
+  /** Ob es die Einteilung gibt (nur Admin und Führung). */
+  withAssignment?: boolean;
   /** Nur diese Ansichten, etwa als Reiter im Raster des Hauptfensters. */
   views?: MainView[];
 }) {
   const items = ITEMS.filter(
     (item) =>
-      (views ? views.includes(item.view) : item.view !== "staging") &&
+      (views
+        ? views.includes(item.view)
+        : item.view !== "staging" &&
+          (withAssignment || item.view !== "einteilung")) &&
       !(withoutIncidents && item.view === "incidents") &&
       !(withoutMap && item.view === "map"),
   );
