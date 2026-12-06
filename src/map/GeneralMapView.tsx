@@ -1,19 +1,28 @@
 "use client";
 
 import {
+  Alert,
   Badge,
   Box,
   Button,
   Group,
   Indicator,
   Menu,
+  Modal,
   Text,
   Title,
 } from "@mantine/core";
-import { IconChevronDown, IconHome } from "@tabler/icons-react";
+import { IconChevronDown, IconHome, IconInfoCircle } from "@tabler/icons-react";
 import Link from "next/link";
+import { useState } from "react";
+import type { ActionResult } from "@/app/action-result";
 import { IconButton } from "@/app/IconButton";
 import type { RunningFrameOperation } from "@/app/StartPage";
+import type { LocateResult } from "@/incidents/IncidentForm";
+import {
+  type NewSingleIncident,
+  NewSingleIncidentForm,
+} from "@/incidents/NewSingleIncidentForm";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 import type { MapAdapterFactory } from "./adapter";
 import type { LocationServices, What3WordsResult } from "./location-services";
@@ -21,7 +30,7 @@ import { SearchBar } from "./SearchBar";
 import { SituationMap } from "./SituationMap";
 import { useMapFocus } from "./useMapFocus";
 import { useMapSearch } from "./useMapSearch";
-import { FALLBACK_VIEW, type MapView } from "./view";
+import { FALLBACK_VIEW, type LatLng, type MapView } from "./view";
 
 /** Unter diesem Schlüssel merkt sich der Browser den letzten Ausschnitt. */
 export const GENERAL_MAP_KEY = "lagekarte";
@@ -39,13 +48,20 @@ export interface GeneralMapViewProps {
   onGeocode: (query: string) => Promise<GeoHit[]>;
   /** What3Words und Rückwärtssuche; `what3words` ohne W3W_API_KEY `null`. */
   locationServices: LocationServices;
+  /** „Einsatz anlegen“, nur für Admin und Führung. */
+  newIncident?: {
+    onCreate: (incident: NewSingleIncident) => Promise<ActionResult>;
+    onLocate: (address: string) => Promise<LocateResult>;
+  } | null;
   factory?: MapAdapterFactory;
 }
 
 /**
  * Die Lagekarte ohne Rahmeneinsatz, die Startseite: Karte mit Kartenstilen,
- * Suche und Standortanzeige, aber ohne Einsatzobjekte. Oben geht es in die
- * laufenden Einsätze und zur Übersicht.
+ * Suche (Adressen, Koordinaten, What3Words) und Standortanzeige, aber ohne
+ * Einsatzobjekte. Oben geht es in die laufenden Einsätze und zur Übersicht;
+ * ist keiner eröffnet, sagt die Karte das. Admin und Führung legen hier
+ * einen Einsatz an, auch an einem Punkt der Karte.
  */
 export function GeneralMapView({
   running,
@@ -55,8 +71,13 @@ export function GeneralMapView({
   hasAdminNotices,
   onGeocode,
   locationServices,
+  newIncident = null,
   factory,
 }: GeneralMapViewProps) {
+  // Offen ist der Dialog „Einsatz anlegen“, mit dem Punkt der Karte oder ohne.
+  const [creating, setCreating] = useState<{ at?: LatLng } | null>(null);
+  const noneActive = !running.some((o) => o.status === "active");
+  const planned = running.filter((o) => o.status === "planned").length;
   const defaultView = organizationDefaultView ?? FALLBACK_VIEW;
   const { focusTarget, jumpTo, returnToDefaultView } = useMapFocus(defaultView);
   const resolveWhat3Words: ((w: string) => Promise<What3WordsResult>) | null =
@@ -96,6 +117,29 @@ export function GeneralMapView({
           </Indicator>
         </Group>
       </Group>
+      {noneActive && (
+        <Alert
+          role="status"
+          color="blue"
+          radius={0}
+          py={6}
+          icon={<IconInfoCircle size={18} />}
+          style={{ flexShrink: 0 }}
+        >
+          <Group gap="sm" justify="space-between" wrap="wrap">
+            <Text size="sm">
+              Aktuell ist kein Einsatz eröffnet.
+              {planned > 0 &&
+                ` ${planned === 1 ? "Einer ist" : `${planned} sind`} in Vorbereitung.`}
+            </Text>
+            {newIncident && (
+              <Button size="compact-sm" onClick={() => setCreating({})}>
+                Einsatz anlegen
+              </Button>
+            )}
+          </Group>
+        </Alert>
+      )}
       <Box component="main" pos="relative" style={{ flex: 1, minHeight: 0 }}>
         <SituationMap
           readOnly
@@ -106,6 +150,9 @@ export function GeneralMapView({
           focusTarget={focusTarget}
           searchHit={search.searchHit}
           locationServices={locationServices}
+          onCreateIncidentAt={
+            newIncident ? (at) => setCreating({ at }) : undefined
+          }
           factory={factory}
         />
         <Box
@@ -141,6 +188,22 @@ export function GeneralMapView({
           <IconHome size={22} />
         </IconButton>
       </Box>
+      {newIncident && (
+        <Modal
+          opened={creating !== null}
+          onClose={() => setCreating(null)}
+          title="Einsatz anlegen"
+        >
+          {creating && (
+            <NewSingleIncidentForm
+              onCreate={newIncident.onCreate}
+              onLocate={newIncident.onLocate}
+              onCancel={() => setCreating(null)}
+              initialPosition={creating.at}
+            />
+          )}
+        </Modal>
+      )}
     </Box>
   );
 }
@@ -151,13 +214,7 @@ function FrameOperationSwitch({
 }: {
   running: RunningFrameOperation[];
 }) {
-  if (running.length === 0) {
-    return (
-      <Text size="sm" c="dimmed">
-        Kein Einsatz läuft
-      </Text>
-    );
-  }
+  if (running.length === 0) return null;
   const active = running.filter((o) => o.status === "active");
   const planned = running.filter((o) => o.status === "planned");
   return (
