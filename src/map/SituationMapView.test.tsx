@@ -476,6 +476,53 @@ describe("SituationMapView", () => {
     );
   });
 
+  describe("the Fahrzeugspuren", () => {
+    const TRACK = {
+      mapSymbolId: "s1",
+      traccarDeviceId: 7,
+      label: "RK 83/1",
+      points: [
+        { lat: 48.9, lng: 9.2, at: "2026-12-06T10:00:00.000Z" },
+        { lat: 48.91, lng: 9.2, at: "2026-12-06T10:05:00.000Z" },
+      ],
+    };
+
+    it("draws them in their colours once switched on in the Ebenen panel", async () => {
+      const fetcher = vi.fn(async () => Response.json([TRACK]));
+      vi.stubGlobal("fetch", fetcher);
+      try {
+        const view = renderMapView({ shownPanel: "layers" });
+        expect(fetcher).not.toHaveBeenCalled();
+
+        await userEvent.click(
+          screen.getByRole("switch", { name: "Spuren auf der Karte zeigen" }),
+        );
+
+        await waitFor(() =>
+          expect(view.adapter.setTracks).toHaveBeenLastCalledWith([
+            {
+              id: "s1",
+              color: "#1f77b4",
+              points: [
+                { lat: 48.9, lng: 9.2, at: new Date(TRACK.points[0].at) },
+                { lat: 48.91, lng: 9.2, at: new Date(TRACK.points[1].at) },
+              ],
+            },
+          ]),
+        );
+        expect(fetcher).toHaveBeenCalledWith("/rahmeneinsaetze/op-x/spuren");
+        expect(screen.getByText("RK 83/1")).toBeVisible();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("offers the GPX download only to who may manage Traccar", () => {
+      renderMapView({ shownPanel: "layers" });
+      expect(screen.queryByRole("link", { name: /GPX/ })).toBeNull();
+    });
+  });
+
   describe("editing a Bild-Overlay", () => {
     const FAILED = { error: "Bild-Overlay nicht gefunden." };
     const MOVED = { ...anImageOverlay.placement, scaleM: 800 };

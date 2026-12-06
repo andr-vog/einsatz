@@ -71,6 +71,10 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 - **Fahrzeugortung ausschließlich über einen eigenen
   [Traccar](https://www.traccar.org/)-Server**: Ein Kartenzeichen folgt einem
   Traccar-Gerät; Smartphones melden bei Bedarf über die Traccar-Client-App.
+- **Fahrzeugspuren**: Die App hält den Weg jedes Kartenzeichens mit Tracker
+  selbst fest (ein Punkt je 25 m oder 5 Minuten), zeigt ihn auf Wunsch auf der
+  Lagekarte, nimmt ihn als Skizze in Archiv und Zwischenstand auf und bietet
+  ihn Führung und Admin als GPX an.
 - **Rollen**: Admin (Nutzerverwaltung, Systemprotokoll und alles Übrige),
   Führung (alle Rahmeneinsätze, Stammdaten), Mitarbeit (ETB, Stärke, Lagekarte und
   Fahrzeugstatus, nur in zugewiesenen Rahmeneinsätzen) und Einsatzleiter mobil (nur die Mobilansicht

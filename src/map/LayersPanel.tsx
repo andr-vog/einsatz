@@ -9,10 +9,12 @@ import type {
   WorkspaceImageOverlay,
   WorkspaceKmlOverlay,
 } from "./SituationMapView";
+import { TracksPanel, type TracksPanelProps } from "./TracksPanel";
 import type { ImageOverlayEditing } from "./useImageOverlayEditing";
 
-/** Das Ebenen-Panel der Lagekarte: KML-Ebenen und Bild-Overlays. */
+/** Das Ebenen-Panel der Lagekarte: Fahrzeugspuren, KML-Ebenen und Bild-Overlays. */
 export function LayersPanel({
+  tracks,
   kmlOverlays,
   onAddKmlFile,
   onAddKmlUrl,
@@ -26,6 +28,7 @@ export function LayersPanel({
   onEditImage,
   imageEditing,
 }: {
+  tracks: TracksPanelProps;
   kmlOverlays: WorkspaceKmlOverlay[];
   onAddKmlFile: (name: string, content: string) => Promise<ActionResult>;
   onAddKmlUrl: (name: string, url: string) => Promise<ActionResult>;
@@ -52,6 +55,7 @@ export function LayersPanel({
   const { editingImage } = imageEditing;
   return (
     <Stack>
+      <TracksPanel {...tracks} />
       <KmlPanel
         overlays={kmlOverlays}
         onAddFile={onAddKmlFile}

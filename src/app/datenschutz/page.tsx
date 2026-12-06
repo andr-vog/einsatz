@@ -240,12 +240,14 @@ export default function DatenschutzPage() {
           </Text>
           <Text>
             Ist einem Kartenzeichen ein GPS-Tracker (Traccar) zugeordnet, zeigt
-            es die zuletzt gemeldete Position mit ihrem Zeitpunkt; frühere
-            Positionen speichert die Anwendung nicht. Ein Smartphone in einem
-            Bereitstellungsraum („Raumgerät“) meldet sich ohne Nutzerkonto per
-            QR-Code an. Gespeichert werden nur Hashes von Code und Sitzung, die
-            laufende Nummer des Geräts, wer den Code erzeugt hat und wann das
-            Gerät angemeldet und zuletzt genutzt wurde. Das Cookie
+            es die zuletzt gemeldete Position mit ihrem Zeitpunkt. Den Weg hält
+            die Anwendung als Fahrzeugspur fest (ein Punkt je 25 m Bewegung,
+            sonst alle fünf Minuten) und nimmt ihn in den Einsatzbericht auf;
+            die Spur wird wie der Rahmeneinsatz aufbewahrt. Ein Smartphone in
+            einem Bereitstellungsraum („Raumgerät“) meldet sich ohne Nutzerkonto
+            per QR-Code an. Gespeichert werden nur Hashes von Code und Sitzung,
+            die laufende Nummer des Geräts, wer den Code erzeugt hat und wann
+            das Gerät angemeldet und zuletzt genutzt wurde. Das Cookie
             „__Secure-einsatz_raum“ (httpOnly, nur über HTTPS) hält die
             Anmeldung höchstens sieben Tage; nach zwölf Stunden ohne Nutzung ist
             das Gerät abgemeldet.

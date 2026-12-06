@@ -6,6 +6,7 @@ import type { ActionResult } from "@/app/action-result";
 import { useNotifyingActionRunner } from "@/app/useNotifyingActionRunner";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 import type { KmlSourceType } from "@/server/kml/kml-overlays";
+import { trackColor } from "@/tracks/track";
 import { AdvancedSymbolForm } from "./AdvancedSymbolForm";
 import { AreaEditorModal } from "./AreaEditorModal";
 import { AreasPanel } from "./AreasPanel";
@@ -38,6 +39,7 @@ import { useMapFocus } from "./useMapFocus";
 import { useMapMode } from "./useMapMode";
 import { useMapSearch } from "./useMapSearch";
 import { useSymbolPlacement } from "./useSymbolPlacement";
+import { useTracks } from "./useTracks";
 import type { LatLng, MapView, ViewExtent } from "./view";
 
 export const MAP_LOADING = "Die Karte lädt noch. Bitte erneut versuchen.";
@@ -197,6 +199,22 @@ export function SituationMapView({
   /** Schloss in den Kartenknöpfen; ohne gibt es keines. */
   onToggleLock?: () => void;
 }) {
+  const [tracksShown, setTracksShown] = useState(false);
+  // Die Kartenzeichen ändern sich mit jeder Position: Anlass, die Spuren neu zu holen.
+  const tracks = useTracks(frameOperationId, tracksShown, symbols);
+  const coloredTracks = useMemo(
+    () => tracks.map((track, i) => ({ ...track, color: trackColor(i) })),
+    [tracks],
+  );
+  const trackSpecs = useMemo(
+    () =>
+      coloredTracks.map((t) => ({
+        id: t.mapSymbolId,
+        color: t.color,
+        points: t.points,
+      })),
+    [coloredTracks],
+  );
   const { run: runMapAction, closeError: closeMapError } =
     useNotifyingActionRunner(SITUATION_MAP);
   const mode = useMapMode({ onTransition: closeMapError });
@@ -314,6 +332,7 @@ export function SituationMapView({
             drawShape={drawShape}
             onDrawComplete={areaFlows.handleDrawComplete}
             kmlOverlays={kmlOverlays}
+            tracks={trackSpecs}
             imageOverlays={imageOverlays}
             editingImageId={editingImageId}
             onEditImagePlacement={imageEditing.saveImagePlacement}
@@ -388,6 +407,14 @@ export function SituationMapView({
             )}
             {shownPanel === "layers" && (
               <LayersPanel
+                tracks={{
+                  shown: tracksShown,
+                  onToggle: setTracksShown,
+                  tracks: coloredTracks,
+                  gpxUrl: traccar
+                    ? `/rahmeneinsaetze/${frameOperationId}/spuren/gpx`
+                    : null,
+                }}
                 kmlOverlays={kmlOverlays}
                 onAddKmlFile={onAddKmlFile}
                 onAddKmlUrl={onAddKmlUrl}

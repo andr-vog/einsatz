@@ -296,6 +296,24 @@ describe("SituationMap", () => {
     );
   });
 
+  it("shows exactly the Fahrzeugspuren it is given", async () => {
+    const track = {
+      id: "s1",
+      color: "#1f77b4",
+      points: [
+        { lat: 1, lng: 2 },
+        { lat: 3, lng: 4 },
+      ],
+    };
+    const { adapter, update } = renderMap({ tracks: [track] });
+    await waitFor(() =>
+      expect(adapter.setTracks).toHaveBeenCalledWith([track]),
+    );
+
+    update({ tracks: [] });
+    await waitFor(() => expect(adapter.setTracks).toHaveBeenLastCalledWith([]));
+  });
+
   it("reconciles image overlays: sets each with placement and visibility, removes when gone", async () => {
     const placement = {
       centerLat: 53.5,
