@@ -295,7 +295,8 @@ EOF
 DATABASE_URL=postgres://einsatz_app:$APP_DB_PASSWORD@db:5432/einsatz?$tls_opts
 MIGRATION_DATABASE_URL=postgres://einsatz:$POSTGRES_PASSWORD@db:5432/einsatz?$tls_opts
 # Patientenprotokoll erst nach Klärung mit dem Datenschutzbeauftragten
-# einschalten (Zeile ohne # davor). Dann gilt der zweite Faktor für alle.
+# einschalten, mit deploy/patientenprotokoll-einschalten.sh (prüft TLS und
+# die externe Sicherung der Schlüssel). Dann gilt der zweite Faktor für alle.
 #PATIENT_DATABASE_URL=postgres://einsatz_patient:$PATIENT_DB_PASSWORD@db:5432/einsatz?$tls_opts
 
 # Erster Admin; die erste Anmeldung verlangt ein neues Passwort. Danach
@@ -363,4 +364,6 @@ Nächste Schritte:
        cd $INFRA_DIR && docker compose up -d
        cd $APP_DIR && docker compose -f compose.prod.yaml build
        docker compose -f compose.prod.yaml up -d --wait
+  4. Externe Sicherung auf eine Hetzner Storage Box:
+       bash $APP_DIR/deploy/extern-sichern.sh einrichten --storagebox u…
 EOF

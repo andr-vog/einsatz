@@ -521,12 +521,93 @@ der Datenbank; `run --rm` startet dafür einen Container und räumt ihn danach
 weg. Das Volume `backups` hängt nur an diesem Dienst, nicht an der App.
 
 Mit `17 * * * *` im cron des Hosts und `BACKUP_KEEP=48` liegen die letzten zwei
-Tage stündlich vor. **Die Sicherungen gehören zusätzlich weg vom Server**
-(z. B. restic oder rsync auf ein anderes System; das Volume liegt unter
-`/var/lib/docker/volumes/einsatz_backups/_data`): Ein Backup auf derselben
-Platte hilft nicht, wenn der Server ausfällt. Die Sicherungen sind
-verschlüsselt; ein Werkzeug, das zusätzlich verschlüsselt (restic tut das
-immer), schadet trotzdem nicht.
+Tage stündlich vor. **Die Sicherungen gehören zusätzlich weg vom Server**:
+Ein Backup auf derselben Platte hilft nicht, wenn der Server ausfällt.
+
+#### Externe Sicherung (Hetzner Storage Box)
+
+[deploy/extern-sichern.sh](deploy/extern-sichern.sh) schiebt stündlich (cron,
+`:47`, eine halbe Stunde nach der Sicherung der App) zwei Volumes mit restic
+auf eine Hetzner Storage Box, in **zwei getrennte Repositories mit je eigenem
+Passwort**:
+
+| Repository | Volume | Inhalt |
+| ---------- | ------ | ------ |
+| `einsatz-sicherungen` | `einsatz_backups` | die verschlüsselten Sicherungen von Datenbank und Uploads |
+| `einsatz-schluessel` | `einsatz_patient-keys` | die Schlüssel der Patientenprotokolle |
+
+Beide behalten 30 Tage (aufgeräumt wird einmal am Tag um 3 Uhr). Länger
+nicht, denn ein nach 10 Jahren vernichteter Schlüssel ist erst weg, wenn er in
+keiner Sicherung mehr steckt. Wer nur an eines der Repositories kommt, hat
+entweder verschlüsselte Protokolle ohne Schlüssel oder Schlüssel ohne
+Protokolle; beides ist zusätzlich mit `AUTH_ENCRYPTION_KEY` verschlüsselt.
+
+Einrichten, einmal als root, nachdem in der Hetzner-Konsole bei der Storage
+Box „SSH-Support“ und „Externe Erreichbarkeit“ eingeschaltet sind:
+
+```sh
+sudo bash /opt/einsatz/deploy/extern-sichern.sh einrichten --storagebox u123456
+```
+
+Das Script erzeugt einen eigenen SSH-Schlüssel (`/etc/einsatz`), hinterlegt
+ihn mit `install-ssh-key` auf der Storage Box (fragt dafür einmal deren
+Passwort), legt beide Repositories an, richtet cron ein und sichert ein erstes
+Mal. Die beiden restic-Passwörter stehen danach in
+`/root/einsatz-storagebox-geheimnisse.txt`: in den Passwort-Manager, dann die
+Datei löschen. **Ohne sie, `AUTH_ENCRYPTION_KEY` und das Passwort der Storage
+Box lässt sich nach einem Ausfall des Servers nichts zurückholen.**
+
+```sh
+sudo bash /opt/einsatz/deploy/extern-sichern.sh status    # letzte Sicherung, Snapshots
+sudo bash /opt/einsatz/deploy/extern-sichern.sh pruefen   # Rücksicherungstest
+```
+
+**Rücksicherungstest einmal im Monat und vor jedem größeren Update:**
+`pruefen` prüft beide Repositories (mit 5 % der Daten), holt die neueste
+Sicherung der App und alle Schlüssel in ein Wegwerf-Verzeichnis und öffnet sie
+im Image der App mit `AUTH_ENCRYPTION_KEY` (`backup verify`, `npm run
+patient:keys -- verify`). Danach ist das Verzeichnis wieder weg. Eine
+Warnung zur Zahl der Schlüssel heißt nur, dass seit der letzten externen
+Sicherung ein Rahmeneinsatz einen Schlüssel bekam.
+
+Eine gescheiterte externe Sicherung meldet niemand von selbst: Sie steht in
+`/var/log/einsatz-extern-sichern.log`, und `status` nennt die letzte
+erfolgreiche. `patientenprotokoll-einschalten.sh` verweigert das Einschalten,
+wenn sie älter als zwei Stunden ist.
+
+**Nach einem Ausfall des Servers** (neuer Server, `server-einrichten.sh`
+gelaufen, `AUTH_ENCRYPTION_KEY` aus dem Passwort-Manager in die neue `.env`):
+
+1. App einmal starten, damit die Volumes entstehen, dann anhalten:
+   `docker compose -f compose.prod.yaml up -d --wait && docker compose -f compose.prod.yaml stop app`.
+2. Zugang zur Storage Box wie oben einrichten. Liegt
+   `/etc/einsatz/extern-sichern.env` noch nicht vor, legt
+   `extern-sichern.sh einrichten` sie an; die beiden Passwörter vorher aus dem
+   Passwort-Manager nach `/etc/einsatz/restic-sicherungen.passwort` und
+   `/etc/einsatz/restic-schluessel.passwort` schreiben (`chmod 600`), dann
+   findet das Script die vorhandenen Repositories, statt neue anzulegen. Es
+   sichert dann nichts und richtet noch kein cron ein, damit keine Sicherung
+   der leeren Volumes zur neuesten wird.
+3. Schlüssel und Sicherungen zurück in die Volumes, jeweils ohne die Pfade
+   des alten Servers:
+   ```sh
+   . /etc/einsatz/extern-sichern.env
+   SSH="sftp.command=ssh -F /etc/einsatz/storagebox-ssh.conf einsatz-storagebox -s sftp"
+   restic -r "$REPO_SCHLUESSEL" --password-file /etc/einsatz/restic-schluessel.passwort -o "$SSH" \
+     restore --host einsatz latest:/var/lib/docker/volumes/einsatz_patient-keys/_data \
+     --target /var/lib/docker/volumes/einsatz_patient-keys/_data
+   restic -r "$REPO_SICHERUNGEN" --password-file /etc/einsatz/restic-sicherungen.passwort -o "$SSH" \
+     restore --host einsatz latest:/var/lib/docker/volumes/einsatz_backups/_data \
+     --target /var/lib/docker/volumes/einsatz_backups/_data
+   ```
+4. Die neueste Sicherung wie unten beschrieben in die (neue, leere)
+   Datenbank zurückspielen.
+5. Externe Sicherung wieder einschalten:
+   `sudo bash /opt/einsatz/deploy/extern-sichern.sh cron`.
+
+Die Hetzner-Backups des Servers (bis zu sieben Tage) enthalten beide Volumes
+ebenfalls; sie ersetzen die Storage Box nicht, weil sie mit dem Konto und dem
+Rechenzentrum des Servers stehen und fallen.
 
 **Zurückspielen** geht nur in eine **leere** Datenbank und ein leeres
 Upload-Volume – so mischt sich nie ein alter mit einem neuen Stand:
@@ -548,6 +629,29 @@ Upload-Volume – so mischt sich nie ein alter mit einem neuen Stand:
 Einmal im Quartal und vor jedem größeren Update eine Sicherung probeweise in
 eine Wegwerf-Datenbank zurückspielen: Eine Sicherung, die nie zurückgespielt
 wurde, ist nur eine Hoffnung.
+
+### Patientenprotokoll einschalten
+
+Erst wenn der Datenschutzbeauftragte zugestimmt hat und die externe
+Sicherung läuft:
+
+```sh
+sudo bash /opt/einsatz/deploy/patientenprotokoll-einschalten.sh
+```
+
+[Das Script](deploy/patientenprotokoll-einschalten.sh) prüft, dass alle drei
+Datenbank-URLs `sslmode=verify-full` haben und die CA-Datei da ist, dass
+`extern-sichern.sh` eingerichtet ist, in den letzten zwei Stunden gesichert
+hat und ein Rücksicherungstest bestanden ist. Dann fragt es nach der
+Zustimmung, nimmt das `#` vor `PATIENT_DATABASE_URL` in der `.env` weg und
+startet die App neu. Beim Start prüft die App selbst ihre Rollen und das
+Schlüssel-Volume (siehe `PATIENT_DATABASE_URL`); startet sie nicht, zeigt das
+Script den Grund, stellt die alte `.env` wieder her und startet ohne
+Patientenprotokoll.
+
+Ab dann braucht **jedes Konto einen zweiten Faktor**; wer keinen hat, richtet
+ihn bei der nächsten Anmeldung ein. Darum nicht während eines laufenden
+Einsatzes einschalten und die Nutzer vorher informieren.
 
 ### Kontosperre im Notfall aufheben
 
