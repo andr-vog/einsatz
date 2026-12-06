@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@/test/render";
+import { fireEvent, render, screen, waitFor, within } from "@/test/render";
 import { formatDuration, WidgetContent } from "./DashboardWidgets";
 import {
   dashboardData,
@@ -23,6 +23,7 @@ function show(
   data = dashboardData(),
   settings?: object,
   onOpenIncident = vi.fn(),
+  more: Partial<React.ComponentProps<typeof WidgetContent>> = {},
 ) {
   render(
     <WidgetContent
@@ -30,6 +31,7 @@ function show(
       data={data}
       now={NOW}
       onOpenIncident={onOpenIncident}
+      {...more}
     />,
   );
   return onOpenIncident;
@@ -246,6 +248,109 @@ describe("Baustein Uhr", () => {
       frameOperation: { ...data.frameOperation, status: "planned" },
     });
     expect(screen.getByText("in Vorbereitung")).toBeInTheDocument();
+  });
+});
+
+describe("Baustein UHS-Belegung", () => {
+  it("shows each UHS with its patients and each section, a full one marked", () => {
+    show("uhs");
+    const uhs = screen.getByRole("region", { name: "UHS 1" });
+    expect(uhs).toHaveTextContent("4 Patienten · 0 Plätze frei");
+    expect(within(uhs).getByText("Eingang").parentElement).toHaveTextContent(
+      "Eingang1",
+    );
+    expect(within(uhs).getByText("Liegend").parentElement).toHaveClass(
+      "dashboard-uhs__section--full",
+    );
+    expect(within(uhs).getByText("3/3")).toBeInTheDocument();
+  });
+
+  it("shows only the chosen UHS, and says when there is none", () => {
+    show("uhs", dashboardData(), { station: "UHS 2" });
+    expect(screen.getByText("Keine UHS-Belegung.")).toBeInTheDocument();
+  });
+});
+
+describe("Baustein Bereitstellung", () => {
+  it("shows each Bereitstellungsraum with its vehicles and since when", () => {
+    show("bereitstellung");
+    const nord = screen.getByRole("region", { name: "BR Nord" });
+    expect(nord).toHaveTextContent("1 Fahrzeug");
+    expect(within(nord).getByText("KTW 2")).toBeInTheDocument();
+    expect(within(nord).getByText("seit 40 min")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "BR Süd" })).toHaveTextContent(
+      "kein Fahrzeug",
+    );
+  });
+
+  it("shows only the chosen room", () => {
+    show("bereitstellung", dashboardData(), { room: "BR Süd" });
+    expect(screen.queryByText("BR Nord")).not.toBeInTheDocument();
+  });
+
+  it("says when there is no Bereitstellungsraum", () => {
+    show("bereitstellung", dashboardData({ stagingRooms: [] }));
+    expect(screen.getByText("Kein Bereitstellungsraum.")).toBeInTheDocument();
+  });
+});
+
+describe("Baustein Notiz", () => {
+  it("shows the note with its line breaks, without a pencil for others", () => {
+    show("notiz");
+    expect(screen.getByText(/Kanal 1: Führung/)).toHaveTextContent(
+      "Kanal 1: Führung Kanal 2: Sanität",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Notiz ändern" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says when there is no note", () => {
+    show("notiz", dashboardData({ note: null }));
+    expect(screen.getByText("Keine Notiz.")).toBeInTheDocument();
+  });
+
+  it("lets Admin and Führung change the note", async () => {
+    const onSaveNote = vi.fn(async () => ({}));
+    show("notiz", dashboardData(), undefined, vi.fn(), { onSaveNote });
+    fireEvent.click(screen.getByRole("button", { name: "Notiz ändern" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Notiz" }), {
+      target: { value: "Kanal 3" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(onSaveNote).toHaveBeenCalledWith("Kanal 3");
+  });
+
+  it("keeps the dialog open with the message when saving fails", async () => {
+    const onSaveNote = vi.fn(async () => ({ error: "Nicht erlaubt." }));
+    show("notiz", dashboardData(), undefined, vi.fn(), { onSaveNote });
+    fireEvent.click(screen.getByRole("button", { name: "Notiz ändern" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(await screen.findByText("Nicht erlaubt.")).toBeInTheDocument();
+  });
+
+  it("offers no change once the Rahmeneinsatz is closed", () => {
+    const data = dashboardData();
+    show(
+      "notiz",
+      { ...data, frameOperation: { ...data.frameOperation, status: "closed" } },
+      undefined,
+      vi.fn(),
+      { onSaveNote: vi.fn() },
+    );
+    expect(
+      screen.queryByRole("button", { name: "Notiz ändern" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("uses the chosen font size", () => {
+    show("notiz", dashboardData(), { size: "gross" });
+    expect(screen.getByText(/Kanal 1/).closest(".dashboard-note")).toHaveClass(
+      "dashboard-note--gross",
+    );
   });
 });
 

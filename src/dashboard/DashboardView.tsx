@@ -70,6 +70,11 @@ export interface DashboardViewProps {
   ) => Promise<ActionResult & { id?: string }>;
   onSave: (id: string, name: string, layout: unknown) => Promise<ActionResult>;
   onDelete: (id: string) => Promise<ActionResult>;
+  /** Ändert die Notiz des Rahmeneinsatzes (Baustein „Notiz“); nur mit `canEdit`. */
+  onSaveNote?: (
+    frameOperationId: string,
+    text: string,
+  ) => Promise<ActionResult>;
   /** Für Tests austauschbar: Live-Strom und Uhr. */
   eventsHook?: (url: string, onChanged: () => void) => LiveConnection;
   clock?: () => number;
@@ -105,6 +110,7 @@ export function DashboardView({
   onCreate,
   onSave,
   onDelete,
+  onSaveNote,
   eventsHook = useFrameOperationEvents,
   clock = realClock,
 }: DashboardViewProps) {
@@ -366,6 +372,11 @@ export function DashboardView({
                 data={data}
                 now={now}
                 onOpenIncident={openIncident}
+                onSaveNote={
+                  canEdit && onSaveNote
+                    ? (text) => onSaveNote(frameOperationId, text)
+                    : undefined
+                }
               />
             )}
           />

@@ -80,6 +80,18 @@ describe("SituationMap", () => {
     expect(readLastView("op-x")).toEqual({ lat: 9, lng: 9, zoom: 9 });
   });
 
+  it("starts at a given view instead, without reading or writing the local view", async () => {
+    writeLastView("op-x", { lat: 1, lng: 2, zoom: 17 });
+    const onViewChange = vi.fn();
+    const shown: MapView = { lat: 48.9, lng: 9.2, zoom: 15 };
+    const { captured, ready } = renderMap({ initialView: shown, onViewChange });
+    await ready();
+    expect(captured.options?.initialView).toEqual(shown);
+    captured.options?.onViewChange?.({ lat: 9, lng: 9, zoom: 9 });
+    expect(readLastView("op-x")).toEqual({ lat: 1, lng: 2, zoom: 17 });
+    expect(onViewChange).toHaveBeenCalledWith({ lat: 9, lng: 9, zoom: 9 });
+  });
+
   it("exposes the adapter's current view through its ref", async () => {
     const mapRef = createRef<SituationMapHandle>();
     const { ready } = renderMap({ ref: mapRef });

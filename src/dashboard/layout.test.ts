@@ -225,6 +225,14 @@ describe("parseLayout", () => {
     expect(parsed.widgets[0].settings).toEqual({ states: [3, 4] });
   });
 
+  it("keeps a fixed map view", () => {
+    const view = { lat: 48.9, lng: 9.2, zoom: 14 };
+    expect(
+      parseLayout(valid({ kind: "lagekarte", settings: { view } })).widgets[0]
+        .settings,
+    ).toEqual({ view, areas: true, overlays: true });
+  });
+
   it.each([
     ["no object", null],
     ["no list of Bausteine", { widgets: {} }],
@@ -257,6 +265,28 @@ describe("parseLayout", () => {
     [
       "a non-boolean switch",
       valid({ kind: "staerke", settings: { stations: "ja" } }),
+    ],
+    [
+      "a map view off the globe",
+      valid({
+        kind: "lagekarte",
+        settings: { view: { lat: 91, lng: 0, zoom: 10 } },
+      }),
+    ],
+    [
+      "a map view beyond the tiles",
+      valid({
+        kind: "lagekarte",
+        settings: { view: { lat: 48, lng: 9, zoom: 30 } },
+      }),
+    ],
+    [
+      "a map view that is no object",
+      valid({ kind: "lagekarte", settings: { view: "Stuttgart" } }),
+    ],
+    [
+      "an unknown note size",
+      valid({ kind: "notiz", settings: { size: "xl" } }),
     ],
   ])("rejects %s", (_, value) => {
     expect(() => parseLayout(value)).toThrow(INVALID_LAYOUT);

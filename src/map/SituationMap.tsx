@@ -95,6 +95,13 @@ export interface SituationMapProps {
   tileUrl: string;
   /** Read-only (Ansichtslink): keine Werkzeuge/Bearbeitung. */
   readOnly?: boolean;
+  /**
+   * Ein fester Startausschnitt (Dashboard): ersetzt den gemerkten und den
+   * Standardausschnitt; der Ausschnitt wird dann nicht im Browser gemerkt.
+   */
+  initialView?: MapView | null;
+  /** Meldet jeden neuen Ausschnitt. */
+  onViewChange?: (view: MapView) => void;
   symbols?: PlacedSymbol[];
   /** Die aktuell in der Schnellauswahl scharfgestellte Komposition (oder null). */
   armedComposition?: SymbolComposition | null;
@@ -145,6 +152,8 @@ export function SituationMap({
   organizationDefaultView,
   tileUrl,
   readOnly = false,
+  initialView: fixedInitialView = null,
+  onViewChange,
   symbols = EMPTY,
   armedComposition = null,
   onPlace,
@@ -217,14 +226,21 @@ export function SituationMap({
   organizationDefaultViewRef.current = organizationDefaultView;
   const areasRef = useRef(areas);
   areasRef.current = areas;
+  const fixedInitialViewRef = useRef(fixedInitialView);
+  fixedInitialViewRef.current = fixedInitialView;
+  const onViewChangeRef = useRef(onViewChange);
+  onViewChangeRef.current = onViewChange;
 
   useEffect(() => {
     let disposed = false;
-    const initialView = chooseInitialView(
-      readLastView(frameOperationId),
-      frameOperationDefaultViewRef.current,
-      organizationDefaultViewRef.current,
-    );
+    const fixed = fixedInitialViewRef.current;
+    const initialView =
+      fixed ??
+      chooseInitialView(
+        readLastView(frameOperationId),
+        frameOperationDefaultViewRef.current,
+        organizationDefaultViewRef.current,
+      );
 
     const handleMapClick = (pos: LatLng) => {
       if (armedRef.current) {
@@ -242,7 +258,10 @@ export function SituationMap({
       adapterRef.current = resolved.create(containerRef.current, {
         initialView,
         tileUrl: tileUrlRef.current,
-        onViewChange: (view) => writeLastView(frameOperationId, view),
+        onViewChange: (view) => {
+          if (!fixed) writeLastView(frameOperationId, view);
+          onViewChangeRef.current?.(view);
+        },
         onMapClick: handleMapClick,
         onBareMapClick: handleBareMapClick,
       });

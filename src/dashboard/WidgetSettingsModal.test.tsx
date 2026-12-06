@@ -1,11 +1,16 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@/test/render";
+import { fakeMapAdapterFactory } from "@/map/adapter.fixtures";
+import { act, render, screen, waitFor, within } from "@/test/render";
 import { dashboardData, incident, vehicle } from "./data.fixtures";
 import { addWidget, type WidgetKind } from "./layout";
 import { WidgetSettingsModal } from "./WidgetSettingsModal";
 
-function open(kind: WidgetKind, data = dashboardData()) {
+function open(
+  kind: WidgetKind,
+  data = dashboardData(),
+  mapFactory?: ReturnType<typeof fakeMapAdapterFactory>["factory"],
+) {
   const onSave = vi.fn();
   const onClose = vi.fn();
   render(
@@ -14,6 +19,7 @@ function open(kind: WidgetKind, data = dashboardData()) {
       data={data}
       onSave={onSave}
       onClose={onClose}
+      mapFactory={mapFactory}
     />,
   );
   return { onSave, onClose, dialog: screen.getByRole("dialog") };
@@ -122,5 +128,64 @@ describe("WidgetSettingsModal", () => {
     await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
     expect(onSave).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("chooses the UHS and the Bereitstellungsraum", async () => {
+    const user = userEvent.setup();
+    const uhs = open("uhs");
+    await user.click(within(uhs.dialog).getByRole("combobox", { name: "UHS" }));
+    await user.click(await screen.findByRole("option", { name: "UHS 1" }));
+    await user.click(
+      within(uhs.dialog).getByRole("button", { name: "Übernehmen" }),
+    );
+    expect(uhs.onSave).toHaveBeenCalledWith({ station: "UHS 1" });
+  });
+
+  it("chooses the Bereitstellungsraum", async () => {
+    const user = userEvent.setup();
+    const { onSave, dialog } = open("bereitstellung");
+    await user.click(
+      within(dialog).getByRole("combobox", { name: "Bereitstellungsraum" }),
+    );
+    await user.click(await screen.findByRole("option", { name: "BR Süd" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Übernehmen" }),
+    );
+    expect(onSave).toHaveBeenCalledWith({ room: "BR Süd" });
+  });
+
+  it("sets the font size of the Notiz", async () => {
+    const user = userEvent.setup();
+    const { onSave, dialog } = open("notiz");
+    await user.click(within(dialog).getByText("Groß"));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Übernehmen" }),
+    );
+    expect(onSave).toHaveBeenCalledWith({ size: "gross" });
+  });
+
+  it("fixes the view of the Lagekarte where the small map stands, without areas", async () => {
+    const user = userEvent.setup();
+    const fake = fakeMapAdapterFactory({ lat: 48.98, lng: 9.28, zoom: 14 });
+    const { onSave, dialog } = open("lagekarte", dashboardData(), fake.factory);
+    await user.click(within(dialog).getByText("Fester Ausschnitt"));
+    await waitFor(() => expect(fake.captured.options).toBeDefined());
+    expect(fake.captured.options?.initialView).toEqual({
+      lat: 48.98,
+      lng: 9.28,
+      zoom: 14,
+    });
+    act(() =>
+      fake.captured.options?.onViewChange?.({ lat: 49, lng: 9.3, zoom: 16 }),
+    );
+    await user.click(within(dialog).getByLabelText("Bereiche zeigen"));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Übernehmen" }),
+    );
+    expect(onSave).toHaveBeenCalledWith({
+      view: { lat: 49, lng: 9.3, zoom: 16 },
+      areas: false,
+      overlays: true,
+    });
   });
 });

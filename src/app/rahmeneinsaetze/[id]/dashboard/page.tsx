@@ -3,6 +3,7 @@ import {
   createDashboardAction,
   deleteDashboardAction,
   saveDashboardAction,
+  saveNoteAction,
 } from "@/app/dashboard/actions";
 import { DashboardView } from "@/dashboard/DashboardView";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
@@ -41,6 +42,7 @@ export default async function DashboardFensterPage({
       onCreate={createDashboardAction}
       onSave={saveDashboardAction}
       onDelete={deleteDashboardAction}
+      onSaveNote={saveNoteAction}
     />
   );
 }

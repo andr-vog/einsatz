@@ -105,5 +105,37 @@ export const dashboardData = (
   },
   patients: { open: 3, total: 7, withoutIncident: 1 },
   journal: [entry("12", { channel: "Funk", sender: "UHS 1" }), entry("11")],
+  uhs: [
+    {
+      name: "UHS 1",
+      patients: 4,
+      entrance: 1,
+      sections: [
+        { name: "Sichtung", count: 0, places: null },
+        { name: "Liegend", count: 3, places: 3 },
+      ],
+    },
+  ],
+  stagingRooms: [
+    {
+      name: "BR Nord",
+      vehicles: [{ vehicleId: "v-KTW 2", arrivedAt: minutesAgo(40) }],
+    },
+    { name: "BR Süd", vehicles: [] },
+  ],
+  note: {
+    text: "Kanal 1: Führung\nKanal 2: Sanität",
+    updatedAt: minutesAgo(15),
+    updatedBy: "anna",
+  },
+  map: {
+    tileUrl: "/kacheln/{source}/{z}/{x}/{y}.png",
+    frameOperationDefaultView: { lat: 48.98, lng: 9.28, zoom: 14 },
+    organizationDefaultView: null,
+    symbols: [],
+    areas: [],
+    kmlOverlays: [],
+    imageOverlays: [],
+  },
   ...more,
 });

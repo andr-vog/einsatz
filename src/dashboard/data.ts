@@ -1,5 +1,13 @@
+import type { StatefulSymbol } from "@/map/placed-symbols";
+import type {
+  RenderedArea,
+  RenderedImageOverlay,
+  RenderedKmlOverlay,
+} from "@/map/SituationMap";
+import type { MapView } from "@/map/view";
 import type { Crew } from "@/masterdata/master-data";
 import type { StrengthCounts } from "@/strength/strength";
+import type { UhsStationOccupancy } from "@/uhs/uhs-section";
 
 /**
  * Was die Bausteine eines Dashboards von einem Rahmeneinsatz zeigen
@@ -24,6 +32,36 @@ export interface DashboardData {
   patients: DashboardPatients | null;
   /** Die jüngsten ETB-Einträge, neueste zuerst. */
   journal: DashboardJournalEntry[];
+  /** Je UHS die Belegung in Zahlen; leer ohne Patientenprotokoll oder wenn der Rahmeneinsatz nicht läuft. */
+  uhs: UhsStationOccupancy[];
+  /** Je Bereitstellungsraum die Fahrzeuge, die gerade dort stehen. */
+  stagingRooms: DashboardStagingRoom[];
+  /** Die Notiz des Rahmeneinsatzes; null, solange keiner eine geschrieben hat. */
+  note: DashboardNote | null;
+  /** Was die Lagekarte zeigt, wie im Hauptfenster ohne Bearbeiten. */
+  map: DashboardMap;
+}
+
+export interface DashboardStagingRoom {
+  name: string;
+  /** Die Fahrzeuge im Raum (IDs aus `vehicles`), zuerst angekommen zuerst. */
+  vehicles: { vehicleId: string; arrivedAt: string }[];
+}
+
+export interface DashboardNote {
+  text: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface DashboardMap {
+  tileUrl: string;
+  frameOperationDefaultView: MapView | null;
+  organizationDefaultView: MapView | null;
+  symbols: StatefulSymbol[];
+  areas: RenderedArea[];
+  kmlOverlays: RenderedKmlOverlay[];
+  imageOverlays: RenderedImageOverlay[];
 }
 
 export interface DashboardVehicle {

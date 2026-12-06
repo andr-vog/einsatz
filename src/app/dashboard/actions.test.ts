@@ -28,7 +28,10 @@ import {
   getDashboard,
   listDashboards,
 } from "@/server/dashboards/dashboards";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { setFrameOperationStatus } from "@/server/frame-operations/frame-operations";
+import { getNote, NOTE_MAX } from "@/server/notes/frame-operation-notes";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -40,8 +43,12 @@ import { liveEventsFor } from "@/test/live-events";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./actions";
 
-const { createDashboardAction, saveDashboardAction, deleteDashboardAction } =
-  actions;
+const {
+  createDashboardAction,
+  saveDashboardAction,
+  deleteDashboardAction,
+  saveNoteAction,
+} = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -64,6 +71,7 @@ expectEveryActionRequiresLogin(actions, {
     "createDashboardAction",
     "saveDashboardAction",
     "deleteDashboardAction",
+    "saveNoteAction",
   ],
   actAs,
 });
@@ -105,6 +113,16 @@ expectBadCallsRejected(
         deleteDashboardAction(UNKNOWN),
       ),
     ],
+    saveNoteAction: [
+      rejects(
+        "a too long note",
+        `Die Notiz darf höchstens ${NOTE_MAX} Zeichen haben.`,
+        (f) => saveNoteAction(f.frameOperationId, "x".repeat(NOTE_MAX + 1)),
+      ),
+      rejects("a note that is no text", "Ungültige Notiz.", (f) =>
+        saveNoteAction(f.frameOperationId, 7 as Bad),
+      ),
+    ],
   },
   { db, actAs },
 );
@@ -132,5 +150,30 @@ describe("dashboard actions", () => {
       saveDashboardAction(id, "Standard", ONE_CLOCK),
     );
     expect(events).toBe(1);
+  });
+});
+
+describe("saveNoteAction", () => {
+  it("lets Führung set the note of a Rahmeneinsatz, logged and live", async () => {
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const { result, events } = await liveEventsFor(op.id, () =>
+      saveNoteAction(op.id, "Kanal 1"),
+    );
+    expect(result).toEqual({});
+    expect(events).toBe(1);
+    expect((await getNote(db(), op.id))?.text).toBe("Kanal 1");
+    expect((await listLogEntries(db(), op.id)).at(-1)?.kind).toBe(
+      "notiz-geändert",
+    );
+  });
+
+  it("refuses a closed Rahmeneinsatz", async () => {
+    await actAs("admin");
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    await setFrameOperationStatus(db(), op.id, "closed");
+    expect(await saveNoteAction(op.id, "Kanal 1")).toEqual({
+      error: "Der Rahmeneinsatz ist abgeschlossen.",
+    });
   });
 });
