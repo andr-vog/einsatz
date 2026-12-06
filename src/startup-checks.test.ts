@@ -6,6 +6,7 @@ import type { RoleRights } from "@/server/db/role-rights";
 import {
   checkPasskeySettings,
   checkProxySettings,
+  loadStoredServiceKeys,
   refuseInvalidPatientSettings,
   refuseToStartWithoutAuthKey,
   refuseUnseparatedRoles,
@@ -29,6 +30,11 @@ vi.mock("@/server/patient-records/patient-db", () => ({
 }));
 vi.mock("@/server/db/role-rights", () => ({
   roleRights: database.roleRights,
+}));
+const keys = vi.hoisted(() => ({ loadServiceKeys: vi.fn() }));
+vi.mock("@/server/settings/service-keys", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadServiceKeys: keys.loadServiceKeys,
 }));
 
 let exit: ReturnType<typeof vi.spyOn>;
@@ -108,6 +114,28 @@ describe("warnWithoutWhat3Words", () => {
     warnWithoutWhat3Words();
     expect(warned).not.toHaveBeenCalled();
     expect(logged).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadStoredServiceKeys", () => {
+  it("loads the keys from the runtime database", async () => {
+    keys.loadServiceKeys.mockResolvedValueOnce(undefined);
+    await loadStoredServiceKeys();
+    expect(keys.loadServiceKeys).toHaveBeenCalledWith(database.runtime);
+  });
+
+  it("starts anyway without the database, and says so without details", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    keys.loadServiceKeys.mockRejectedValueOnce(
+      Object.assign(new Error("password authentication failed for x"), {
+        code: "28P01",
+      }),
+    );
+    await loadStoredServiceKeys();
+    expect(exit).not.toHaveBeenCalled();
+    expect(warned).toHaveBeenCalledWith(
+      "Schlüssel aus den Einstellungen nicht geladen (28P01); es gelten nur die Umgebungsvariablen, bis jemand die Einstellungen öffnet.",
+    );
   });
 });
 

@@ -67,7 +67,9 @@ describe("FrameOperationsPage", () => {
       ).props.children.props.what3wordsProblem;
 
     await actAs("admin");
-    expect(await what3wordsProblem()).toMatch(/W3W_API_KEY fehlt/);
+    expect(await what3wordsProblem()).toMatch(
+      /What3Words ist nicht eingerichtet/,
+    );
     await actAs("fuehrung");
     expect(await what3wordsProblem()).toBeNull();
     vi.stubEnv("W3W_API_KEY", "SECRET42");

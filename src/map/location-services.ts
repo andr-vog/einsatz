@@ -1,6 +1,6 @@
 import type { LatLng } from "./view";
 
-/** Antwort und Hinweis, solange W3W_API_KEY fehlt. */
+/** Antwort und Hinweis, solange der What3Words-Schlüssel fehlt. */
 export const WHAT3WORDS_NOT_CONFIGURED = "What3Words ist nicht eingerichtet.";
 
 /** Antwort, wenn What3Words die drei Wörter nicht kennt. */
