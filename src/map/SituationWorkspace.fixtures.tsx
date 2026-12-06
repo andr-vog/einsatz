@@ -175,8 +175,11 @@ const ENTRY_MENU = "Aktionen für Eintrag #1";
 const REPORT_MENU = "Aktionen für Meldung 11:01 (#3)";
 
 export async function addJournalEntry() {
-  // Die Chips „EAL" stehen unter Von, dann unter An.
-  await userEvent.click(screen.getAllByRole("checkbox", { name: "EAL" })[0]);
+  // Das Feld Von steht vor dem Feld An, auch in einer Korrektur.
+  await userEvent.type(
+    screen.getAllByRole("combobox", { name: "Von" })[0],
+    "EAL{Escape}",
+  );
   await typeInto("Neuer Eintrag", "Deich");
   await click("Eintrag hinzufügen");
 }
