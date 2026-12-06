@@ -62,10 +62,10 @@ Folgen: Ein Helfer ist nur ein getippter Name auf einem Gerät. Die Einteilung h
 ### Anmeldung
 
 - **Passwort reicht in der Regel** (Andreas, 06.12.2026). Helfer melden sich mit Nutzername und Passwort an; die bestehenden Regeln gelten (Liste geleakter Passwörter, Kontosperre, bekannte Geräte). Ein **Passkey ist freiwillig** und wird angeboten („Schneller anmelden mit Fingerabdruck“).
-- **Zweiter Faktor nur, wo jemand fremde Patientendaten lesen kann** (Andreas, 06.12.2026): Wer in einem Rahmeneinsatz als **Helfer auf einem Fahrzeug oder Trupp** eingeteilt ist, legt Patientenprotokolle **auch ohne zweiten Faktor** an, weil er nur seine eigenen liest und das nur bis 20 Minuten nach Übergabe oder Abschluss (Spez. 20). Das ändert Entscheidung 18 aus Spez. 20 für diesen Fall. Für alle anderen Zugriffe auf Patientendaten bleibt sie:
-  - **Ohne zweiten Faktor:** Mein Dienst, Einteilung, Bereitstellungsraum, Fahrzeug/Trupp einschließlich eigener Patientenprotokolle, Führung ohne Mitlesen.
-  - **Mit zweitem Faktor:** UHS (liest jedes Protokoll, das sie je führte), Mitlesen in der Führung, Ablage, Patientenauskunft. Die App fragt beim ersten Zugriff nach dem zweiten Faktor (**Schritt nach oben**, ohne neue Anmeldung). Hat die Person noch keinen, richtet sie ihn dort ein: am einfachsten einen **Passkey** (ein Fingerabdruck, zählt als beide Faktoren), sonst TOTP. Danach gilt die Sitzung als „mit zweitem Faktor“, bis sie endet.
-  - Maßgeblich ist die **Einteilung im jeweiligen Rahmeneinsatz**, nicht das Konto: Dieselbe Person kann heute Helfer auf dem RTW sein (Passwort genügt) und morgen in der UHS (zweiter Faktor).
+- **Zweiter Faktor nur, wo jemand fremde Patientendaten lesen kann** (Andreas, 06.12.2026): Wer in einem Rahmeneinsatz als **Helfer auf einem Fahrzeug oder Trupp** oder als **UHS-Helfer** eingeteilt ist, legt Patientenprotokolle **auch ohne zweiten Faktor** an, weil sein Lesezugriff eng begrenzt ist (Fahrzeug: nur eigene, bis 20 Minuten nach Übergabe oder Abschluss, Spez. 20; UHS-Helfer: siehe „UHS: Helfer und Leitung“). Das ändert Entscheidung 18 aus Spez. 20 für diesen Fall. Für alle anderen Zugriffe auf Patientendaten bleibt sie:
+  - **Ohne zweiten Faktor:** Mein Dienst, Einteilung, Bereitstellungsraum, Fahrzeug/Trupp einschließlich eigener Patientenprotokolle, UHS-Helfer, Führung ohne Mitlesen.
+  - **Mit zweitem Faktor:** UHS-Leitung, Mitlesen in der Führung, Ablage, Patientenauskunft. Die App fragt beim ersten Zugriff nach dem zweiten Faktor (**Schritt nach oben**, ohne neue Anmeldung). Hat die Person noch keinen, richtet sie ihn dort ein: am einfachsten einen **Passkey** (ein Fingerabdruck, zählt als beide Faktoren), sonst TOTP. Danach gilt die Sitzung als „mit zweitem Faktor“, bis sie endet.
+  - Maßgeblich ist die **Einteilung im jeweiligen Rahmeneinsatz**, nicht das Konto: Dieselbe Person kann heute Helfer auf dem RTW sein (Passwort genügt) und morgen UHS-Leitung (zweiter Faktor).
 - Sitzung 12 Stunden wie in der Mobilansicht.
 - Admin und Führung bleiben wie heute (zweiter Faktor Pflicht). Die Einstellung „2FA für alle“ gilt auch für Helfer, wenn sie jemand einschaltet.
 
@@ -76,7 +76,23 @@ Nach der Anmeldung landet ein Helfer auf **„Mein Dienst“** (`/h`), schlank f
 - **Nicht eingeteilt:** „Du bist gerade nicht eingeteilt.“ Läuft ein Dienst, für den er registriert oder eingeladen ist, steht dort „Ich bin da“; das meldet ihn als anwesend. Kein Einsatz, keine Lage.
 - **Auf Fahrzeug oder Trupp:** Funkrufname, Kollegen mit Funktion, der Einsatz, dem das Fahrzeug gerade zugewiesen ist (Nummer, Stichwort, Adresse), groß **„Patient zu Einsatz erfassen“**, klein „Patient ohne Einsatz erfassen“ (wie heute auf dem Helfergerät, Spez. 20), die Notiz des Rahmeneinsatzes (Funkkanäle, Treffpunkt, Spez. 23).
 - **Im Bereitstellungsraum:** die Raumansicht (Spez. 19) unter seinem Namen.
-- **In der UHS:** Belegungstafel und Protokolle der UHS (Spez. 22), nur mit festem Konto.
+- **In der UHS:** Belegungstafel und Protokolle der UHS (Spez. 22), je nach Funktion als UHS-Helfer oder UHS-Leitung (siehe unten), nur mit festem Konto.
+
+### UHS: Helfer und Leitung
+
+In einer UHS arbeiten oft sehr viele Helfer (Andreas, 06.12.2026). Deshalb unterscheidet die Einteilung in eine UHS zwei Funktionen: wer nur **anlegt und versorgt** und wer **verwaltet**. Der Zugriff hängt an der Einteilung und **endet mit ihr**; so entsteht von selbst, was EDP mit temporären UHS-Nutzern löst: Während des Dienstes kommt jeder in der UHS an die Daten, danach nicht mehr.
+
+| | UHS-Helfer | UHS-Leitung |
+|---|---|---|
+| Belegungstafel, Patienten aufnehmen, Protokolle anlegen und weiterschreiben, verlegen, übergeben, abschließen | ja | ja |
+| Offene Protokolle der UHS lesen | ja, solange eingeteilt | ja |
+| Abgeschlossene oder übergebene Protokolle der UHS lesen | nur bis 20 Minuten danach (wie Fahrzeug) | alle, solange der Rahmeneinsatz läuft |
+| Bereiche pflegen (Spez. 22), Helfer in die eigene UHS einteilen, Funktionskonto der UHS sperren | nein | ja |
+| Zweiter Faktor | nein | ja (Schritt nach oben) |
+
+- **Ende des Zugriffs:** Endet die Einteilung (Wechsel, Austragen) oder der Rahmeneinsatz, sieht die Person sofort nichts mehr aus der UHS, auch offene Live-Verbindungen enden. Nach dem Rahmeneinsatz lesen nur noch Führung und Admin (wie bisher).
+- **Jeder Lesezugriff** steht wie bisher im Lesezugriffs-Protokoll, mit Person und Funktion.
+- Am **UHS-Tablet** (Funktionskonto) gilt die Funktion der Person, die es entsperrt hat.
 - **In der Führung:** die volle Lageansicht des Rahmeneinsatzes mit den Rechten der heutigen Mitarbeit, nur mit festem Konto.
 - Mehrere Einteilungen gleichzeitig gibt es nicht; wer wechselt, wechselt.
 
@@ -151,7 +167,7 @@ Jeweils mit Empfehlung. Andreas entscheidet.
    *Empfehlung:* beide. Einladung für die Stammhelfer, Registrierungs-QR für alle, die (noch) keine Einladung haben.
 3. **Vorläufige Konten.** Was darf ein selbst registriertes, noch nicht übernommenes Konto?
    *Empfehlung:* Fahrzeug, Trupp und Bereitstellungsraum, einschließlich Patientenprotokoll auf dem Fahrzeug (wie heute das Helfergerät). **UHS und Führung nur mit festem Konto** (Einladung oder Übernahme durch Führung). Nicht übernommen → 7 Tage nach Dienstende deaktiviert.
-4. **Anmeldung.** Entschieden (Andreas, 06.12.2026): Passkey keine Pflicht, Passwort reicht in der Regel. Helfer auf Fahrzeug oder Trupp legen Patientenprotokolle auch ohne zweiten Faktor an, weil ihr Lesezugriff auf die eigenen Protokolle begrenzt ist; UHS, Mitlesen, Ablage und Auskunft verlangen ihn weiter (Schritt nach oben).
+4. **Anmeldung.** Entschieden (Andreas, 06.12.2026): Passkey keine Pflicht, Passwort reicht in der Regel. Helfer auf Fahrzeug oder Trupp legen Patientenprotokolle auch ohne zweiten Faktor an, weil ihr Lesezugriff auf die eigenen Protokolle begrenzt ist; das gilt auch für UHS-Helfer (Andreas, 06.12.2026: „wer nur anlegt und wer verwaltet“), deren Zugriff mit der Einteilung endet. UHS-Leitung, Mitlesen, Ablage und Auskunft verlangen ihn weiter (Schritt nach oben).
 5. **Wer teilt ein, und wann.** Vorab in der Vorbereitung und jederzeit im Dienst durch Admin und Führung?
    *Empfehlung:* ja, beides; dazu Mitarbeit mit Einteilung Führung (ELW) für Fahrzeuge, Trupps und BR, nicht für UHS und Führung.
 6. **Fahrzeug-QR.** Fester Aufkleber je Fahrzeug, mit dem sich ein Helfer selbst einteilt: sofort wirksam oder erst nach Bestätigung durch die Führung?
@@ -170,12 +186,14 @@ Jeweils mit Empfehlung. Andreas entscheidet.
     *Empfehlung:* ja, als letzte Etappe, mit deutlichem Hinweis „ersetzt keine Alarmierung“. Inhalt nur „Neuer Einsatz für RTW 1/83-1“, weil die Nachricht über Apple/Google läuft.
 13. **Was „Mein Dienst“ zeigt.** Einsatz des Fahrzeugs, Kollegen, Notiz, Patientenprotokoll; **keine Lagekarte** und **kein Status setzen** am Handy?
     *Empfehlung:* ja, schlank lassen. Lagekarte (nur Einsatzort) und Status vom Handy später, wenn sich Bedarf zeigt.
+14. **UHS-Helfer mit vorläufigem Konto.** Dürfen auch selbst registrierte, noch nicht übernommene Konten als UHS-Helfer arbeiten, weil ihr Zugriff ohnehin mit der Einteilung endet?
+    *Empfehlung:* nein, bei deiner Linie bleiben: UHS nur mit festem Konto. Die Führung übernimmt ein vorläufiges Konto beim Dienst mit einem Klick und teilt es dann ein; das kostet vor Ort kaum Zeit und hält fest, wer an Patientendaten kam. UHS-Leitung immer festes Konto und zweiter Faktor.
 
 ## Akzeptanzkriterien (Etappen 1 und 2)
 
 - Eine eingeladene Person setzt über den Link ein Passwort, meldet sich an und sieht „Du bist gerade nicht eingeteilt“, aber keinen Einsatz.
 - Eine Person registriert sich per Registrierungs-QR, erscheint bei der Führung als neu registriert und anwesend; die Führung übernimmt sie oder lehnt ab.
-- Ein Helfer auf einem Fahrzeug legt mit Passwort-Sitzung ein Patientenprotokoll an und liest nur seine eigenen. Dieselbe Person in der UHS wird vor dem ersten Protokoll nach dem zweiten Faktor gefragt, kann ihn dort einrichten und arbeitet danach ohne neue Anmeldung weiter; ohne zweiten Faktor bekommt die UHS-Ansicht keine Patientendaten, serverseitig geprüft.
+- Ein Helfer auf einem Fahrzeug legt mit Passwort-Sitzung ein Patientenprotokoll an und liest nur seine eigenen. Als UHS-Helfer liest dieselbe Person die offenen Protokolle der UHS ohne zweiten Faktor und verliert den Zugriff, sobald ihre Einteilung endet. Als UHS-Leitung wird sie vor dem ersten Protokoll nach dem zweiten Faktor gefragt, kann ihn dort einrichten und arbeitet danach ohne neue Anmeldung weiter; ohne zweiten Faktor bekommt die UHS-Ansicht keine Patientendaten, serverseitig geprüft.
 - Ein vorläufiges Konto lässt sich nicht auf eine UHS oder in die Führung einteilen; serverseitig geprüft.
 - Die Führung teilt eine Person auf ein Fahrzeug ein; die Person sieht den Einsatz dieses Fahrzeugs, sobald es alarmiert ist, und keinen anderen; die Besatzung zeigt ihren Namen und zählt sie.
 - Ein Wechsel der Einteilung entzieht sofort die alten Rechte, auch offene Live-Verbindungen.
