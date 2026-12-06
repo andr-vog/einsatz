@@ -62,6 +62,21 @@ describe("smtpConfig", () => {
   });
 
   it.each([
+    ["2465", true],
+    ["2587", false],
+  ])(
+    "uses TLS from the start on the fallback port %s only if it is 2465 (Scaleway behind Hetzner)",
+    (port, secure) => {
+      stub({
+        SMTP_HOST: "smtp.tem.scaleway.com",
+        SMTP_PORT: port,
+        SMTP_FROM: "lage@example.org",
+      });
+      expect(smtpConfig()).toMatchObject({ port: Number(port), secure });
+    },
+  );
+
+  it.each([
     [{ SMTP_FROM: "lage@example.org" }, "SMTP_HOST fehlt."],
     [{ SMTP_HOST: "mail.example.org" }, "SMTP_FROM (Absender) fehlt."],
     [
