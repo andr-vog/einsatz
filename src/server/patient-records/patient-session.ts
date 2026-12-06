@@ -9,12 +9,11 @@ import {
 import { sessionHasSecondFactor } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/pg";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
-import { listIncidents } from "@/server/incidents/incidents";
 import { listStations } from "@/server/strength/stations";
 import { patientKeyStore } from "./key-store";
 import { getPatientDb, patientRecordsEnabled } from "./patient-db";
 import { findPatientDevice, type PatientDevice } from "./patient-devices";
-import type { PatientContext } from "./records";
+import { deviceIncidents, type PatientContext } from "./records";
 
 /**
  * Wie lange der Browser das Cookie behält. Gültig ist die Sitzung bis zum
@@ -89,13 +88,14 @@ export async function browserLabel(): Promise<string> {
 
 /**
  * Was ein UHS- oder Helfergerät um jede Seite braucht: sein Gerät, den
- * Namen des Rahmeneinsatzes und die offenen Einsätze zum Verknüpfen, nur mit
- * Nummer und Stichwort. Null ohne angemeldetes Gerät.
+ * Namen des Rahmeneinsatzes und die offenen Einsätze, die es verknüpfen darf
+ * (ein Helfergerät nur den seines Fahrzeugs), nur mit Nummer, Stichwort und
+ * Adresse. Null ohne angemeldetes Gerät.
  */
 export async function patientDevicePage(): Promise<{
   device: PatientDevice;
   frameOperationName: string;
-  incidents: { id: string; label: string }[];
+  incidents: { id: string; label: string; address: string | null }[];
   stations: { id: string; name: string }[];
 } | null> {
   if (!patientRecordsEnabled()) return null;
@@ -104,12 +104,11 @@ export async function patientDevicePage(): Promise<{
   const db = getDb();
   const frameOperation = await getFrameOperation(db, device.frameOperationId);
   if (!frameOperation) return null;
-  const incidents = (await listIncidents(db, device.frameOperationId))
-    .filter((i) => !i.closedAt)
-    .map((i) => ({
-      id: i.id,
-      label: `E ${i.number}${i.keyword ? ` ${i.keyword}` : ""}`,
-    }));
+  const incidents = (await deviceIncidents(db, device)).map((i) => ({
+    id: i.id,
+    label: `E ${i.number}${i.keyword ? ` ${i.keyword}` : ""}`,
+    address: i.address,
+  }));
   const stations = (await listStations(db, device.frameOperationId))
     .filter((s) => s.kind === "uhs")
     .map((s) => ({ id: s.id, name: s.name }));

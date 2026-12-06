@@ -43,6 +43,7 @@ import {
 } from "@/server/patient-records/patient-devices";
 import { listRecordArchives } from "@/server/patient-records/record-archives";
 import { createRecord } from "@/server/patient-records/records";
+import { deployForeignVehicleDirect } from "@/server/vehicles/frame-operation-vehicles";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -114,6 +115,9 @@ expectBadCallsRejected(
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         createHelperCodeAsLeadAction(NOT_A_UUID),
       ),
+      rejects("a non-UUID Fahrzeug", INVALID_ID, (f) =>
+        createHelperCodeAsLeadAction(f.frameOperationId, NOT_A_UUID),
+      ),
     ],
     signOutPatientDeviceAction: [
       rejects("a non-UUID Geräte-ID", "Gerät nicht gefunden.", () =>
@@ -161,7 +165,14 @@ expectForeignObjectsRejected(
   {
     createUhsCodeAction: "takes no Rahmeneinsatz-ID",
     signOutUhsDevicesAction: "takes no Rahmeneinsatz-ID",
-    createHelperCodeAsLeadAction: "takes only the Rahmeneinsatz-ID",
+    createHelperCodeAsLeadAction: {
+      error: "Fahrzeug nicht gefunden.",
+      call: (objects, frameOperationIdOfB) =>
+        createHelperCodeAsLeadAction(
+          frameOperationIdOfB,
+          objects.frameOperationVehicleId,
+        ),
+    },
     signOutPatientDeviceAction: "takes no Rahmeneinsatz-ID",
     createRecordArchivesAction: "takes only the Rahmeneinsatz-ID",
     saveFramePatientSettingsAction: "takes only the Rahmeneinsatz-ID",
@@ -206,6 +217,31 @@ describe("patient device actions", () => {
 
     expect(await signOutPatientDeviceAction(device?.id ?? "")).toEqual({});
     expect(await findPatientDevice(db(), token)).toBeNull();
+  });
+
+  it("hands out a helper code for a deployed vehicle", async () => {
+    state.token = await signInAs(db(), "chef");
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const rtw = await deployForeignVehicleDirect(db(), {
+      frameOperationId: op.id,
+      vehicle: {
+        callSign: "RTW 1/83-1",
+        vehicleType: "RTW",
+        crew: { leaders: 0, subLeaders: 1, crew: 1 },
+      },
+      actor: "anna",
+    });
+
+    const { code } = await createHelperCodeAsLeadAction(op.id, rtw.id);
+    const { token } = await redeemPatientCode(db(), {
+      code: code ?? "",
+      holderName: "Max Muster",
+    });
+
+    expect((await findPatientDevice(db(), token))?.vehicle).toMatchObject({
+      id: rtw.id,
+      callSign: "RTW 1/83-1",
+    });
   });
 
   it("refuses a device of another Rahmeneinsatz to a Mitarbeit that leads only this one", async () => {

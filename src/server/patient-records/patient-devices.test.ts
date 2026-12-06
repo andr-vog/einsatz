@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { createIncident } from "@/server/incidents/incidents";
 import { createStation } from "@/server/strength/stations";
+import {
+  assignVehicle,
+  deployForeignVehicleDirect,
+  releaseVehicle,
+} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import {
   createHelperCode,
@@ -37,6 +43,19 @@ async function setup(db: Db) {
   return { op, uhs };
 }
 
+async function deployRtw(db: Db, frameOperationId: string) {
+  return deployForeignVehicleDirect(db, {
+    frameOperationId,
+    vehicle: {
+      callSign: "RTW 1/83-1",
+      vehicleType: "RTW",
+      organizationalUnitName: null,
+      crew: { leaders: 0, subLeaders: 1, crew: 1 },
+    },
+    actor: "anna",
+  });
+}
+
 async function uhsDevice(db: Db, stationId: string, now = new Date()) {
   const { code } = await createUhsCode(db, { stationId, actor: "chef", now });
   const { token } = await redeemPatientCode(db, { code, pin: "4711", now });
@@ -68,6 +87,7 @@ describe("UHS-Geräte", () => {
     expect(await patientCodeInfo(db, code)).toEqual({
       kind: "uhs",
       stationName: "UHS 1",
+      vehicleCallSign: null,
       frameOperationName: "Stadtlauf",
     });
 
@@ -273,6 +293,7 @@ describe("Helfergeräte", () => {
     expect(await patientCodeInfo(db, code)).toEqual({
       kind: "helfer",
       stationName: null,
+      vehicleCallSign: null,
       frameOperationName: "Stadtlauf",
     });
     await expect(
@@ -291,6 +312,7 @@ describe("Helfergeräte", () => {
       number: 1,
       holderName: "Max Muster",
       locked: false,
+      vehicle: null,
     });
     expect(device && deviceActor(device)).toBe("Helfer 1 · Max Muster");
     expect(device && deviceLabel(device)).toBe("Helfer 1 · Max Muster");
@@ -305,6 +327,93 @@ describe("Helfergeräte", () => {
         "Helfergerät 1 (Max Muster) angemeldet",
       ]),
     );
+  });
+
+  it("assigns a helper to a deployed vehicle and follows its alarm to an incident", async () => {
+    const db = await freshDb();
+    const { op } = await setup(db);
+    const rtw = await deployRtw(db, op.id);
+    const { code } = await createHelperCode(db, {
+      frameOperationId: op.id,
+      stationId: null,
+      vehicleId: rtw.id,
+      actor: "chef",
+    });
+    expect(await patientCodeInfo(db, code)).toMatchObject({
+      kind: "helfer",
+      vehicleCallSign: "RTW 1/83-1",
+    });
+    const { token } = await redeemPatientCode(db, {
+      code,
+      holderName: "Max Muster",
+    });
+
+    const device = await findPatientDevice(db, token);
+    expect(device?.vehicle).toEqual({
+      id: rtw.id,
+      callSign: "RTW 1/83-1",
+      incidentId: null,
+    });
+    expect(device && deviceLabel(device)).toBe(
+      "Helfer 1 · Max Muster · RTW 1/83-1",
+    );
+
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer gestürzt",
+      actor: "anna",
+    });
+    await assignVehicle(db, {
+      id: rtw.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    expect((await findPatientDevice(db, token))?.vehicle?.incidentId).toBe(
+      incident.id,
+    );
+    expect((await listPatientDevices(db, op.id))[0]).toMatchObject({
+      holderName: "Max Muster",
+      vehicleCallSign: "RTW 1/83-1",
+    });
+    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toEqual(
+      expect.arrayContaining([
+        "QR-Code für ein Helfergerät auf „RTW 1/83-1“ von der Führung erzeugt",
+        "Helfergerät 1 (Max Muster, RTW 1/83-1) angemeldet",
+      ]),
+    );
+  });
+
+  it("assigns only vehicles deployed in the same Rahmeneinsatz, and only by the Führung", async () => {
+    const db = await freshDb();
+    const { op, uhs } = await setup(db);
+    const other = await createFrameOperation(db, { name: "Anders" });
+    const foreign = await deployRtw(db, other.id);
+    await expect(
+      createHelperCode(db, {
+        frameOperationId: op.id,
+        stationId: null,
+        vehicleId: foreign.id,
+        actor: "chef",
+      }),
+    ).rejects.toThrow("Fahrzeug nicht gefunden.");
+    const rtw = await deployRtw(db, op.id);
+    await expect(
+      createHelperCode(db, {
+        frameOperationId: op.id,
+        stationId: uhs.id,
+        vehicleId: rtw.id,
+        actor: "UHS 1",
+      }),
+    ).rejects.toThrow(/nur die Führung/);
+    await releaseVehicle(db, { id: rtw.id, actor: "anna" });
+    await expect(
+      createHelperCode(db, {
+        frameOperationId: op.id,
+        stationId: null,
+        vehicleId: rtw.id,
+        actor: "chef",
+      }),
+    ).rejects.toThrow("Fahrzeug nicht gefunden.");
   });
 
   it("keeps several helper codes valid side by side", async () => {

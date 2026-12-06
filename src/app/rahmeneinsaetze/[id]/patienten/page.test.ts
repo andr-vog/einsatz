@@ -45,6 +45,7 @@ import {
 } from "@/server/patient-records/patient-devices";
 import { createRecordArchives } from "@/server/patient-records/record-archives";
 import { createRecord } from "@/server/patient-records/records";
+import { deployForeignVehicleDirect } from "@/server/vehicles/frame-operation-vehicles";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
@@ -118,6 +119,30 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
       disabledKinds: [],
       extraFields: [],
     });
+  });
+
+  it("offers the Führung the deployed vehicles for a helper and names a helper's vehicle", async () => {
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const rtw = await deployForeignVehicleDirect(db, {
+      frameOperationId: op.id,
+      vehicle: {
+        callSign: "RTW 1/83-1",
+        vehicleType: "RTW",
+        crew: { leaders: 0, subLeaders: 1, crew: 1 },
+      },
+      actor: "anna",
+    });
+    await signInHelperDevice(db, op.id, rtw.id);
+
+    const { props } = await visit(op.id);
+
+    expect(props.devices?.vehicles).toEqual([
+      { id: rtw.id, callSign: "RTW 1/83-1" },
+    ]);
+    expect(props.devices?.helpers).toMatchObject([
+      { label: "Helfergerät 1 · Max Muster · RTW 1/83-1" },
+    ]);
   });
 
   it("shows an admin only the list while the Rahmeneinsatz runs", async () => {

@@ -10,6 +10,7 @@ import * as exerciseActions from "@/app/admin/uebungen/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
 import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
+import * as patientActions from "@/app/rahmeneinsaetze/[id]/patient-actions";
 import * as roomDeviceActions from "@/app/rahmeneinsaetze/[id]/room-device-actions";
 import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
 import * as vehicleActions from "@/app/rahmeneinsaetze/[id]/vehicle-actions";
@@ -57,7 +58,8 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
  * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
  * Traccar, the Zuweisung of Mitarbeit, the Raumgeräte of a
- * Bereitstellungsraum, deploying and releasing vehicles (also
+ * Bereitstellungsraum, the devices, settings and Ablage of the
+ * Patientenprotokoll, deploying and releasing vehicles (also
  * adding them to and removing them from an Einzeleinsatz) and
  * reopening an Einsatz.
  */
@@ -69,6 +71,7 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(traccarActions),
   ...Object.values(memberActions),
   ...Object.values(roomDeviceActions),
+  ...Object.values(patientActions),
   vehicleActions.deployVehicleAction,
   vehicleActions.deployForeignVehicleAction,
   vehicleActions.releaseVehicleAction,

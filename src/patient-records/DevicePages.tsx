@@ -83,11 +83,14 @@ function useSubmit<A extends unknown[]>(
 export function PatientSignIn({
   kind,
   stationName,
+  vehicleCallSign = null,
   frameOperationName,
   onSignIn,
 }: {
   kind: "uhs" | "helfer";
   stationName: string | null;
+  /** Helfergerät: das Fahrzeug, dem der Helfer fest zugeteilt ist. */
+  vehicleCallSign?: string | null;
   frameOperationName: string;
   onSignIn: (input: {
     pin?: string;
@@ -113,12 +116,14 @@ export function PatientSignIn({
           <Title order={1} size="h3">
             {kind === "uhs"
               ? `UHS-Gerät für „${stationName}“`
-              : "Helfergerät für Patientenprotokolle"}
+              : vehicleCallSign
+                ? `Helfergerät auf ${vehicleCallSign}`
+                : "Helfergerät für Patientenprotokolle"}
           </Title>
           <Text>
             {kind === "uhs"
               ? `Dieses Tablet schreibt die Patientenprotokolle von ${stationName} im Einsatz „${frameOperationName}“ und sieht sonst nichts vom Einsatz. Es sperrt sich nach fünf Minuten ohne Bedienung; entsperrt wird mit PIN und Namen.`
-              : `Mit diesem Smartphone schreibst du im Einsatz „${frameOperationName}“ deine eigenen Patientenprotokolle. Du siehst nur diese, bis 20 Minuten nach Übergabe oder Abschluss.`}
+              : `Mit diesem Smartphone schreibst du im Einsatz „${frameOperationName}“ deine eigenen Patientenprotokolle. Du siehst nur diese, bis 20 Minuten nach Übergabe oder Abschluss.${vehicleCallSign ? ` Wird ${vehicleCallSign} alarmiert, erfasst du Patienten gleich zu dessen Einsatz.` : ""}`}
           </Text>
           <Alert color="gray" variant="light">
             Auf dem Gerät wird nichts gespeichert. Der QR-Code gilt nur für ein
