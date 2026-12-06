@@ -139,4 +139,55 @@ describe("RecordEditor", () => {
       destination: "",
     });
   });
+
+  it("offers the handover to a UHS as an end and then asks to close the incident", async () => {
+    const onCloseIncident = vi.fn(async () => ({}));
+    const props = renderEditor({
+      onHandOver: vi.fn(async () => ({
+        incidentToClose: { id: "e3", label: "E 3 Läufer gestürzt" },
+      })),
+      onCloseIncident,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Abschließen" }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Übergabe an UHS 2" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Übergeben" }));
+
+    expect(props.onHandOver).toHaveBeenCalledWith(DATA.id, "uhs-2");
+    expect(
+      await screen.findByText(/E 3 Läufer gestürzt abschließen\?/),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Einsatz abschließen" }),
+    );
+    expect(onCloseIncident).toHaveBeenCalledWith("e3");
+  });
+
+  it("leaves the incident open when asked so", async () => {
+    const onCloseIncident = vi.fn(async () => ({}));
+    renderEditor({
+      onClose: vi.fn(async () => ({
+        incidentToClose: { id: "e3", label: "E 3 Läufer gestürzt" },
+      })),
+      onCloseIncident,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Abschließen" }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Ohne Patientenkontakt" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(
+      [...dialog.querySelectorAll("button")].find(
+        (b) => b.textContent === "Abschließen",
+      ) as HTMLElement,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Einsatz bleibt offen" }),
+    );
+
+    expect(onCloseIncident).not.toHaveBeenCalled();
+  });
 });

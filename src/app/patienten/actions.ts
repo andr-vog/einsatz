@@ -23,10 +23,12 @@ import {
 } from "@/server/patient-records/patient-session";
 import {
   addRecordAddendum,
-  closeRecord,
+  closeIncidentFromDevice,
   createRecord,
-  handOverRecord,
+  type DeviceIncident,
+  finishRecord,
   linkRecordIncident,
+  type RecordEnd,
   saveRecordValues,
 } from "@/server/patient-records/records";
 import { ValidationError } from "@/server/validation";
@@ -97,27 +99,61 @@ export async function saveRecordValuesAction(
   }));
 }
 
+/**
+ * Was nach Abschluss oder Übergabe zurückkommt: der Einsatz, nach dessen
+ * Abschluss das Gerät jetzt fragt, wenn es ihn abschließen darf.
+ */
+export type FinishResult = ActionResult & {
+  incidentToClose?: { id: string; label: string };
+};
+
+const incidentChoice = (incident: DeviceIncident) => ({
+  id: incident.id,
+  label: `E ${incident.number} ${incident.title}`,
+});
+
+async function finish(recordId: string, end: RecordEnd): Promise<FinishResult> {
+  return asDevice(async (device) => {
+    const { incidentToClose } = await finishRecord(
+      patientContext(),
+      device,
+      recordId,
+      end,
+    );
+    return incidentToClose
+      ? { incidentToClose: incidentChoice(incidentToClose) }
+      : undefined;
+  });
+}
+
 /** Schließt ein Protokoll ab. */
 export async function closeRecordAction(
   recordId: string,
   input: { closure: string; callSign?: string; destination?: string },
-): Promise<ActionResult> {
-  return asDevice(async (device) => {
-    if (typeof input !== "object" || input === null) {
-      throw new ValidationError("Unbekannte Abschlussart.");
-    }
-    await closeRecord(patientContext(), device, recordId, input);
-    return undefined;
-  });
+): Promise<FinishResult> {
+  return finish(recordId, input);
 }
 
-/** Übergibt ein Protokoll an eine UHS. */
+/**
+ * Übergibt ein Protokoll an eine UHS („Übergabe an UHS“ beim Abschluss); das
+ * Protokoll bleibt offen und die UHS führt es weiter.
+ */
 export async function handOverRecordAction(
   recordId: string,
   stationId: string,
+): Promise<FinishResult> {
+  return finish(recordId, { handOverTo: stationId });
+}
+
+/**
+ * Schließt nach dem Abschluss eines Protokolls den Einsatz des Fahrzeugs ab,
+ * wenn das Helfergerät das darf.
+ */
+export async function closeIncidentAction(
+  incidentId: string,
 ): Promise<ActionResult> {
   return asDevice(async (device) => {
-    await handOverRecord(patientContext(), device, recordId, stationId);
+    await closeIncidentFromDevice(patientContext(), device, incidentId);
     return undefined;
   });
 }

@@ -58,6 +58,25 @@ describe("ConfirmationModal", () => {
     );
   });
 
+  it("names the cancel button as told", () => {
+    render(
+      <ConfirmationModal
+        opened
+        onClose={vi.fn()}
+        title="Einsatz auch abschließen?"
+        confirmLabel="Einsatz abschließen"
+        cancelLabel="Einsatz bleibt offen"
+        onConfirm={vi.fn(async () => ({}))}
+      >
+        E 3 abschließen?
+      </ConfirmationModal>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Einsatz bleibt offen" }),
+    ).toBeEnabled();
+  });
+
   it("puts the focus on Abbrechen when it opens", async () => {
     const { dialog } = setup(vi.fn(async () => ({})));
 

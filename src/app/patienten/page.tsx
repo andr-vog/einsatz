@@ -58,6 +58,7 @@ export default async function PatientenPage() {
         records={records.map(toRecordListItem)}
         kinds={offeredKinds(settings)}
         incidents={page.incidents}
+        vehicleCallSign={device.vehicle?.callSign ?? null}
         onCreate={createRecordAction}
         onCreateHelperCode={
           device.kind === "uhs" ? createHelperCodeAction : undefined

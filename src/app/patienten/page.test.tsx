@@ -35,6 +35,10 @@ import { createIncident } from "@/server/incidents/incidents";
 import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { createRecord } from "@/server/patient-records/records";
+import {
+  assignVehicle,
+  deployForeignVehicleDirect,
+} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
@@ -136,7 +140,7 @@ describe("PatientenPage", () => {
       { number: 1, kindLabel: "Patientenprotokoll", status: "offen" },
     ]);
     expect(home.incidents).toEqual([
-      { id: expect.any(String), label: "E 1 RD 1" },
+      { id: expect.any(String), label: "E 1 RD 1", address: null },
     ]);
     expect(home.onCreateHelperCode).toBeDefined();
   });
@@ -152,6 +156,49 @@ describe("PatientenPage", () => {
       locks: false,
     });
     expect(shell.props.children.props.onCreateHelperCode).toBeUndefined();
+  });
+
+  it("shows a Helfergerät on a vehicle only the Einsatz its vehicle is alarmed to", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const rtw = await deployForeignVehicleDirect(db(), {
+      frameOperationId: op.id,
+      vehicle: {
+        callSign: "RTW 1/83-1",
+        vehicleType: "RTW",
+        crew: { leaders: 0, subLeaders: 1, crew: 1 },
+      },
+      actor: "anna",
+    });
+    await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Anderer Einsatz",
+      actor: "anna",
+    });
+    const alarm = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer gestürzt",
+      keyword: "RD 1",
+      address: "Hauptstraße 3",
+      actor: "anna",
+    });
+    state.cookies.set(
+      PATIENT_COOKIE,
+      await signInHelperDevice(db(), op.id, rtw.id),
+    );
+
+    let home = ((await Page()) as Shell).props.children.props;
+    expect(home.vehicleCallSign).toBe("RTW 1/83-1");
+    expect(home.incidents).toEqual([]);
+
+    await assignVehicle(db(), {
+      id: rtw.id,
+      incidentId: alarm.id,
+      actor: "anna",
+    });
+    home = ((await Page()) as Shell).props.children.props;
+    expect(home.incidents).toEqual([
+      { id: alarm.id, label: "E 2 RD 1", address: "Hauptstraße 3" },
+    ]);
   });
 
   it("offers only the Protokollarten the Rahmeneinsatz has switched on", async () => {
