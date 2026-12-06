@@ -25,7 +25,8 @@
 #        Wiederherstellung auf einem neuen Server, siehe README)
 #
 # Voraussetzung in der Hetzner-Konsole (Storage Box → Einstellungen):
-# „SSH-Support“ und „Externe Erreichbarkeit“ an.
+# „SSH-Support“ an. „Externe Erreichbarkeit“ bleibt aus: Der Server steht
+# selbst bei Hetzner und kommt auch ohne sie an die Storage Box.
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -187,7 +188,7 @@ setup_ssh() {
   [ -f "$key" ] || ssh-keygen -q -t ed25519 -N "" -C "einsatz-sicherung@$(hostname)" -f "$key"
   ssh-keyscan -p 23 -t ed25519 "$host" 2>/dev/null > "$CONF_DIR/storagebox-known_hosts"
   [ -s "$CONF_DIR/storagebox-known_hosts" ] ||
-    die "$host:23 antwortet nicht. In der Hetzner-Konsole „SSH-Support“ und „Externe Erreichbarkeit“ einschalten."
+    die "$host:23 antwortet nicht. In der Hetzner-Konsole „SSH-Support“ einschalten. Steht der Server nicht bei Hetzner, auch „Externe Erreichbarkeit“."
   cat > "$CONF_DIR/storagebox-ssh.conf" <<EOF
 Host einsatz-storagebox
   HostName $host
