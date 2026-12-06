@@ -1,4 +1,5 @@
 import type { Queryable } from "@/server/db/db";
+import { listAnnouncements } from "@/server/patient-records/announcements";
 import { countUhsOccupancy } from "@/server/patient-records/placements";
 import { listStations } from "@/server/strength/stations";
 import type { UhsStationOccupancy } from "@/uhs/uhs-section";
@@ -6,7 +7,7 @@ import { listUhsSections } from "./uhs-sections";
 
 /**
  * Das Lagebild der UHS eines Rahmeneinsatzes (Spezifikation 22, Entscheidung
- * 6): je UHS die Zahl der Patienten, im Eingang und je Bereich. Nur Zahlen;
+ * 6): je UHS die Zahl der Patienten, angekündigt, im Eingang und je Bereich. Nur Zahlen;
  * Zählen ist kein Lesezugriff. Ohne Patientenprotokoll (`pdb` null) leer.
  */
 export async function loadUhsOccupancy(
@@ -21,6 +22,7 @@ export async function loadUhsOccupancy(
   if (stations.length === 0) return new Map();
   const sections = await listUhsSections(db, frameOperationId);
   const counts = await countUhsOccupancy(pdb, frameOperationId);
+  const announcements = await listAnnouncements(pdb, frameOperationId);
   return new Map(
     stations.map((station) => {
       const count = counts.find((c) => c.stationId === station.id);
@@ -29,6 +31,8 @@ export async function loadUhsOccupancy(
         {
           name: station.name,
           patients: count?.total ?? 0,
+          announced: announcements.filter((a) => a.stationId === station.id)
+            .length,
           entrance: count?.entrance ?? 0,
           sections: sections
             .filter((s) => s.stationId === station.id)

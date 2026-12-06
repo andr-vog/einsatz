@@ -8,6 +8,7 @@ import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { isUuid } from "@/server/db/uuid";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
+import { listAnnouncements } from "@/server/patient-records/announcements";
 import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
 import {
   getPatientDb,
@@ -30,7 +31,7 @@ import {
 import { listStations } from "@/server/strength/stations";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
-import { toBoardItem } from "@/uhs/board-item";
+import { toAnnouncedItem, toBoardItem } from "@/uhs/board-item";
 import { UhsBoard } from "@/uhs/UhsBoard";
 import {
   createHelperCodeAsLeadAction,
@@ -99,6 +100,7 @@ export default async function PatientenUebersichtPage({
       station,
       sections: sections.filter((s) => s.stationId === station.id),
       records: await uhsBoard(getPatientDb(), id, station.id),
+      announced: await listAnnouncements(getPatientDb(), id, station.id),
     })),
   );
   const vehicles = leads ? await listFrameOperationVehicles(db, id) : [];
@@ -109,7 +111,7 @@ export default async function PatientenUebersichtPage({
       frameOperationName={frameOperation.name}
       records={records.map(toRecordListItem)}
       canRead={userReadsRecords(user.role, closed)}
-      uhsBoards={boards.map(({ station, sections, records }) => (
+      uhsBoards={boards.map(({ station, sections, records, announced }) => (
         <Stack key={station.id} gap={4}>
           <Title order={2} size="h4">
             {station.name}
@@ -122,6 +124,7 @@ export default async function PatientenUebersichtPage({
               color,
             }))}
             records={records.map(toBoardItem)}
+            announced={announced.map(toAnnouncedItem)}
             hrefBase={`/rahmeneinsaetze/${id}/patienten/`}
             manage={
               leads

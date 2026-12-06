@@ -60,16 +60,18 @@ export function formatStay(ms: number): string {
 /** Die Zahlen einer UHS für das Lagebild (Entscheidung 6): keine Nummern, keine Inhalte. */
 export interface UhsOccupancyView {
   patients: number;
+  /** Angekündigte Patienten, die noch nicht da sind (Etappe 3). */
+  announced?: number;
   entrance: number;
   sections: { name: string; count: number; places: number | null }[];
 }
 
-/** „1 Patient“, „7 Patienten“, „keine Patienten“. */
 /** Die Belegung einer UHS mit ihrem Namen, etwa für die Mobilansicht. */
 export interface UhsStationOccupancy extends UhsOccupancyView {
   name: string;
 }
 
+/** „1 Patient“, „7 Patienten“, „keine Patienten“. */
 export const patientsLabel = (n: number): string =>
   n === 0 ? "keine Patienten" : n === 1 ? "1 Patient" : `${n} Patienten`;
 
@@ -83,12 +85,16 @@ export function freePlaces(view: UhsOccupancyView): number | null {
   );
 }
 
-/** Unter dem Kartenzeichen: „7 Patienten · 3 Plätze frei“. */
+/** Unter dem Kartenzeichen: „7 Patienten · 2 angekündigt · 3 Plätze frei“. */
 export function uhsSummary(view: UhsOccupancyView): string {
   const free = freePlaces(view);
-  return free === null
-    ? patientsLabel(view.patients)
-    : `${patientsLabel(view.patients)} · ${free} ${free === 1 ? "Platz" : "Plätze"} frei`;
+  return [
+    patientsLabel(view.patients),
+    view.announced ? `${view.announced} angekündigt` : null,
+    free === null ? null : `${free} ${free === 1 ? "Platz" : "Plätze"} frei`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Je Bereich die Belegung: „Eingang 1 · Sichtung 0 · Behandlung liegend 3/4“. */

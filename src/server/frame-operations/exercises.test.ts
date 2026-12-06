@@ -124,6 +124,12 @@ async function aFullExercise(db: Db) {
   );
   await placeRecord(ctx, device, recordId, section.id);
   await db.query(
+    `INSERT INTO patient.record_announcements
+       (id, record_id, station_id, source, announced_by)
+     VALUES (gen_random_uuid(), $1, $2, 'RTW 1', 'Helfer 1')`,
+    [recordId, device.stationId],
+  );
+  await db.query(
     "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
     [op.id],
   );

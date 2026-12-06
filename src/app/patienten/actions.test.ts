@@ -32,6 +32,7 @@ vi.mock("next/headers", () => ({
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
+import { listAnnouncements } from "@/server/patient-records/announcements";
 import {
   findPatientDevice,
   PATIENT_DEVICE_SIGNED_OUT,
@@ -58,6 +59,7 @@ import {
   rejects,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
+import { liveEventsFor } from "@/test/live-events";
 import {
   aUhs,
   PATIENT_COOKIE,
@@ -75,7 +77,9 @@ const {
   closeRecordAction,
   createHelperCodeAction,
   createRecordAction,
+  announceRecordAction,
   handOverRecordAction,
+  withdrawAnnouncementAction,
   linkRecordIncidentAction,
   lockDeviceAction,
   saveRecordValuesAction,
@@ -163,6 +167,24 @@ expectBadCallsRejected(
       ),
       rejects("an unknown UHS", "Stelle nicht gefunden.", async () =>
         handOverRecordAction(await firstRecordId(), UNKNOWN),
+      ),
+    ],
+    announceRecordAction: [
+      rejects("a non-UUID UHS", INVALID_ID, async () =>
+        announceRecordAction(await firstRecordId(), NOT_A_UUID, null),
+      ),
+      rejects("an unknown UHS", "Stelle nicht gefunden.", async () =>
+        announceRecordAction(await firstRecordId(), UNKNOWN, null),
+      ),
+      rejects(
+        "a negative arrival",
+        "Eintreffen in 0 bis 240 Minuten angeben.",
+        async () => announceRecordAction(await firstRecordId(), UNKNOWN, -5),
+      ),
+    ],
+    withdrawAnnouncementAction: [
+      rejects("a non-UUID record", INVALID_ID, () =>
+        withdrawAnnouncementAction(NOT_A_UUID),
       ),
     ],
     addRecordAddendumAction: [
@@ -314,6 +336,24 @@ describe("as Helfergerät", () => {
     expect(await unlockDeviceAction("4711", "Max")).toEqual({
       error: "Nur ein UHS-Gerät hat eine Sperre.",
     });
+  });
+
+  it("announces its patient at a UHS and withdraws it, live for the Führung", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const uhs = await aUhs(db(), op.id);
+    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+    await createRecordAction("einfaches-ereignis", null, false);
+    const record = await firstRecordId();
+    const announced = await liveEventsFor(op.id, () =>
+      announceRecordAction(record, uhs, 10),
+    );
+
+    expect(announced).toEqual({ result: {}, events: 1 });
+    expect(await listAnnouncements(db(), op.id, uhs)).toMatchObject([
+      { recordId: record, number: 1 },
+    ]);
+    expect(await withdrawAnnouncementAction(record)).toEqual({});
+    expect(await listAnnouncements(db(), op.id)).toEqual([]);
   });
 
   it("records a patient for the incident of its vehicle and then closes the incident on request", async () => {

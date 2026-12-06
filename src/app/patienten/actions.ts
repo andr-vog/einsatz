@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import { getDb } from "@/server/db/pg";
 import { publishFrameOperationChanged } from "@/server/events/frame-operation-events";
+import {
+  announceRecord,
+  withdrawAnnouncement,
+} from "@/server/patient-records/announcements";
 import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import {
   createHelperCode,
@@ -143,6 +147,34 @@ export async function handOverRecordAction(
   stationId: string,
 ): Promise<FinishResult> {
   return finish(recordId, { handOverTo: stationId });
+}
+
+/**
+ * Kündigt den Patienten eines Protokolls, das das Helfergerät führt, einer
+ * UHS an (Spezifikation 22, Etappe 3).
+ */
+export async function announceRecordAction(
+  recordId: string,
+  stationId: string,
+  minutes: number | null,
+): Promise<ActionResult> {
+  return asDevice(async (device) => {
+    await announceRecord(patientContext(), device, recordId, {
+      stationId,
+      minutes,
+    });
+    return undefined;
+  });
+}
+
+/** Zieht die Ankündigung eines Protokolls zurück. */
+export async function withdrawAnnouncementAction(
+  recordId: string,
+): Promise<ActionResult> {
+  return asDevice(async (device) => {
+    await withdrawAnnouncement(patientContext(), device, recordId);
+    return undefined;
+  });
 }
 
 /**

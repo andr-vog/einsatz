@@ -32,6 +32,7 @@ import { LockScreen } from "@/patient-records/DevicePages";
 import type { DeviceShell } from "@/patient-records/DeviceShell";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { createIncident } from "@/server/incidents/incidents";
+import { announceRecord } from "@/server/patient-records/announcements";
 import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { createRecord } from "@/server/patient-records/records";
@@ -176,6 +177,33 @@ describe("PatientenPage", () => {
     ]);
     expect(board.props.onPlace).toBeDefined();
     expect(board.props.manage).toBeDefined();
+    expect(board.props.announced).toEqual([]);
+  });
+
+  it("shows a UHS-Gerät the patients announced at its UHS, not at another", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    const other = await aUhs(db(), op.id, "UHS 2");
+    const helper = await findPatientDevice(
+      db(),
+      await signInHelperDevice(db(), op.id),
+    );
+    if (!helper) throw new Error("kein Gerät");
+    const ctx = testPatientContext(db(), state.keys as never);
+    for (const target of [stationId, other]) {
+      const { id } = await createRecord(ctx, helper, {
+        kind: "einfaches-ereignis",
+      });
+      await announceRecord(ctx, helper, id, { stationId: target });
+    }
+    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
+
+    const home = ((await Page()) as Shell).props.children.props;
+    const board = home.board?.node as ReactElement<
+      ComponentProps<typeof UhsBoard>
+    >;
+
+    expect(board.props.announced).toMatchObject([{ number: 1 }]);
   });
 
   it("shows a Helfergerät no lock and no helper QR code", async () => {

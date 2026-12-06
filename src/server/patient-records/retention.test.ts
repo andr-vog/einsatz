@@ -36,6 +36,13 @@ async function closedWithRecord(
   await saveRecordValues(ctx, device, id, [
     { key: "befund.notfallsituation", value: "Pflaster", base: null },
   ]);
+  // Eine Ankündigung geht mit dem Protokoll.
+  await db.query(
+    `INSERT INTO patient.record_announcements
+       (id, record_id, station_id, source, announced_by)
+     VALUES (gen_random_uuid(), $1, $2, 'RTW 1', 'Helfer 1')`,
+    [id, device.stationId],
+  );
   await db.query(
     "UPDATE frame_operations SET status = 'closed' WHERE id = $1",
     [op.id],

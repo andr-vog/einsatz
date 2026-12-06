@@ -32,6 +32,7 @@ import { RecordEditor } from "@/patient-records/RecordEditor";
 import { RecordView } from "@/patient-records/RecordView";
 import type { RecordData } from "@/patient-records/record-data";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { announceRecord } from "@/server/patient-records/announcements";
 import {
   findPatientDevice,
   type PatientDevice,
@@ -43,11 +44,13 @@ import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
   aUhs,
   PATIENT_COOKIE,
+  signInHelperDevice,
   signInUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
+import { AnnouncePanel } from "@/uhs/AnnouncePanel";
 import Page from "./page";
 
 const db = () => state.db as Db;
@@ -89,6 +92,7 @@ type Shown = ReactElement<{
     data: RecordData;
     stations?: { name: string }[];
     children?: ReactElement;
+    header?: ReactElement<{ current: unknown }> | false;
   }>;
 }>;
 
@@ -116,6 +120,31 @@ describe("PatientenProtokollPage", () => {
     expect(await listRecordReads(db(), id)).toMatchObject([
       { reader: "UHS 1 · UHS-Gerät 1 · Anna", device: "UHS-Gerät 1" },
     ]);
+  });
+
+  it("offers a helper to announce its open record at a UHS, a UHS-Gerät not", async () => {
+    await aUhsWithRecord();
+    expect(
+      ((await Page(params("1"))) as Shown).props.children.props.header,
+    ).toBeFalsy();
+
+    const op = await createFrameOperation(db(), { name: "Lauf" });
+    const uhs = await aUhs(db(), op.id);
+    const token = await signInHelperDevice(db(), op.id);
+    const helper = (await findPatientDevice(db(), token)) as PatientDevice;
+    const { id } = await createRecord(ctx(), helper, {
+      kind: "einfaches-ereignis",
+    });
+    await announceRecord(ctx(), helper, id, { stationId: uhs, minutes: 5 });
+    state.cookies.set(PATIENT_COOKIE, token);
+
+    const header = ((await Page(params("1"))) as Shown).props.children.props
+      .header;
+    expect(header && header.type).toBe(AnnouncePanel);
+    expect(header && header.props.current).toEqual({
+      stationId: uhs,
+      expectedAt: expect.any(String),
+    });
   });
 
   it("shows a closed record read-only with the form for a Nachtrag", async () => {
