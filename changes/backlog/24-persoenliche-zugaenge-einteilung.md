@@ -41,7 +41,7 @@ Folgen: Ein Helfer ist nur ein getippter Name auf einem Gerät. Die Einteilung h
 
 - **Helfer** (`helfer`): neue **Rolle** für Personen, die in Diensten mitarbeiten. Ohne Einteilung sieht ein Helfer nur seine Startseite.
 - **Festes Konto** / **vorläufiges Konto**: Ein festes Konto ist eingeladen oder von Admin bzw. Führung übernommen. Ein vorläufiges Konto hat sich der Helfer per Registrierungs-QR beim Dienst selbst angelegt; es gilt nur für diesen Dienst, bis es jemand übernimmt.
-- **Einladung** (`invitation`): Einmallink zum Anlegen des Zugangs (Passkey), per Mail verschickt oder als Link bzw. QR-Code weitergegeben. Verallgemeinert den Einrichtungslink aus Spez. 02.
+- **Einladung** (`invitation`): Einmallink zum Anlegen des Zugangs (Passwort, wahlweise Passkey), per Mail verschickt oder als Link bzw. QR-Code weitergegeben. Verallgemeinert den Einrichtungslink aus Spez. 02.
 - **Registrierungs-QR** (`registration_code`): QR-Code eines Rahmeneinsatzes, mit dem sich Helfer vor Ort selbst ein vorläufiges Konto anlegen und als anwesend melden.
 - **Einteilung** (`assignment`): wer in einem Rahmeneinsatz von wann bis wann wo eingesetzt ist (Fahrzeug, Trupp, UHS, Bereitstellungsraum, Führung) und in welcher Funktion (Führer, Unterführer, Helfer). Nur anhängen; ein Wechsel beendet die alte und beginnt eine neue.
 - **Anwesend**: eine Person, die sich für den Dienst gemeldet hat, aber noch nicht eingeteilt ist.
@@ -53,17 +53,21 @@ Folgen: Ein Helfer ist nur ein getippter Name auf einem Gerät. Die Einteilung h
 
 ### Wie Helfer zu einem Konto kommen
 
-1. **Einladung vorab** (Admin oder Führung, Seite „Helfer“ in der Datenversorgung): Name, Gliederung, optional E-Mail. „Einladen“ verschickt den Link per Mail (bestehender SMTP-Versand aus PR 134) oder zeigt ihn als Link und QR-Code zum Weitergeben (Messenger, ausgedruckt). Der Link gilt 7 Tage, einmal. Der Helfer legt damit einen **Passkey** an und ist fertig. Ergebnis: festes Konto.
-2. **Registrierung beim Dienst** (Registrierungs-QR): Die Führung zeigt am Rahmeneinsatz „Registrierungs-QR“ (am Bildschirm, ausgedruckt am ELW). Der Helfer scannt, gibt Vor- und Nachname und Gliederung ein, legt einen Passkey an und ist **anwesend** in diesem Dienst. Das Konto ist **vorläufig**. Die Führung sieht „Neu registriert: Max Muster, OV Steinheim“ und kann übernehmen (wird fest), zusammenführen (die Person hat schon ein Konto) oder ablehnen.
+1. **Einladung vorab** (Admin oder Führung, Seite „Helfer“ in der Datenversorgung): Name, Gliederung, optional E-Mail. „Einladen“ verschickt den Link per Mail (bestehender SMTP-Versand aus PR 134) oder zeigt ihn als Link und QR-Code zum Weitergeben (Messenger, ausgedruckt). Der Link gilt 7 Tage, einmal. Der Helfer setzt damit ein **Passwort** (wahlweise gleich einen Passkey) und ist fertig. Ergebnis: festes Konto.
+2. **Registrierung beim Dienst** (Registrierungs-QR): Die Führung zeigt am Rahmeneinsatz „Registrierungs-QR“ (am Bildschirm, ausgedruckt am ELW). Der Helfer scannt, gibt Vor- und Nachname und Gliederung ein, wählt Nutzername und Passwort und ist **anwesend** in diesem Dienst. Das Konto ist **vorläufig**. Die Führung sieht „Neu registriert: Max Muster, OV Steinheim“ und kann übernehmen (wird fest), zusammenführen (die Person hat schon ein Konto) oder ablehnen.
    - Der Code gilt bis zum Ende des Rahmeneinsatzes, optional kürzer, und ist widerrufbar. Ein abgelaufener Code zeigt eine neutrale Meldung.
    - Ein vorläufiges Konto, das niemand übernimmt, wird 7 Tage nach Ende des Dienstes deaktiviert; der Name bleibt als Urheber wie bei jedem gelöschten Konto (Spez. 02).
-3. **Wer schon ein Konto hat**, meldet sich mit seinem Passkey an. Ein neues Handy bekommt einen neuen Einmallink von der Führung (wie heute der Einrichtungslink).
+3. **Wer schon ein Konto hat**, meldet sich mit Passwort oder Passkey an. Passwort vergessen: neuer Einmallink von der Führung (wie heute der Einrichtungslink).
 
 ### Anmeldung
 
-- Helfer melden sich **nur per Passkey** an (wie Einsatzleiter mobil). Kein Passwort, kein TOTP zu merken; der Passkey liegt im Schlüsselbund des Handys und zieht mit um. Verloren → neuer Einmallink.
-- Sitzung 12 Stunden wie in der Mobilansicht, danach Passkey erneut (ein Fingerabdruck).
-- Admin, Führung und Mitarbeit bleiben wie heute (Passwort + 2. Faktor oder Passkey).
+- **Passwort reicht in der Regel** (Andreas, 06.12.2026). Helfer melden sich mit Nutzername und Passwort an; die bestehenden Regeln gelten (Liste geleakter Passwörter, Kontosperre, bekannte Geräte). Ein **Passkey ist freiwillig** und wird angeboten („Schneller anmelden mit Fingerabdruck“).
+- **Zweiter Faktor nur, wo Patientendaten liegen.** Entscheidung 18 aus Spez. 20 bleibt: Wer Patientenprotokolle schreibt oder liest, braucht eine Sitzung mit zweitem Faktor. Für Helfer heißt das:
+  - **Ohne Patientendaten** (Mein Dienst, Einteilung, Bereitstellungsraum, Fahrzeug ohne Protokoll, Führung ohne Mitlesen): Passwort genügt.
+  - **Mit Patientendaten** (Patientenprotokoll auf dem Fahrzeug, UHS, Mitlesen in der Führung): Die App fragt beim ersten Zugriff nach dem zweiten Faktor (**Schritt nach oben**, ohne neue Anmeldung). Hat der Helfer noch keinen, richtet er ihn dort ein: am einfachsten einen **Passkey** (ein Fingerabdruck, zählt als beide Faktoren), sonst TOTP. Danach gilt die Sitzung als „mit zweitem Faktor“, bis sie endet.
+  - Wer nur ein Passwort hat, wird also nur dort aufgehalten, wo es nötig ist. Wer regelmäßig in UHS oder auf dem RTW eingeteilt ist, richtet einmal den Passkey ein und merkt danach nichts mehr davon.
+- Sitzung 12 Stunden wie in der Mobilansicht.
+- Admin und Führung bleiben wie heute (zweiter Faktor Pflicht). Die Einstellung „2FA für alle“ gilt auch für Helfer, wenn sie jemand einschaltet.
 
 ### Was ein Helfer sieht
 
@@ -87,11 +91,11 @@ Nach der Anmeldung landet ein Helfer auf **„Mein Dienst“** (`/h`), schlank f
 
 ### Funktionskonten für ortsfeste Geräte
 
-- Admin legt Funktionskonten einmal an, z. B. „EENord UHS-Tablet 1“, „EENord BR-Tablet“, „ELW-Anzeige“. Eingerichtet wird das Gerät per Einmallink mit einem Passkey **auf dem Gerät**. Es bleibt über Dienste hinweg eingerichtet.
+- Admin legt Funktionskonten einmal an, z. B. „EENord UHS-Tablet 1“, „EENord BR-Tablet“, „ELW-Anzeige“. Eingerichtet wird das Gerät per Einmallink, am besten mit einem Passkey **auf dem Gerät**; ein UHS-Tablet braucht wegen der Patientendaten immer einen zweiten Faktor (Passkey oder Passwort + TOTP). Es bleibt über Dienste hinweg eingerichtet.
 - Je Rahmeneinsatz teilt die Führung das Funktionskonto einer Stelle zu (UHS 1, BR Nord) oder als Anzeige. Ohne Zuteilung zeigt es „Nicht zugeteilt“.
 - **UHS-Tablet:** PIN-Sperre wie heute. Entsperrt wird mit **Name aus der Liste der in diese UHS eingeteilten Personen und deren persönlicher Geräte-PIN** (vom Helfer im eigenen Konto gesetzt). Damit steht der richtige Name am Eintrag, ohne Tippen und ohne Raten.
 - **Anzeige:** zeigt nur das Dashboard (Spez. 23), nichts bearbeiten. Ersetzt die geplante Etappe 3 dort (Anzeigegerät per QR entfällt).
-- Funktionskonten melden sich nie mit Passwort an und haben keine Rechte außerhalb ihrer Zuteilung.
+- Funktionskonten haben keine Rechte außerhalb ihrer Zuteilung. Die PIN am UHS-Tablet ersetzt nicht den zweiten Faktor des Geräts, sie sagt nur, wer gerade bedient.
 
 ### Benachrichtigungen (optional)
 
@@ -130,7 +134,7 @@ Nach der Anmeldung landet ein Helfer auf **„Mein Dienst“** (`/h`), schlank f
 
 ## Etappen
 
-1. **Konten für Helfer:** Rolle Helfer, Seite „Helfer“ (einladen, übernehmen, deaktivieren) für Admin und Führung, Einladung per Mail oder Einmallink/QR, Registrierungs-QR je Rahmeneinsatz mit Übernahme, Anmeldung per Passkey, „Mein Dienst“ mit „Ich bin da“. Migration **085**.
+1. **Konten für Helfer:** Rolle Helfer, Seite „Helfer“ (einladen, übernehmen, deaktivieren) für Admin und Führung, Einladung per Mail oder Einmallink/QR, Registrierungs-QR je Rahmeneinsatz mit Übernahme, Anmeldung per Passwort (Passkey freiwillig), zweiter Faktor als Schritt nach oben vor Patientendaten, „Mein Dienst“ mit „Ich bin da“. Migration **085**.
 2. **Einteilung:** Tabelle der Einteilungen, Einteilungstafel in Vorbereitung und Lageansicht, Trupps, Besatzung aus der Einteilung, Namen an Fahrzeug/UHS/BR, Fahrzeug-QR, „Mein Dienst“ mit Fahrzeug und Patientenprotokoll über das Konto, Mitarbeit geht in Helfer + Einteilung Führung auf, Einteilungsliste im Archiv.
 3. **Funktionskonten:** UHS-Tablet, BR-Tablet, Anzeige; Geräte-PIN je Person; Einstellung „QR-Geräte erlauben“ auf aus.
 4. **Benachrichtigungen:** Web Push, PWA-Hinweis.
@@ -147,8 +151,8 @@ Jeweils mit Empfehlung. Andreas entscheidet.
    *Empfehlung:* beide. Einladung für die Stammhelfer, Registrierungs-QR für alle, die (noch) keine Einladung haben.
 3. **Vorläufige Konten.** Was darf ein selbst registriertes, noch nicht übernommenes Konto?
    *Empfehlung:* Fahrzeug, Trupp und Bereitstellungsraum, einschließlich Patientenprotokoll auf dem Fahrzeug (wie heute das Helfergerät). **UHS und Führung nur mit festem Konto** (Einladung oder Übernahme durch Führung). Nicht übernommen → 7 Tage nach Dienstende deaktiviert.
-4. **Anmeldung.** Helfer nur per Passkey, oder wahlweise Passwort + TOTP?
-   *Empfehlung:* nur Passkey. Einfacher am Handy, kein Passwort zum Vergessen; Ausweg ist ein neuer Einmallink.
+4. **Anmeldung.** Entschieden (Andreas, 06.12.2026): Passkey keine Pflicht, Passwort reicht in der Regel. Offen ist nur, wie das zur 2FA-Pflicht für Patientendaten (Spez. 20, Entscheidung 18) passt.
+   *Empfehlung:* Entscheidung 18 bleibt. Passwort für alles ohne Patientendaten; vor Patientenprotokoll, UHS und Mitlesen fragt die App einmal je Sitzung nach dem zweiten Faktor und bietet die Einrichtung (Passkey oder TOTP) direkt an. Alternative: Patientenprotokoll auf dem Fahrzeug auch mit Passwort allein (wie heute das Helfergerät per QR); das weicht von Entscheidung 18 ab und müsste mit dem DSB geklärt werden.
 5. **Wer teilt ein, und wann.** Vorab in der Vorbereitung und jederzeit im Dienst durch Admin und Führung?
    *Empfehlung:* ja, beides; dazu Mitarbeit mit Einteilung Führung (ELW) für Fahrzeuge, Trupps und BR, nicht für UHS und Führung.
 6. **Fahrzeug-QR.** Fester Aufkleber je Fahrzeug, mit dem sich ein Helfer selbst einteilt: sofort wirksam oder erst nach Bestätigung durch die Führung?
@@ -170,10 +174,11 @@ Jeweils mit Empfehlung. Andreas entscheidet.
 
 ## Akzeptanzkriterien (Etappen 1 und 2)
 
-- Eine eingeladene Person legt über den Link einen Passkey an, meldet sich an und sieht „Du bist gerade nicht eingeteilt“, aber keinen Einsatz.
+- Eine eingeladene Person setzt über den Link ein Passwort, meldet sich an und sieht „Du bist gerade nicht eingeteilt“, aber keinen Einsatz.
 - Eine Person registriert sich per Registrierungs-QR, erscheint bei der Führung als neu registriert und anwesend; die Führung übernimmt sie oder lehnt ab.
+- Ein Helfer mit Passwort-Sitzung wird vor dem ersten Patientenprotokoll nach dem zweiten Faktor gefragt, kann ihn dort einrichten und arbeitet danach ohne neue Anmeldung weiter; ohne zweiten Faktor bekommt er keine Patientendaten, serverseitig geprüft.
 - Ein vorläufiges Konto lässt sich nicht auf eine UHS oder in die Führung einteilen; serverseitig geprüft.
 - Die Führung teilt eine Person auf ein Fahrzeug ein; die Person sieht den Einsatz dieses Fahrzeugs, sobald es alarmiert ist, und keinen anderen; die Besatzung zeigt ihren Namen und zählt sie.
 - Ein Wechsel der Einteilung entzieht sofort die alten Rechte, auch offene Live-Verbindungen.
 - Jede Einteilung steht im technischen Protokoll und in der Einteilungsliste des Archivs.
-- Tests für Rechte je Einteilung, Einladung (Ablauf, einmalig), Registrierungs-QR (Ablauf, Widerruf, Übernahme, Deaktivieren nach 7 Tagen), Besatzung aus der Einteilung und Migration der Mitarbeit.
+- Tests für Rechte je Einteilung, Schritt nach oben zum zweiten Faktor, Einladung (Ablauf, einmalig), Registrierungs-QR (Ablauf, Widerruf, Übernahme, Deaktivieren nach 7 Tagen), Besatzung aus der Einteilung und Migration der Mitarbeit.
