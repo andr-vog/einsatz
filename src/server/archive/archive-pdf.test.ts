@@ -37,6 +37,7 @@ const content = (over: Partial<ArchiveContent> = {}): ArchiveContent => ({
   stagingRooms: [],
   uhs: [],
   tracks: [],
+  assignments: [],
   log: [
     {
       occurredAt: at("2026-11-30T07:05:00Z"),
@@ -313,6 +314,42 @@ describe("renderArchivePdf", () => {
   it("leaves the Unfallhilfsstellen out when there are none", async () => {
     const text = await textOf(await renderArchivePdf(content(), GENERATED));
     expect(text).not.toContain("Unfallhilfsstellen");
+  });
+
+  it("lists every Einteilung with Stelle, Funktion and time", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          assignments: [
+            {
+              displayName: "Lea Lang (STM)",
+              place: "RK 83/1",
+              function: "Fahrzeugführer",
+              strength: "UF",
+              startedAt: at("2026-11-30T07:10:00Z"),
+              startedBy: "chef",
+              endedAt: at("2026-11-30T12:00:00Z"),
+              endedBy: "anna",
+            },
+            {
+              displayName: "Vico Vogelgesang (STM)",
+              place: "UHS Markt",
+              function: "UHS-Helfer",
+              strength: "E",
+              startedAt: at("2026-11-30T07:15:00Z"),
+              startedBy: "chef",
+              endedAt: null,
+              endedBy: null,
+            },
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+    expect(text).toContain("Einteilung");
+    expect(text).toContain("Lea Lang (STM) · RK 83/1 · Fahrzeugführer (UF)");
+    expect(text).toContain("(anna)");
+    expect(text).toContain("bis zum Abschluss");
   });
 
   it("shows each Fahrzeugspur with colour, first and last position and distance", async () => {

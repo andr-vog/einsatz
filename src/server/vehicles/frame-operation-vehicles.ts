@@ -533,6 +533,21 @@ export async function releaseLocked(
     "UPDATE frame_operation_vehicles SET released_at = clock_timestamp() WHERE id = $1",
     [vehicle.id],
   );
+  // Wer darauf eingeteilt war, ist es nicht mehr, bleibt aber anwesend.
+  const ended = await tx.query(
+    `UPDATE assignments SET ended_at = clock_timestamp(), ended_by = $2
+      WHERE frame_operation_vehicle_id = $1 AND ended_at IS NULL
+      RETURNING id`,
+    [vehicle.id, actor],
+  );
+  if (ended.rows.length > 0) {
+    await appendLogEntry(tx, {
+      frameOperationId: vehicle.frameOperationId,
+      kind: "einteilung-beendet",
+      actor,
+      text: `Einteilung auf „${vehicle.callSign}“ beendet (${ended.rows.length} ${ended.rows.length === 1 ? "Person" : "Personen"})`,
+    });
+  }
   await record(
     tx,
     vehicle,
@@ -892,32 +907,59 @@ export async function setVehicleCrew(
   const crew = requireCrew(input.crew);
   return db.transaction(async (tx) => {
     const vehicle = await lockDeployedVehicle(tx, input.id);
-    const before = formatStrength(vehicle.crew);
-    const after = formatStrength(crew);
-    if (before === after) return vehicle.frameOperationId;
+    if (!(await changeCrewLocked(tx, vehicle, crew, input.actor))) {
+      return vehicle.frameOperationId;
+    }
+    // Wer eingeteilt ist, bestimmt sonst die Besatzung; von Hand geändert
+    // bleibt sie so, bis jemand sie wieder aus der Einteilung übernimmt.
     await tx.query(
-      `UPDATE frame_operation_vehicles SET leaders = $2, sub_leaders = $3, crew = $4
+      `UPDATE frame_operation_vehicles
+          SET crew_by_hand = EXISTS (
+            SELECT 1 FROM assignments
+             WHERE frame_operation_vehicle_id = $1 AND ended_at IS NULL)
         WHERE id = $1`,
-      [vehicle.id, crew.leaders, crew.subLeaders, crew.crew],
-    );
-    await record(
-      tx,
-      vehicle,
-      input.actor,
-      {
-        journal: [
-          "besatzung-geändert",
-          `Besatzung ${vehicle.callSign}: ${after} (vorher ${before})`,
-        ],
-        log: [
-          "besatzung-geändert",
-          `Fahrzeug „${vehicle.callSign}“: Besatzung ${before} → ${after}`,
-        ],
-      },
-      rahmenEtb(vehicle),
+      [vehicle.id],
     );
     return vehicle.frameOperationId;
   });
+}
+
+/**
+ * Setzt die Besatzung eines gesperrten Fahrzeugs; steht mit der bisherigen
+ * im ETB des Rahmeneinsatzes und im technischen Einsatzprotokoll. Liefert,
+ * ob sie sich geändert hat.
+ */
+export async function changeCrewLocked(
+  tx: Queryable,
+  vehicle: FrameOperationVehicle,
+  crew: Crew,
+  actor: string,
+): Promise<boolean> {
+  const before = formatStrength(vehicle.crew);
+  const after = formatStrength(crew);
+  if (before === after) return false;
+  await tx.query(
+    `UPDATE frame_operation_vehicles SET leaders = $2, sub_leaders = $3, crew = $4
+      WHERE id = $1`,
+    [vehicle.id, crew.leaders, crew.subLeaders, crew.crew],
+  );
+  await record(
+    tx,
+    vehicle,
+    actor,
+    {
+      journal: [
+        "besatzung-geändert",
+        `Besatzung ${vehicle.callSign}: ${after} (vorher ${before})`,
+      ],
+      log: [
+        "besatzung-geändert",
+        `Fahrzeug „${vehicle.callSign}“: Besatzung ${before} → ${after}`,
+      ],
+    },
+    rahmenEtb(vehicle),
+  );
+  return true;
 }
 
 /**

@@ -18,6 +18,10 @@ import type {
   ArchiveMailInput,
   ArchiveMailPresetView,
 } from "@/frame-operations/ArchiveMailDialog";
+import {
+  AssignmentPanel,
+  type AssignmentPanelProps,
+} from "@/helfer/AssignmentPanel";
 import type { RegistrationPanelProps } from "@/helfer/RegistrationPanel";
 import type {
   IncidentFormValues,
@@ -176,6 +180,8 @@ export interface SituationWorkspaceProps
   members?: MemberPanelProps | null;
   /** Registrierungs-QR und Anwesenheit der Helfer, nur für Admin und Führung. */
   registration?: RegistrationPanelProps | null;
+  /** Die Einteilungstafel, nur für Admin und Führung. */
+  assignment?: AssignmentPanelProps | null;
   onSetDefaultView: (view: MapView) => Promise<ActionResult>;
   journalEntries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen ETB-Eintrags und einer Korrektur. */
@@ -294,6 +300,7 @@ export function SituationWorkspace({
   canShare,
   members,
   registration,
+  assignment,
   onSetDefaultView,
   journalEntries,
   correspondents,
@@ -357,7 +364,10 @@ export function SituationWorkspace({
   const openIncidents = incidents.incidents.filter((i) => !i.closed);
   // Ein geöffneter Einsatz verbreitert die Seitenleiste; die
   // Benachrichtigungen (im Root-Layout) rücken über die Variable mit.
-  const wideSidebar = mainView === "incidents" && selectedIncidentId !== null;
+  const wideSidebar =
+    (mainView === "incidents" && selectedIncidentId !== null) ||
+    // Die Einteilungstafel braucht Platz für mehrere Spalten.
+    mainView === "einteilung";
   useEffect(() => {
     if (!wideSidebar) return;
     const style = document.documentElement.style;
@@ -469,8 +479,15 @@ export function SituationWorkspace({
   // EDP (Spezifikation 18): Einsatzmaske, Fahrzeuge und rechts ETB oder
   // Stärke nebeneinander, darunter die Einsätze.
   const grid = mapElsewhere && !single;
-  const gridTabs =
-    (staging?.rooms.length ?? 0) > 0 ? GRID_TABS_WITH_STAGING : GRID_TABS;
+  const withStaging = (staging?.rooms.length ?? 0) > 0;
+  const withAssignment = !!assignment;
+  const gridTabs = useMemo<MainView[]>(
+    () => [
+      ...(withStaging ? GRID_TABS_WITH_STAGING : GRID_TABS),
+      ...(withAssignment ? (["einteilung"] as const) : []),
+    ],
+    [withStaging, withAssignment],
+  );
   useEffect(() => {
     // Ohne Raster gibt es keinen Reiter „Bereitstellung“.
     if (!grid && mainView === "staging") {
@@ -612,10 +629,12 @@ export function SituationWorkspace({
             "strength",
             "vehicles",
             "incidents",
+            "einteilung",
           ] satisfies MainView[]
         ).filter(
           (view) =>
             !(single && view === "incidents") &&
+            !(!assignment && view === "einteilung") &&
             !(mapElsewhere && view === "map"),
         );
   const help = (
@@ -632,6 +651,7 @@ export function SituationWorkspace({
       newEtbEntries={newEtbEntries}
       withoutIncidents={single}
       withoutMap={mapElsewhere}
+      withAssignment={!!assignment}
     />
   );
 
@@ -779,6 +799,22 @@ export function SituationWorkspace({
                 onSignOutRoomDevices={onSignOutRoomDevices}
               />
             </Box>
+
+            {assignment && (
+              <Box
+                className="assignment-pane"
+                data-view="einteilung"
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflow: "auto",
+                  display: mainView === "einteilung" ? undefined : "none",
+                }}
+                py="sm"
+              >
+                <AssignmentPanel {...assignment} />
+              </Box>
+            )}
 
             {grid && staging && (
               <Box

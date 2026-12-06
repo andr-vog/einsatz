@@ -3,6 +3,7 @@ import PDFDocument from "pdfkit";
 import { formatEntryRoute } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import { formatDecimalDegrees } from "@/map/coordinates";
+import type { AssignmentRecord } from "@/server/helfer/assignments";
 import { formatStrength } from "@/strength/strength";
 import {
   distanceMeters,
@@ -144,6 +145,11 @@ export async function renderArchivePdf(
     heading(doc, "Unfallhilfsstellen");
     for (const uhs of content.uhs) uhsFigures(doc, uhs);
   }
+  if (content.assignments.length > 0) {
+    doc.addPage();
+    heading(doc, "Einteilung");
+    for (const a of content.assignments) assignment(doc, a);
+  }
   if (content.tracks.length > 0) {
     doc.addPage();
     heading(doc, "Fahrzeugbewegungen");
@@ -274,6 +280,25 @@ function stagingRoom(doc: PDFKit.PDFDocument, room: ArchiveStagingRoom): void {
       0.5,
     );
   }
+}
+
+/** Eine Einteilung: wer, wo, als was, von wann bis wann. */
+function assignment(doc: PDFKit.PDFDocument, a: AssignmentRecord): void {
+  doc
+    .font(BOLD)
+    .fontSize(10)
+    .fillColor(BLACK)
+    .text(`${a.displayName} · ${a.place} · ${a.function} (${a.strength})`);
+  doc
+    .font(REGULAR)
+    .fontSize(9)
+    .fillColor(DIMMED)
+    .text(
+      `${archiveTime(a.startedAt)} (${a.startedBy}) bis ${
+        a.endedAt ? `${archiveTime(a.endedAt)} (${a.endedBy})` : "zum Abschluss"
+      }`,
+    );
+  doc.moveDown(0.3);
 }
 
 /** Eine UHS: Patienten gesamt, je Bereich Plätze und höchste Belegung. */

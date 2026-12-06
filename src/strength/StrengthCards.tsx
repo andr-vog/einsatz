@@ -153,6 +153,15 @@ export function StationCard({
           noch keine Meldung
         </Text>
       )}
+      {station.people && station.people.length > 0 && (
+        <Box aria-label={`Eingeteilt in ${station.name}`}>
+          {station.people.map((line) => (
+            <Text key={line} size="xs" c="dimmed">
+              {line}
+            </Text>
+          ))}
+        </Box>
+      )}
       {station.uhs && (
         <Box>
           <Text size="sm">{uhsSummary(station.uhs)}</Text>

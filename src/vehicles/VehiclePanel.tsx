@@ -69,6 +69,10 @@ export interface VehicleView {
   stagingRoomName?: string | null;
   /** Ein Fremdfahrzeug, ohne Eintrag in den Stammdaten. */
   foreign?: boolean;
+  /** Wer darauf eingeteilt ist, je eine Zeile (Spezifikation 24). */
+  people?: string[];
+  /** Die Besatzung ist von Hand gesetzt und folgt nicht der Einteilung. */
+  crewByHand?: boolean;
 }
 
 /** „Fremdfahrzeug einsetzen“: Vorschläge fürs Formular und die Action. */
@@ -887,13 +891,29 @@ function VehicleRow({
         )}
 
         <Group gap="xs" justify="space-between">
-          <Text size="sm">
-            Besatzung <StrengthFigures counts={vehicle.crew} />
-          </Text>
+          <Group gap={4}>
+            <Text size="sm">
+              Besatzung <StrengthFigures counts={vehicle.crew} />
+            </Text>
+            {vehicle.crewByHand && (
+              <Badge size="xs" variant="light" color="orange">
+                von Hand
+              </Badge>
+            )}
+          </Group>
           <Text size="xs" c="dimmed">
             seit {berlinTimeOfDay(vehicle.statusChangedAt)}
           </Text>
         </Group>
+        {vehicle.people && vehicle.people.length > 0 && (
+          <Box aria-label={`Eingeteilt auf ${vehicle.callSign}`}>
+            {vehicle.people.map((line) => (
+              <Text key={line} size="xs" c="dimmed">
+                {line}
+              </Text>
+            ))}
+          </Box>
+        )}
         <Text size="xs" c="dimmed">
           {symbolLabel
             ? `Kartenzeichen „${symbolLabel}“`

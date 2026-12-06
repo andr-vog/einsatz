@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import type { AssignmentPanelProps } from "@/helfer/AssignmentPanel";
+import { assignmentLine } from "@/helfer/assignment-functions";
 import type { RegistrationPanelProps } from "@/helfer/RegistrationPanel";
 import {
   entryNumberLabel,
@@ -29,6 +31,13 @@ import { getDb } from "@/server/db/pg";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
+import {
+  type AssignedPerson,
+  type AssignmentBoard,
+  assignableAbsent,
+  assignmentBoard,
+  type Person,
+} from "@/server/helfer/assignments";
 import {
   attendanceOf,
   currentRegistrationCode,
@@ -87,6 +96,11 @@ import {
   updateAreaGeometryAction,
   updateAreaStyleAction,
 } from "./area-actions";
+import {
+  addPresentAction,
+  assignAction,
+  endAssignmentAction,
+} from "./assignment-actions";
 import { geocodeAddressAction } from "./geocode-actions";
 import {
   deleteImageOverlayAction,
@@ -153,6 +167,7 @@ import {
   addVehicleToSingleIncidentAction,
   assignVehicleAction,
   createVehicleSymbolAction,
+  crewFromAssignmentsAction,
   deployForeignVehicleAction,
   deployVehicleAction,
   linkVehicleSymbolAction,
@@ -219,6 +234,8 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   const symbolVehicles = await listSymbolVehicles(db, frameOperation.id);
   const symbolIncidents = await listSymbolIncidents(db, frameOperation.id);
   // Am Kartenzeichen eines Bereitstellungsraums die Fahrzeuge im Raum.
+  // Wer wo eingeteilt ist, sehen alle an Fahrzeug, UHS und Bereitstellungsraum.
+  const board = await assignmentBoard(db, frameOperation.id);
   const allStations = await listStations(db, frameOperation.id);
   const linkedRooms = allStations.filter(
     (s) => s.kind === "bereitstellungsraum" && s.mapSymbolId,
@@ -324,6 +341,11 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         readOnly: frameOperation.status === "closed",
       })
     : null;
+  const assignment = canLead
+    ? await assignmentView(db, frameOperation.id, board, {
+        readOnly: frameOperation.status === "closed",
+      })
+    : null;
   const frameOperationLog = canLead
     ? (await listLogEntries(db, frameOperation.id)).map((e) => ({
         id: e.id,
@@ -336,6 +358,9 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   const stations: StationView[] = allStations.map((s) => ({
     id: s.id,
     name: s.name,
+    people: board.stations
+      .find((b) => b.id === s.id)
+      ?.people.map((p) => assignmentLine(p)),
     kind: s.kind,
     mapSymbolId: s.mapSymbolId,
     roomHref:
@@ -373,6 +398,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       .filter((s) => !s.departedAt)
       .map((s) => [s.vehicleId, roomName.get(s.stationId) ?? null]),
   );
+  const vehicleBoard = new Map(board.vehicles.map((v) => [v.id, v]));
   const vehicles = (
     await listFrameOperationVehicles(db, frameOperation.id)
   ).map((v) => ({
@@ -388,6 +414,12 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     incidentId: v.incidentId,
     stagingRoomName: roomOfVehicle.get(v.id) ?? null,
     foreign: v.vehicleId === null,
+    people: vehicleBoard
+      .get(v.id)
+      ?.people.map((p) =>
+        assignmentLine(p, { trupp: vehicleBoard.get(v.id)?.trupp }),
+      ),
+    crewByHand: vehicleBoard.get(v.id)?.crewByHand,
   }));
   const incidentEntries = await listIncidentEntriesOf(db, frameOperation.id);
   const incidents = (await listIncidents(db, frameOperation.id)).map((i) => ({
@@ -506,6 +538,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       canShare={canLead && frameOperation.status !== "closed"}
       members={members}
       registration={registration}
+      assignment={assignment}
       onCreateViewLink={createViewLinkAction.bind(null, frameOperation.id)}
       onRevokeViewLink={revokeViewLinkAction.bind(null, frameOperation.id)}
       frameOperationLog={frameOperationLog}
@@ -667,6 +700,47 @@ async function registrationView(
     onCreate: createRegistrationCodeAction.bind(null, frameOperationId),
     onRevoke: revokeRegistrationCodeAction.bind(null, frameOperationId),
     onResolve: resolveRegistrationAction.bind(null, frameOperationId),
+    readOnly,
+  };
+}
+
+/** Die Einteilungstafel für den Reiter „Einteilung“. */
+async function assignmentView(
+  db: Queryable,
+  frameOperationId: string,
+  board: AssignmentBoard,
+  { readOnly }: { readOnly: boolean },
+): Promise<AssignmentPanelProps> {
+  const person = (p: Person) => ({
+    userId: p.userId,
+    displayName: p.displayName,
+    hasAccess: p.hasAccess,
+  });
+  const assigned = (p: AssignedPerson) => ({
+    ...person(p),
+    function: p.function,
+    strength: p.strength,
+  });
+  return {
+    board: {
+      present: board.present.map(person),
+      fuehrung: board.fuehrung.map(assigned),
+      vehicles: board.vehicles.map((v) => ({
+        ...v,
+        people: v.people.map(assigned),
+      })),
+      stations: board.stations.map((s) => ({
+        ...s,
+        people: s.people.map(assigned),
+      })),
+    },
+    absent: readOnly
+      ? []
+      : (await assignableAbsent(db, frameOperationId)).map(person),
+    onAssign: assignAction.bind(null, frameOperationId),
+    onEnd: endAssignmentAction.bind(null, frameOperationId),
+    onAddPresent: addPresentAction.bind(null, frameOperationId),
+    onCrewFromAssignments: crewFromAssignmentsAction,
     readOnly,
   };
 }

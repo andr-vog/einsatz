@@ -173,4 +173,10 @@ async function markClosed(
       WHERE id = $1`,
     [id, actor],
   );
+  // Mit dem Rahmeneinsatz endet jede Einteilung darin.
+  await tx.query(
+    `UPDATE assignments SET ended_at = clock_timestamp(), ended_by = $2
+      WHERE frame_operation_id = $1 AND ended_at IS NULL`,
+    [id, actor ?? "system"],
+  );
 }

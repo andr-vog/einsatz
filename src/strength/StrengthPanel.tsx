@@ -45,6 +45,8 @@ export interface StationView {
   uhs?: UhsOccupancyView;
   /** Bei einer UHS: wo die Belegungstafeln stehen. */
   boardHref?: string;
+  /** Bei UHS und Bereitstellungsraum: wer eingeteilt ist, je eine Zeile. */
+  people?: string[];
   reports: StrengthReportView[];
 }
 

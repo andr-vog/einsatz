@@ -10,6 +10,7 @@ import * as systemLogActions from "@/app/admin/systemprotokoll/actions";
 import * as exerciseActions from "@/app/admin/uebungen/actions";
 import * as adminUsersActions from "@/app/admin/users/actions";
 import * as dashboardActions from "@/app/dashboard/actions";
+import * as assignmentActions from "@/app/rahmeneinsaetze/[id]/assignment-actions";
 import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
 import * as patientActions from "@/app/rahmeneinsaetze/[id]/patient-actions";
@@ -71,6 +72,7 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(masterDataActions),
   ...Object.values(helferActions),
   ...Object.values(registrationActions),
+  ...Object.values(assignmentActions),
   ...Object.values(createActions),
   ...Object.values(lifecycleActions),
   ...Object.values(viewLinkActions),

@@ -3,6 +3,7 @@
 import type { ActionResult } from "@/app/action-result";
 import type { Crew } from "@/masterdata/master-data";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
+import { crewFromAssignments } from "@/server/helfer/assignments";
 import type { ForeignVehicleInput } from "@/server/vehicles/frame-operation-vehicles";
 import {
   acknowledgeSpeechRequest,
@@ -180,6 +181,23 @@ export async function setVehicleCrewAction(
         crew,
         actor: user.username,
       }),
+  );
+}
+
+/**
+ * „Aus Einteilung übernehmen“: Die von Hand gesetzte Besatzung folgt wieder
+ * der Einteilung (auch Mitarbeit, wie die Besatzung selbst).
+ */
+export async function crewFromAssignmentsAction(
+  frameOperationVehicleId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    {
+      right: "einsätze-mitarbeiten",
+      frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
+    },
+    (db, user) =>
+      crewFromAssignments(db, frameOperationVehicleId, user.username),
   );
 }
 

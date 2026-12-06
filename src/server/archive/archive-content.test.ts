@@ -9,10 +9,13 @@ import {
   closeFrameOperation,
   markFrameOperationNotConducted,
 } from "@/server/frame-operations/frame-operation-lifecycle";
+import { assign } from "@/server/helfer/assignments";
+import { createHelfer } from "@/server/helfer/helfer";
 import { addIncidentEntry, createIncident } from "@/server/incidents/incidents";
 import { createSingleIncident } from "@/server/incidents/single-incident";
 import { appendEntry, listEntries } from "@/server/journal/journal";
 import { annulEntry, correctEntry } from "@/server/journal/journal-history";
+import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { placeRecord } from "@/server/patient-records/placements";
 import { createRecord } from "@/server/patient-records/records";
@@ -299,6 +302,44 @@ describe("loadArchiveContent", () => {
         traccarDeviceId: 7,
         label: "RK 83/1",
         points: [{ lat: 48.9, lng: 9.2, at: new Date("2026-12-06T10:00:00Z") }],
+      },
+    ]);
+  });
+
+  it("holds the Einteilungen, ended at the close", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const unit = await createOrganizationalUnit(
+      db,
+      { name: "OV Steinheim", kind: "ortsverein", abbreviation: "STM" },
+      "admin",
+    );
+    const { id } = await createHelfer(
+      db,
+      {
+        firstName: "Lea",
+        lastName: "Lang",
+        organizationalUnitId: unit.id,
+        email: null,
+      },
+      "admin",
+    );
+    await assign(
+      db,
+      op.id,
+      { userId: id, target: { place: "fuehrung" }, function: "einsatzleitung" },
+      "anna",
+    );
+    await closeFrameOperation(db, op.id, "chef");
+
+    expect((await loadArchiveContent(db, op.id)).assignments).toMatchObject([
+      {
+        displayName: "Lea Lang (STM)",
+        place: "Führung",
+        function: "Einsatzleitung",
+        strength: "F",
+        startedBy: "anna",
+        endedBy: "chef",
       },
     ]);
   });

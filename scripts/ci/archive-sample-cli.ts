@@ -129,6 +129,18 @@ async function main() {
         })),
       }),
     ),
+    assignments: [
+      {
+        displayName: "Lea Lang (STM)",
+        place: "Rotkreuz Steinheim 83-1",
+        function: "Fahrzeugführer",
+        strength: "UF",
+        startedAt: at(5),
+        startedBy: "anna",
+        endedAt: null,
+        endedBy: null,
+      },
+    ],
     log: Array.from({ length: 30 }, (_, i) => ({
       occurredAt: at(i * 10),
       actor: i % 2 ? "anna" : null,
