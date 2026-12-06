@@ -69,6 +69,7 @@ Eine UHS (Unfallhilfsstelle) ist heute eine Stelle mit Stärke und Geräten, die
 
 1. Bereiche (Admin-Vorlage, je UHS pflegen) und Belegungstafel mit Eingang, Verlegen, Aufnehmen.
 2. Lagebild: Zahlen im Reiter „Stellen“, Mobilansicht, Kartenzeichen; Archiv-Kennzahlen.
+   Umgesetzt ohne Migration: Die Zahlen zählt der Server beim Lesen (kein Lesezugriff); das Kartenzeichen zeigt sie nur im Hauptfenster, nicht im Ansichtslink. Das Archiv nennt je UHS Patienten gesamt und je Bereich Plätze und höchste Belegung (stillgelegte nur, wenn belegt). Der ETB-Zwischenstand bleibt ohne UHS-Zahlen. Die Bereiche eines Patienten stehen in „Geführt von“ und als „Bereiche der UHS“ im PDF/A seines Protokolls; eine Belegung endet mit Verlegung, Übergabe oder Abschluss.
 3. Ankündigung aus dem Fahrzeug (abhängig vom Fahrzeug-Vorhaben).
 
 ## Entscheidungen (06.12.2026)

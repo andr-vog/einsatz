@@ -5,9 +5,14 @@ import type { Db } from "@/server/db/db";
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
   token: undefined as string | undefined,
+  patientRecords: false,
 }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => state.db,
+  patientRecordsEnabled: () => state.patientRecords,
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
   cookies: async () => ({
@@ -66,6 +71,7 @@ const actAs: ActAs = async (caller) => {
 beforeEach(async () => {
   db = await freshDb();
   state.db = db;
+  state.patientRecords = false;
 });
 
 expectPageRequiresLogin(LageansichtPage, {
@@ -170,6 +176,63 @@ describe("Lageansicht page", () => {
       expect.objectContaining({ id: room.id, mapSymbolId: symbol.id }),
     ]);
     expect(props.onLinkStationSymbol).toBeTypeOf("function");
+  });
+
+  it("puts the Belegung of an UHS on its card and its Kartenzeichen", async () => {
+    state.patientRecords = true;
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db, { name: "Lage" });
+    const uhs = await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHS Nord",
+      kind: "uhs",
+      author: "anna",
+    });
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op.id,
+      composition: { grundzeichen: "stelle" },
+      lat: 48.98,
+      lng: 9.28,
+    });
+    await linkStationSymbol(db, {
+      stationId: uhs.id,
+      mapSymbolId: symbol.id,
+      actor: "anna",
+    });
+
+    const { props } = await visit(op.id);
+
+    // Die Vorlage gibt „Behandlung liegend“ 4 und „sitzend“ 6 Plätze.
+    expect(props.symbols).toEqual([
+      expect.objectContaining({
+        id: symbol.id,
+        uhs: { name: "UHS Nord", detail: "keine Patienten · 10 Plätze frei" },
+      }),
+    ]);
+    expect(props.stations).toEqual([
+      expect.objectContaining({
+        id: uhs.id,
+        uhs: expect.objectContaining({ patients: 0, entrance: 0 }),
+        boardHref: `/rahmeneinsaetze/${op.id}/patienten`,
+      }),
+    ]);
+  });
+
+  it("shows no Belegung without Patientenprotokoll", async () => {
+    await actAs("fuehrung");
+    const op = await createFrameOperation(db, { name: "Lage" });
+    await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHS Nord",
+      kind: "uhs",
+      author: "anna",
+    });
+
+    const { props } = await visit(op.id);
+
+    expect(props.stations).toEqual([
+      expect.objectContaining({ uhs: undefined, boardHref: undefined }),
+    ]);
   });
 
   it("hands the Raumgeräte only to the Führung", async () => {

@@ -58,6 +58,7 @@ import {
 import { listStations } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { traccar } from "@/server/traccar/traccar";
+import { loadUhsOccupancy } from "@/server/uhs/uhs-situation";
 import {
   listDeployableVehicles,
   listFrameOperationVehicles,
@@ -66,6 +67,7 @@ import {
 import { listViewLinks } from "@/server/viewlinks/view-links";
 import { what3wordsClient } from "@/server/what3words/what3words-service";
 import type { StationView } from "@/strength/StrengthPanel";
+import { type UhsOccupancyView, uhsSummary } from "@/uhs/uhs-section";
 import {
   expandToFrameOperationAction,
   openPreparedFrameOperationAction,
@@ -225,6 +227,25 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       },
     ]),
   );
+  // An einer UHS die Belegung in Zahlen (Spezifikation 22), solange sie läuft.
+  const uhsOccupancy = await loadUhsOccupancy(
+    db,
+    patientRecordsEnabled() && frameOperation.status === "active"
+      ? getPatientDb()
+      : null,
+    frameOperation.id,
+  );
+  const symbolUhs = new Map(
+    allStations
+      .filter((s) => s.mapSymbolId && uhsOccupancy.has(s.id))
+      .map((s) => [
+        s.mapSymbolId as string,
+        {
+          name: s.name,
+          detail: uhsSummary(uhsOccupancy.get(s.id) as UhsOccupancyView),
+        },
+      ]),
+  );
   const symbols: WorkspaceSymbol[] = (
     await listMapSymbols(db, frameOperation.id)
   ).map((s) => ({
@@ -238,6 +259,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     vehicle: symbolVehicles.get(s.id) ?? null,
     incident: symbolIncidents.get(s.id) ?? null,
     stagingRoom: symbolRooms.get(s.id) ?? null,
+    uhs: symbolUhs.get(s.id) ?? null,
   }));
   const areas: RenderedArea[] = (await listAreas(db, frameOperation.id)).map(
     (a) => ({
@@ -304,6 +326,10 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       s.kind === "bereitstellungsraum"
         ? `/rahmeneinsaetze/${frameOperation.id}/bereitstellung/${s.id}`
         : undefined,
+    uhs: uhsOccupancy.get(s.id),
+    boardHref: uhsOccupancy.has(s.id)
+      ? `/rahmeneinsaetze/${frameOperation.id}/patienten`
+      : undefined,
     reports: reports
       .filter((r) => r.stationId === s.id)
       .map((r) => ({

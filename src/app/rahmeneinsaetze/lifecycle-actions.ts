@@ -16,7 +16,10 @@ import {
   openPreparedFrameOperation,
 } from "@/server/frame-operations/frame-operation-lifecycle";
 import { expandToFrameOperation } from "@/server/incidents/single-incident";
-import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
+import {
+  getPatientDb,
+  patientRecordsEnabled,
+} from "@/server/patient-records/patient-db";
 import { patientContext } from "@/server/patient-records/patient-session";
 import { createRecordArchives } from "@/server/patient-records/record-archives";
 import { ValidationError } from "@/server/validation";
@@ -46,7 +49,12 @@ export async function createArchiveAction(
   return changeStatus(
     frameOperationId,
     async (db, id, actor) => {
-      await createArchive(db, id, actor);
+      await createArchive(
+        db,
+        id,
+        actor,
+        patientRecordsEnabled() ? getPatientDb() : null,
+      );
       if (patientRecordsEnabled()) {
         await createRecordArchives(patientContext(), id, actor);
       }

@@ -56,6 +56,7 @@ const DATA: RecordData = {
   holders: [
     { holder: "UHS 1", since: "2026-12-05T09:00:00.000Z", until: null },
   ],
+  placements: [],
   addenda: [],
   access: { read: true, write: true, addend: false, confidential: true },
   confidentialHidden: false,

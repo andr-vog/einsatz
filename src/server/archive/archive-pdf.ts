@@ -16,6 +16,7 @@ import type {
   ArchiveEntry,
   ArchiveIncident,
   ArchiveStagingRoom,
+  ArchiveUhs,
 } from "./archive-content";
 
 /** Die PDF/A-Stufe des Archivs: Schriften eingebettet, Farbprofil, XMP. */
@@ -137,6 +138,11 @@ export async function renderArchivePdf(
     doc.addPage();
     heading(doc, "Bereitstellungsräume");
     for (const room of content.stagingRooms) stagingRoom(doc, room);
+  }
+  if (content.uhs.length > 0) {
+    doc.addPage();
+    heading(doc, "Unfallhilfsstellen");
+    for (const uhs of content.uhs) uhsFigures(doc, uhs);
   }
   if (content.tracks.length > 0) {
     doc.addPage();
@@ -268,6 +274,29 @@ function stagingRoom(doc: PDFKit.PDFDocument, room: ArchiveStagingRoom): void {
       0.5,
     );
   }
+}
+
+/** Eine UHS: Patienten gesamt, je Bereich Plätze und höchste Belegung. */
+function uhsFigures(doc: PDFKit.PDFDocument, uhs: ArchiveUhs): void {
+  heading(doc, uhs.name, 12);
+  fields(doc, [["Patienten gesamt", String(uhs.patients)]], 0.3);
+  if (uhs.sections.length === 0) dimmed(doc, "Keine Bereiche.");
+  for (const section of uhs.sections) {
+    doc
+      .font(REGULAR)
+      .fontSize(10)
+      .fillColor(BLACK)
+      .text(
+        [
+          `${section.name}${section.retired ? " (stillgelegt)" : ""}`,
+          section.places === null
+            ? "ohne feste Plätze"
+            : `${section.places} Plätze`,
+          `höchste Belegung ${section.highest}`,
+        ].join(" · "),
+      );
+  }
+  doc.moveDown(0.8);
 }
 
 const SKETCH_HEIGHT = 330;

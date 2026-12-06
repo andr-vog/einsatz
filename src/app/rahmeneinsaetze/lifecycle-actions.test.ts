@@ -306,6 +306,17 @@ describe("closeFrameOperationAction with Patientenprotokollen", () => {
     ).toEqual([1, 2]);
   });
 
+  it("puts the figures of each UHS into the archive", async () => {
+    await actAs("fuehrung");
+    const op = await withRecords();
+    const render = vi.spyOn(archivePdf, "renderArchivePdf");
+
+    expect(await closeFrameOperationAction(op.id)).toEqual({});
+    expect(render.mock.calls[0][0].uhs).toEqual([
+      expect.objectContaining({ name: "UHS 1", patients: 2 }),
+    ]);
+  });
+
   it("stays closed when the PDF/A fail, and makes the missing ones with „Archiv erzeugen“", async () => {
     await actAs("fuehrung");
     const op = await withRecords();

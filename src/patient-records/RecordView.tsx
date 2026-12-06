@@ -279,6 +279,19 @@ export function HolderChain({ data }: { data: RecordData }) {
           {h.until ? ` bis ${formatDateTime(h.until)}` : ""}
         </Text>
       ))}
+      {data.placements.length > 0 && (
+        <>
+          <Text size="sm" fw={600} mt="xs">
+            Bereiche
+          </Text>
+          {data.placements.map((p) => (
+            <Text key={p.since} size="sm">
+              {p.section}: {formatDateTime(p.since)}
+              {p.until ? ` bis ${formatDateTime(p.until)}` : ""}
+            </Text>
+          ))}
+        </>
+      )}
     </Stack>
   );
 }

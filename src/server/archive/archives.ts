@@ -28,13 +28,15 @@ export async function createArchive(
   db: Db,
   frameOperationId: string,
   actor: string | null,
+  /** Die Patienten-Datenbank für die Kennzahlen der UHS; ohne keine. */
+  pdb: Queryable | null = null,
 ): Promise<ArchiveInfo> {
   assertUuid(frameOperationId);
   const existing = await getArchiveInfo(db, frameOperationId);
   if (existing) return existing;
   let pdf: Buffer;
   try {
-    const content = await loadArchiveContent(db, frameOperationId);
+    const content = await loadArchiveContent(db, frameOperationId, pdb);
     pdf = await renderArchivePdf(content, new Date());
   } catch (error) {
     if (error instanceof ValidationError) throw error;

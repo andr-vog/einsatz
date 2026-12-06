@@ -34,6 +34,7 @@ import { closeFrameOperation } from "@/server/frame-operations/frame-operation-l
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createImageOverlay } from "@/server/image-overlays/image-overlays";
 import { createIncident } from "@/server/incidents/incidents";
+import { createStation } from "@/server/strength/stations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { PLACEMENT } from "@/test/frame-operation-fixture";
@@ -118,6 +119,20 @@ describe("mobile Rahmeneinsatz page", () => {
     expect((await visit()).props.patients).toBeNull();
     state.patientRecords = true;
     expect((await visit()).props.patients).toEqual({ open: 0, total: 0 });
+  });
+
+  it("gives the Belegung of each UHS only where the Patientenprotokoll is set up", async () => {
+    await createStation(db, {
+      frameOperationId,
+      name: "UHS Nord",
+      kind: "uhs",
+      author: "anna",
+    });
+    expect((await visit()).props.uhs).toEqual([]);
+    state.patientRecords = true;
+    expect((await visit()).props.uhs).toEqual([
+      expect.objectContaining({ name: "UHS Nord", patients: 0 }),
+    ]);
   });
 
   it("sends a Rahmeneinsatz closed more than 24 hours ago back to the overview", async () => {

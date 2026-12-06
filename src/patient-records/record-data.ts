@@ -40,6 +40,8 @@ export interface RecordData {
     changedBy: string;
   }[];
   holders: { holder: string; since: string; until: string | null }[];
+  /** In welchen UHS-Bereichen es lag. */
+  placements: { section: string; since: string; until: string | null }[];
   addenda: { text: string; createdAt: string; createdBy: string }[];
   access: RecordAccess;
   confidentialHidden: boolean;
@@ -77,6 +79,11 @@ export function toRecordData(detail: RecordDetail): RecordData {
       holder: h.holder,
       since: h.since.toISOString(),
       until: h.until?.toISOString() ?? null,
+    })),
+    placements: detail.placements.map((p) => ({
+      section: p.section,
+      since: p.since.toISOString(),
+      until: p.until?.toISOString() ?? null,
     })),
     addenda: detail.addenda.map((a) => ({
       text: a.text,

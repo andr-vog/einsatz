@@ -140,6 +140,20 @@ function record(over: Partial<RecordDetail> = {}): RecordDetail {
         until: null,
       },
     ],
+    placements: [
+      {
+        section: "UHS 1 · Sichtung",
+        since: at("2026-12-05T10:16:00Z"),
+        until: at("2026-12-05T10:30:00Z"),
+        placedBy: "UHS 1 · UHS-Gerät 1 · Carla",
+      },
+      {
+        section: "UHS 1 · Behandlung liegend",
+        since: at("2026-12-05T10:30:00Z"),
+        until: null,
+        placedBy: "UHS 1 · UHS-Gerät 1 · Carla",
+      },
+    ],
     addenda: [
       {
         text: "BZ-Wert nachgetragen",
@@ -255,6 +269,11 @@ describe("renderRecordPdf", () => {
     const text = await textOf(await render());
     expect(text).toContain("Versorgungskette");
     expect(text).toContain("Helfer 3");
+    expect(text).toContain("Bereiche der UHS");
+    expect(text).toMatch(
+      /bis .*: UHS 1 · Sichtung \(UHS 1 · UHS-Gerät 1 · Carla\)/,
+    );
+    expect(text).toMatch(/ab .*: UHS 1 · Behandlung liegend/);
     expect(text).toContain("Änderungsverlauf");
     expect(text).toMatch(/UHS 1 · UHS-Gerät 2 · Anna.*Kreislauf/);
     expect(text).toMatch(/Bert.*Unterzuckerung/);
@@ -263,6 +282,11 @@ describe("renderRecordPdf", () => {
     expect(text).toContain("BZ-Wert nachgetragen");
     expect(text).toContain("Carla");
     expect(text).not.toContain("Lesezugriffe");
+  });
+
+  it("leaves the Bereiche out for a record that never lay in one", async () => {
+    const text = await textOf(await render({ placements: [] }));
+    expect(text).not.toContain("Bereiche der UHS");
   });
 
   it("adds the reads for an Auskunft", async () => {

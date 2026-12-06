@@ -281,3 +281,57 @@ describe("StationCard of a Bereitstellungsraum", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 });
+
+describe("StationCard of an UHS", () => {
+  const uhs = {
+    patients: 3,
+    entrance: 1,
+    sections: [{ name: "Liegend", count: 2, places: 4 }],
+  };
+
+  it("shows its Belegung in numbers and links to the Belegungstafel", async () => {
+    const onClick = vi.fn();
+    render(
+      // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: steht für die Karte, die einen Klick fängt
+      <div onClick={onClick}>
+        <StationCard
+          station={{
+            id: "s1",
+            name: "UHS Nord",
+            kind: "uhs",
+            uhs,
+            boardHref: "/rahmeneinsaetze/op1/patienten",
+            reports: [],
+          }}
+          now={0}
+          onRename={vi.fn()}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText("3 Patienten · 2 Plätze frei")).toBeVisible();
+    expect(screen.getByText("Eingang 1 · Liegend 2/4")).toBeVisible();
+    const link = screen.getByRole("link", { name: "Belegung öffnen" });
+    expect(link).toHaveAttribute("href", "/rahmeneinsaetze/op1/patienten");
+    await userEvent.click(link);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("leaves out the Bereiche while it has no Patienten", () => {
+    render(
+      <StationCard
+        station={{
+          id: "s1",
+          name: "UHS Nord",
+          kind: "uhs",
+          uhs: { patients: 0, entrance: 0, sections: [] },
+          reports: [],
+        }}
+        now={0}
+        onRename={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("keine Patienten")).toBeVisible();
+    expect(screen.queryByText(/Eingang/)).toBeNull();
+  });
+});

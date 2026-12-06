@@ -10,6 +10,7 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
+import { listUhsSections } from "@/server/uhs/uhs-sections";
 import {
   assignVehicle,
   deployForeignVehicleDirect,
@@ -25,6 +26,7 @@ import {
   redeemPatientCode,
   unlockUhsDevice,
 } from "./patient-devices";
+import { placeRecord } from "./placements";
 import { listRecordReads } from "./read-log";
 import {
   addRecordAddendum,
@@ -714,6 +716,43 @@ describe("handOverRecord", () => {
     await expect(handOverRecord(ctx, device, id, posten.id)).rejects.toThrow(
       "Stelle nicht gefunden.",
     );
+  });
+});
+
+describe("Bereiche im Verlauf", () => {
+  it("shows each Bereich with its UHS, ending at the move, the handover or the close", async () => {
+    const db = await freshDb();
+    const { op, uhs1, uhs2, ctx } = await setup(db);
+    const first = await uhsDevice(db, uhs1.id);
+    const second = await uhsDevice(db, uhs2.id, "Bert");
+    const sections = await listUhsSections(db, op.id);
+    const of = (stationId: string, name: string) =>
+      sections.find((s) => s.stationId === stationId && s.name === name)?.id ??
+      "";
+    const { id } = await createRecord(ctx, first, {
+      kind: "einfaches-ereignis",
+    });
+    await placeRecord(ctx, first, id, of(uhs1.id, "Sichtung"));
+    await placeRecord(ctx, first, id, of(uhs1.id, "Beobachtung"));
+    await handOverRecord(ctx, first, id, uhs2.id);
+    await placeRecord(ctx, second, id, of(uhs2.id, "Sichtung"));
+    await closeRecord(ctx, second, id, { closure: "ohne-patientenkontakt" });
+
+    const detail = await readRecordForArchive(ctx, id);
+
+    expect(detail.placements.map((p) => p.section)).toEqual([
+      "UHS 1 · Sichtung",
+      "UHS 1 · Beobachtung",
+      "UHS 2 · Sichtung",
+    ]);
+    const [sichtung, beobachtung, last] = detail.placements;
+    // Jeder Bereich endet, wo das Nächste beginnt (auf die Sekunde).
+    const gap = (a: Date | null, b: Date | null) =>
+      Math.abs((a?.getTime() ?? Number.NaN) - (b?.getTime() ?? 0));
+    expect(gap(sichtung.until, beobachtung.since)).toBeLessThan(1000);
+    expect(gap(beobachtung.until, detail.holders[1].since)).toBeLessThan(1000);
+    expect(gap(last.until, detail.closedAt)).toBeLessThan(1000);
+    expect(last.placedBy).toContain("Bert");
   });
 });
 

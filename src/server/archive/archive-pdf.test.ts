@@ -35,6 +35,7 @@ const content = (over: Partial<ArchiveContent> = {}): ArchiveContent => ({
   journal: [entry()],
   incidents: [],
   stagingRooms: [],
+  uhs: [],
   tracks: [],
   log: [
     {
@@ -271,6 +272,47 @@ describe("renderArchivePdf", () => {
   it("leaves the Bereitstellungsräume out when there are none", async () => {
     const text = await textOf(await renderArchivePdf(content(), GENERATED));
     expect(text).not.toContain("Bereitstellungsräume");
+  });
+
+  it("lists each UHS with its patients in all and per Bereich places and highest occupancy", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          uhs: [
+            {
+              name: "UHS Nord",
+              patients: 12,
+              sections: [
+                { name: "Sichtung", places: null, highest: 3, retired: false },
+                {
+                  name: "Behandlung liegend",
+                  places: 4,
+                  highest: 4,
+                  retired: false,
+                },
+                { name: "Zelt 2", places: 2, highest: 1, retired: true },
+              ],
+            },
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+    expect(text).toContain("Unfallhilfsstellen");
+    expect(text).toContain("UHS Nord");
+    expect(text).toContain("Patienten gesamt: 12");
+    expect(text).toContain("Sichtung · ohne feste Plätze · höchste Belegung 3");
+    expect(text).toContain(
+      "Behandlung liegend · 4 Plätze · höchste Belegung 4",
+    );
+    expect(text).toContain(
+      "Zelt 2 (stillgelegt) · 2 Plätze · höchste Belegung 1",
+    );
+  });
+
+  it("leaves the Unfallhilfsstellen out when there are none", async () => {
+    const text = await textOf(await renderArchivePdf(content(), GENERATED));
+    expect(text).not.toContain("Unfallhilfsstellen");
   });
 
   it("shows each Fahrzeugspur with colour, first and last position and distance", async () => {
