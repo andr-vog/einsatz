@@ -28,11 +28,7 @@ import {
   expectBadCallsRejected,
   expectEveryActionRequiresLogin,
 } from "@/test/action-checks";
-import {
-  INVALID_ID,
-  NOT_A_UUID,
-  rejects,
-} from "@/test/bad-calls/bad-call";
+import { INVALID_ID, NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { signIn, signInWithSecondFactor } from "@/test/sign-in";
 import * as actions from "./actions";
