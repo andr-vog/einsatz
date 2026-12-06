@@ -22,6 +22,7 @@ import {
 import Link from "next/link";
 import { type ReactNode, useId } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { ExerciseBadge } from "@/frame-operations/ExerciseBadge";
 import { FrameOperationStatusBadge } from "@/frame-operations/FrameOperationStatusBadge";
 import { formatPlannedStart } from "@/frame-operations/planned-start";
 import type { LocateResult } from "@/incidents/IncidentForm";
@@ -45,6 +46,8 @@ export interface RunningFrameOperation {
   name: string;
   status: FrameOperationStatus;
   kind: FrameOperationKind;
+  /** Übung/Test. */
+  exercise?: boolean;
   /** Der geplante Beginn einer Vorbereitung (ISO), falls angegeben. */
   plannedStart?: string | null;
 }
@@ -247,6 +250,7 @@ function RunningGroup({
                 )}
               </Stack>
               <Group gap="xs" wrap="nowrap">
+                <ExerciseBadge exercise={o.exercise} />
                 {o.kind === "single" && (
                   <Text size="xs" fw={700} c="blue.7" tt="uppercase">
                     Einzeleinsatz

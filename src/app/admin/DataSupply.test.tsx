@@ -19,6 +19,7 @@ describe("DataSupply", () => {
       ["Nutzerverwaltung", "/admin/users"],
       ["Einstellungen", "/admin/einstellungen"],
       ["Patientenprotokoll", "/admin/patientenprotokoll"],
+      ["Übungen", "/admin/uebungen"],
       ["Systemprotokoll", "/admin/systemprotokoll"],
       ["Aktualisierung", "/admin/aktualisierung"],
     ]);

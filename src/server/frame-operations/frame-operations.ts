@@ -18,8 +18,10 @@ export type FrameOperationStatus = "planned" | "active" | "closed";
 
 export interface FrameOperation {
   id: string;
-  /** Jahr und laufende Nummer, z. B. „2026-014“; ändert sich nie. */
+  /** Jahr und laufende Nummer, z. B. „2026-014“, bei Übungen „T-2026-003“. */
   number: string;
+  /** Übung/Test: eigene Nummernreihe, lässt sich vom Admin löschen. */
+  exercise: boolean;
   name: string;
   description: string | null;
   status: FrameOperationStatus;
@@ -48,11 +50,13 @@ interface FrameOperationRow {
   planned_start: string | Date | null;
   not_conducted: boolean;
   default_view: MapView | null;
+  exercise: boolean;
 }
 
 const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
   id: row.id,
-  number: frameOperationNumber(row.year, row.number),
+  number: frameOperationNumber(row.year, row.number, row.exercise),
+  exercise: row.exercise,
   name: row.name,
   description: row.description,
   status: row.status,
@@ -65,7 +69,7 @@ const toFrameOperation = (row: FrameOperationRow): FrameOperation => ({
 });
 
 const COLUMNS =
-  "id, year, number, name, description, status, kind, expanded_at, started_at, planned_start, not_conducted, default_view";
+  "id, year, number, name, description, status, kind, expanded_at, started_at, planned_start, not_conducted, default_view, exercise";
 
 /** Warum ein Rahmeneinsatz in Vorbereitung keinen ETB-Eintrag annimmt. */
 export const FRAME_OPERATION_PLANNED =
@@ -87,12 +91,14 @@ export async function insertFrameOperation(
     status?: "planned" | "active";
     plannedStart?: Date | null;
     kind?: FrameOperationKind;
+    /** Übung/Test; steht danach fest. */
+    exercise?: boolean;
   },
 ): Promise<FrameOperation> {
   const { rows } = await db.query<FrameOperationRow>(
     `INSERT INTO frame_operations
-       (id, name, description, default_view, status, planned_start, kind)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
+       (id, name, description, default_view, status, planned_start, kind, exercise)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${COLUMNS}`,
     [
       randomUUID(),
       input.name,
@@ -101,6 +107,7 @@ export async function insertFrameOperation(
       input.status ?? "active",
       input.plannedStart ?? null,
       input.kind ?? "frame",
+      input.exercise ?? false,
     ],
   );
   return toFrameOperation(rows[0]);

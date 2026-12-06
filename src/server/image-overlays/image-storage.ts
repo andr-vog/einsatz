@@ -208,3 +208,17 @@ export async function deleteOverlayFiles(relPaths: string[]): Promise<void> {
     await rm(join(uploadsDir(), relPath), { force: true });
   }
 }
+
+/** Entfernt das Verzeichnis eines Rahmeneinsatzes samt Dateien aus dem Volume. */
+export async function deleteFrameOperationUploads(
+  frameOperationId: string,
+): Promise<void> {
+  if (!isUuid(frameOperationId))
+    throw new Error(
+      `Uploads not deleted, Rahmeneinsatz id is not a UUID: ${JSON.stringify(frameOperationId)}`,
+    );
+  await rm(join(uploadsDir(), frameOperationId), {
+    recursive: true,
+    force: true,
+  });
+}

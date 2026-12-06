@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox, Stack } from "@mantine/core";
+import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { IncidentForm, type LocateResult } from "./IncidentForm";
 
@@ -13,6 +15,8 @@ export interface NewSingleIncident {
   /** Neu in der Mitte des Organisations-Ausschnitts (`"new"`) oder an einer gefundenen Adresse. */
   site: { lat: number; lng: number } | "new" | null;
   freeText: string | null;
+  /** Übung/Test: eigene Nummer, deutlich gekennzeichnet, löschbar. */
+  exercise?: boolean;
 }
 
 /**
@@ -32,24 +36,34 @@ export function NewSingleIncidentForm({
   onCancel: () => void;
   initialPosition?: { lat: number; lng: number };
 }) {
+  const [exercise, setExercise] = useState(false);
   return (
-    <IncidentForm
-      siteOptions={[]}
-      initialPosition={initialPosition}
-      submitLabel="Einsatz anlegen"
-      onLocate={onLocate}
-      onCancel={onCancel}
-      onSubmit={({ site, sectionId: _, ...values }) =>
-        onCreate({
-          ...values,
-          site:
-            site === "none"
-              ? null
-              : site === "new" || "lat" in site
-                ? site
-                : null,
-        })
-      }
-    />
+    <Stack>
+      <Checkbox
+        label="Übung/Test"
+        description="Eigene Nummer (T-…), deutlich gekennzeichnet; ein Admin kann sie später vollständig löschen."
+        checked={exercise}
+        onChange={(event) => setExercise(event.currentTarget.checked)}
+      />
+      <IncidentForm
+        siteOptions={[]}
+        initialPosition={initialPosition}
+        submitLabel="Einsatz anlegen"
+        onLocate={onLocate}
+        onCancel={onCancel}
+        onSubmit={({ site, sectionId: _, ...values }) =>
+          onCreate({
+            ...values,
+            exercise,
+            site:
+              site === "none"
+                ? null
+                : site === "new" || "lat" in site
+                  ? site
+                  : null,
+          })
+        }
+      />
+    </Stack>
   );
 }

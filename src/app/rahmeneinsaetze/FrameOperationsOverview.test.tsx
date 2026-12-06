@@ -642,6 +642,28 @@ describe("FrameOperationsOverview", () => {
     });
   });
 
+  it("marks an exercise", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[
+          op({ id: "u", name: "Übung Hochwasser", exercise: true }),
+          op({ id: "f", name: "Marathon" }),
+        ]}
+        createAction={noop}
+      />,
+    );
+    expect(
+      within(screen.getByRole("link", { name: /Übung Hochwasser/ })).getByText(
+        "Übung",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Marathon/ })).queryByText(
+        "Übung",
+      ),
+    ).toBeNull();
+  });
+
   describe("with Einzeleinsätze", () => {
     it("marks an Einzeleinsatz", () => {
       render(

@@ -376,6 +376,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       frameOperationId={frameOperation.id}
       frameOperationName={frameOperation.name}
       frameOperationNumber={frameOperation.number}
+      exercise={frameOperation.exercise}
       status={frameOperation.status}
       plannedStart={frameOperation.plannedStart?.toISOString() ?? null}
       notConducted={frameOperation.notConducted}

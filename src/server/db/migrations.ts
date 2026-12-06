@@ -52,7 +52,8 @@ export async function migrate(
  * Sequenzen, aber keine am Schema: Sie kann Daten ändern, aber keine Tabelle
  * anlegen, löschen oder einen Schutz-Trigger entfernen. `schema_migrations`
  * bleibt ihr verschlossen: Sonst könnte sie Migrationen erneut auslösen. Läuft nach jeder
- * Migration, damit auch neue Tabellen erfasst sind (idempotent).
+ * Migration, damit auch neue Tabellen erfasst sind (idempotent). Löschen
+ * darf sie nur Übungen, über `delete_exercise()`.
  */
 export async function grantRuntimeAccess(db: Db, role: string): Promise<void> {
   assertRoleName(role, "die Laufzeit");
@@ -60,7 +61,8 @@ export async function grantRuntimeAccess(db: Db, role: string): Promise<void> {
     `GRANT USAGE ON SCHEMA public TO ${role};
      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role};
      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role};
-     REVOKE ALL ON schema_migrations FROM ${role};`,
+     REVOKE ALL ON schema_migrations FROM ${role};
+     GRANT EXECUTE ON FUNCTION delete_exercise(uuid) TO ${role};`,
   );
 }
 
@@ -69,7 +71,8 @@ export async function grantRuntimeAccess(db: Db, role: string): Promise<void> {
  * Lesen, Anlegen und Ändern im Schema `patient`, aber kein Löschen, kein
  * Ändern am Lesezugriffs-Protokoll, an Werten, Nachträgen und PDF/A und kein
  * Recht am Schema und an `public`. Gelöscht wird nur nach Ablauf der
- * Aufbewahrung, über `patient.purge_expired()`, das als Eigentümer läuft.
+ * Aufbewahrung, über `patient.purge_expired()`, das als Eigentümer läuft,
+ * und mit einer Übung über `patient.purge_exercise()`.
  * Läuft wie {@link grantRuntimeAccess} nach jeder Migration (idempotent).
  */
 export async function grantPatientAccess(db: Db, role: string): Promise<void> {
@@ -80,7 +83,8 @@ export async function grantPatientAccess(db: Db, role: string): Promise<void> {
      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA patient TO ${role};
      REVOKE UPDATE ON patient.read_log, patient.record_values,
        patient.record_addenda, patient.record_archives FROM ${role};
-     GRANT EXECUTE ON FUNCTION patient.purge_expired() TO ${role};`,
+     GRANT EXECUTE ON FUNCTION patient.purge_expired() TO ${role};
+     GRANT EXECUTE ON FUNCTION patient.purge_exercise(uuid) TO ${role};`,
   );
 }
 

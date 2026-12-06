@@ -24,6 +24,7 @@ export async function listRunningFrameOperations(
       name: o.name,
       status: o.status,
       kind: o.kind,
+      exercise: o.exercise,
       plannedStart: o.plannedStart?.toISOString() ?? null,
     }));
 }

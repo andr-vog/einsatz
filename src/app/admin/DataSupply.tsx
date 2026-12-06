@@ -32,6 +32,11 @@ const ENTRIES: Entry[] = [
     text: "Feldkatalog und Vorlagen",
   },
   {
+    href: "/admin/uebungen",
+    title: "Übungen",
+    text: "Übungen und Tests vollständig löschen",
+  },
+  {
     href: "/admin/systemprotokoll",
     title: "Systemprotokoll",
     text: "Anmeldungen, Konten und Stammdaten im Verlauf",

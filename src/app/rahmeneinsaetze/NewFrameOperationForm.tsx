@@ -3,6 +3,7 @@
 import {
   Alert,
   Button,
+  Checkbox,
   Group,
   Stack,
   Textarea,
@@ -32,6 +33,7 @@ export function NewFrameOperationForm({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [plannedStart, setPlannedStart] = useState("");
+  const [exercise, setExercise] = useState(false);
 
   return (
     <form action={formAction}>
@@ -64,6 +66,13 @@ export function NewFrameOperationForm({
             onChange={(event) => setPlannedStart(event.currentTarget.value)}
           />
         )}
+        <Checkbox
+          name="exercise"
+          label="Übung/Test"
+          description="Eigene Nummer (T-…), deutlich gekennzeichnet; ein Admin kann sie später vollständig löschen."
+          checked={exercise}
+          onChange={(event) => setExercise(event.currentTarget.checked)}
+        />
         <Group justify="flex-end">
           <Button type="submit" loading={pending}>
             {prepare ? "Dienst vorbereiten" : "Rahmeneinsatz eröffnen"}

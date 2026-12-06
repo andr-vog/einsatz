@@ -31,6 +31,10 @@ import {
 import type { IncidentInput } from "./[id]/incident-actions";
 import type { FrameOperationFormState } from "./NewFrameOperationForm";
 
+/** Das Häkchen „Übung/Test“ des Formulars. */
+const exerciseFrom = (formData: FormData): boolean =>
+  formData.get("exercise") === "on";
+
 /** „Dienst vorbereiten“: ein Rahmeneinsatz in Vorbereitung, ohne ETB. */
 export async function prepareFrameOperationAction(
   _prev: FrameOperationFormState,
@@ -53,6 +57,7 @@ export async function prepareFrameOperationAction(
       description,
       plannedStart,
       actor: user.username,
+      exercise: exerciseFrom(formData),
     });
     frameOperationId = frameOperation.id;
   } catch (error) {
@@ -76,6 +81,7 @@ export async function createFrameOperationAction(
     const frameOperation = await createFrameOperation(getDb(), {
       name,
       description,
+      exercise: exerciseFrom(formData),
     });
     frameOperationId = frameOperation.id;
   } catch (error) {
@@ -95,6 +101,7 @@ export async function createSingleIncidentAction(
   input: IncidentInput & {
     site: { lat: number; lng: number } | "new" | null;
     freeText: string | null;
+    exercise?: boolean;
   },
 ): Promise<{ error?: string }> {
   const user = await requireRight("einsätze-führen");
@@ -115,6 +122,7 @@ export async function createSingleIncidentAction(
       site,
       freeText: input.freeText,
       actor: user.username,
+      exercise: input.exercise === true,
     });
     frameOperationId = created.frameOperationId;
   } catch (error) {

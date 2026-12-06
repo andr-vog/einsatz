@@ -25,7 +25,7 @@ const MAX_DESCRIPTION_LENGTH = 2000;
  */
 export async function createFrameOperation(
   db: Db,
-  input: { name: string; description?: string },
+  input: { name: string; description?: string; exercise?: boolean },
 ): Promise<FrameOperation> {
   const { name, description } = requireNameAndDescription(input);
   return db.transaction(async (tx) => {
@@ -33,6 +33,7 @@ export async function createFrameOperation(
       name,
       description,
       defaultView: await readOrganizationDefaultView(tx),
+      exercise: input.exercise === true,
     });
     await appendEntry(tx, {
       frameOperationId: frameOperation.id,
@@ -58,6 +59,7 @@ export async function prepareFrameOperation(
     description?: string;
     plannedStart?: Date | null;
     actor: string;
+    exercise?: boolean;
   },
 ): Promise<FrameOperation> {
   const { name, description } = requireNameAndDescription(input);
@@ -69,6 +71,7 @@ export async function prepareFrameOperation(
       defaultView: await readOrganizationDefaultView(tx),
       status: "planned",
       plannedStart,
+      exercise: input.exercise === true,
     });
     await appendLogEntry(tx, {
       frameOperationId: frameOperation.id,

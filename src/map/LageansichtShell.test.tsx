@@ -73,6 +73,18 @@ describe("LageansichtShell", () => {
     expect(header("desktop-header").getByText("2026-014")).toBeInTheDocument();
   });
 
+  it("marks an exercise in both headers", () => {
+    renderShell({ exercise: true });
+    for (const id of ["desktop-header", "mobile-header"] as const) {
+      expect(header(id).getByText("Übung")).toBeInTheDocument();
+    }
+  });
+
+  it("marks nothing for a real Rahmeneinsatz", () => {
+    renderShell();
+    expect(screen.queryByText("Übung")).toBeNull();
+  });
+
   it("puts the help into both headers", () => {
     renderShell({ help: <button type="button">Kurzhilfe</button> });
     for (const id of ["desktop-header", "mobile-header"] as const) {

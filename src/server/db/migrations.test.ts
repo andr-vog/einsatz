@@ -1390,3 +1390,200 @@ describe("protection beside the application (Security-Audit 2, N4)", () => {
     ).toEqual([]);
   });
 });
+
+describe("exercises (Migration 076)", () => {
+  /** Ein Patientenprotokoll im Rahmeneinsatz, direkt in der Tabelle. */
+  /** Ein Rahmeneinsatz von vor Migration 076. */
+  async function insertOldFrameOperation(db: Db, name: string) {
+    const id = randomUUID();
+    await db.query("INSERT INTO frame_operations (id, name) VALUES ($1, $2)", [
+      id,
+      name,
+    ]);
+    return { id };
+  }
+
+  async function insertRecord(db: Db, frameOperationId: string) {
+    await db.query(
+      `INSERT INTO patient.records
+         (id, frame_operation_id, number, created_by, kind, template_version_id)
+       VALUES (gen_random_uuid(), $1, 1, 'anna', 'patientenprotokoll', $2)`,
+      [
+        frameOperationId,
+        (await readCurrentTemplateVersion(db, "patientenprotokoll")).id,
+      ],
+    );
+  }
+
+  it("lets only Rahmeneinsätze from before, without Patientenprotokolle, become an exercise", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "076_exercises.sql"),
+    );
+    const test = await insertOldFrameOperation(db, "Test");
+    const withPatients = await insertOldFrameOperation(db, "Sanitätsdienst");
+    await insertRecord(db, withPatients.id);
+
+    await migrate(db);
+
+    const later = await insertFrameOperation(db, {
+      name: "Später",
+      description: null,
+    });
+    const year = new Date().getFullYear();
+    expect(
+      (
+        await db.query<{ id: string }>(
+          "SELECT frame_operation_id AS id FROM exercise_candidates",
+        )
+      ).rows,
+    ).toEqual([{ id: test.id }]);
+    for (const id of [withPatients.id, later.id]) {
+      await expect(
+        db.query("UPDATE frame_operations SET exercise = true WHERE id = $1", [
+          id,
+        ]),
+      ).rejects.toThrow(/lässt sich nicht ändern/);
+    }
+    const { rows } = await db.query<{ year: number; number: number }>(
+      "UPDATE frame_operations SET exercise = true WHERE id = $1 RETURNING year, number",
+      [test.id],
+    );
+    expect(rows).toEqual([{ year, number: 1 }]);
+    // Zurück geht es nicht.
+    await expect(
+      db.query("UPDATE frame_operations SET exercise = false WHERE id = $1", [
+        test.id,
+      ]),
+    ).rejects.toThrow(/lässt sich nicht ändern/);
+    // Die Liste steht fest.
+    await expect(
+      db.query("INSERT INTO exercise_candidates VALUES ($1)", [later.id]),
+    ).rejects.toThrow(/steht fest/);
+  });
+
+  it("refuses a candidate once it has Patientenprotokolle", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "076_exercises.sql"),
+    );
+    const op = await insertOldFrameOperation(db, "Test");
+    await migrate(db);
+    await insertRecord(db, op.id);
+    await expect(
+      db.query("UPDATE frame_operations SET exercise = true WHERE id = $1", [
+        op.id,
+      ]),
+    ).rejects.toThrow(/mit Patientenprotokollen/);
+  });
+
+  it("lets the runtime role delete an exercise only through delete_exercise, and never a real Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const exercise = await insertFrameOperation(db, {
+      name: "Übung",
+      description: null,
+      exercise: true,
+    });
+    const real = await insertFrameOperation(db, {
+      name: "Echt",
+      description: null,
+    });
+    await withRoles(db, async ({ runtime, patient }) => {
+      for (const op of [exercise.id, real.id]) {
+        expect(
+          await asRole(
+            db,
+            runtime,
+            `SELECT set_config('einsatz.exercise_deletion', '${op}', true);
+             DELETE FROM frame_operations WHERE id = '${op}'`,
+          ),
+        ).toMatch(/lassen sich nicht löschen/);
+      }
+      expect(
+        await asRole(db, runtime, `SELECT delete_exercise('${real.id}')`),
+      ).toMatch(/Nur Übungen lassen sich löschen/);
+      expect(
+        await asRole(
+          db,
+          runtime,
+          `UPDATE frame_operations SET exercise = true WHERE id = '${real.id}'`,
+        ),
+      ).toMatch(/lässt sich nicht ändern/);
+      expect(
+        await asRole(
+          db,
+          runtime,
+          `INSERT INTO exercise_candidates VALUES ('${real.id}')`,
+        ),
+      ).toMatch(/steht fest/);
+      expect(
+        await asRole(db, patient, `SELECT delete_exercise('${exercise.id}')`),
+      ).toMatch(/permission denied/);
+      expect(
+        await asRole(db, runtime, `SELECT delete_exercise('${exercise.id}')`),
+      ).toBeNull();
+    });
+  });
+
+  it("lets the patient role delete the Patientenprotokolle of an exercise only through patient.purge_exercise", async () => {
+    const db = await freshDb();
+    const exercise = await insertFrameOperation(db, {
+      name: "Übung",
+      description: null,
+      exercise: true,
+    });
+    const real = await insertFrameOperation(db, {
+      name: "Echt",
+      description: null,
+    });
+    await insertRecord(db, exercise.id);
+    await insertRecord(db, real.id);
+    await withRoles(db, async ({ runtime, patient }) => {
+      expect(
+        await asRole(
+          db,
+          patient,
+          `SELECT set_config('einsatz.exercise_deletion', '${exercise.id}', true);
+           DELETE FROM patient.records`,
+        ),
+      ).toMatch(/permission denied/);
+      expect(
+        await asRole(
+          db,
+          patient,
+          `SELECT patient.purge_exercise('${real.id}')`,
+        ),
+      ).toMatch(/Nur Patientenprotokolle einer Übung/);
+      expect(
+        await asRole(
+          db,
+          runtime,
+          `SELECT patient.purge_exercise('${exercise.id}')`,
+        ),
+      ).toMatch(/permission denied/);
+      expect(
+        await asRole(
+          db,
+          patient,
+          `SELECT patient.purge_exercise('${exercise.id}')`,
+        ),
+      ).toBeNull();
+    });
+    // Auch der Eigentümer löscht ein Protokoll nicht an der Funktion vorbei.
+    await expect(
+      db.query("DELETE FROM patient.records WHERE frame_operation_id = $1", [
+        exercise.id,
+      ]),
+    ).rejects.toThrow(/erst nach Ablauf der Aufbewahrung/);
+    expect(
+      (
+        await db.query<{ n: number }>(
+          "SELECT patient.purge_exercise($1) AS n",
+          [exercise.id],
+        )
+      ).rows,
+    ).toEqual([{ n: 1 }]);
+  });
+});

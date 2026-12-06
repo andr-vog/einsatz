@@ -8,6 +8,7 @@ const running = {
   startedAt: new Date("2026-10-01T06:30:00Z"),
   closedAt: null,
   openIncidents: 2,
+  exercise: false,
 };
 const closed = {
   id: "22222222-2222-4222-8222-222222222222",
@@ -15,6 +16,7 @@ const closed = {
   startedAt: new Date("2026-09-30T10:00:00Z"),
   closedAt: new Date("2026-09-30T18:15:00Z"),
   openIncidents: 0,
+  exercise: false,
 };
 
 describe("MobileFrameOperationList", () => {
@@ -36,6 +38,26 @@ describe("MobileFrameOperationList", () => {
     expect(
       within(old).getByText("abgeschlossen 30.09.26, 20:15"),
     ).toBeInTheDocument();
+  });
+
+  it("marks an exercise", () => {
+    render(
+      <MobileFrameOperationList
+        username="el-mobil"
+        frameOperations={[{ ...running, exercise: true }, closed]}
+        logout={vi.fn()}
+      />,
+    );
+    expect(
+      within(screen.getByRole("link", { name: /Stadtlauf/ })).getByText(
+        "Übung",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Hochwasser/ })).queryByText(
+        "Übung",
+      ),
+    ).toBeNull();
   });
 
   it("says one open Einsatz in the singular", () => {

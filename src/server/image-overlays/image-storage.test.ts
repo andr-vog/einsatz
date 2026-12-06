@@ -16,6 +16,7 @@ vi.mock("pdf-to-png-converter", async (importOriginal) => {
 });
 
 import {
+  deleteFrameOperationUploads,
   deleteOverlayFiles,
   overlayCacheToken,
   overlayContentType,
@@ -281,6 +282,26 @@ describe("overlay file storage", () => {
     await expect(readOverlayFile(relPath)).rejects.toThrow();
     await expect(deleteOverlayFiles([relPath])).resolves.toBeUndefined();
   });
+
+  it("deletes the whole upload directory of a Rahmeneinsatz, also when there is none", async () => {
+    await storeOverlayImage(OPERATION_ID, Buffer.from("x"));
+    await deleteFrameOperationUploads(OPERATION_ID);
+    await expect(access(join(uploadsDir(), OPERATION_ID))).rejects.toThrow();
+    await expect(
+      deleteFrameOperationUploads(OPERATION_ID),
+    ).resolves.toBeUndefined();
+    await expect(access(uploadsDir())).resolves.toBeUndefined();
+  });
+
+  it.each(["..", "../x", ""])(
+    "refuses to delete the uploads of the non-UUID id %j",
+    async (frameOperationId) => {
+      await expect(
+        deleteFrameOperationUploads(frameOperationId),
+      ).rejects.toThrow(`not a UUID: ${JSON.stringify(frameOperationId)}`);
+      await expect(access(uploadsDir())).resolves.toBeUndefined();
+    },
+  );
 
   it("keeps the Rahmeneinsatz's upload directory when its only overlay file is deleted", async () => {
     const relPath = await storeOverlayImage(OPERATION_ID, Buffer.from("x"));
