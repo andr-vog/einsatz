@@ -64,6 +64,7 @@ describe("listRunningFrameOperations", () => {
         name: "Brand",
         status: "active",
         kind: "single",
+        exercise: false,
         plannedStart: null,
       },
     ]);
