@@ -314,7 +314,7 @@ describe("logoutAction", () => {
     state.cookieJar.set("__Host-einsatz_session", { value: token });
 
     await expect(logoutAction()).rejects.toMatchObject({
-      redirectTo: "/login",
+      redirectTo: "/login?abgemeldet",
     });
 
     expect(state.cookieJar.size).toBe(0);

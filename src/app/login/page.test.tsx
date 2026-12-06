@@ -18,6 +18,8 @@ vi.mock("next/navigation", () => ({
     throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
   },
 }));
+const clearOfflineData = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/offline/service-worker", () => ({ clearOfflineData }));
 vi.mock("./actions", () => ({
   loginAction: vi.fn(),
   passkeyLoginAction: vi.fn(),
@@ -59,6 +61,18 @@ describe("LoginPage", () => {
     expect(
       screen.queryByRole("link", { name: "Datenschutzerklärung" }),
     ).toBeNull();
+  });
+});
+
+describe("LoginPage after logging out", () => {
+  it("clears the offline data of the device only after a logout", async () => {
+    render(
+      await LoginPage({ searchParams: Promise.resolve({ abgemeldet: "" }) }),
+    );
+    expect(clearOfflineData).toHaveBeenCalledTimes(1);
+
+    render(await LoginPage({ searchParams: Promise.resolve({}) }));
+    expect(clearOfflineData).toHaveBeenCalledTimes(1);
   });
 });
 

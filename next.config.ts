@@ -54,6 +54,12 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Der Service Worker des Offline-Modus: Jede neue Fassung soll
+        // sofort greifen, keine aus dem Browser-Cache.
+        source: "/sw.js",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
+      },
+      {
         // Die Mobilansicht hinterlässt nichts auf dem Gerät (Spezifikation
         // 05), auch nicht im Browser-Cache oder für den Zurück-Knopf.
         source: "/m/:path*",

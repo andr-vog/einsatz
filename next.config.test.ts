@@ -57,6 +57,16 @@ describe("caching of the mobile view from next.config.ts", () => {
   });
 });
 
+describe("the service worker of the offline mode from next.config.ts", () => {
+  it("makes the browser ask for a new version of /sw.js every time", async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: "http://localhost/sw.js",
+      nextConfig,
+    });
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+  });
+});
+
 describe("request body limits from next.config.ts", () => {
   it("leaves server actions at Next's 1 MB and lets the proxy buffer at most 1 MB", () => {
     expect(

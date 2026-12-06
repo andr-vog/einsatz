@@ -50,6 +50,9 @@ describe("proxy: Content-Security-Policy of a page", () => {
       "style-src": ["'self'", "'unsafe-inline'"],
       "img-src": ["'self'", "data:", "blob:"],
       "connect-src": ["'self'"],
+      // Der Service Worker des Offline-Modus (/sw.js); 'strict-dynamic' in
+      // script-src würde ihn sonst sperren.
+      "worker-src": ["'self'"],
       "frame-ancestors": ["'none'"],
       "object-src": ["'none'"],
       "base-uri": ["'self'"],
@@ -119,6 +122,7 @@ describe("proxy: which requests it runs for", () => {
     "/_next/image",
     "/icon.svg",
     "/manifest.webmanifest",
+    "/sw.js",
   ])("does not run for the static asset %s", (url) => {
     expect(runsFor(url)).toBe(false);
   });

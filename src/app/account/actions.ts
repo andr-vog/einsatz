@@ -89,7 +89,8 @@ export async function logoutAction(): Promise<void> {
   const token = await currentSessionToken();
   if (token) await deleteSession(getDb(), token);
   await clearSessionCookie();
-  redirect("/login");
+  // Die Anmeldeseite löscht danach die Offline-Daten des Geräts.
+  redirect("/login?abgemeldet");
 }
 
 export async function logoutOtherSessionsAction(): Promise<ActionResult> {

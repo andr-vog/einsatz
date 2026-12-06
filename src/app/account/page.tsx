@@ -1,4 +1,4 @@
-import { Button, Container, Divider, Group, Stack, Title } from "@mantine/core";
+import { Container, Divider, Group, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireUser } from "@/server/auth/current-user";
 import { listPasskeys } from "@/server/auth/passkeys";
@@ -19,6 +19,7 @@ import {
   startTotpSetupAction,
 } from "./actions";
 import { ChangePasswordForm } from "./ChangePasswordForm";
+import { LogoutButton } from "./LogoutButton";
 import { LogoutOtherSessions } from "./LogoutOtherSessions";
 import { PasskeyPanel } from "./PasskeyPanel";
 import { TwoFactorPanel } from "./TwoFactorPanel";
@@ -34,11 +35,7 @@ export default async function AccountPage() {
       <Stack>
         <Group justify="space-between">
           <BackLink href="/uebersicht" label="Lageführung" />
-          <form action={logoutAction}>
-            <Button type="submit" variant="subtle" size="sm">
-              Abmelden
-            </Button>
-          </form>
+          <LogoutButton action={logoutAction} />
         </Group>
         <Title order={2}>Konto: {user.username}</Title>
         <ChangePasswordForm action={changePasswordAction} />
