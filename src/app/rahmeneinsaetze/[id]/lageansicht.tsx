@@ -620,6 +620,9 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         onCreate: createIncidentAction.bind(null, frameOperation.id),
         onUpdate: updateIncidentAction,
         onClose: closeIncidentAction,
+        uhs: allStations
+          .filter((s) => s.kind === "uhs")
+          .map((s) => ({ id: s.id, name: s.name })),
         onReopen: reopenIncidentAction,
         onAssign: assignVehicleAction,
         onReturnToPool: returnVehicleToPoolAction,

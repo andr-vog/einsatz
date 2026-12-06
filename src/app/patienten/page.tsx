@@ -13,8 +13,9 @@ import {
 } from "@/server/patient-records/patient-session";
 import { uhsBoard } from "@/server/patient-records/placements";
 import { listRecords } from "@/server/patient-records/records";
+import { listHandedIncidents } from "@/server/uhs/uhs-handovers";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
-import { toAnnouncedItem, toBoardItem } from "@/uhs/board-item";
+import { toAnnouncedItem, toBoardItem, toHandedItem } from "@/uhs/board-item";
 import { UhsBoard } from "@/uhs/UhsBoard";
 import {
   createHelperCodeAction,
@@ -27,6 +28,7 @@ import {
 import {
   admitToSectionAction,
   createUhsSectionAction,
+  finishHandoverAction,
   moveUhsSectionAction,
   placeRecordAction,
   retireUhsSectionAction,
@@ -94,7 +96,14 @@ async function uhsBoardOf(frameOperationId: string, stationId: string) {
   );
   const pdb = patientContext().pdb;
   const records = await uhsBoard(pdb, frameOperationId, stationId);
-  const announced = await listAnnouncements(pdb, frameOperationId, stationId);
+  const announced = [
+    ...(await listAnnouncements(pdb, frameOperationId, stationId)).map(
+      toAnnouncedItem,
+    ),
+    ...(await listHandedIncidents(getDb(), frameOperationId, stationId)).map(
+      toHandedItem,
+    ),
+  ];
   return {
     numbers: records.map((r) => r.number),
     node: (
@@ -106,8 +115,9 @@ async function uhsBoardOf(frameOperationId: string, stationId: string) {
           color,
         }))}
         records={records.map(toBoardItem)}
-        announced={announced.map(toAnnouncedItem)}
+        announced={announced}
         hrefBase="/patienten/"
+        onFinishHandover={finishHandoverAction}
         onPlace={placeRecordAction}
         onAdmit={admitToSectionAction}
         manage={{

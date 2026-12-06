@@ -628,15 +628,18 @@ const change = (field: string, before: string | null, after: string | null) =>
 /**
  * Schließt einen offenen Einsatz ab; seine Fahrzeuge kehren in den Pool
  * zurück. Ins ETB des Rahmeneinsatzes und ins technische Protokoll geht der
- * Abschluss, die Rückkehr nur ins Protokoll.
+ * Abschluss, die Rückkehr nur ins Protokoll. Mit `handOverTo` endet er mit
+ * „an UHS übergeben“: Die UHS sieht ihn dann unter „Angekündigt“.
  */
 export async function closeIncident(
   db: Db,
-  input: { id: string; actor: string },
+  input: { id: string; actor: string; handOverTo?: string | null },
 ): Promise<Incident> {
+  const handOverTo = input.handOverTo ?? null;
+  if (handOverTo !== null) assertUuid(handOverTo);
   return db.transaction(async (tx) => {
     const incident = await lockIncident(tx, input.id);
-    return closeLocked(tx, incident, input.actor);
+    return closeLocked(tx, incident, input.actor, handOverTo);
   });
 }
 
@@ -648,8 +651,19 @@ export async function closeLocked(
   tx: Queryable,
   incident: Incident,
   actor: string | null,
+  handOverTo: string | null = null,
 ): Promise<Incident> {
   requireOpen(incident);
+  let uhs: string | null = null;
+  if (handOverTo !== null) {
+    const { rows: found } = await tx.query<{ name: string }>(
+      `SELECT name FROM stations
+        WHERE id = $1 AND frame_operation_id = $2 AND kind = 'uhs'`,
+      [handOverTo, incident.frameOperationId],
+    );
+    if (!found[0]) throw new ValidationError("Stelle nicht gefunden.");
+    uhs = found[0].name;
+  }
   // Seine Fahrzeuge kehren in den Pool zurück, ihr Status bleibt.
   const { rows: returned } = await tx.query<{ call_sign: string }>(
     `WITH r AS (
@@ -667,17 +681,26 @@ export async function closeLocked(
     });
   }
   const { rows } = await tx.query<Row>(
-    `UPDATE incidents SET closed_at = clock_timestamp(), closed_by = $2
+    `UPDATE incidents SET closed_at = clock_timestamp(), closed_by = $2,
+            handed_to_station_id = $3,
+            handed_vehicles = CASE WHEN $3::uuid IS NULL THEN NULL ELSE $4 END
       WHERE id = $1
       RETURNING ${COLUMNS}`,
-    [incident.id, actor],
+    [
+      incident.id,
+      actor,
+      handOverTo,
+      returned.map((r) => r.call_sign).join(", ") || null,
+    ],
   );
   const closed = toIncident(rows[0]);
   const kind = await frameOperationKind(tx, closed.frameOperationId);
   await milestone(tx, closed, actor, {
     type: "einsatz-abgeschlossen",
     kind: "einsatz-abgeschlossen",
-    text: `${nameIn(kind, closed.number)} abgeschlossen: ${closed.title}`,
+    text: uhs
+      ? `${nameIn(kind, closed.number)} an ${uhs} übergeben und abgeschlossen: ${closed.title}`
+      : `${nameIn(kind, closed.number)} abgeschlossen: ${closed.title}`,
   });
   return closed;
 }
@@ -712,7 +735,9 @@ export async function reopenLocked(
   let rows: Row[];
   try {
     ({ rows } = await tx.query<Row>(
-      `UPDATE incidents SET closed_at = NULL, closed_by = NULL
+      `UPDATE incidents SET closed_at = NULL, closed_by = NULL,
+              handed_to_station_id = NULL, handed_vehicles = NULL,
+              uhs_done_at = NULL, uhs_done_by = NULL
         WHERE id = $1
         RETURNING ${COLUMNS}`,
       [incident.id],

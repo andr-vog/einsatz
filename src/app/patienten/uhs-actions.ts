@@ -23,6 +23,7 @@ import {
   sectionOccupied,
 } from "@/server/patient-records/placements";
 import { createRecord } from "@/server/patient-records/records";
+import { finishHandedIncident } from "@/server/uhs/uhs-handovers";
 import {
   activeUhsSection,
   createUhsSection,
@@ -157,6 +158,19 @@ export async function retireUhsSectionAction(
       stationId: device.stationId,
       occupied: (id) => sectionOccupied(ctx.pdb, device.frameOperationId, id),
     });
+    return undefined;
+  });
+}
+
+/**
+ * Markiert einen Einsatz, den die Einsatzleitung an diese UHS übergab, als
+ * erledigt: Er verschwindet aus „Angekündigt“.
+ */
+export async function finishHandoverAction(
+  incidentId: string,
+): Promise<ActionResult> {
+  return asUhsDevice(async (device) => {
+    await finishHandedIncident(getDb(), device, incidentId);
     return undefined;
   });
 }

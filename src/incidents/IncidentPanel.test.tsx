@@ -321,7 +321,37 @@ describe("IncidentPanel", () => {
       within(dialog).getByRole("button", { name: "Abschließen" }),
     );
 
-    expect(p.onClose).toHaveBeenCalledWith("i1");
+    expect(p.onClose).toHaveBeenCalledWith("i1", null);
+    expect(
+      within(dialog).queryByLabelText("Wie endet der Einsatz?"),
+    ).toBeNull();
+  });
+
+  it("closes an Einsatz with „an UHS übergeben“ when there is a UHS", async () => {
+    const p = props({
+      selectedId: "i1",
+      uhs: [
+        { id: "uhs-1", name: "UHS 1" },
+        { id: "uhs-2", name: "UHS 2" },
+      ],
+    });
+    render(<IncidentPanel {...p} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Abschließen …" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "E 1 abschließen",
+    });
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText("Wie endet der Einsatz?"),
+      "uhs-2",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "An UHS 2 übergeben" }),
+    );
+
+    expect(p.onClose).toHaveBeenCalledWith("i1", "uhs-2");
   });
 
   it("lets only Führung and Admin reopen a closed Einsatz, whose ETB is read only", async () => {

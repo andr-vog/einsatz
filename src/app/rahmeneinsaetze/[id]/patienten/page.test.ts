@@ -213,8 +213,9 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     const [board] = boardsOf((await visit(op.id)).props);
 
     expect(board.props.announced).toMatchObject([
-      { number: 2, kindLabel: "Einfaches Ereignis", source: "Helfer 2" },
+      { label: "P 2", detail: "Einfaches Ereignis", source: "Helfer 2" },
     ]);
+    expect(board.props.onFinishHandover).toBeUndefined();
   });
 
   it("offers the Führung no Ablage while the Rahmeneinsatz runs", async () => {
