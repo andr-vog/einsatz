@@ -1,8 +1,13 @@
 # Traccar auf dem Server der App, mit eigener Datenbank. deploy/traccar.sh
 # kopiert diese Datei nach /opt/traccar und legt dort an:
-#   .env                   Passwort der Datenbank, Version
-#   compose.override.yaml  die veröffentlichten Ports (Tracker, Weboberfläche);
-#                          Compose liest sie von selbst mit
+#   .env                   Passwort der Datenbank, Versionen, Image der Datenbank
+#   compose.override.yaml  die veröffentlichten Ports der Tracker; Compose
+#                          liest sie von selbst mit
+#   traccar.env            weitere Einstellungen von Traccar als Umgebung
+#                          (Positionsfilter, SMTP, Push …), optional
+#   db.env                 weitere Umgebung der Datenbank (etwa
+#                          TS_TUNE_MEMORY für Timescale), optional
+#   override/              eigene Logos und Dateien der Weboberfläche
 # Start: cd /opt/traccar && docker compose up -d
 #
 # Netze:
@@ -14,12 +19,18 @@ name: traccar
 
 services:
   db:
-    image: postgres:18
+    # Standard Postgres 18; ein umgezogener Traccar behält sein Image (etwa
+    # timescale/timescaledb:2.26.1-pg17), denn ein Dump mit Timescale lässt
+    # sich nur in dieselbe Timescale-Version zurückspielen.
+    image: ${TRACCAR_DB_IMAGE:-postgres:18}
     restart: unless-stopped
     environment:
       POSTGRES_USER: traccar
       POSTGRES_PASSWORD: ${TRACCAR_DB_PASSWORD:?fehlt in /opt/traccar/.env}
       POSTGRES_DB: traccar
+    env_file:
+      - path: ./db.env
+        required: false
     volumes:
       - pgdata:/var/lib/postgresql
     networks: [traccar_db]
@@ -41,19 +52,23 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    mem_limit: 1g
+    mem_limit: 1280m
     pids_limit: 512
     tmpfs:
       - /tmp:size=64m
       # Fotos und Dateien von Geräten (media.path); nicht gebraucht.
       - /opt/traccar/data:size=16m,uid=1000,gid=1000
       - /opt/traccar/logs:size=16m,uid=1000,gid=1000
-      # Eigene Dateien für die Weboberfläche (web.override); nicht gebraucht.
-      - /opt/traccar/override:size=16m,uid=1000,gid=1000
+    volumes:
+      # Eigene Logos und Dateien der Weboberfläche (web.override).
+      - ./override:/opt/traccar/override:ro
+    env_file:
+      - path: ./traccar.env
+        required: false
     # Konfiguration nur über die Umgebung (config.useEnvironmentVariables):
     # Name des Schlüssels groß, Punkte als _, also database.url = DATABASE_URL.
     environment:
-      JAVA_TOOL_OPTIONS: -Xmx512m
+      JAVA_TOOL_OPTIONS: -Xmx${TRACCAR_XMX:-768m}
       CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
       DATABASE_DRIVER: org.postgresql.Driver
       DATABASE_URL: jdbc:postgresql://db:5432/traccar
@@ -62,6 +77,10 @@ services:
       # Neue Geräte legt nur ein Admin an, nie ein unbekannter Sender.
       DATABASE_REGISTER_UNKNOWN: "false"
       LOGGER_CONSOLE: "true"
+      # Die Weboberfläche ist öffentlich: keine Java-Stacktraces in Antworten.
+      WEB_SHOW_STACK_TRACES: "false"
+      # Virtuelles Admin-Konto für deploy/traccar.sh (Bearer-Token).
+      WEB_SERVICE_ACCOUNT_TOKEN: ${TRACCAR_SERVICE_TOKEN:?fehlt in /opt/traccar/.env}
       # Nur beim ersten Start mit leerer Datenbank gelesen: welche Protokolle
       # lauschen. Danach gilt die Liste in der Datenbank, die deploy/traccar.sh
       # protokolle ändert (zusammen mit den Ports in compose.override.yaml).
