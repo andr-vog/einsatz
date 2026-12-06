@@ -59,6 +59,18 @@ Folgen: Ein Helfer ist nur ein getippter Name auf einem Gerät. Die Einteilung h
    - Ein vorläufiges Konto, das niemand übernimmt, wird 7 Tage nach Ende des Dienstes deaktiviert; der Name bleibt als Urheber wie bei jedem gelöschten Konto (Spez. 02).
 3. **Wer schon ein Konto hat**, meldet sich mit Passwort oder Passkey an. Passwort vergessen: neuer Einmallink von der Führung (wie heute der Einrichtungslink).
 
+### Nutzername und vorab angelegte Helfer
+
+Festes Namensschema (Andreas, 06.12.2026), damit Helfer **schon vorab eingeteilt** werden können, auch wenn sie noch kein Konto eingerichtet haben:
+
+- **Nutzername = Kürzel der Gliederung + Vorname + Nachname**, ohne Leerzeichen: „STMVicoVogelgesang“ (Vico Vogelgesang, OV Steinheim), „GROStefanKoch“ (Stefan Koch, OV Großbottwar). Gilt für Helfer und Funktionskonten („STMUHSTablet1“), **nicht für Admins**.
+- Die **Gliederungen in den Stammdaten bekommen ein Kürzel** (2–4 Großbuchstaben, eindeutig, z. B. STM, GRO, MAN). Ohne Kürzel kann man für eine Gliederung keine Helfer anlegen.
+- Der Name wird **vom System gebildet**, nicht getippt: Umlaute und ß werden umgeschrieben (ä → ae, ß → ss), Bindestriche, Leerzeichen und Apostrophe fallen weg, jeder Namensteil beginnt groß („Anna-Lena Müller-Lüdenscheidt“ → „STMAnnaLenaMuellerLuedenscheidt“). Groß- und Kleinschreibung spielt bei der Anmeldung wie heute keine Rolle. Gibt es den Namen schon, hängt eine Ziffer an („STMMaxMuster2“).
+- Der Nutzername **bleibt**, wenn jemand die Gliederung wechselt oder heiratet; der angezeigte Name und die Gliederung ändern sich, der Nutzername nur auf Wunsch durch einen Admin.
+- **Vorab anlegen:** Admin oder Führung legt Helfer mit Vorname, Nachname und Gliederung an (einzeln oder als Liste zum Einfügen). Die Person hat damit einen Eintrag im Zustand **„ohne Zugang“**: Sie lässt sich einteilen und erscheint mit Namen an Fahrzeug, UHS und Bereitstellungsraum, kann sich aber nicht anmelden.
+- **Zugang holen:** Die Einladung gilt für genau diesen Eintrag. Wer sich per Registrierungs-QR registriert und dabei denselben Nutzernamen ergibt, wird dem vorab angelegten Eintrag zugeordnet, **sobald die Führung bestätigt**, dass es diese Person ist (sonst könnte sich jeder unter einem fremden Namen in eine fremde Einteilung setzen). Bis dahin ist das Konto vorläufig. Hat der Eintrag schon einen Zugang, heißt es „Dieses Konto gibt es schon, bitte anmelden“.
+- **Grundsatz bleibt:** Wer mit der Anwendung arbeitet, braucht einen eigenen Zugang. Vorab eingeteilt sein heißt nur, dass der Name schon auf dem Fahrzeug steht.
+
 ### Anmeldung
 
 - **Passwort reicht in der Regel** (Andreas, 06.12.2026). Helfer melden sich mit Nutzername und Passwort an; die bestehenden Regeln gelten (Liste geleakter Passwörter, Kontosperre, bekannte Geräte). Ein **Passkey ist freiwillig** und wird angeboten („Schneller anmelden mit Fingerabdruck“).
@@ -150,7 +162,7 @@ In einer UHS arbeiten oft sehr viele Helfer (Andreas, 06.12.2026). Deshalb unter
 
 ## Etappen
 
-1. **Konten für Helfer:** Rolle Helfer, Seite „Helfer“ (einladen, übernehmen, deaktivieren) für Admin und Führung, Einladung per Mail oder Einmallink/QR, Registrierungs-QR je Rahmeneinsatz mit Übernahme, Anmeldung per Passwort (Passkey freiwillig), zweiter Faktor als Schritt nach oben vor Patientendaten, „Mein Dienst“ mit „Ich bin da“. Migration **085**.
+1. **Konten für Helfer:** Rolle Helfer, Kürzel je Gliederung, Nutzername nach Schema, Helfer vorab anlegen (ohne Zugang), Seite „Helfer“ (einladen, übernehmen, deaktivieren) für Admin und Führung, Einladung per Mail oder Einmallink/QR, Registrierungs-QR je Rahmeneinsatz mit Übernahme, Anmeldung per Passwort (Passkey freiwillig), zweiter Faktor als Schritt nach oben vor Patientendaten, „Mein Dienst“ mit „Ich bin da“. Migration **085**.
 2. **Einteilung:** Tabelle der Einteilungen, Einteilungstafel in Vorbereitung und Lageansicht, Trupps, Besatzung aus der Einteilung, Namen an Fahrzeug/UHS/BR, Fahrzeug-QR, „Mein Dienst“ mit Fahrzeug und Patientenprotokoll über das Konto, Mitarbeit geht in Helfer + Einteilung Führung auf, Einteilungsliste im Archiv.
 3. **Funktionskonten:** UHS-Tablet, BR-Tablet, Anzeige; Geräte-PIN je Person; Einstellung „QR-Geräte erlauben“ auf aus.
 4. **Benachrichtigungen:** Web Push, PWA-Hinweis.
@@ -186,12 +198,12 @@ Jeweils mit Empfehlung. Andreas entscheidet.
     *Empfehlung:* ja, als letzte Etappe, mit deutlichem Hinweis „ersetzt keine Alarmierung“. Inhalt nur „Neuer Einsatz für RTW 1/83-1“, weil die Nachricht über Apple/Google läuft.
 13. **Was „Mein Dienst“ zeigt.** Einsatz des Fahrzeugs, Kollegen, Notiz, Patientenprotokoll; **keine Lagekarte** und **kein Status setzen** am Handy?
     *Empfehlung:* ja, schlank lassen. Lagekarte (nur Einsatzort) und Status vom Handy später, wenn sich Bedarf zeigt.
-14. **UHS-Helfer mit vorläufigem Konto.** Dürfen auch selbst registrierte, noch nicht übernommene Konten als UHS-Helfer arbeiten, weil ihr Zugriff ohnehin mit der Einteilung endet?
-    *Empfehlung:* nein, bei deiner Linie bleiben: UHS nur mit festem Konto. Die Führung übernimmt ein vorläufiges Konto beim Dienst mit einem Klick und teilt es dann ein; das kostet vor Ort kaum Zeit und hält fest, wer an Patientendaten kam. UHS-Leitung immer festes Konto und zweiter Faktor.
+14. **UHS-Helfer mit vorläufigem Konto.** Entschieden (Andreas, 06.12.2026): nein, UHS nur mit festem Konto; die Führung übernimmt ein vorläufiges Konto beim Dienst und teilt es dann ein.
 
 ## Akzeptanzkriterien (Etappen 1 und 2)
 
 - Eine eingeladene Person setzt über den Link ein Passwort, meldet sich an und sieht „Du bist gerade nicht eingeteilt“, aber keinen Einsatz.
+- Ein vorab angelegter Helfer „STMVicoVogelgesang“ ohne Zugang lässt sich einteilen und steht mit Namen am Fahrzeug; registriert sich Vico Vogelgesang aus Steinheim per Registrierungs-QR, ordnet die Führung das Konto mit einer Bestätigung diesem Eintrag zu.
 - Eine Person registriert sich per Registrierungs-QR, erscheint bei der Führung als neu registriert und anwesend; die Führung übernimmt sie oder lehnt ab.
 - Ein Helfer auf einem Fahrzeug legt mit Passwort-Sitzung ein Patientenprotokoll an und liest nur seine eigenen. Als UHS-Helfer liest dieselbe Person die offenen Protokolle der UHS ohne zweiten Faktor und verliert den Zugriff, sobald ihre Einteilung endet. Als UHS-Leitung wird sie vor dem ersten Protokoll nach dem zweiten Faktor gefragt, kann ihn dort einrichten und arbeitet danach ohne neue Anmeldung weiter; ohne zweiten Faktor bekommt die UHS-Ansicht keine Patientendaten, serverseitig geprüft.
 - Ein vorläufiges Konto lässt sich nicht auf eine UHS oder in die Führung einteilen; serverseitig geprüft.
