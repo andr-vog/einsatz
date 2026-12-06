@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge, Box, Group, Menu, Paper, Text } from "@mantine/core";
+import { IconArrowBackUp } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { IconButton } from "@/app/IconButton";
 import { EntryRouteHeader } from "@/journal/EntryRouteHeader";
@@ -41,6 +42,7 @@ export function JournalEntry({
   entry,
   onOpenCorrection,
   onOpenAnnulConfirmation,
+  onReply,
   correction,
   readOnly = false,
 }: {
@@ -49,6 +51,8 @@ export function JournalEntry({
   readOnly?: boolean;
   onOpenCorrection: () => void;
   onOpenAnnulConfirmation: () => void;
+  /** „Antworten“: ein neuer Eintrag mit vertauschtem Von und An. */
+  onReply?: () => void;
   /** Die offene Korrektur des Eintrags; solange sie offen ist, fehlt sein Menü. */
   correction?: ReactNode;
 }) {
@@ -56,6 +60,8 @@ export function JournalEntry({
   const isValid = entry.state === "gueltig";
   const canCorrect = isValid && canCorrectEntry(entry.type);
   const canAnnul = isValid && canAnnulEntry(entry.type);
+  const canReply =
+    isValid && !readOnly && Boolean(entry.sender || entry.recipient);
   return (
     <Paper data-entry withBorder p="sm">
       <Group justify="space-between" wrap="nowrap">
@@ -75,6 +81,17 @@ export function JournalEntry({
             <Text size="xs" c="dimmed">
               {entry.author}
             </Text>
+          )}
+          {onReply && canReply && (
+            <IconButton
+              variant="subtle"
+              color="gray"
+              label={`Antworten auf Eintrag #${shownNumber(entry)}`}
+              hint="Antworten: neuer Eintrag mit vertauschtem Von und An"
+              onClick={onReply}
+            >
+              <IconArrowBackUp size={16} />
+            </IconButton>
           )}
           {canAnnul && !correction && !readOnly && (
             <Menu position="bottom-end" withinPortal>
