@@ -427,6 +427,9 @@ function journalEntry(doc: PDFKit.PDFDocument, entry: ArchiveEntry): void {
         `  ${archiveTime(entry.createdAt)}`,
         entry.author,
         TYPE_LABELS[entry.type],
+        entry.recordedAt
+          ? `offline erfasst ${archiveTime(entry.recordedAt)}`
+          : null,
         annulled ? "ANNULLIERT" : null,
       ]
         .filter(Boolean)

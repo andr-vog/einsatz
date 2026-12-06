@@ -2,6 +2,7 @@
 
 import type { ActionResult } from "@/app/action-result";
 import type { IncidentSite } from "@/incidents/incident";
+import type { DeviceEntryInput } from "@/journal/device-entry";
 import type { EntryContent } from "@/journal/entry-route";
 import { hasRight } from "@/server/auth/permissions";
 import { frameOperationOfIncident } from "@/server/frame-operations/frame-operation-of";
@@ -12,6 +13,7 @@ import {
   reopenIncident,
   updateIncident,
 } from "@/server/incidents/incidents";
+import { requireDeviceEntry } from "@/server/journal/journal";
 import { assertObject } from "@/server/validation";
 import { frameOperationAction } from "./frame-operation-action";
 
@@ -134,6 +136,7 @@ export async function reopenIncidentAction(
 export async function addIncidentEntryAction(
   incidentId: string,
   content: EntryContent,
+  device?: DeviceEntryInput,
 ): Promise<ActionResult> {
   const frameOperation = frameOperationOfIncident(incidentId);
   return frameOperationAction(
@@ -143,6 +146,7 @@ export async function addIncidentEntryAction(
         incidentId,
         content,
         actor: user.username,
+        client: requireDeviceEntry(device, user.username),
       });
       return (await frameOperation(db)) as string;
     },

@@ -23,7 +23,11 @@ import {
   lockOpenFrameOperation,
   NO_INCIDENTS_WHILE_PLANNED,
 } from "@/server/frame-operations/frame-operations";
-import { appendEntry, requireEntryContent } from "@/server/journal/journal";
+import {
+  appendEntry,
+  type DeviceEntry,
+  requireEntryContent,
+} from "@/server/journal/journal";
 import {
   createMapSymbol,
   moveMapSymbol,
@@ -738,7 +742,13 @@ export async function reopenLocked(
  */
 export async function addIncidentEntry(
   db: Db,
-  input: { incidentId: string; content: EntryContent; actor: string },
+  input: {
+    incidentId: string;
+    content: EntryContent;
+    actor: string;
+    /** Vom Gerät geschrieben (Offline-Modus), siehe {@link appendEntry}. */
+    client?: DeviceEntry;
+  },
 ): Promise<void> {
   const { text, ...route } = requireEntryContent(input.content);
   await db.transaction(async (tx) => {
@@ -751,6 +761,7 @@ export async function addIncidentEntry(
       type: "manuell",
       author: input.actor,
       route,
+      client: input.client,
     });
   });
 }

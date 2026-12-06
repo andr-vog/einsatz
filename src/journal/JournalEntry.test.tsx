@@ -52,6 +52,24 @@ describe("JournalEntry", () => {
     expect(screen.getByText("anna")).toBeInTheDocument();
   });
 
+  it("shows when an entry written offline was recorded, beside when it arrived", () => {
+    setup({
+      createdAt: "2026-07-03T09:10:00.000Z",
+      recordedAt: "2026-07-03T08:32:00.000Z",
+    });
+
+    expect(screen.getByText("03.07.26, 11:10")).toBeInTheDocument();
+    expect(
+      screen.getByText("offline erfasst 03.07.26, 10:32, nachgetragen"),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing about offline for an entry written online", () => {
+    setup({ recordedAt: null });
+
+    expect(screen.queryByText(/offline/)).not.toBeInTheDocument();
+  });
+
   it("keeps the line breaks of its text and of its earlier versions", () => {
     setup({
       text: "Lage:\nruhig",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
@@ -81,6 +82,9 @@ expectBadCallsRejected(
       ...entryContentCalls((f, content) =>
         addJournalEntryAction(f.frameOperationId, content),
       ),
+      ...deviceCalls((f, device) =>
+        addJournalEntryAction(f.frameOperationId, ENTRY, device),
+      ),
     ],
     correctEntryAction: [
       rejects("a non-UUID Eintrag-ID", INVALID_ID, () =>
@@ -139,6 +143,41 @@ describe("journal actions", () => {
       }),
     ]);
     expect(events).toBe(1);
+  });
+
+  it("takes an entry written offline once, with the time it was recorded", async () => {
+    state.token = await signInAs(db(), "anna");
+    const op = await aFrameOperation();
+    const recordedAt = new Date(Date.now() - 10 * 60 * 1000);
+    const device = {
+      id: randomUUID(),
+      recordedAt: recordedAt.toISOString(),
+      author: "anna",
+    };
+
+    expect(await addJournalEntryAction(op.id, ENTRY, device)).toEqual({});
+    expect(await addJournalEntryAction(op.id, ENTRY, device)).toEqual({});
+
+    expect(await listEntries(db(), op.id)).toEqual([
+      expect.objectContaining({ author: "anna", recordedAt }),
+    ]);
+  });
+
+  it("refuses an offline entry written under another name", async () => {
+    state.token = await signInAs(db(), "bernd");
+    const op = await aFrameOperation();
+
+    expect(
+      await addJournalEntryAction(op.id, ENTRY, {
+        id: randomUUID(),
+        recordedAt: new Date().toISOString(),
+        author: "anna",
+      }),
+    ).toEqual({
+      error:
+        "Der Eintrag wurde offline von anna geschrieben. Zum Nachtragen als anna anmelden.",
+    });
+    expect(await listEntries(db(), op.id)).toEqual([]);
   });
 
   it("corrects Von, An and Weg of an entry and tells the Führungsansichten once", async () => {
@@ -253,6 +292,29 @@ describe.each(writes)("%s with the longest texts allowed", (_, call) => {
     );
   });
 });
+
+/** Falsche Gerätedaten eines offline erfassten Eintrags. */
+function deviceCalls(
+  action: (f: Fixture, device: Bad) => Promise<unknown>,
+): BadCall[] {
+  const device = { id: randomUUID(), recordedAt: null, author: "x" };
+  return [
+    rejects("device data as text", "Ungültige Gerätedaten.", (f) =>
+      action(f, "offline"),
+    ),
+    rejects("a non-UUID device key", INVALID_ID, (f) =>
+      action(f, { ...device, id: NOT_A_UUID }),
+    ),
+    rejects(
+      "a recorded time that is no time",
+      "Ungültige Erfassungszeit.",
+      (f) => action(f, { ...device, recordedAt: "gestern" }),
+    ),
+    rejects("a recorded time as a number", "Ungültige Erfassungszeit.", (f) =>
+      action(f, { ...device, recordedAt: 7 }),
+    ),
+  ];
+}
 
 function entryContentCalls(
   action: (f: Fixture, content: Bad) => Promise<unknown>,
