@@ -1,13 +1,24 @@
-import type { DashboardData } from "@/dashboard/data";
+import type { DashboardData, DashboardMap } from "@/dashboard/data";
+import { withClosedIncidents } from "@/incidents/incident";
 import { entryNumberLabel } from "@/journal/entry-number";
+import { mapTileUrl } from "@/map/tiles";
+import { listAreas } from "@/server/areas/areas";
 import type { Db } from "@/server/db/db";
 import type { FrameOperation } from "@/server/frame-operations/frame-operations";
-import { listIncidents } from "@/server/incidents/incidents";
+import { listImageOverlays } from "@/server/image-overlays/image-overlays";
+import { overlayCacheToken } from "@/server/image-overlays/image-storage";
+import {
+  listIncidents,
+  listSymbolIncidents,
+} from "@/server/incidents/incidents";
 import {
   type JournalEntry,
   listEntries,
   listIncidentEntriesOf,
 } from "@/server/journal/journal";
+import { listKmlOverlays } from "@/server/kml/kml-overlays";
+import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
+import { getNote } from "@/server/notes/frame-operation-notes";
 import {
   getPatientDb,
   patientRecordsEnabled,
@@ -17,13 +28,26 @@ import {
   listLagePatients,
 } from "@/server/patient-records/records";
 import { listSections } from "@/server/sections/sections";
-import { listStagingStays } from "@/server/staging/staging-stays";
-import { listStations } from "@/server/strength/stations";
+import { readOrganizationDefaultView } from "@/server/settings/app-settings";
+import {
+  listStagingStays,
+  type StagingStay,
+} from "@/server/staging/staging-stays";
+import { listStations, type Station } from "@/server/strength/stations";
 import { listStrengthReports } from "@/server/strength/strength-reports";
 import { byStation } from "@/server/strength/total-strength";
-import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
+import { loadUhsOccupancy } from "@/server/uhs/uhs-situation";
+import {
+  listFrameOperationVehicles,
+  listSymbolVehicles,
+} from "@/server/vehicles/frame-operation-vehicles";
 import { latestValidReport } from "@/strength/strength";
 import { totalOf } from "@/strength/total";
+import {
+  type UhsOccupancyView,
+  type UhsStationOccupancy,
+  uhsSummary,
+} from "@/uhs/uhs-section";
 
 /** So viele ETB-Einträge holt das Dashboard höchstens; ein Baustein zeigt bis zu 100. */
 export const JOURNAL_LIMIT = 100;
@@ -52,12 +76,14 @@ export async function loadDashboardData(
       .filter((s) => s.kind === "bereitstellungsraum")
       .map((s) => [s.id, s.name]),
   );
-  const roomOfVehicle = new Map(
+  const openStays =
     roomName.size > 0
       ? (await listStagingStays(db, id))
           .filter((s) => !s.departedAt)
-          .map((s) => [s.vehicleId, roomName.get(s.stationId) ?? null])
-      : [],
+          .sort((a, b) => a.arrivedAt.getTime() - b.arrivedAt.getTime())
+      : [];
+  const roomOfVehicle = new Map(
+    openStays.map((s) => [s.vehicleId, roomName.get(s.stationId) ?? null]),
   );
   const reports = await listStrengthReports(db, id);
   const total = totalOf(byStation(reports));
@@ -69,6 +95,13 @@ export async function loadDashboardData(
       ? await listLagePatients(pdb, id)
       : null;
   const counts = pdb && lagePatients ? await countRecords(pdb, id) : null;
+  // Die UHS-Belegung nur, solange der Rahmeneinsatz läuft (Spezifikation 22).
+  const uhsOccupancy = await loadUhsOccupancy(
+    db,
+    frameOperation.status === "active" ? pdb : null,
+    id,
+  );
+  const note = await getNote(db, id);
 
   // Ein Einzeleinsatz führt sein ETB im Einsatz; das Dashboard zeigt beide als eines.
   const entries: JournalEntry[] = [
@@ -169,5 +202,101 @@ export async function loadDashboardData(
       recipient: e.recipient,
       channel: e.channel,
     })),
+    uhs: [...uhsOccupancy.values()],
+    stagingRooms: stations
+      .filter((s) => s.kind === "bereitstellungsraum")
+      .map((room) => ({
+        name: room.name,
+        vehicles: openStays
+          .filter((s) => s.stationId === room.id)
+          .map((s) => ({
+            vehicleId: s.vehicleId,
+            arrivedAt: s.arrivedAt.toISOString(),
+          })),
+      })),
+    note: note && {
+      text: note.text,
+      updatedAt: note.updatedAt.toISOString(),
+      updatedBy: note.updatedBy,
+    },
+    map: await loadMap(db, frameOperation, stations, openStays, uhsOccupancy),
+  };
+}
+
+/**
+ * Die Lagekarte wie im Hauptfenster, aber ohne Bearbeiten: Kartenzeichen
+ * mit Fahrzeug, Einsatz, Raum und UHS, Bereiche und sichtbare Ebenen;
+ * abgeschlossene Einsatzstellen nicht. Keine Traccar-Gerätenummern.
+ */
+async function loadMap(
+  db: Db,
+  frameOperation: FrameOperation,
+  stations: Station[],
+  openStays: StagingStay[],
+  uhsOccupancy: Map<string, UhsStationOccupancy>,
+): Promise<DashboardMap> {
+  const id = frameOperation.id;
+  const vehicles = await listSymbolVehicles(db, id);
+  const incidents = await listSymbolIncidents(db, id);
+  const rooms = new Map(
+    stations
+      .filter((s) => s.kind === "bereitstellungsraum" && s.mapSymbolId)
+      .map((room) => [
+        room.mapSymbolId as string,
+        {
+          name: room.name,
+          vehicles: openStays.filter((s) => s.stationId === room.id).length,
+        },
+      ]),
+  );
+  const uhs = new Map(
+    stations
+      .filter((s) => s.mapSymbolId && uhsOccupancy.has(s.id))
+      .map((s) => [
+        s.mapSymbolId as string,
+        {
+          name: s.name,
+          detail: uhsSummary(uhsOccupancy.get(s.id) as UhsOccupancyView),
+        },
+      ]),
+  );
+  return {
+    tileUrl: mapTileUrl(),
+    frameOperationDefaultView: frameOperation.defaultView,
+    organizationDefaultView: await readOrganizationDefaultView(db),
+    symbols: withClosedIncidents(
+      (await listMapSymbols(db, id)).map((s) => ({
+        id: s.id,
+        lat: s.lat,
+        lng: s.lng,
+        composition: s.composition,
+        positionSource: s.positionSource,
+        reportedAt: s.reportedAt,
+        vehicle: vehicles.get(s.id) ?? null,
+        incident: incidents.get(s.id) ?? null,
+        stagingRoom: rooms.get(s.id) ?? null,
+        uhs: uhs.get(s.id) ?? null,
+      })),
+      false,
+    ),
+    areas: (await listAreas(db, id)).map((a) => ({
+      id: a.id,
+      geometry: a.geometry,
+      color: a.color,
+      opacity: a.opacity,
+      label: a.label,
+    })),
+    kmlOverlays: (await listKmlOverlays(db, id))
+      .filter((o) => o.visible)
+      .map((o) => ({ id: o.id, content: o.content, visible: true })),
+    imageOverlays: (await listImageOverlays(db, id))
+      .filter((o) => o.visible)
+      .map((o) => ({
+        id: o.id,
+        imageUrl: `/rahmeneinsaetze/${id}/overlays/${o.id}?v=${overlayCacheToken(o.filePath)}`,
+        placement: o.placement,
+        aspect: o.widthPx / o.heightPx,
+        visible: true,
+      })),
   };
 }

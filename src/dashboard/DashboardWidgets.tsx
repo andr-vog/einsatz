@@ -1,16 +1,32 @@
 "use client";
 
 import {
+  ActionIcon,
   Badge,
+  Button,
   Group,
+  Modal,
   Stack,
   Table,
   Text,
+  Textarea,
   UnstyledButton,
 } from "@mantine/core";
+import { IconPencil } from "@tabler/icons-react";
+import { useState } from "react";
+import type { ActionResult } from "@/app/action-result";
+import { ErrorAlert } from "@/app/ErrorAlert";
+import { useActionRunner } from "@/app/useActionRunner";
 import { formatEntryRoute } from "@/journal/entry-route";
+import type { MapAdapterFactory } from "@/map/adapter";
 import { StrengthFigures } from "@/strength/StrengthFigures";
 import { berlinTimeOfDay, totalPersonsOf } from "@/strength/strength";
+import {
+  isFull,
+  occupancyLabel,
+  patientsLabel,
+  uhsSummary,
+} from "@/uhs/uhs-section";
 import {
   fmsStatusColor,
   fmsStatusText,
@@ -19,6 +35,7 @@ import {
   speechRequestColor,
   speechRequestText,
 } from "@/vehicles/fms";
+import { MapWidget } from "./DashboardMapWidget";
 import type {
   DashboardData,
   DashboardIncident,
@@ -27,8 +44,11 @@ import type {
 import type {
   IncidentsSettings,
   JournalSettings,
+  NoteSettings,
+  StagingSettings,
   StatusSettings,
   StrengthSettings,
+  UhsSettings,
   VehiclesSettings,
   Widget,
 } from "./layout";
@@ -48,6 +68,10 @@ export interface WidgetContext {
   now: number;
   /** Öffnet einen Einsatz im Hauptfenster desselben Rechners. */
   onOpenIncident: (number: number) => void;
+  /** Ändert die Notiz des Rahmeneinsatzes; nur für Admin und Führung. */
+  onSaveNote?: (text: string) => Promise<ActionResult>;
+  /** Für Tests: eine Karte ohne Leaflet. */
+  mapFactory?: MapAdapterFactory;
 }
 
 /** Der Inhalt eines Bausteins nach seiner Art (Spezifikation 23). */
@@ -70,6 +94,21 @@ export function WidgetContent({
       return <JournalWidget settings={widget.settings} {...context} />;
     case "uhr":
       return <ClockWidget {...context} />;
+    case "uhs":
+      return <UhsWidget settings={widget.settings} {...context} />;
+    case "bereitstellung":
+      return <StagingWidget settings={widget.settings} {...context} />;
+    case "notiz":
+      return <NoteWidget settings={widget.settings} {...context} />;
+    case "lagekarte":
+      return (
+        <MapWidget
+          settings={widget.settings}
+          data={context.data}
+          onOpenIncident={context.onOpenIncident}
+          factory={context.mapFactory}
+        />
+      );
   }
 }
 
@@ -409,7 +448,8 @@ function ClockWidget({ data, now }: WidgetContext) {
   const running = data.frameOperation.status === "active";
   return (
     <div className="dashboard-clock">
-      <span className="dashboard-clock__time">
+      {/* Server und Browser rendern einen Augenblick auseinander. */}
+      <span className="dashboard-clock__time" suppressHydrationWarning>
         {new Intl.DateTimeFormat("de-DE", {
           timeZone: "Europe/Berlin",
           hour: "2-digit",
@@ -425,5 +465,206 @@ function ClockWidget({ data, now }: WidgetContext) {
             : "abgeschlossen"}
       </span>
     </div>
+  );
+}
+
+function UhsWidget({
+  settings,
+  data,
+}: WidgetContext & { settings: UhsSettings }) {
+  const stations = data.uhs.filter(
+    (u) => !settings.station || u.name === settings.station,
+  );
+  if (stations.length === 0) return <Empty>Keine UHS-Belegung.</Empty>;
+  return (
+    <Stack gap="sm">
+      {stations.map((station) => (
+        <section key={station.name} aria-label={station.name}>
+          <Group gap={6} justify="space-between" wrap="nowrap">
+            <Text fw={700} truncate>
+              {station.name}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {uhsSummary(station)}
+            </Text>
+          </Group>
+          <div className="dashboard-uhs">
+            {station.entrance > 0 && (
+              <div className="dashboard-uhs__section">
+                <span>Eingang</span>
+                <strong>{station.entrance}</strong>
+              </div>
+            )}
+            {station.sections.map((section) => (
+              <div
+                key={section.name}
+                className={`dashboard-uhs__section${isFull(section.count, section.places) ? " dashboard-uhs__section--full" : ""}`}
+              >
+                <span>{section.name}</span>
+                <strong>{occupancyLabel(section.count, section.places)}</strong>
+              </div>
+            ))}
+            {station.sections.length === 0 && station.entrance === 0 && (
+              <Text size="sm" c="dimmed">
+                {patientsLabel(station.patients)}
+              </Text>
+            )}
+          </div>
+        </section>
+      ))}
+    </Stack>
+  );
+}
+
+function StagingWidget({
+  settings,
+  data,
+  now,
+}: WidgetContext & { settings: StagingSettings }) {
+  const rooms = data.stagingRooms.filter(
+    (r) => !settings.room || r.name === settings.room,
+  );
+  if (rooms.length === 0) return <Empty>Kein Bereitstellungsraum.</Empty>;
+  const vehicleById = new Map(data.vehicles.map((v) => [v.id, v]));
+  return (
+    <Stack gap="sm">
+      {rooms.map((room) => (
+        <section key={room.name} aria-label={room.name}>
+          <Group gap={6} justify="space-between" wrap="nowrap">
+            <Text fw={700} truncate>
+              {room.name}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {room.vehicles.length === 0
+                ? "kein Fahrzeug"
+                : `${room.vehicles.length} ${room.vehicles.length === 1 ? "Fahrzeug" : "Fahrzeuge"}`}
+            </Text>
+          </Group>
+          {room.vehicles.length > 0 && (
+            <Table className="dashboard-table" verticalSpacing={2}>
+              <Table.Tbody>
+                {room.vehicles.map(({ vehicleId, arrivedAt }) => {
+                  const v = vehicleById.get(vehicleId);
+                  if (!v) return null;
+                  return (
+                    <Table.Tr key={vehicleId}>
+                      <Table.Td>
+                        <span
+                          className={`dashboard-fms dashboard-fms--${statusColor(v.status)}`}
+                          title={statusText(v.status)}
+                        >
+                          {v.status}
+                        </span>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" fw={600}>
+                          {v.callSign}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {[v.vehicleType, v.organizationalUnitName]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" c="dimmed" ta="right">
+                          seit {formatAge(arrivedAt, now)}
+                        </Text>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          )}
+        </section>
+      ))}
+    </Stack>
+  );
+}
+
+function NoteWidget({
+  settings,
+  data,
+  onSaveNote,
+}: WidgetContext & { settings: NoteSettings }) {
+  const [editing, setEditing] = useState(false);
+  const text = data.note?.text ?? "";
+  const canChange = onSaveNote && data.frameOperation.status !== "closed";
+  return (
+    <div className={`dashboard-note dashboard-note--${settings.size}`}>
+      {canChange && (
+        <ActionIcon
+          variant="subtle"
+          size="sm"
+          className="dashboard-note__edit"
+          aria-label="Notiz ändern"
+          onClick={() => setEditing(true)}
+        >
+          <IconPencil size={16} />
+        </ActionIcon>
+      )}
+      {text ? (
+        <Text className="dashboard-note__text">{text}</Text>
+      ) : (
+        <Empty>Keine Notiz.</Empty>
+      )}
+      {editing && onSaveNote && (
+        <NoteModal
+          text={text}
+          onSave={onSaveNote}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function NoteModal({
+  text,
+  onSave,
+  onClose,
+}: {
+  text: string;
+  onSave: (text: string) => Promise<ActionResult>;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(text);
+  const saving = useActionRunner();
+  return (
+    <Modal opened onClose={onClose} title="Notiz ändern">
+      <Stack>
+        <Textarea
+          label="Notiz"
+          description="Für alle Dashboards dieses Rahmeneinsatzes, etwa Funkkanäle oder ein Lagehinweis. Jede Änderung steht im technischen Einsatzprotokoll."
+          rows={6}
+          maxLength={2000}
+          value={draft}
+          onChange={(e) => setDraft(e.currentTarget.value)}
+          data-autofocus
+        />
+        <ErrorAlert
+          error={saving.error}
+          onClose={() => saving.setError(null)}
+        />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Abbrechen
+          </Button>
+          <Button
+            loading={saving.busy}
+            onClick={() =>
+              void saving.run(async () => {
+                const result = await onSave(draft);
+                if (!result.error) onClose();
+                return result;
+              })
+            }
+          >
+            Speichern
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

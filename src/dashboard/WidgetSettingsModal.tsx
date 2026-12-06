@@ -12,7 +12,9 @@ import {
   Text,
 } from "@mantine/core";
 import { useState } from "react";
+import type { MapAdapterFactory } from "@/map/adapter";
 import { FMS_STATES, type FmsStatus, fmsStatusText } from "@/vehicles/fms";
+import { MapViewPicker, mapViewOf } from "./DashboardMapWidget";
 import type { DashboardData } from "./data";
 import { type SettingsOf, WIDGET_INFO, type Widget } from "./layout";
 
@@ -66,11 +68,14 @@ export function WidgetSettingsModal({
   data,
   onSave,
   onClose,
+  mapFactory,
 }: {
   widget: Widget;
   data: DashboardData;
   onSave: (settings: Widget["settings"]) => void;
   onClose: () => void;
+  /** Für Tests: eine Karte ohne Leaflet. */
+  mapFactory?: MapAdapterFactory;
 }) {
   const [settings, setSettings] = useState<Widget["settings"]>(widget.settings);
   const set = (patch: object) =>
@@ -205,6 +210,101 @@ export function WidgetSettingsModal({
               { value: "manuell", label: "Von Hand" },
               { value: "funk", label: "Funk" },
             ]}
+          />
+        </>
+      );
+      break;
+    }
+    case "uhs": {
+      const s = settings as SettingsOf["uhs"];
+      fields = (
+        <Select
+          label="UHS"
+          data={choicesOf(data.uhs.map((u) => u.name))}
+          value={s.station}
+          onChange={(v) => set({ station: v ?? ALL })}
+          allowDeselect={false}
+        />
+      );
+      break;
+    }
+    case "bereitstellung": {
+      const s = settings as SettingsOf["bereitstellung"];
+      fields = (
+        <Select
+          label="Bereitstellungsraum"
+          data={choicesOf(data.stagingRooms.map((r) => r.name))}
+          value={s.room}
+          onChange={(v) => set({ room: v ?? ALL })}
+          allowDeselect={false}
+        />
+      );
+      break;
+    }
+    case "notiz": {
+      const s = settings as SettingsOf["notiz"];
+      fields = (
+        <>
+          <SegmentedControl
+            aria-label="Schriftgröße"
+            value={s.size}
+            onChange={(size) => set({ size })}
+            data={[
+              { value: "klein", label: "Klein" },
+              { value: "normal", label: "Normal" },
+              { value: "gross", label: "Groß" },
+            ]}
+          />
+          <Text size="sm" c="dimmed">
+            Den Text ändern Admin und Führung am Baustein selbst (Stift); er
+            gilt für alle Dashboards dieses Rahmeneinsatzes.
+          </Text>
+        </>
+      );
+      break;
+    }
+    case "lagekarte": {
+      const s = settings as SettingsOf["lagekarte"];
+      fields = (
+        <>
+          <SegmentedControl
+            aria-label="Ausschnitt"
+            value={s.view ? "fest" : "standard"}
+            onChange={(choice) =>
+              set({
+                view:
+                  choice === "fest"
+                    ? mapViewOf({ ...s, view: null }, data.map)
+                    : null,
+              })
+            }
+            data={[
+              { value: "standard", label: "Standardausschnitt" },
+              { value: "fest", label: "Fester Ausschnitt" },
+            ]}
+          />
+          {s.view && (
+            <>
+              <Text size="sm" c="dimmed">
+                Den Ausschnitt in der Karte einstellen; so steht er im Baustein.
+              </Text>
+              <MapViewPicker
+                data={data}
+                value={s.view}
+                onChange={(view) => set({ view })}
+                factory={mapFactory}
+              />
+            </>
+          )}
+          <Checkbox
+            label="Bereiche zeigen"
+            checked={s.areas}
+            onChange={(e) => set({ areas: e.currentTarget.checked })}
+          />
+          <Checkbox
+            label="KML-Ebenen und Bild-Overlays zeigen"
+            checked={s.overlays}
+            onChange={(e) => set({ overlays: e.currentTarget.checked })}
           />
         </>
       );

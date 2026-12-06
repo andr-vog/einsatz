@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import { frameOperationAction } from "@/app/rahmeneinsaetze/[id]/frame-operation-action";
 import { requireRight } from "@/server/auth/current-user";
 import {
   createDashboard,
@@ -9,6 +10,7 @@ import {
 } from "@/server/dashboards/dashboards";
 import { getDb } from "@/server/db/pg";
 import { publishAllFrameOperationsChanged } from "@/server/events/frame-operation-events";
+import { saveNote } from "@/server/notes/frame-operation-notes";
 import { ValidationError } from "@/server/validation";
 
 /**
@@ -59,4 +61,21 @@ export async function deleteDashboardAction(id: string): Promise<ActionResult> {
     await deleteDashboard(getDb(), { id, actor });
     return {};
   });
+}
+
+/**
+ * Setzt die Notiz des Rahmeneinsatzes, die der Baustein „Notiz“ zeigt
+ * (Admin, Führung); steht im technischen Einsatzprotokoll.
+ */
+export async function saveNoteAction(
+  frameOperationId: string,
+  text: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
+    async (db, user) => {
+      await saveNote(db, { frameOperationId, text, actor: user.username });
+      return frameOperationId;
+    },
+  );
 }

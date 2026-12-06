@@ -36,6 +36,25 @@ const CLOCK_ONLY: DashboardChoice = {
   },
 };
 
+const NOTE_ONLY: DashboardChoice = {
+  id: "d-notiz",
+  name: "Nur Notiz",
+  standard: false,
+  layout: {
+    widgets: [
+      {
+        id: "notiz-1",
+        kind: "notiz",
+        x: 0,
+        y: 0,
+        w: 4,
+        h: 2,
+        settings: { size: "normal" },
+      },
+    ],
+  },
+};
+
 const links: { close(): void }[] = [];
 afterEach(() => {
   for (const l of links.splice(0)) l.close();
@@ -307,5 +326,24 @@ describe("DashboardView", () => {
       await act(() => new Promise((r) => setTimeout(r, 50)));
       expect(routerReplace).not.toHaveBeenCalled();
     });
+  });
+
+  it("lets Admin and Führung change the note of this Rahmeneinsatz", async () => {
+    const user = userEvent.setup();
+    const onSaveNote = vi.fn(async () => ({}));
+    show({ dashboards: [NOTE_ONLY], onSaveNote });
+    await user.click(screen.getByRole("button", { name: "Notiz ändern" }));
+    await user.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(onSaveNote).toHaveBeenCalledWith(
+      dashboardData().frameOperation.id,
+      "Kanal 1: Führung\nKanal 2: Sanität",
+    );
+  });
+
+  it("offers others no change of the note", () => {
+    show({ dashboards: [NOTE_ONLY], canEdit: false, onSaveNote: vi.fn() });
+    expect(
+      screen.queryByRole("button", { name: "Notiz ändern" }),
+    ).not.toBeInTheDocument();
   });
 });

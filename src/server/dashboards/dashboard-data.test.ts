@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createArea } from "@/server/areas/areas";
 import type { Db } from "@/server/db/db";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import {
@@ -11,6 +12,8 @@ import {
 } from "@/server/frame-operations/frame-operations";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { appendEntry } from "@/server/journal/journal";
+import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
+import { saveNote } from "@/server/notes/frame-operation-notes";
 import { fileKeyStore } from "@/server/patient-records/key-store";
 import {
   createUhsCode,
@@ -21,8 +24,10 @@ import {
 } from "@/server/patient-records/patient-devices";
 import { createRecord } from "@/server/patient-records/records";
 import { createSection } from "@/server/sections/sections";
-import { createStation } from "@/server/strength/stations";
+import { acceptVehicle } from "@/server/staging/staging-stays";
+import { createStation, linkStationSymbol } from "@/server/strength/stations";
 import { recordStrengthReport } from "@/server/strength/strength-reports";
+import { createUhsSection } from "@/server/uhs/uhs-sections";
 import {
   assignVehicle,
   deployForeignVehicleDirect,
@@ -278,5 +283,160 @@ describe("loadDashboardData", () => {
     } finally {
       if (before !== undefined) process.env.PATIENT_DATABASE_URL = before;
     }
+  });
+
+  it("shows each UHS with its patients and sections, only figures", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const device = await uhsDevice(op.id);
+    await createUhsSection(db, {
+      stationId: device.stationId as string,
+      section: { name: "Liegend", places: 4, color: null },
+      actor: "anna",
+    });
+    const ctx = { db, pdb: db, keys: fileKeyStore(keyDir) };
+    await createRecord(ctx, device, { kind: "patientenprotokoll" });
+
+    const data = await loadDashboardData(db, await reload(op.id), {
+      patientDb: () => db,
+    });
+    expect(data.uhs).toEqual([
+      expect.objectContaining({ name: "UHS 1", patients: 1, entrance: 1 }),
+    ]);
+    expect(data.uhs[0].sections).toContainEqual({
+      name: "Liegend",
+      count: 0,
+      places: 4,
+    });
+  });
+
+  it("shows each Bereitstellungsraum with the vehicles standing there", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const nord = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Süd",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    const stay = await acceptVehicle(db, {
+      frameOperationId: op.id,
+      stationId: nord.id,
+      arrival: {
+        callSign: "Florian 1/44",
+        vehicleType: "LF 20",
+        organizationalUnitName: "FF Steinheim",
+        crew: { leaders: 1, subLeaders: 1, crew: 7 },
+        arrivedAt: null,
+        contactName: null,
+        contactPhone: null,
+        note: null,
+      },
+      actor: "anna",
+    });
+
+    const data = await loadDashboardData(db, await reload(op.id));
+    expect(data.stagingRooms).toEqual([
+      {
+        name: "BR Nord",
+        vehicles: [
+          {
+            vehicleId: stay.vehicleId,
+            arrivedAt: stay.arrivedAt.toISOString(),
+          },
+        ],
+      },
+      { name: "BR Süd", vehicles: [] },
+    ]);
+    expect(data.vehicles).toEqual([
+      expect.objectContaining({
+        id: stay.vehicleId,
+        stagingRoomName: "BR Nord",
+      }),
+    ]);
+  });
+
+  it("shows the note of the Rahmeneinsatz", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    expect((await loadDashboardData(db, await reload(op.id))).note).toBeNull();
+    await saveNote(db, {
+      frameOperationId: op.id,
+      text: "Kanal 1",
+      actor: "anna",
+    });
+    expect((await loadDashboardData(db, await reload(op.id))).note).toEqual({
+      text: "Kanal 1",
+      updatedAt: expect.any(String),
+      updatedBy: "anna",
+    });
+  });
+
+  it("shows the Lagekarte as in the main window, without closed Einsatzstellen", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    const symbol = await createMapSymbol(db, {
+      frameOperationId: op.id,
+      composition: {
+        grundzeichen: "kraftfahrzeug-landgebunden",
+        fachaufgabe: "rettungswesen",
+        organisation: "hilfsorganisation",
+      },
+      lat: 48.9,
+      lng: 9.2,
+    });
+    await linkStationSymbol(db, {
+      stationId: room.id,
+      mapSymbolId: symbol.id,
+      actor: "anna",
+    });
+    const open = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer",
+      actor: "anna",
+      site: { lat: 48.91, lng: 9.21 },
+    });
+    const closed = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Erledigt",
+      actor: "anna",
+      site: { lat: 48.92, lng: 9.22 },
+    });
+    await closeIncident(db, { id: closed.id, actor: "anna" });
+    await createArea(db, {
+      frameOperationId: op.id,
+      geometry: {
+        shape: "circle",
+        center: { lat: 48.9, lng: 9.2 },
+        radius: 100,
+      },
+      color: "#ff0000",
+      opacity: 0.3,
+      label: "Sperrzone",
+    });
+
+    const { map } = await loadDashboardData(db, await reload(op.id));
+    expect(map.tileUrl).toBe("/kacheln/{source}/{z}/{x}/{y}.png");
+    expect(map.symbols.find((s) => s.id === symbol.id)?.stagingRoom).toEqual({
+      name: "BR Nord",
+      vehicles: 0,
+    });
+    expect(map.symbols.map((s) => s.incident?.number ?? null)).toEqual(
+      expect.arrayContaining([open.number]),
+    );
+    expect(map.symbols.some((s) => s.incident?.number === closed.number)).toBe(
+      false,
+    );
+    expect(map.areas.map((a) => a.label)).toEqual(["Sperrzone"]);
+    expect(map.kmlOverlays).toEqual([]);
+    expect(map.imageOverlays).toEqual([]);
   });
 });

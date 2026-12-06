@@ -48,6 +48,7 @@ export type FrameOperationLogKind =
   | "uhs-bereich-angelegt"
   | "uhs-bereich-geändert"
   | "uhs-bereich-stillgelegt"
+  | "notiz-geändert"
   | "abschnitt-angelegt"
   | "abschnitt-umbenannt"
   | "dienst-vorbereitet"

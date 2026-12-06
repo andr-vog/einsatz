@@ -1,3 +1,4 @@
+import { MAX_TILE_ZOOM, type MapView } from "@/map/view";
 import { FMS_STATES, type FmsStatus } from "@/vehicles/fms";
 
 /**
@@ -21,6 +22,10 @@ export const WIDGET_KINDS = [
   "patienten",
   "etb",
   "uhr",
+  "uhs",
+  "bereitstellung",
+  "notiz",
+  "lagekarte",
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -60,6 +65,29 @@ export interface JournalSettings {
   show: "alle" | "manuell" | "funk";
 }
 
+export interface UhsSettings {
+  /** Nur diese UHS (Name); leer heißt alle. */
+  station: string;
+}
+
+export interface StagingSettings {
+  /** Nur dieser Bereitstellungsraum (Name); leer heißt alle. */
+  room: string;
+}
+
+export interface NoteSettings {
+  size: "klein" | "normal" | "gross";
+}
+
+export interface MapSettings {
+  /** Ein festgehaltener Ausschnitt; null heißt der Standardausschnitt des Rahmeneinsatzes. */
+  view: MapView | null;
+  /** Bereiche zeigen. */
+  areas: boolean;
+  /** Sichtbare KML-Ebenen und Bild-Overlays zeigen. */
+  overlays: boolean;
+}
+
 export interface SettingsOf {
   fahrzeuge: VehiclesSettings;
   statusuebersicht: StatusSettings;
@@ -68,6 +96,10 @@ export interface SettingsOf {
   patienten: Record<string, never>;
   etb: JournalSettings;
   uhr: Record<string, never>;
+  uhs: UhsSettings;
+  bereitstellung: StagingSettings;
+  notiz: NoteSettings;
+  lagekarte: MapSettings;
 }
 
 interface WidgetBase {
@@ -155,6 +187,36 @@ export const WIDGET_INFO: { [K in WidgetKind]: KindInfo<K> } = {
     size: { w: 4, h: 2 },
     min: { w: 2, h: 2 },
     defaults: {},
+  },
+  uhs: {
+    label: "UHS-Belegung",
+    description:
+      "Je UHS die Patienten und die Belegung der Bereiche, nur Zahlen",
+    size: { w: 4, h: 3 },
+    min: { w: 2, h: 2 },
+    defaults: { station: "" },
+  },
+  bereitstellung: {
+    label: "Bereitstellung",
+    description: "Je Bereitstellungsraum die Fahrzeuge, die dort stehen",
+    size: { w: 4, h: 3 },
+    min: { w: 2, h: 2 },
+    defaults: { room: "" },
+  },
+  notiz: {
+    label: "Notiz",
+    description:
+      "Freitext zum Rahmeneinsatz, etwa Funkkanäle oder ein Lagehinweis",
+    size: { w: 4, h: 2 },
+    min: { w: 2, h: 1 },
+    defaults: { size: "normal" },
+  },
+  lagekarte: {
+    label: "Lagekarte",
+    description: "Die Lagekarte nur zum Ansehen",
+    size: { w: 6, h: 5 },
+    min: { w: 3, h: 3 },
+    defaults: { view: null, areas: true, overlays: true },
   },
 };
 
@@ -347,6 +409,28 @@ const states = (v: unknown): FmsStatus[] => {
   return [...new Set(list)] as unknown as FmsStatus[];
 };
 
+const flag = (v: unknown): boolean => {
+  if (typeof v !== "boolean") throw new LayoutError();
+  return v;
+};
+
+const coordinate = (v: unknown, limit: number): number => {
+  if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > limit) {
+    throw new LayoutError();
+  }
+  return v;
+};
+
+const mapView = (v: unknown): MapView | null => {
+  if (v === null) return null;
+  if (!isObject(v)) throw new LayoutError();
+  return {
+    lat: coordinate(v.lat, 90),
+    lng: coordinate(v.lng, 180),
+    zoom: int(v.zoom, 0, MAX_TILE_ZOOM),
+  };
+};
+
 /** Prüft die Einstellungen einer Art; fehlende Werte kommen aus den Vorgaben. */
 function parseSettings(kind: WidgetKind, raw: unknown): Widget["settings"] {
   if (raw !== undefined && !isObject(raw)) throw new LayoutError();
@@ -372,12 +456,23 @@ function parseSettings(kind: WidgetKind, raw: unknown): Widget["settings"] {
         section: shortText(s.section),
       };
     case "staerke":
-      if (typeof s.stations !== "boolean") throw new LayoutError();
-      return { stations: s.stations };
+      return { stations: flag(s.stations) };
     case "etb":
       return {
         count: int(s.count, 1, 100),
         show: oneOf(s.show, ["alle", "manuell", "funk"] as const),
+      };
+    case "uhs":
+      return { station: shortText(s.station) };
+    case "bereitstellung":
+      return { room: shortText(s.room) };
+    case "notiz":
+      return { size: oneOf(s.size, ["klein", "normal", "gross"] as const) };
+    case "lagekarte":
+      return {
+        view: mapView(s.view),
+        areas: flag(s.areas),
+        overlays: flag(s.overlays),
       };
     case "patienten":
     case "uhr":

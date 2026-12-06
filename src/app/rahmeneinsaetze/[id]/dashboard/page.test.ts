@@ -28,6 +28,7 @@ import {
   createDashboardAction,
   deleteDashboardAction,
   saveDashboardAction,
+  saveNoteAction,
 } from "@/app/dashboard/actions";
 import { DashboardView } from "@/dashboard/DashboardView";
 import { STANDARD_LAYOUT } from "@/dashboard/layout";
@@ -80,6 +81,7 @@ describe("Dashboard-Fenster page", () => {
       onCreate: createDashboardAction,
       onSave: saveDashboardAction,
       onDelete: deleteDashboardAction,
+      onSaveNote: saveNoteAction,
     });
   });
 
