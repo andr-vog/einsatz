@@ -56,7 +56,14 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 
 - Annullierungen speichern seit Migration 052 Urheber und Zeitpunkt; das Archiv zeigt sie unter dem durchgestrichenen Text („annulliert 30.11.2026, 09:20:00, bernd“). Ältere Annullierungen stehen weiter nur als „ANNULLIERT“ da.
 - Optional: Stärkemeldungen mit Summenverlauf und ein Kartenausschnitt zum Abschlusszeitpunkt.
-- Versand per E-Mail (Abschnitt „Versand per E-Mail“).
+
+## Entscheidungen Versand per E-Mail (06.12.2026)
+
+- **SMTP-Zugang** wie die anderen Dienst-Schlüssel auch im Admin unter Einstellungen (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`; verschlüsselt, Umgebung hat Vorrang). Nur mit TLS: Port 465 von Anfang an, sonst STARTTLS als Pflicht.
+- **Nur das Archiv** (ETB und technisches Protokoll) geht per E-Mail, nie die PDF/A der Patientenprotokolle (Gesundheitsdaten).
+- **Wer:** Admin und Führung, wie der Abschluss. Höchstens 20 Empfänger, nur schlichte Adressen.
+- **Vorschläge:** Die Empfänger des letzten Versands sind vorbelegt, alle früheren werden vorgeschlagen (Tabelle `archive_mail_recipients`, Migration 077).
+- **Protokoll:** Jeder Versand, auch ein gescheiterter, steht im technischen Einsatzprotokoll (`archiv-versendet`, `archiv-versand-fehlgeschlagen`) mit Empfängern, Betreff und Prüfsumme bzw. Antwort des Mailservers.
 
 ## Akzeptanzkriterien
 

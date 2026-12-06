@@ -17,6 +17,11 @@ export interface FrameOperationLifecycleActionsProps {
   /** Ob ein abgeschlossener sein Archiv-PDF schon hat. */
   hasArchive?: boolean;
   onClose: () => Promise<ActionResult>;
+  /**
+   * „Archiv per E-Mail senden“; ohne eingerichteten Versand fehlt es. Öffnet
+   * sich auch gleich nach einem erfolgreichen Abschluss.
+   */
+  onMailArchive?: (() => void) | null;
   /** „Archiv erzeugen“, falls es beim Abschluss nicht entstanden ist. */
   onCreateArchive: () => Promise<ActionResult>;
   onOpenService: () => Promise<ActionResult>;
@@ -30,6 +35,7 @@ export function FrameOperationLifecycleActions({
   openIncidents = [],
   hasArchive = false,
   onClose,
+  onMailArchive = null,
   onCreateArchive,
   onOpenService,
   onMarkNotConducted,
@@ -38,8 +44,16 @@ export function FrameOperationLifecycleActions({
   const [notConductedConfirmOpen, notConductedConfirm] = useDisclosure(false);
   const [openServiceConfirmOpen, openServiceConfirm] = useDisclosure(false);
 
-  // Ein abgeschlossener ist endgültig; zu tun bleibt höchstens sein Archiv.
-  if (status === "closed" && (notConducted || hasArchive)) return null;
+  // Ein abgeschlossener ist endgültig; zu tun bleibt höchstens sein Archiv:
+  // erzeugen, falls es fehlt, oder per E-Mail verschicken.
+  if (status === "closed" && (notConducted || (hasArchive && !onMailArchive)))
+    return null;
+
+  const close = async () => {
+    const result = await onClose();
+    if (!result.error) onMailArchive?.();
+    return result;
+  };
 
   return (
     <>
@@ -67,9 +81,14 @@ export function FrameOperationLifecycleActions({
           {status === "active" && (
             <Menu.Item onClick={closeConfirm.open}>Abschließen</Menu.Item>
           )}
-          {status === "closed" && (
+          {status === "closed" && !hasArchive && (
             <Menu.Item onClick={() => onCreateArchive()}>
               Archiv erzeugen
+            </Menu.Item>
+          )}
+          {status === "closed" && hasArchive && onMailArchive && (
+            <Menu.Item onClick={onMailArchive}>
+              Archiv per E-Mail senden
             </Menu.Item>
           )}
         </Menu.Dropdown>
@@ -80,7 +99,7 @@ export function FrameOperationLifecycleActions({
         onClose={closeConfirm.close}
         title={`Rahmeneinsatz „${name}“ abschließen`}
         confirmLabel="Abschließen"
-        onConfirm={onClose}
+        onConfirm={close}
       >
         <Text>
           Der Abschluss ist endgültig: Danach lässt sich nichts mehr eintragen

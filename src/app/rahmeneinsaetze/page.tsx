@@ -1,5 +1,6 @@
 import { Container } from "@mantine/core";
 import { incidentLabel } from "@/incidents/incident";
+import { archiveMailPreset } from "@/server/archive/archive-mail";
 import { getArchiveInfo } from "@/server/archive/archives";
 import { requireUser } from "@/server/auth/current-user";
 import { listFrameOperationIdsOfMember } from "@/server/auth/frame-operation-members";
@@ -7,6 +8,7 @@ import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
+import { mailAvailable, mailProblem } from "@/server/mail/smtp-config";
 import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import { traccarProblem } from "@/server/traccar/traccar";
 import { what3wordsProblem } from "@/server/what3words/what3words-service";
@@ -26,6 +28,7 @@ import {
   createArchiveAction,
   markNotConductedAction,
   openPreparedFrameOperationAction,
+  sendArchiveMailAction,
 } from "./lifecycle-actions";
 
 export default async function FrameOperationsPage() {
@@ -82,6 +85,15 @@ export default async function FrameOperationsPage() {
         patientDisclosure={canLead && patientRecordsEnabled()}
         traccarProblem={user.role === "admin" ? traccarProblem() : null}
         what3wordsProblem={user.role === "admin" ? what3wordsProblem() : null}
+        mailProblem={user.role === "admin" ? mailProblem() : null}
+        archiveMail={
+          canLead && mailAvailable()
+            ? {
+                preset: await archiveMailPreset(db),
+                onSend: sendArchiveMailAction,
+              }
+            : null
+        }
       />
     </Container>
   );

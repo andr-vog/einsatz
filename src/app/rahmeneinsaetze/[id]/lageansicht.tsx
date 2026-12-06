@@ -14,6 +14,7 @@ import type {
 import { SituationWorkspace } from "@/map/SituationWorkspace";
 import { mapTileUrl } from "@/map/tiles";
 import type { WindowRole } from "@/map/window-link";
+import { archiveMailPreset } from "@/server/archive/archive-mail";
 import { getArchiveInfo } from "@/server/archive/archives";
 import { listAreas } from "@/server/areas/areas";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
@@ -39,6 +40,7 @@ import {
   listIncidentEntriesOf,
 } from "@/server/journal/journal";
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
+import { mailAvailable } from "@/server/mail/smtp-config";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
 import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import { listSections } from "@/server/sections/sections";
@@ -63,6 +65,7 @@ import type { StationView } from "@/strength/StrengthPanel";
 import {
   expandToFrameOperationAction,
   openPreparedFrameOperationAction,
+  sendArchiveMailAction,
   setPlannedStartAction,
 } from "../lifecycle-actions";
 import { setDefaultViewAction } from "./actions";
@@ -396,6 +399,14 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       notConducted={frameOperation.notConducted}
       archiveUrl={
         archive ? `/rahmeneinsaetze/${frameOperation.id}/archiv` : null
+      }
+      archiveMail={
+        archive && canLead && mailAvailable()
+          ? {
+              preset: await archiveMailPreset(db),
+              onSend: sendArchiveMailAction.bind(null, frameOperation.id),
+            }
+          : null
       }
       interimPdfUrl={
         frameOperation.status === "active"

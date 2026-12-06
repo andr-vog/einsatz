@@ -9,6 +9,7 @@ import {
 import { getDb } from "@/server/db/pg";
 import { type RoleRights, roleRights } from "@/server/db/role-rights";
 import { trustedProxyHops } from "@/server/http/client-ip";
+import { mailProblem } from "@/server/mail/smtp-config";
 import { patientKeyDir } from "@/server/patient-records/key-store";
 import { getPatientDb } from "@/server/patient-records/patient-db";
 import { loadServiceKeys } from "@/server/settings/service-keys";
@@ -85,6 +86,15 @@ export async function loadStoredServiceKeys(): Promise<void> {
  */
 export function warnWithoutWhat3Words() {
   const problem = what3wordsProblem();
+  if (problem) console.warn(problem);
+}
+
+/**
+ * Warns about half an SMTP configuration. This does not stop the server:
+ * only the mailing of the archive stays off, and admins see why.
+ */
+export function warnAboutBrokenMail() {
+  const problem = mailProblem();
   if (problem) console.warn(problem);
 }
 

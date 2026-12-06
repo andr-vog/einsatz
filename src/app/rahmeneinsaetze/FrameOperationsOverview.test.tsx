@@ -398,6 +398,98 @@ describe("FrameOperationsOverview", () => {
     expect(onCloseFrameOperation).toHaveBeenCalledWith("a");
   });
 
+  it("offers to mail the archive right after closing, even though the card moves to Abgeschlossen", async () => {
+    const onSend = vi.fn(async () => ({}));
+    const archiveMail = {
+      preset: { recipients: ["leitung@example.org"], suggestions: [] },
+      onSend,
+    };
+    const onCloseFrameOperation = vi.fn(async () => {
+      view.rerender(
+        <FrameOperationsOverview
+          frameOperations={[
+            op({ id: "a", status: "closed", hasArchive: true }),
+          ]}
+          createAction={noop}
+          canLead
+          archiveMail={archiveMail}
+        />,
+      );
+      return {};
+    });
+    const view = render(
+      <FrameOperationsOverview
+        frameOperations={[op({ id: "a" })]}
+        createAction={noop}
+        canLead
+        onCloseFrameOperation={onCloseFrameOperation}
+        archiveMail={archiveMail}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Abschließen/ }),
+    );
+    await userEvent.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Rahmeneinsatz „Hochwasser“ abschließen",
+        }),
+      ).getByRole("button", { name: "Abschließen" }),
+    );
+
+    const mail = await screen.findByRole("dialog", {
+      name: "Archiv per E-Mail senden",
+    });
+    expect(within(mail).getByLabelText("Betreff")).toHaveValue(
+      "Einsatzarchiv 2026-001 Hochwasser",
+    );
+    await userEvent.click(within(mail).getByRole("button", { name: "Senden" }));
+    expect(onSend).toHaveBeenCalledWith("a", {
+      recipients: ["leitung@example.org"],
+      subject: "Einsatzarchiv 2026-001 Hochwasser",
+      text: expect.any(String),
+    });
+  });
+
+  it("asks nothing after closing when mailing is not set up", async () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[op({ id: "a", status: "closed", hasArchive: true })]}
+        createAction={noop}
+        canLead
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: /Rahmeneinsatz-Aktionen/ }),
+    ).toBeNull();
+  });
+
+  it("tells admins, and only admins, what is wrong with the SMTP settings", () => {
+    const problem =
+      "Der Versand per E-Mail ist falsch eingerichtet und bleibt aus: SMTP_FROM (Absender) fehlt.";
+    const view = render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        isAdmin
+        mailProblem={problem}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(problem);
+    view.unmount();
+    render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        mailProblem={problem}
+      />,
+    );
+    expect(screen.queryByText(problem)).toBeNull();
+  });
+
   it("names the open Einsätze in the confirmation of closing", async () => {
     render(
       <FrameOperationsOverview

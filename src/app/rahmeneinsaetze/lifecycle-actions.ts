@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import { plannedStartFromInput } from "@/frame-operations/planned-start";
+import {
+  type ArchiveMail,
+  sendArchiveMail,
+} from "@/server/archive/archive-mail";
 import { ARCHIVE_FAILED, createArchive } from "@/server/archive/archives";
 import type { Db } from "@/server/db/db";
 import { changePlannedStart } from "@/server/frame-operations/create-frame-operation";
@@ -48,6 +52,20 @@ export async function createArchiveAction(
       }
     },
     ARCHIVE_FAILED,
+  );
+}
+
+/**
+ * „Archiv per E-Mail senden“: schickt das Archiv-PDF eines abgeschlossenen
+ * Rahmeneinsatzes an die Empfänger und vermerkt den Versand im technischen
+ * Einsatzprotokoll. Patientenprotokolle gehen nie per E-Mail.
+ */
+export async function sendArchiveMailAction(
+  frameOperationId: string,
+  mail: ArchiveMail,
+): Promise<ActionResult> {
+  return changeStatus(frameOperationId, (db, id, actor) =>
+    sendArchiveMail(db, id, mail, actor),
   );
 }
 

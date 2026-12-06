@@ -10,6 +10,7 @@ export async function register() {
       refuseUnseparatedRoles,
       warnAboutOwnerUrl,
       warnAboutPlainDatabase,
+      warnAboutBrokenMail,
       warnAboutPlainTraccar,
       warnWithoutProxySecret,
       warnWithoutWhat3Words,
@@ -25,6 +26,7 @@ export async function register() {
     await loadStoredServiceKeys();
     warnWithoutWhat3Words();
     warnAboutPlainTraccar();
+    warnAboutBrokenMail();
     const { startTraccar } = await import("@/server/traccar/traccar");
     startTraccar();
     const { startLoginLogPruning } = await import(

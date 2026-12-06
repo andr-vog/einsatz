@@ -98,6 +98,11 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   der Datenbank archiviert, mit SHA-256-Prüfsumme im technischen Protokoll.
   Das Archiv lässt sich in der Übersicht und im Menü der Lageansicht
   herunterladen, aber weder ändern noch löschen.
+- **Archiv per E-Mail**: Ist ein SMTP-Zugang eingerichtet, fragt der Abschluss
+  gleich, an wen das Archiv-PDF gehen soll (Empfänger des letzten Versands
+  vorbelegt, frühere als Vorschläge); später geht es aus dem Menü der Übersicht
+  und der Lageansicht erneut. Jeder Versand, auch ein gescheiterter, steht im
+  technischen Protokoll. Patientenprotokolle gehen nie per E-Mail.
 - **Ansichtslinks**, um die Lagekarte ohne Konto zu teilen.
 - **Live-Aktualisierung** für alle Betrachter über Server-Sent Events.
 
@@ -109,7 +114,6 @@ stehen an:
 - Passkeys – Voraussetzung, bevor die App im Netz erreichbar ist.
 - Fahrzeuge im Einsatz mit automatischer Übernahme des Traccar-Geräts aus den
   Stammdaten.
-- Versand des Archivs per E-Mail nach dem Abschluss.
 
 ## Technik
 
@@ -158,9 +162,14 @@ Einrichtung einer Authenticator-App.
 | `WEBAUTHN_RP_ID`   | Optional. Domain, an die Passkeys gebunden sind, ohne Schema und Port, z. B. `einsatz.example.org`. Ohne sie sind Passkeys in Produktion aus; in der Entwicklung gilt `localhost`. Ändert sich die Domain, gelten bisherige Passkeys nicht mehr. |
 | `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`, in Produktion nur `https`. Standard `https://<WEBAUTHN_RP_ID>`. |
 | `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
+| `SMTP_HOST`        | Optional. Mailserver für den Versand des Archivs, nur der Name (z. B. `smtp.example.org`). Ohne SMTP-Angaben fehlt der Versand, alles andere geht; eine halbe Konfiguration hält den Server nicht an, das Log und die Übersicht (für Admins) sagen, was fehlt. |
+| `SMTP_PORT`        | Optional, Standard `587` mit STARTTLS (Pflicht: ohne TLS verschickt die App nichts). `465` heißt TLS von Anfang an. Hetzner Cloud sperrt ausgehend 25 und 465, also dort 587. |
+| `SMTP_USER`, `SMTP_PASSWORD` | Optional. Anmeldung am Mailserver, beide oder keiner. |
+| `SMTP_FROM`        | Absender, nötig mit `SMTP_HOST`: `lage@example.org` oder `Lageführung <lage@example.org>`. |
 
-`W3W_API_KEY`, `TRACCAR_URL`, `TRACCAR_TOKEN`, `TRACCAR_USER` und
-`TRACCAR_PASSWORD` lassen sich statt hier auch im Admin unter
+`W3W_API_KEY`, `TRACCAR_URL`, `TRACCAR_TOKEN`, `TRACCAR_USER`,
+`TRACCAR_PASSWORD` und die `SMTP_*`-Angaben lassen sich statt hier auch im
+Admin unter
 **Einstellungen → Schlüssel für externe Dienste** hinterlegen:
 
 - **Vorrang:** Ist die Umgebungsvariable gesetzt (nicht leer), gilt sie; der im

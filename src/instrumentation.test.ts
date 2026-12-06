@@ -166,6 +166,15 @@ describe("server start-up", () => {
     expect(traccar.startTraccar).toHaveBeenCalled();
   });
 
+  it("starts with half an SMTP configuration and warns that mailing stays off", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("SMTP_HOST", "mail.example.org");
+    vi.stubEnv("SMTP_FROM", "");
+    await register();
+    expect(exit).not.toHaveBeenCalled();
+    expect(warned.mock.calls.join("\n")).toMatch(/E-Mail.*SMTP_FROM/);
+  });
+
   it("leaves runtimes other than Node.js alone, where process.exit does not exist", async () => {
     vi.stubEnv("NEXT_RUNTIME", "edge");
     vi.stubEnv("AUTH_ENCRYPTION_KEY", "");
