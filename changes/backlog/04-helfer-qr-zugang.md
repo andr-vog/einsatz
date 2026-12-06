@@ -1,6 +1,6 @@
 # Feature: Helfer-Zugang per QR-Code
 
-**Zurückgestellt.** Wird vorerst nicht umgesetzt; `08` und die Erweiterung der Helfer-Smartphones (geparkt, siehe `00-uebersicht.md`) warten darauf.
+**Zurückgestellt.** Wird durch `24-persoenliche-zugaenge-einteilung.md` (persönliche Konten statt QR-Sitzung) abgelöst. Wird vorerst nicht umgesetzt; `08` und die Erweiterung der Helfer-Smartphones (geparkt, siehe `00-uebersicht.md`) warten darauf.
 
 ## Ziel
 
