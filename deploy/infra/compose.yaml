@@ -48,7 +48,15 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [service_network]
+      # Weitere Sites, etwa Traccar (deploy/traccar.sh schreibt sites/traccar.caddy).
+      - ./sites:/etc/caddy/sites:ro
+    networks:
+      service_network:
+        # Der Weg der App zu Traccar (http://traccar-intern:8082), siehe
+        # deploy/traccar.sh; ohne Traccar antwortet dort niemand.
+        aliases: [traccar-intern]
+      # Nur Caddy und Traccar: Traccar erreicht die App nicht.
+      traccar_network:
 
 networks:
   database_network:
@@ -56,6 +64,9 @@ networks:
     external: true
   service_network:
     name: service_network
+    external: true
+  traccar_network:
+    name: traccar_network
     external: true
 
 volumes:

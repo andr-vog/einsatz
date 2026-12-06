@@ -244,7 +244,7 @@ secret() { openssl rand -hex "${1:-24}"; }
 
 create_networks() {
   command -v docker >/dev/null || return 0
-  for net in database_network service_network; do
+  for net in database_network service_network traccar_network; do
     docker network inspect "$net" >/dev/null 2>&1 || docker network create "$net" >/dev/null
   done
 }
@@ -254,9 +254,10 @@ setup_files() {
   local new_secrets=0
 
   say "Postgres und Caddy in $INFRA_DIR"
-  install -d -m 755 "$INFRA_DIR" "$INFRA_DIR/initdb"
-  # Eigene Änderungen (etwa ein Site-Block für Traccar) bleiben bei einem
-  # erneuten Aufruf erhalten: kopiert wird nur, was noch fehlt.
+  install -d -m 755 "$INFRA_DIR" "$INFRA_DIR/initdb" "$INFRA_DIR/sites"
+  # Eigene Änderungen bleiben bei einem erneuten Aufruf erhalten: kopiert
+  # wird nur, was noch fehlt. Weitere Sites (Traccar: deploy/traccar.sh)
+  # gehören nach sites/.
   for file in compose.yaml Caddyfile; do
     [ -f "$INFRA_DIR/$file" ] || install -m 644 "$APP_DIR/deploy/infra/$file" "$INFRA_DIR/$file"
   done

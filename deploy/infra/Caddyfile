@@ -24,8 +24,5 @@
 	}
 }
 
-# Später Traccar auf demselben Server: eigener Site-Block, Traccar in einem
-# eigenen Netz, das nur Caddy mit ihm teilt (nicht service_network).
-# traccar.example.org {
-# 	reverse_proxy traccar:8082
-# }
+# Weitere Sites, etwa Traccar auf einer eigenen Subdomain (deploy/traccar.sh).
+import sites/*.caddy

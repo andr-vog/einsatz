@@ -1,0 +1,88 @@
+# Traccar auf dem Server der App, mit eigener Datenbank. deploy/traccar.sh
+# kopiert diese Datei nach /opt/traccar und legt dort an:
+#   .env                   Passwort der Datenbank, Version
+#   compose.override.yaml  die veröffentlichten Ports (Tracker, Weboberfläche);
+#                          Compose liest sie von selbst mit
+# Start: cd /opt/traccar && docker compose up -d
+#
+# Netze:
+#   traccar_db       nur Traccar und seine Datenbank, ohne Weg nach draußen
+#   traccar_network  Traccar und Caddy, sonst niemand; die App erreicht
+#                    Traccar nur über Caddy (traccar-intern:8082), Traccar die
+#                    App gar nicht
+name: traccar
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: traccar
+      POSTGRES_PASSWORD: ${TRACCAR_DB_PASSWORD:?fehlt in /opt/traccar/.env}
+      POSTGRES_DB: traccar
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [traccar_db]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "traccar", "-d", "traccar"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  traccar:
+    image: traccar/traccar:${TRACCAR_VERSION:-6.18.1}-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Nicht als root, ohne Rechte, Dateisystem schreibgeschützt: Traccar
+    # spricht viele Protokolle mit eigenen Decodern über offene Ports.
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 1g
+    pids_limit: 512
+    tmpfs:
+      - /tmp:size=64m
+      # Fotos und Dateien von Geräten (media.path); nicht gebraucht.
+      - /opt/traccar/data:size=16m,uid=1000,gid=1000
+      - /opt/traccar/logs:size=16m,uid=1000,gid=1000
+      # Eigene Dateien für die Weboberfläche (web.override); nicht gebraucht.
+      - /opt/traccar/override:size=16m,uid=1000,gid=1000
+    # Konfiguration nur über die Umgebung (config.useEnvironmentVariables):
+    # Name des Schlüssels groß, Punkte als _, also database.url = DATABASE_URL.
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx512m
+      CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
+      DATABASE_DRIVER: org.postgresql.Driver
+      DATABASE_URL: jdbc:postgresql://db:5432/traccar
+      DATABASE_USER: traccar
+      DATABASE_PASSWORD: ${TRACCAR_DB_PASSWORD:?fehlt in /opt/traccar/.env}
+      # Neue Geräte legt nur ein Admin an, nie ein unbekannter Sender.
+      DATABASE_REGISTER_UNKNOWN: "false"
+      LOGGER_CONSOLE: "true"
+      # Nur beim ersten Start mit leerer Datenbank gelesen: welche Protokolle
+      # lauschen. Danach gilt die Liste in der Datenbank, die deploy/traccar.sh
+      # protokolle ändert (zusammen mit den Ports in compose.override.yaml).
+      PROTOCOLS_ENABLE: ${TRACCAR_PROTOKOLLE:-osmand}
+    networks:
+      traccar_db:
+      traccar_network:
+        aliases: [traccar]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/api/server"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+networks:
+  traccar_db:
+    internal: true
+  traccar_network:
+    name: traccar_network
+    external: true
+
+volumes:
+  pgdata:
