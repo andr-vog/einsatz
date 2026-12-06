@@ -26,6 +26,7 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 18 | Hauptfenster als Raster | 17 |
 | 19 | Bereitstellungsraum | 13, 18 |
 | 20 | Patientenprotokoll | 19 (Raumkonto als Muster) |
+| 21 | Offline-Modus im ELW | 13, 17 |
 
 **Stand (05.12.2026):** Umgesetzt sind 01 bis 03, 05, 06 und 10 bis 20, dazu „Bereiche auf der Karte“ und das ETB als PDF (`etb-exportieren.md`). Noch offen: 04 und 08 (zurückgestellt), 07 Fotos im ETB, 09 Kachel-Overlay, aus 12 die automatische Übernahme des Traccar-Geräts, aus 10 Teile von Betrieb und Netz (Proxy und Tunnel stehen als Anleitung im Testserver-Dokument, nicht im Repository), aus 20 die Punkte unter „Später“ und die Rechtsfragen beim Datenschutzbeauftragten. Ohne Nummer offen: `uploads-in-postgres.md`, `vordefinierte-karten-ebenen.md`, `vorbereitete-einheiten.md`, `reihenfolge-der-kartenzeichen-liste.md`.
 | 20 | Patientenprotokoll (nach den Security-Themen; Datenschutz vorher klären) | 02, 13, 19 |
