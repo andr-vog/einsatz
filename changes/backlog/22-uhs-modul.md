@@ -1,6 +1,6 @@
 # 22 UHS-Modul mit Bereichen
 
-**Status:** Entwurf, offene Fragen unten (Dezember 2026).
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen), Umsetzung in Etappen.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Stelle, UHS, UHS-Gerät, Patientenprotokoll, Übergabe). Bezug: Spezifikation 19 (Stellenart `uhs`, Raumansicht als Muster), 20 (Patientenprotokoll, UHS-Geräte, Versorgungskette), 18 (Reiter „Stellen“).
 
@@ -71,20 +71,22 @@ Eine UHS (Unfallhilfsstelle) ist heute eine Stelle mit Stärke und Geräten, die
 2. Lagebild: Zahlen im Reiter „Stellen“, Mobilansicht, Kartenzeichen; Archiv-Kennzahlen.
 3. Ankündigung aus dem Fahrzeug (abhängig vom Fahrzeug-Vorhaben).
 
-## Offene Fragen (mit Empfehlung)
+## Entscheidungen (06.12.2026)
 
-1. **Woher kommen die Bereiche?** a) feste Liste, b) **Standardvorlage im Admin, je UHS anpassbar** (empfohlen), c) je UHS immer von Hand.
-2. **Plätze:** a) **nur Zahl je Bereich („3/4“)** (empfohlen, einfach), b) einzelne benannte Plätze (Liege 1–4) mit Zuordnung des Patienten zu einem Platz.
-3. **Wer pflegt die Bereiche?** a) nur Führung/Admin, b) **auch das UHS-Gerät (UHS-Leitung vor Ort)** (empfohlen).
-4. **Was zeigt die Karte eines Patienten auf der Tafel?** a) **nur P-Nummer, Verweildauer, Protokollart; Rest im Protokoll** (empfohlen, das Tablet steht oft offen), b) dazu Name/Alter und Verdachtsdiagnose.
-5. **Sichtungskategorie:** a) **Bereiche bekommen nur eine Farbe, keine Logik** (empfohlen), b) Sichtungskategorie (SK I–III) als Feld im Protokoll mit eigener Anzeige auf der Tafel (zieht Teil von „Sichtung und MANV“ aus Spez. 20 „Später“ vor).
-6. **Lagebild für Führung und Mobilansicht:** a) **Zahlen je UHS und Bereich, live** (empfohlen), b) nur Gesamtzahl je UHS wie heute.
-7. **Ankündigung durch das Fahrzeug:** a) **ja, als Etappe 3** (empfohlen), b) nicht nötig, Patient erscheint erst bei Übergabe.
-8. **Verlegungen im ETB?** a) **nein, nur im Patientenprotokoll** (empfohlen, ETB ohne Gesundheitsbezug), b) ja, „P 12 in UHS 1 verlegt“.
-9. **Personal je Bereich** (wer arbeitet wo)? a) **nein, Stärke bleibt je UHS** (empfohlen), b) Helfer je Bereich einteilen.
-10. **Später, nicht jetzt:** Material-/Verbrauchserfassung je UHS, Wartezeit-Alarm, Bettenübersicht Krankenhäuser. Einverstanden?
+Alle Fragen wie empfohlen:
 
-## Akzeptanzkriterien (vorläufig)
+1. Bereiche kommen aus einer **Standardvorlage im Admin** und sind je UHS anpassbar.
+2. **Plätze nur als Zahl** je Bereich („3/4“), keine einzelnen Liegen.
+3. Bereiche pflegen Admin, Führung **und das entsperrte UHS-Gerät** (UHS-Leitung vor Ort).
+4. Eine Patientenkarte auf der Tafel zeigt **nur P-Nummer, Verweildauer und Protokollart**; Name und Befund erst im Protokoll.
+5. Bereiche haben **nur eine Farbe, keine Logik**; keine Sichtungskategorie.
+6. Lagebild für Führung und Mobilansicht: **Zahlen je UHS und Bereich, live**.
+7. **Ankündigung** durch das Fahrzeug kommt als Etappe 3.
+8. Verlegungen **nicht ins ETB**, nur ins Patientenprotokoll.
+9. **Kein Personal je Bereich**; Stärke bleibt je UHS.
+10. Material-/Verbrauchserfassung, Wartezeit-Alarm und Klinikbetten **später**.
+
+## Akzeptanzkriterien
 
 - Eine UHS bekommt beim Anlegen die Standardbereiche; die UHS-Leitung benennt sie am Tablet um, legt einen an und stillgelegt einen, alles im technischen Protokoll.
 - Ein per Fahrzeug an die UHS übergebener Patient erscheint im Eingang, wird in „Behandlung liegend“ gelegt und später verlegt; die Tafel zeigt Belegung und Verweildauer, die Verlegungen stehen im Protokoll und im PDF/A.
