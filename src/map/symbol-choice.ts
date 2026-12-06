@@ -8,7 +8,7 @@ const labelOf = (
 
 /**
  * Wie ein Kartenzeichen in einer Auswahl heißt: seine Bezeichnung, oder ohne
- * eine die Art des Zeichens und die ungefähre Lage, damit sich mehrere
+ * eine die Kurzbezeichnung oder Art des Zeichens und die ungefähre Lage, damit sich mehrere
  * unbeschriftete unterscheiden lassen.
  */
 export function symbolChoiceLabel(symbol: {
@@ -19,6 +19,7 @@ export function symbolChoiceLabel(symbol: {
   const text = symbol.composition.text?.trim();
   if (text) return text;
   const kind =
+    (symbol.composition.kurzbezeichnung?.trim() || undefined) ??
     labelOf(grundzeichen, symbol.composition.grundzeichen) ??
     labelOf(symbole, symbol.composition.symbol) ??
     "ohne taktisches Zeichen";

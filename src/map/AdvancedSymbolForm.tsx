@@ -22,6 +22,7 @@ import {
 import { useState } from "react";
 import {
   MAX_COMPOSITION_FIELD_LENGTH,
+  MAX_KURZBEZEICHNUNG_LENGTH,
   type SymbolComposition,
 } from "./composition";
 import { hasTacticalSign, renderSymbolDataUrl } from "./tactical-symbol";
@@ -71,7 +72,7 @@ export function AdvancedSymbolForm({
   const preview = withoutSign ? null : renderSymbolDataUrl(composition);
 
   const setAxis = (key: keyof SymbolComposition) => (value: string | null) =>
-    setComposition((c) => ({ ...c, [key]: value ?? undefined }));
+    setComposition((c) => ({ ...c, [key]: value || undefined }));
 
   return (
     <Stack>
@@ -107,6 +108,14 @@ export function AdvancedSymbolForm({
         value={composition.organisation ?? null}
         onChange={setAxis("organisation")}
       />
+      <TextInput
+        disabled={withoutSign}
+        label="Organisationsname"
+        description="Am Zeichen unten rechts, z. B. DRK"
+        maxLength={MAX_COMPOSITION_FIELD_LENGTH}
+        value={composition.organisationsname ?? ""}
+        onChange={(e) => setAxis("organisationsname")(e.currentTarget.value)}
+      />
       <Select
         disabled={withoutSign}
         comboboxProps={comboboxProps}
@@ -125,6 +134,14 @@ export function AdvancedSymbolForm({
         onChange={setAxis("fachaufgabe")}
         clearable
         searchable
+      />
+      <TextInput
+        disabled={withoutSign}
+        label="Kurzbezeichnung im Zeichen"
+        description="Oben links im Zeichen, z. B. RTW, ELW 1, SEG (nicht bei Stellen und Personen)"
+        maxLength={MAX_KURZBEZEICHNUNG_LENGTH}
+        value={composition.kurzbezeichnung ?? ""}
+        onChange={(e) => setAxis("kurzbezeichnung")(e.currentTarget.value)}
       />
       <Select
         disabled={withoutSign}

@@ -23,6 +23,16 @@ describe("symbolChoiceLabel", () => {
         lng: 9.191634,
       }),
     ).toBe("Ohne Bezeichnung · Taktische Formation · 48.8975, 9.1916");
+    expect(
+      symbolChoiceLabel({
+        composition: {
+          grundzeichen: "kraftfahrzeug-landgebunden",
+          kurzbezeichnung: "RTW",
+        },
+        lat: 48.9,
+        lng: 9.19,
+      }),
+    ).toBe("Ohne Bezeichnung · RTW · 48.9000, 9.1900");
     expect(symbolChoiceLabel({ composition: {}, lat: 48.9, lng: 9.19 })).toBe(
       "Ohne Bezeichnung · ohne taktisches Zeichen · 48.9000, 9.1900",
     );

@@ -31,6 +31,12 @@ describe("markerVisualSignature", () => {
     );
   });
 
+  it("changes when the icon size changes", () => {
+    expect(markerVisualSignature(marker({ iconSize: [60, 44] }))).not.toBe(
+      markerVisualSignature(marker({ iconSize: [36, 36] })),
+    );
+  });
+
   it("changes when the marker turns into a pin or back", () => {
     expect(markerVisualSignature(marker())).not.toBe(
       markerVisualSignature(marker({ pin: "unerledigt" })),
@@ -90,6 +96,35 @@ describe("leaflet marker label", () => {
     // Der Kasten schließt dicht an das Zeichen an: Er beginnt knapp über der
     // unteren Kante des Icons, deren letzte Pixel das SVG leer lässt.
     const gap = topEdge(tooltip!) - iconBottom;
+    expect(gap).toBeGreaterThanOrEqual(-6);
+    expect(gap).toBeLessThanOrEqual(0);
+  });
+
+  it("draws the sign at its own size, centred on the position", () => {
+    const { adapter, container } = mountLeafletMap();
+    adapter.setMarker("s1", { ...spec, iconSize: [60, 44] });
+    const icon = container.querySelector<HTMLElement>(".leaflet-marker-icon");
+    expect(icon?.style.width).toBe("60px");
+    expect(icon?.style.height).toBe("44px");
+    expect(icon?.style.marginLeft).toBe("-30px");
+    expect(icon?.style.marginTop).toBe("-22px");
+  });
+
+  it("keeps the label box right below a sign of any size", () => {
+    const { adapter, container } = mountLeafletMap();
+    adapter.setMarker("s1", { ...spec, iconSize: [60, 44], label: "RTW 1" });
+    const tooltip = container.querySelector<HTMLElement>(
+      ".leaflet-tooltip-bottom",
+    );
+    const icon = container.querySelector<HTMLElement>(".leaflet-marker-icon");
+    const px = (v: string) => Number.parseFloat(v) || 0;
+    const topEdge = (el: HTMLElement) => {
+      const t = /translate3d\([^,]+,\s*(-?\d+(?:\.\d+)?)px/.exec(
+        el.style.transform,
+      );
+      return (t ? Number(t[1]) : px(el.style.top)) + px(el.style.marginTop);
+    };
+    const gap = topEdge(tooltip!) - (topEdge(icon!) + px(icon!.style.height));
     expect(gap).toBeGreaterThanOrEqual(-6);
     expect(gap).toBeLessThanOrEqual(0);
   });

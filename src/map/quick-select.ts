@@ -7,9 +7,13 @@ export interface QuickSelectItem {
 }
 
 /**
- * Fester Vorrat der Schnellauswahl: häufige, vorkonfigurierte Kompositionen.
- * Die Feldfarbe folgt strikt der Organisation (8 DV-102-Kategorien); die beiden
- * RTW unterscheiden sich allein darin (Hilfsorganisationen weiß / Feuerwehr rot).
+ * Fester Vorrat der Schnellauswahl: häufige, vorkonfigurierte Kompositionen
+ * nach den BBK-Empfehlungen „Taktische Zeichen im Bevölkerungsschutz“ (2024),
+ * Anhang F, soweit `@taktische-zeichen/core` sie zeichnen kann.
+ * Die Feldfarbe folgt strikt der Organisation; die beiden RTW unterscheiden
+ * sich allein darin (Hilfsorganisationen weiß / Feuerwehr rot). Fahrzeuge
+ * tragen das Grundzeichen Sanität und ihre Kurzbezeichnung oben links (F.2),
+ * damit sich RTW, KTW, NEF und GW-San auf der Karte unterscheiden lassen.
  */
 export const QUICK_SELECT: QuickSelectItem[] = [
   {
@@ -23,10 +27,12 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     },
   },
   {
+    // F.3.3; „UHS“ steht dort links über dem Kreis – die Bibliothek
+    // beschriftet Stellen nicht, die Bezeichnung im Kasten nennt sie.
     id: "unfallhilfsstelle",
     label: "Unfallhilfsstelle",
     composition: {
-      grundzeichen: "ortsfeste-stelle",
+      grundzeichen: "stelle",
       fachaufgabe: "rettungswesen",
       organisation: "hilfsorganisation",
     },
@@ -37,7 +43,7 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     composition: {
       grundzeichen: "kraftfahrzeug-landgebunden",
       fachaufgabe: "rettungswesen",
-      symbol: "transport",
+      kurzbezeichnung: "KTW",
       organisation: "hilfsorganisation",
     },
   },
@@ -47,6 +53,7 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     composition: {
       grundzeichen: "kraftfahrzeug-landgebunden",
       fachaufgabe: "rettungswesen",
+      kurzbezeichnung: "RTW",
       organisation: "hilfsorganisation",
     },
   },
@@ -56,6 +63,7 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     composition: {
       grundzeichen: "kraftfahrzeug-landgebunden",
       fachaufgabe: "rettungswesen",
+      kurzbezeichnung: "RTW",
       organisation: "feuerwehr",
     },
   },
@@ -64,7 +72,8 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     label: "NEF",
     composition: {
       grundzeichen: "kraftfahrzeug-landgebunden",
-      fachaufgabe: "aerztliche-versorgung",
+      fachaufgabe: "rettungswesen",
+      kurzbezeichnung: "NEF",
       organisation: "hilfsorganisation",
     },
   },
@@ -73,8 +82,8 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     label: "GW-San",
     composition: {
       grundzeichen: "kraftfahrzeug-landgebunden",
-      fachaufgabe: "aerztliche-versorgung",
-      einheit: "gruppe",
+      fachaufgabe: "rettungswesen",
+      kurzbezeichnung: "GW-San",
       organisation: "hilfsorganisation",
     },
   },
@@ -89,11 +98,11 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     },
   },
   {
+    // F.3.11 Rettungsmittelhalteplatz
     id: "rmhp",
     label: "RMHP",
     composition: {
       grundzeichen: "stelle",
-      fachaufgabe: "rettungswesen",
       symbol: "transport",
       organisation: "hilfsorganisation",
     },
@@ -108,10 +117,11 @@ export const QUICK_SELECT: QuickSelectItem[] = [
     },
   },
   {
+    // F.3.15 (Not-)Unterkunft
     id: "notunterkunft",
     label: "Notunterkunft",
     composition: {
-      grundzeichen: "ortsfeste-stelle",
+      grundzeichen: "gebaeude",
       fachaufgabe: "unterbringung",
       organisation: "hilfsorganisation",
     },

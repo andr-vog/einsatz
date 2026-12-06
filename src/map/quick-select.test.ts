@@ -28,7 +28,7 @@ describe("QUICK_SELECT palette", () => {
       id: "notunterkunft",
       label: "Notunterkunft",
       composition: {
-        grundzeichen: "ortsfeste-stelle",
+        grundzeichen: "gebaeude",
         fachaufgabe: "unterbringung",
         organisation: "hilfsorganisation",
       },
@@ -42,6 +42,48 @@ describe("QUICK_SELECT palette", () => {
     const rot = QUICK_SELECT.find((i) => i.label === "RTW (Feuerwehr)");
     expect(weiss?.composition.organisation).toBe("hilfsorganisation");
     expect(rot?.composition.organisation).toBe("feuerwehr");
+  });
+
+  it("names the vehicles by their Kurzbezeichnung in the sign (BBK 2024, F.2)", () => {
+    const kurz = (id: string) =>
+      QUICK_SELECT.find((i) => i.id === id)?.composition.kurzbezeichnung;
+    expect(kurz("ktw")).toBe("KTW");
+    expect(kurz("rtw-hilfsorganisation")).toBe("RTW");
+    expect(kurz("rtw-feuerwehr")).toBe("RTW");
+    expect(kurz("nef")).toBe("NEF");
+    expect(kurz("gw-san")).toBe("GW-San");
+  });
+
+  it("composes the signs as the BBK recommendations of 2024 show them (Anhang F)", () => {
+    const of = (id: string) =>
+      QUICK_SELECT.find((i) => i.id === id)?.composition;
+    // F.2.1–F.2.8: Fahrzeug mit dem Grundzeichen Sanität und Kurzbezeichnung,
+    // ohne Größenordnung.
+    for (const id of ["ktw", "rtw-hilfsorganisation", "nef", "gw-san"]) {
+      expect(of(id)).toMatchObject({
+        grundzeichen: "kraftfahrzeug-landgebunden",
+        fachaufgabe: "rettungswesen",
+      });
+      expect(of(id)?.einheit).toBeUndefined();
+      expect(of(id)?.symbol).toBeUndefined();
+    }
+    // F.3.3: Unfallhilfsstelle als Stelle, ohne Dach (das steht für ortsgebunden).
+    expect(of("unfallhilfsstelle")?.grundzeichen).toBe("stelle");
+    // F.3.11: Rettungsmittelhalteplatz – Stelle mit Patiententransport.
+    expect(of("rmhp")).toEqual({
+      grundzeichen: "stelle",
+      symbol: "transport",
+      organisation: "hilfsorganisation",
+    });
+    // F.3.15: (Not-)Unterkunft als Gebäude.
+    expect(of("notunterkunft")?.grundzeichen).toBe("gebaeude");
+  });
+
+  it("does not stack a Kurzbezeichnung on top of a symbol", () => {
+    for (const item of QUICK_SELECT) {
+      if (item.composition.kurzbezeichnung)
+        expect(item.composition.symbol).toBeUndefined();
+    }
   });
 
   it("has unique ids and every item renders to a data URI", () => {

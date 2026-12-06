@@ -3,6 +3,7 @@ import type { SymbolIncident } from "@/incidents/incident";
 import { type StatefulSymbol, toPlacedSymbols } from "./placed-symbols";
 import { sitePinDataUrl } from "./site-pin";
 import { aStatefulSymbol } from "./symbol.fixtures";
+import { renderMapSymbol } from "./tactical-symbol";
 
 const NOW = new Date("2026-07-04T12:00:00Z").getTime();
 
@@ -22,6 +23,13 @@ describe("toPlacedSymbols", () => {
     const [placed] = toPlacedSymbols([symbol()], NOW);
     expect(placed).toMatchObject({ id: "s1", lat: 53.55, lng: 9.99 });
     expect(placed.iconUrl).toMatch(/^data:/);
+  });
+
+  it("sizes the sign at the common map scale", () => {
+    const [placed] = toPlacedSymbols([symbol()], NOW);
+    expect(placed.iconSize).toEqual(
+      renderMapSymbol(symbol().composition)?.iconSize,
+    );
   });
 
   it("exposes the Bezeichnung (text) as the marker label", () => {
@@ -185,6 +193,7 @@ describe("toPlacedSymbols", () => {
     const [placed] = toPlacedSymbols([ownSite()], NOW);
     expect(placed.pin).toBe("unerledigt");
     expect(placed.iconUrl).toBe(sitePinDataUrl("unerledigt"));
+    expect(placed.iconSize).toBeUndefined();
     expect(placed.label).toBe("E 3 Verletzter Läufer");
   });
 
@@ -227,6 +236,7 @@ describe("toPlacedSymbols", () => {
       NOW,
     );
     expect(placed.iconUrl).toBeNull();
+    expect(placed.iconSize).toBeUndefined();
     expect(placed.label).toBe("Zugtrupp");
   });
 });
