@@ -16,6 +16,8 @@ const browserTestsInTs = [
   "src/journal/entry-route-storage.test.ts",
   "src/journal/offline-queue.test.ts",
   "src/app/start-choice.test.ts",
+  "src/dashboard/device-settings.test.ts",
+  "src/dashboard/use*.test.ts",
 ];
 
 export default defineConfig({

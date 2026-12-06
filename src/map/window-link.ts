@@ -16,7 +16,19 @@ export const CHANNEL_NAME = "einsatz:fenster";
 export const HEARTBEAT_MS = 2_000;
 export const GONE_AFTER_MS = 5_000;
 
-export type WindowRole = "main" | "map";
+/**
+ * Hauptfenster, Kartenfenster und Dashboard-Fenster (Spezifikation 23). Das
+ * Hauptfenster kennt nur das Kartenfenster; Karten- und Dashboard-Fenster
+ * folgen dem Hauptfenster.
+ */
+export type WindowRole = "main" | "map" | "dashboard";
+
+/** Wessen Lebenszeichen ein Fenster beachtet. */
+const PEER_ROLE: Record<WindowRole, WindowRole> = {
+  main: "map",
+  map: "main",
+  dashboard: "main",
+};
 
 export type WindowMessage =
   /** Lebenszeichen; `frameOperationId` ist der gezeigte Rahmeneinsatz. */
@@ -79,7 +91,7 @@ export function isWindowMessage(data: unknown): data is WindowMessage {
   const isNumber = (v: unknown) => typeof v === "number" && Number.isFinite(v);
   switch (m.kind) {
     case "alive":
-      return m.role === "main" || m.role === "map";
+      return m.role === "main" || m.role === "map" || m.role === "dashboard";
     case "show":
     case "create-incident-at":
       return isNumber(m.lat) && isNumber(m.lng);
@@ -92,8 +104,9 @@ export function isWindowMessage(data: unknown): data is WindowMessage {
 
 /**
  * Öffnet die Verbindung für ein Fenster. Aufträge kommen nur an, wenn sie den
- * eigenen Rahmeneinsatz betreffen; Lebenszeichen des anderen Fensters
- * jeder Rolle außer der eigenen.
+ * eigenen Rahmeneinsatz betreffen; Lebenszeichen nur vom Gegenüber
+ * ({@link PEER_ROLE}): Ein Dashboard-Fenster gilt dem Hauptfenster nicht als
+ * Kartenfenster.
  */
 export function openWindowLink({
   role,
@@ -130,7 +143,13 @@ export function openWindowLink({
   channel.addEventListener("message", ({ data }) => {
     if (closed || !isWindowMessage(data)) return;
     if (data.kind === "alive") {
-      if (data.role === role) return;
+      if (data.role !== PEER_ROLE[role]) {
+        // Ein Fenster, das diesem folgt, ohne sein Gegenüber zu sein (ein
+        // Dashboard-Fenster dem Hauptfenster): sofort antworten, damit es
+        // nicht bis zum nächsten Takt wartet.
+        if (data.role !== role && PEER_ROLE[data.role] === role) alive();
+        return;
+      }
       const wasOpen = peer().open;
       const switched = data.frameOperationId !== peerFrameOperationId;
       lastSeen = now();
@@ -165,6 +184,29 @@ export function openWindowLink({
 
 /** Der Name des Kartenfensters: ein zweiter Klick auf „Karte“ findet es wieder. */
 export const MAP_WINDOW_NAME = "einsatz-karte";
+/** Der Name des Dashboard-Fensters (Spezifikation 23). */
+export const DASHBOARD_WINDOW_NAME = "einsatz-dashboard";
+
+type OpenWindow = (url: string, target: string) => Window | null;
+
+const browserOpen: OpenWindow = (url, target) => window.open(url, target);
+
+/**
+ * Holt ein offenes Fenster namens `name` nach vorne oder öffnet `url` darin.
+ * Nur auf Klick; ein vorhandenes Fenster wird nicht neu geladen.
+ */
+function openNamedWindow(name: string, url: string, open: OpenWindow): void {
+  const existing = open("", name);
+  if (!existing) return;
+  let blank = true;
+  try {
+    blank = existing.location.href === "about:blank";
+  } catch {
+    blank = false;
+  }
+  if (blank) existing.location.href = url;
+  existing.focus();
+}
 
 /**
  * Knopf „Karte“: holt ein offenes Kartenfenster nach vorne oder öffnet eines.
@@ -174,21 +216,28 @@ export const MAP_WINDOW_NAME = "einsatz-karte";
  */
 export function openMapWindow(
   frameOperationId: string | null,
-  open: (url: string, target: string) => Window | null = (url, target) =>
-    window.open(url, target),
+  open: OpenWindow = browserOpen,
 ): void {
-  const existing = open("", MAP_WINDOW_NAME);
-  if (!existing) return;
-  let blank = true;
-  try {
-    blank = existing.location.href === "about:blank";
-  } catch {
-    blank = false;
-  }
-  if (blank) {
-    existing.location.href = frameOperationId
-      ? `/rahmeneinsaetze/${frameOperationId}/karte`
-      : "/karte";
-  }
-  existing.focus();
+  openNamedWindow(
+    MAP_WINDOW_NAME,
+    frameOperationId ? `/rahmeneinsaetze/${frameOperationId}/karte` : "/karte",
+    open,
+  );
+}
+
+/**
+ * Knopf „Dashboard“ (Spezifikation 23): wie {@link openMapWindow}, für das
+ * Dashboard-Fenster; ohne Rahmeneinsatz das folgende `/dashboard`.
+ */
+export function openDashboardWindow(
+  frameOperationId: string | null,
+  open: OpenWindow = browserOpen,
+): void {
+  openNamedWindow(
+    DASHBOARD_WINDOW_NAME,
+    frameOperationId
+      ? `/rahmeneinsaetze/${frameOperationId}/dashboard`
+      : "/dashboard",
+    open,
+  );
 }

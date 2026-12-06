@@ -1,6 +1,6 @@
 # 23 Dashboard für den ELW
 
-**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen). Etappe 1 in Arbeit.
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen). Etappe 1 gebaut (Fenster, Raster, Speicherung, sieben Bausteine; Migration 082).
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Eingesetztes Fahrzeug, Fahrzeugstatus, Sprechwunsch, Stelle, Stärkemeldung, Summe, Patientenprotokoll, Bereitstellungsraum). Bezug: Spezifikation 17 (Mehrfensterbetrieb, Kartenfenster als Muster), 18 (Raster im Hauptfenster), 19 (Bereitstellungsraum), 21 (Offline-Modus), 22 (UHS-Modul, Zahlen je UHS und UHS-Bereich).
 

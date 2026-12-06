@@ -794,6 +794,34 @@ describe("SituationWorkspace", () => {
       expect(created.location.href).toBe("/rahmeneinsaetze/op-x/karte");
     });
 
+    it("opens the Dashboard-Fenster from „Dashboard“ in the main window, only on click", async () => {
+      stubMatchMedia(true);
+      const created = { location: { href: "about:blank" }, focus: vi.fn() };
+      const open = vi.fn(() => created);
+      vi.stubGlobal("open", open);
+      renderWorkspace();
+      expect(open).not.toHaveBeenCalled();
+
+      await userEvent.click(
+        within(screen.getByTestId("desktop-header")).getByRole("button", {
+          name: "Dashboard",
+        }),
+      );
+
+      expect(open).toHaveBeenCalledWith("", "einsatz-dashboard");
+      expect(created.location.href).toBe("/rahmeneinsaetze/op-x/dashboard");
+    });
+
+    it("offers no „Dashboard“ in the map window", () => {
+      stubMatchMedia(true);
+      renderWorkspace({ windowRole: "map" });
+      expect(
+        within(screen.getByTestId("desktop-header")).queryByRole("button", {
+          name: "Dashboard",
+        }),
+      ).toBeNull();
+    });
+
     it("hides its own map and „Lagekarte“ in the main window while a map window is open", async () => {
       stubMatchMedia(true);
       renderWorkspace();

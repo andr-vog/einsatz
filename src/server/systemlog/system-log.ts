@@ -39,7 +39,10 @@ export type SystemLogKind =
   | "patientenauskunft"
   | "aktualisierung-angefordert"
   | "übung-gekennzeichnet"
-  | "übung-gelöscht";
+  | "übung-gelöscht"
+  | "dashboard-angelegt"
+  | "dashboard-geändert"
+  | "dashboard-gelöscht";
 
 export interface SystemLogEntry {
   id: string;

@@ -15,9 +15,10 @@ describe("web app manifest", () => {
     expect(manifest().theme_color).toBe(PRIMARY_COLOR);
   });
 
-  it("offers the Kartenfenster as shortcut on the app icon", () => {
+  it("offers the Kartenfenster and the Dashboard-Fenster as shortcuts on the app icon", () => {
     expect(manifest().shortcuts).toEqual([
       expect.objectContaining({ name: "Kartenfenster", url: "/karte" }),
+      expect.objectContaining({ name: "Dashboard", url: "/dashboard" }),
     ]);
   });
 });

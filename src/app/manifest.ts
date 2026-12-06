@@ -28,6 +28,14 @@ export default function manifest(): MetadataRoute.Manifest {
         url: "/karte",
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
+      // Das Dashboard-Fenster für einen weiteren Bildschirm (Spezifikation 23).
+      {
+        name: "Dashboard",
+        short_name: "Dashboard",
+        description: "Dashboard des Rahmeneinsatzes im Hauptfenster",
+        url: "/dashboard",
+        icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+      },
     ],
   };
 }

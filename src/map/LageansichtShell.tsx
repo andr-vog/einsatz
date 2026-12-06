@@ -14,7 +14,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconMap } from "@tabler/icons-react";
+import { IconLayoutDashboard, IconMap } from "@tabler/icons-react";
 import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
@@ -58,6 +58,7 @@ export function LageansichtShell({
   interimPdfUrl = null,
   patientsUrl = null,
   onOpenMapWindow = null,
+  onOpenDashboardWindow = null,
   onOpenService = null,
   onChangePlannedStart = null,
   single = false,
@@ -104,6 +105,8 @@ export function LageansichtShell({
    * vorne. Ohne ihn (null) kein Knopf, etwa im Kartenfenster selbst.
    */
   onOpenMapWindow?: (() => void) | null;
+  /** Knopf „Dashboard“ (nur am Desktop, Spezifikation 23), wie „Karte“. */
+  onOpenDashboardWindow?: (() => void) | null;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
   onOpenService?: (() => Promise<ActionResult>) | null;
   /** Ein Einzeleinsatz: ein Einsatz ohne Rahmeneinsatz. */
@@ -277,6 +280,16 @@ export function LageansichtShell({
                 onClick={onOpenMapWindow}
               >
                 Karte
+              </Button>
+            )}
+            {onOpenDashboardWindow && (
+              <Button
+                size="xs"
+                variant="default"
+                leftSection={<IconLayoutDashboard size={16} />}
+                onClick={onOpenDashboardWindow}
+              >
+                Dashboard
               </Button>
             )}
             {status === "planned" && plannedStart && (
