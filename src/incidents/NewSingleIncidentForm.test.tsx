@@ -4,6 +4,30 @@ import { render, screen } from "@/test/render";
 import { NewSingleIncidentForm } from "./NewSingleIncidentForm";
 
 describe("NewSingleIncidentForm", () => {
+  it("puts the Einsatzstelle at the point chosen on the Lagekarte", async () => {
+    const onCreate = vi.fn(async () => ({}));
+    render(
+      <NewSingleIncidentForm
+        onCreate={onCreate}
+        onLocate={async () => ({ error: "nicht gefunden" })}
+        onCancel={() => {}}
+        initialPosition={{ lat: 48.97864, lng: 9.28791 }}
+      />,
+    );
+
+    await userEvent.type(screen.getByLabelText(/Bezeichnung/), "Brand");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Einsatz anlegen" }),
+    );
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        site: { lat: 48.97864, lng: 9.28791 },
+        address: "48.97864, 9.28791",
+      }),
+    );
+  });
+
   it("creates an Einsatz from the fields of the Einsatz form, without Abschnitt or Kartenzeichen", async () => {
     const onCreate = vi.fn(async () => ({}));
     render(

@@ -30,6 +30,10 @@ import { expectPageRequiresLogin } from "@/test/page-checks";
 import { signIn } from "@/test/sign-in";
 import { geocodeAddressAction, nearestAddressAction } from "./actions";
 import Home from "./page";
+import {
+  createSingleIncidentAction,
+  locateSiteAction,
+} from "./rahmeneinsaetze/actions";
 
 let db: Db;
 
@@ -64,6 +68,10 @@ describe("start page", () => {
     expect(props.organizationDefaultView).toBeNull();
     expect(props.onGeocode).toBe(geocodeAddressAction);
     expect(props.locationServices.nearestAddress).toBe(nearestAddressAction);
+    expect(props.newIncident).toEqual({
+      onCreate: createSingleIncidentAction,
+      onLocate: locateSiteAction,
+    });
   });
 
   it("opens at the Standardausschnitt der Organisation", async () => {
@@ -89,6 +97,7 @@ describe("start page", () => {
 
     expect(props.running.map((o) => o.name)).toEqual(["Brand"]);
     expect(props.hasAdminNotices).toBe(false);
+    expect(props.newIncident).toBeNull();
   });
 
   it("marks waiting admin notices for an admin without a passkey", async () => {

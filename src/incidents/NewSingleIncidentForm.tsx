@@ -17,20 +17,25 @@ export interface NewSingleIncident {
 
 /**
  * „Einsatz anlegen“ für einen Einzeleinsatz: das Formular eines neuen
- * Einsatzes, ohne Abschnitt und ohne vorhandene Kartenzeichen.
+ * Einsatzes, ohne Abschnitt und ohne vorhandene Kartenzeichen. Mit
+ * `initialPosition` („Einsatz hier anlegen“ auf der Lagekarte) steht die
+ * Einsatzstelle schon an diesem Punkt.
  */
 export function NewSingleIncidentForm({
   onCreate,
   onLocate,
   onCancel,
+  initialPosition,
 }: {
   onCreate: (incident: NewSingleIncident) => Promise<ActionResult>;
   onLocate: (address: string) => Promise<LocateResult>;
   onCancel: () => void;
+  initialPosition?: { lat: number; lng: number };
 }) {
   return (
     <IncidentForm
       siteOptions={[]}
+      initialPosition={initialPosition}
       submitLabel="Einsatz anlegen"
       onLocate={onLocate}
       onCancel={onCancel}

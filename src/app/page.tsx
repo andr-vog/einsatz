@@ -2,6 +2,7 @@ import { GeneralMapView } from "@/map/GeneralMapView";
 import { mapTileUrl } from "@/map/tiles";
 import { adminNotices } from "@/server/auth/admin-notices";
 import { requireUser } from "@/server/auth/current-user";
+import { hasRight } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
@@ -12,13 +13,18 @@ import {
   what3wordsAtAction,
   what3wordsPositionAction,
 } from "./actions";
+import {
+  createSingleIncidentAction,
+  locateSiteAction,
+} from "./rahmeneinsaetze/actions";
 import { listRunningFrameOperations } from "./running-frame-operations";
 
 /**
  * Die Startseite: die Lagekarte, auch ohne laufenden Einsatz. Sie zeigt keine
  * Einsatzobjekte, nur Karte, Suche und Standortanzeige; jede Rolle der vollen
  * Anwendung darf sie sehen. In laufende Einsätze (Mitarbeit nur
- * zugewiesene) und zur Übersicht geht es von hier aus.
+ * zugewiesene) und zur Übersicht geht es von hier aus; Admin und Führung
+ * legen hier auch einen Einsatz an.
  */
 export default async function Home() {
   const user = await requireUser();
@@ -46,6 +52,11 @@ export default async function Home() {
           : null,
         nearestAddress: nearestAddressAction,
       }}
+      newIncident={
+        hasRight(user.role, "einsätze-führen")
+          ? { onCreate: createSingleIncidentAction, onLocate: locateSiteAction }
+          : null
+      }
     />
   );
 }
