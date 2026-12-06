@@ -6,10 +6,15 @@ import {
   CloseButton,
   NativeSelect,
   TextInput,
-  UnstyledButton,
 } from "@mantine/core";
-import { type KeyboardEvent, type KeyboardEventHandler, useState } from "react";
 import {
+  type KeyboardEvent,
+  type KeyboardEventHandler,
+  type ReactNode,
+  useState,
+} from "react";
+import {
+  correspondentKey,
   type LastUsed,
   orderCorrespondents,
   sameCorrespondent,
@@ -113,96 +118,87 @@ export function EntryChannelSelect({
   );
 }
 
+/** So viele zuletzt benutzte Werte stehen als Chips neben dem Feld. */
+const RECENT_CHIPS = 3;
+
 /**
- * Von oder An als eine Zeile Chips, die waagerecht scrollt statt umzubrechen.
- * Ein Tipp wählt einen Wert, ein erneuter Tipp wählt ihn ab. „andere …" am
- * rechten Rand ersetzt die Chips durch ein Feld mit Vorschlägen.
+ * Von oder An als Feld mit Vorschlägen beim Tippen (Funkrufnamen, Stellen,
+ * bisher benutzte Namen), daneben die drei auf diesem Gerät zuletzt benutzten
+ * als Chips. Ein Tipp auf einen Chip setzt ihn ins Feld, ein erneuter leert es.
  */
-export function EntryRouteChips({
+export function EntryRouteField({
   label,
   value,
   onChange,
   options,
   lastUsed,
-  pinned = null,
-  otherOpen,
-  onOtherOpenChange,
   onSubmit,
+  action,
 }: {
   label: string;
   value: string | null;
   onChange: (value: string | null) => void;
   options: string[];
-  /** Die zuletzt benutzten Werte stehen vorne, die übrigen alphabetisch dahinter. */
+  /** Wann die Werte zuletzt benutzt wurden; die jüngsten stehen als Chips da. */
   lastUsed: LastUsed;
-  /** Steht vorne in der Zeile, auch wenn er abgewählt wird. */
-  pinned?: string | null;
-  otherOpen: boolean;
-  onOtherOpenChange: (open: boolean) => void;
   /** Strg/⌘+Enter im Feld: schickt den Eintrag mit diesem Wert ab. */
   onSubmit?: (value: string | null) => void;
+  /** Steht am Ende der Zeile, etwa „Von und An tauschen“. */
+  action?: ReactNode;
 }) {
-  const switchOther = (open: boolean) => {
-    onChange(null);
-    onOtherOpenChange(open);
-  };
-
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   return (
     <fieldset className="entry-route-chips" aria-label={label}>
       <span className="entry-route-chips-label" aria-hidden>
         {label}
       </span>
-      {otherOpen ? (
-        <Autocomplete
-          className="entry-route-other-field"
-          aria-label={label}
-          size="xs"
-          autoFocus
-          openOnFocus={false}
-          data={options}
-          value={value ?? ""}
-          onChange={(typed) => onChange(typed || null)}
-          onKeyDown={(e) => {
-            if (!isSubmitShortcut(e)) return;
-            e.preventDefault();
-            onSubmit?.(markedSuggestion(e.currentTarget) ?? value);
-          }}
-        />
-      ) : (
-        <div className="entry-route-chips-row">
-          {chipOrder(options, lastUsed, value, pinned).map((option) => (
-            <Chip
-              key={option}
-              size="sm"
-              variant="light"
-              checked={sameCorrespondent(option, value)}
-              onChange={() =>
-                onChange(sameCorrespondent(option, value) ? null : option)
-              }
-            >
-              {option}
-            </Chip>
-          ))}
-        </div>
-      )}
-      {otherOpen ? (
-        <UnstyledButton
-          className="entry-route-other"
-          aria-label="Zurück zur Auswahl"
-          onClick={() => switchOther(false)}
-        >
-          ×
-        </UnstyledButton>
-      ) : (
-        <UnstyledButton
-          className="entry-route-other"
-          onClick={() => switchOther(true)}
-        >
-          andere …
-        </UnstyledButton>
-      )}
+      <Autocomplete
+        className="entry-route-field"
+        aria-label={label}
+        size="xs"
+        placeholder="Funkrufname, Stelle …"
+        // Vorschläge erst beim Tippen, auch nicht beim Klick ins leere Feld.
+        dropdownOpened={dropdownOpen && Boolean(value)}
+        onDropdownOpen={() => setDropdownOpen(true)}
+        onDropdownClose={() => setDropdownOpen(false)}
+        limit={8}
+        data={options}
+        value={value ?? ""}
+        onChange={(typed) => onChange(typed || null)}
+        onKeyDown={(e) => {
+          if (!isSubmitShortcut(e)) return;
+          e.preventDefault();
+          onSubmit?.(markedSuggestion(e.currentTarget) ?? value);
+        }}
+      />
+      <div className="entry-route-chips-row">
+        {recentlyUsed(options, lastUsed).map((option) => (
+          <Chip
+            key={option}
+            size="sm"
+            variant="light"
+            checked={sameCorrespondent(option, value)}
+            onChange={() =>
+              onChange(sameCorrespondent(option, value) ? null : option)
+            }
+          >
+            {option}
+          </Chip>
+        ))}
+      </div>
+      {action}
     </fieldset>
   );
+}
+
+/** Die zuletzt benutzten Werte, die es noch gibt, die jüngsten zuerst. */
+function recentlyUsed(options: string[], lastUsed: LastUsed): string[] {
+  return orderCorrespondents(
+    options.filter((option) =>
+      Object.hasOwn(lastUsed, correspondentKey(option)),
+    ),
+    lastUsed,
+  ).slice(0, RECENT_CHIPS);
 }
 
 /** Strg/⌘+Enter schickt den Eintrag ab, aus jedem seiner Eingabefelder. */
@@ -217,29 +213,3 @@ const markedSuggestion = (field: HTMLInputElement) => {
   const id = field.getAttribute("aria-activedescendant");
   return id ? document.getElementById(id)?.textContent || null : null;
 };
-
-/**
- * Die Chips nach letzter Verwendung, `pinned` ganz vorne. Verschwindet der
- * gewählte oder vorangestellte Wert aus der Liste (umbenannte Stelle,
- * annullierter Eintrag), bleibt er als Chip stehen.
- */
-function chipOrder(
-  options: string[],
-  lastUsed: LastUsed,
-  value: string | null,
-  pinned: string | null,
-): string[] {
-  const chips = orderCorrespondents(
-    withValue(withValue(options, value), pinned),
-    lastUsed,
-  );
-  const first = chips.find((chip) => sameCorrespondent(chip, pinned));
-  return first === undefined
-    ? chips
-    : [first, ...chips.filter((chip) => chip !== first)];
-}
-
-const withValue = (options: string[], value: string | null) =>
-  value === null || options.some((option) => sameCorrespondent(option, value))
-    ? options
-    : [...options, value];

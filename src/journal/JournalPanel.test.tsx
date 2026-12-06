@@ -35,8 +35,17 @@ const chipNames = (label: "Von" | "An", form = newEntry(), checked?: true) =>
   within(chipRow(label, form))
     .queryAllByRole("checkbox", { checked })
     .map((c) => (c as HTMLInputElement).labels?.[0]?.textContent);
-const chooseChip = (label: "Von" | "An", name: string, form = newEntry()) =>
-  userEvent.click(within(chipRow(label, form)).getByRole("checkbox", { name }));
+const routeField = (label: "Von" | "An", form = newEntry()) =>
+  within(chipRow(label, form)).getByRole("combobox", { name: label });
+/** Tippt einen Wert in Von oder An, ohne einen Vorschlag zu übernehmen. */
+async function typeRoute(
+  label: "Von" | "An",
+  value: string,
+  form = newEntry(),
+) {
+  await userEvent.clear(routeField(label, form));
+  await userEvent.type(routeField(label, form), `${value}{Escape}`);
+}
 const channelSelect = (form = newEntry()) =>
   within(form).getByRole("combobox", { name: "Weg" });
 const saveButton = () =>
@@ -57,8 +66,8 @@ async function add(
   text: string,
   { sender, recipient }: { sender?: string; recipient?: string } = {},
 ) {
-  if (sender) await chooseChip("Von", sender);
-  if (recipient) await chooseChip("An", recipient);
+  if (sender) await typeRoute("Von", sender);
+  if (recipient) await typeRoute("An", recipient);
   await userEvent.type(newEntryField(), text);
   await userEvent.click(addButton());
 }
@@ -91,8 +100,8 @@ describe("JournalPanel", () => {
   it("adds Neuer Eintrag, starting without Von and An and with Weg Funk, and empties it", async () => {
     const props = setup({ correspondents: CORRESPONDENTS });
 
-    expect(chipNames("Von", newEntry(), true)).toEqual([]);
-    expect(chipNames("An", newEntry(), true)).toEqual([]);
+    expect(routeField("Von")).toHaveValue("");
+    expect(routeField("An")).toHaveValue("");
     expect(channelSelect()).toHaveDisplayValue("Funk");
     await add("Neue Lage");
 
@@ -172,7 +181,7 @@ describe("JournalPanel", () => {
     expect(list).not.toContainElement(addButton());
   });
 
-  it("shows an entry and a correspondent from another device without reloading", () => {
+  it("shows an entry and a correspondent from another device without reloading", async () => {
     const props = panelProps({ correspondents: ["EAL"] });
     const { rerender } = render(<JournalPanel {...props} />);
 
@@ -188,8 +197,12 @@ describe("JournalPanel", () => {
     );
 
     expect(screen.getByText("RTW unterwegs")).toBeInTheDocument();
-    expect(chipNames("Von")).toEqual(["EAL", "Leitstelle"]);
-    expect(chipNames("An")).toEqual(["EAL", "Leitstelle"]);
+    await userEvent.type(routeField("Von"), "leit");
+    expect(
+      within(screen.getByRole("listbox"))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Leitstelle"]);
   });
 
   describe("scrolling", () => {
@@ -257,8 +270,8 @@ describe("JournalPanel – Korrigieren", () => {
     await chooseAction(1, "Korrigieren");
 
     expect(correctionField()).toHaveValue("Deich hält");
-    expect(chipNames("Von", correctionForm(), true)).toEqual(["UHSt 2"]);
-    expect(chipNames("An", correctionForm(), true)).toEqual(["EAL"]);
+    expect(routeField("Von", correctionForm())).toHaveValue("UHSt 2");
+    expect(routeField("An", correctionForm())).toHaveValue("EAL");
     expect(props.onCorrect).not.toHaveBeenCalled();
 
     await userEvent.clear(correctionField());
@@ -274,19 +287,15 @@ describe("JournalPanel – Korrigieren", () => {
     expect(screen.queryByLabelText("Korrektur")).toBeNull();
   });
 
-  it("orders the chips of a correction like Neuer Eintrag, its own Von first", async () => {
+  it("offers the chips of Neuer Eintrag in a correction, its own Von in the field", async () => {
     setup({ correspondents: CORRESPONDENTS });
     await add("benötigen RTW", { sender: "UHSt 2" });
 
     reload({ entries: [entry({ sender: "Leitstelle", recipient: null })] });
     await chooseAction(1, "Korrigieren");
 
-    expect(chipNames("Von", correctionForm())).toEqual([
-      "Leitstelle",
-      "UHSt 2",
-      "Deichwache",
-      "EAL",
-    ]);
+    expect(chipNames("Von", correctionForm())).toEqual(["UHSt 2"]);
+    expect(routeField("Von", correctionForm())).toHaveValue("Leitstelle");
   });
 });
 
@@ -334,14 +343,11 @@ describe("JournalPanel – Reihenfolge und Weg je Gerät", () => {
     setup({ correspondents: CORRESPONDENTS });
     await add("benötigen RTW", { sender: "UHSt 2" });
 
+    expect(chipNames("Von")).toEqual(["UHSt 2"]);
+
     reload({ frameOperationId: "op-2" });
 
-    expect(chipNames("Von")).toEqual([
-      "Deichwache",
-      "EAL",
-      "Leitstelle",
-      "UHSt 2",
-    ]);
+    expect(chipNames("Von")).toEqual([]);
   });
 
   it("does not count a correction as a use", async () => {
@@ -352,7 +358,7 @@ describe("JournalPanel – Reihenfolge und Weg je Gerät", () => {
     await add("benötigen RTW", { sender: "UHSt 2", recipient: "EAL" });
     await chooseAction(1, "Korrigieren");
 
-    await chooseChip("Von", "Leitstelle", correctionForm());
+    await typeRoute("Von", "Leitstelle", correctionForm());
     await userEvent.selectOptions(
       channelSelect(correctionForm()),
       "Persönlich",
@@ -362,8 +368,8 @@ describe("JournalPanel – Reihenfolge und Weg je Gerät", () => {
 
     reload();
 
-    expect(chipNames("Von")[0]).toBe("UHSt 2");
-    expect(chipNames("An")[0]).toBe("EAL");
+    expect(chipNames("Von")).toEqual(["UHSt 2"]);
+    expect(chipNames("An")).toEqual(["EAL"]);
     expect(channelSelect()).toHaveDisplayValue("Funk");
   });
 
@@ -400,9 +406,9 @@ describe("JournalPanel – Reihenfolge und Weg je Gerät", () => {
     await add("benötigen RTW", { sender: "UHSt 2" });
     await screen.findByRole("alert");
 
-    expect(chipNames("Von")[0]).toBe("Deichwache");
+    expect(chipNames("Von")).toEqual([]);
     reload();
-    expect(chipNames("Von")[0]).toBe("Deichwache");
+    expect(chipNames("Von")).toEqual([]);
     expect(channelSelect()).toHaveDisplayValue("Funk");
   });
 });

@@ -1,17 +1,28 @@
 "use client";
 
 import { Button, Group, Stack, Textarea } from "@mantine/core";
-import { type Ref, useEffect, useRef, useState } from "react";
+import { IconArrowsUpDown } from "@tabler/icons-react";
+import {
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { ErrorAlert } from "@/app/ErrorAlert";
+import { IconButton } from "@/app/IconButton";
 import {
   EntryChannelSelect,
-  EntryRouteChips,
+  EntryRouteField,
   isSubmitShortcut,
 } from "@/journal/EntryRouteFields";
 import type { EntryContent, EntryRoute, LastUsed } from "@/journal/entry-route";
 
-/** Ob bei Von und An statt der Chips das Feld „andere …" offen ist. */
-const NO_OTHER_OPEN = { sender: false, recipient: false };
+/** Von, An und Weg, die das Formular übernehmen soll; `seq` zählt jede Bitte. */
+export interface PresetRoute {
+  route: EntryRoute;
+  seq: number;
+}
 
 /**
  * Text, Von, An und Weg eines Eintrags, für einen neuen Eintrag wie für eine
@@ -23,11 +34,11 @@ export function EntryForm({
   placeholder,
   textRef,
   initial,
-  pinned = false,
   compact = false,
   correspondents,
   lastUsed,
   presetChannel,
+  presetRoute,
   submitLabel,
   onSubmit,
   onCancel,
@@ -39,8 +50,6 @@ export function EntryForm({
   placeholder?: string;
   textRef?: Ref<HTMLTextAreaElement>;
   initial: EntryContent;
-  /** Von und An aus `initial` stehen vorne in ihren Zeilen. */
-  pinned?: boolean;
   /** Kleine Weg-Auswahl und Knöpfe, damit sie im schmaleren Eintrag in eine Zeile passen. */
   compact?: boolean;
   correspondents: string[];
@@ -51,6 +60,11 @@ export function EntryForm({
    * Weg-Auswahl nicht bedient wurde.
    */
   presetChannel?: string | null;
+  /**
+   * Ersetzt Von, An und Weg bei jeder neuen Bitte, etwa „Antworten“ an einem
+   * Eintrag, und setzt den Fokus ins Textfeld; der Text bleibt.
+   */
+  presetRoute?: PresetRoute;
   submitLabel: string;
   /** Liefert, ob gespeichert wurde. */
   onSubmit: (content: EntryContent) => Promise<boolean>;
@@ -65,9 +79,8 @@ export function EntryForm({
     recipient: initial.recipient,
     channel: initial.channel,
   });
-  const [otherOpen, setOtherOpen] = useState(NO_OTHER_OPEN);
-  // Neu gemountet stehen die Chip-Zeilen für den nächsten Eintrag wieder vorne.
-  const [chipRowsKey, setChipRowsKey] = useState(0);
+  const ownTextRef = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(textRef, () => ownTextRef.current as HTMLTextAreaElement);
   const channelChosen = useRef(false);
   // Ein Ref, weil ein zweites Abschicken vor dem nächsten Render ankommen kann.
   const saving = useRef(false);
@@ -78,6 +91,15 @@ export function EntryForm({
     if (presetChannel === undefined || channelChosen.current) return;
     setRoute((current) => ({ ...current, channel: presetChannel }));
   }, [presetChannel]);
+
+  const presetSeq = presetRoute?.seq;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: nur bei einer neuen Bitte, nicht bei jeder neuen Objektreferenz
+  useEffect(() => {
+    if (!presetRoute) return;
+    channelChosen.current = true;
+    setRoute(presetRoute.route);
+    ownTextRef.current?.focus();
+  }, [presetSeq]);
 
   /** `chosen` ist, was ein Feld beim Abschicken noch übernimmt. */
   const submit = async (chosen: Partial<EntryRoute> = {}) => {
@@ -93,40 +115,45 @@ export function EntryForm({
     }
     setText("");
     setRoute((current) => ({ ...current, sender: null, recipient: null }));
-    setOtherOpen(NO_OTHER_OPEN);
-    setChipRowsKey((key) => key + 1);
   };
 
   return (
     <Stack gap="xs">
-      <EntryRouteChips
-        key={`sender-${chipRowsKey}`}
+      <EntryRouteField
         label="Von"
         value={route.sender}
         onChange={(sender) => setRoute({ ...route, sender })}
         options={correspondents}
         lastUsed={lastUsed.sender}
-        pinned={pinned ? initial.sender : null}
-        otherOpen={otherOpen.sender}
-        onOtherOpenChange={(sender) => setOtherOpen({ ...otherOpen, sender })}
         onSubmit={(sender) => submit({ sender })}
       />
-      <EntryRouteChips
-        key={`recipient-${chipRowsKey}`}
+      <EntryRouteField
         label="An"
         value={route.recipient}
         onChange={(recipient) => setRoute({ ...route, recipient })}
         options={correspondents}
         lastUsed={lastUsed.recipient}
-        pinned={pinned ? initial.recipient : null}
-        otherOpen={otherOpen.recipient}
-        onOtherOpenChange={(recipient) =>
-          setOtherOpen({ ...otherOpen, recipient })
-        }
         onSubmit={(recipient) => submit({ recipient })}
+        action={
+          <IconButton
+            label="Von und An tauschen"
+            variant="subtle"
+            color="gray"
+            size="sm"
+            onClick={() =>
+              setRoute({
+                ...route,
+                sender: route.recipient,
+                recipient: route.sender,
+              })
+            }
+          >
+            <IconArrowsUpDown size={16} />
+          </IconButton>
+        }
       />
       <Textarea
-        ref={textRef}
+        ref={ownTextRef}
         aria-label={label}
         value={text}
         onChange={(e) => setText(e.currentTarget.value)}

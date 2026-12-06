@@ -148,7 +148,6 @@ export function JournalPanel({
                 <EntryForm
                   label="Korrektur"
                   initial={entry}
-                  pinned
                   compact
                   correspondents={correspondents}
                   lastUsed={memory.remembered}

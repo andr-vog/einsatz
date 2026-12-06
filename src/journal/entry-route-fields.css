@@ -1,6 +1,6 @@
-/* Von und An: je eine Zeile, die nie umbricht; weitere Chips erreicht man
-   durch waagerechtes Wischen. Der rechte Rand blendet weich aus und zeigt so,
-   dass es weitergeht. */
+/* Von und An: je eine Zeile aus Feld und den zuletzt benutzten Chips, die nie
+   umbricht; reichen die Chips über den Rand, wischt man waagerecht. Der rechte
+   Rand blendet weich aus und zeigt so, dass es weitergeht. */
 .entry-route-chips {
   display: flex;
   align-items: center;
@@ -38,24 +38,13 @@
   flex: none;
 }
 
-/* „andere …" und „×": gestrichelter Chip fest am rechten Rand, wischt nicht mit. */
-.entry-route-other {
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px dashed var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-xl);
-  font-size: var(--mantine-font-size-sm);
-  color: var(--mantine-color-dimmed);
+/* Das Feld für Von bzw. An vor den zuletzt benutzten Chips, in ihrer Höhe. */
+.entry-route-field {
+  flex: 0 1 45%;
+  min-width: 120px;
 }
 
-/* Das Feld für einen anderen Wert steht an Stelle der Chips, in ihrer Höhe. */
-.entry-route-other-field {
-  flex: 1;
-  min-width: 0;
-}
-
-.entry-route-other-field input {
+.entry-route-field input {
   height: 28px;
   min-height: 28px;
 }
