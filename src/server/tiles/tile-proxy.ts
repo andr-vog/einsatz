@@ -1,4 +1,9 @@
 import { isTileSource, type TileSource } from "@/map/tiles";
+import {
+  AERIAL_SERVICE,
+  AerialYears,
+  FALLBACK_AERIAL_YEARS,
+} from "./aerial-years";
 
 /**
  * Kachel-Proxy der Lagekarte: Der Browser lädt Kacheln von der App, die App
@@ -59,12 +64,6 @@ export function parseTile(
 
 const BKG = "https://sgx.geodatenzentrum.de";
 const LGL = "https://owsproxy.lgl-bw.de/owsproxy/ows";
-/**
- * Befliegungsjahre des Luftbilds, ältestes zuerst. Ein neuer Jahrgang kommt
- * hinzu, sobald ihn die Capabilities von WMS_LGL-BW_HIST_DOP_2020-2029 nennen;
- * ein Jahr, das der Dienst nicht kennt, lässt die ganze Anfrage scheitern.
- */
-export const AERIAL_YEARS = ["2022", "2023", "2024", "2025"];
 /** Halber Erdumfang in Web Mercator (EPSG:3857), in Metern. */
 const MERCATOR_HALF = 20037508.342789244;
 
@@ -79,8 +78,15 @@ function mercatorBox({ z, x, y }: Tile): string {
 const query = (params: Record<string, string>) =>
   new URLSearchParams(params).toString();
 
-/** Woher die App eine Kachel holt; alle Dienste sind frei und ohne Schlüssel. */
-export function tileUpstreamUrl(tile: Tile): string {
+/**
+ * Woher die App eine Kachel holt; alle Dienste sind frei und ohne Schlüssel.
+ * `aerialYears`: die Befliegungsjahre des Luftbilds, ältestes zuerst (siehe
+ * aerial-years.ts).
+ */
+export function tileUpstreamUrl(
+  tile: Tile,
+  aerialYears: readonly string[] = FALLBACK_AERIAL_YEARS,
+): string {
   const { z, x, y } = tile;
   switch (tile.source) {
     case "basemap":
@@ -93,11 +99,11 @@ export function tileUpstreamUrl(tile: Tile): string {
       // aus dem Dienst der Befliegungen je Jahr; das Land wird im Wechsel je
       // zur Hälfte beflogen, der neueste Jahrgang liegt oben, wo er fehlt,
       // scheint der ältere durch.
-      return `${LGL}/WMS_LGL-BW_HIST_DOP_2020-2029?${query({
+      return `${AERIAL_SERVICE}?${query({
         SERVICE: "WMS",
         REQUEST: "GetMap",
         VERSION: "1.3.0",
-        LAYERS: AERIAL_YEARS.join(","),
+        LAYERS: aerialYears.join(","),
         STYLES: "",
         CRS: "EPSG:3857",
         BBOX: mercatorBox(tile),
@@ -195,6 +201,10 @@ export class TileProxy {
   constructor(
     private readonly fetchTile: Fetch = (url, init) => fetch(url, init),
     private readonly cacheEntries = CACHE_ENTRIES,
+    private readonly aerialYears: Pick<
+      AerialYears,
+      "current"
+    > = new AerialYears(fetchTile),
   ) {}
 
   /** Anzahl der Kacheln im Speicher – Beobachtungspunkt für Tests. */
@@ -286,9 +296,11 @@ export class TileProxy {
     tile: Tile,
     now: number,
   ): Promise<CachedTile | null> {
+    const years =
+      tile.source === "luftbild" ? await this.aerialYears.current(now) : [];
     let response: Response;
     try {
-      response = await this.fetchTile(tileUpstreamUrl(tile), {
+      response = await this.fetchTile(tileUpstreamUrl(tile, years), {
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         redirect: "error",
         headers: { "User-Agent": "Lagefuehrung-Kachelproxy" },
