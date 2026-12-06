@@ -149,6 +149,51 @@ describe("IncidentPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the open patients at their Einsatz and those without one below, linked to the Patientenprotokolle", () => {
+    render(
+      <IncidentPanel
+        {...props({
+          patients: [
+            {
+              number: 3,
+              incidentId: "i1",
+              holder: "Helfer 1 (RK 83/1)",
+              createdAt: "2026-11-29T13:20:00.000Z",
+            },
+            {
+              number: 4,
+              incidentId: null,
+              holder: "Helfer 2 (RTW 2)",
+              createdAt: "2026-11-29T13:25:00.000Z",
+            },
+          ],
+          patientsUrl: "/rahmeneinsaetze/r1/patienten",
+        })}
+      />,
+    );
+
+    const row = screen.getByRole("button", {
+      name: "E 1 Verletzter Läufer km 23",
+    });
+    expect(within(row).getByText("P 3")).toBeInTheDocument();
+    const without = screen.getByRole("region", {
+      name: "Patienten ohne Einsatz",
+    });
+    expect(
+      within(without).getByText("Patienten ohne Einsatz (1)"),
+    ).toBeVisible();
+    const link = within(without).getByRole("link");
+    expect(link).toHaveAttribute("href", "/rahmeneinsaetze/r1/patienten/4");
+    expect(link).toHaveTextContent("P 4Helfer 2 (RTW 2)seit 14:25");
+  });
+
+  it("shows no group of patients without Einsatz when there is none", () => {
+    render(<IncidentPanel {...props({ patients: [] })} />);
+    expect(
+      screen.queryByRole("region", { name: "Patienten ohne Einsatz" }),
+    ).toBeNull();
+  });
+
   it("lists unerledigte, then laufende, then abgeschlossene Einsätze, each colored like its Stecknadel", () => {
     render(
       <IncidentPanel

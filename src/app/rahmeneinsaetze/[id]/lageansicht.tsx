@@ -42,7 +42,11 @@ import {
 import { listKmlOverlays } from "@/server/kml/kml-overlays";
 import { mailAvailable } from "@/server/mail/smtp-config";
 import { listMapSymbols } from "@/server/mapsymbols/map-symbols";
-import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
+import {
+  getPatientDb,
+  patientRecordsEnabled,
+} from "@/server/patient-records/patient-db";
+import { listLagePatients } from "@/server/patient-records/records";
 import { listSections } from "@/server/sections/sections";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
 import { listRoomDevices } from "@/server/staging/room-devices";
@@ -383,6 +387,14 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     frameOperation.status === "closed"
       ? await getArchiveInfo(db, frameOperation.id)
       : null;
+  // Offene Patientenprotokolle, nur Nummer, Einsatz und wer führt (wie im
+  // ETB): „P 12“ am Einsatz, Patienten ohne Einsatz unter den Einsätzen.
+  const patients =
+    patientRecordsEnabled() && frameOperation.status === "active"
+      ? (await listLagePatients(getPatientDb(), frameOperation.id)).map(
+          (p) => ({ ...p, createdAt: p.createdAt.toISOString() }),
+        )
+      : [];
   const tileUrl = mapTileUrl();
   // Ein Einzeleinsatz zeigt Rahmen-ETB und ETB seines einzigen Einsatzes als
   // eines; neue Einträge gehen in das des Einsatzes, Fahrzeuge in den Einsatz.
@@ -567,6 +579,11 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       }}
       incidents={{
         incidents,
+        patients,
+        patientsUrl:
+          patients.length > 0
+            ? `/rahmeneinsaetze/${frameOperation.id}/patienten`
+            : null,
         sections: (await listSections(db, frameOperation.id)).map((s) => ({
           id: s.id,
           name: s.name,
