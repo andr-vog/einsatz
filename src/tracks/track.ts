@@ -66,3 +66,21 @@ export function formatDistance(meters: number): string {
     maximumFractionDigits: 1,
   })} km`;
 }
+
+/**
+ * Farben der Spuren, gut unterscheidbar auf Karte und Papier; die n-te Spur
+ * eines Rahmeneinsatzes nimmt die n-te Farbe, danach wieder von vorn.
+ */
+export const TRACK_COLORS = [
+  "#1f77b4",
+  "#d62728",
+  "#2ca02c",
+  "#9467bd",
+  "#ff7f0e",
+  "#17becf",
+  "#8c564b",
+  "#e377c2",
+] as const;
+
+export const trackColor = (index: number) =>
+  TRACK_COLORS[index % TRACK_COLORS.length];

@@ -22,7 +22,9 @@ import {
   type StagingStay,
 } from "@/server/staging/staging-stays";
 import { listStations } from "@/server/strength/stations";
+import { listTracks } from "@/server/tracks/track-points";
 import { ValidationError } from "@/server/validation";
+import type { Track } from "@/tracks/track";
 
 /** Eine frühere Fassung eines ETB-Eintrags, wie sie im Archiv steht. */
 export interface ArchiveRevision extends EntryRoute {
@@ -105,6 +107,8 @@ export interface ArchiveContent {
   incidents: ArchiveIncident[];
   /** In der Reihenfolge der Stellen; leer ohne Bereitstellungsraum. */
   stagingRooms: ArchiveStagingRoom[];
+  /** Die Fahrzeugspuren, nach Bezeichnung; leer ohne Traccar. */
+  tracks: Track[];
   log: { occurredAt: Date; actor: string | null; text: string }[];
 }
 
@@ -249,6 +253,7 @@ async function collectContent(
     journal,
     incidents,
     stagingRooms,
+    tracks: await listTracks(db, frameOperationId),
     log: withLog
       ? (await listLogEntries(db, frameOperationId)).map((e) => ({
           occurredAt: e.occurredAt,

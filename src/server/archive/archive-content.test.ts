@@ -20,6 +20,7 @@ import {
   listStagingStays,
 } from "@/server/staging/staging-stays";
 import { createStation } from "@/server/strength/stations";
+import { recordTrackPoints } from "@/server/tracks/track-points";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import { loadArchiveContent, loadInterimContent } from "./archive-content";
@@ -229,6 +230,35 @@ describe("loadArchiveContent", () => {
       { callSign: "Florian Murr 2/11", departure: null },
     ]);
     expect(stagingRooms[0].stays[0].departedAt).toBeInstanceOf(Date);
+  });
+
+  it("holds the Fahrzeugspuren", async () => {
+    const db = await freshDb();
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const symbol = "7b5d3c1e-2f4a-4b6c-8d9e-0a1b2c3d4e5f";
+    await recordTrackPoints(db, [
+      {
+        frameOperationId: op.id,
+        mapSymbolId: symbol,
+        traccarDeviceId: 7,
+        label: "RK 83/1",
+        lat: 48.9,
+        lng: 9.2,
+        at: new Date("2026-12-06T10:00:00Z"),
+      },
+    ]);
+    await closeFrameOperation(db, op.id, "chef");
+
+    const content = await loadArchiveContent(db, op.id);
+
+    expect(content.tracks).toEqual([
+      {
+        mapSymbolId: symbol,
+        traccarDeviceId: 7,
+        label: "RK 83/1",
+        points: [{ lat: 48.9, lng: 9.2, at: new Date("2026-12-06T10:00:00Z") }],
+      },
+    ]);
   });
 
   it("merges the ETB of an Einzeleinsatz by time, with „R“ numbers for the Rahmen-ETB", async () => {

@@ -34,6 +34,7 @@ const content = (over: Partial<ArchiveContent> = {}): ArchiveContent => ({
   journal: [entry()],
   incidents: [],
   stagingRooms: [],
+  tracks: [],
   log: [
     {
       occurredAt: at("2026-11-30T07:05:00Z"),
@@ -254,6 +255,49 @@ describe("renderArchivePdf", () => {
   it("leaves the Bereitstellungsräume out when there are none", async () => {
     const text = await textOf(await renderArchivePdf(content(), GENERATED));
     expect(text).not.toContain("Bereitstellungsräume");
+  });
+
+  it("shows each Fahrzeugspur with colour, first and last position and distance", async () => {
+    const pages = await pagesOf(
+      await renderArchivePdf(
+        content({
+          tracks: [
+            {
+              mapSymbolId: "a",
+              traccarDeviceId: 7,
+              label: "RK 83/1",
+              points: [
+                { lat: 48.9, lng: 9.2, at: at("2026-11-30T08:00:00Z") },
+                { lat: 48.91, lng: 9.2, at: at("2026-11-30T08:10:00Z") },
+              ],
+            },
+            {
+              mapSymbolId: "b",
+              traccarDeviceId: 8,
+              label: "Florian Remseck 1/83-1",
+              points: [
+                { lat: 48.95, lng: 9.25, at: at("2026-11-30T09:00:00Z") },
+              ],
+            },
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+    const page = pages.find((p) => p.includes("Fahrzeugbewegungen")) ?? "";
+
+    expect(page).toContain("RK 83/1");
+    expect(page).toContain("30.11.2026, 09:00:00 48.90000, 9.20000");
+    expect(page).toContain("30.11.2026, 09:10:00 48.91000, 9.20000");
+    expect(page).toContain("1,1 km");
+    expect(page).toContain("Florian Remseck 1/83-1");
+    expect(page).toContain("Traccar-Gerät 8");
+    expect(page).toMatch(/Maßstab|\d+ (m|km)/);
+  });
+
+  it("leaves the Fahrzeugbewegungen out when there are none", async () => {
+    const text = await textOf(await renderArchivePdf(content(), GENERATED));
+    expect(text).not.toContain("Fahrzeugbewegungen");
   });
 
   it("ends with the technisches Einsatzprotokoll", async () => {
