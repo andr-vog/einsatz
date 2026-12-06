@@ -25,6 +25,9 @@
 #   Updates  Update-Dienst für Updates aus dem Admin
 #            (deploy/update-dienst-einrichten.sh, systemd).
 #
+# SSH nur über WireGuard: danach deploy/wireguard-einrichten.sh. Ein erneuter
+# Lauf dieses Scripts behält das bei.
+#
 # Erneut aufrufen ist harmlos: Vorhandene .env-Dateien, Zertifikate,
 # compose.yaml und Caddyfile in /opt/infra bleiben, wie sie sind.
 #
@@ -147,6 +150,15 @@ EOF
   visudo -cqf /etc/sudoers.d/90-einsatz
 
   say "SSH härten"
+  # Mit deploy/wireguard-einrichten.sh abgeschlossen: SSH nur aus dem Netz
+  # von wg0, ein erneuter Lauf darf das nicht wieder öffnen.
+  local wg_marker=/etc/einsatz/ssh-nur-wireguard wg_net="" wg_port=""
+  if [ -f "$wg_marker" ]; then
+    wg_net="$(sed -n 's#^NETZ=##p' "$wg_marker")"
+    wg_port="$(sed -n 's#^PORT=##p' "$wg_marker")"
+  elif [ -f /etc/wireguard/wg0.conf ]; then
+    wg_port="$(sed -n 's#^ListenPort *= *\([0-9]*\).*#\1#p' /etc/wireguard/wg0.conf)"
+  fi
   local algorithms="$FIDO2_ALGORITHMS"
   [ "$FIDO2_ONLY" -eq 1 ] || algorithms="ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,$algorithms"
   # 00-…: sshd nimmt den ersten Wert, also gilt diese Datei vor der von
@@ -157,7 +169,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
 PubkeyAcceptedAlgorithms $algorithms
-AllowUsers $LOGIN_USER
+AllowUsers $LOGIN_USER${wg_net:+@$wg_net}
 MaxAuthTries 3
 LoginGraceTime 30
 X11Forwarding no
@@ -170,7 +182,13 @@ EOF
   ufw --force reset >/dev/null
   ufw default deny incoming
   ufw default allow outgoing
-  if [ -n "$SSH_FROM" ]; then
+  if [ -n "$wg_port" ]; then
+    ufw allow "$wg_port/udp" comment 'WireGuard'
+    ufw allow in on wg0 to any port 22 proto tcp comment 'SSH über WireGuard'
+  fi
+  if [ -n "$wg_net" ]; then
+    : # SSH nur über wg0 (siehe oben)
+  elif [ -n "$SSH_FROM" ]; then
     ufw allow from "$SSH_FROM" to any port 22 proto tcp
   else
     ufw allow 22/tcp

@@ -345,7 +345,8 @@ Updates, Firewall, Docker, SSH nur mit Schlüssel (ed25519 oder FIDO2), dazu unt
 `/opt/infra` Postgres mit TLS und den drei Rollen sowie Caddy
 ([deploy/infra/](deploy/infra/)), die `.env` mit allen Geheimnissen, die
 stündliche Sicherung per cron und den Update-Dienst für Updates aus dem Admin
-(siehe „Updates“). `--help` zeigt die Optionen.
+(siehe „Updates“). `--help` zeigt die Optionen. SSH lässt sich danach auf
+WireGuard beschränken (siehe „SSH nur über WireGuard“).
 
 Die Trennung hat einen Grund: Nur `migrate` und `backup` bekommen
 `MIGRATION_DATABASE_URL`, den Zugang des Eigentümers der Datenbank, und nur
@@ -378,6 +379,47 @@ Der Container läuft als unprivilegierter Benutzer `node` (UID 1000), das
 Upload-Volume muss daher UID 1000 gehören. Ein neues Volume tut das
 automatisch: Das Image legt `/data/uploads` mit Besitzer `node` an, und Docker
 übernimmt das beim ersten Einhängen in ein leeres Volume.
+
+### SSH nur über WireGuard
+
+[deploy/wireguard-einrichten.sh](deploy/wireguard-einrichten.sh) macht Port
+22 nur noch über ein eigenes WireGuard-Netz erreichbar (wg0, Server
+`10.73.0.1`). Von außen sieht man dann nur noch UDP 51820, und WireGuard
+antwortet auf nichts ohne gültigen Schlüssel. Im Tunnel liegt nur der Server;
+der übrige Verkehr der Geräte läuft wie bisher.
+
+Der Ablauf hält Port 22 offen, bis SSH über WireGuard nachweislich geht:
+
+1. Hetzner-Konsole → Firewalls → eingehend **UDP 51820** erlauben (TCP 22
+   bleibt vorerst). Für den Notfall ein root-Passwort setzen und in den
+   Passwort-Manager legen: `sudo passwd root`. Es gilt nur an der Konsole in
+   der Hetzner-Oberfläche; SSH lässt root und Passwörter weiter nicht zu.
+2. `sudo bash /opt/einsatz/deploy/wireguard-einrichten.sh einrichten`
+3. Geräte hinzufügen:
+   - Handy: `… peer handy` zeigt einen QR-Code für die WireGuard-App
+     („Tunnel hinzufügen → QR-Code scannen“). Der private Schlüssel wird nur
+     dieses eine Mal angezeigt und nicht gespeichert.
+   - Laptop: Schlüssel dort erzeugen (`wg genkey | tee wg.key | wg pubkey`,
+     unter Windows/macOS in der WireGuard-App „Leeren Tunnel hinzufügen“),
+     dann `… peer laptop --pubkey <öffentlicher Schlüssel>`; die angezeigte
+     Konfiguration übernehmen und den privaten Schlüssel eintragen.
+4. Am Gerät WireGuard einschalten und testen: `ssh nutzer@10.73.0.1`.
+5. In dieser Sitzung über WireGuard: `… abschliessen`. Das schließt 22 in ufw
+   außer auf wg0 und erlaubt SSH nur noch aus `10.73.0.0/24` (`AllowUsers
+   nutzer@10.73.0.0/24`). Ohne Bestätigung nimmt der Server das nach
+   10 Minuten von selbst zurück.
+6. In einem **neuen** Terminal über WireGuard anmelden: `… bestaetigen`.
+7. Hetzner-Konsole → Firewalls → die Regel für **TCP 22** löschen.
+
+`… peers` zeigt die Geräte mit letztem Handshake, `… peer-entfernen handy`
+sperrt ein verlorenes Gerät sofort. Ein erneuter Lauf von
+`server-einrichten.sh` behält die Einschränkung bei.
+
+**Notfall** (WireGuard geht nicht mehr): In der Hetzner-Oberfläche den Server
+öffnen → „Konsole“, als root mit dem Notfall-Passwort anmelden und
+`bash /opt/einsatz/deploy/wireguard-einrichten.sh zuruecknehmen` aufrufen,
+dann in der Hetzner-Firewall TCP 22 wieder erlauben. Ohne Notfall-Passwort:
+Hetzner-Oberfläche → Rescue → „Root-Passwort zurücksetzen“, dann wie eben.
 
 ### Reverse-Proxy: HTTP/2 und Live-Verbindungen
 
