@@ -61,23 +61,29 @@ describe("tileUpstreamUrl", () => {
     );
   });
 
-  it("asks the LGL for the aerial image tile", () => {
-    const url = new URL(tileUpstreamUrl({ ...TILE, source: "luftbild" }));
-    expect(url.origin + url.pathname).toBe(
-      "https://owsproxy.lgl-bw.de/owsproxy/ows/WMTS_LGL-BW_ATKIS_DOP_20_C",
+  it("asks the LGL for the aerial images of the tile's square, the newest flight on top", () => {
+    const url = new URL(
+      tileUpstreamUrl({ source: "luftbild", z: 1, x: 1, y: 0 }),
     );
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      SERVICE: "WMTS",
-      REQUEST: "GetTile",
-      VERSION: "1.0.0",
-      LAYER: "DOP_20_C",
-      STYLE: "default",
-      TILEMATRIXSET: "GoogleMapsCompatible",
-      TILEMATRIX: "GoogleMapsCompatible:12",
-      TILEROW: "1323",
-      TILECOL: "2170",
+    expect(url.origin + url.pathname).toBe(
+      "https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_HIST_DOP_2020-2029",
+    );
+    const params = Object.fromEntries(url.searchParams);
+    expect(params).toMatchObject({
+      SERVICE: "WMS",
+      REQUEST: "GetMap",
+      VERSION: "1.3.0",
+      LAYERS: "2022,2023,2024,2025",
+      CRS: "EPSG:3857",
+      WIDTH: "256",
+      HEIGHT: "256",
       FORMAT: "image/jpeg",
     });
+    const [minX, minY, maxX, maxY] = params.BBOX.split(",").map(Number);
+    expect(minX).toBeCloseTo(0, 3);
+    expect(minY).toBeCloseTo(0, 3);
+    expect(maxX).toBeCloseTo(20037508.342789, 3);
+    expect(maxY).toBeCloseTo(20037508.342789, 3);
   });
 
   it("asks the LGL for the street names of the tile's square, transparent", () => {

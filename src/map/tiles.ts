@@ -74,7 +74,7 @@ export function mapStyles(): MapStyle[] {
       label: "Luftbild (BW)",
       layers: [
         { source: "luftbild", attribution: lgl },
-        { source: "beschriftung", minZoom: 13, attribution: lgl },
+        { source: "beschriftung", minZoom: 17, attribution: lgl },
       ],
     },
   ];
