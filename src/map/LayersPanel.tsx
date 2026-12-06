@@ -2,6 +2,7 @@
 
 import { Stack, Text } from "@mantine/core";
 import type { ActionResult } from "@/app/action-result";
+import { TileStockPanel } from "@/offline/TileStockPanel";
 import { ImageOverlayEditor } from "./ImageOverlayEditor";
 import { ImageOverlayPanel } from "./ImageOverlayPanel";
 import { KmlPanel } from "./KmlPanel";
@@ -11,8 +12,9 @@ import type {
 } from "./SituationMapView";
 import { TracksPanel, type TracksPanelProps } from "./TracksPanel";
 import type { ImageOverlayEditing } from "./useImageOverlayEditing";
+import type { ViewExtent } from "./view";
 
-/** Das Ebenen-Panel der Lagekarte: Fahrzeugspuren, KML-Ebenen und Bild-Overlays. */
+/** Das Ebenen-Panel der Lagekarte: Fahrzeugspuren, KML-Ebenen, Bild-Overlays und Offline-Karte. */
 export function LayersPanel({
   tracks,
   kmlOverlays,
@@ -27,6 +29,7 @@ export function LayersPanel({
   onSetImageVisibility,
   onEditImage,
   imageEditing,
+  getViewExtent,
 }: {
   tracks: TracksPanelProps;
   kmlOverlays: WorkspaceKmlOverlay[];
@@ -51,6 +54,8 @@ export function LayersPanel({
     | "deleteImage"
     | "finishEdit"
   >;
+  /** Der sichtbare Ausschnitt für die Offline-Karte; ohne ihn keine Offline-Karte. */
+  getViewExtent?: () => ViewExtent | null;
 }) {
   const { editingImage } = imageEditing;
   return (
@@ -93,6 +98,7 @@ export function LayersPanel({
           }
         />
       </Stack>
+      {getViewExtent && <TileStockPanel getViewExtent={getViewExtent} />}
     </Stack>
   );
 }

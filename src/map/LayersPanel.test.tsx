@@ -80,6 +80,22 @@ describe("LayersPanel", () => {
     expect(follows(url, image)).toBe(true);
   });
 
+  it("offers the offline map last, where the browser can store tiles", async () => {
+    vi.stubGlobal("caches", { open: async () => ({ keys: async () => [] }) });
+    try {
+      renderPanel({
+        getViewExtent: () => ({ lat: 49, lng: 9, widthM: 1000, heightM: 1000 }),
+      });
+      await act(async () => {});
+
+      const offline = screen.getByRole("region", { name: "Offline-Karte" });
+      const image = screen.getByRole("region", { name: "Bild-Overlays" });
+      expect(follows(image, offline)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("toggles a KML-Ebene and a Bild-Overlay and starts editing a Bild-Overlay", async () => {
     const props = renderPanel();
 
