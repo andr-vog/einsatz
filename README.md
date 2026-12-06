@@ -215,7 +215,11 @@ Unten rechts wählt man den Kartenstil; der Browser merkt sich die Wahl.
 
 Beide Lizenzen erlauben Vervielfältigen und Zwischenspeichern mit
 Quellenvermerk; den zeigt die Karte unten rechts für den gewählten Stil. Das
-Luftbild deckt nur Baden-Württemberg ab, außerhalb bleibt die Fläche leer. Die Jahrgänge stehen in `AERIAL_YEARS` (`src/server/tiles/tile-proxy.ts`); ein neuer kommt hinzu, sobald der Dienst ihn anbietet. Der
+Luftbild deckt nur Baden-Württemberg ab, außerhalb bleibt die Fläche leer. Welche Jahrgänge es gibt, liest die App einmal am Tag aus den Capabilities
+des Dienstes und legt die neuesten vier übereinander
+(`src/server/tiles/aerial-years.ts`); ein neues Befliegungsjahr erscheint so
+spätestens einen Tag, nachdem das LGL es freigibt. Antwortet der Dienst nicht,
+bleibt es bei den zuletzt gelesenen Jahren (beim ersten Start 2022–2025). Der
 Server muss `sgx.geodatenzentrum.de` und `owsproxy.lgl-bw.de` per HTTPS
 erreichen.
 
@@ -756,6 +760,49 @@ Upload-Volume – so mischt sich nie ein alter mit einem neuen Stand:
 Einmal im Quartal und vor jedem größeren Update eine Sicherung probeweise in
 eine Wegwerf-Datenbank zurückspielen: Eine Sicherung, die nie zurückgespielt
 wurde, ist nur eine Hoffnung.
+
+### Erreichbarkeit überwachen
+
+[deploy/ueberwachen.sh](deploy/ueberwachen.sh) meldet an
+[healthchecks.io](https://healthchecks.io), ob die App erreichbar ist und ob
+der Update-Dienst arbeitet. Die App antwortet unter `/gesund` ohne Anmeldung
+mit `ok`, wenn sie läuft und ihre Datenbank erreicht, sonst mit 503; mehr
+verrät sie dort nicht. Danach fragt auch der Healthcheck des Containers.
+
+In healthchecks.io zwei Checks anlegen (Typ „Simple“):
+
+| Check | Period | Grace Time |
+| ----- | ------ | ---------- |
+| Einsatz: erreichbar | 5 Minuten | 10 Minuten |
+| Einsatz: Update-Dienst | 1 Stunde | 1 Stunde |
+
+Dann einmal als root die beiden Ping-URLs eintragen:
+
+```sh
+sudo bash /opt/einsatz/deploy/ueberwachen.sh einrichten \
+  https://hc-ping.com/<uuid-erreichbar> https://hc-ping.com/<uuid-update>
+```
+
+```sh
+sudo bash /opt/einsatz/deploy/ueberwachen.sh status
+```
+
+- **Erreichbar:** cron fragt alle 5 Minuten `https://DOMAIN/gesund`, also
+  durch DNS, Caddy und TLS, und meldet `ok`. Antwortet die App nicht, kommt
+  der Grund ins Log des Checks, aber kein sofortiger Alarm: Ein Neustart beim
+  Update dauert ein, zwei Minuten. Bleibt `ok` länger als die Grace Time aus
+  (App, Datenbank, Caddy, Zertifikat oder der ganze Server weg), schlägt
+  healthchecks.io an.
+- **Update-Dienst:** `aktualisieren.sh` meldet nach jedem stündlichen Blick
+  auf main. Ein gescheitertes Update meldet er sofort als Fehler, und der
+  Check bleibt rot, bis ein Update gelingt (in der App unter „Aktualisierung“
+  erneut anstoßen). Hängt ein Update oder läuft der Timer nicht mehr, bleibt
+  die Meldung aus.
+
+Der Server fragt sich selbst über seine öffentliche Adresse. Eine Sperre
+zwischen Internet und Server (etwa die Hetzner-Firewall) sieht er damit
+nicht; dafür bräuchte es zusätzlich einen Dienst, der `/gesund` von außen
+abfragt.
 
 ### Patientenprotokoll einschalten
 

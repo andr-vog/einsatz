@@ -63,7 +63,12 @@ describe("tileUpstreamUrl", () => {
 
   it("asks the LGL for the aerial images of the tile's square, the newest flight on top", () => {
     const url = new URL(
-      tileUpstreamUrl({ source: "luftbild", z: 1, x: 1, y: 0 }),
+      tileUpstreamUrl({ source: "luftbild", z: 1, x: 1, y: 0 }, [
+        "2022",
+        "2023",
+        "2024",
+        "2025",
+      ]),
     );
     expect(url.origin + url.pathname).toBe(
       "https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_HIST_DOP_2020-2029",
@@ -115,6 +120,17 @@ describe("tileUpstreamUrl", () => {
 });
 
 describe("TileProxy", () => {
+  it("asks for the flight years the LGL's service names", async () => {
+    const { fetchTile, urls } = fetchReturning(png);
+    const proxy = new TileProxy(fetchTile, undefined, {
+      current: async () => ["2024", "2025", "2026"],
+    });
+
+    await proxy.respond({ source: "luftbild", z: 1, x: 1, y: 0 }, "user:a");
+
+    expect(new URL(urls[0]).searchParams.get("LAYERS")).toBe("2024,2025,2026");
+  });
+
   it("serves the tile from the source's tile server", async () => {
     const { fetchTile, urls } = fetchReturning(png);
     const proxy = new TileProxy(fetchTile);
