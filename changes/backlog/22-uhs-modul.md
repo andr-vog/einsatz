@@ -1,6 +1,6 @@
 # 22 UHS-Modul mit Bereichen
 
-**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen), Umsetzung in Etappen.
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen). Etappe 1 in PR #144 (Migration 081); Etappen 2 und 3 offen.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Stelle, UHS, UHS-Gerät, Patientenprotokoll, Übergabe). Bezug: Spezifikation 19 (Stellenart `uhs`, Raumansicht als Muster), 20 (Patientenprotokoll, UHS-Geräte, Versorgungskette), 18 (Reiter „Stellen“).
 
@@ -60,10 +60,10 @@ Eine UHS (Unfallhilfsstelle) ist heute eine Stelle mit Stärke und Geräten, die
 
 - `public.uhs_sections`: Stelle, Name, Position, Plätze, Farbe, stillgelegt am/von, angelegt von/um. Keine Gesundheitsdaten.
 - `public.uhs_section_templates`: Standardvorlage im Admin.
-- `patient.record_placements`: Protokoll, Bereich (NULL = Eingang), seit, bis, durch (Name, Gerät). Nur anhängen wie `record_holders`; liegt im Schema `patient`, weil die Zuordnung eines Patienten zu „Behandlung liegend“ schon eine Aussage über ihn ist. Der Zähler für das Lagebild läuft über eine `SECURITY DEFINER`-Funktion, die nur Zahlen je Bereich liefert.
+- `patient.record_placements`: Protokoll, Bereich (NULL = Eingang), seit, bis, durch (Name, Gerät). Nur anhängen wie `record_holders`; liegt im Schema `patient`, weil die Zuordnung eines Patienten zu „Behandlung liegend“ schon eine Aussage über ihn ist. Den „Eingang“ speichert niemand: Ein offenes Protokoll, das eine UHS führt und seit der Übernahme keine Belegung dort hat, steht im Eingang. Die Zahlen für das Lagebild zählt die Verbindung des Patientenmoduls, ohne Nummern oder Inhalte herauszugeben.
 - `patient.record_announcements` (oder Teil des Fahrzeug-Vorhabens): Protokoll, Ziel-UHS, Fahrzeug, angekündigt um, erledigt um.
 - Migrationen: ab **081** (080 belegt das Fahrzeug-Vorhaben).
-- Schnittstelle zum Fahrzeug-Vorhaben: Dessen Abschlussdialog ruft `finishRecord(…, { handOverTo: stationId })`, das intern `handOverRecord` nutzt (neue Zeile in `record_holders`, Protokoll bleibt offen). Das UHS-Modul legt bei jeder Übergabe an eine Stelle der Art `uhs` eine `record_placements`-Zeile mit Bereich NULL (Eingang) an. Das Fahrzeug eines Helfergeräts steht in `patient_devices.frame_operation_vehicle_id`.
+- Schnittstelle zum Fahrzeug-Vorhaben: Dessen Abschlussdialog ruft `finishRecord(…, { handOverTo: stationId })`, das intern `handOverRecord` nutzt (neue Zeile in `record_holders`, Protokoll bleibt offen). Das UHS-Modul braucht dafür keinen Haken: Der übergebene Patient steht von selbst im Eingang der UHS. Das Fahrzeug eines Helfergeräts steht in `patient_devices.frame_operation_vehicle_id`.
 
 ### Etappen
 
