@@ -31,10 +31,10 @@
 #        Kennung) bleiben. Zeigt danach, welche Protokolle die Geräte dort
 #        benutzt haben. --dateien: groups.json, devices.json und (optional)
 #        positions.json, vorher auf dem alten Server mit curl geholt.
-#   holen --repo restic-hom-one
+#   holen --repo restic-hom-one [--storagebox u123456 [--host NAME]]
 #        Umzug mit allem: den neuesten Stand eines anderen Traccar aus dessen
-#        restic-Repository auf derselben Storage Box holen (fragt dessen
-#        Passwort). Übernimmt override/ (Branding) und die Einstellungen aus
+#        restic-Repository auf der Storage Box holen (fragt dessen Passwort);
+#        liegt es auf einer anderen, --storagebox mit deren Benutzer. Übernimmt override/ (Branding) und die Einstellungen aus
 #        dessen compose.yaml und .env nach traccar.env und db.env und legt den
 #        Dump bereit; dann "zurueckspielen" und "einrichten".
 #   app-rechte
@@ -496,21 +496,65 @@ cmd_app_rechte() {
 
 # ------------------------------------------------------------------ holen ---
 
+# Lesezugang zu einer anderen Storage Box mit einem eigenen Schlüssel nur für
+# diesen Umzug (wird nach "holen" gelöscht). Ist er dort noch nicht
+# hinterlegt, sagt die Meldung, wie: vom anderen Server aus, der schon Zugang hat.
+holen_ssh() {
+  local box="$1" host="$2" dir="$3" key="$3/traccar-holen-id_ed25519"
+  install -d -m 700 "$dir"
+  [ -f "$key" ] || ssh-keygen -q -t ed25519 -N "" -C "traccar-holen@$(hostname)" -f "$key"
+  ssh-keyscan -p 23 -t ed25519 "$host" 2>/dev/null > "$dir/traccar-holen-known_hosts"
+  [ -s "$dir/traccar-holen-known_hosts" ] || die "$host:23 antwortet nicht"
+  cat > "$dir/traccar-holen-ssh.conf" <<EOF
+Host traccar-holen
+  HostName $host
+  User $box
+  Port 23
+  IdentityFile $key
+  IdentitiesOnly yes
+  UserKnownHostsFile $dir/traccar-holen-known_hosts
+  StrictHostKeyChecking yes
+EOF
+  ssh -F "$dir/traccar-holen-ssh.conf" -o BatchMode=yes traccar-holen ls >/dev/null 2>&1 && return 0
+  cat >&2 <<EOF
+Dieser Server hat noch keinen Zugang zu $box. Auf dem Server, dem die Storage
+Box gehört (dort heißt sie in /root/.ssh/config etwa "storagebox"), als root
+diesen Schlüssel ergänzen (eine Zeile, install-ssh-key hängt ihn an):
+
+echo '$(cat "$key.pub")' | sudo ssh storagebox install-ssh-key
+
+Dann hier erneut aufrufen. Nach "holen" löscht dieser Server den Schlüssel.
+EOF
+  exit 1
+}
+
 # Den neuesten Stand eines anderen Traccar aus dessen restic-Repository auf
 # der Storage Box holen (Sicherung wie auf hom-one: pg_dump traccar_*.dump und
 # traccar-config_*.tgz mit compose.yaml, .env und override/). Übernimmt
 # Branding und Einstellungen; die Datenbank spielt danach "zurueckspielen" ein.
 cmd_holen() {
-  local repo="" box_conf="${EINSATZ_CONF_DIR:-/etc/einsatz}"
+  local repo="" box="" host="" box_conf="${EINSATZ_CONF_DIR:-/etc/einsatz}"
   while [ $# -gt 0 ]; do
     case "$1" in
       --repo) repo="${2:?}"; shift 2 ;;
+      --storagebox) box="${2:?}"; shift 2 ;;
+      --host) host="${2:?}"; shift 2 ;;
       *) die "unbekannte Option $1" ;;
     esac
   done
   [[ "$repo" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--repo: Verzeichnis des Repositories auf der Storage Box, etwa restic-hom-one"
   [ -f "$TRACCAR_DIR/.env" ] || die "zuerst $SELF einrichten --domain …"
-  [ -n "${HOLEN_LOKAL:-}" ] || [ -f "$box_conf/storagebox-ssh.conf" ] || die "Storage Box nicht eingerichtet (deploy/extern-sichern.sh einrichten)"
+  local ssh_conf="$box_conf/storagebox-ssh.conf" ssh_host="einsatz-storagebox"
+  if [ -n "$box" ]; then
+    [[ "$box" =~ ^u[0-9]+(-sub[0-9]+)?$ ]] || die "--storagebox: Benutzer der anderen Storage Box, etwa u123456"
+    host="${host:-${box%%-sub*}.your-storagebox.de}"
+    [[ "$host" =~ ^[a-z0-9.-]+$ ]] || die "--host: kein gültiger Name"
+    holen_ssh "$box" "$host" "$box_conf"
+    ssh_conf="$box_conf/traccar-holen-ssh.conf"
+    ssh_host="traccar-holen"
+  elif [ -z "${HOLEN_LOKAL:-}" ]; then
+    [ -f "$ssh_conf" ] || die "Storage Box nicht eingerichtet (deploy/extern-sichern.sh einrichten) oder --storagebox angeben"
+  fi
   command -v restic >/dev/null || die "restic fehlt"
   require_jq
   local password
@@ -530,12 +574,12 @@ cmd_holen() {
     # Nur zum Testen: Repository in einem lokalen Verzeichnis.
     opts+=(-r "$HOLEN_LOKAL/$repo")
   else
-    opts+=(-r "sftp:einsatz-storagebox:$repo"
-      -o "sftp.command=ssh -F $box_conf/storagebox-ssh.conf einsatz-storagebox -s sftp")
+    opts+=(-r "sftp:$ssh_host:$repo"
+      -o "sftp.command=ssh -F $ssh_conf $ssh_host -s sftp")
   fi
   say "Neuesten Stand aus $repo holen"
   restic "${opts[@]}" snapshots --latest 1 ||
-    die "Repository nicht lesbar: Liegt $repo auf derselben Storage Box (ssh -F $box_conf/storagebox-ssh.conf einsatz-storagebox ls)? Passwort richtig?"
+    die "Repository nicht lesbar: Liegt $repo dort (ssh -F $ssh_conf $ssh_host ls)? Passwort richtig?"
   restic "${opts[@]}" restore latest --target "$work/r" >/dev/null
   local dump config
   dump="$(find "$work/r" -name 'traccar_*.dump' | sort | tail -n 1)"
@@ -579,6 +623,13 @@ cmd_holen() {
   [ -z "$image" ] || set_var "$TRACCAR_DIR/.env" TRACCAR_DB_IMAGE "$image"
   install -d -m 700 "$DUMP_DIR"
   install -m 600 "$dump" "$DUMP_DIR/umzug.dump"
+  if [ -n "$box" ]; then
+    # Der Schlüssel für die andere Storage Box wird nicht mehr gebraucht; sein
+    # öffentlicher Teil dort öffnet ohne ihn nichts mehr.
+    rm -f "$box_conf/traccar-holen-id_ed25519" "$box_conf/traccar-holen-id_ed25519.pub" \
+      "$box_conf/traccar-holen-ssh.conf" "$box_conf/traccar-holen-known_hosts"
+    echo "Schlüssel für $box gelöscht."
+  fi
   say "Bereit"
   cat <<EOF
 Dump liegt in $DUMP_DIR/umzug.dump. Weiter:
