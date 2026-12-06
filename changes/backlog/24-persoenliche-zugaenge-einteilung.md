@@ -62,10 +62,10 @@ Folgen: Ein Helfer ist nur ein getippter Name auf einem Gerät. Die Einteilung h
 ### Anmeldung
 
 - **Passwort reicht in der Regel** (Andreas, 06.12.2026). Helfer melden sich mit Nutzername und Passwort an; die bestehenden Regeln gelten (Liste geleakter Passwörter, Kontosperre, bekannte Geräte). Ein **Passkey ist freiwillig** und wird angeboten („Schneller anmelden mit Fingerabdruck“).
-- **Zweiter Faktor nur, wo Patientendaten liegen.** Entscheidung 18 aus Spez. 20 bleibt: Wer Patientenprotokolle schreibt oder liest, braucht eine Sitzung mit zweitem Faktor. Für Helfer heißt das:
-  - **Ohne Patientendaten** (Mein Dienst, Einteilung, Bereitstellungsraum, Fahrzeug ohne Protokoll, Führung ohne Mitlesen): Passwort genügt.
-  - **Mit Patientendaten** (Patientenprotokoll auf dem Fahrzeug, UHS, Mitlesen in der Führung): Die App fragt beim ersten Zugriff nach dem zweiten Faktor (**Schritt nach oben**, ohne neue Anmeldung). Hat der Helfer noch keinen, richtet er ihn dort ein: am einfachsten einen **Passkey** (ein Fingerabdruck, zählt als beide Faktoren), sonst TOTP. Danach gilt die Sitzung als „mit zweitem Faktor“, bis sie endet.
-  - Wer nur ein Passwort hat, wird also nur dort aufgehalten, wo es nötig ist. Wer regelmäßig in UHS oder auf dem RTW eingeteilt ist, richtet einmal den Passkey ein und merkt danach nichts mehr davon.
+- **Zweiter Faktor nur, wo jemand fremde Patientendaten lesen kann** (Andreas, 06.12.2026): Wer in einem Rahmeneinsatz als **Helfer auf einem Fahrzeug oder Trupp** eingeteilt ist, legt Patientenprotokolle **auch ohne zweiten Faktor** an, weil er nur seine eigenen liest und das nur bis 20 Minuten nach Übergabe oder Abschluss (Spez. 20). Das ändert Entscheidung 18 aus Spez. 20 für diesen Fall. Für alle anderen Zugriffe auf Patientendaten bleibt sie:
+  - **Ohne zweiten Faktor:** Mein Dienst, Einteilung, Bereitstellungsraum, Fahrzeug/Trupp einschließlich eigener Patientenprotokolle, Führung ohne Mitlesen.
+  - **Mit zweitem Faktor:** UHS (liest jedes Protokoll, das sie je führte), Mitlesen in der Führung, Ablage, Patientenauskunft. Die App fragt beim ersten Zugriff nach dem zweiten Faktor (**Schritt nach oben**, ohne neue Anmeldung). Hat die Person noch keinen, richtet sie ihn dort ein: am einfachsten einen **Passkey** (ein Fingerabdruck, zählt als beide Faktoren), sonst TOTP. Danach gilt die Sitzung als „mit zweitem Faktor“, bis sie endet.
+  - Maßgeblich ist die **Einteilung im jeweiligen Rahmeneinsatz**, nicht das Konto: Dieselbe Person kann heute Helfer auf dem RTW sein (Passwort genügt) und morgen in der UHS (zweiter Faktor).
 - Sitzung 12 Stunden wie in der Mobilansicht.
 - Admin und Führung bleiben wie heute (zweiter Faktor Pflicht). Die Einstellung „2FA für alle“ gilt auch für Helfer, wenn sie jemand einschaltet.
 
@@ -151,8 +151,7 @@ Jeweils mit Empfehlung. Andreas entscheidet.
    *Empfehlung:* beide. Einladung für die Stammhelfer, Registrierungs-QR für alle, die (noch) keine Einladung haben.
 3. **Vorläufige Konten.** Was darf ein selbst registriertes, noch nicht übernommenes Konto?
    *Empfehlung:* Fahrzeug, Trupp und Bereitstellungsraum, einschließlich Patientenprotokoll auf dem Fahrzeug (wie heute das Helfergerät). **UHS und Führung nur mit festem Konto** (Einladung oder Übernahme durch Führung). Nicht übernommen → 7 Tage nach Dienstende deaktiviert.
-4. **Anmeldung.** Entschieden (Andreas, 06.12.2026): Passkey keine Pflicht, Passwort reicht in der Regel. Offen ist nur, wie das zur 2FA-Pflicht für Patientendaten (Spez. 20, Entscheidung 18) passt.
-   *Empfehlung:* Entscheidung 18 bleibt. Passwort für alles ohne Patientendaten; vor Patientenprotokoll, UHS und Mitlesen fragt die App einmal je Sitzung nach dem zweiten Faktor und bietet die Einrichtung (Passkey oder TOTP) direkt an. Alternative: Patientenprotokoll auf dem Fahrzeug auch mit Passwort allein (wie heute das Helfergerät per QR); das weicht von Entscheidung 18 ab und müsste mit dem DSB geklärt werden.
+4. **Anmeldung.** Entschieden (Andreas, 06.12.2026): Passkey keine Pflicht, Passwort reicht in der Regel. Helfer auf Fahrzeug oder Trupp legen Patientenprotokolle auch ohne zweiten Faktor an, weil ihr Lesezugriff auf die eigenen Protokolle begrenzt ist; UHS, Mitlesen, Ablage und Auskunft verlangen ihn weiter (Schritt nach oben).
 5. **Wer teilt ein, und wann.** Vorab in der Vorbereitung und jederzeit im Dienst durch Admin und Führung?
    *Empfehlung:* ja, beides; dazu Mitarbeit mit Einteilung Führung (ELW) für Fahrzeuge, Trupps und BR, nicht für UHS und Führung.
 6. **Fahrzeug-QR.** Fester Aufkleber je Fahrzeug, mit dem sich ein Helfer selbst einteilt: sofort wirksam oder erst nach Bestätigung durch die Führung?
@@ -176,7 +175,7 @@ Jeweils mit Empfehlung. Andreas entscheidet.
 
 - Eine eingeladene Person setzt über den Link ein Passwort, meldet sich an und sieht „Du bist gerade nicht eingeteilt“, aber keinen Einsatz.
 - Eine Person registriert sich per Registrierungs-QR, erscheint bei der Führung als neu registriert und anwesend; die Führung übernimmt sie oder lehnt ab.
-- Ein Helfer mit Passwort-Sitzung wird vor dem ersten Patientenprotokoll nach dem zweiten Faktor gefragt, kann ihn dort einrichten und arbeitet danach ohne neue Anmeldung weiter; ohne zweiten Faktor bekommt er keine Patientendaten, serverseitig geprüft.
+- Ein Helfer auf einem Fahrzeug legt mit Passwort-Sitzung ein Patientenprotokoll an und liest nur seine eigenen. Dieselbe Person in der UHS wird vor dem ersten Protokoll nach dem zweiten Faktor gefragt, kann ihn dort einrichten und arbeitet danach ohne neue Anmeldung weiter; ohne zweiten Faktor bekommt die UHS-Ansicht keine Patientendaten, serverseitig geprüft.
 - Ein vorläufiges Konto lässt sich nicht auf eine UHS oder in die Führung einteilen; serverseitig geprüft.
 - Die Führung teilt eine Person auf ein Fahrzeug ein; die Person sieht den Einsatz dieses Fahrzeugs, sobald es alarmiert ist, und keinen anderen; die Besatzung zeigt ihren Namen und zählt sie.
 - Ein Wechsel der Einteilung entzieht sofort die alten Rechte, auch offene Live-Verbindungen.
