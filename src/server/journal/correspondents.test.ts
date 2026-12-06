@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { type EntryRoute, NO_ROUTE } from "@/journal/entry-route";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createStation, renameStation } from "@/server/strength/stations";
+import {
+  deployForeignVehicle,
+  releaseVehicle,
+} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import { listCorrespondents } from "./correspondents";
 import { appendEntry } from "./journal";
@@ -24,6 +28,17 @@ function addEntry(
     type: "manuell",
     author: "anna",
     route: { ...NO_ROUTE, ...route },
+  });
+}
+
+function addVehicle(db: TestDb, frameOperationId: string, callSign: string) {
+  return deployForeignVehicle(db, {
+    frameOperationId,
+    callSign,
+    vehicleType: "RTW",
+    organizationalUnitName: null,
+    crew: { leaders: 0, subLeaders: 0, crew: 2 },
+    actor: "anna",
   });
 }
 
@@ -57,6 +72,27 @@ describe("listCorrespondents", () => {
       "Leitstelle",
       "UHSt 1",
     ]);
+  });
+
+  it("lists the Funkrufnamen of the vehicles deployed in the Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    await addVehicle(db, op.id, "RK LB 83-1");
+    await addVehicle(db, op.id, "Florian LB 1/11");
+
+    expect(await correspondentsOf(db, op.id)).toEqual([
+      "Florian LB 1/11",
+      "RK LB 83-1",
+    ]);
+  });
+
+  it("leaves out a released vehicle not named in an entry", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const vehicle = await addVehicle(db, op.id, "RK LB 83-1");
+    await releaseVehicle(db, { id: vehicle.id, actor: "anna" });
+
+    expect(await listCorrespondents(db, op.id)).toEqual([]);
   });
 
   it("does not list the Weg", async () => {
