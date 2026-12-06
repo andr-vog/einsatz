@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
@@ -221,6 +222,13 @@ expectBadCallsRejected(
       rejects("an unknown Einsatz", "Einsatz nicht gefunden.", () =>
         addIncidentEntryAction(UNKNOWN, ENTRY),
       ),
+      rejects("a non-UUID device key", "Ungültige ID.", (f) =>
+        addIncidentEntryAction(f.incidentId, ENTRY, {
+          id: "op-1",
+          recordedAt: null,
+          author: "x",
+        }),
+      ),
     ],
   },
   { db, actAs },
@@ -282,14 +290,27 @@ describe("incident actions", () => {
       await updateIncidentAction(incident.id, { ...INPUT, keyword: "RD 2" }),
     ).toEqual({});
     expect(await addIncidentEntryAction(incident.id, ENTRY)).toEqual({});
+    const offline = {
+      id: randomUUID(),
+      recordedAt: new Date(Date.now() - 60_000).toISOString(),
+      author: "carla",
+    };
+    expect(await addIncidentEntryAction(incident.id, ENTRY, offline)).toEqual(
+      {},
+    );
+    expect(await addIncidentEntryAction(incident.id, ENTRY, offline)).toEqual(
+      {},
+    );
     expect(
       (await listIncidentEntries(db(), incident.id)).map((e) => [
         e.text,
         e.author,
+        e.recordedAt?.toISOString() ?? null,
       ]),
     ).toEqual([
-      ["Gestürzt", "carla"],
-      ["RTW vor Ort", "carla"],
+      ["Gestürzt", "carla", null],
+      ["RTW vor Ort", "carla", null],
+      ["RTW vor Ort", "carla", offline.recordedAt],
     ]);
     expect(await closeIncidentAction(incident.id)).toEqual({});
     expect(await getIncident(db(), incident.id)).toMatchObject({

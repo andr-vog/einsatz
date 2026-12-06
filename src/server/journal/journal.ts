@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { DeviceEntryInput } from "@/journal/device-entry";
 import type { EntryContent, EntryRoute } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { Queryable } from "@/server/db/db";
@@ -37,6 +38,11 @@ export interface JournalEntry extends EntryRoute {
   annulledBy: string | null;
   /** Frühere Fassungen, älteste zuerst. */
   revisions: JournalRevision[];
+  /**
+   * Wann der Eintrag offline auf dem Gerät erfasst wurde (Uhr des Geräts);
+   * null, wenn er online geschrieben wurde oder die Gerätezeit nicht plausibel war.
+   */
+  recordedAt: Date | null;
 }
 
 interface JournalRow {
@@ -55,6 +61,8 @@ interface JournalRow {
   sender: string | null;
   recipient: string | null;
   channel: string | null;
+  client_id: string | null;
+  recorded_at: string | Date | null;
 }
 
 const toEntry = (
@@ -77,6 +85,7 @@ const toEntry = (
   recipient: row.recipient,
   channel: row.channel,
   revisions,
+  recordedAt: row.recorded_at ? new Date(row.recorded_at) : null,
 });
 
 interface RevisionRow {
@@ -100,9 +109,60 @@ const toRevision = (row: RevisionRow): JournalRevision => ({
 const REVISION_COLUMNS = "text, author, created_at, sender, recipient, channel";
 
 const COLUMNS =
-  "id, frame_operation_id, incident_id, number, created_at, text, type, state, author, edited_at, annulled_at, annulled_by, sender, recipient, channel";
+  "id, frame_operation_id, incident_id, number, created_at, text, type, state, author, edited_at, annulled_at, annulled_by, sender, recipient, channel, client_id, recorded_at";
 
 const MAX_TEXT_LENGTH = 10_000;
+/** So weit darf die Uhr eines Geräts vorgehen, ohne dass die Gerätezeit verworfen wird. */
+const DEVICE_CLOCK_AHEAD_MS = 5 * 60 * 1000;
+/** So lange darf ein offline erfasster Eintrag auf dem Gerät gewartet haben. */
+const OFFLINE_MAX_AGE_MS = 72 * 60 * 60 * 1000;
+
+/**
+ * Was das Gerät zu einem Eintrag mitschickt (Offline-Modus): seine eigene
+ * Kennung und, wenn der Eintrag offline gewartet hat, wann er erfasst wurde.
+ */
+export interface DeviceEntry {
+  id: string;
+  recordedAt: Date | null;
+}
+
+/**
+ * Prüft die Gerätedaten eines neuen Eintrags. Ein offline geschriebener
+ * Eintrag geht nur unter dem Namen ein, unter dem er geschrieben wurde: Ist
+ * jetzt jemand anderes angemeldet, wird er abgewiesen und bleibt auf dem Gerät.
+ */
+export function requireDeviceEntry(
+  value: unknown,
+  signedIn: string,
+): DeviceEntry | undefined {
+  if (value === undefined) return undefined;
+  assertObject(value, "Ungültige Gerätedaten.");
+  assertUuid(value.id);
+  const { recordedAt, author } = value as Partial<DeviceEntryInput>;
+  let time: Date | null = null;
+  if (recordedAt !== null) {
+    time = typeof recordedAt === "string" ? new Date(recordedAt) : null;
+    if (!time || Number.isNaN(time.getTime()))
+      throw new ValidationError("Ungültige Erfassungszeit.");
+  }
+  if (author !== signedIn) {
+    const name = typeof author === "string" ? author.slice(0, 100) : "?";
+    throw new ValidationError(
+      `Der Eintrag wurde offline von ${name} geschrieben. Zum Nachtragen als ${name} anmelden.`,
+    );
+  }
+  return { id: value.id, recordedAt: time };
+}
+
+/** Die Gerätezeit, wenn sie plausibel ist: nicht in der Zukunft, nicht zu alt. */
+function plausibleRecordedAt(recordedAt: Date | null): Date | null {
+  if (recordedAt === null || Number.isNaN(recordedAt.getTime())) return null;
+  const now = Date.now();
+  const time = recordedAt.getTime();
+  if (time > now + DEVICE_CLOCK_AHEAD_MS || time < now - OFFLINE_MAX_AGE_MS)
+    return null;
+  return recordedAt;
+}
 const MAX_ROUTE_LENGTH = 200;
 
 /**
@@ -149,16 +209,38 @@ export async function appendEntry(
     type: JournalEntryType;
     author: string | null;
     route: EntryRoute;
+    /**
+     * Vom Gerät geschrieben: Kommt dieselbe Kennung noch einmal (die Antwort
+     * auf den ersten Versand ging verloren), liefert das den schon
+     * gespeicherten Eintrag, statt ihn doppelt anzuhängen.
+     */
+    client?: DeviceEntry;
   },
 ): Promise<JournalEntry> {
   assertUuid(input.frameOperationId);
   const incidentId = input.incidentId ?? null;
   if (incidentId !== null) assertUuid(incidentId);
+  if (input.client) assertUuid(input.client.id);
   const { text, sender, recipient, channel } = requireEntryContent({
     text: input.text,
     ...input.route,
   });
   await lockJournalOfFrameOperation(tx, input.frameOperationId);
+  if (input.client) {
+    const { rows: known } = await tx.query<JournalRow>(
+      `SELECT ${COLUMNS} FROM journal_entries WHERE client_id = $1`,
+      [input.client.id],
+    );
+    if (known[0]) {
+      const same =
+        known[0].frame_operation_id === input.frameOperationId &&
+        known[0].incident_id === incidentId &&
+        known[0].author === input.author;
+      if (!same)
+        throw new ValidationError("Der Eintrag gehört zu einem anderen ETB.");
+      return (await loadEntry(tx, known[0].id)) as JournalEntry;
+    }
+  }
   const { rows: numberRows } = await tx.query<{ next: number }>(
     `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries
       WHERE frame_operation_id = $1 AND incident_id IS NOT DISTINCT FROM $2`,
@@ -169,8 +251,8 @@ export async function appendEntry(
   const { rows } = await tx.query<JournalRow>(
     `INSERT INTO journal_entries
        (id, frame_operation_id, incident_id, number, text, type, author, sender,
-        recipient, channel, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp())
+        recipient, channel, client_id, recorded_at, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, clock_timestamp())
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
@@ -183,6 +265,8 @@ export async function appendEntry(
       sender,
       recipient,
       channel,
+      input.client?.id ?? null,
+      plausibleRecordedAt(input.client?.recordedAt ?? null),
     ],
   );
   return toEntry(rows[0]);

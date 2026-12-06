@@ -1190,7 +1190,7 @@ describe("protection beside the application (Security-Audit 2, N4)", () => {
     }
   });
 
-  it("lets a correction change the text, but not number, time, type or Rahmeneinsatz of an entry", async () => {
+  it("lets a correction change the text, but not number, time, type, Rahmeneinsatz or device data of an entry", async () => {
     const db = await freshDb();
     const { entry } = await frameOperationWithEntry(db);
     await db.query(
@@ -1202,6 +1202,8 @@ describe("protection beside the application (Security-Audit 2, N4)", () => {
       "created_at = now() - interval '1 hour'",
       "type = 'system'",
       `frame_operation_id = '${randomUUID()}'`,
+      `client_id = '${randomUUID()}'`,
+      "recorded_at = now() - interval '1 hour'",
     ]) {
       await expect(
         db.query(`UPDATE journal_entries SET ${set} WHERE id = $1`, [entry]),

@@ -35,6 +35,7 @@ async function main() {
     annulledAt: null,
     annulledBy: null,
     revisions: [],
+    recordedAt: n % 7 === 0 ? at(n - 5) : null,
     ...over,
   });
   const content: ArchiveContent = {

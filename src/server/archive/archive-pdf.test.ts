@@ -20,6 +20,7 @@ const entry = (over: Partial<ArchiveEntry> = {}): ArchiveEntry => ({
   annulledAt: null,
   annulledBy: null,
   revisions: [],
+  recordedAt: null,
   ...over,
 });
 
@@ -110,6 +111,21 @@ describe("renderArchivePdf", () => {
     expect(text).toContain("30.11.2026, 09:00:00 · anna · manuell");
     expect(text).toContain("Von ELW an Leitstelle · Weg: Funk");
     expect(text).toContain("Lagemeldung abgesetzt");
+  });
+
+  it("names when an entry written offline was recorded beside when it arrived", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          journal: [entry({ recordedAt: at("2026-11-30T07:32:00Z") })],
+        }),
+        GENERATED,
+      ),
+    );
+
+    expect(text).toContain(
+      "30.11.2026, 09:00:00 · anna · manuell · offline erfasst 30.11.2026, 08:32:00",
+    );
   });
 
   it("keeps earlier versions and annulments visible, with who and when", async () => {

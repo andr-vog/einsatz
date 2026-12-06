@@ -412,3 +412,96 @@ describe("the ETB of a Rahmeneinsatz in Vorbereitung", () => {
     expect(await listEntries(db, op.id)).toEqual([]);
   });
 });
+
+describe("an entry written on a device (offline mode)", () => {
+  const HOUR = 60 * 60 * 1000;
+  const appendFromDevice = (
+    db: Awaited<ReturnType<typeof freshDb>>,
+    frameOperationId: string,
+    client: { id: string; recordedAt: Date | null },
+    author = "anna",
+  ) =>
+    appendEntry(db, {
+      frameOperationId,
+      text: "Deich hält",
+      type: "manuell",
+      author,
+      route: NO_ROUTE,
+      client,
+    });
+
+  it("keeps the time it was recorded offline beside the time it arrived", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const recordedAt = new Date(Date.now() - HOUR);
+
+    const entry = await appendFromDevice(db, op.id, {
+      id: randomUUID(),
+      recordedAt,
+    });
+
+    expect(entry.recordedAt).toEqual(recordedAt);
+    expect(entry.createdAt.getTime()).toBeGreaterThan(recordedAt.getTime());
+    expect((await listEntries(db, op.id))[0].recordedAt).toEqual(recordedAt);
+  });
+
+  it("has no offline time when written online", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+
+    const entry = await appendFromDevice(db, op.id, {
+      id: randomUUID(),
+      recordedAt: null,
+    });
+
+    expect(entry.recordedAt).toBeNull();
+  });
+
+  it("stands only once in the ETB when the device sends it twice", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const client = {
+      id: randomUUID(),
+      recordedAt: new Date(Date.now() - HOUR),
+    };
+
+    const first = await appendFromDevice(db, op.id, client);
+    const again = await appendFromDevice(db, op.id, client);
+
+    expect(again.id).toBe(first.id);
+    expect(await listEntries(db, op.id)).toHaveLength(1);
+  });
+
+  it("refuses a device key that belongs to someone else's entry", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const client = { id: randomUUID(), recordedAt: null };
+    await appendFromDevice(db, op.id, client, "anna");
+
+    await expect(
+      appendFromDevice(db, op.id, client, "bert"),
+    ).rejects.toBeInstanceOf(ValidationError);
+    const other = await aFrameOperation(db);
+    await expect(
+      appendFromDevice(db, other.id, client, "anna"),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("drops an implausible device time but keeps the entry", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+
+    const future = await appendFromDevice(db, op.id, {
+      id: randomUUID(),
+      recordedAt: new Date(Date.now() + HOUR),
+    });
+    const ancient = await appendFromDevice(db, op.id, {
+      id: randomUUID(),
+      recordedAt: new Date(Date.now() - 4 * 24 * HOUR),
+    });
+
+    expect(future.recordedAt).toBeNull();
+    expect(ancient.recordedAt).toBeNull();
+    expect(await listEntries(db, op.id)).toHaveLength(2);
+  });
+});
