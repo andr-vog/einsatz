@@ -1,6 +1,6 @@
 # 23 Dashboard für den ELW
 
-**Status:** Entwurf mit offenen Fragen (06.12.2026). Erst nach Andreas' Entscheidung umsetzen.
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen). Etappe 1 in Arbeit.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Eingesetztes Fahrzeug, Fahrzeugstatus, Sprechwunsch, Stelle, Stärkemeldung, Summe, Patientenprotokoll, Bereitstellungsraum). Bezug: Spezifikation 17 (Mehrfensterbetrieb, Kartenfenster als Muster), 18 (Raster im Hauptfenster), 19 (Bereitstellungsraum), 21 (Offline-Modus), 22 (UHS-Modul, Zahlen je UHS und UHS-Bereich).
 
@@ -83,18 +83,20 @@ Im ELW soll ein Bildschirm (dritter Monitor, Fernseher an der Wand, Tablet) die 
 2. **UHS-Belegung** (sobald Spez. 22 Etappe 2 die Zahlen liefert), **Lagekarte**, **Bereitstellung**, **Notiz**.
 3. (falls gewünscht) **Anzeigegerät** per QR-Code ohne Konto, nur Dashboard lesend, wie Raumgerät/UHS-Gerät.
 
-## Offene Fragen (mit Empfehlung)
+## Entscheidungen (06.12.2026)
 
-1. **Anzeige oder Arbeitsfläche?** Empfehlung: **Anzeige**, Bearbeiten (Status setzen, zuweisen) bleibt im Hauptfenster; Klick öffnet dort. Alternative: Bausteine voll bedienbar (doppelte Bedienwege, viel mehr Aufwand und Tests).
-2. **Raster:** Empfehlung: **freies 12-Spalten-Raster** mit Ziehen und Größe ändern. Alternative: feste Aufteilungen (2 × 2, 3 Spalten …), in jedes Feld ein Baustein (einfacher, aber nicht „beliebig“).
-3. **Speicherung:** Empfehlung: **benannte Dashboards auf dem Server, das Gerät merkt sich die Wahl**. Alternativen: je Benutzerkonto, oder nur im Browser des Geräts.
-4. **Wer darf Dashboards anlegen und ändern?** Empfehlung: **Admin und Führung**; Mitarbeit und Einsatzleiter mobil wählen nur aus. Alternative: alle, die die Lageansicht sehen.
-5. **Bezug:** Empfehlung: folgt dem **Hauptfenster des Rechners**, ohne Hauptfenster der einzige laufende Rahmeneinsatz bzw. Auswahl. Alternative: ein Dashboard über **alle laufenden Rahmeneinsätze** zusammen (z. B. Fahrzeuge aller Dienste) – als eigener Baustein später möglich.
-6. **Bausteine in Etappe 1:** Empfehlung wie oben (Fahrzeuge, Status, Einsätze, Stärke, Patienten, ETB, Uhr); UHS-Belegung kommt mit Spez. 22 Etappe 2, Karte in Etappe 2. Fehlt dir ein Baustein?
-7. **Großbildschirm:** Empfehlung: Vollbild, Wake Lock, Zoom je Gerät, dunkles Design wählbar. Reicht das?
-8. **Fernseher ohne Anmeldung (Anzeigegerät per QR)?** Empfehlung: **erst Etappe 3**; bis dahin meldet sich am Fernseher ein Konto an (Sitzung bleibt wie gewohnt). Alternative: gleich in Etappe 1.
-9. **Offline:** Empfehlung: letzter Stand bleibt sichtbar mit Hinweis, kein Laden ohne Netz.
-10. **Mobilansicht (/m):** Empfehlung: **kein Dashboard für Einsatzleiter mobil** in Etappe 1, die Mobilansicht bleibt schlank. Alternative: EL mobil darf ein Dashboard wählen (nur lesend, eine Spalte).
+Andreas hat alle zehn Fragen wie empfohlen entschieden:
+
+1. Das Dashboard ist eine **Anzeige**; bearbeitet wird im Hauptfenster, ein Klick öffnet dort.
+2. **Freies 12-Spalten-Raster** mit Ziehen und Größe ändern.
+3. **Benannte Dashboards auf dem Server**, das Gerät merkt sich die Wahl.
+4. Anlegen und ändern dürfen **Admin und Führung**; die anderen wählen nur aus.
+5. Das Dashboard folgt dem **Hauptfenster des Rechners**, ohne Hauptfenster der einzige laufende Rahmeneinsatz bzw. eine Auswahl.
+6. Etappe 1 mit **Fahrzeuge, Statusübersicht, Einsätze, Stärke, Patienten, ETB, Uhr**; UHS-Belegung mit Spez. 22 Etappe 2, Lagekarte in Etappe 2.
+7. Großbildschirm: **Vollbild, Wake Lock, Zoom je Gerät, dunkles Design wählbar**.
+8. **Anzeigegerät per QR erst in Etappe 3**; bis dahin meldet sich am Fernseher ein Konto an.
+9. Offline: **letzter Stand bleibt mit Hinweis sichtbar**, kein Laden ohne Netz.
+10. **Kein Dashboard für Einsatzleiter mobil** in Etappe 1.
 
 ## Akzeptanzkriterien
 
