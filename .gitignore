@@ -44,3 +44,6 @@ next-env.d.ts
 
 # CA-Zertifikat der Datenbank (compose.prod.yaml, DATABASE_CA_DIR)
 /db-ca/
+
+# Updates aus dem Admin: Stand und Auftrag des Update-Dienstes
+/update/

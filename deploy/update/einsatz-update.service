@@ -1,0 +1,11 @@
+[Unit]
+Description=Einsatz: Auftrag aus dem Admin ausführen (prüfen oder aktualisieren)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@APP_DIR@/deploy/aktualisieren.sh auftrag
+# Bauen dauert auf kleinen Servern einige Minuten.
+TimeoutStartSec=1h

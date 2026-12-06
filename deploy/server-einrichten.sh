@@ -22,6 +22,8 @@
 #            stehen danach zusätzlich in /root/einsatz-geheimnisse.txt: in den
 #            Passwort-Manager übernehmen, dann die Datei löschen.
 #   Sicherung  stündlich per cron (/etc/cron.d/einsatz-sicherung).
+#   Updates  Update-Dienst für Updates aus dem Admin
+#            (deploy/update-dienst-einrichten.sh, systemd).
 #
 # Erneut aufrufen ist harmlos: Vorhandene .env-Dateien, Zertifikate,
 # compose.yaml und Caddyfile in /opt/infra bleiben, wie sie sind.
@@ -343,6 +345,10 @@ EOF
 
 [ "$FILES_ONLY" -eq 1 ] || setup_system
 setup_files
+if [ "$FILES_ONLY" -eq 0 ]; then
+  say "Update-Dienst (Updates aus dem Admin)"
+  bash "$APP_DIR/deploy/update-dienst-einrichten.sh"
+fi
 
 say "Fertig"
 if [ "$FILES_ONLY" -eq 0 ]; then

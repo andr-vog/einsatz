@@ -343,8 +343,9 @@ Für einen eigenen Server (Ubuntu 24.04 oder 26.04) richtet
 [deploy/server-einrichten.sh](deploy/server-einrichten.sh) alles Weitere ein:
 Updates, Firewall, Docker, SSH nur mit Schlüssel (ed25519 oder FIDO2), dazu unter
 `/opt/infra` Postgres mit TLS und den drei Rollen sowie Caddy
-([deploy/infra/](deploy/infra/)), die `.env` mit allen Geheimnissen und die
-stündliche Sicherung per cron. `--help` zeigt die Optionen.
+([deploy/infra/](deploy/infra/)), die `.env` mit allen Geheimnissen, die
+stündliche Sicherung per cron und den Update-Dienst für Updates aus dem Admin
+(siehe „Updates“). `--help` zeigt die Optionen.
 
 Die Trennung hat einen Grund: Nur `migrate` und `backup` bekommen
 `MIGRATION_DATABASE_URL`, den Zugang des Eigentümers der Datenbank, und nur
@@ -569,9 +570,54 @@ es den Nutzer nicht gibt oder das Konto nicht gesperrt ist.
 
 ## Updates
 
-Jedes Update führt beim Start die Migrationen aus. Hinweise zu einzelnen
-Updates:
+Jedes Update führt beim Start die Migrationen aus. Von Hand:
 
+```bash
+cd /opt/einsatz && git pull
+docker compose -f compose.prod.yaml build
+docker compose -f compose.prod.yaml run --rm -T backup
+docker compose -f compose.prod.yaml up -d --wait
+```
+
+### Updates aus dem Admin
+
+Admins sehen unter **Aktualisierung** (Übersicht der Rahmeneinsätze), welche
+Version läuft und was auf `main` neu ist, und starten das Update dort per
+Knopf. Dafür braucht es den Update-Dienst auf dem Server;
+`deploy/server-einrichten.sh` richtet ihn ein, auf einem schon eingerichteten
+Server einmal:
+
+```bash
+sudo bash /opt/einsatz/deploy/update-dienst-einrichten.sh
+cd /opt/einsatz && sudo docker compose -f compose.prod.yaml up -d --wait
+```
+
+Die App bekommt dafür keinen Zugriff auf Docker, denn damit hätte jedes
+Admin-Konto praktisch root auf dem Server. Sie legt nur einen Auftrag in
+`update/auftrag/` ab; ein systemd-Dienst auf dem Host
+([deploy/aktualisieren.sh](deploy/aktualisieren.sh)) holt ihn ab und meldet
+Stand und Protokoll in `update/status/`, das die App nur lesen kann. Der
+Dienst aktualisiert nur auf den neuesten Stand von `main`, nur vorwärts und
+nur ohne lokale Änderungen. Ablauf: Code holen, Image bauen (die alte Version
+läuft weiter), Datenbank sichern, neu starten und warten, bis die App gesund
+ist. Scheitern Bauen oder Sicherung, bleibt alles beim Alten; scheitert der
+Start, kehrt er zu Code und Image der alten Version zurück. Stündlich sieht
+er nach, ob es Neues gibt (`einsatz-update-pruefen.timer`). Beauftragen darf
+nur ein Admin, dessen Sitzung mit zweitem Faktor entstand; jeder Auftrag steht
+im Systemprotokoll, jedes Protokoll zusätzlich in
+`/var/log/einsatz-update.log`. Von Hand geht dasselbe mit
+`sudo /opt/einsatz/deploy/aktualisieren.sh jetzt`.
+
+Vor einem Update die Hinweise unten lesen: Manche Updates gehören nicht in
+einen laufenden Einsatz.
+
+### Hinweise zu einzelnen Updates
+
+- **Updates aus dem Admin (Migration `075_app_update.sql`):** Dieses Update
+  noch von Hand einspielen (siehe oben), danach einmal
+  `sudo bash deploy/update-dienst-einrichten.sh` und
+  `docker compose -f compose.prod.yaml up -d --wait`. Ohne den Dienst zeigt die
+  Seite „Aktualisierung“ nur, dass er fehlt; sonst ändert sich nichts.
 - **Eigene Dienste für Migration und Sicherung (`compose.prod.yaml`):** Der
   Server bekommt `MIGRATION_DATABASE_URL`, `ADMIN_USERNAME` und
   `ADMIN_PASSWORD` nicht mehr; Migration und Seed laufen im Dienst `migrate`,

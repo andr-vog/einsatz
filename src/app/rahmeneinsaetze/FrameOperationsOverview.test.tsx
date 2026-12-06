@@ -144,6 +144,28 @@ describe("FrameOperationsOverview", () => {
     expect(screen.queryByRole("link", { name: "Einstellungen" })).toBeNull();
   });
 
+  it("links admins, and only admins, to the Aktualisierung", () => {
+    const { unmount } = render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        isAdmin
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Aktualisierung" }),
+    ).toHaveAttribute("href", "/admin/aktualisierung");
+    unmount();
+    render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        canLead
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Aktualisierung" })).toBeNull();
+  });
+
   it("links admins, and only admins, to the Systemprotokoll", () => {
     const { unmount } = render(
       <FrameOperationsOverview
