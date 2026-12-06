@@ -167,7 +167,7 @@ Einrichtung einer Authenticator-App.
 | `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`, in Produktion nur `https`. Standard `https://<WEBAUTHN_RP_ID>`. |
 | `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
 | `SMTP_HOST`        | Optional. Mailserver für den Versand des Archivs, nur der Name (z. B. `smtp.example.org`). Ohne SMTP-Angaben fehlt der Versand, alles andere geht; eine halbe Konfiguration hält den Server nicht an, das Log und die Übersicht (für Admins) sagen, was fehlt. |
-| `SMTP_PORT`        | Optional, Standard `587` mit STARTTLS (Pflicht: ohne TLS verschickt die App nichts). `465` heißt TLS von Anfang an. Hetzner Cloud sperrt ausgehend 25 und 465, also dort 587. |
+| `SMTP_PORT`        | Optional, Standard `587` mit STARTTLS (Pflicht: ohne TLS verschickt die App nichts). `465` und `2465` heißen TLS von Anfang an, jeder andere Port STARTTLS. Hetzner Cloud sperrt ausgehend 25 und 465, dort also 587 oder die Ausweichports des Anbieters (Scaleway TEM: `2465` mit TLS, `2587` mit STARTTLS). |
 | `SMTP_USER`, `SMTP_PASSWORD` | Optional. Anmeldung am Mailserver, beide oder keiner. |
 | `SMTP_FROM`        | Absender, nötig mit `SMTP_HOST`: `lage@example.org` oder `Lageführung <lage@example.org>`. |
 

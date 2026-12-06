@@ -37,7 +37,7 @@ export const SERVICE_KEYS = {
   },
   SMTP_HOST: { label: "SMTP-Server", service: "E-Mail", secret: false },
   SMTP_PORT: {
-    label: "SMTP-Port (587 oder 465)",
+    label: "SMTP-Port (587, 465 oder 2465)",
     service: "E-Mail",
     secret: false,
   },

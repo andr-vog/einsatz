@@ -4,7 +4,7 @@ import { serviceKey } from "@/server/settings/service-keys";
 export interface SmtpConfig {
   host: string;
   port: number;
-  /** Port 465: TLS von Anfang an; sonst STARTTLS, und zwar Pflicht. */
+  /** Port 465 oder 2465: TLS von Anfang an; sonst STARTTLS, und zwar Pflicht. */
   secure: boolean;
   auth: { user: string; pass: string } | null;
   /** Absender, „adresse@example.org“ oder „Name <adresse@example.org>“. */
@@ -12,7 +12,11 @@ export interface SmtpConfig {
 }
 
 const DEFAULT_PORT = 587;
-const IMPLICIT_TLS_PORT = 465;
+/**
+ * Ports mit TLS von Anfang an: 465 und der Ausweichport 2465, den Anbieter wie
+ * Scaleway anbieten, weil Hoster (etwa Hetzner Cloud) ausgehend 465 sperren.
+ */
+const IMPLICIT_TLS_PORTS = new Set([465, 2465]);
 
 /**
  * Liest den SMTP-Zugang aus der Umgebung bzw. den Einstellungen (Umgebung
@@ -46,7 +50,7 @@ export function smtpConfig(): SmtpConfig | null {
   return {
     host,
     port: portNumber,
-    secure: portNumber === IMPLICIT_TLS_PORT,
+    secure: IMPLICIT_TLS_PORTS.has(portNumber),
     auth: user ? { user, pass } : null,
     from,
   };
@@ -89,7 +93,7 @@ export function smtpPortProblem(port: string): string | null {
   const number = Number(port);
   return /^\d{1,5}$/.test(port) && number >= 1 && number <= 65535
     ? null
-    : "SMTP_PORT ist eine Zahl von 1 bis 65535 (meist 587 oder 465).";
+    : "SMTP_PORT ist eine Zahl von 1 bis 65535 (meist 587 oder 465, bei Hetzner 587, 2587 oder 2465).";
 }
 
 export function smtpFromProblem(from: string): string | null {
