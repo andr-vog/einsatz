@@ -105,6 +105,18 @@ async function main() {
       },
       { name: "BR Süd", stays: [] },
     ],
+    tracks: ["Rotkreuz Steinheim 83-1", "Florian Steinheim 1/44"].map(
+      (label, n) => ({
+        mapSymbolId: `symbol-${n}`,
+        traccarDeviceId: n + 7,
+        label,
+        points: Array.from({ length: 50 }, (_, i) => ({
+          lat: 48.96 + n * 0.01 + 0.001 * Math.sin(i / 5),
+          lng: 9.27 + i * 0.001,
+          at: at(i * 2),
+        })),
+      }),
+    ),
     log: Array.from({ length: 30 }, (_, i) => ({
       occurredAt: at(i * 10),
       actor: i % 2 ? "anna" : null,
