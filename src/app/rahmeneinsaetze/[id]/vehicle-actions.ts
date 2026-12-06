@@ -3,11 +3,13 @@
 import type { ActionResult } from "@/app/action-result";
 import type { Crew } from "@/masterdata/master-data";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
+import type { ForeignVehicleInput } from "@/server/vehicles/frame-operation-vehicles";
 import {
   acknowledgeSpeechRequest,
   addVehicleToSingleIncident,
   assignVehicle,
   createVehicleSymbol,
+  deployForeignVehicleDirect,
   deployVehicle,
   linkVehicleSymbol,
   releaseVehicle,
@@ -30,6 +32,27 @@ export async function deployVehicleAction(
       await deployVehicle(db, {
         frameOperationId,
         vehicleId,
+        actor: user.username,
+      });
+      return frameOperationId;
+    },
+  );
+}
+
+/**
+ * Setzt ein Fremdfahrzeug nur für diesen Rahmeneinsatz ein, ohne Stammdaten;
+ * im Einzeleinsatz gleich in seinen Einsatz (Führung, Admin).
+ */
+export async function deployForeignVehicleAction(
+  frameOperationId: string,
+  vehicle: ForeignVehicleInput,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    { right: "einsätze-führen", frameOperation: frameOperationId },
+    async (db, user) => {
+      await deployForeignVehicleDirect(db, {
+        frameOperationId,
+        vehicle,
         actor: user.username,
       });
       return frameOperationId;

@@ -70,6 +70,7 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(memberActions),
   ...Object.values(roomDeviceActions),
   vehicleActions.deployVehicleAction,
+  vehicleActions.deployForeignVehicleAction,
   vehicleActions.releaseVehicleAction,
   vehicleActions.addVehicleToSingleIncidentAction,
   vehicleActions.removeVehicleFromSingleIncidentAction,

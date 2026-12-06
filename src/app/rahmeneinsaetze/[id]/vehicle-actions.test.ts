@@ -52,6 +52,7 @@ const {
   removeVehicleFromSingleIncidentAction,
   assignVehicleAction,
   createVehicleSymbolAction,
+  deployForeignVehicleAction,
   deployVehicleAction,
   linkVehicleSymbolAction,
   releaseVehicleAction,
@@ -60,6 +61,14 @@ const {
   setVehicleCrewAction,
   setVehicleStatusAction,
 } = actions;
+
+const FOREIGN = {
+  callSign: "Florian Remseck 1/83-1",
+  vehicleType: "HLF",
+  organizationalUnitName: "FF Remseck",
+  composition: null,
+  crew: { leaders: 1, subLeaders: 1, crew: 7 },
+};
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -76,6 +85,7 @@ expectEveryActionRequiresLogin(actions, {
   actAs,
   leadOnly: [
     "deployVehicleAction",
+    "deployForeignVehicleAction",
     "releaseVehicleAction",
     "addVehicleToSingleIncidentAction",
     "removeVehicleFromSingleIncidentAction",
@@ -100,6 +110,41 @@ expectBadCallsRejected(
             f.frameOperationId,
             "00000000-0000-0000-0000-000000000099",
           ),
+      ),
+    ],
+    deployForeignVehicleAction: [
+      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
+        deployForeignVehicleAction(NOT_A_UUID, FOREIGN),
+      ),
+      rejects("no Funkrufname", "Der Funkrufname fehlt.", (f) =>
+        deployForeignVehicleAction(f.frameOperationId, {
+          ...FOREIGN,
+          callSign: " ",
+        }),
+      ),
+      rejects("no Fahrzeugart", "Die Fahrzeugart fehlt.", (f) =>
+        deployForeignVehicleAction(f.frameOperationId, {
+          ...FOREIGN,
+          vehicleType: "",
+        }),
+      ),
+      rejects("no vehicle at all", "Ungültiges Fremdfahrzeug.", (f) =>
+        deployForeignVehicleAction(f.frameOperationId, null as never),
+      ),
+      rejects(
+        "a bad Besatzung",
+        "Die Besatzung muss aus ganzen Zahlen von 0 bis 99 bestehen.",
+        (f) =>
+          deployForeignVehicleAction(f.frameOperationId, {
+            ...FOREIGN,
+            crew: "1/1/7" as never,
+          }),
+      ),
+      rejects("a bad Zeichen", "Ungültige Zeichen-Komposition.", (f) =>
+        deployForeignVehicleAction(f.frameOperationId, {
+          ...FOREIGN,
+          composition: { unbekannt: "x" } as never,
+        }),
       ),
     ],
     releaseVehicleAction: [
@@ -246,6 +291,7 @@ expectForeignObjectsRejected(
   actions,
   {
     deployVehicleAction: "takes the Rahmeneinsatz-ID and Stammdaten",
+    deployForeignVehicleAction: "takes only the Rahmeneinsatz-ID",
     releaseVehicleAction: "takes no Rahmeneinsatz-ID",
     setVehicleStatusAction: "takes no Rahmeneinsatz-ID",
     requestSpeechAction: "takes no Rahmeneinsatz-ID",
@@ -263,6 +309,33 @@ expectForeignObjectsRejected(
 );
 
 describe("vehicle actions", () => {
+  it("deploys a Fremdfahrzeug in the name of the logged-in user and tells the open views", async () => {
+    state.token = await signInAs(db(), "anna", "fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+
+    const { events } = await liveEventsFor(op.id, async () => {
+      expect(await deployForeignVehicleAction(op.id, FOREIGN)).toEqual({});
+    });
+
+    expect(events).toBe(1);
+    expect(await listFrameOperationVehicles(db(), op.id)).toMatchObject([
+      { vehicleId: null, callSign: "Florian Remseck 1/83-1" },
+    ]);
+    expect(
+      (await listEntries(db(), op.id))
+        .filter((e) => e.type.startsWith("fahrzeug"))
+        .map((e) => [e.text, e.author]),
+    ).toEqual([
+      [
+        "Florian Remseck 1/83-1 (HLF, FF Remseck) als Fremdfahrzeug eingesetzt",
+        "anna",
+      ],
+    ]);
+  });
+
   it("deploys and releases a vehicle in the name of the logged-in user and tells the open views", async () => {
     state.token = await signInAs(db(), "anna", "fuehrung");
     const op = await insertFrameOperation(db(), {

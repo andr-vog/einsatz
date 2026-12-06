@@ -133,6 +133,7 @@ import {
   addVehicleToSingleIncidentAction,
   assignVehicleAction,
   createVehicleSymbolAction,
+  deployForeignVehicleAction,
   deployVehicleAction,
   linkVehicleSymbolAction,
   releaseVehicleAction,
@@ -336,6 +337,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     mapSymbolId: v.mapSymbolId,
     incidentId: v.incidentId,
     stagingRoomName: roomOfVehicle.get(v.id) ?? null,
+    foreign: v.vehicleId === null,
   }));
   const incidentEntries = await listIncidentEntriesOf(db, frameOperation.id);
   const incidents = (await listIncidents(db, frameOperation.id)).map((i) => ({
@@ -361,6 +363,18 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     canLead && frameOperation.status !== "closed"
       ? await listDeployableVehicles(db, frameOperation.id)
       : null;
+  // Fremdfahrzeuge (ohne Stammdaten) setzt ein, wer auch sonst einsetzt;
+  // Fahrzeugarten und Gliederungen sind nur Vorschläge.
+  const foreign = deployable
+    ? await (async () => {
+        const choices = await arrivalChoices(db);
+        return {
+          vehicleTypes: choices.vehicleTypes,
+          organizationalUnitNames: choices.organizationalUnitNames,
+          onDeploy: deployForeignVehicleAction.bind(null, frameOperation.id),
+        };
+      })()
+    : null;
   const archive =
     frameOperation.status === "closed"
       ? await getArchiveInfo(db, frameOperation.id)
@@ -523,6 +537,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       vehicles={{
         vehicles,
         deployable,
+        foreign,
         canLead,
         onDeploy: (single
           ? addVehicleToSingleIncidentAction

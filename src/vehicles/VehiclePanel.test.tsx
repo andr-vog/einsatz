@@ -374,6 +374,60 @@ describe("VehiclePanel", () => {
     expect(props.onDeploy).toHaveBeenCalledWith("v9");
   });
 
+  it("deploys a Fremdfahrzeug entered in a dialog", async () => {
+    const onDeploy = ok();
+    setup({
+      foreign: {
+        vehicleTypes: ["RTW"],
+        organizationalUnitNames: [],
+        onDeploy,
+      },
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Fremdfahrzeug einsetzen" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Fremdfahrzeug einsetzen",
+    });
+    await userEvent.type(
+      within(dialog).getByLabelText("Funkrufname"),
+      "Florian Remseck 1/83-1",
+    );
+    await userEvent.type(
+      within(dialog).getByRole("combobox", { name: "Fahrzeugart" }),
+      "HLF",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Einsetzen" }),
+    );
+    expect(onDeploy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        callSign: "Florian Remseck 1/83-1",
+        vehicleType: "HLF",
+      }),
+    );
+  });
+
+  it("names the Fremdfahrzeug button of an Einzeleinsatz", () => {
+    setup({
+      singleIncident: true,
+      foreign: {
+        vehicleTypes: [],
+        organizationalUnitNames: [],
+        onDeploy: ok(),
+      },
+    });
+    expect(
+      screen.getByRole("button", { name: "Fremdfahrzeug hinzufügen" }),
+    ).toBeVisible();
+  });
+
+  it("marks a Fremdfahrzeug", () => {
+    setup({ vehicles: [{ ...RTW, callSign: "Akkon 1", foreign: true }, KTW] });
+    expect(within(row("Akkon 1")).getByText("Fremd")).toBeVisible();
+    expect(within(row("RK 85/1")).queryByText("Fremd")).toBeNull();
+  });
+
   it("marks a vehicle deployed in another open Rahmeneinsatz, and still deploys it", async () => {
     const props = setup();
     await userEvent.click(
@@ -579,6 +633,22 @@ describe("VehiclePanel", () => {
     expect(
       screen.getByText(
         "Noch kein Fahrzeug eingesetzt. Mit „Fahrzeug einsetzen“ eines aus den Stammdaten einsetzen.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("names the Fremdfahrzeug button in the hint when it is offered", () => {
+    setup({
+      vehicles: [],
+      foreign: {
+        vehicleTypes: [],
+        organizationalUnitNames: [],
+        onDeploy: ok(),
+      },
+    });
+    expect(
+      screen.getByText(
+        "Noch kein Fahrzeug eingesetzt. Mit „Fahrzeug einsetzen“ eines aus den Stammdaten einsetzen, mit „Fremdfahrzeug einsetzen“ eines anderer Einheiten nur für diesen Einsatz.",
       ),
     ).toBeVisible();
   });
