@@ -244,6 +244,30 @@ describe("checkTestFiles: route handlers", () => {
   });
 });
 
+describe("checkTestFiles: the public health route", () => {
+  it("requires expectPublicRoute for the health route, not the login", () => {
+    expect(
+      check({
+        "src/app/gesund/route.ts": "export async function GET() {}",
+        "src/app/gesund/route.test.ts": "expectRouteRequiresLogin(route, {});",
+      }),
+    ).toEqual([
+      `src/app/gesund/route.ts: its test file src/app/gesund/route.test.ts does not call expectPublicRoute (${ROUTE_CHECKS})`,
+    ]);
+  });
+
+  it("accepts expectPublicRoute for no other route", () => {
+    expect(
+      check({
+        "src/app/x/route.ts": "export async function GET() {}",
+        "src/app/x/route.test.ts": "expectPublicRoute(route, {});",
+      }),
+    ).toEqual([
+      `src/app/x/route.ts: its test file src/app/x/route.test.ts does not call expectRouteRequiresLogin (${ROUTE_CHECKS})`,
+    ]);
+  });
+});
+
 describe("checkTestFiles: pages", () => {
   it("requires a test file", () => {
     expect(check({ "src/app/x/page.tsx": "" })).toEqual([

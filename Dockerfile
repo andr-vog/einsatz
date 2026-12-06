@@ -31,10 +31,11 @@ RUN chmod +x docker-entrypoint.sh \
 EXPOSE 3000
 ENV PORT=3000 HOSTNAME=0.0.0.0 UPLOADS_DIR=/data/uploads BACKUP_DIR=/data/backups \
   PATIENT_KEY_DIR=/data/patient-keys
-# Gesund erst, wenn nach Migration und Seed der Server antwortet; darauf wartet
+# Gesund erst, wenn nach Migration und Seed der Server antwortet und die
+# Datenbank erreicht (/gesund); darauf wartet
 # `docker compose up --wait`.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:3000/login || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/gesund || exit 1
 # Commit, aus dem das Image gebaut ist; der Update-Dienst gibt ihn mit
 # (compose.prod.yaml). Erst hier, damit er den Cache davor nicht bricht.
 ARG EINSATZ_VERSION=

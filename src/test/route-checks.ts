@@ -65,6 +65,29 @@ export function expectRouteRequiresLogin(
   });
 }
 
+/**
+ * Registers tests that `calls` names exactly the methods `route` exports, and
+ * that each method answers a caller without session or token: neither a
+ * redirect to the login nor 401 or 403. Only for the routes the test layout
+ * lets be public (`src/test/test-files.ts`).
+ */
+export function expectPublicRoute(
+  route: RouteModule,
+  calls: Partial<Record<Method, { send: () => Promise<Response> }>>,
+): void {
+  describe("public", () => {
+    itNamesEveryMethod(route, calls);
+
+    for (const [method, { send }] of entries(calls)) {
+      it(`answers ${method} from an anonymous caller`, async () => {
+        const answer = await answerOf(send);
+        expect(answer).not.toHaveProperty("redirectTo");
+        expect([401, 403]).not.toContain((answer as { status: number }).status);
+      });
+    }
+  });
+}
+
 /** How to send a request to one method with a given link token. */
 export interface TokenCall {
   send: (token: string) => Promise<Response>;

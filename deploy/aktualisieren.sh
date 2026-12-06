@@ -21,6 +21,11 @@
 #   update/status/   schreibt nur der Dienst (root), die App liest es
 #   update/auftrag/  schreibt nur die App (UID 1000); der Dienst liest daraus
 #                    nur eine kurze Zeile und prüft sie selbst.
+#
+# Steht in /etc/einsatz/ueberwachung.env eine Ping-URL HC_UPDATE (siehe
+# deploy/ueberwachen.sh), meldet der Dienst dorthin: nach jedem stündlichen
+# Blick auf main, ob das letzte Update gelang, und ein gescheitertes Update
+# sofort. Hängt ein Update oder läuft der Timer nicht, bleibt die Meldung aus.
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -28,6 +33,7 @@ STATUS_DIR="$APP_DIR/update/status"
 ORDER_DIR="$APP_DIR/update/auftrag"
 LOCK_FILE="${LOCK_FILE:-/run/einsatz-update.lock}"
 HISTORY_LOG="${HISTORY_LOG:-/var/log/einsatz-update.log}"
+MONITOR_CONF="${MONITOR_CONF:-/etc/einsatz/ueberwachung.env}"
 BRANCH="main"
 COMPOSE=(docker compose -f compose.prod.yaml)
 
@@ -62,6 +68,20 @@ set_state() {
   mv -f "$tmp" "$STATUS_DIR/stand"
 }
 
+# Meldet an healthchecks.io: report [fail] TEXT. Ohne HC_UPDATE oder wenn
+# healthchecks.io nicht antwortet, geschieht nichts; ein Update hält das nie auf.
+report() {
+  local url suffix=""
+  [ -r "$MONITOR_CONF" ] || return 0
+  url="$(sed -n 's/^HC_UPDATE=//p' "$MONITOR_CONF" | tail -n 1)"
+  [[ "$url" =~ ^https?://[A-Za-z0-9./_:-]+$ ]] || return 0
+  if [ "$1" = fail ]; then
+    suffix=/fail
+    shift
+  fi
+  curl -fsS -m 10 --retry 2 -o /dev/null --data-raw "$1" "$url$suffix" || true
+}
+
 # Commit, aus dem das laufende Image gebaut ist (leer, wenn unbekannt).
 image_version() {
   docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' einsatz/app:latest 2>/dev/null |
@@ -77,12 +97,12 @@ restore_image() {
 
 # Holt main und schreibt, welche Commits neu sind.
 check() {
-  git_ fetch --quiet origin "$BRANCH"
+  git_ fetch --quiet origin "$BRANCH" || return 1
   local head latest tmp
-  head="$(git_ rev-parse HEAD)"
-  latest="$(git_ rev-parse "origin/$BRANCH")"
+  head="$(git_ rev-parse HEAD)" || return 1
+  latest="$(git_ rev-parse "origin/$BRANCH")" || return 1
   tmp="$(mktemp "$STATUS_DIR/.neu.XXXXXX")"
-  git_ log --max-count=100 --format='%H%x09%cI%x09%s' "$head..$latest" > "$tmp"
+  git_ log --max-count=100 --format='%H%x09%cI%x09%s' "$head..$latest" > "$tmp" || return 1
   chmod 644 "$tmp"
   mv -f "$tmp" "$STATUS_DIR/neu.tsv"
   set_state dienst=1 "geprueft=$(now)" "ausgecheckt=$head" "neueste=$latest"
@@ -91,6 +111,7 @@ check() {
 fail() {
   echo "FEHLER: $1"
   set_state lauf=fehler "lauf_ende=$(now)" "lauf_meldung=$1"
+  report fail "Update gescheitert: $1"
   exit 1
 }
 
@@ -158,6 +179,7 @@ update_to() {
   docker builder prune -f --filter until=168h >/dev/null || true
   check || true
   set_state lauf=ok "lauf_ende=$(now)" "lauf_meldung=Aktualisiert auf $(git_ rev-parse --short "$target")"
+  report "Aktualisiert auf $(git_ rev-parse --short "$target")"
   echo "==> $(now): Fertig"
 }
 
@@ -196,7 +218,17 @@ main() {
       # abgebrochen: Hält niemand die Sperre, läuft keins.
       [ "${STATE[lauf]:-}" = laeuft ] &&
         set_state lauf=fehler "lauf_ende=$(now)" "lauf_meldung=Abgebrochen (Dienst oder Server neu gestartet)"
-      check
+      if ! check; then
+        report fail "Blick auf main gescheitert (git fetch); siehe journalctl -u einsatz-update-pruefen"
+        exit 1
+      fi
+      # Solange das letzte Update gescheitert ist, bleibt der Check rot; grün
+      # wird er erst mit einem gelungenen Update.
+      if [ "${STATE[lauf]:-}" = fehler ]; then
+        report fail "Letztes Update gescheitert (${STATE[lauf_ende]:-}): ${STATE[lauf_meldung]:-}"
+      else
+        report "Geprüft; ausgecheckt ${STATE[ausgecheckt]:0:7}, neueste ${STATE[neueste]:0:7}"
+      fi
       ;;
     auftrag)
       flock -w 3600 9

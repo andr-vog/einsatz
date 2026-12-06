@@ -192,15 +192,17 @@ function actionChecks(source: string): RequiredChecks {
 function routeChecks(source: string, content: string): RequiredChecks {
   const helpers = [
     [
-      tokenArea(source)
-        ? "expectRouteRequiresToken"
-        : source.startsWith(ROOM_AREA)
-          ? "expectRouteRequiresRoomDevice"
-          : source.startsWith(PATIENT_AREA)
-            ? "expectRouteRequiresPatientDevice"
-            : source.startsWith(MOBILE_AREA)
-              ? "expectRouteRequiresEinsatzleiterMobil"
-              : "expectRouteRequiresLogin",
+      PUBLIC_ROUTES.includes(source)
+        ? "expectPublicRoute"
+        : tokenArea(source)
+          ? "expectRouteRequiresToken"
+          : source.startsWith(ROOM_AREA)
+            ? "expectRouteRequiresRoomDevice"
+            : source.startsWith(PATIENT_AREA)
+              ? "expectRouteRequiresPatientDevice"
+              : source.startsWith(MOBILE_AREA)
+                ? "expectRouteRequiresEinsatzleiterMobil"
+                : "expectRouteRequiresLogin",
     ],
   ];
   if (hasObjectIdInPath(source)) helpers.push(["expectNonUuidObjectIdRefused"]);
@@ -277,6 +279,13 @@ function pageChecks(source: string): RequiredChecks {
 }
 
 const ADMIN_AREA = "src/app/admin/";
+
+/**
+ * The only routes anyone may call without a login: the health check, which
+ * the container and the monitoring ask (README, „Erreichbarkeit
+ * überwachen“).
+ */
+const PUBLIC_ROUTES = ["src/app/gesund/route.ts"];
 
 /** Pages, routes and actions of the Raumgerät (Spezifikation 19), not of a user. */
 const ROOM_AREA = "src/app/raum/";
