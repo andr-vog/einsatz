@@ -87,7 +87,6 @@ export function MemberPanel({
             onChange={setChosen}
             searchable
             nothingFoundMessage="Kein Nutzer gefunden"
-            comboboxProps={{ withinPortal: false }}
             disabled={options.length === 0}
             style={{ flex: 1 }}
           />

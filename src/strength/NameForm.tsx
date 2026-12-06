@@ -61,7 +61,6 @@ export function NameForm({
             value={kind}
             onChange={(value) => value && setKind(value as StationKind)}
             allowDeselect={false}
-            comboboxProps={{ withinPortal: false }}
           />
         )}
         <Group gap="xs">

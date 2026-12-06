@@ -344,7 +344,6 @@ export function IncidentList(
             ]}
             value={filter}
             onChange={(value) => setSectionFilter(value ?? ALL_SECTIONS)}
-            comboboxProps={{ withinPortal: false }}
             style={{ flex: 1, minWidth: 140 }}
           />
           <Switch
@@ -848,7 +847,6 @@ function AssignSelect({
       value={null}
       disabled={busy}
       onChange={(value) => value && onAssign(value)}
-      comboboxProps={{ withinPortal: false }}
     />
   );
 }

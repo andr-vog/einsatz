@@ -130,7 +130,6 @@ export function VehicleForm({
         value={vehicleType}
         onChange={(value) => value && setVehicleType(value)}
         allowDeselect={false}
-        comboboxProps={{ withinPortal: false }}
       />
       <Select
         label="Gliederung"
@@ -139,7 +138,6 @@ export function VehicleForm({
         value={unitId}
         onChange={setUnitId}
         clearable
-        comboboxProps={{ withinPortal: false }}
       />
       <Group grow>
         {CREW_FIELDS.map(([key, label]) => (
@@ -194,7 +192,6 @@ export function VehicleForm({
           clearable
           searchable
           nothingFoundMessage="Kein Gerät gefunden"
-          comboboxProps={{ withinPortal: false }}
         />
       ) : (
         <Text size="sm" c="dimmed">

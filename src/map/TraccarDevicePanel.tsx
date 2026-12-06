@@ -81,7 +81,6 @@ export function TraccarDevicePanel({
         disabled={change.busy}
         searchable
         nothingFoundMessage="Kein Gerät gefunden"
-        comboboxProps={{ withinPortal: false }}
       />
       <ErrorAlert
         error={loading.error}
