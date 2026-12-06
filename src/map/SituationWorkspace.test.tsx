@@ -77,6 +77,25 @@ const shortHelp = async (testId = "desktop-header") => {
 };
 
 describe("SituationWorkspace", () => {
+  it("registers the service worker of the offline mode for the Rahmeneinsätze", async () => {
+    const register = vi.fn(async () => ({}));
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: { register },
+      configurable: true,
+    });
+    try {
+      renderWorkspace();
+      await waitFor(() =>
+        expect(register).toHaveBeenCalledWith("/sw.js", {
+          scope: "/rahmeneinsaetze/",
+          updateViaCache: "none",
+        }),
+      );
+    } finally {
+      Reflect.deleteProperty(navigator, "serviceWorker");
+    }
+  });
+
   it("hands the shell the frame operation, its view links and the live connection", async () => {
     let fire: () => void = () => {};
     const eventsHook = vi.fn((_url: string, onChanged: () => void) => {

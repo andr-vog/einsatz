@@ -30,6 +30,7 @@ import {
   type NewSingleIncident,
   NewSingleIncidentForm,
 } from "@/incidents/NewSingleIncidentForm";
+import { confirmLogout } from "@/offline/service-worker";
 import type {
   FrameOperationKind,
   FrameOperationStatus,
@@ -278,7 +279,13 @@ export function FrameOperationsOverview({
           <Anchor component={Link} href="/account" size="sm">
             Konto
           </Anchor>
-          <Button variant="subtle" size="sm" onClick={() => onLogout()}>
+          <Button
+            variant="subtle"
+            size="sm"
+            onClick={() => {
+              if (confirmLogout()) void onLogout();
+            }}
+          >
             Abmelden
           </Button>
           {canLead && createSingleAction && locateSite && (

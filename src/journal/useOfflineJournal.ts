@@ -15,6 +15,14 @@ import {
   syncQueue,
 } from "./offline-queue";
 
+/**
+ * So lange wartet ein neuer Eintrag auf die Antwort des Servers, bevor er in
+ * die Warteschlange geht: Steht das WLAN im ELW, aber dahinter fehlt das
+ * Internet, meldet der Browser „online“, und der Aufruf hängt. Kommt die
+ * Antwort doch noch, verdoppelt der Nachversand nichts (gleiche Kennung).
+ */
+export const SEND_TIMEOUT_MS = 10_000;
+
 /** So oft versucht ein ETB mit wartenden Einträgen es erneut, solange es offen ist. */
 export const RETRY_MS = 20_000;
 
@@ -82,10 +90,16 @@ export function useOfflineJournal(
       return { queued: true };
     };
     if (!navigator.onLine) return wait();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("timeout")), SEND_TIMEOUT_MS);
+    });
     try {
-      return await onAdd(content, device);
+      return await Promise.race([onAdd(content, device), timeout]);
     } catch {
       return wait();
+    } finally {
+      clearTimeout(timer);
     }
   };
 

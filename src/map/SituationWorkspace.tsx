@@ -39,6 +39,7 @@ import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
 import type { AddJournalEntry } from "@/journal/useOfflineJournal";
+import { registerServiceWorker } from "@/offline/service-worker";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 import type { GeoHit } from "@/server/geocoder/geocoder";
 import { StagingPanel, type StagingPanelProps } from "@/staging/StagingPanel";
@@ -313,6 +314,10 @@ export function SituationWorkspace({
     () => router.refresh(),
   );
   useEffect(() => closeLageansichtNotifications, []);
+  // Offline-Modus: Diese Lageansicht und ihre Kacheln bleiben ohne Netz da.
+  useEffect(() => {
+    void registerServiceWorker();
+  }, []);
   const uploads = useUploads(frameOperationId);
   const {
     isDesktop,

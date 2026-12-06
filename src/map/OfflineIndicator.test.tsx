@@ -29,7 +29,10 @@ describe("OfflineIndicator", () => {
   });
 
   it("says since when it is offline and how many entries wait, and explains it", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-06T13:32:00Z") });
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-12-06T13:32:00Z"),
+    });
     act(() => enqueue(queued("a")));
     act(() => enqueue(queued("b")));
     render(<OfflineIndicator connected={false} />);

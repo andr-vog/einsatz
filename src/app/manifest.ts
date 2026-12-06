@@ -1,7 +1,10 @@
 import type { MetadataRoute } from "next";
 import { PRIMARY_COLOR } from "./theme";
 
-/** Minimales Web-App-Manifest: installierbar, Vollbild, Icon – ohne Offline-Caching. */
+/**
+ * Minimales Web-App-Manifest: installierbar, Vollbild, Icon. Den Offline-Modus
+ * trägt der Service Worker (`public/sw.js`), nur für die Rahmeneinsätze.
+ */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Lageführung",

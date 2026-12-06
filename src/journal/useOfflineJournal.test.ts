@@ -2,7 +2,11 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EntryContent } from "./entry-route";
 import { clearOfflineQueue, queuedEntries } from "./offline-queue";
-import { RETRY_MS, useOfflineJournal } from "./useOfflineJournal";
+import {
+  RETRY_MS,
+  SEND_TIMEOUT_MS,
+  useOfflineJournal,
+} from "./useOfflineJournal";
 
 const CONTENT: EntryContent = {
   text: "Deich hält",
@@ -112,6 +116,25 @@ describe("useOfflineJournal", () => {
 
     await waitFor(() => expect(result.current.waiting).toEqual([]));
     expect(onAdd).toHaveBeenCalledTimes(3);
+  });
+
+  it("queues an entry the server does not answer in time (network without internet)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onAdd = vi.fn(() => new Promise<object>(() => {}));
+    const { result } = renderHook(() =>
+      useOfflineJournal("op-1", "anna", onAdd),
+    );
+
+    let added: Promise<unknown> = Promise.resolve();
+    act(() => {
+      added = result.current.add(CONTENT);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+    });
+
+    expect(await added).toEqual({ queued: true });
+    expect(queuedEntries()).toHaveLength(1);
   });
 
   it("shows only the entries of its own ETB and discards one on request", async () => {
