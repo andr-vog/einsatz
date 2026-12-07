@@ -271,7 +271,7 @@ describe("checkTestFiles: the public health route", () => {
 describe("checkTestFiles: pages", () => {
   it("requires a test file", () => {
     expect(check({ "src/app/x/page.tsx": "" })).toEqual([
-      `src/app/x/page.tsx: no test file - create src/app/x/page.test.tsx calling expectPageRequiresLogin or expectPageForEinsatzleiterMobil or expectPageRequiresLoginChallenge or expectPublicPage (${PAGE_CHECKS})`,
+      `src/app/x/page.tsx: no test file - create src/app/x/page.test.tsx calling expectPageRequiresLogin or expectPageForMobileView or expectPageRequiresLoginChallenge or expectPublicPage (${PAGE_CHECKS})`,
     ]);
   });
 
@@ -293,7 +293,7 @@ describe("checkTestFiles: pages", () => {
         "src/app/x/page.test.tsx": "it('renders', () => {});",
       }),
     ).toEqual([
-      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPageForEinsatzleiterMobil or expectPageRequiresLoginChallenge or expectPublicPage (${PAGE_CHECKS})`,
+      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPageForMobileView or expectPageRequiresLoginChallenge or expectPublicPage (${PAGE_CHECKS})`,
     ]);
   });
 
@@ -305,7 +305,7 @@ describe("checkTestFiles: pages", () => {
           "// expectPageRequiresLogin(Page, { actAs });\n/* expectPublicPage(Page); */",
       }),
     ).toEqual([
-      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPageForEinsatzleiterMobil or expectPageRequiresLoginChallenge or expectPublicPage (${PAGE_CHECKS})`,
+      `src/app/x/page.tsx: its test file src/app/x/page.test.tsx does not call expectPageRequiresLogin or expectPageForMobileView or expectPageRequiresLoginChallenge or expectPublicPage (${PAGE_CHECKS})`,
     ]);
   });
 
@@ -415,8 +415,8 @@ describe("checkTestFiles: pages", () => {
           "expectRouteRequiresLogin(route, {});",
       }),
     ).toEqual([
-      `src/app/m/page.tsx: its test file src/app/m/page.test.ts does not call expectPageForEinsatzleiterMobil (${PAGE_CHECKS})`,
-      `src/app/m/[id]/events/route.ts: its test file src/app/m/[id]/events/route.test.ts does not call expectRouteRequiresEinsatzleiterMobil (${ROUTE_CHECKS})`,
+      `src/app/m/page.tsx: its test file src/app/m/page.test.ts does not call expectPageForMobileView (${PAGE_CHECKS})`,
+      `src/app/m/[id]/events/route.ts: its test file src/app/m/[id]/events/route.test.ts does not call expectRouteRequiresMobileView (${ROUTE_CHECKS})`,
     ]);
   });
 
@@ -425,10 +425,10 @@ describe("checkTestFiles: pages", () => {
       check({
         "src/app/m/page.tsx": "",
         "src/app/m/page.test.ts":
-          "expectPageForEinsatzleiterMobil(Page, { actAs });\nexpectPublicPage(Page);",
+          "expectPageForMobileView(Page, { actAs });\nexpectPublicPage(Page);",
         "src/app/m/[id]/events/route.ts": "",
         "src/app/m/[id]/events/route.test.ts":
-          "expectRouteRequiresEinsatzleiterMobil(route, {}, { actAs });",
+          "expectRouteRequiresMobileView(route, {}, { actAs });",
       }),
     ).toEqual([
       `src/app/m/page.tsx: its test file src/app/m/page.test.ts declares the page public with expectPublicPage, but a page under src/app/m/ cannot be public - remove that call (${PAGE_CHECKS})`,

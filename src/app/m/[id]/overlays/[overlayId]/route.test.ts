@@ -27,7 +27,7 @@ import { snapshotDb } from "@/test/db-snapshot";
 import { PLACEMENT } from "@/test/frame-operation-fixture";
 import {
   expectNonUuidObjectIdRefused,
-  expectRouteRequiresEinsatzleiterMobil,
+  expectRouteRequiresMobileView,
 } from "@/test/route-checks";
 import { signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
@@ -53,7 +53,7 @@ beforeEach(async () => {
   frameOperationId = (await aFrameOperation("Lage")).id;
 });
 
-expectRouteRequiresEinsatzleiterMobil(
+expectRouteRequiresMobileView(
   route,
   { GET: { send: () => get(randomUUID()) } },
   { actAs },

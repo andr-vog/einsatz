@@ -178,6 +178,18 @@ function Entry({
               Lage öffnen
             </Button>
           )}
+          {assignment.place === "fuehrung" && (
+            <Anchor
+              component={Link}
+              href={`/m/${entry.frameOperationId}`}
+              size="sm"
+              ta="center"
+              display="block"
+              mt="xs"
+            >
+              Nur ansehen: Lageüberblick fürs Handy
+            </Anchor>
+          )}
           {uhs?.open && (
             <Button
               component={Link}

@@ -1,4 +1,9 @@
+import {
+  mayWorkInFrameOperation,
+  visibleFrameOperationIds,
+} from "@/server/auth/permissions";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import type { AuthenticatedUser } from "@/server/auth/users";
 import type { Db, Queryable } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
 import { listIncidents } from "@/server/incidents/incidents";
@@ -86,8 +91,34 @@ export async function findMobileFrameOperation(
 }
 
 /**
- * Für die Endpunkte unter `/m`: der Rahmeneinsatz, wenn die Sitzung zu
- * Einsatzleiter mobil gehört und die Mobilansicht ihn zeigt; sonst null.
+ * Ob der Nutzer einen Rahmeneinsatz in der Mobilansicht sieht: Einsatzleiter
+ * mobil jeden, alle anderen die, in denen sie mitarbeiten dürfen (Admin und
+ * Führung alle, Mitarbeit zugewiesene, die Führung aus der Einteilung ihren).
+ */
+export async function mayViewMobile(
+  db: Queryable,
+  user: Pick<AuthenticatedUser, "id" | "role">,
+  frameOperationId: string,
+): Promise<boolean> {
+  if (user.role === "einsatzleiter_mobil") return true;
+  return mayWorkInFrameOperation(db, user, frameOperationId);
+}
+
+/** Die Rahmeneinsätze der Mobilansicht, die der Nutzer sieht ({@link mayViewMobile}). */
+export async function listMobileFrameOperationsOf(
+  db: Queryable,
+  user: Pick<AuthenticatedUser, "id" | "role">,
+  now: Date = new Date(),
+): Promise<MobileFrameOperation[]> {
+  const all = await listMobileFrameOperations(db, now);
+  if (user.role === "einsatzleiter_mobil") return all;
+  const visible = await visibleFrameOperationIds(db, user);
+  return visible ? all.filter((o) => visible.has(o.id)) : all;
+}
+
+/**
+ * Für die Endpunkte unter `/m`: der Rahmeneinsatz, wenn die Mobilansicht ihn
+ * zeigt und die Sitzung ihn sehen darf ({@link mayViewMobile}); sonst null.
  * Zählt nicht als Nutzung der Sitzung.
  */
 export async function frameOperationForMobileSession(
@@ -99,7 +130,7 @@ export async function frameOperationForMobileSession(
   const user = sessionToken
     ? await findUserBySessionToken(db, sessionToken, now)
     : null;
-  if (user?.role !== "einsatzleiter_mobil") return null;
+  if (!user || !(await mayViewMobile(db, user, frameOperationId))) return null;
   return findMobileFrameOperation(db, frameOperationId, now);
 }
 

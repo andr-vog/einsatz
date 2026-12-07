@@ -162,25 +162,21 @@ export function expectRouteRequiresPatientDevice(
 
 /**
  * Registers tests that `calls` names exactly the methods `route` exports, and
- * that each method answers 403 to an anonymous caller and to every role but
- * Einsatzleiter mobil (`src/app/m/`). The test file gives the route a
- * Rahmeneinsatz the mobile view shows, so only the caller is refused.
+ * that each method answers 403 to an anonymous caller, to a Helfer without
+ * an Einteilung in the Führung and to Mitarbeit not assigned to the
+ * Rahmeneinsatz (`src/app/m/`). The test file gives the route a Rahmeneinsatz
+ * the mobile view shows, so only the caller is refused.
  */
-export function expectRouteRequiresEinsatzleiterMobil(
+export function expectRouteRequiresMobileView(
   route: RouteModule,
   calls: Partial<Record<Method, { send: () => Promise<Response> }>>,
   options: { actAs: ActAs },
 ): void {
-  describe("Einsatzleiter mobil required", () => {
+  describe("mobile view required", () => {
     itNamesEveryMethod(route, calls);
 
     for (const [method, { send }] of entries(calls)) {
-      for (const caller of [
-        "anonymous",
-        "admin",
-        "fuehrung",
-        "mitarbeit",
-      ] as const) {
+      for (const caller of ["anonymous", "helfer", "mitarbeit"] as const) {
         it(`refuses ${method} from ${caller}`, async () => {
           await options.actAs(caller);
           expect(await answerOf(send)).toEqual({ status: 403 });

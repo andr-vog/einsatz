@@ -26,7 +26,7 @@ import {
   useStreamClock,
   WITHIN_A_HEARTBEAT,
 } from "@/test/live-connections";
-import { expectRouteRequiresEinsatzleiterMobil } from "@/test/route-checks";
+import { expectRouteRequiresMobileView } from "@/test/route-checks";
 import { signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
 import * as route from "./route";
@@ -49,7 +49,7 @@ beforeEach(async () => {
   ).id;
 });
 
-expectRouteRequiresEinsatzleiterMobil(
+expectRouteRequiresMobileView(
   route,
   { GET: { send: () => openLiveEvents() } },
   { actAs },

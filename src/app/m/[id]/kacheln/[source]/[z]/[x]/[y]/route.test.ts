@@ -17,7 +17,7 @@ vi.mock("next/headers", () => ({
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
-import { expectRouteRequiresEinsatzleiterMobil } from "@/test/route-checks";
+import { expectRouteRequiresMobileView } from "@/test/route-checks";
 import { signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
 import * as route from "./route";
@@ -57,11 +57,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-expectRouteRequiresEinsatzleiterMobil(
-  route,
-  { GET: { send: () => get() } },
-  { actAs },
-);
+expectRouteRequiresMobileView(route, { GET: { send: () => get() } }, { actAs });
 
 describe("mobile tile route", () => {
   it("serves the tile to Einsatzleiter mobil and keeps it out of the browser cache", async () => {

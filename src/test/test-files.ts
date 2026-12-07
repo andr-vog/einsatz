@@ -203,7 +203,7 @@ function routeChecks(source: string, content: string): RequiredChecks {
             : source.startsWith(PATIENT_AREA)
               ? "expectRouteRequiresPatientDevice"
               : source.startsWith(MOBILE_AREA)
-                ? "expectRouteRequiresEinsatzleiterMobil"
+                ? "expectRouteRequiresMobileView"
                 : "expectRouteRequiresLogin",
     ],
   ];
@@ -256,7 +256,7 @@ function pageChecks(source: string): RequiredChecks {
   if (source.startsWith(MOBILE_AREA)) {
     return {
       definedIn,
-      helpers: [["expectPageForEinsatzleiterMobil"]],
+      helpers: [["expectPageForMobileView"]],
       publicRefusedIn: MOBILE_AREA,
     };
   }
@@ -279,7 +279,7 @@ function pageChecks(source: string): RequiredChecks {
     helpers: [
       [
         "expectPageRequiresLogin",
-        "expectPageForEinsatzleiterMobil",
+        "expectPageForMobileView",
         "expectPageRequiresLoginChallenge",
         "expectPublicPage",
       ],
