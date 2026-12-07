@@ -12,10 +12,20 @@ import {
 } from "./vehicle-types";
 import { createVehicle, listVehicles } from "./vehicles";
 
-const SEEDED = ["ELW", "GW-San", "KTW", "MTW", "NEF", "RTW", "sonstiges"];
+// „Sanitätstrupp“ kam mit Migration 086 für Trupps (Spezifikation 24) dazu.
+const SEEDED = [
+  "ELW",
+  "GW-San",
+  "KTW",
+  "MTW",
+  "NEF",
+  "RTW",
+  "Sanitätstrupp",
+  "sonstiges",
+];
 
 describe("listVehicleTypes", () => {
-  it("starts with the former fixed list, active and sorted by name", async () => {
+  it("starts with the former fixed list and Sanitätstrupp, active and sorted by name", async () => {
     const db = await freshDb();
 
     const types = await listVehicleTypes(db);
