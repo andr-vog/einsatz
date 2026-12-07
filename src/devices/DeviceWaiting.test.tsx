@@ -6,13 +6,19 @@ afterEach(() => vi.useRealTimers());
 
 describe("DeviceWaiting", () => {
   it("names the device and says who allocates it", () => {
-    render(<DeviceWaiting name="ELW-Anzeige" logout={async () => {}} />);
+    render(
+      <DeviceWaiting
+        name="ELW-Anzeige"
+        kind="anzeige"
+        logout={async () => {}}
+      />,
+    );
 
     expect(
       screen.getByRole("heading", { name: "ELW-Anzeige" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Anzeige · nicht zugeteilt")).toBeInTheDocument();
-    expect(screen.getByText(/unter „Einteilung“ zu/)).toBeInTheDocument();
+    expect(screen.getByText(/das Dashboard/)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Abmelden" }),
     ).toBeInTheDocument();
@@ -24,6 +30,7 @@ describe("DeviceWaiting", () => {
     render(
       <DeviceWaiting
         name="ELW-Anzeige"
+        kind="anzeige"
         logout={async () => {}}
         reload={reload}
       />,
@@ -33,5 +40,15 @@ describe("DeviceWaiting", () => {
     expect(reload).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that a UHS-Tablet waits for its UHS", () => {
+    render(
+      <DeviceWaiting name="UHS-Tablet-1" kind="uhs" logout={async () => {}} />,
+    );
+    expect(
+      screen.getByText("UHS-Tablet · nicht zugeteilt"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/einer UHS zu/)).toBeInTheDocument();
   });
 });

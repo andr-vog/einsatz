@@ -6,6 +6,7 @@ import {
   Button,
   Container,
   PasswordInput,
+  Select,
   Stack,
   Text,
   TextInput,
@@ -210,13 +211,23 @@ export function PatientSignIn({
 export function LockScreen({
   deviceLabel,
   onUnlock,
+  operators,
 }: {
   deviceLabel: string;
   onUnlock: (pin: string, operator: string) => Promise<ActionResult>;
+  /**
+   * UHS-Tablet (Funktionskonto): wer in die UHS eingeteilt ist; entsperrt
+   * wird mit dem Namen aus dieser Liste und der eigenen Tablet-PIN.
+   */
+  operators?: { userId: string; name: string; hasPin: boolean }[];
 }) {
   const [pin, setPin] = useState("");
-  const [operator, setOperator] = useState("");
+  // Ist nur eine Person in die UHS eingeteilt, ist sie gemeint.
+  const [operator, setOperator] = useState(
+    operators?.length === 1 ? operators[0].userId : "",
+  );
   const { busy, error, setError, run } = useSubmit(onUnlock);
+  const chosen = operators?.find((o) => o.userId === operator);
   return (
     <Container size="xs" px="sm" py="xl">
       <form
@@ -231,17 +242,47 @@ export function LockScreen({
             Gesperrt
           </Title>
           <Text c="dimmed">{deviceLabel}</Text>
-          <TextInput
-            label="Wer bedient das Gerät?"
-            description="Dein Name steht an jedem Eintrag bis zur nächsten Sperre."
-            autoComplete="off"
-            value={operator}
-            onChange={(e) => setOperator(e.currentTarget.value)}
-            size="lg"
-            required
-          />
+          {operators ? (
+            operators.length === 0 ? (
+              <Alert color="orange">
+                In diese UHS ist niemand eingeteilt. Die Führung teilt unter
+                „Einteilung“ ein; dann lässt sich das Tablet entsperren.
+              </Alert>
+            ) : (
+              <Select
+                label="Wer bedient das Tablet?"
+                description="Dein Name steht an jedem Eintrag bis zur nächsten Sperre."
+                placeholder="Namen wählen"
+                data={operators.map((o) => ({
+                  value: o.userId,
+                  label: o.hasPin ? o.name : `${o.name} (ohne Tablet-PIN)`,
+                }))}
+                value={operator || null}
+                onChange={(value) => setOperator(value ?? "")}
+                searchable
+                size="lg"
+                required
+              />
+            )
+          ) : (
+            <TextInput
+              label="Wer bedient das Gerät?"
+              description="Dein Name steht an jedem Eintrag bis zur nächsten Sperre."
+              autoComplete="off"
+              value={operator}
+              onChange={(e) => setOperator(e.currentTarget.value)}
+              size="lg"
+              required
+            />
+          )}
+          {chosen && !chosen.hasPin && (
+            <Text size="sm" c="orange">
+              {chosen.name} hat noch keine Tablet-PIN. Sie lässt sich mit dem
+              eigenen Konto unter „Konto“ setzen.
+            </Text>
+          )}
           <PasswordInput
-            label="PIN"
+            label={operators ? "Deine Tablet-PIN" : "PIN"}
             inputMode="numeric"
             autoComplete="off"
             value={pin}
@@ -250,7 +291,12 @@ export function LockScreen({
             required
           />
           <ErrorAlert error={error} onClose={() => setError(null)} />
-          <Button type="submit" size="lg" loading={busy}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={busy}
+            disabled={operators !== undefined && !operator}
+          >
             Entsperren
           </Button>
         </Stack>

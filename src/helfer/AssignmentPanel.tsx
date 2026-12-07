@@ -91,14 +91,19 @@ export interface AssignmentPanelProps {
 export interface DeviceItemView {
   userId: string;
   name: string;
+  /** Anzeige oder UHS-Tablet. */
+  kind: "anzeige" | "uhs";
   /** Bei einem anderen offenen Rahmeneinsatz zugeteilt: dessen Nummer. */
   elsewhere: string | null;
+  /** UHS-Tablet hier: seine UHS. */
+  stationName: string | null;
 }
 
 export interface DevicesView {
   allocated: DeviceItemView[];
   available: DeviceItemView[];
-  onAllocate: (userId: string) => Promise<ActionResult>;
+  /** Teilt zu, ein UHS-Tablet der UHS `stationId`. */
+  onAllocate: (userId: string, stationId?: string) => Promise<ActionResult>;
   onEnd: (userId: string) => Promise<ActionResult>;
 }
 
@@ -361,7 +366,11 @@ export function AssignmentPanel({
         {devices &&
           (devices.allocated.length > 0 ||
             (!readOnly && devices.available.length > 0)) && (
-            <DevicesCard devices={devices} readOnly={readOnly} />
+            <DevicesCard
+              devices={devices}
+              uhs={board.stations.filter((s) => s.kind === "uhs")}
+              readOnly={readOnly}
+            />
           )}
       </SimpleGrid>
 
@@ -485,23 +494,31 @@ function AssignDialog({
 }
 
 /**
- * Die Anzeigen des Rahmeneinsatzes (Spezifikation 24, Etappe 3): Wer
- * einteilt, teilt hier auch die Fernseher zu; eine zugeteilte Anzeige zeigt
- * das Dashboard dieses Rahmeneinsatzes.
+ * Die Geräte des Rahmeneinsatzes (Spezifikation 24, Etappe 3): Wer
+ * einteilt, teilt hier auch Fernseher und UHS-Tablets zu; eine zugeteilte
+ * Anzeige zeigt das Dashboard dieses Rahmeneinsatzes, ein UHS-Tablet arbeitet
+ * in seiner UHS.
  */
 function DevicesCard({
   devices,
+  uhs,
   readOnly,
 }: {
   devices: DevicesView;
+  uhs: { id: string; name: string }[];
   readOnly: boolean;
 }) {
   const action = useActionRunner();
   const [choice, setChoice] = useState<string | null>(null);
+  const [picked, setStation] = useState<string | null>(null);
+  // Gibt es nur eine UHS, ist sie gemeint.
+  const station = picked ?? (uhs.length === 1 ? uhs[0].id : null);
+  const chosen = devices.available.find((d) => d.userId === choice);
+  const needsUhs = chosen?.kind === "uhs";
   return (
-    <Card withBorder padding="sm" aria-label="Anzeigen">
+    <Card withBorder padding="sm" aria-label="Geräte">
       <Title order={5} mb="xs">
-        Anzeigen
+        Geräte
       </Title>
       <Stack gap="xs">
         <ErrorAlert
@@ -515,7 +532,9 @@ function DevicesCard({
                 {d.name}
               </Text>
               <Text size="xs" c="dimmed">
-                zeigt das Dashboard
+                {d.kind === "uhs"
+                  ? `UHS-Tablet in ${d.stationName}`
+                  : "zeigt das Dashboard"}
               </Text>
             </Stack>
             {!readOnly && (
@@ -533,15 +552,14 @@ function DevicesCard({
         ))}
         {devices.allocated.length === 0 && (
           <Text size="xs" c="dimmed">
-            Keine Anzeige zugeteilt
+            Kein Gerät zugeteilt
           </Text>
         )}
         {!readOnly && devices.available.length > 0 && (
-          <Group gap="xs" wrap="nowrap" align="flex-end">
+          <Stack gap="xs">
             <Select
-              style={{ flex: 1 }}
               size="xs"
-              label="Anzeige zuteilen"
+              label="Gerät zuteilen"
               placeholder="Gerät wählen"
               data={devices.available.map((d) => ({
                 value: d.userId,
@@ -550,19 +568,37 @@ function DevicesCard({
               value={choice}
               onChange={setChoice}
             />
+            {needsUhs && (
+              <Select
+                size="xs"
+                label="In welche UHS?"
+                placeholder={uhs.length ? "UHS wählen" : "Keine UHS angelegt"}
+                data={uhs.map((s) => ({ value: s.id, label: s.name }))}
+                value={station}
+                onChange={setStation}
+              />
+            )}
             <Button
               size="xs"
-              disabled={!choice || action.busy}
+              w="fit-content"
+              disabled={!choice || (needsUhs && !station) || action.busy}
               onClick={async () => {
                 const id = choice;
                 if (!id) return;
-                const result = await action.run(() => devices.onAllocate(id));
-                if (result && !result.error) setChoice(null);
+                const result = await action.run(() =>
+                  needsUhs && station
+                    ? devices.onAllocate(id, station)
+                    : devices.onAllocate(id),
+                );
+                if (result && !result.error) {
+                  setChoice(null);
+                  setStation(null);
+                }
               }}
             >
               Zuteilen
             </Button>
-          </Group>
+          </Stack>
         )}
       </Stack>
     </Card>

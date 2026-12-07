@@ -6,6 +6,7 @@ import { totpStatus } from "@/server/auth/totp";
 import { twoFactorRequired } from "@/server/auth/two-factor";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
+import { hasDevicePin } from "@/server/patient-records/patient-devices";
 import {
   addPasskeyAction,
   changePasswordAction,
@@ -16,9 +17,11 @@ import {
   logoutOtherSessionsAction,
   passkeyRegistrationOptionsAction,
   regenerateRecoveryCodesAction,
+  setDevicePinAction,
   startTotpSetupAction,
 } from "./actions";
 import { ChangePasswordForm } from "./ChangePasswordForm";
+import { DevicePinPanel } from "./DevicePinPanel";
 import { LogoutButton } from "./LogoutButton";
 import { LogoutOtherSessions } from "./LogoutOtherSessions";
 import { PasskeyPanel } from "./PasskeyPanel";
@@ -66,6 +69,11 @@ export default async function AccountPage() {
           onStart={passkeyRegistrationOptionsAction}
           onAdd={addPasskeyAction}
           onDelete={deletePasskeyAction}
+        />
+        <Divider />
+        <DevicePinPanel
+          set={await hasDevicePin(db, user.id)}
+          onSave={setDevicePinAction}
         />
         <Divider />
         <LogoutOtherSessions action={logoutOtherSessionsAction} />

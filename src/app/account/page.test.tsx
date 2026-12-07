@@ -30,6 +30,7 @@ vi.mock("./actions", () => ({
   passkeyRegistrationOptionsAction: async () => ({}),
   addPasskeyAction: async () => ({}),
   deletePasskeyAction: async () => ({}),
+  setDevicePinAction: async () => ({}),
 }));
 
 import { findUserBySessionToken } from "@/server/auth/sessions";
@@ -54,6 +55,12 @@ beforeEach(async () => {
 expectPageRequiresLogin(AccountPage, { actAs, forHelfer: true });
 
 describe("account page", () => {
+  it("offers to set the Tablet-PIN for a UHS-Tablet", async () => {
+    await actAs("helfer");
+    render(await AccountPage());
+    expect(screen.getByText(/Noch keine Tablet-PIN gesetzt/)).toBeVisible();
+  });
+
   it("offers to log out everywhere else", async () => {
     await actAs("fuehrung");
     render(await AccountPage());

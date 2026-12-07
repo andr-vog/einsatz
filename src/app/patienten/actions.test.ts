@@ -36,6 +36,7 @@ import { listAnnouncements } from "@/server/patient-records/announcements";
 import {
   findPatientDevice,
   PATIENT_DEVICE_SIGNED_OUT,
+  setDevicePin,
   UHS_DEVICE_LOCKED,
 } from "@/server/patient-records/patient-devices";
 import {
@@ -62,6 +63,8 @@ import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
 import {
   aUhs,
+  aUhsAccount,
+  aUhsTablet,
   PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
@@ -312,6 +315,37 @@ describe("as UHS-Gerät", () => {
 
     expect(await signOutDeviceAction()).toEqual({});
     expect(state.cookies.has(PATIENT_COOKIE)).toBe(false);
+  });
+});
+
+describe("as UHS-Tablet (Funktionskonto)", () => {
+  it("unlocks for a person of its UHS with her Tablet-PIN, writes under her name and locks again", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    const ute = await aUhsAccount(db(), op.id, stationId, {
+      name: "Ute Leitung",
+    });
+    await setDevicePin(db(), ute.userId, "2468");
+    const tablet = await aUhsTablet(db(), op.id, stationId, "UHS-Tablet-1");
+    state.cookies.set(SESSION_COOKIE, tablet.token);
+
+    expect(await createRecordAction("patientenprotokoll", null, false)).toEqual(
+      { error: UHS_DEVICE_LOCKED },
+    );
+    expect(await unlockDeviceAction("1111", ute.userId)).toEqual({
+      error: expect.stringMatching(/PIN/),
+    });
+    expect(await unlockDeviceAction("2468", ute.userId)).toEqual({});
+    expect(await createRecordAction("patientenprotokoll", null, false)).toEqual(
+      { number: 1 },
+    );
+    expect(await signOutDeviceAction()).toMatchObject({
+      error: expect.any(String),
+    });
+    expect(await lockDeviceAction()).toEqual({});
+    expect(await createRecordAction("patientenprotokoll", null, false)).toEqual(
+      { error: UHS_DEVICE_LOCKED },
+    );
   });
 });
 

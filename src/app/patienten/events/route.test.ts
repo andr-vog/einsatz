@@ -22,6 +22,7 @@ import { freshDb } from "@/test/db";
 import {
   aUhs,
   aUhsAccount,
+  aUhsTablet,
   PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
@@ -71,6 +72,24 @@ describe("GET /patienten/events", () => {
     const response = await route.GET();
     expect(response.status).toBe(200);
     await response.body?.cancel();
+  });
+
+  it("streams to a UHS-Tablet while it is allocated to its UHS", async () => {
+    const db = state.db as Db;
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const stationId = await aUhs(db, op.id);
+    const tablet = await aUhsTablet(db, op.id, stationId);
+    state.cookies.set(SESSION_COOKIE, tablet.token);
+
+    const response = await route.GET();
+    expect(response.status).toBe(200);
+    await response.body?.cancel();
+
+    state.cookies.set(
+      SESSION_COOKIE,
+      (await aUhsTablet(db, op.id, null)).token,
+    );
+    expect((await route.GET()).status).toBe(403);
   });
 
   it("does not count as use, so an open page does not keep the device signed in", async () => {

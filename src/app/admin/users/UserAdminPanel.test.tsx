@@ -127,7 +127,12 @@ describe("UserAdminPanel", () => {
       [...(screen.getByLabelText("Rolle") as HTMLSelectElement).options].map(
         (o) => o.text,
       ),
-    ).toEqual(["Admin", "Führung", "Anzeige (Funktionskonto)"]);
+    ).toEqual([
+      "Admin",
+      "Führung",
+      "Anzeige (Funktionskonto)",
+      "UHS-Tablet (Funktionskonto)",
+    ]);
     expect(
       [
         ...(screen.getByLabelText("Rolle von anna") as HTMLSelectElement)
@@ -163,6 +168,7 @@ describe("UserAdminPanel", () => {
           id: "f1",
           username: "ELW-Anzeige",
           role: "funktion",
+          deviceKind: "anzeige",
           active: true,
           lockedUntil: null,
           twoFactor: false,
@@ -183,14 +189,43 @@ describe("UserAdminPanel", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Konto anlegen" }),
     );
-    expect(props.onCreate).toHaveBeenCalledWith("Saal-TV", "", "funktion");
+    expect(props.onCreate).toHaveBeenCalledWith(
+      "Saal-TV",
+      "",
+      "funktion",
+      "anzeige",
+    );
 
     expect(screen.queryByLabelText("Rolle von ELW-Anzeige")).toBeNull();
+    expect(
+      within(rowOf("ELW-Anzeige")).getByText("Gerät · Anzeige"),
+    ).toBeInTheDocument();
     expect(
       within(rowOf("ELW-Anzeige")).getByRole("button", {
         name: "Einrichtungslink",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("creates a UHS-Tablet, saying how it is unlocked", async () => {
+    const props = setup();
+    fireEvent.change(screen.getByLabelText(/Nutzername/), {
+      target: { value: "UHS-Tablet-1" },
+    });
+    await userEvent.selectOptions(
+      screen.getByLabelText("Rolle"),
+      "UHS-Tablet (Funktionskonto)",
+    );
+    expect(screen.getByText(/persönlichen Tablet-PIN/)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Konto anlegen" }),
+    );
+    expect(props.onCreate).toHaveBeenCalledWith(
+      "UHS-Tablet-1",
+      "",
+      "funktion",
+      "uhs",
+    );
   });
 
   it("offers to convert an account with an old role into a Helfer", async () => {

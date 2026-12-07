@@ -44,6 +44,7 @@ export default async function PatientenProtokollPage({
       <LockScreen
         deviceLabel={deviceLabel(device)}
         onUnlock={unlockDeviceAction}
+        operators={page.operators}
       />
     );
   }

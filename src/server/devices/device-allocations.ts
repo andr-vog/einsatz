@@ -1,4 +1,9 @@
 import { randomUUID } from "node:crypto";
+import {
+  DEVICE_KINDS,
+  type DeviceKind,
+  deviceKindLabel,
+} from "@/devices/device-kinds";
 import { frameOperationNumber } from "@/frame-operations/frame-operation-number";
 import type { Db, Queryable } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
@@ -13,24 +18,7 @@ import { assertUuid, ValidationError } from "@/server/validation";
  * Anzeige zeigt dann sein Dashboard.
  */
 
-/** Was ein ortsfestes Gerät tut. UHS- und BR-Tablet folgen. */
-export type DeviceKind = "anzeige" | "uhs" | "bereitstellungsraum";
-
-/** Die Arten, die sich heute anlegen lassen. */
-export const DEVICE_KINDS = ["anzeige"] as const satisfies DeviceKind[];
-
-const DEVICE_KIND_LABELS: Record<DeviceKind, string> = {
-  anzeige: "Anzeige",
-  uhs: "UHS-Tablet",
-  bereitstellungsraum: "BR-Tablet",
-};
-
-export const deviceKindLabel = (kind: DeviceKind): string =>
-  DEVICE_KIND_LABELS[kind];
-
-export const isDeviceKind = (value: unknown): value is DeviceKind =>
-  typeof value === "string" &&
-  (DEVICE_KINDS as readonly string[]).includes(value);
+export type { DeviceKind } from "@/devices/device-kinds";
 
 /** Wem ein Gerät gerade zugeteilt ist. */
 export interface DeviceAllocation {
@@ -38,6 +26,8 @@ export interface DeviceAllocation {
   frameOperationNumber: string;
   frameOperationName: string;
   kind: DeviceKind;
+  /** UHS-Tablet: seine UHS; Anzeige: null. */
+  stationId: string | null;
 }
 
 /**
@@ -56,9 +46,10 @@ export async function allocationOf(
     exercise: boolean;
     name: string;
     device_kind: DeviceKind;
+    station_id: string | null;
   }>(
     `SELECT a.frame_operation_id, f.year, f.number, f.exercise, f.name,
-            u.device_kind
+            u.device_kind, a.station_id
        FROM device_allocations a
        JOIN frame_operations f ON f.id = a.frame_operation_id
        JOIN users u ON u.id = a.user_id
@@ -77,6 +68,7 @@ export async function allocationOf(
         ),
         frameOperationName: row.name,
         kind: row.device_kind,
+        stationId: row.station_id,
       }
     : null;
 }
@@ -88,6 +80,8 @@ export interface DeviceView {
   kind: DeviceKind;
   /** Bei einem anderen, noch offenen Rahmeneinsatz zugeteilt: seine Nummer. */
   elsewhere: string | null;
+  /** UHS-Tablet hier: die UHS, der es zugeteilt ist. */
+  stationName: string | null;
 }
 
 /**
@@ -108,14 +102,16 @@ export async function devicesFor(
     year: number | null;
     number: number | null;
     exercise: boolean | null;
+    station_name: string | null;
   }>(
     `SELECT u.id, u.username, u.device_kind, f.id AS frame_operation_id,
-            f.year, f.number, f.exercise
+            f.year, f.number, f.exercise, s.name AS station_name
        FROM users u
        LEFT JOIN device_allocations a
               ON a.user_id = u.id AND a.ended_at IS NULL
        LEFT JOIN frame_operations f
               ON f.id = a.frame_operation_id AND f.status <> 'closed'
+       LEFT JOIN stations s ON s.id = a.station_id
       WHERE u.role = 'funktion' AND u.deactivated_at IS NULL
         AND u.device_kind = ANY($1)
       ORDER BY lower(u.username)`,
@@ -134,6 +130,7 @@ export async function devicesFor(
       name: row.username,
       kind: row.device_kind,
       elsewhere,
+      stationName: here ? row.station_name : null,
     };
     (here ? allocated : available).push(view);
   }
@@ -141,39 +138,48 @@ export async function devicesFor(
 }
 
 /**
- * Teilt ein Gerät dem Rahmeneinsatz zu. War es einem anderen zugeteilt,
- * endet die Zuteilung dort; dessen ID kommt zurück, damit auch er davon
- * erfährt.
+ * Teilt ein Gerät dem Rahmeneinsatz zu, ein UHS-Tablet einer seiner UHS
+ * (`stationId`). War es einem anderen Rahmeneinsatz zugeteilt, endet die
+ * Zuteilung dort; dessen ID kommt zurück, damit auch er davon erfährt.
  */
 export async function allocateDevice(
   db: Db,
   frameOperationId: string,
   userId: unknown,
   actor: string,
+  stationId: unknown = null,
 ): Promise<{ previous: string | null }> {
   assertUuid(frameOperationId);
   assertUuid(userId);
   return db.transaction(async (tx) => {
     await lockOpenFrameOperation(tx, frameOperationId);
     const device = await lockDevice(tx, userId);
+    const station =
+      device.kind === "uhs"
+        ? await uhsOf(tx, frameOperationId, stationId)
+        : null;
     const label = `${deviceKindLabel(device.kind)} „${device.name}“`;
     const { rows: open } = await tx.query<{
       id: string;
       frame_operation_id: string;
+      station_id: string | null;
       status: string;
     }>(
-      `SELECT a.id, a.frame_operation_id, f.status
+      `SELECT a.id, a.frame_operation_id, a.station_id, f.status
          FROM device_allocations a
          JOIN frame_operations f ON f.id = a.frame_operation_id
         WHERE a.user_id = $1 AND a.ended_at IS NULL`,
       [userId],
     );
     const before = open[0];
-    if (before?.frame_operation_id === frameOperationId) {
+    const same = before?.frame_operation_id === frameOperationId;
+    if (same && before.station_id === (station?.id ?? null)) {
       return { previous: null };
     }
     let previous: string | null = null;
-    if (before) {
+    if (same) {
+      await endRow(tx, before.id, actor);
+    } else if (before) {
       await endRow(tx, before.id, actor);
       if (before.status !== "closed") {
         previous = before.frame_operation_id;
@@ -186,15 +192,18 @@ export async function allocateDevice(
       }
     }
     await tx.query(
-      `INSERT INTO device_allocations (id, frame_operation_id, user_id, started_by)
-       VALUES ($1, $2, $3, $4)`,
-      [randomUUID(), frameOperationId, userId, actor],
+      `INSERT INTO device_allocations
+         (id, frame_operation_id, user_id, station_id, started_by)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [randomUUID(), frameOperationId, userId, station?.id ?? null, actor],
     );
     await appendLogEntry(tx, {
       frameOperationId,
       kind: "helfer-eingeteilt",
       actor,
-      text: `${label} zugeteilt`,
+      text: station
+        ? `${label} „${station.name}“ zugeteilt`
+        : `${label} zugeteilt`,
     });
     return { previous };
   });
@@ -247,10 +256,54 @@ async function lockDevice(
   return { name: rows[0].username, kind: rows[0].device_kind };
 }
 
+/** Die UHS `stationId` dieses Rahmeneinsatzes, für ein UHS-Tablet. */
+async function uhsOf(
+  tx: Queryable,
+  frameOperationId: string,
+  stationId: unknown,
+): Promise<{ id: string; name: string }> {
+  if (stationId === null || stationId === undefined) {
+    throw new ValidationError("Ein UHS-Tablet braucht seine UHS.");
+  }
+  assertUuid(stationId);
+  const { rows } = await tx.query<{ id: string; name: string }>(
+    `SELECT id, name FROM stations
+      WHERE id = $1 AND frame_operation_id = $2 AND kind = 'uhs'`,
+    [stationId, frameOperationId],
+  );
+  if (!rows[0]) {
+    throw new ValidationError("Diese UHS gibt es im Rahmeneinsatz nicht.");
+  }
+  return rows[0];
+}
+
+/**
+ * Beendet eine Zuteilung. Ein UHS-Tablet ist danach gesperrt: Wer es
+ * wieder zugeteilt bekommt, entsperrt es neu.
+ */
 async function endRow(tx: Queryable, id: string, actor: string) {
-  await tx.query(
+  const { rows } = await tx.query<{ user_id: string }>(
     `UPDATE device_allocations SET ended_at = clock_timestamp(), ended_by = $2
-      WHERE id = $1`,
+      WHERE id = $1 RETURNING user_id`,
     [id, actor],
   );
+  await tx.query(
+    `UPDATE patient_devices
+        SET unlocked_until = NULL, operator = NULL, operator_user_id = NULL
+      WHERE user_id = $1`,
+    [rows[0].user_id],
+  );
+}
+
+/** Die Art des Funktionskontos `userId`, sonst null. */
+export async function deviceKindOf(
+  db: Queryable,
+  userId: string,
+): Promise<DeviceKind | null> {
+  if (!isUuid(userId)) return null;
+  const { rows } = await db.query<{ device_kind: DeviceKind | null }>(
+    "SELECT device_kind FROM users WHERE id = $1 AND role = 'funktion'",
+    [userId],
+  );
+  return rows[0]?.device_kind ?? null;
 }

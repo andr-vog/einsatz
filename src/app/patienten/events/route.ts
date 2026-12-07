@@ -7,6 +7,7 @@ import { frameOperationEventStream } from "@/server/events/sse";
 import {
   accountPatientDevice,
   findPatientDevice,
+  tabletPatientDevice,
 } from "@/server/patient-records/patient-devices";
 import {
   patientDeviceToken,
@@ -20,11 +21,13 @@ const LIVE_CONNECTIONS_PER_PATIENT_DEVICE = 5;
  * Rahmeneinsatz, ohne Inhalte; das Gerät lädt danach, was es sehen darf.
  * Wer über sein Konto arbeitet, bekommt ihn, solange er auf das Fahrzeug
  * oder in die UHS eingeteilt ist (UHS-Leitung nur mit zweitem Faktor);
- * endet die Einteilung, endet auch die Verbindung.
+ * endet die Einteilung, endet auch die Verbindung. Ein UHS-Tablet bekommt
+ * ihn, solange es seiner UHS zugeteilt ist.
  */
 export async function GET() {
   const token = await patientDeviceToken();
-  const userId = (await getCurrentUser())?.id ?? null;
+  const user = await getCurrentUser();
+  const userId = user?.id ?? null;
   // Die Sitzung behält ihren zweiten Faktor, so lange sie besteht.
   const secondFactor = userId ? await sessionMaySeePatients() : false;
   // Die Live-Verbindung ist keine Benutzung: Sie hält das Gerät nicht angemeldet.
@@ -33,6 +36,10 @@ export async function GET() {
       ? await findPatientDevice(getDb(), token, new Date(), { use: false })
       : null;
     if (byCookie || !userId) return byCookie;
+    // UHS-Tablet (Funktionskonto): nur mit dem zweiten Faktor des Geräts.
+    if (user?.role === "funktion") {
+      return secondFactor ? tabletPatientDevice(getDb(), userId) : null;
+    }
     const own = await accountPatientDevice(getDb(), userId);
     return own && (!own.needsSecondFactor || secondFactor) ? own : null;
   };

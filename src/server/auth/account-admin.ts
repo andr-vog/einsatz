@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isDeviceKind } from "@/devices/device-kinds";
 import { type Db, isUniqueViolation, type Queryable } from "@/server/db/db";
 import { truncatedIp } from "@/server/http/ip-address";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
@@ -38,10 +39,20 @@ import {
  */
 export async function createAccount(
   db: Db,
-  input: { username: string; password: string; role: Role },
+  input: {
+    username: string;
+    password: string;
+    role: Role;
+    /** Für ein Funktionskonto seine Art; ohne Angabe eine Anzeige. */
+    deviceKind?: unknown;
+  },
   actor: string | null = null,
 ): Promise<User> {
   assertRole(input.role);
+  const deviceKind = input.deviceKind ?? "anzeige";
+  if (input.role === "funktion" && !isDeviceKind(deviceKind)) {
+    throw new ValidationError("Unbekannte Geräteart.");
+  }
   if (input.role === "helfer") throw new ValidationError(HELFER_ELSEWHERE);
   const username = trimmedText(
     input.username,
@@ -69,6 +80,7 @@ export async function createAccount(
         // Ein Start-Passwort kennt der Admin; der Nutzer ersetzt es bei der
         // ersten Anmeldung, noch bevor er den zweiten Faktor einrichtet.
         passwordChangeRequired: !passkeyOnly,
+        deviceKind: input.role === "funktion" ? String(deviceKind) : undefined,
       });
       await appendSystemLogEntry(tx, {
         kind: "nutzer-angelegt",

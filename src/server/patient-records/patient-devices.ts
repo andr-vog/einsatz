@@ -91,6 +91,12 @@ export interface PatientDevice {
   uhsHelper: boolean;
   /** UHS-Leitung über das Konto: nur mit zweitem Faktor in der Sitzung. */
   needsSecondFactor: boolean;
+  /**
+   * UHS-Tablet als Funktionskonto (Spezifikation 24, Etappe 3b): entsperrt
+   * mit Name und persönlicher Tablet-PIN einer in die UHS eingeteilten
+   * Person, deren Funktion dann gilt.
+   */
+  tablet?: boolean;
 }
 
 /** Das Fahrzeug eines Helfergeräts. */
@@ -130,6 +136,8 @@ export function deviceActor(device: PatientDevice): string {
  * Max Muster · RTW 1“: der Kopf des Geräts.
  */
 export function deviceLabel(device: PatientDevice): string {
+  // UHS-Tablet als Funktionskonto: „UHS 1 · UHS-Tablet-1“.
+  if (device.tablet) return `${device.stationName} · ${device.holderName}`;
   // Über das Konto in der UHS: „UHS 1 · Lea Lang (STM)“.
   if (device.kind === "uhs" && device.viaAccount) {
     return `${device.stationName} · ${device.holderName}`;
@@ -918,4 +926,360 @@ async function accountDeviceRow(
     [userId, assignment.placeId],
   );
   return rows[0] ?? null;
+}
+
+/*
+ * UHS-Tablet als Funktionskonto (Spezifikation 24, Etappe 3b): Ein
+ * Funktionskonto der Art „uhs“, das die Führung einer UHS zuteilt, arbeitet
+ * dort wie ein UHS-Gerät mit Sperre. Entsperrt wird es mit dem Namen einer in
+ * diese UHS eingeteilten Person und deren persönlicher Tablet-PIN; ihre
+ * Funktion (UHS-Leitung oder UHS-Helfer) gilt, bis es wieder sperrt.
+ */
+
+/** Eine Person, die das Tablet entsperren darf. */
+export interface TabletOperator {
+  userId: string;
+  name: string;
+  /** Ob sie eine Tablet-PIN gesetzt hat. */
+  hasPin: boolean;
+}
+
+/** Wer in die UHS eingeteilt ist, mit Funktion, nach Name. */
+async function peopleOfUhs(
+  db: Queryable,
+  stationId: string,
+): Promise<(TabletOperator & { function: string; pinHash: string | null })[]> {
+  const { rows } = await db.query<{
+    id: string;
+    username: string;
+    first_name: string | null;
+    last_name: string | null;
+    abbreviation: string | null;
+    device_pin_hash: string | null;
+    function: string;
+  }>(
+    `SELECT u.id, u.username, u.first_name, u.last_name, o.abbreviation,
+            u.device_pin_hash, a.function
+       FROM assignments a
+       JOIN users u ON u.id = a.user_id
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+       LEFT JOIN organizational_units o ON o.id = u.organizational_unit_id
+      WHERE a.station_id = $1 AND a.place = 'stelle' AND a.ended_at IS NULL
+        AND f.status <> 'closed' AND u.deactivated_at IS NULL`,
+    [stationId],
+  );
+  return rows
+    .map((r) => ({
+      userId: r.id,
+      name:
+        r.first_name && r.last_name
+          ? helferDisplayName({
+              firstName: r.first_name,
+              lastName: r.last_name,
+              abbreviation: r.abbreviation,
+            })
+          : r.username,
+      hasPin: r.device_pin_hash !== null,
+      function: r.function,
+      pinHash: r.device_pin_hash,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+/** Wer das Tablet entsperren darf: die in seine UHS Eingeteilten. */
+export async function tabletOperators(
+  db: Queryable,
+  device: PatientDevice,
+): Promise<TabletOperator[]> {
+  if (!device.tablet || !device.stationId) return [];
+  return (await peopleOfUhs(db, device.stationId)).map(
+    ({ userId, name, hasPin }) => ({ userId, name, hasPin }),
+  );
+}
+
+/**
+ * Das UHS-Gerät des Funktionskontos `userId`, solange es einer UHS eines
+ * offenen Rahmeneinsatzes zugeteilt ist; je Konto und UHS gibt es eines,
+ * beim ersten Mal angelegt. Gesperrt, solange niemand entsperrt hat oder
+ * die Person, die entsperrte, nicht mehr in die UHS eingeteilt ist.
+ */
+export async function tabletPatientDevice(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+): Promise<PatientDevice | null> {
+  const allocation = await tabletAllocationOf(db, userId);
+  if (!allocation) return null;
+  let row = await tabletRow(db, userId, allocation.stationId);
+  if (!row) {
+    await db.transaction(async (tx) => {
+      await lockOpenFrameOperation(tx, allocation.frameOperationId);
+      if (await tabletRow(tx, userId, allocation.stationId)) return;
+      const {
+        rows: [next],
+      } = await tx.query<{ number: number }>(
+        `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient_devices
+          WHERE kind = 'uhs' AND station_id = $1`,
+        [allocation.stationId],
+      );
+      await tx.query(
+        `INSERT INTO patient_devices
+           (id, frame_operation_id, kind, code_hash, code_expires_at, created_at,
+            created_by, number, session_hash, signed_in_at, last_used_at,
+            holder_name, station_id, user_id)
+         VALUES ($1, $2, 'uhs', $3, $4, $4, $5, $6, $7, $4, $4, $5, $8, $9)`,
+        [
+          randomUUID(),
+          allocation.frameOperationId,
+          // Weder Code noch Sitzung werden je ausgegeben: Das Tablet gibt es
+          // nur über die Anmeldung seines Funktionskontos.
+          hash(secret()),
+          now,
+          allocation.username,
+          next.number,
+          hash(secret()),
+          allocation.stationId,
+          userId,
+        ],
+      );
+      await appendLogEntry(tx, {
+        frameOperationId: allocation.frameOperationId,
+        kind: "patientengerät-angemeldet",
+        actor: allocation.username,
+        text: `UHS-Tablet „${allocation.username}“ arbeitet in „${allocation.stationName}“`,
+      });
+    });
+    row = await tabletRow(db, userId, allocation.stationId);
+    if (!row) return null;
+  }
+  const device: PatientDevice = {
+    ...toDevice(row, now),
+    viaAccount: false,
+    tablet: true,
+  };
+  const unlocked =
+    row.unlocked_until !== null &&
+    new Date(row.unlocked_until).getTime() > now.getTime();
+  const operator = unlocked
+    ? (await peopleOfUhs(db, allocation.stationId)).find(
+        (p) => p.userId === row.operator_user_id,
+      )
+    : undefined;
+  if (!operator) {
+    return { ...device, locked: true, operator: null };
+  }
+  return {
+    ...device,
+    locked: false,
+    operator: operator.name,
+    uhsHelper: operator.function !== "uhs-leitung",
+  };
+}
+
+/**
+ * Entsperrt das UHS-Tablet für eine in seine UHS eingeteilte Person mit
+ * ihrer Tablet-PIN. Nach {@link PIN_MAX_FAILURES} falschen PINs
+ * hintereinander endet die Zuteilung des Tablets: Die Führung teilt es neu
+ * zu.
+ */
+export async function unlockTablet(
+  db: Db,
+  input: { device: PatientDevice; userId: unknown; pin: unknown; now?: Date },
+): Promise<void> {
+  const now = input.now ?? new Date();
+  const { device } = input;
+  if (!device.tablet || !device.stationId) {
+    throw new ValidationError("Das ist kein UHS-Tablet.");
+  }
+  if (typeof input.userId !== "string" || !input.userId) {
+    throw new ValidationError("Bitte deinen Namen wählen.");
+  }
+  assertUuid(input.userId);
+  const pin = typeof input.pin === "string" ? input.pin : "";
+  const stationId = device.stationId;
+  const outcome = await db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ pin_failures: number; user_id: string }>(
+      `SELECT pin_failures, user_id FROM patient_devices
+        WHERE id = $1 AND revoked_at IS NULL FOR UPDATE`,
+      [device.id],
+    );
+    if (!rows[0]) return "abgemeldet";
+    const person = (await peopleOfUhs(tx, stationId)).find(
+      (p) => p.userId === input.userId,
+    );
+    if (!person) {
+      throw new ValidationError(
+        "Diese Person ist nicht (mehr) in diese UHS eingeteilt.",
+      );
+    }
+    if (!person.pinHash) {
+      throw new ValidationError(
+        `${person.name} hat noch keine Tablet-PIN. Sie lässt sich unter „Konto“ setzen.`,
+      );
+    }
+    if (pinMatches(pin, person.pinHash)) {
+      await tx.query(
+        `UPDATE patient_devices
+            SET pin_failures = 0, unlocked_until = $2, operator = $3,
+                operator_user_id = $4
+          WHERE id = $1`,
+        [
+          device.id,
+          new Date(now.getTime() + UHS_LOCK_AFTER_MS),
+          person.name,
+          person.userId,
+        ],
+      );
+      return "entsperrt";
+    }
+    const failures = rows[0].pin_failures + 1;
+    if (failures < PIN_MAX_FAILURES) {
+      await tx.query(
+        "UPDATE patient_devices SET pin_failures = $2 WHERE id = $1",
+        [device.id, failures],
+      );
+      return "falsche PIN";
+    }
+    const label = deviceLabel(device);
+    await tx.query(
+      `UPDATE patient_devices
+          SET pin_failures = 0, unlocked_until = NULL, operator = NULL,
+              operator_user_id = NULL
+        WHERE id = $1`,
+      [device.id],
+    );
+    await tx.query(
+      `UPDATE device_allocations SET ended_at = clock_timestamp(), ended_by = $2
+        WHERE user_id = $1 AND ended_at IS NULL`,
+      [rows[0].user_id, label],
+    );
+    await appendLogEntry(tx, {
+      frameOperationId: device.frameOperationId,
+      kind: "patientengerät-abgemeldet",
+      actor: label,
+      text: `UHS-Tablet „${device.holderName}“ nach ${failures} falschen PINs nicht mehr zugeteilt`,
+    });
+    return "abgemeldet";
+  });
+  if (outcome === "abgemeldet") {
+    throw new ValidationError(TABLET_BLOCKED);
+  }
+  if (outcome === "falsche PIN") throw new ValidationError(WRONG_PIN);
+}
+
+export const TABLET_BLOCKED =
+  "Zu viele falsche PINs: Das Tablet ist nicht mehr zugeteilt. Die Führung teilt es unter „Einteilung“ neu zu.";
+
+/** Sperrt das UHS-Tablet sofort. */
+export async function lockTablet(
+  db: Queryable,
+  deviceId: string,
+): Promise<void> {
+  assertUuid(deviceId);
+  await db.query(
+    `UPDATE patient_devices
+        SET unlocked_until = NULL, operator = NULL, operator_user_id = NULL
+      WHERE id = $1`,
+    [deviceId],
+  );
+}
+
+/** Hält ein entsperrtes UHS-Tablet entsperrt, wie {@link keepUhsDeviceUnlocked}. */
+export async function keepTabletUnlocked(
+  db: Queryable,
+  deviceId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  assertUuid(deviceId);
+  await db.query(
+    `UPDATE patient_devices SET unlocked_until = $2
+      WHERE id = $1 AND unlocked_until > $3`,
+    [deviceId, new Date(now.getTime() + UHS_LOCK_AFTER_MS), now],
+  );
+}
+
+async function tabletAllocationOf(
+  db: Queryable,
+  userId: string,
+): Promise<{
+  frameOperationId: string;
+  stationId: string;
+  stationName: string;
+  username: string;
+} | null> {
+  const { rows } = await db.query<{
+    frame_operation_id: string;
+    station_id: string;
+    station_name: string;
+    username: string;
+  }>(
+    `SELECT a.frame_operation_id, a.station_id, s.name AS station_name,
+            u.username
+       FROM device_allocations a
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+       JOIN stations s ON s.id = a.station_id AND s.kind = 'uhs'
+       JOIN users u ON u.id = a.user_id
+      WHERE a.user_id = $1 AND a.ended_at IS NULL AND f.status <> 'closed'
+        AND u.role = 'funktion' AND u.device_kind = 'uhs'
+        AND u.deactivated_at IS NULL`,
+    [userId],
+  );
+  const row = rows[0];
+  return row
+    ? {
+        frameOperationId: row.frame_operation_id,
+        stationId: row.station_id,
+        stationName: row.station_name,
+        username: row.username,
+      }
+    : null;
+}
+
+async function tabletRow(
+  db: Queryable,
+  userId: string,
+  stationId: string,
+): Promise<(DeviceRow & { operator_user_id: string | null }) | null> {
+  const { rows } = await db.query<
+    DeviceRow & { operator_user_id: string | null }
+  >(
+    `SELECT d.id, d.kind, d.frame_operation_id, d.station_id,
+            s.name AS station_name, d.number, d.holder_name, d.operator,
+            d.unlocked_until, d.last_used_at, NULL AS vehicle_id,
+            NULL AS call_sign, NULL AS incident_id, d.user_id,
+            d.operator_user_id
+       FROM patient_devices d JOIN stations s ON s.id = d.station_id
+      WHERE d.user_id = $1 AND d.station_id = $2 AND d.revoked_at IS NULL`,
+    [userId, stationId],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Setzt die persönliche Tablet-PIN des Kontos (vier bis acht Ziffern), mit
+ * der die Person ein UHS-Tablet ihrer UHS entsperrt.
+ */
+export async function setDevicePin(
+  db: Queryable,
+  userId: string,
+  pin: unknown,
+): Promise<void> {
+  assertUuid(userId);
+  const valid = requirePin(pin);
+  await db.query("UPDATE users SET device_pin_hash = $2 WHERE id = $1", [
+    userId,
+    hashPin(valid),
+  ]);
+}
+
+/** Ob das Konto eine Tablet-PIN gesetzt hat. */
+export async function hasDevicePin(
+  db: Queryable,
+  userId: string,
+): Promise<boolean> {
+  const { rows } = await db.query<{ set: boolean }>(
+    "SELECT device_pin_hash IS NOT NULL AS set FROM users WHERE id = $1",
+    [userId],
+  );
+  return rows[0]?.set ?? false;
 }
