@@ -170,7 +170,7 @@ describe("DashboardView", () => {
     expect(readDeviceSettings()).toMatchObject({ zoom: 150, dark: true });
   });
 
-  it("offers no editing to Mitarbeit", () => {
+  it("offers no editing to a Führungsassistenz", () => {
     show({ canEdit: false });
     expect(
       screen.queryByRole("button", { name: "Dashboard bearbeiten" }),

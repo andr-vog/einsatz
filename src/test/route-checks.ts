@@ -163,8 +163,8 @@ export function expectRouteRequiresPatientDevice(
 /**
  * Registers tests that `calls` names exactly the methods `route` exports, and
  * that each method answers 403 to an anonymous caller, to a Helfer without
- * an Einteilung in the Führung and to Mitarbeit not assigned to the
- * Rahmeneinsatz (`src/app/m/`). The test file gives the route a Rahmeneinsatz
+ * an Einteilung in the Führung, to a Führungsassistenz of another
+ * Rahmeneinsatz and to a Funktionskonto (`src/app/m/`). The test file gives the route a Rahmeneinsatz
  * the mobile view shows, so only the caller is refused.
  */
 export function expectRouteRequiresMobileView(
@@ -179,7 +179,7 @@ export function expectRouteRequiresMobileView(
       for (const caller of [
         "anonymous",
         "helfer",
-        "mitarbeit",
+        "fuehrungsassistenz",
         "funktion",
       ] as const) {
         it(`refuses ${method} from ${caller}`, async () => {

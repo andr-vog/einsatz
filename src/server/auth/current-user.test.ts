@@ -33,6 +33,7 @@ import type { Db } from "@/server/db/db";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
 import { aHelperAccount, aLeadAccount } from "@/test/patient-device";
+import { assignAsAssistant, lastSignedIn, signIn } from "@/test/sign-in";
 import {
   clearLoginChallengeCookie,
   currentSessionEnd,
@@ -47,7 +48,6 @@ import {
   setSessionCookie,
   signInBrowser,
 } from "./current-user";
-import { assignMember } from "./frame-operation-members";
 import { isKnownDevice } from "./known-devices";
 import { insertSession } from "./sessions";
 import { insertUser, type Role } from "./users";
@@ -271,11 +271,6 @@ describe("role checks", () => {
     return user;
   }
 
-  it("sends Einsatzleiter mobil away from the full application", async () => {
-    await signInAs("einsatzleiter_mobil");
-    await expect(requireUser()).rejects.toMatchObject({ redirectTo: "/m" });
-  });
-
   it("lets a role through that has the right and sends others to the overview", async () => {
     await signInAs("fuehrung");
     await expect(requireRight("stammdaten-pflegen")).resolves.toMatchObject({
@@ -286,17 +281,20 @@ describe("role checks", () => {
     });
   });
 
-  it("lets Mitarbeit into an assigned Rahmeneinsatz only", async () => {
+  it("lets a Führungsassistenz into the Rahmeneinsatz of the Einteilung only", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Lage",
       description: null,
     });
-    const helper = await signInAs("mitarbeit");
+    state.cookieJar.set("einsatz_session", {
+      value: await signIn(db(), "fuehrungsassistenz"),
+    });
+    const helper = { id: lastSignedIn() };
     await expect(
       requireFrameOperationRight("einsätze-mitarbeiten", op.id),
     ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
 
-    await assignMember(db(), op.id, helper.id, "anna");
+    await assignAsAssistant(db(), op.id, helper.id);
 
     await expect(
       requireFrameOperationRight("einsätze-mitarbeiten", op.id),
@@ -338,12 +336,7 @@ describe("role checks", () => {
   });
 
   it("opens the mobile view to all who see a Lage, a Helfer only from the Führung", async () => {
-    for (const role of [
-      "einsatzleiter_mobil",
-      "admin",
-      "fuehrung",
-      "mitarbeit",
-    ] as const) {
+    for (const role of ["admin", "fuehrung"] as const) {
       const user = await signInAs(role);
       await expect(requireMobileView()).resolves.toMatchObject({
         id: user.id,

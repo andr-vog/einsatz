@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Db, Queryable } from "@/server/db/db";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
+import { insertHelferUser } from "@/test/sign-in";
 import { enableTotp } from "@/test/totp";
 import {
   isKnownDevice,
@@ -237,10 +238,7 @@ describe("attemptLogin in the Systemprotokoll", () => {
     ]);
   });
 
-  it.each([
-    ["Einsatzleiter mobil", "role = 'einsatzleiter_mobil'"],
-    ["a Funktionskonto", "role = 'funktion', device_kind = 'anzeige'"],
-  ])(
+  it.each([["a Funktionskonto", "role = 'funktion', device_kind = 'anzeige'"]])(
     "refuses %s a password login even with the right password",
     async (_, set) => {
       const db = await freshDb();
@@ -554,13 +552,13 @@ describe("createSession", () => {
     expect(after).toBeNull();
   });
 
-  it("ends a session of Einsatzleiter mobil after 12 hours, used or not", async () => {
+  it("ends a session of a Helfer after 12 hours, used or not", async () => {
     const db = await freshDb();
-    const user = await insertUser(db, {
-      username: "el-mobil",
-      passwordHash: await hashPassword("a-good-password"),
-      role: "einsatzleiter_mobil",
-    });
+    const user = await insertHelferUser(
+      db,
+      "STMHannaHelfer",
+      await hashPassword("a-good-password"),
+    );
     const now = 1_000_000;
     const twelveHours = 12 * 60 * 60_000;
     const { token, expiresAt } = await createSession(db, user.id, now);

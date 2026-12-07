@@ -39,5 +39,5 @@ Ein einzelner Einsatz (z. B. ein Brandsicherheitsdienst oder eine Alarmierung zu
 
 ## Offene Fragen
 
-- Soll Mitarbeit künftig Einzeleinsätze anlegen dürfen (etwa für den Sanitätsdienst vor Ort)?
+- ~~Soll Mitarbeit künftig Einzeleinsätze anlegen dürfen (etwa für den Sanitätsdienst vor Ort)?~~ Entfällt: Die Rolle Mitarbeit gibt es seit Spezifikation 24 nicht mehr; Einsätze legen Admin und Führung an.
 - Soll der Name des Rahmeneinsatzes beim Erweitern änderbar sein?

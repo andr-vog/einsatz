@@ -1,6 +1,5 @@
 import { generateSync } from "otplib";
 import { describe, expect, it } from "vitest";
-import { listMembers } from "@/server/auth/frame-operation-members";
 import { verifyPassword } from "@/server/auth/password";
 import { verifyUserTotp } from "@/server/auth/totp";
 import { findUserByUsername } from "@/server/auth/users";
@@ -118,7 +117,7 @@ describe("devAccount", () => {
   it("names the accounts there are when the key is unknown", () => {
     expect(devAccount("fuehrung").username).toBe("fuehrung@dev.local");
     expect(() => devAccount("chef")).toThrow(
-      "Unbekanntes Testkonto „chef“; möglich: admin, fuehrung, mitarbeit.",
+      "Unbekanntes Testkonto „chef“; möglich: admin, fuehrung.",
     );
   });
 });
@@ -154,7 +153,7 @@ const CONFIG = {
 };
 
 describe("devSeed", () => {
-  it("creates the accounts, TOTP for Admin and Führung, and „Übung Dev“ with its vehicles and Einsätze", async () => {
+  it("creates the accounts, TOTP for Admin and Führung, a Helfer and „Übung Dev“ with its vehicles and Einsätze", async () => {
     const db = await freshDb();
 
     await devSeed(db, CONFIG);
@@ -162,7 +161,7 @@ describe("devSeed", () => {
     for (const { username, role } of [
       { username: "admin@dev.local", role: "admin" },
       { username: "fuehrung@dev.local", role: "fuehrung" },
-      { username: "mitarbeit@dev.local", role: "mitarbeit" },
+      { username: "DEVMiaMitarbeit", role: "helfer" },
     ]) {
       const user = await findUserByUsername(db, username);
       expect(user?.role).toBe(role);
@@ -186,12 +185,12 @@ describe("devSeed", () => {
       totp_secret: string | null;
     }>("SELECT username, totp_secret FROM users ORDER BY username");
     expect(totp.map((r) => [r.username, r.totp_secret !== null])).toEqual([
+      ["DEVMiaMitarbeit", false],
       ["admin@dev.local", true],
       ["fuehrung@dev.local", true],
-      ["mitarbeit@dev.local", false],
     ]);
-    expect(totp[0].totp_secret).toMatch(/^v2:/);
-    expect(totp[0].totp_secret).not.toContain(DEFAULT_DEV_TOTP_SECRET);
+    expect(totp[1].totp_secret).toMatch(/^v2:/);
+    expect(totp[1].totp_secret).not.toContain(DEFAULT_DEV_TOTP_SECRET);
 
     const [operation] = await listFrameOperations(db);
     expect(operation).toMatchObject({ name: "Übung Dev", status: "active" });
@@ -210,9 +209,18 @@ describe("devSeed", () => {
       incidents.find((i) => i.id === assigned[0].incident_id)?.status,
     ).toBe("open");
     expect(incidents.every((i) => i.mapSymbolId !== null)).toBe(true);
-    expect(
-      (await listMembers(db, operation.id)).map((m) => m.username),
-    ).toEqual(["mitarbeit@dev.local"]);
+    const { rows: einteilung } = await db.query<{
+      username: string;
+      function: string;
+    }>(
+      `SELECT u.username, a.function FROM assignments a
+         JOIN users u ON u.id = a.user_id
+        WHERE a.frame_operation_id = $1 AND a.ended_at IS NULL`,
+      [operation.id],
+    );
+    expect(einteilung).toEqual([
+      { username: "DEVMiaMitarbeit", function: "fuehrungsassistenz" },
+    ]);
   });
 
   it("logs in through the normal functions, so the Systemprotokoll reads as in real use", async () => {
@@ -227,7 +235,7 @@ describe("devSeed", () => {
         "Zwei-Faktor-Anmeldung (TOTP) für „admin@dev.local“ eingerichtet",
         "Anmeldung von „admin@dev.local“ mit Passwort und TOTP",
         "Anmeldung von „fuehrung@dev.local“ mit Passwort und TOTP",
-        "Anmeldung von „mitarbeit@dev.local“ mit Passwort",
+        "Anmeldung von „DEVMiaMitarbeit“ mit Passwort",
       ]),
     );
     const { rows } = await db.query("SELECT 1 FROM sessions");
@@ -260,23 +268,45 @@ describe("devSeed", () => {
     const db = await freshDb();
     await devSeed(db, CONFIG);
     await db.query(
-      "UPDATE users SET role = 'fuehrung', password_hash = 'x' WHERE username = 'mitarbeit@dev.local'",
+      "UPDATE users SET role = 'admin', password_hash = 'x' WHERE username = 'fuehrung@dev.local'",
     );
 
     const report = await devSeed(db, CONFIG);
 
     expect(report).toEqual(
       expect.arrayContaining([
-        "Rolle von mitarbeit@dev.local zurückgesetzt.",
-        "Passwort von mitarbeit@dev.local zurückgesetzt.",
+        "Rolle von fuehrung@dev.local zurückgesetzt.",
+        "Passwort von fuehrung@dev.local zurückgesetzt.",
       ]),
     );
-    const user = await findUserByUsername(db, "mitarbeit@dev.local");
-    expect(user?.role).toBe("mitarbeit");
+    const user = await findUserByUsername(db, "fuehrung@dev.local");
+    expect(user?.role).toBe("fuehrung");
     expect(await verifyPassword(DEFAULT_DEV_PASSWORD, user!.passwordHash)).toBe(
       true,
     );
     expect(user!.passwordChangeRequired).toBe(false);
+  });
+
+  it("brings the Helfer back to active and its password", async () => {
+    const db = await freshDb();
+    await devSeed(db, CONFIG);
+    await db.query(
+      "UPDATE users SET deactivated_at = now(), password_hash = 'x' WHERE username = 'DEVMiaMitarbeit'",
+    );
+
+    const report = await devSeed(db, CONFIG);
+
+    expect(report).toEqual(
+      expect.arrayContaining([
+        "Helfer DEVMiaMitarbeit reaktiviert.",
+        "Passwort von DEVMiaMitarbeit zurückgesetzt.",
+      ]),
+    );
+    const user = await findUserByUsername(db, "DEVMiaMitarbeit");
+    expect(user?.active).toBe(true);
+    expect(await verifyPassword(DEFAULT_DEV_PASSWORD, user!.passwordHash)).toBe(
+      true,
+    );
   });
 
   it("uses vehicles already in the Stammdaten", async () => {

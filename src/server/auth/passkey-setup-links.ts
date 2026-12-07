@@ -24,9 +24,9 @@ export const SETUP_LINK_INVALID =
 
 /**
  * Wer sich nur per Passkey anmeldet und ihn über einen Einrichtungslink auf
- * das Gerät bekommt: Einsatzleiter mobil und Funktionskonten (Spez. 24).
+ * das Gerät bekommt: Funktionskonten (Spez. 24).
  */
-const SETUP_LINK_ROLES: string[] = ["einsatzleiter_mobil", "funktion"];
+const SETUP_LINK_ROLES: string[] = ["funktion"];
 
 /** Wem ein gültiger Einrichtungslink gehört. */
 export interface SetupLinkOwner {
@@ -36,8 +36,7 @@ export interface SetupLinkOwner {
 }
 
 /**
- * Erzeugt einen Einrichtungslink für ein aktives Funktionskonto oder Konto
- * der Rolle Einsatzleiter mobil: 4 Stunden gültig, einmal nutzbar. Noch offene Links
+ * Erzeugt einen Einrichtungslink für ein aktives Funktionskonto: 4 Stunden gültig, einmal nutzbar. Noch offene Links
  * des Kontos verfallen damit, und das Konto verliert seine Passkeys und
  * Sitzungen: Hat jemand anderes einen früheren Link zuerst eingelöst, kommt
  * er danach nicht mehr herein. Liefert den Token, der nur hier im Klartext
@@ -66,7 +65,7 @@ export async function createSetupLink(
     if (!user) throw new ValidationError("Nutzer nicht gefunden.");
     if (!SETUP_LINK_ROLES.includes(user.role)) {
       throw new ValidationError(
-        "Einrichtungslinks gibt es nur für Funktionskonten und die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
+        "Einrichtungslinks gibt es nur für Funktionskonten; alle anderen legen Passkeys auf ihrer Kontoseite an.",
       );
     }
     if (!user.active) {

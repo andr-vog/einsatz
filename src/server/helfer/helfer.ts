@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { endAssignmentsOf } from "@/server/auth/frame-operation-members";
 import { hashPassword } from "@/server/auth/password";
 import { revokeLoginsOfUser } from "@/server/auth/sessions";
+import { type AccountRole, isLegacyRole } from "@/server/auth/users";
 import type { Db, Queryable } from "@/server/db/db";
 import { isMailAddress } from "@/server/mail/smtp-config";
 import { appendSystemLogEntry } from "@/server/systemlog/system-log";
@@ -11,7 +11,6 @@ import {
   trimmedText,
   ValidationError,
 } from "@/server/validation";
-import { assign } from "./assignments";
 import { helferDisplayName, helferUsername } from "./helfer-names";
 
 /** Ein Helfer, wie die Seite „Helfer“ ihn zeigt (Spezifikation 24). */
@@ -432,37 +431,31 @@ export async function lockHelfer(tx: Queryable, id: string) {
   return rows[0];
 }
 
-/** Die alten Rollen, die in Helfer aufgehen (Spezifikation 24, Rollenmodell). */
-const CONVERTIBLE_ROLES = ["mitarbeit", "einsatzleiter_mobil"];
-
 /**
- * Wandelt ein Konto mit einer alten Rolle (Mitarbeit, Einsatzleiter mobil)
- * in einen Helfer um (Spezifikation 24): Es bekommt Namen und Gliederung,
- * behält Nutzernamen, Passwort und Passkeys; seine Sitzungen enden, damit die
- * neue Rolle gleich gilt. Wo es als Mitarbeit einem laufenden oder
- * vorbereiteten Rahmeneinsatz zugewiesen war, ist es danach als
- * Führungsassistenz eingeteilt, außer es ist dort schon eingeteilt; die
- * Zuweisungen enden. Gibt zurück, in welche Rahmeneinsätze es eingeteilt
- * wurde.
+ * Wandelt ein Konto mit einer alten Rolle (Mitarbeit, Einsatzleiter mobil) in
+ * einen Helfer um (Spezifikation 24): Es bekommt Namen und Gliederung,
+ * behält Nutzernamen, Passwort und Passkeys. Solche Konten sind seit
+ * Migration 092 deaktiviert und bleiben es; unter „Helfer“ lässt es sich
+ * wieder aktivieren und dann einteilen.
  */
 export async function convertToHelfer(
   db: Db,
   userId: unknown,
   raw: unknown,
   actor: string,
-): Promise<{ frameOperationIds: string[] }> {
+): Promise<void> {
   assertUuid(userId);
   const input = requireHelferInput(raw);
-  const frameOperationIds = await db.transaction(async (tx) => {
-    const { rows } = await tx.query<{ username: string; role: string }>(
+  await db.transaction(async (tx) => {
+    const { rows } = await tx.query<{ username: string; role: AccountRole }>(
       "SELECT username, role FROM users WHERE id = $1 FOR UPDATE",
       [userId],
     );
     const user = rows[0];
     if (!user) throw new ValidationError("Nutzer nicht gefunden.");
-    if (!CONVERTIBLE_ROLES.includes(user.role)) {
+    if (!isLegacyRole(user.role)) {
       throw new ValidationError(
-        "Nur Konten mit der Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
+        "Nur Konten mit der alten Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
       );
     }
     const unit = await unitForHelfer(tx, input.organizationalUnitId);
@@ -471,16 +464,6 @@ export async function convertToHelfer(
         `${input.firstName} ${input.lastName} (${unit.abbreviation}) gibt es schon als Helfer.`,
       );
     }
-    const { rows: members } = await tx.query<{ frame_operation_id: string }>(
-      `SELECT m.frame_operation_id FROM frame_operation_members m
-         JOIN frame_operations f ON f.id = m.frame_operation_id
-        WHERE m.user_id = $1 AND f.status <> 'closed'
-          AND NOT EXISTS (SELECT 1 FROM assignments a
-                           WHERE a.frame_operation_id = m.frame_operation_id
-                             AND a.user_id = m.user_id AND a.ended_at IS NULL)`,
-      [userId],
-    );
-    await endAssignmentsOf(tx, userId, actor, "in Helfer umgewandelt");
     await tx.query(
       `UPDATE users SET role = 'helfer', first_name = $2, last_name = $3,
               organizational_unit_id = $4, email = COALESCE($5, email)
@@ -499,26 +482,5 @@ export async function convertToHelfer(
       actor,
       text: `„${user.username}“ in Helfer umgewandelt (${input.firstName} ${input.lastName}, ${unit.name})`,
     });
-    return members.map((m) => m.frame_operation_id);
   });
-  const assigned: string[] = [];
-  for (const frameOperationId of frameOperationIds) {
-    try {
-      await assign(
-        db,
-        frameOperationId,
-        {
-          userId,
-          target: { place: "fuehrung" },
-          function: "fuehrungsassistenz",
-        },
-        actor,
-      );
-      assigned.push(frameOperationId);
-    } catch (error) {
-      // Inzwischen abgeschlossen: Dort braucht es keine Einteilung mehr.
-      if (!(error instanceof ValidationError)) throw error;
-    }
-  }
-  return { frameOperationIds: assigned };
 }

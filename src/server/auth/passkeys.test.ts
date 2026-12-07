@@ -180,7 +180,7 @@ describe("adding a passkey", () => {
     const bernd = await insertUser(db, {
       username: "bernd",
       passwordHash: await hashPassword("another-password"),
-      role: "mitarbeit",
+      role: "fuehrung",
     });
     const options = await passkeyRegistrationOptions(db, anna, CONFIG);
     const response = new SoftAuthenticator().register(options);
@@ -259,7 +259,7 @@ describe("deleting a passkey", () => {
     const bernd = await insertUser(db, {
       username: "bernd",
       passwordHash: await hashPassword("another-password"),
-      role: "mitarbeit",
+      role: "fuehrung",
     });
     const { passkey } = await registered(db, anna);
     await expect(deletePasskey(db, bernd, passkey.id)).rejects.toThrow(
@@ -290,7 +290,7 @@ describe("removing all passkeys of an account", () => {
     const bernd = await insertUser(db, {
       username: "bernd",
       passwordHash: await hashPassword("another-password"),
-      role: "mitarbeit",
+      role: "fuehrung",
     });
     const { device } = await registered(db, anna, "iPhone");
     await registered(db, anna, "Laptop");

@@ -390,19 +390,19 @@ describe("regenerateRecoveryCodes", () => {
 });
 
 describe("disableTotp", () => {
-  async function enrolledMitarbeit(db: Db) {
+  async function enrolledFunktion(db: Db) {
     const user = await insertUser(db, {
       username: "carla",
       passwordHash: "x",
-      role: "mitarbeit",
+      role: "funktion",
     });
     const { secret } = await enableTotp(db, user.id, NOW);
     return { user, secret };
   }
 
-  it("turns TOTP off for Mitarbeit without the requirement, with a valid code, and records it", async () => {
+  it("turns TOTP off for a Funktionskonto without the requirement, with a valid code, and records it", async () => {
     const db = await freshDb();
-    const { user, secret } = await enrolledMitarbeit(db);
+    const { user, secret } = await enrolledFunktion(db);
 
     expect(await disableTotp(db, user.id, codeAt(secret, at(60)), at(60))).toBe(
       true,
@@ -422,7 +422,7 @@ describe("disableTotp", () => {
 
   it("keeps TOTP on with a wrong code", async () => {
     const db = await freshDb();
-    const { user } = await enrolledMitarbeit(db);
+    const { user } = await enrolledFunktion(db);
     expect(await disableTotp(db, user.id, "000000", at(60))).toBe(false);
     expect(await hasTotp(db, user.id)).toBe(true);
   });
@@ -437,13 +437,13 @@ describe("disableTotp", () => {
       disableTotp(db, user.id, codeAt(secret, at(60)), at(60)),
     ).rejects.toThrow(required);
 
-    const mitarbeit = await enrolledMitarbeit(db);
+    const funktion = await enrolledFunktion(db);
     await db.query("UPDATE app_settings SET two_factor_for_all = true");
     await expect(
       disableTotp(
         db,
-        mitarbeit.user.id,
-        codeAt(mitarbeit.secret, at(60)),
+        funktion.user.id,
+        codeAt(funktion.secret, at(60)),
         at(60),
       ),
     ).rejects.toThrow(required);

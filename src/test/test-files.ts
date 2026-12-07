@@ -304,8 +304,9 @@ const ROOM_AREA = "src/app/raum/";
 const PATIENT_AREA = "src/app/patienten/";
 
 /**
- * The mobile view of Einsatzleiter mobil (Spezifikation 05): reachable from
- * outside through the gateway, so every page and route checks the role.
+ * The mobile view (Spezifikation 05 and 24), the phone view of the Lage:
+ * reachable from outside through the gateway, so every page and route checks
+ * the caller.
  */
 const MOBILE_AREA = "src/app/m/";
 

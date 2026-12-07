@@ -3,24 +3,46 @@ import { hashPassword } from "@/server/auth/password";
 import { insertSession } from "@/server/auth/sessions";
 import { insertUser, type Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { assign } from "@/server/helfer/assignments";
+
+/**
+ * Wer sich in einem Test anmeldet: eine Rolle, oder `"fuehrungsassistenz"`,
+ * ein Helfer, der in die Führung eines anderen, eigens angelegten
+ * Rahmeneinsatzes eingeteilt ist. Er kommt in die volle Anwendung, hat aber
+ * in keinem Rahmeneinsatz eines Tests Rechte, bis ihn {@link assignAsAssistant}
+ * dort einteilt.
+ */
+export type Caller = Role | "fuehrungsassistenz";
 
 /** Legt einen Nutzer mit gültiger Sitzung an und liefert deren Token. */
-export async function signIn(db: Db, role: Role = "fuehrung"): Promise<string> {
-  return signInAs(db, `u-${randomUUID().slice(0, 8)}`, role);
+export async function signIn(
+  db: Db,
+  caller: Caller = "fuehrung",
+): Promise<string> {
+  return signInAs(db, `u-${randomUUID().slice(0, 8)}`, caller);
 }
 
 /** Wie {@link signIn}, mit dem Nutzernamen `username`. */
 export async function signInAs(
   db: Db,
   username: string,
-  role: Role = "fuehrung",
+  caller: Caller = "fuehrung",
   options: { secondFactor?: boolean } = {},
 ): Promise<string> {
   const passwordHash = await hashPassword("a-very-good-password");
   const user =
-    role === "helfer"
+    caller === "helfer" || caller === "fuehrungsassistenz"
       ? await insertHelferUser(db, username, passwordHash)
-      : await insertUser(db, { username, passwordHash, role });
+      : await insertUser(db, { username, passwordHash, role: caller });
+  lastUserId = user.id;
+  if (caller === "fuehrungsassistenz") {
+    const elsewhere = await insertFrameOperation(db, {
+      name: `Anderswo ${username}`,
+      description: null,
+    });
+    await assignAsAssistant(db, elsewhere.id, user.id);
+  }
   const token = randomUUID();
   await insertSession(db, {
     token,
@@ -34,15 +56,41 @@ export async function signInAs(
 /** Wie {@link signIn}, mit einer Sitzung, die mit zweitem Faktor entstand. */
 export async function signInWithSecondFactor(
   db: Db,
-  role: Role = "fuehrung",
+  caller: Caller = "fuehrung",
 ): Promise<string> {
-  return signInAs(db, `u-${randomUUID().slice(0, 8)}`, role, {
+  return signInAs(db, `u-${randomUUID().slice(0, 8)}`, caller, {
     secondFactor: true,
   });
 }
 
+/** Teilt einen Helfer in die Führung des Rahmeneinsatzes ein, als Führungsassistenz. */
+export async function assignAsAssistant(
+  db: Db,
+  frameOperationId: string,
+  userId: string,
+): Promise<void> {
+  await assign(
+    db,
+    frameOperationId,
+    {
+      userId,
+      target: { place: "fuehrung" },
+      function: "fuehrungsassistenz",
+    },
+    "lead",
+  );
+}
+
+let lastUserId: string | null = null;
+
+/** Die ID des zuletzt mit {@link signIn} oder {@link signInAs} angelegten Nutzers. */
+export function lastSignedIn(): string {
+  if (!lastUserId) throw new Error("Noch niemand angemeldet.");
+  return lastUserId;
+}
+
 /** Ein Helfer braucht Vor-, Nachname und Gliederung (Migration 085). */
-async function insertHelferUser(
+export async function insertHelferUser(
   db: Db,
   username: string,
   passwordHash: string,

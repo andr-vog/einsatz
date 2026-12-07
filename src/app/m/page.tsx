@@ -22,11 +22,9 @@ export default async function MobilePage() {
         frameOperations={await listMobileFrameOperationsOf(getDb(), user)}
         logout={logoutAction}
         home={
-          user.role === "einsatzleiter_mobil"
-            ? undefined
-            : user.role === "helfer"
-              ? { href: "/h", label: "Zu Mein Dienst" }
-              : { href: "/uebersicht", label: "Zur Lageführung" }
+          user.role === "helfer"
+            ? { href: "/h", label: "Zu Mein Dienst" }
+            : { href: "/uebersicht", label: "Zur Lageführung" }
         }
       />
     </>

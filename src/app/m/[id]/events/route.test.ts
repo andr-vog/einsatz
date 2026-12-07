@@ -58,7 +58,7 @@ expectRouteRequiresMobileView(
 describe("a Live-Verbindung of the mobile view", () => {
   useStreamClock();
 
-  beforeEach(() => actAs("einsatzleiter_mobil"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("is kept by no cache", async () => {
     const res = await openLiveEvents();

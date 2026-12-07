@@ -1,13 +1,26 @@
 import { randomUUID } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
 
-export type Role =
-  | "admin"
-  | "fuehrung"
-  | "mitarbeit"
-  | "einsatzleiter_mobil"
-  | "helfer"
-  | "funktion";
+export type Role = "admin" | "fuehrung" | "helfer" | "funktion";
+
+/**
+ * Rollen vor dem Rollenmodell der Spezifikation 24. Es gibt sie nur noch an
+ * deaktivierten Konten (Migration 092): Sie lassen sich in Helfer umwandeln
+ * oder löschen, aber nicht wieder aktivieren.
+ */
+export type LegacyRole = "mitarbeit" | "einsatzleiter_mobil";
+
+/** Was in `users.role` stehen kann. */
+export type AccountRole = Role | LegacyRole;
+
+export const isLegacyRole = (role: AccountRole): role is LegacyRole =>
+  role === "mitarbeit" || role === "einsatzleiter_mobil";
+
+/** Ein Konto mit einer Rolle von heute, wie es sich anmelden kann. */
+export type CurrentUser = User & { role: Role };
+
+export const hasCurrentRole = (user: User): user is CurrentUser =>
+  !isLegacyRole(user.role);
 
 /**
  * Der breit durch die App gereichte Identitätstyp – **ohne** Passwort-Hash.
@@ -35,7 +48,9 @@ export const actorName = (
  * die Passwortprüfung ({@link findUserByUsername}/{@link findUserById}); nie an
  * Aufrufer außerhalb der Auth-Schicht weiterreichen.
  */
-export interface User extends AuthenticatedUser {
+export interface User extends Omit<AuthenticatedUser, "role"> {
+  /** Eine alte Rolle nur an einem deaktivierten Konto. */
+  role: AccountRole;
   passwordHash: string;
   /** Ein deaktivierter Nutzer kann sich nicht anmelden. */
   active: boolean;
@@ -47,7 +62,9 @@ export interface User extends AuthenticatedUser {
 }
 
 /** Ein Konto, wie die Nutzerverwaltung es zeigt. */
-export interface Account extends AuthenticatedUser {
+export interface Account extends Omit<AuthenticatedUser, "role"> {
+  /** Eine alte Rolle nur an einem deaktivierten Konto. */
+  role: AccountRole;
   /** Funktionskonto: seine Art („anzeige“, „uhs“), sonst null. */
   deviceKind: string | null;
   active: boolean;
@@ -61,7 +78,7 @@ interface UserRow {
   id: string;
   username: string;
   password_hash: string;
-  role: Role;
+  role: AccountRole;
   deactivated_at: Date | string | null;
   password_change_required: boolean;
   has_access: boolean;
@@ -78,16 +95,6 @@ const toUser = (row: UserRow): User => ({
   active: row.deactivated_at === null,
   passwordChangeRequired: row.password_change_required,
   hasAccess: row.has_access,
-});
-
-const toAuthenticatedUser = (row: {
-  id: string;
-  username: string;
-  role: Role;
-}): AuthenticatedUser => ({
-  id: row.id,
-  username: row.username,
-  role: row.role,
 });
 
 export async function insertUser(
@@ -158,7 +165,9 @@ export async function listUsers(db: Queryable): Promise<Account[]> {
       ORDER BY u.username ASC`,
   );
   return rows.map((row) => ({
-    ...toAuthenticatedUser(row),
+    id: row.id,
+    username: row.username,
+    role: row.role,
     active: row.deactivated_at === null,
     lockedUntil: row.locked_until ? new Date(row.locked_until) : null,
     twoFactor: row.two_factor,

@@ -95,9 +95,9 @@ describe("GET /rahmeneinsaetze/[id]/zwischenstand", () => {
     expect((await get("op-1")).status).toBe(404);
   });
 
-  it("sends a Mitarbeit not assigned to the Rahmeneinsatz to the overview", async () => {
+  it("sends a Führungsassistenz of another Rahmeneinsatz to the overview", async () => {
     const op = await createFrameOperation(db(), { name: "Läuft" });
-    state.token = await signIn(db(), "mitarbeit");
+    state.token = await signIn(db(), "fuehrungsassistenz");
 
     await expect(get(op.id)).rejects.toMatchObject({
       redirectTo: "/uebersicht",

@@ -16,13 +16,13 @@ vi.mock("next/headers", () => ({
 }));
 
 import { MAX_KML_BYTES } from "@/kml/kmz";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { MAX_UPLOAD_BYTES } from "@/server/image-overlays/image-upload";
 import { freshDb } from "@/test/db";
+import { assignAsAssistant, insertHelferUser } from "@/test/sign-in";
 import { multipartRequest } from "@/test/upload-request";
 import { formJson, handleUpload } from "./upload-route";
 
@@ -133,12 +133,11 @@ describe("formJson", () => {
       name: "Lage",
       description: null,
     });
-    for (const role of ["mitarbeit", "einsatzleiter_mobil"] as const) {
-      const user = await insertUser(db, {
-        username: role,
-        passwordHash: "h",
-        role,
-      });
+    for (const role of ["helfer", "funktion"] as const) {
+      const user =
+        role === "helfer"
+          ? await insertHelferUser(db, role, "h")
+          : await insertUser(db, { username: role, passwordHash: "h", role });
       state.token = `tok-${role}`;
       await insertSession(db, {
         token: state.token,
@@ -182,18 +181,14 @@ describe("formJson", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("accepts an upload from a Mitarbeit assigned to the Rahmeneinsatz", async () => {
+  it("accepts an upload from a Führungsassistenz of the Rahmeneinsatz", async () => {
     const db = state.db as Db;
     const op = await insertFrameOperation(db, {
       name: "Lage",
       description: null,
     });
-    const carla = await insertUser(db, {
-      username: "carla",
-      passwordHash: "h",
-      role: "mitarbeit",
-    });
-    await assignMember(db, op.id, carla.id, "anna");
+    const carla = await insertHelferUser(db, "carla", "h");
+    await assignAsAssistant(db, op.id, carla.id);
     state.token = "tok-carla";
     await insertSession(db, {
       token: state.token,

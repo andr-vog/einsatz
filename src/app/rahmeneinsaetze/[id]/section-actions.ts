@@ -6,7 +6,7 @@ import { frameOperationOfSection } from "@/server/frame-operations/frame-operati
 import { createSection, renameSection } from "@/server/sections/sections";
 import { frameOperationAction } from "./frame-operation-action";
 
-/** Legt einen Abschnitt im Rahmeneinsatz an (auch Mitarbeit). */
+/** Legt einen Abschnitt im Rahmeneinsatz an (auch Führungsassistenz). */
 export async function createSectionAction(
   frameOperationId: string,
   name: string,
@@ -24,7 +24,7 @@ export async function createSectionAction(
   );
 }
 
-/** Benennt einen Abschnitt um (auch Mitarbeit). */
+/** Benennt einen Abschnitt um (auch Führungsassistenz). */
 export async function renameSectionAction(
   sectionId: string,
   name: string,

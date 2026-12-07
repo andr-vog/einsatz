@@ -423,11 +423,21 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
     });
   });
 
+  /** Ein Helfer hat keine Pflicht zum zweiten Faktor. */
+  async function becomeHelfer(id: string) {
+    const { rows } = await db.query<{ id: string }>(
+      "INSERT INTO organizational_units (id, name, kind) VALUES (gen_random_uuid(), 'OV Test', 'ortsverein') RETURNING id",
+    );
+    await db.query(
+      `UPDATE users SET role = 'helfer', first_name = 'Anna', last_name = 'Test',
+         organizational_unit_id = $2 WHERE id = $1`,
+      [id, rows[0].id],
+    );
+  }
+
   it("asks for the current password before new recovery codes or switching off", async () => {
     const { secret } = await setUp();
-    await db.query("UPDATE users SET role = 'mitarbeit' WHERE id = $1", [
-      anna.id,
-    ]);
+    await becomeHelfer(anna.id);
     state.forwardedFor = "198.51.100.77";
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 30_000);
@@ -468,7 +478,7 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
     expect(result.recoveryCodes).toHaveLength(10);
   });
 
-  it("does not let Führung switch TOTP off, but lets Mitarbeit do it and ends its other sessions", async () => {
+  it("does not let Führung switch TOTP off, but lets a Helfer do it and ends its other sessions", async () => {
     const { secret } = await setUp();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 30_000);
@@ -482,9 +492,7 @@ describe("the Zwei-Faktor-Anmeldung on the Konto page", () => {
         "Für dieses Konto ist die Zwei-Faktor-Anmeldung Pflicht; abschalten kann sie nur ein Admin per Zurücksetzen.",
     });
 
-    await db.query("UPDATE users SET role = 'mitarbeit' WHERE id = $1", [
-      anna.id,
-    ]);
+    await becomeHelfer(anna.id);
     const other = await createSession(db, anna.id);
     vi.setSystemTime(Date.now() + 30_000);
     expect(

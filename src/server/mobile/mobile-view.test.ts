@@ -248,15 +248,6 @@ describe("loadMobileSituation", () => {
 });
 
 describe("frameOperationForMobileSession", () => {
-  it("lets a session of Einsatzleiter mobil at a Rahmeneinsatz the mobile view shows", async () => {
-    const db = await freshDb();
-    const op = await anOperation(db, "Läuft");
-    const token = await signIn(db, "einsatzleiter_mobil");
-    expect(
-      await frameOperationForMobileSession(db, token, op.id),
-    ).toMatchObject({ id: op.id });
-  });
-
   it("shows Admin and Führung every Rahmeneinsatz, the Führung from the Einteilung its own", async () => {
     const db = await freshDb();
     const op = await anOperation(db, "Läuft");
@@ -281,10 +272,10 @@ describe("frameOperationForMobileSession", () => {
     ).toEqual(["Läuft"]);
   });
 
-  it("refuses Mitarbeit not assigned, no session and an unknown session", async () => {
+  it("refuses a Führungsassistenz from elsewhere, no session and an unknown session", async () => {
     const db = await freshDb();
     const op = await anOperation(db, "Läuft");
-    const token = await signIn(db, "mitarbeit");
+    const token = await signIn(db, "fuehrungsassistenz");
     expect(await frameOperationForMobileSession(db, token, op.id)).toBeNull();
     expect(
       await frameOperationForMobileSession(db, undefined, op.id),
@@ -298,7 +289,7 @@ describe("frameOperationForMobileSession", () => {
     const db = await freshDb();
     const op = await anOperation(db, "Vorgestern");
     await closedHoursAgo(db, op.id, 25);
-    const token = await signIn(db, "einsatzleiter_mobil");
+    const token = await signIn(db, "fuehrung");
     expect(await frameOperationForMobileSession(db, token, op.id)).toBeNull();
   });
 });

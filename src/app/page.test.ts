@@ -43,8 +43,8 @@ beforeEach(async () => {
 expectPageRequiresLogin(Home, { actAs });
 
 describe("start page", () => {
-  it("is the Lagekarte, also for Mitarbeit", async () => {
-    await actAs("mitarbeit");
+  it("is the Lagekarte for Führung", async () => {
+    await actAs("fuehrung");
 
     const page = (await Home()) as {
       type: unknown;

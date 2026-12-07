@@ -16,7 +16,7 @@ import { readRecord } from "@/server/patient-records/records";
 /**
  * Ein Patientenprotokoll zum Mitlesen für Führung und ELW, live. Jeder
  * Aufruf steht mit Nutzer und Browser im Lesezugriffs-Protokoll; die
- * Mitarbeit sieht bei erhöhter Vertraulichkeit Name und Anschrift nicht.
+ * Die Führungsassistenz sieht bei erhöhter Vertraulichkeit Name und Anschrift nicht.
  */
 export default async function PatientenProtokollLesenPage({
   params,

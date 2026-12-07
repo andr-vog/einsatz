@@ -8,11 +8,10 @@ const ALWAYS_REQUIRED: readonly Role[] = ["admin", "fuehrung"];
 
 /**
  * Ob sich diese Rolle nur mit zweitem Faktor anmelden darf: Admin und
- * Führung immer, alle anderen, wenn „2FA für alle“ eingeschaltet ist. Mit
- * Patientenprotokoll jede Rolle (Spezifikation 20, Entscheidung 18): Auch
- * Mitarbeit kann im ELW mitlesen oder in einer UHS schreiben. Helfer nie
+ * Führung immer, Funktionskonten, wenn „2FA für alle“ eingeschaltet ist, und
+ * mit Patientenprotokoll (Spezifikation 20, Entscheidung 18). Helfer nie
  * (Spezifikation 24): Ihnen reicht das Passwort; was einen zweiten Faktor
- * braucht, verlangt ihn erst, wenn es soweit ist.
+ * braucht, verlangt ihn erst, wenn es soweit ist (Schritt nach oben).
  */
 export async function twoFactorRequired(
   db: Queryable,

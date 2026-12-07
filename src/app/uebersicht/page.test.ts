@@ -19,7 +19,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import {
   insertFrameOperation,
@@ -28,7 +27,7 @@ import {
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
-import { signIn } from "@/test/sign-in";
+import { assignAsAssistant, signIn } from "@/test/sign-in";
 import Uebersicht from "./page";
 
 let db: Db;
@@ -87,19 +86,19 @@ describe("Übersicht", () => {
     expect(canLead).toBe(true);
   });
 
-  it("shows Mitarbeit only the Einsätze it is assigned to, without leading", async () => {
+  it("shows a Führungsassistenz only the Einsätze of its Einteilung, without leading", async () => {
     const mine = await insertFrameOperation(db, {
       name: "Brand",
       description: null,
       kind: "single",
     });
     await insertFrameOperation(db, { name: "Marathon", description: null });
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, mine.id, me!.id, "chef");
+    await assignAsAssistant(db, mine.id, me!.id);
 
     expect(await start()).toEqual({
-      names: ["Brand"],
+      names: [expect.stringMatching(/^Anderswo /), "Brand"],
       canLead: false,
       isAdmin: false,
       adminNotices: null,

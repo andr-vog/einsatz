@@ -67,7 +67,7 @@ async function archived(name = "Stadtlauf „Nord“") {
 
 describe("GET /rahmeneinsaetze/[id]/archiv", () => {
   it("serves the stored PDF as a download, with its SHA-256", async () => {
-    state.token = await signIn(db(), "mitarbeit");
+    state.token = await signIn(db(), "fuehrungsassistenz");
     const op = await archived();
     state.token = await signIn(db(), "fuehrung");
 
@@ -98,9 +98,9 @@ describe("GET /rahmeneinsaetze/[id]/archiv", () => {
     expect((await get("op-1")).status).toBe(404);
   });
 
-  it("sends a Mitarbeit not assigned to the Rahmeneinsatz to the overview", async () => {
+  it("sends a Führungsassistenz of another Rahmeneinsatz to the overview", async () => {
     const op = await archived();
-    state.token = await signIn(db(), "mitarbeit");
+    state.token = await signIn(db(), "fuehrungsassistenz");
 
     await expect(get(op.id)).rejects.toMatchObject({
       redirectTo: "/uebersicht",

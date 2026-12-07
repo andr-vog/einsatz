@@ -56,8 +56,8 @@ expectRouteRequiresMobileView(
 );
 
 describe("mobile geocode route", () => {
-  it("returns the geocoder hits to Einsatzleiter mobil, kept by no cache", async () => {
-    await actAs("einsatzleiter_mobil");
+  it("returns the geocoder hits to Führung, kept by no cache", async () => {
+    await actAs("fuehrung");
 
     const res = await call("Rathaus");
 
@@ -69,7 +69,7 @@ describe("mobile geocode route", () => {
   });
 
   it("refuses a Rahmeneinsatz closed more than 24 hours ago", async () => {
-    await actAs("einsatzleiter_mobil");
+    await actAs("fuehrung");
     await closeFrameOperation(db(), frameOperationId);
     await backdateClosing(db(), frameOperationId, "25 hours");
 

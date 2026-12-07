@@ -1,18 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import {
-  assignMember,
-  listFrameOperationIdsOfMember,
-} from "@/server/auth/frame-operation-members";
 import { authenticate } from "@/server/auth/login";
-import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
+import { insertSession } from "@/server/auth/sessions";
 import { findUserById, insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
-import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
-import { assignmentBoard } from "./assignments";
 import {
   convertToHelfer,
   createHelfer,
@@ -221,59 +215,54 @@ describe("setHelferActive", () => {
 });
 
 describe("convertToHelfer", () => {
-  it("turns Mitarbeit into a Helfer with names, keeps the username and makes its assignments Führungsassistenz", async () => {
+  /** Ein Konto mit alter Rolle, wie Migration 092 es hinterlässt: deaktiviert. */
+  async function anOldAccount(
+    db: Db,
+    username: string,
+    role: "mitarbeit" | "einsatzleiter_mobil",
+  ): Promise<string> {
+    const id = randomUUID();
+    await db.query(
+      `INSERT INTO users (id, username, password_hash, role, deactivated_at)
+       VALUES ($1, $2, 'x', $3, now())`,
+      [id, username, role],
+    );
+    return id;
+  }
+
+  it("turns an old Mitarbeit into a Helfer with names, keeping the username, deactivated until someone reactivates it", async () => {
     const db = await freshDb();
     const unit = await steinheim(db);
-    const anna = await insertUser(db, {
-      username: "anna",
-      passwordHash: "x",
-      role: "mitarbeit",
-    });
-    const running = await insertFrameOperation(db, {
-      name: "Stadtlauf",
-      description: null,
-    });
-    const closed = await insertFrameOperation(db, {
-      name: "Vorbei",
-      description: null,
-    });
-    await assignMember(db, running.id, anna.id, "chef");
-    await assignMember(db, closed.id, anna.id, "chef");
-    await db.query(
-      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
-      [closed.id],
-    );
-    await insertSession(db, {
-      token: "tok",
-      userId: anna.id,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    });
+    const anna = await anOldAccount(db, "anna", "mitarbeit");
 
-    expect(
-      await convertToHelfer(
-        db,
-        anna.id,
-        { firstName: "Anna", lastName: "Arndt", organizationalUnitId: unit.id },
-        "chef",
-      ),
-    ).toEqual({ frameOperationIds: [running.id] });
+    await convertToHelfer(
+      db,
+      anna,
+      { firstName: "Anna", lastName: "Arndt", organizationalUnitId: unit.id },
+      "chef",
+    );
 
     expect(await listHelfer(db)).toMatchObject([
-      { username: "anna", displayName: "Anna Arndt (STM)", hasAccess: true },
+      {
+        username: "anna",
+        displayName: "Anna Arndt (STM)",
+        hasAccess: true,
+        active: false,
+      },
     ]);
-    expect(await findUserBySessionToken(db, "tok")).toBeNull();
-    expect((await assignmentBoard(db, running.id)).fuehrung).toMatchObject([
-      { userId: anna.id, function: "fuehrungsassistenz" },
-    ]);
-    expect(await listFrameOperationIdsOfMember(db, anna.id)).toEqual([]);
     expect((await listSystemLogEntries(db))[0]).toMatchObject({
       kind: "nutzer-rolle-geändert",
       actor: "chef",
       text: "„anna“ in Helfer umgewandelt (Anna Arndt, OV Steinheim)",
     });
+    await setHelferActive(db, anna, true, "chef");
+    expect(await findUserById(db, anna)).toMatchObject({
+      role: "helfer",
+      active: true,
+    });
   });
 
-  it("turns Einsatzleiter mobil into a Helfer, but no other role", async () => {
+  it("turns an old Einsatzleiter mobil into a Helfer, but no other role", async () => {
     const db = await freshDb();
     const unit = await steinheim(db);
     const input = {
@@ -281,13 +270,9 @@ describe("convertToHelfer", () => {
       lastName: "Mobil",
       organizationalUnitId: unit.id,
     };
-    const el = await insertUser(db, {
-      username: "el",
-      passwordHash: "x",
-      role: "einsatzleiter_mobil",
-    });
-    await convertToHelfer(db, el.id, input, "chef");
-    expect((await findUserById(db, el.id))?.role).toBe("helfer");
+    const el = await anOldAccount(db, "el", "einsatzleiter_mobil");
+    await convertToHelfer(db, el, input, "chef");
+    expect((await findUserById(db, el))?.role).toBe("helfer");
 
     const chef = await insertUser(db, {
       username: "chef",
@@ -297,7 +282,7 @@ describe("convertToHelfer", () => {
     await expect(
       convertToHelfer(db, chef.id, { ...input, firstName: "Chef" }, "admin"),
     ).rejects.toThrow(
-      "Nur Konten mit der Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
+      "Nur Konten mit der alten Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
     );
   });
 
@@ -305,13 +290,9 @@ describe("convertToHelfer", () => {
     const db = await freshDb();
     const unit = await steinheim(db);
     await createHelfer(db, vico(unit.id), "chef");
-    const old = await insertUser(db, {
-      username: "vico",
-      passwordHash: "x",
-      role: "mitarbeit",
-    });
+    const old = await anOldAccount(db, "vico", "mitarbeit");
     await expect(
-      convertToHelfer(db, old.id, vico(unit.id), "chef"),
+      convertToHelfer(db, old, vico(unit.id), "chef"),
     ).rejects.toThrow("Vico Vogelgesang (STM) gibt es schon als Helfer.");
   });
 });

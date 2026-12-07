@@ -95,7 +95,7 @@ describe("UserAdminPanel", () => {
       within(rowOf("anna")).getByText("Führung", NOT_OPTIONS),
     ).toBeInTheDocument();
     expect(
-      within(rowOf("otto")).getByText("Mitarbeit", NOT_OPTIONS),
+      within(rowOf("otto")).getByText("Mitarbeit (alte Rolle)", NOT_OPTIONS),
     ).toBeInTheDocument();
     expect(within(rowOf("otto")).getByText("deaktiviert")).toBeInTheDocument();
     expect(within(rowOf("anna")).queryByText("deaktiviert")).toBeNull();
@@ -261,7 +261,7 @@ describe("UserAdminPanel", () => {
           id: "u3",
           username: "carla",
           role: "mitarbeit",
-          active: true,
+          active: false,
           lockedUntil: null,
           twoFactor: false,
           passkeys: [],
@@ -273,7 +273,7 @@ describe("UserAdminPanel", () => {
         onConvert,
       },
     });
-    expect(screen.getByText(/Ein Konto hat noch/)).toBeInTheDocument();
+    expect(screen.getByText(/2 Konten haben noch/)).toBeInTheDocument();
     expect(screen.getByLabelText("Rolle von carla")).toHaveValue("mitarbeit");
     expect(
       within(rowOf("anna")).queryByRole("button", {
@@ -290,11 +290,12 @@ describe("UserAdminPanel", () => {
     ).toHaveTextContent(/carla/);
   });
 
-  describe("Einsatzleiter mobil", () => {
+  describe("a Funktionskonto", () => {
     const EL: AccountSummary = {
       id: "m1",
       username: "el-nord",
-      role: "einsatzleiter_mobil",
+      role: "funktion",
+      deviceKind: "anzeige",
       active: true,
       lockedUntil: null,
       twoFactor: false,
@@ -439,28 +440,6 @@ describe("UserAdminPanel", () => {
       expect(props.onSetRole).not.toHaveBeenCalled();
     });
 
-    it("warns that the Zuweisungen end when the role moves away from Mitarbeit", async () => {
-      setup({
-        accounts: [
-          ...accounts,
-          {
-            id: "u3",
-            username: "carla",
-            role: "mitarbeit",
-            active: true,
-            lockedUntil: null,
-            twoFactor: false,
-            passkeys: [],
-            setupLinkUntil: null,
-          },
-        ],
-      });
-      const dialog = await askToChange("carla", "Führung");
-      expect(dialog).toHaveTextContent(
-        "Alle Zuweisungen von carla zu Rahmeneinsätzen enden; kommt die Rolle Mitarbeit zurück, muss neu zugewiesen werden.",
-      );
-    });
-
     it("offers no role change and no password reset for the admin's own account", () => {
       setup({ currentUserId: "a1" });
       const own = rowOf("chef");
@@ -490,12 +469,20 @@ describe("UserAdminPanel", () => {
     });
   });
 
-  it("reactivates a deactivated account at once", async () => {
-    const props = setup();
+  it("reactivates a deactivated account at once, but none with an old role", async () => {
+    const props = setup({
+      accounts: [
+        ...accounts,
+        { ...accounts[1], id: "u4", username: "fritz", active: false },
+      ],
+    });
     await userEvent.click(
-      within(rowOf("otto")).getByRole("button", { name: "Reaktivieren" }),
+      within(rowOf("fritz")).getByRole("button", { name: "Reaktivieren" }),
     );
-    expect(props.onSetActive).toHaveBeenCalledWith("u2", true);
+    expect(props.onSetActive).toHaveBeenCalledWith("u4", true);
+    expect(
+      within(rowOf("otto")).queryByRole("button", { name: "Reaktivieren" }),
+    ).toBeNull();
   });
 
   it("offers no way to deactivate the admin's own account", () => {

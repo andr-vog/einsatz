@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
-import { insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { appendEntry } from "@/server/journal/journal";
@@ -20,6 +19,7 @@ import {
   oneOfEachIn,
 } from "@/test/frame-operation-fixture";
 import { aUhs, aUhsDevice, testPatientContext } from "@/test/patient-device";
+import { assignAsAssistant, insertHelferUser } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import {
   createFrameOperation,
@@ -46,7 +46,7 @@ async function rowsOf(db: Db, frameOperationId: string) {
     "view_links",
     "frame_operation_vehicles",
     "frame_operation_log",
-    "frame_operation_members",
+    "assignments",
     "frame_operation_archives",
     "staging_stays",
     "room_devices",
@@ -92,15 +92,8 @@ async function aFullExercise(db: Db) {
      VALUES (gen_random_uuid(), $1, $2, $3, now(), 'anna')`,
     [op.id, map.stagingRoomId, map.frameOperationVehicleId],
   );
-  const user = await insertUser(db, {
-    username: "berta",
-    passwordHash: "h",
-    role: "fuehrung",
-  });
-  await db.query(
-    "INSERT INTO frame_operation_members (frame_operation_id, user_id) VALUES ($1, $2)",
-    [op.id, user.id],
-  );
+  const berta = await insertHelferUser(db, "berta", "h");
+  await assignAsAssistant(db, op.id, berta.id);
   const ctx = testPatientContext(db);
   const device = (await aUhsDevice(db, await aUhs(db, op.id))) as PatientDevice;
   const { id: recordId } = await createRecord(ctx, device, {

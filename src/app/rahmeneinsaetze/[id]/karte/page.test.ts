@@ -23,13 +23,12 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
-import { signIn } from "@/test/sign-in";
+import { assignAsAssistant, signIn } from "@/test/sign-in";
 import KartenfensterPage from "./page";
 
 let db: Db;
@@ -46,7 +45,7 @@ beforeEach(async () => {
 expectPageRequiresLogin(KartenfensterPage, {
   actAs,
   props: () => ({ params: Promise.resolve({ id: randomUUID() }) }),
-  refuses: ["mitarbeit"],
+  refuses: ["fuehrungsassistenz"],
 });
 
 const visit = async (id: string) =>
@@ -68,11 +67,11 @@ describe("Kartenfenster page", () => {
     });
   });
 
-  it("is open to a Mitarbeit assigned to the Rahmeneinsatz", async () => {
-    await actAs("mitarbeit");
+  it("is open to a Führungsassistenz of the Rahmeneinsatz", async () => {
+    await actAs("fuehrungsassistenz");
     const op = await createFrameOperation(db, { name: "Stadtlauf" });
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me?.id as string, "chef");
+    await assignAsAssistant(db, op.id, me?.id as string);
 
     expect((await visit(op.id)).props.windowRole).toBe("map");
   });

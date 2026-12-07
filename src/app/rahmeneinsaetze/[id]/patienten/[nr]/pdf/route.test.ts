@@ -31,7 +31,6 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
@@ -54,7 +53,11 @@ import {
   expectRouteRequiresLogin,
   type SendAs,
 } from "@/test/route-checks";
-import { signIn, signInWithSecondFactor } from "@/test/sign-in";
+import {
+  assignAsAssistant,
+  signIn,
+  signInWithSecondFactor,
+} from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
 import * as route from "./route";
 import { GET } from "./route";
@@ -141,13 +144,15 @@ describe("GET /rahmeneinsaetze/[id]/patienten/[nr]/pdf", () => {
     expect(await listRecordReads(db(), archive.recordId)).toHaveLength(1);
   });
 
-  it("is not found for Mitarbeit, while the Rahmeneinsatz runs, and for an unknown number", async () => {
-    state.token = await signInWithSecondFactor(db(), "mitarbeit");
+  it("refuses a Führungsassistenz; is not found, while the Rahmeneinsatz runs, and for an unknown number", async () => {
+    state.token = await signInWithSecondFactor(db(), "fuehrungsassistenz");
     const me = await findUserBySessionToken(db(), state.token);
     const op = await archived(true, (id) =>
-      assignMember(db(), id, me?.id as string, "chef"),
+      assignAsAssistant(db(), id, me?.id as string),
     );
-    expect((await get(op.id)).status).toBe(404);
+    await expect(get(op.id)).rejects.toMatchObject({
+      redirectTo: "/uebersicht",
+    });
 
     state.token = await signInWithSecondFactor(db(), "fuehrung");
     expect((await get(op.id, "2")).status).toBe(404);

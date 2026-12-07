@@ -59,9 +59,9 @@ beforeEach(async () => {
   state.db = db;
   state.cookieJar.clear();
   el = await insertUser(db, {
-    username: "el-nord",
+    username: "elw-anzeige",
     passwordHash: await hashPassword("niemand-kennt-es"),
-    role: "einsatzleiter_mobil",
+    role: "funktion",
   });
 });
 

@@ -114,7 +114,7 @@ export async function removeVehicleFromSingleIncidentAction(
   );
 }
 
-/** Ändert den FMS-Zustand eines eingesetzten Fahrzeugs (auch Mitarbeit). */
+/** Ändert den FMS-Zustand eines eingesetzten Fahrzeugs (auch Führungsassistenz). */
 export async function setVehicleStatusAction(
   frameOperationVehicleId: string,
   status: number,
@@ -133,7 +133,7 @@ export async function setVehicleStatusAction(
   );
 }
 
-/** Hält einen Sprechwunsch (5) oder priorisierten (0) fest (auch Mitarbeit). */
+/** Hält einen Sprechwunsch (5) oder priorisierten (0) fest (auch Führungsassistenz). */
 export async function requestSpeechAction(
   frameOperationVehicleId: string,
   request: number,
@@ -152,7 +152,7 @@ export async function requestSpeechAction(
   );
 }
 
-/** Quittiert den offenen Sprechwunsch (auch Mitarbeit). */
+/** Quittiert den offenen Sprechwunsch (auch Führungsassistenz). */
 export async function acknowledgeSpeechRequestAction(
   frameOperationVehicleId: string,
 ): Promise<ActionResult> {
@@ -169,7 +169,7 @@ export async function acknowledgeSpeechRequestAction(
   );
 }
 
-/** Ändert die Besatzung F/UF/E eines eingesetzten Fahrzeugs (auch Mitarbeit). */
+/** Ändert die Besatzung F/UF/E eines eingesetzten Fahrzeugs (auch Führungsassistenz). */
 export async function setVehicleCrewAction(
   frameOperationVehicleId: string,
   crew: Crew,
@@ -190,7 +190,7 @@ export async function setVehicleCrewAction(
 
 /**
  * „Aus Einteilung übernehmen“: Die von Hand gesetzte Besatzung folgt wieder
- * der Einteilung (auch Mitarbeit, wie die Besatzung selbst).
+ * der Einteilung (auch Führungsassistenz, wie die Besatzung selbst).
  */
 export async function crewFromAssignmentsAction(
   frameOperationVehicleId: string,
@@ -207,7 +207,7 @@ export async function crewFromAssignmentsAction(
 
 /**
  * Verknüpft ein eingesetztes Fahrzeug mit einem Kartenzeichen seines
- * Rahmeneinsatzes, `null` löst die Verknüpfung (Kartenarbeit, auch Mitarbeit).
+ * Rahmeneinsatzes, `null` löst die Verknüpfung (Kartenarbeit, auch Führungsassistenz).
  */
 export async function linkVehicleSymbolAction(
   frameOperationVehicleId: string,
@@ -250,7 +250,7 @@ export async function createVehicleSymbolAction(
 
 /**
  * Weist ein eingesetztes Fahrzeug einem offenen Einsatz seines Rahmeneinsatzes
- * zu, auch direkt aus einem anderen (auch Mitarbeit).
+ * zu, auch direkt aus einem anderen (auch Führungsassistenz).
  */
 export async function assignVehicleAction(
   frameOperationVehicleId: string,
@@ -272,7 +272,7 @@ export async function assignVehicleAction(
   );
 }
 
-/** Holt ein zugewiesenes Fahrzeug in den Pool zurück (auch Mitarbeit). */
+/** Holt ein zugewiesenes Fahrzeug in den Pool zurück (auch Führungsassistenz). */
 export async function returnVehicleToPoolAction(
   frameOperationVehicleId: string,
 ): Promise<ActionResult> {

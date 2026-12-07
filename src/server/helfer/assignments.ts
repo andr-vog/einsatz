@@ -33,7 +33,7 @@ import { helferDisplayName } from "./helfer-names";
  */
 
 /** Rollen, deren Konten sich einteilen lassen. */
-const ASSIGNABLE_ROLES = ["helfer", "fuehrung", "admin", "mitarbeit"];
+const ASSIGNABLE_ROLES = ["helfer", "fuehrung", "admin"];
 
 export const NOT_ASSIGNABLE =
   "Diese Person lässt sich nicht einteilen (deaktiviert oder ohne passende Rolle).";

@@ -22,7 +22,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createSection, listSections } from "@/server/sections/sections";
@@ -35,7 +34,7 @@ import {
 import { NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
-import { signIn, signInAs } from "@/test/sign-in";
+import { assignAsAssistant, signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./section-actions";
 
 const { createSectionAction, renameSectionAction } = actions;
@@ -88,8 +87,8 @@ expectForeignObjectsRejected(
 );
 
 describe("section actions", () => {
-  it("let an assigned Mitarbeit create and rename an Abschnitt, telling the open views", async () => {
-    state.token = await signInAs(db(), "carla", "mitarbeit");
+  it("let a Führungsassistenz create and rename an Abschnitt, telling the open views", async () => {
+    state.token = await signInAs(db(), "carla", "fuehrungsassistenz");
     const op = await insertFrameOperation(db(), {
       name: "Marathon",
       description: null,
@@ -99,7 +98,7 @@ describe("section actions", () => {
         "SELECT id FROM users WHERE username = 'carla'",
       )
     ).rows;
-    await assignMember(db(), op.id, carla.id, "anna");
+    await assignAsAssistant(db(), op.id, carla.id);
 
     const { result, events } = await liveEventsFor(op.id, () =>
       createSectionAction(op.id, "Nord"),
@@ -113,13 +112,13 @@ describe("section actions", () => {
       (await listLogEntries(db(), op.id)).map((e) => [e.text, e.actor]),
     ).toEqual(
       expect.arrayContaining([
-        ["Abschnitt „Nord“ angelegt", "carla"],
-        ["Abschnitt „Nord“ umbenannt in „Nordost“", "carla"],
+        ["Abschnitt „Nord“ angelegt", "Hanna Helfer"],
+        ["Abschnitt „Nord“ umbenannt in „Nordost“", "Hanna Helfer"],
       ]),
     );
   });
 
-  it("refuses Mitarbeit an Abschnitt of a Rahmeneinsatz it is not assigned to", async () => {
+  it("refuses a Führungsassistenz an Abschnitt of another Rahmeneinsatz", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Marathon",
       description: null,
@@ -129,7 +128,7 @@ describe("section actions", () => {
       name: "Nord",
       actor: "anna",
     });
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
 
     await expect(renameSectionAction(section.id, "Süd")).rejects.toMatchObject({
       redirectTo: "/uebersicht",

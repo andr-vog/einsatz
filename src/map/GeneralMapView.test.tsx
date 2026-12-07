@@ -194,7 +194,7 @@ describe("GeneralMapView", () => {
     );
   });
 
-  it("offers Mitarbeit no Einsatz to create", async () => {
+  it("offers a Führungsassistenz no Einsatz to create", async () => {
     const { captured, drawn } = renderView();
     await waitFor(() => expect(captured.options).toBeDefined());
 

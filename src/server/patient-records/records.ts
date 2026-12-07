@@ -66,8 +66,8 @@ import { normalizeRecordValue } from "./value-validation";
  *   Übergebenes nur noch 20 Minuten.
  * - Ein Helfergerät liest seine Protokolle bis 20 Minuten nach Übergabe oder
  *   Abschluss.
- * - Führung liest alle, auch nach dem Ende des Rahmeneinsatzes; Mitarbeit
- *   (ELW) alle bis zum Ende, ohne Name und Anschrift bei „Erhöhter
+ * - Führung liest alle, auch nach dem Ende des Rahmeneinsatzes; die Führung
+ *   aus der Einteilung (ELW) alle bis zum Ende, ohne Name und Anschrift bei „Erhöhter
  *   Vertraulichkeit“; Admin erst nach dem Ende. Jeder Lesezugriff steht im
  *   Lesezugriffs-Protokoll.
  */
@@ -164,11 +164,10 @@ const time = (value: Date | string | null): number =>
 
 /** Die Rechte eines Betrachters an einem Protokoll; siehe oben. */
 /**
- * Ob ein Nutzer Inhalte von Protokollen liest: die Führung immer, die
- * Mitarbeit (ELW) während des Einsatzes, ein Admin erst nach dem Abschluss.
- * Ein Helfer liest hier nur, wenn er in die Führung des Rahmeneinsatzes
- * eingeteilt ist (Spez. 24), was der Aufrufer prüft (wie die Zuweisung der
- * Mitarbeit); die Einteilung endet mit dem Rahmeneinsatz.
+ * Ob ein Nutzer Inhalte von Protokollen liest: die Führung immer, ein Admin
+ * erst nach dem Abschluss. Ein Helfer liest hier nur, wenn er in die Führung
+ * des Rahmeneinsatzes eingeteilt ist (Spez. 24, im ELW), was der Aufrufer
+ * prüft; die Einteilung endet mit dem Rahmeneinsatz.
  */
 export function userReadsRecords(
   role: Role,
@@ -177,7 +176,7 @@ export function userReadsRecords(
   return (
     role === "fuehrung" ||
     (role === "admin" && frameOperationClosed) ||
-    ((role === "mitarbeit" || role === "helfer") && !frameOperationClosed)
+    (role === "helfer" && !frameOperationClosed)
   );
 }
 
@@ -195,8 +194,7 @@ export function recordAccess(
       read: userReadsRecords(viewer.user.role, frameOperationClosed),
       write: false,
       addend: false,
-      confidential:
-        viewer.user.role !== "mitarbeit" && viewer.user.role !== "helfer",
+      confidential: viewer.user.role !== "helfer",
     };
   }
   const { device } = viewer;
@@ -853,8 +851,8 @@ function readerOf(viewer: RecordViewer) {
 
 /**
  * Liest ein Protokoll mit Inhalten, wenn der Betrachter darf, und hält den
- * Lesezugriff fest; sonst null. Mitarbeit sieht unter „Erhöhter
- * Vertraulichkeit“ Name und Anschrift nicht, auch nicht im Verlauf.
+ * Lesezugriff fest; sonst null. Die Führung aus der Einteilung sieht unter
+ * „Erhöhter Vertraulichkeit“ Name und Anschrift nicht, auch nicht im Verlauf.
  */
 export async function readRecord(
   ctx: PatientContext,

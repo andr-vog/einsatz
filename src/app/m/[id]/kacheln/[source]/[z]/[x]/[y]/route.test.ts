@@ -60,8 +60,8 @@ afterEach(() => {
 expectRouteRequiresMobileView(route, { GET: { send: () => get() } }, { actAs });
 
 describe("mobile tile route", () => {
-  it("serves the tile to Einsatzleiter mobil and keeps it out of the browser cache", async () => {
-    await actAs("einsatzleiter_mobil");
+  it("serves the tile to Führung and keeps it out of the browser cache", async () => {
+    await actAs("fuehrung");
 
     const response = await get("5", "17", "10.png");
 
@@ -72,13 +72,13 @@ describe("mobile tile route", () => {
   });
 
   it("answers 404 for a tile that does not exist", async () => {
-    await actAs("einsatzleiter_mobil");
+    await actAs("fuehrung");
     expect((await get("25", "0", "0.png")).status).toBe(404);
     expect(upstream).not.toHaveBeenCalled();
   });
 
   it("refuses a Rahmeneinsatz in Vorbereitung", async () => {
-    await actAs("einsatzleiter_mobil");
+    await actAs("fuehrung");
     const planned = await insertFrameOperation(db(), {
       name: "Fest",
       description: null,

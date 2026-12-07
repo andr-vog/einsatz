@@ -100,21 +100,26 @@ const commands = {
     await page.goto(new URL(path || "/", BASE).href, { waitUntil: "load" });
     return page.url();
   },
-  // `login [admin|fuehrung|mitarbeit]` (default admin): signs in with a test
+  // `login [admin|fuehrung|helfer]` (default admin): signs in with a test
   // account from `npm run dev:seed`, the second factor via `npm run dev:totp`.
+  // `helfer` is DEVMiaMitarbeit, Führungsassistenz in „Übung Dev“.
   async login(rest) {
     const account = rest.trim() || "admin";
-    if (!["admin", "fuehrung", "mitarbeit"].includes(account))
-      throw new Error(`unknown test account ${account}`);
+    const usernames = {
+      admin: "admin@dev.local",
+      fuehrung: "fuehrung@dev.local",
+      helfer: "DEVMiaMitarbeit",
+    };
+    if (!usernames[account]) throw new Error(`unknown test account ${account}`);
     await context.clearCookies(); // a signed-in browser skips /login
     await commands.nav("/login");
-    await page.locator("input[name=username]").fill(`${account}@dev.local`);
+    await page.locator("input[name=username]").fill(usernames[account]);
     await page
       .locator("input[name=password]")
       .fill(process.env.DEV_SEED_PASSWORD || "dev-seed-passwort");
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-    // Nach der Anmeldung geht es auf die Startseite „/“.
-    await page.waitForURL(/:\d+\/(login\/zweiter-faktor)?$/, {
+    // Nach der Anmeldung geht es auf die Startseite „/“, ein Helfer nach „/h“.
+    await page.waitForURL(/:\d+\/(login\/zweiter-faktor|h)?$/, {
       timeout: 30_000,
     });
     if (page.url().endsWith("/login/zweiter-faktor")) {

@@ -38,7 +38,6 @@ import {
   PatientSecondFactorStepUp,
 } from "@/patient-records/DevicePages";
 import type { PatientOverview } from "@/patient-records/PatientOverview";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
@@ -56,7 +55,11 @@ import {
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
-import { signIn, signInWithSecondFactor } from "@/test/sign-in";
+import {
+  assignAsAssistant,
+  signIn,
+  signInWithSecondFactor,
+} from "@/test/sign-in";
 import type { UhsBoard } from "@/uhs/UhsBoard";
 import Page from "./page";
 
@@ -78,7 +81,7 @@ beforeEach(async () => {
 expectPageRequiresLogin(Page, {
   actAs,
   props: () => ({ params: Promise.resolve({ id: randomUUID() }) }),
-  refuses: ["mitarbeit"],
+  refuses: ["fuehrungsassistenz"],
 });
 
 /** Die Tafeln je UHS, wie die Seite sie in Überschrift und Tafel rendert. */
@@ -135,11 +138,11 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     expect(props.showAccessHint).toBe(true);
   });
 
-  it("lets an assigned Mitarbeit read, without the access hint", async () => {
-    await actAs("mitarbeit");
+  it("lets a Führungsassistenz read, without the access hint", async () => {
+    await actAs("fuehrungsassistenz");
     const { op } = await aFrameOperationWithRecord();
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me?.id as string, "chef");
+    await assignAsAssistant(db, op.id, me?.id as string);
 
     const { props } = await visit(op.id);
 
@@ -152,7 +155,7 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     expect(board.props.onPlace).toBeUndefined();
   });
 
-  it("lets the Führung from the Einteilung read like Mitarbeit, after the second factor", async () => {
+  it("lets the Führung from the Einteilung read like a Führungsassistenz, after the second factor", async () => {
     const { op } = await aFrameOperationWithRecord();
     state.token = (
       await aLeadAccount(db, op.id, "fuehrungsassistenz", {

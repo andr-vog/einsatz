@@ -21,7 +21,7 @@ import { listRunningFrameOperations } from "./running-frame-operations";
 
 /**
  * Was die Lagekarte ohne Rahmeneinsatz braucht, auf der Startseite wie im
- * Kartenfenster: laufende Einsätze (Mitarbeit nur zugewiesene), Ausschnitt,
+ * Kartenfenster: laufende Einsätze (Führungsassistenz nur die ihrer Einteilung), Ausschnitt,
  * Kacheln, Suche und Standortanzeige; „Einsatz anlegen“ nur für Admin und
  * Führung.
  */

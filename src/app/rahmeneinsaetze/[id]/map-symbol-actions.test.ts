@@ -22,7 +22,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserByUsername } from "@/server/auth/users";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
@@ -44,7 +43,7 @@ import {
   tooLong,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { signIn, signInAs } from "@/test/sign-in";
+import { assignAsAssistant, signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./map-symbol-actions";
 
 const {
@@ -185,14 +184,14 @@ describe("deleteMapSymbolAction", () => {
     expect(released).toMatchObject({ kind: "traccar-gelöst", actor: "anna" });
   });
 
-  it("lets Mitarbeit delete a Kartenzeichen, but not one that follows a Traccar-Gerät", async () => {
+  it("lets a Führungsassistenz delete a Kartenzeichen, but not one that follows a Traccar-Gerät", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Lage",
       description: null,
     });
-    state.token = await signInAs(db(), "dora", "mitarbeit");
+    state.token = await signInAs(db(), "dora", "fuehrungsassistenz");
     const dora = await findUserByUsername(db(), "dora");
-    await assignMember(db(), op.id, dora!.id, "anna");
+    await assignAsAssistant(db(), op.id, dora!.id);
     await placeMapSymbolAction(op.id, { text: "RTW 1" }, 50, 8);
     await placeMapSymbolAction(op.id, { text: "Zelt" }, 50, 8);
     const [rtw, zelt] = await listMapSymbols(db(), op.id);

@@ -25,15 +25,15 @@ import type { LoginRateLimiter } from "./rate-limit";
 import { countRecoveryCodes, redeemRecoveryCode } from "./recovery-codes";
 import { deleteExpiredSessions, insertSession } from "./sessions";
 import { verifyUserTotp } from "./totp";
-import type { User } from "./users";
-import { findUserByUsername } from "./users";
+import type { CurrentUser, User } from "./users";
+import { findUserByUsername, hasCurrentRole } from "./users";
 
 /** Langlebige Anmeldung: „angemeldet bleiben" ~30 Tage. */
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * Die Mobilansicht ist übers Gateway erreichbar: Nach 12 Stunden meldet sich
- * Einsatzleiter mobil neu per Passkey an, auch bei ständiger Nutzung.
+ * Helfer arbeiten am Handy, oft übers Mobilnetz: Nach 12 Stunden melden sie
+ * sich neu an, auch bei ständiger Nutzung (Spezifikation 24).
  */
 const MOBILE_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -42,20 +42,20 @@ export async function authenticate(
   db: Queryable,
   username: string,
   password: string,
-): Promise<User | null> {
+): Promise<CurrentUser | null> {
   return (await checkCredentials(db, username, password)).user;
 }
 
 /**
  * Wie {@link authenticate}, sagt aber auch, warum ein richtiges Passwort nicht
- * anmeldet (deaktiviertes Konto, oder Einsatzleiter mobil, die sich nur per
+ * anmeldet (deaktiviertes Konto, oder ein Funktionskonto, das sich nur per
  * Passkey anmeldet): fürs Systemprotokoll, nie für den Nutzer.
  */
 async function checkCredentials(
   db: Queryable,
   username: string,
   password: string,
-): Promise<{ user: User | null; refused: string | null }> {
+): Promise<{ user: CurrentUser | null; refused: string | null }> {
   const user = await findUserByUsername(db, username);
   if (!user) {
     // Gegen einen Dummy-Hash vergleichen, um die Antwortzeit anzugleichen.
@@ -66,8 +66,10 @@ async function checkCredentials(
     return { user: null, refused: null };
   }
   // Erst nach der Passwortprüfung, damit die Antwortzeit nichts verrät.
-  if (!user.active) return { user: null, refused: "Konto deaktiviert" };
-  if (user.role === "einsatzleiter_mobil" || user.role === "funktion") {
+  if (!user.active || !hasCurrentRole(user)) {
+    return { user: null, refused: "Konto deaktiviert" };
+  }
+  if (user.role === "funktion") {
     return { user: null, refused: "nur per Passkey" };
   }
   if (!user.hasAccess) return { user: null, refused: "ohne Zugang" };
@@ -75,7 +77,7 @@ async function checkCredentials(
 }
 
 export type LoginAttempt =
-  | { status: "ok"; user: User }
+  | { status: "ok"; user: CurrentUser }
   | { status: "rate-limited" }
   | { status: "invalid" };
 
@@ -364,11 +366,8 @@ export async function createSession(
     "SELECT role FROM users WHERE id = $1",
     [userId],
   );
-  // Helfer arbeiten am Handy wie Einsatzleiter mobil: 12 Stunden (Spez. 24).
   const ttl =
-    rows[0]?.role === "einsatzleiter_mobil" || rows[0]?.role === "helfer"
-      ? MOBILE_SESSION_TTL_MS
-      : SESSION_TTL_MS;
+    rows[0]?.role === "helfer" ? MOBILE_SESSION_TTL_MS : SESSION_TTL_MS;
   const expiresAt = new Date(now + ttl);
   await insertSession(
     db,

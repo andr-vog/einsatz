@@ -74,7 +74,7 @@ describe("GET /admin/aktualisierung/stand", () => {
     });
   });
 
-  it.each(["fuehrung", "mitarbeit"] as const)(
+  it.each(["fuehrung", "fuehrungsassistenz"] as const)(
     "sends %s to the overview",
     async (role) => {
       state.token = await signIn(db(), role);

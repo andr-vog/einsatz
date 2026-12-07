@@ -30,7 +30,7 @@ same defaults.
 |---|---|---|
 | `admin@dev.local` | Admin | TOTP |
 | `fuehrung@dev.local` | Führung | TOTP |
-| `mitarbeit@dev.local` | Mitarbeit, assigned to „Übung Dev“ | – |
+| `DEVMiaMitarbeit` | Helfer (OV Dev), Führungsassistenz in „Übung Dev“ | – |
 
 plus the Rahmeneinsatz „Übung Dev“ with 3 deployed vehicles and one Einsatz
 each unerledigt (E 1), laufend (E 2, one vehicle assigned) and abgeschlossen
@@ -73,7 +73,7 @@ defaults to `http://localhost:3000`). Always open the PNGs and check them.
 (390×844, touch events, mobile behaviour); the touch commands need it.
 Everything below writes to the dev DB. A Rahmeneinsatz cannot be deleted, so close
 every Rahmeneinsatz you create. For looking at existing data, prefer
-„Übung Dev“ over creating a new one; `login mitarbeit` checks the Mitarbeit view.
+„Übung Dev“ over creating a new one; `login helfer` checks the view of a Führungsassistenz (starts at „Mein Dienst“ `/h`).
 
 ### Step by step: `--serve` plus a blocking `curl`
 

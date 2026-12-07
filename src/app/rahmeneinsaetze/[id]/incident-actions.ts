@@ -30,7 +30,7 @@ export interface IncidentInput {
 
 /**
  * Legt einen Einsatz unter dem Rahmeneinsatz an, optional mit Einsatzstelle
- * (Position oder vorhandenes Kartenzeichen) und Freitext (auch Mitarbeit).
+ * (Position oder vorhandenes Kartenzeichen) und Freitext (auch Führungsassistenz).
  */
 export async function createIncidentAction(
   frameOperationId: string,
@@ -61,7 +61,7 @@ export async function createIncidentAction(
  * Ändert die angegebenen Angaben eines offenen Einsatzes – Bezeichnung,
  * Stichwort, Ort, Melder, Meldezeitpunkt, Einsatzstelle (Kartenzeichen oder
  * Position), Abschnitt –; was
- * fehlt, bleibt (auch Mitarbeit).
+ * fehlt, bleibt (auch Führungsassistenz).
  */
 export async function updateIncidentAction(
   incidentId: string,
@@ -95,7 +95,7 @@ export async function updateIncidentAction(
   );
 }
 
-/** Schließt einen Einsatz ab; seine Fahrzeuge kehren in den Pool zurück (auch Mitarbeit). */
+/** Schließt einen Einsatz ab; seine Fahrzeuge kehren in den Pool zurück (auch Führungsassistenz). */
 export async function closeIncidentAction(
   incidentId: string,
   /** „An UHS übergeben“: die UHS, die den Einsatz übernimmt. */
@@ -136,7 +136,7 @@ export async function reopenIncidentAction(
   );
 }
 
-/** Ein manueller Eintrag im ETB eines offenen Einsatzes (auch Mitarbeit). */
+/** Ein manueller Eintrag im ETB eines offenen Einsatzes (auch Führungsassistenz). */
 export async function addIncidentEntryAction(
   incidentId: string,
   content: EntryContent,

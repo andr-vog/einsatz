@@ -34,7 +34,7 @@ export default async function FrameOperationsPage() {
   const user = await requireUser();
   const db = getDb();
   const all = await listFrameOperations(db);
-  // Mitarbeit und die Führung aus der Einteilung sehen nur ihre Rahmeneinsätze.
+  // Die Führung aus der Einteilung sieht nur ihre Rahmeneinsätze.
   const assigned = await visibleFrameOperationIds(db, user);
   const frameOperations = assigned
     ? all.filter((o) => assigned.has(o.id))

@@ -27,7 +27,7 @@ async function setup() {
   const { id } = await insertUser(db, {
     username: "hanna",
     passwordHash: "x",
-    role: "mitarbeit",
+    role: "fuehrung",
   });
   const endpoint = await subscribe(db, id);
   return { db, userId: id, endpoint };
@@ -162,7 +162,7 @@ describe("sendTestPush", () => {
     const { id: paul } = await insertUser(db, {
       username: "paul",
       passwordHash: "x",
-      role: "mitarbeit",
+      role: "fuehrung",
     });
     const transport = answering(201);
 

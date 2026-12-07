@@ -59,7 +59,7 @@ const actAs: ActAs = async (caller) => {
       : await signInWithSecondFactor(db(), caller);
 };
 
-expectPageRequiresLogin(Page, { actAs, refuses: ["mitarbeit"] });
+expectPageRequiresLogin(Page, { actAs, refuses: ["fuehrungsassistenz"] });
 
 /** Das erste Element eines Baums mit dem Typ `type`. */
 function find(node: unknown, type: unknown): ReactElement | null {
