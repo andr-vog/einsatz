@@ -19,7 +19,13 @@ vi.mock("next/headers", () => ({
 
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { freshDb } from "@/test/db";
-import { PATIENT_COOKIE, signInHelperDevice } from "@/test/patient-device";
+import {
+  aUhs,
+  PATIENT_COOKIE,
+  SESSION_COOKIE,
+  signInHelperDevice,
+  signInUhsDevice,
+} from "@/test/patient-device";
 import { expectRouteRequiresPatientDevice } from "@/test/route-checks";
 import * as route from "./route";
 
@@ -35,10 +41,10 @@ expectRouteRequiresPatientDevice(
 );
 
 describe("GET /patienten/events", () => {
-  it("streams the changes for a signed-in Helfergerät", async () => {
+  it("streams the changes for a helper signed in with their account", async () => {
     const db = state.db as Db;
     const op = await createFrameOperation(db, { name: "Stadtlauf" });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db, op.id));
+    state.cookies.set(SESSION_COOKIE, await signInHelperDevice(db, op.id));
 
     const response = await route.GET();
 
@@ -50,7 +56,10 @@ describe("GET /patienten/events", () => {
   it("does not count as use, so an open page does not keep the device signed in", async () => {
     const db = state.db as Db;
     const op = await createFrameOperation(db, { name: "Stadtlauf" });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db, op.id));
+    state.cookies.set(
+      PATIENT_COOKIE,
+      await signInUhsDevice(db, await aUhs(db, op.id)),
+    );
     await db.query(
       "UPDATE patient_devices SET last_used_at = now() - interval '2 hours'",
     );

@@ -2,49 +2,86 @@
 
 import {
   Anchor,
+  Badge,
   Card,
   Container,
   Group,
+  List,
   Stack,
   Text,
   Title,
 } from "@mantine/core";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect } from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
+import { useFrameOperationEvents } from "@/map/useFrameOperationEvents";
 import { formatBerlinShort } from "@/time/berlin-clock";
+
+/** Wie oft „Mein Dienst“ ohne Live-Verbindung nachsieht, ob sich die Einteilung geändert hat. */
+const REFRESH_MS = 30_000;
+
+export interface MyServiceEntryProps {
+  frameOperationId: string;
+  frameOperationName: string;
+  since: string;
+  assignment: {
+    place: "fuehrung" | "fahrzeug" | "uhs" | "bereitstellungsraum";
+    placeName: string;
+    functionLabel: string;
+    colleagues: { name: string; functionLabel: string }[];
+  } | null;
+  note: string | null;
+}
 
 export interface MyServiceProps {
   /** „Vico Vogelgesang (STM)“. */
   displayName: string;
   username: string;
   /** Offene Rahmeneinsätze, in denen der Helfer anwesend ist. */
-  present: { id: string; name: string; since: string }[];
+  entries: MyServiceEntryProps[];
+  /**
+   * Auf einem Fahrzeug oder Trupp: Patienten erfassen und die eigenen
+   * Protokolle, im Dienst `frameOperationId`.
+   */
+  patients?: { frameOperationId: string; node: ReactNode };
   logout: () => Promise<void>;
+  /** Für Tests: ersetzt die Live-Verbindung. */
+  eventsHook?: typeof useFrameOperationEvents;
 }
 
 /**
- * „Mein Dienst“ (Spezifikation 24): bewusst schlank. Bis die Führung einteilt,
- * sieht der Helfer nur, wo er anwesend ist.
+ * „Mein Dienst“ (Spezifikation 24): bewusst schlank und fürs Handy. Bis die
+ * Führung einteilt, sieht der Helfer nur, wo er anwesend ist; danach seine
+ * Stelle, Funktion und Kollegen, die Notiz der Führung und auf einem
+ * Fahrzeug oder Trupp zuerst das Erfassen von Patienten. Die Seite folgt
+ * Änderungen von selbst.
  */
-export function MyService({
-  displayName,
-  username,
-  present,
-  logout,
-}: MyServiceProps) {
+export function MyService(props: MyServiceProps) {
+  const router = useRouter();
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [router]);
+
   return (
-    <Container size="xs" py="lg">
-      <Stack>
-        <Group justify="space-between" align="flex-start">
-          <Stack gap={0}>
-            <Title order={2}>Mein Dienst</Title>
-            <Text size="sm" c="dimmed">
-              {displayName} · {username}
+    <Container size="xs" px="sm" py="md">
+      {props.patients && <LiveRefresh eventsHook={props.eventsHook} />}
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Title order={1} size="h3">
+              Mein Dienst
+            </Title>
+            <Text size="sm" c="dimmed" truncate>
+              {props.displayName}
             </Text>
           </Stack>
-          <LogoutButton action={logout} />
+          <LogoutButton action={props.logout} />
         </Group>
-        {present.length === 0 ? (
+        {props.entries.length === 0 ? (
           <Card withBorder>
             <Stack gap="xs">
               <Text fw={700}>Du bist gerade in keinem Dienst.</Text>
@@ -55,22 +92,132 @@ export function MyService({
             </Stack>
           </Card>
         ) : (
-          present.map((p) => (
-            <Card withBorder key={p.id}>
-              <Stack gap="xs">
-                <Text fw={700}>{p.name}</Text>
-                <Text size="sm">
-                  Anwesend seit {formatBerlinShort(p.since)}. Die Führung teilt
-                  dich ein; danach siehst du hier deine Aufgabe.
-                </Text>
-              </Stack>
-            </Card>
+          props.entries.map((entry) => (
+            <Entry
+              key={entry.frameOperationId}
+              entry={entry}
+              patients={
+                props.patients?.frameOperationId === entry.frameOperationId
+                  ? props.patients.node
+                  : undefined
+              }
+            />
           ))
         )}
         <Anchor component={Link} href="/account" size="sm">
-          Konto: Passwort ändern, Passkey anlegen
+          Konto: Passwort ändern, Passkey anlegen ({props.username})
         </Anchor>
       </Stack>
     </Container>
   );
+}
+
+function Entry({
+  entry,
+  patients,
+}: {
+  entry: MyServiceEntryProps;
+  patients?: ReactNode;
+}) {
+  const { assignment } = entry;
+  if (!assignment) {
+    return (
+      <Card withBorder>
+        <Stack gap="xs">
+          <Text fw={700}>{entry.frameOperationName}</Text>
+          <Text size="sm">
+            Anwesend seit {formatBerlinShort(entry.since)}. Die Führung teilt
+            dich ein; danach siehst du hier deine Aufgabe.
+          </Text>
+        </Stack>
+      </Card>
+    );
+  }
+  return (
+    <Stack gap="md">
+      <Text size="sm">
+        {entry.frameOperationName}: <b>{assignment.functionLabel}</b>{" "}
+        {PLACE_PREPOSITION[assignment.place]} <b>{assignment.placeName}</b>
+      </Text>
+      {patients}
+      {!patients && (
+        <Card withBorder>
+          <Group justify="space-between" wrap="nowrap">
+            <Title order={2} size="h4">
+              {assignment.placeName}
+            </Title>
+            <Badge variant="light">{assignment.functionLabel}</Badge>
+          </Group>
+          {assignment.place === "uhs" && (
+            <Text size="sm" c="dimmed" mt="xs">
+              Die Protokolle der UHS führst du vorerst am UHS-Tablet.
+            </Text>
+          )}
+        </Card>
+      )}
+      <Colleagues assignment={assignment} />
+      {entry.note && (
+        <Card withBorder>
+          <Text fw={700} size="sm" mb={4}>
+            Hinweis der Führung
+          </Text>
+          <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+            {entry.note}
+          </Text>
+        </Card>
+      )}
+    </Stack>
+  );
+}
+
+const PLACE_PREPOSITION: Record<
+  NonNullable<MyServiceEntryProps["assignment"]>["place"],
+  string
+> = {
+  fuehrung: "in der",
+  fahrzeug: "auf",
+  uhs: "in",
+  bereitstellungsraum: "im",
+};
+
+function Colleagues({
+  assignment,
+}: {
+  assignment: NonNullable<MyServiceEntryProps["assignment"]>;
+}) {
+  const title =
+    assignment.place === "fahrzeug"
+      ? "Besatzung"
+      : `Mit dir ${PLACE_PREPOSITION[assignment.place]} ${assignment.placeName}`;
+  return (
+    <Card withBorder>
+      <Text fw={700} size="sm" mb={4}>
+        {title}
+      </Text>
+      {assignment.colleagues.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          Außer dir ist hier niemand eingeteilt.
+        </Text>
+      ) : (
+        <List size="sm" spacing={2} listStyleType="none">
+          {assignment.colleagues.map((c) => (
+            <List.Item key={`${c.name}-${c.functionLabel}`}>
+              {c.name}{" "}
+              <Text span c="dimmed" size="sm">
+                · {c.functionLabel}
+              </Text>
+            </List.Item>
+          ))}
+        </List>
+      )}
+    </Card>
+  );
+}
+
+/** Auf einem Fahrzeug: Alarm und Protokolle kommen live wie am Helfergerät. */
+function LiveRefresh(props: { eventsHook?: typeof useFrameOperationEvents }) {
+  const router = useRouter();
+  const eventsHook = props.eventsHook ?? useFrameOperationEvents;
+  eventsHook("/patienten/events", () => router.refresh());
+  return null;
 }

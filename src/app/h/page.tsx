@@ -1,22 +1,65 @@
+import { DeviceHome } from "@/patient-records/DeviceHome";
+import { offeredKinds } from "@/patient-records/frame-settings";
+import { toRecordListItem } from "@/patient-records/record-data";
 import { requireHelfer } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { findHelfer } from "@/server/helfer/helfer";
-import { presenceOf } from "@/server/helfer/registration";
+import { myService } from "@/server/helfer/my-service";
+import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
+import {
+  patientContext,
+  patientDevicePage,
+} from "@/server/patient-records/patient-session";
+import { listRecords } from "@/server/patient-records/records";
 import { logoutAction } from "../account/actions";
+import { createRecordAction } from "../patienten/actions";
 import { MyService } from "./MyService";
 
-/** „Mein Dienst“, die Startseite der Helfer (Spezifikation 24). */
+/**
+ * „Mein Dienst“, die Startseite der Helfer (Spezifikation 24): wo der Helfer
+ * eingeteilt ist und mit wem, die Notiz der Führung, und auf einem Fahrzeug
+ * oder Trupp gleich das Erfassen von Patienten mit seinen Protokollen.
+ */
 export default async function MyServicePage() {
   const user = await requireHelfer();
   const db = getDb();
   const helfer = await findHelfer(db, user.id);
-  const present = await presenceOf(db, user.id);
+  const entries = await myService(db, user.id);
   return (
     <MyService
       displayName={helfer?.displayName ?? user.username}
       username={user.username}
-      present={present.map((p) => ({ ...p, since: p.since.toISOString() }))}
+      entries={entries.map((e) => ({ ...e, since: e.since.toISOString() }))}
+      patients={await patientsOf()}
       logout={logoutAction}
     />
   );
+}
+
+/** Auf einem Fahrzeug oder Trupp: Patienten erfassen und eigene Protokolle. */
+async function patientsOf() {
+  const page = await patientDevicePage();
+  if (!page) return undefined;
+  const { device } = page;
+  const records = await listRecords(patientContext(), {
+    kind: "device",
+    device,
+  });
+  const settings = await readFramePatientSettings(
+    getDb(),
+    device.frameOperationId,
+  );
+  return {
+    frameOperationId: device.frameOperationId,
+    node: (
+      <DeviceHome
+        kind={device.kind}
+        records={records.map(toRecordListItem)}
+        kinds={offeredKinds(settings)}
+        incidents={page.incidents}
+        vehicleCallSign={device.vehicle?.callSign ?? null}
+        onCreate={createRecordAction}
+      />
+    ),
+  };
 }

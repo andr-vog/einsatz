@@ -17,10 +17,11 @@ import {
   deployForeignVehicleDirect,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
+import { aHelperAccount, aHelperDevice } from "@/test/patient-device";
 import { saveFramePatientSettings } from "./frame-settings";
 import { fileKeyStore } from "./key-store";
 import {
-  createHelperCode,
+  accountPatientDevice,
   createUhsCode,
   findPatientDevice,
   type PatientDevice,
@@ -99,21 +100,12 @@ async function uhsDevice(
   return (await findPatientDevice(db, token)) as PatientDevice;
 }
 
-async function helperDevice(
-  db: Db,
-  frameOperationId: string,
-): Promise<PatientDevice> {
-  const { code } = await createHelperCode(db, {
-    frameOperationId,
-    stationId: null,
-    actor: "chef",
-  });
-  const { token } = await redeemPatientCode(db, {
-    code,
-    holderName: "Max Muster",
-  });
-  return (await findPatientDevice(db, token)) as PatientDevice;
-}
+const helperDevice = (db: Db, frameOperationId: string) =>
+  aHelperDevice(db, frameOperationId);
+
+/** „Max Muster (RTW ab12)“: so heißt ein Helfer als Halter. */
+const holderOf = (helper: PatientDevice) =>
+  `${helper.holderName} (${helper.vehicle?.callSign})`;
 
 const user = (role: Role): AuthenticatedUser =>
   ({
@@ -706,7 +698,10 @@ describe("handOverRecord", () => {
 
     const atUhs = await readRecord(ctx, asDevice(uhs), 1);
     expect(atUhs).toMatchObject({ holder: "UHS 1", access: { write: true } });
-    expect(atUhs?.holders.map((h) => h.holder)).toEqual(["Helfer 1", "UHS 1"]);
+    expect(atUhs?.holders.map((h) => h.holder)).toEqual([
+      holderOf(helper),
+      "UHS 1",
+    ]);
     await expect(
       saveRecordValues(ctx, helper, id, [
         { key: "befund.notfallsituation", value: "x", base: null },
@@ -718,7 +713,7 @@ describe("handOverRecord", () => {
     ).toBeNull();
     expect((await listEntries(db, op.id)).map((e) => e.text)).toEqual(
       expect.arrayContaining([
-        "P 1 von Helfer 1 aufgenommen",
+        `P 1 von ${holderOf(helper)} aufgenommen`,
         "P 1 an UHS 1 übergeben",
       ]),
     );
@@ -955,18 +950,9 @@ describe("Helfer über das Fahrzeug", () => {
       },
       actor: "anna",
     });
-    const { code } = await createHelperCode(db, {
-      frameOperationId,
-      stationId: null,
-      vehicleId: rtw.id,
-      actor: "chef",
-    });
-    const { token } = await redeemPatientCode(db, {
-      code,
-      holderName: "Max Muster",
-    });
+    const { userId } = await aHelperAccount(db, frameOperationId, rtw.id);
     const device = async () =>
-      (await findPatientDevice(db, token)) as PatientDevice;
+      (await accountPatientDevice(db, userId)) as PatientDevice;
     return { rtw, device };
   }
 
@@ -1051,9 +1037,9 @@ describe("Helfer über das Fahrzeug", () => {
     });
     const detail = await readRecord(ctx, asDevice(helper), number);
     expect(detail?.incident?.id).toBe(incident.id);
-    expect(detail?.holder).toBe("Helfer 1 (RTW 1/83-1)");
+    expect(detail?.holder).toBe("Max Muster (RTW 1/83-1)");
     expect((await listEntries(db, op.id)).map((e) => e.text)).toContain(
-      "P 1 von Helfer 1 (RTW 1/83-1) aufgenommen",
+      "P 1 von Max Muster (RTW 1/83-1) aufgenommen",
     );
     await expect(linkRecordIncident(ctx, helper, id, other.id)).rejects.toThrow(
       "nur mit dem Einsatz seines Fahrzeugs",
@@ -1096,7 +1082,7 @@ describe("Helfer über das Fahrzeug", () => {
     ]);
     expect(entries).toContainEqual([
       "Einsatz 1 abgeschlossen: Läufer gestürzt",
-      "Helfer 1 · Max Muster · RTW 1/83-1",
+      "Max Muster · RTW 1/83-1",
     ]);
     const after = await device();
     expect(after.vehicle).toEqual({
@@ -1185,9 +1171,8 @@ describe("listLagePatients", () => {
       kind: "einfaches-ereignis",
       incidentId: incident.id,
     });
-    await createRecord(ctx, await helperDevice(db, op.id), {
-      kind: "einfaches-ereignis",
-    });
+    const helper = await helperDevice(db, op.id);
+    await createRecord(ctx, helper, { kind: "einfaches-ereignis" });
     const closed = await createRecord(ctx, uhs, { kind: "einfaches-ereignis" });
     await closeRecord(ctx, uhs, closed.id, {
       closure: "ohne-patientenkontakt",
@@ -1203,7 +1188,7 @@ describe("listLagePatients", () => {
       {
         number: 2,
         incidentId: null,
-        holder: "Helfer 1",
+        holder: holderOf(helper),
         createdAt: expect.any(Date),
       },
     ]);

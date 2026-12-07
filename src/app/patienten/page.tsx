@@ -1,8 +1,10 @@
+import { redirect } from "next/navigation";
 import { DeviceHome } from "@/patient-records/DeviceHome";
 import { LockScreen, PatientSignedOut } from "@/patient-records/DevicePages";
 import { DeviceShell } from "@/patient-records/DeviceShell";
 import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
+import { getCurrentUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { listAnnouncements } from "@/server/patient-records/announcements";
 import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
@@ -18,7 +20,6 @@ import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { toAnnouncedItem, toBoardItem, toHandedItem } from "@/uhs/board-item";
 import { UhsBoard } from "@/uhs/UhsBoard";
 import {
-  createHelperCodeAction,
   createRecordAction,
   keepUnlockedAction,
   lockDeviceAction,
@@ -44,6 +45,10 @@ export default async function PatientenPage() {
   const page = await patientDevicePage();
   if (!page) return <PatientSignedOut />;
   const { device } = page;
+  // Helfer erfassen über das Konto unter „Mein Dienst“ (Spezifikation 24).
+  if (device.viaAccount && (await getCurrentUser())?.role === "helfer") {
+    redirect("/h");
+  }
   if (device.locked) {
     return (
       <LockScreen
@@ -80,10 +85,7 @@ export default async function PatientenPage() {
         incidents={page.incidents}
         vehicleCallSign={device.vehicle?.callSign ?? null}
         onCreate={createRecordAction}
-        onCreateHelperCode={
-          device.kind === "uhs" ? createHelperCodeAction : undefined
-        }
-        onSignOut={signOutDeviceAction}
+        onSignOut={device.viaAccount ? undefined : signOutDeviceAction}
         board={board}
       />
     </DeviceShell>

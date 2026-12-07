@@ -16,6 +16,11 @@ vi.mock("@/server/patient-records/key-store", async (original) => ({
   ...(await original<object>()),
   patientKeyStore: () => state.keys,
 }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
+  },
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(state.headers),
   cookies: async () => ({
@@ -36,15 +41,13 @@ import { announceRecord } from "@/server/patient-records/announcements";
 import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { createRecord } from "@/server/patient-records/records";
-import {
-  assignVehicle,
-  deployForeignVehicleDirect,
-} from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
+  aHelperDevice,
   aUhs,
   PATIENT_COOKIE,
+  SESSION_COOKIE,
   signInHelperDevice,
   signInUhsDevice,
   testKeyStore,
@@ -79,7 +82,8 @@ type Shell = ReactElement<
 describe("PatientenPage", () => {
   it("counts opening the page as use of the device, but not the automatic reload", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+    const stationId = await aUhs(db(), op.id);
+    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
     const lastUsedHoursAgo = async () => {
       const { rows } = await db().query<{ hours: number }>(
         "SELECT round(extract(epoch FROM now() - last_used_at) / 3600)::int AS hours FROM patient_devices",
@@ -112,7 +116,7 @@ describe("PatientenPage", () => {
     expect(shown.props.deviceLabel).toBe("UHS 1 · UHS-Gerät 1");
   });
 
-  it("shows an unlocked UHS-Gerät its records, the open Einsätze with number and Stichwort and the helper QR code", async () => {
+  it("shows an unlocked UHS-Gerät its records, the open Einsätze with number and Stichwort", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
     await createIncident(db(), {
@@ -144,7 +148,7 @@ describe("PatientenPage", () => {
     expect(home.incidents).toEqual([
       { id: expect.any(String), label: "E 1 RD 1", address: null },
     ]);
-    expect(home.onCreateHelperCode).toBeDefined();
+    expect(home.onSignOut).toBeDefined();
   });
 
   it("shows an unlocked UHS-Gerät the Belegungstafel of its UHS with the record in the entrance", async () => {
@@ -184,11 +188,7 @@ describe("PatientenPage", () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
     const other = await aUhs(db(), op.id, "UHS 2");
-    const helper = await findPatientDevice(
-      db(),
-      await signInHelperDevice(db(), op.id),
-    );
-    if (!helper) throw new Error("kein Gerät");
+    const helper = await aHelperDevice(db(), op.id);
     const ctx = testPatientContext(db(), state.keys as never);
     for (const target of [stationId, other]) {
       const { id } = await createRecord(ctx, helper, {
@@ -232,61 +232,11 @@ describe("PatientenPage", () => {
     expect(board.props.onFinishHandover).toBeDefined();
   });
 
-  it("shows a Helfergerät no lock and no helper QR code", async () => {
+  it("sends a helper on a vehicle to „Mein Dienst“, where they record patients", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+    state.cookies.set(SESSION_COOKIE, await signInHelperDevice(db(), op.id));
 
-    const shell = (await Page()) as Shell;
-
-    expect(shell.props).toMatchObject({
-      deviceLabel: "Helfer 1 · Max Muster",
-      locks: false,
-    });
-    expect(shell.props.children.props.onCreateHelperCode).toBeUndefined();
-    expect(shell.props.children.props.board).toBeUndefined();
-  });
-
-  it("shows a Helfergerät on a vehicle only the Einsatz its vehicle is alarmed to", async () => {
-    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const rtw = await deployForeignVehicleDirect(db(), {
-      frameOperationId: op.id,
-      vehicle: {
-        callSign: "RTW 1/83-1",
-        vehicleType: "RTW",
-        crew: { leaders: 0, subLeaders: 1, crew: 1 },
-      },
-      actor: "anna",
-    });
-    await createIncident(db(), {
-      frameOperationId: op.id,
-      title: "Anderer Einsatz",
-      actor: "anna",
-    });
-    const alarm = await createIncident(db(), {
-      frameOperationId: op.id,
-      title: "Läufer gestürzt",
-      keyword: "RD 1",
-      address: "Hauptstraße 3",
-      actor: "anna",
-    });
-    state.cookies.set(
-      PATIENT_COOKIE,
-      await signInHelperDevice(db(), op.id, rtw.id),
-    );
-
-    let home = ((await Page()) as Shell).props.children.props;
-    expect(home.vehicleCallSign).toBe("RTW 1/83-1");
-    expect(home.incidents).toEqual([]);
-
-    await assignVehicle(db(), {
-      id: rtw.id,
-      incidentId: alarm.id,
-      actor: "anna",
-    });
-    home = ((await Page()) as Shell).props.children.props;
-    expect(home.incidents).toEqual([
-      { id: alarm.id, label: "E 2 RD 1", address: "Hauptstraße 3" },
-    ]);
+    await expect(Page()).rejects.toMatchObject({ redirectTo: "/h" });
   });
 
   it("offers only the Protokollarten the Rahmeneinsatz has switched on", async () => {
@@ -296,7 +246,8 @@ describe("PatientenPage", () => {
       settings: { disabledKinds: ["verzichtserklaerung"], extraFields: [] },
       actor: "chef",
     });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+    const stationId = await aUhs(db(), op.id);
+    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
 
     const shell = (await Page()) as Shell;
 

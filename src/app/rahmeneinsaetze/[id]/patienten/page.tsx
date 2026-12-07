@@ -35,7 +35,6 @@ import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-ve
 import { toAnnouncedItem, toBoardItem, toHandedItem } from "@/uhs/board-item";
 import { UhsBoard } from "@/uhs/UhsBoard";
 import {
-  createHelperCodeAsLeadAction,
   createRecordArchivesAction,
   createUhsCodeAction,
   saveFramePatientSettingsAction,
@@ -109,7 +108,7 @@ export default async function PatientenUebersichtPage({
       ],
     })),
   );
-  const vehicles = leads ? await listFrameOperationVehicles(db, id) : [];
+  const _vehicles = leads ? await listFrameOperationVehicles(db, id) : [];
 
   return (
     <PatientOverview
@@ -181,12 +180,6 @@ export default async function PatientenUebersichtPage({
                 onCreateCode: createUhsCodeAction.bind(null, s.id),
                 onSignOutAll: signOutUhsDevicesAction.bind(null, s.id),
               })),
-              helpers: devices.filter((d) => d.kind === "helfer").map(item),
-              vehicles: vehicles.map((v) => ({
-                id: v.id,
-                callSign: v.callSign,
-              })),
-              onCreateHelperCode: createHelperCodeAsLeadAction.bind(null, id),
               onSignOut: signOutPatientDeviceAction,
             }
           : null

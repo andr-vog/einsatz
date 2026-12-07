@@ -6,8 +6,8 @@ import { createStation } from "@/server/strength/stations";
 import { deployForeignVehicleDirect } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import {
+  aHelperDevice,
   aUhs,
-  signInHelperDevice,
   signInUhsDevice,
   testPatientContext,
 } from "@/test/patient-device";
@@ -46,7 +46,7 @@ async function setup() {
     },
     actor: "anna",
   });
-  const helper = await device(db, await signInHelperDevice(db, op.id, rtw.id));
+  const helper = await aHelperDevice(db, op.id, rtw.id);
   const ctx = testPatientContext(db);
   const record = await createRecord(ctx, helper, {
     kind: "patientenprotokoll",
@@ -83,9 +83,9 @@ describe("announceRecord", () => {
     );
   });
 
-  it("names a helper without vehicle and takes no arrival time", async () => {
+  it("names the vehicle of the helper and takes no arrival time", async () => {
     const { db, op, uhs1, ctx } = await setup();
-    const helper = await device(db, await signInHelperDevice(db, op.id));
+    const helper = await aHelperDevice(db, op.id);
     const record = await createRecord(ctx, helper, {
       kind: "einfaches-ereignis",
     });
@@ -93,7 +93,7 @@ describe("announceRecord", () => {
     await announceRecord(ctx, helper, record.id, { stationId: uhs1 });
 
     expect(await listAnnouncements(db, op.id)).toMatchObject([
-      { source: `Helfer ${helper.number}`, expectedAt: null },
+      { source: helper.vehicle?.callSign, expectedAt: null },
     ]);
   });
 
@@ -134,7 +134,7 @@ describe("announceRecord", () => {
       kind: "stelle",
       author: "anna",
     });
-    const other = await device(db, await signInHelperDevice(db, op.id));
+    const other = await aHelperDevice(db, op.id);
 
     await expect(
       announceRecord(ctx, uhs, record.id, { stationId: uhs1 }),

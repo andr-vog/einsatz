@@ -8,8 +8,8 @@ import { createRecord } from "@/server/patient-records/records";
 import { createStation } from "@/server/strength/stations";
 import { freshDb } from "@/test/db";
 import {
+  aHelperDevice,
   aUhs,
-  signInHelperDevice,
   signInUhsDevice,
   testPatientContext,
 } from "@/test/patient-device";
@@ -36,11 +36,7 @@ describe("loadUhsOccupancy", () => {
       (s) => s.stationId === uhs1 && s.name === "Behandlung liegend",
     );
     await placeRecord(ctx, device, a.id, liegend?.id ?? "");
-    const helper = await findPatientDevice(
-      db,
-      await signInHelperDevice(db, op.id),
-    );
-    if (!helper) throw new Error("kein Gerät");
+    const helper = await aHelperDevice(db, op.id);
     const coming = await createRecord(ctx, helper, {
       kind: "einfaches-ereignis",
     });

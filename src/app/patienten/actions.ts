@@ -10,7 +10,6 @@ import {
 } from "@/server/patient-records/announcements";
 import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import {
-  createHelperCode,
   deviceActor,
   keepUhsDeviceUnlocked,
   lockUhsDevice,
@@ -245,32 +244,15 @@ export async function keepUnlockedAction(): Promise<ActionResult> {
   return asDevice(async () => undefined);
 }
 
-/**
- * Erzeugt an einem UHS-Gerät den QR-Code für das Helfergerät eines
- * eingeteilten Helfers (Entscheidung 3).
- */
-export async function createHelperCodeAction(): Promise<
-  ActionResult & { code?: string; expiresAt?: string }
-> {
-  return asDevice(async (device) => {
-    if (device.kind !== "uhs") {
-      throw new ValidationError(
-        "QR-Codes für Helfer gibt die UHS oder die Führung aus.",
-      );
-    }
-    const { code, expiresAt } = await createHelperCode(getDb(), {
-      frameOperationId: device.frameOperationId,
-      stationId: device.stationId,
-      actor: deviceActor(device),
-    });
-    return { code, expiresAt: expiresAt.toISOString() };
-  });
-}
-
 /** Meldet dieses Gerät ab. */
 export async function signOutDeviceAction(): Promise<ActionResult> {
   return asDevice(
     async (device) => {
+      if (device.viaAccount) {
+        throw new ValidationError(
+          "Über das eigene Konto meldest du dich unter „Mein Dienst“ ab.",
+        );
+      }
       await signOutPatientDevice(getDb(), {
         deviceId: device.id,
         frameOperationId: device.frameOperationId,

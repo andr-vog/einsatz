@@ -7,7 +7,6 @@ import {
   Container,
   Group,
   Modal,
-  NativeSelect,
   Paper,
   Stack,
   Table,
@@ -49,11 +48,6 @@ export interface PatientDeviceManagement {
     onCreateCode: () => Promise<CodeResult>;
     onSignOutAll: () => Promise<ActionResult>;
   }[];
-  helpers: PatientDeviceItem[];
-  /** Die eingesetzten Fahrzeuge, denen ein Helfer zugeteilt werden kann. */
-  vehicles: { id: string; callSign: string }[];
-  /** QR-Code für einen Helfer auf diesem Fahrzeug oder (null) ohne Fahrzeug. */
-  onCreateHelperCode: (vehicleId: string | null) => Promise<CodeResult>;
   onSignOut: (deviceId: string) => Promise<ActionResult>;
 }
 
@@ -235,8 +229,6 @@ function ArchiveShelf(props: PatientArchiveShelf) {
   );
 }
 
-const NO_VEHICLE = "ohne";
-
 /**
  * UHS-Geräte je UHS und Helfergeräte. Einen Helfer teilt die Führung beim
  * QR-Code fest einem eingesetzten Fahrzeug zu; ist das Fahrzeug alarmiert,
@@ -249,8 +241,6 @@ function DeviceManagement(props: PatientDeviceManagement) {
     until: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Das Fahrzeug für den nächsten Helfer-Code; NO_VEHICLE für ohne.
-  const [helperVehicle, setHelperVehicle] = useState("");
   const [signingOut, setSigningOut] = useState<{
     title: string;
     run: () => Promise<ActionResult>;
@@ -323,42 +313,11 @@ function DeviceManagement(props: PatientDeviceManagement) {
           )}
         </DeviceGroup>
       ))}
-      <DeviceGroup
-        title="Helfergeräte"
-        devices={props.helpers}
-        onSignOut={(device) =>
-          setSigningOut({
-            title: `${device.label} abmelden?`,
-            run: () => props.onSignOut(device.id),
-          })
-        }
-      >
-        <NativeSelect
-          size="xs"
-          aria-label="Fahrzeug des Helfers"
-          value={helperVehicle}
-          onChange={(e) => setHelperVehicle(e.currentTarget.value)}
-          data={[
-            { value: "", label: "Fahrzeug wählen …", disabled: true },
-            ...props.vehicles.map((v) => ({ value: v.id, label: v.callSign })),
-            { value: NO_VEHICLE, label: "ohne Fahrzeug" },
-          ]}
-        />
-        <Button
-          size="xs"
-          variant="default"
-          disabled={!helperVehicle}
-          onClick={() => {
-            const vehicle = props.vehicles.find((v) => v.id === helperVehicle);
-            show(
-              vehicle ? `Helfergerät auf ${vehicle.callSign}` : "Helfergerät",
-              () => props.onCreateHelperCode(vehicle ? vehicle.id : null),
-            );
-          }}
-        >
-          QR-Code für ein Helfergerät
-        </Button>
-      </DeviceGroup>
+      <Text size="sm" c="dimmed">
+        Helfer erfassen Patienten mit dem eigenen Konto unter „Mein Dienst“,
+        sobald sie unter „Einteilung“ auf ein Fahrzeug oder einen Trupp
+        eingeteilt sind. Mit der Einteilung endet ihr Zugriff.
+      </Text>
       <Modal
         opened={code !== null}
         onClose={() => setCode(null)}

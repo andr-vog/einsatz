@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import {
   currentSessionToken,
+  getCurrentUser,
   isUserActivity,
   knownDeviceToken,
 } from "@/server/auth/current-user";
@@ -12,7 +13,11 @@ import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listStations } from "@/server/strength/stations";
 import { patientKeyStore } from "./key-store";
 import { getPatientDb, patientRecordsEnabled } from "./patient-db";
-import { findPatientDevice, type PatientDevice } from "./patient-devices";
+import {
+  accountPatientDevice,
+  findPatientDevice,
+  type PatientDevice,
+} from "./patient-devices";
 import { deviceIncidents, type PatientContext } from "./records";
 
 /**
@@ -59,16 +64,22 @@ export async function patientDeviceToken(): Promise<string | undefined> {
 }
 
 /**
- * Das angemeldete UHS- oder Helfergerät dieser Anfrage, oder null. Als
- * Benutzung zählt wie bei Nutzern eine Action oder eine aufgerufene Seite,
- * nicht das automatische Neuladen nach Änderungen.
+ * Das Gerät dieser Anfrage, oder null: ein angemeldetes UHS-Gerät (Cookie),
+ * sonst das Helfergerät am Konto des angemeldeten Nutzers, wenn er auf ein
+ * Fahrzeug oder einen Trupp eingeteilt ist (Spezifikation 24). Als Benutzung
+ * zählt wie bei Nutzern eine Action oder eine aufgerufene Seite, nicht das
+ * automatische Neuladen nach Änderungen.
  */
 export async function currentPatientDevice(): Promise<PatientDevice | null> {
   const token = await patientDeviceToken();
-  if (!token) return null;
-  return findPatientDevice(getDb(), token, new Date(), {
-    use: isUserActivity(await headers()),
-  });
+  if (token) {
+    const device = await findPatientDevice(getDb(), token, new Date(), {
+      use: isUserActivity(await headers()),
+    });
+    if (device) return device;
+  }
+  const user = await getCurrentUser();
+  return user ? accountPatientDevice(getDb(), user.id) : null;
 }
 
 /** Beide Verbindungen und die Schlüssel des Patientenprotokolls. */

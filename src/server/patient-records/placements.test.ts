@@ -8,9 +8,9 @@ import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { freshDb } from "@/test/db";
+import { aHelperDevice } from "@/test/patient-device";
 import { fileKeyStore } from "./key-store";
 import {
-  createHelperCode,
   createUhsCode,
   findPatientDevice,
   type PatientDevice,
@@ -171,13 +171,7 @@ describe("Belegung", () => {
   it("puts a record from a helper into the entrance of the UHS it is handed to", async () => {
     const db = await freshDb();
     const { op, uhs1, ctx } = await setup(db);
-    const { code } = await createHelperCode(db, {
-      frameOperationId: op.id,
-      stationId: null,
-      actor: "chef",
-    });
-    const { token } = await redeemPatientCode(db, { code, holderName: "Max" });
-    const helper = (await findPatientDevice(db, token)) as PatientDevice;
+    const helper = await aHelperDevice(db, op.id);
     const { id } = await createRecord(ctx, helper, {
       kind: "patientenprotokoll",
     });

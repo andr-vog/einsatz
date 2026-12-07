@@ -4,10 +4,19 @@ import type { Db } from "@/server/db/db";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
+  keys: undefined as unknown,
   token: undefined as string | undefined,
 }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("@/server/patient-records/patient-db", () => ({
+  getPatientDb: () => state.db,
+  patientRecordsEnabled: () => true,
+}));
+vi.mock("@/server/patient-records/key-store", async (original) => ({
+  ...(await original<object>()),
+  patientKeyStore: () => state.keys,
+}));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
   cookies: async () => ({
@@ -20,14 +29,18 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { DeviceHome, type DeviceHomeProps } from "@/patient-records/DeviceHome";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import {
   createRegistrationCode,
   markPresent,
 } from "@/server/helfer/registration";
+import { createIncident } from "@/server/incidents/incidents";
+import { assignVehicle } from "@/server/vehicles/frame-operation-vehicles";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageForHelfer } from "@/test/page-checks";
+import { aHelperAccount, testKeyStore } from "@/test/patient-device";
 import { signInAs } from "@/test/sign-in";
 import type { MyServiceProps } from "./MyService";
 import MyServicePage from "./page";
@@ -44,6 +57,7 @@ const actAs: ActAs = async (caller) => {
 beforeEach(async () => {
   db = await freshDb();
   state.db = db;
+  state.keys = testKeyStore();
 });
 
 expectPageForHelfer(MyServicePage, { actAs });
@@ -66,7 +80,50 @@ describe("Mein Dienst", () => {
     expect(page.props).toMatchObject({
       displayName: "Hanna Helfer",
       username: "u-helfer",
-      present: [{ id: op.id, name: "Stadtlauf" }],
+      entries: [
+        {
+          frameOperationId: op.id,
+          frameOperationName: "Stadtlauf",
+          assignment: null,
+        },
+      ],
     });
+    expect(page.props.patients).toBeUndefined();
+  });
+
+  it("lets a helper on a vehicle record patients for the Einsatz the vehicle is alarmed to", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const { token, vehicleId } = await aHelperAccount(db, op.id);
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer gestürzt, Herr Maier",
+      keyword: "RD 1",
+      address: "Hauptstraße 3",
+      actor: "anna",
+    });
+    await assignVehicle(db, {
+      id: vehicleId,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+    state.token = token;
+
+    const page = (await MyServicePage()) as ReactElement<MyServiceProps>;
+
+    expect(page.props.entries).toMatchObject([
+      { assignment: { place: "fahrzeug", functionLabel: "Helfer" } },
+    ]);
+    const home = page.props.patients?.node as ReactElement<DeviceHomeProps>;
+    expect(page.props.patients?.frameOperationId).toBe(op.id);
+    expect(home.type).toBe(DeviceHome);
+    expect(home.props).toMatchObject({
+      kind: "helfer",
+      vehicleCallSign: expect.stringMatching(/^RTW /),
+      incidents: [
+        { id: incident.id, label: "E 1 RD 1", address: "Hauptstraße 3" },
+      ],
+      records: [],
+    });
+    expect(home.props.onSignOut).toBeUndefined();
   });
 });

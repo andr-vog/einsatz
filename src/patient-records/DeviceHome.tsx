@@ -18,7 +18,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import QRCode from "react-qr-code";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
@@ -29,7 +28,7 @@ import {
   type ProtocolKind,
 } from "./field-catalog";
 import type { RecordListItem } from "./record-data";
-import { formatDateTime, timeOfDay } from "./record-format";
+import { formatDateTime } from "./record-format";
 
 export interface DeviceHomeProps {
   kind: "uhs" | "helfer";
@@ -48,11 +47,8 @@ export interface DeviceHomeProps {
     incidentId: string | null,
     lateEntry: boolean,
   ) => Promise<ActionResult & { number?: number }>;
-  /** UHS-Gerät: QR-Code für das Helfergerät eines eingeteilten Helfers. */
-  onCreateHelperCode?: () => Promise<
-    ActionResult & { code?: string; expiresAt?: string }
-  >;
-  onSignOut: () => Promise<ActionResult>;
+  /** Ohne: ein Helfer über sein Konto; er meldet sich unter „Mein Dienst“ ab. */
+  onSignOut?: () => Promise<ActionResult>;
   /**
    * UHS-Gerät: die Belegungstafel (Spezifikation 22) statt der Liste offener
    * Protokolle, mit den Nummern der Protokolle darauf.
@@ -63,10 +59,10 @@ export interface DeviceHomeProps {
 /**
  * Die Startseite eines UHS- oder Helfergeräts: neues Protokoll je
  * Protokollart (auch als Nacherfassung eines Papierprotokolls, Entscheidung
- * 10), die eigenen Protokolle, offene zuerst, und an der UHS der QR-Code für
- * Helfer. Ein Helfergerät zeigt statt der Protokollarten groß „Patient zu
- * Einsatz erfassen“ für den Einsatz seines Fahrzeugs und klein „Patient ohne
- * Einsatz erfassen“ (Andreas, 06.12.2026); die Protokollart wählt es danach.
+ * 10), die eigenen Protokolle, offene zuerst. Ein Helfer (unter „Mein
+ * Dienst“) sieht statt der Protokollarten groß „Patient zu Einsatz
+ * erfassen“ für den Einsatz seines Fahrzeugs und klein „Patient ohne Einsatz
+ * erfassen“ (Andreas, 06.12.2026); die Protokollart wählt er danach.
  */
 export function DeviceHome(props: DeviceHomeProps) {
   const router = useRouter();
@@ -76,10 +72,6 @@ export function DeviceHome(props: DeviceHomeProps) {
   const [error, setError] = useState<string | null>(null);
   // Helfergerät: für welchen Einsatz (oder ohne, "") die Protokollart gewählt wird.
   const [choosingFor, setChoosingFor] = useState<string | null>(null);
-  const [helperCode, setHelperCode] = useState<{
-    url: string;
-    until: string;
-  } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const create = async (kind: ProtocolKind, forIncident = incidentId) => {
@@ -96,20 +88,6 @@ export function DeviceHome(props: DeviceHomeProps) {
     } finally {
       setBusy(null);
     }
-  };
-
-  const showHelperCode = async () => {
-    if (!props.onCreateHelperCode) return;
-    setError(null);
-    const result = await props.onCreateHelperCode();
-    if (result.error || !result.code || !result.expiresAt) {
-      setError(result.error ?? "Das hat nicht geklappt.");
-      return;
-    }
-    setHelperCode({
-      url: `${window.location.origin}/patienten/anmelden/${result.code}`,
-      until: timeOfDay(result.expiresAt),
-    });
   };
 
   const open = props.records.filter((r) => r.status === "offen");
@@ -141,14 +119,15 @@ export function DeviceHome(props: DeviceHomeProps) {
                     alarmiert, erscheint der Einsatz hier.
                   </Text>
                 )}
+                {/* Ohne Alarm gibt es nur „ohne Einsatz“: dann groß. */}
                 <Button
                   size="xl"
                   h={96}
                   fullWidth
-                  disabled={!alarm || busy !== null}
-                  onClick={() => alarm && setChoosingFor(alarm.id)}
+                  disabled={busy !== null}
+                  onClick={() => setChoosingFor(alarm ? alarm.id : "")}
                 >
-                  Patient zu Einsatz erfassen
+                  {alarm ? "Patient zu Einsatz erfassen" : "Patient erfassen"}
                 </Button>
               </>
             ) : (
@@ -240,7 +219,7 @@ export function DeviceHome(props: DeviceHomeProps) {
         <RecordList title="Abgeschlossen oder übergeben" records={closed} />
       )}
 
-      {helper && vehicle && (
+      {helper && vehicle && alarm && (
         <Button
           variant="subtle"
           size="compact-sm"
@@ -252,20 +231,17 @@ export function DeviceHome(props: DeviceHomeProps) {
         </Button>
       )}
 
-      <Group gap="sm">
-        {props.onCreateHelperCode && (
-          <Button variant="default" onClick={showHelperCode}>
-            QR-Code für Helfer
+      {props.onSignOut && (
+        <Group gap="sm">
+          <Button
+            variant="subtle"
+            color="red"
+            onClick={() => setSigningOut(true)}
+          >
+            Gerät abmelden
           </Button>
-        )}
-        <Button
-          variant="subtle"
-          color="red"
-          onClick={() => setSigningOut(true)}
-        >
-          Gerät abmelden
-        </Button>
-      </Group>
+        </Group>
+      )}
 
       <Modal
         opened={choosingFor !== null}
@@ -308,33 +284,13 @@ export function DeviceHome(props: DeviceHomeProps) {
           />
         </Stack>
       </Modal>
-      <Modal
-        opened={helperCode !== null}
-        onClose={() => setHelperCode(null)}
-        title="QR-Code für ein Helfergerät"
-      >
-        {helperCode && (
-          <Stack gap="xs" align="center">
-            <Text size="sm">
-              Ein eingeteilter Helfer scannt den Code mit seinem Smartphone und
-              schreibt dann eigene Protokolle. Der Code gilt für ein Gerät bis{" "}
-              {helperCode.until} Uhr.
-            </Text>
-            <Box bg="white" p="sm">
-              <QRCode value={helperCode.url} size={200} aria-label="QR-Code" />
-            </Box>
-            <Text size="xs" style={{ wordBreak: "break-all" }} ta="center">
-              {helperCode.url}
-            </Text>
-          </Stack>
-        )}
-      </Modal>
       <ConfirmationModal
         opened={signingOut}
         title="Gerät abmelden?"
         confirmLabel="Abmelden"
         onClose={() => setSigningOut(false)}
         onConfirm={async () => {
+          if (!props.onSignOut) return {};
           const result = await props.onSignOut();
           if (!result.error) router.refresh();
           return result;

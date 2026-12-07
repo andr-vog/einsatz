@@ -14,6 +14,7 @@ import {
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
+import { helferDisplayName } from "@/server/helfer/helfer-names";
 import { assertUuid, ValidationError } from "@/server/validation";
 
 /**
@@ -28,12 +29,12 @@ import { assertUuid, ValidationError } from "@/server/validation";
  *   hat eine Bildschirmsperre mit PIN, die nach {@link UHS_LOCK_AFTER_MS}
  *   ohne Bedienung greift; wer entsperrt, nennt seinen Namen, und unter ihm
  *   steht jeder Eintrag bis zur nächsten Sperre.
- * - Ein **Helfergerät** (persönliches Smartphone eines eingeteilten Helfers)
- *   sieht nur die eigenen Protokolle. Den Code gibt die UHS oder die Führung
- *   aus; „eingeteilt“ ist, wer einen bekommen hat. Die Führung teilt den
- *   Helfer dabei fest einem eingesetzten Fahrzeug zu (Andreas, 06.12.2026):
- *   Ist das Fahrzeug einem Einsatz zugewiesen, gehören neue Protokolle zu
- *   diesem Einsatz; andere Einsätze sieht das Gerät nicht.
+ * - Ein **Helfergerät** sieht nur die eigenen Protokolle. Seit
+ *   Spezifikation 24 gibt es dafür keinen QR-Code mehr: Wer mit seinem Konto
+ *   auf ein Fahrzeug oder einen Trupp eingeteilt ist, bekommt je Fahrzeug ein
+ *   Helfergerät an seinem Konto ({@link accountPatientDevice}); es gilt, so
+ *   lange die Einteilung besteht. Ist das Fahrzeug einem Einsatz zugewiesen,
+ *   gehören neue Protokolle zu diesem Einsatz; andere Einsätze sieht es nicht.
  */
 
 export type PatientDeviceKind = "uhs" | "helfer";
@@ -81,6 +82,8 @@ export interface PatientDevice {
    * offenen Einsatz, dem es gerade zugewiesen ist; sonst null.
    */
   vehicle: PatientDeviceVehicle | null;
+  /** Helfergerät am Konto eines eingeteilten Helfers (Spezifikation 24). */
+  viaAccount: boolean;
 }
 
 /** Das Fahrzeug eines Helfergeräts. */
@@ -95,10 +98,13 @@ export interface PatientDeviceVehicle {
 export const deviceName = (device: {
   kind: PatientDeviceKind;
   number: number;
+  viaAccount?: boolean;
 }): string =>
   device.kind === "uhs"
     ? `UHS-Gerät ${device.number}`
-    : `Helfergerät ${device.number}`;
+    : device.viaAccount
+      ? "eigenes Konto"
+      : `Helfergerät ${device.number}`;
 
 /**
  * Wer schreibt oder liest, als Momentaufnahme: „UHS 1 · UHS-Gerät 2 · Anna“
@@ -116,9 +122,17 @@ export function deviceActor(device: PatientDevice): string {
  * Max Muster · RTW 1“: der Kopf des Geräts.
  */
 export function deviceLabel(device: PatientDevice): string {
-  return device.kind === "helfer"
-    ? helperLabel(device.number, device.holderName, device.vehicle?.callSign)
-    : `${device.stationName} · ${deviceName(device)}`;
+  if (device.kind === "uhs")
+    return `${device.stationName} · ${deviceName(device)}`;
+  // Über das Konto: „Vico Vogelgesang (STM) · RTW 1/83-1“.
+  if (device.viaAccount) {
+    return `${device.holderName} · ${device.vehicle?.callSign}`;
+  }
+  return helperLabel(
+    device.number,
+    device.holderName,
+    device.vehicle?.callSign,
+  );
 }
 
 const helperLabel = (
@@ -255,73 +269,6 @@ export async function createUhsCode(
   });
 }
 
-/**
- * Erzeugt einen Einmal-Code für das Helfergerät eines eingeteilten Helfers,
- * ausgegeben von der Führung (`stationId` null) oder einer UHS. Die Führung
- * teilt den Helfer dabei fest einem eingesetzten Fahrzeug zu (`vehicleId`,
- * die Id in `frame_operation_vehicles`), oder keinem. Jeder Helfer bekommt
- * seinen eigenen Code; andere Codes bleiben gültig.
- */
-export async function createHelperCode(
-  db: Db,
-  input: {
-    frameOperationId: string;
-    stationId: string | null;
-    vehicleId?: string | null;
-    actor: string;
-    now?: Date;
-  },
-): Promise<{ code: string; expiresAt: Date }> {
-  const now = input.now ?? new Date();
-  assertUuid(input.frameOperationId);
-  const vehicleId = input.vehicleId ?? null;
-  if (vehicleId !== null) {
-    assertUuid(vehicleId);
-    if (input.stationId !== null) {
-      throw new ValidationError(
-        "Einem Fahrzeug teilt nur die Führung einen Helfer zu.",
-      );
-    }
-  }
-  return db.transaction(async (tx) => {
-    let issuer = "der Führung";
-    if (input.stationId !== null) {
-      const uhs = await lockUhs(tx, input.stationId);
-      if (uhs.frameOperationId !== input.frameOperationId) {
-        throw new ValidationError("Stelle nicht gefunden.");
-      }
-      issuer = `„${uhs.name}“`;
-    } else {
-      await lockOpenFrameOperation(tx, input.frameOperationId);
-    }
-    let onVehicle = "";
-    if (vehicleId !== null) {
-      const { rows } = await tx.query<{ call_sign: string }>(
-        `SELECT call_sign FROM frame_operation_vehicles
-          WHERE id = $1 AND frame_operation_id = $2 AND released_at IS NULL`,
-        [vehicleId, input.frameOperationId],
-      );
-      if (!rows[0]) throw new ValidationError("Fahrzeug nicht gefunden.");
-      onVehicle = ` auf „${rows[0].call_sign}“`;
-    }
-    const created = await insertCode(tx, {
-      frameOperationId: input.frameOperationId,
-      kind: "helfer",
-      stationId: input.stationId,
-      vehicleId,
-      actor: input.actor,
-      now,
-    });
-    await appendLogEntry(tx, {
-      frameOperationId: input.frameOperationId,
-      kind: "helfercode-erzeugt",
-      actor: input.actor,
-      text: `QR-Code für ein Helfergerät${onVehicle} von ${issuer} erzeugt`,
-    });
-    return created;
-  });
-}
-
 /** Was die Anmeldeseite über einen noch einlösbaren Code zeigt. */
 export interface PatientCodeInfo {
   kind: PatientDeviceKind;
@@ -354,7 +301,7 @@ export async function patientCodeInfo(
        LEFT JOIN frame_operation_vehicles v
          ON v.id = d.frame_operation_vehicle_id
        JOIN frame_operations f ON f.id = d.frame_operation_id
-      WHERE d.code_hash = $1 AND d.session_hash IS NULL
+      WHERE d.code_hash = $1 AND d.session_hash IS NULL AND d.kind = 'uhs'
         AND d.revoked_at IS NULL AND d.code_expires_at >= $2
         AND f.status <> 'closed'`,
     [hash(code), now],
@@ -400,7 +347,7 @@ export async function redeemPatientCode(
          LEFT JOIN frame_operation_vehicles v
            ON v.id = d.frame_operation_vehicle_id
          JOIN frame_operations f ON f.id = d.frame_operation_id
-        WHERE d.code_hash = $1 AND d.session_hash IS NULL
+        WHERE d.code_hash = $1 AND d.session_hash IS NULL AND d.kind = 'uhs'
           AND d.revoked_at IS NULL AND d.code_expires_at >= $2
           AND f.status <> 'closed'
         FOR UPDATE OF d`,
@@ -474,6 +421,7 @@ interface DeviceRow {
   vehicle_id: string | null;
   call_sign: string | null;
   incident_id: string | null;
+  user_id: string | null;
 }
 
 const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
@@ -497,6 +445,7 @@ const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
           callSign: row.call_sign as string,
           incidentId: row.incident_id,
         },
+  viaAccount: row.user_id !== null,
 });
 
 /**
@@ -519,14 +468,14 @@ export async function findPatientDevice(
             s.name AS station_name, d.number, d.holder_name, d.operator,
             d.unlocked_until, d.last_used_at,
             d.frame_operation_vehicle_id AS vehicle_id, v.call_sign,
-            v.incident_id
+            v.incident_id, d.user_id
        FROM patient_devices d
        LEFT JOIN stations s ON s.id = d.station_id
        LEFT JOIN frame_operation_vehicles v
          ON v.id = d.frame_operation_vehicle_id
        JOIN frame_operations f ON f.id = d.frame_operation_id
       WHERE d.session_hash = $1 AND d.revoked_at IS NULL
-        AND (d.kind = 'helfer' OR s.kind = 'uhs') AND f.status <> 'closed'`,
+        AND d.kind = 'uhs' AND s.kind = 'uhs' AND f.status <> 'closed'`,
     [hash(token)],
   );
   const row = rows[0];
@@ -692,6 +641,8 @@ export async function signOutPatientDevice(
          FROM patient_devices d LEFT JOIN stations s ON s.id = d.station_id
         WHERE d.id = $1 AND d.frame_operation_id = $2
           AND d.session_hash IS NOT NULL AND d.revoked_at IS NULL
+          -- Den Zugriff über das Konto regelt die Einteilung.
+          AND d.user_id IS NULL
         FOR UPDATE OF d`,
       [input.deviceId, input.frameOperationId],
     );
@@ -755,7 +706,7 @@ export async function listPatientDevices(
        LEFT JOIN frame_operation_vehicles v
          ON v.id = d.frame_operation_vehicle_id
       WHERE d.frame_operation_id = $1 AND d.session_hash IS NOT NULL
-        AND d.revoked_at IS NULL AND d.last_used_at > $2
+        AND d.user_id IS NULL AND d.revoked_at IS NULL AND d.last_used_at > $2
       ORDER BY d.kind DESC, d.station_id, d.number`,
     [frameOperationId, new Date(now.getTime() - PATIENT_DEVICE_IDLE_LIMIT_MS)],
   );
@@ -769,4 +720,143 @@ export async function listPatientDevices(
     signedInAt: new Date(r.signed_in_at),
     lastUsedAt: new Date(r.last_used_at),
   }));
+}
+
+/**
+ * Das Helfergerät am Konto `userId` (Spezifikation 24): Ist die Person in
+ * einem laufenden Rahmeneinsatz auf ein Fahrzeug oder einen Trupp eingeteilt,
+ * erfasst sie darüber Patienten, ohne QR-Code. Je Konto und Fahrzeug gibt es
+ * ein Gerät; beim ersten Mal wird es angelegt und steht im technischen
+ * Einsatzprotokoll. Ohne solche Einteilung null: Mit der Einteilung endet
+ * der Zugriff.
+ */
+export async function accountPatientDevice(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+): Promise<PatientDevice | null> {
+  const assignment = await vehicleAssignmentOf(db, userId);
+  if (!assignment) return null;
+  const existing = await accountDeviceRow(db, userId, assignment.vehicleId);
+  if (existing) return toDevice(existing, now);
+  await db.transaction(async (tx) => {
+    await lockOpenFrameOperation(tx, assignment.frameOperationId);
+    // Unter der Sperre noch einmal: ein gleichzeitiger Aufruf war schneller,
+    // oder die Einteilung hat sich inzwischen geändert.
+    const current = await vehicleAssignmentOf(tx, userId);
+    if (
+      current?.vehicleId !== assignment.vehicleId ||
+      (await accountDeviceRow(tx, userId, assignment.vehicleId))
+    ) {
+      return;
+    }
+    const {
+      rows: [next],
+    } = await tx.query<{ number: number }>(
+      `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient_devices
+        WHERE kind = 'helfer' AND frame_operation_id = $1`,
+      [assignment.frameOperationId],
+    );
+    await tx.query(
+      `INSERT INTO patient_devices
+         (id, frame_operation_id, kind, code_hash, code_expires_at, created_at,
+          created_by, number, session_hash, signed_in_at, last_used_at,
+          holder_name, frame_operation_vehicle_id, user_id)
+       VALUES ($1, $2, 'helfer', $3, $4, $4, $5, $6, $7, $4, $4, $8, $9, $10)`,
+      [
+        randomUUID(),
+        assignment.frameOperationId,
+        // Weder Code noch Sitzung werden je ausgegeben: Das Gerät gibt es
+        // nur über die Anmeldung des Kontos.
+        hash(secret()),
+        now,
+        assignment.username,
+        next.number,
+        hash(secret()),
+        assignment.name,
+        assignment.vehicleId,
+        userId,
+      ],
+    );
+    await appendLogEntry(tx, {
+      frameOperationId: assignment.frameOperationId,
+      kind: "patientengerät-angemeldet",
+      actor: assignment.username,
+      text: `${assignment.name} erfasst Patienten auf „${assignment.callSign}“ über das eigene Konto`,
+    });
+  });
+  const created = await accountDeviceRow(db, userId, assignment.vehicleId);
+  return created ? toDevice(created, now) : null;
+}
+
+/** Die Einteilung auf ein Fahrzeug in einem offenen Rahmeneinsatz. */
+async function vehicleAssignmentOf(
+  db: Queryable,
+  userId: string,
+): Promise<{
+  frameOperationId: string;
+  vehicleId: string;
+  callSign: string;
+  username: string;
+  name: string;
+} | null> {
+  const { rows } = await db.query<{
+    frame_operation_id: string;
+    vehicle_id: string;
+    call_sign: string;
+    username: string;
+    first_name: string | null;
+    last_name: string | null;
+    abbreviation: string | null;
+  }>(
+    `SELECT a.frame_operation_id, a.frame_operation_vehicle_id AS vehicle_id,
+            v.call_sign, u.username, u.first_name, u.last_name, o.abbreviation
+       FROM assignments a
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+       JOIN frame_operation_vehicles v ON v.id = a.frame_operation_vehicle_id
+       JOIN users u ON u.id = a.user_id
+       LEFT JOIN organizational_units o ON o.id = u.organizational_unit_id
+      WHERE a.user_id = $1 AND a.ended_at IS NULL AND a.place = 'fahrzeug'
+        AND f.status <> 'closed' AND v.released_at IS NULL
+        AND u.deactivated_at IS NULL
+      ORDER BY a.started_at DESC
+      LIMIT 1`,
+    [userId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    frameOperationId: row.frame_operation_id,
+    vehicleId: row.vehicle_id,
+    callSign: row.call_sign,
+    username: row.username,
+    name:
+      row.first_name && row.last_name
+        ? helferDisplayName({
+            firstName: row.first_name,
+            lastName: row.last_name,
+            abbreviation: row.abbreviation,
+          })
+        : row.username,
+  };
+}
+
+async function accountDeviceRow(
+  db: Queryable,
+  userId: string,
+  vehicleId: string,
+): Promise<DeviceRow | null> {
+  const { rows } = await db.query<DeviceRow>(
+    `SELECT d.id, d.kind, d.frame_operation_id, d.station_id,
+            NULL AS station_name, d.number, d.holder_name, d.operator,
+            d.unlocked_until, d.last_used_at,
+            d.frame_operation_vehicle_id AS vehicle_id, v.call_sign,
+            v.incident_id, d.user_id
+       FROM patient_devices d
+       JOIN frame_operation_vehicles v ON v.id = d.frame_operation_vehicle_id
+      WHERE d.user_id = $1 AND d.frame_operation_vehicle_id = $2
+        AND d.revoked_at IS NULL`,
+    [userId, vehicleId],
+  );
+  return rows[0] ?? null;
 }
