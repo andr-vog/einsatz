@@ -609,6 +609,29 @@ Spezifikation 17 ([changes/backlog/17-mehrfensterbetrieb-elw.md](changes/backlog
 Fenster eines Platzes verständigen sich nur im Browser (`BroadcastChannel`),
 nicht über den Server.
 
+### Betrieb in der UHS: Netz und Papier-Rückfall
+
+Patientenprotokoll und Belegungstafel arbeiten **nur mit Verbindung zum
+Server**. Gesundheitsdaten werden bewusst nicht auf dem Gerät
+zwischengespeichert (Spezifikation 20 und 21). Fällt das Netz aus, steht die
+digitale Dokumentation in der UHS still. Darum:
+
+1. **Netz in der UHS absichern.** Bei Großveranstaltungen ist das Mobilnetz
+   oft als Erstes überlastet. Ein eigener LTE/5G-Router in der UHS (am besten
+   mit zweiter SIM eines anderen Netzes) und WLAN für die Tablets sind
+   wirksamer als jedes Handy im eigenen Netz. Router vor dem Dienst testen.
+2. **Papier bereithalten.** Je UHS einen Stapel Papier-Patientenprotokolle der
+   Gliederung und einen Stift je Platz. Ein Patient, der ohne Netz kommt, wird
+   auf Papier dokumentiert; die Belegung führt die UHS-Leitung so lange auf
+   einer Tafel oder einem Zettel.
+3. **Nacherfassen, wenn das Netz zurück ist.** Auf dem Gerät „Patient
+   erfassen“ mit dem Haken **„Papierprotokoll nacherfassen“**: Das Protokoll trägt dann das
+   Kennzeichen „nacherfasst“, auch im PDF/A. Das Papier wird wie bisher
+   abgelegt, bis die Datenschutzregel der Gliederung etwas anderes sagt.
+4. **ETB weiterschreiben.** Die Lageansicht im ELW schreibt ETB-Einträge auch
+   offline weiter (Spezifikation 21). Die Einsatzleitung vermerkt dort den
+   Ausfall in der UHS und wann wieder digital dokumentiert wird.
+
 ### Sicherung und Wiederherstellung
 
 `npm run backup` sichert **Datenbank und Uploads** in ein Verzeichnis
