@@ -1,6 +1,8 @@
 "use client";
 
 import { Badge, Box, Button, Container, Group, Text } from "@mantine/core";
+import { IconArrowLeft } from "@tabler/icons-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
@@ -21,6 +23,12 @@ export interface DeviceShellProps {
   locks: boolean;
   onLock: () => Promise<ActionResult>;
   onActivity: () => Promise<ActionResult>;
+  /**
+   * Unterseiten: der Weg zurück, etwa „Übersicht“ vom Protokoll oder „P 12“
+   * von der Übergabe-Ansicht; ohne auf der Übersicht selbst. Eine installierte
+   * Web-App am Tablet hat keinen Zurück-Knopf des Browsers.
+   */
+  back?: { href: string; label: string };
   /** Für Tests: ersetzt die Live-Verbindung. */
   eventsHook?: typeof useFrameOperationEvents;
   children: ReactNode;
@@ -76,7 +84,19 @@ export function DeviceShell(props: DeviceShellProps) {
         className="no-print"
       >
         <Group justify="space-between" wrap="nowrap" gap="xs">
-          <Box style={{ minWidth: 0 }}>
+          {props.back && (
+            <Button
+              component={Link}
+              href={props.back.href}
+              size="xs"
+              variant="default"
+              leftSection={<IconArrowLeft size={16} />}
+              style={{ flexShrink: 0 }}
+            >
+              {props.back.label}
+            </Button>
+          )}
+          <Box style={{ minWidth: 0, flex: 1 }}>
             <Text size="sm" fw={600} truncate>
               {props.deviceLabel}
               {props.operator ? ` · ${props.operator}` : ""}

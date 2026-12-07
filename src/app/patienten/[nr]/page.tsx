@@ -66,6 +66,7 @@ export default async function PatientenProtokollPage({
       locks={device.kind === "uhs"}
       onLock={lockDeviceAction}
       onActivity={keepUnlockedAction}
+      back={{ href: "/patienten", label: "Übersicht" }}
     >
       {!data ? (
         <Text>
