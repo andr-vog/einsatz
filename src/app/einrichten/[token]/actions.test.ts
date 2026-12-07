@@ -102,7 +102,7 @@ describe("setting up a passkey through the link", () => {
 
     await expect(
       actions.completeSetupAction(token, "Diensthandy", response),
-    ).rejects.toMatchObject({ redirectTo: "/m" });
+    ).rejects.toMatchObject({ redirectTo: "/" });
 
     expect(await listPasskeys(db, el.id)).toMatchObject([
       { name: "Diensthandy" },

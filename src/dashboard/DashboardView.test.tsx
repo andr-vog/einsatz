@@ -132,6 +132,18 @@ describe("DashboardView", () => {
     expect(routerRefresh).toHaveBeenCalled();
   });
 
+  it("as a display, looks again at the given interval", () => {
+    vi.useFakeTimers();
+    try {
+      show({ lookAgainMs: 30_000, canEdit: false });
+      routerRefresh.mockClear();
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(routerRefresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the last state with a note when the connection is lost", () => {
     const { connection, rerender, view } = show();
     connection.connected = false;

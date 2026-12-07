@@ -50,9 +50,9 @@ export async function createAccount(
   );
   if (!username)
     throw new ValidationError("Der Nutzername darf nicht leer sein.");
-  // Einsatzleiter mobil meldet sich nur per Passkey an: ein Passwort, das
-  // niemand kennt, statt eines Start-Passworts.
-  const passkeyOnly = input.role === "einsatzleiter_mobil";
+  // Einsatzleiter mobil und Funktionskonten melden sich nur per Passkey an:
+  // ein Passwort, das niemand kennt, statt eines Start-Passworts.
+  const passkeyOnly = isPasskeyOnly(input.role);
   if (!passkeyOnly) {
     assertPasswordText(input.password);
     assertPasswordPolicy(input.password, username);
@@ -88,6 +88,14 @@ export async function createAccount(
 
 export const MAX_USERNAME_LENGTH = 200;
 
+/** Rollen, die sich nur per Passkey anmelden, eingerichtet über einen Einrichtungslink. */
+export const isPasskeyOnly = (role: Role): boolean =>
+  role === "einsatzleiter_mobil" || role === "funktion";
+
+/** Ein Funktionskonto gehört einem Gerät; es wird nie zu einem persönlichen Konto. */
+export const FUNCTION_ACCOUNT_FIXED =
+  "Ein Funktionskonto behält seine Rolle; für ein anderes Gerät ein neues anlegen.";
+
 /** Helfer haben Namen und Gliederung; sie entstehen und wechseln nur unter „Helfer“. */
 export const HELFER_ELSEWHERE =
   "Helfer werden unter „Helfer“ angelegt; ihre Rolle ändert sich hier nicht.";
@@ -111,6 +119,9 @@ export async function setRole(
     if (user.role === role) return;
     if (user.role === "helfer" || role === "helfer") {
       throw new ValidationError(HELFER_ELSEWHERE);
+    }
+    if (user.role === "funktion" || role === "funktion") {
+      throw new ValidationError(FUNCTION_ACCOUNT_FIXED);
     }
     if (user.role === "admin") {
       await guardLastAdmin(tx, id, "einer anderen Rolle zugeordnet");

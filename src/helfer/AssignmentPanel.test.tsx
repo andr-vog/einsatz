@@ -146,4 +146,46 @@ describe("AssignmentPanel", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
+
+  it("allocates a display, also one from another Rahmeneinsatz, and ends an allocation", async () => {
+    const devices = {
+      allocated: [{ userId: "d1", name: "ELW-Anzeige", elsewhere: null }],
+      available: [{ userId: "d2", name: "Saal-TV", elsewhere: "2026-013" }],
+      onAllocate: vi.fn(async (): Promise<ActionResult> => ({})),
+      onEnd: vi.fn(async (): Promise<ActionResult> => ({})),
+    };
+    setup({ devices });
+    const displays = card("Anzeigen");
+    expect(within(displays).getByText("ELW-Anzeige")).toBeVisible();
+    expect(within(displays).getByText("zeigt das Dashboard")).toBeVisible();
+
+    await userEvent.click(
+      within(displays).getByRole("combobox", { name: "Anzeige zuteilen" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Saal-TV (bei 2026-013)" }),
+    );
+    await userEvent.click(
+      within(displays).getByRole("button", { name: "Zuteilen" }),
+    );
+    expect(devices.onAllocate).toHaveBeenCalledWith("d2");
+
+    await userEvent.click(
+      within(displays).getByRole("button", { name: "Zuteilung beenden" }),
+    );
+    expect(devices.onEnd).toHaveBeenCalledWith("d1");
+  });
+
+  it("shows no Anzeigen card without displays to show", () => {
+    setup({
+      readOnly: true,
+      devices: {
+        allocated: [],
+        available: [{ userId: "d2", name: "Saal-TV", elsewhere: null }],
+        onAllocate: vi.fn(),
+        onEnd: vi.fn(),
+      },
+    });
+    expect(screen.queryByLabelText("Anzeigen")).toBeNull();
+  });
 });

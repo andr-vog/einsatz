@@ -15,10 +15,13 @@ export const setupUrl = (token: string) =>
  */
 export function SetupLinkModal({
   username,
+  device = false,
   link,
   onClose,
 }: {
   username: string;
+  /** Für ein Funktionskonto: Der Link wird auf dem Gerät selbst geöffnet. */
+  device?: boolean;
   link: { token: string; expiresAt: string } | null;
   onClose: () => void;
 }) {
@@ -33,12 +36,22 @@ export function SetupLinkModal({
     >
       {link && (
         <Stack>
-          <Text size="sm">
-            Mit dem Handy von {username} öffnen, etwa über den QR-Code. Dort
-            legt {username} den Passkey an und ist danach angemeldet. Der Link
-            gilt einmal, bis {formatBerlinShort(link.expiresAt)}, und ist nur
-            jetzt zu sehen.
-          </Text>
+          {device ? (
+            <Text size="sm">
+              Auf dem Gerät {username} selbst öffnen: am Tablet über den
+              QR-Code, am Fernseher oder Rechner die Adresse eingeben oder
+              hinüberschicken. Dort bekommt das Gerät seinen Passkey und ist
+              danach angemeldet. Der Link gilt einmal, bis{" "}
+              {formatBerlinShort(link.expiresAt)}, und ist nur jetzt zu sehen.
+            </Text>
+          ) : (
+            <Text size="sm">
+              Mit dem Handy von {username} öffnen, etwa über den QR-Code. Dort
+              legt {username} den Passkey an und ist danach angemeldet. Der Link
+              gilt einmal, bis {formatBerlinShort(link.expiresAt)}, und ist nur
+              jetzt zu sehen.
+            </Text>
+          )}
           <Group
             justify="center"
             role="img"

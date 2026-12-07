@@ -2,8 +2,15 @@
 
 import type { ActionResult } from "@/app/action-result";
 import { actorName } from "@/server/auth/users";
+import {
+  allocateDevice,
+  endDeviceAllocation,
+} from "@/server/devices/device-allocations";
 import { addPresent, assign, endAssignment } from "@/server/helfer/assignments";
-import { frameOperationAction } from "./frame-operation-action";
+import {
+  frameOperationAction,
+  revalidateFrameOperation,
+} from "./frame-operation-action";
 
 /*
  * Einteilung (Spezifikation 24): Admin und Führung teilen Anwesende der
@@ -54,6 +61,43 @@ export async function addPresentAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await addPresent(db, frameOperationId, userId, actorName(user));
+      return frameOperationId;
+    },
+  );
+}
+
+/**
+ * Teilt dem Rahmeneinsatz ein ortsfestes Gerät zu, heute eine Anzeige; war es
+ * anderswo zugeteilt, erfährt das auch der andere Rahmeneinsatz.
+ */
+export async function allocateDeviceAction(
+  frameOperationId: string,
+  userId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
+    async (db, user) => {
+      const { previous } = await allocateDevice(
+        db,
+        frameOperationId,
+        userId,
+        actorName(user),
+      );
+      if (previous) revalidateFrameOperation(previous);
+      return frameOperationId;
+    },
+  );
+}
+
+/** Beendet die Zuteilung eines Geräts; es wartet dann wieder auf seiner Startseite. */
+export async function endDeviceAllocationAction(
+  frameOperationId: string,
+  userId: string,
+): Promise<ActionResult> {
+  return frameOperationAction(
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
+    async (db, user) => {
+      await endDeviceAllocation(db, frameOperationId, userId, actorName(user));
       return frameOperationId;
     },
   );

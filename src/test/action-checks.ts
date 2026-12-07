@@ -104,7 +104,8 @@ const FOR_HELFER: ReadonlySet<unknown> = new Set(Object.values(accountActions));
 
 /**
  * Registers tests that every export of `module` sends an anonymous caller to
- * the login, Einsatzleiter mobil to its own page and Helfer (except to their
+ * the login, Einsatzleiter mobil to its own page, a Funktionskonto (Spez. 24)
+ * to its device page and Helfer (except to their
  * own account) to „Mein Dienst“, except those declared
  * `public`; that every export declared `adminOnly` sends Führung and
  * Mitarbeit to the overview, every one declared `leadOnly` sends Mitarbeit
@@ -170,6 +171,13 @@ export function expectEveryActionRequiresLogin(
           await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
         });
 
+        it("sends a Funktionskonto to its device page", async () => {
+          await actAs("funktion");
+          await expect(action()).rejects.toMatchObject({
+            redirectTo: "/geraet",
+          });
+        });
+
         if (!FOR_HELFER.has(action)) {
           it("sends Helfer to Mein Dienst", async () => {
             await actAs("helfer");
@@ -228,6 +236,13 @@ export function expectEveryActionRequiresHelfer(
             await expect(action()).rejects.toMatchObject({ redirectTo: "/" });
           });
         }
+
+        it("sends a Funktionskonto to its device page", async () => {
+          await actAs("funktion");
+          await expect(action()).rejects.toMatchObject({
+            redirectTo: "/geraet",
+          });
+        });
       });
     }
   });

@@ -237,27 +237,30 @@ describe("attemptLogin in the Systemprotokoll", () => {
     ]);
   });
 
-  it("refuses Einsatzleiter mobil a password login even with the right password", async () => {
-    const db = await freshDb();
-    const anna = await seedAnna(db);
-    await db.query(
-      "UPDATE users SET role = 'einsatzleiter_mobil' WHERE id = $1",
-      [anna.id],
-    );
+  it.each([
+    ["Einsatzleiter mobil", "role = 'einsatzleiter_mobil'"],
+    ["a Funktionskonto", "role = 'funktion', device_kind = 'anzeige'"],
+  ])(
+    "refuses %s a password login even with the right password",
+    async (_, set) => {
+      const db = await freshDb();
+      const anna = await seedAnna(db);
+      await db.query(`UPDATE users SET ${set} WHERE id = $1`, [anna.id]);
 
-    expect(
-      await attemptLogin(
-        db,
-        new LoginRateLimiter(),
-        IP,
-        "anna",
-        "a-good-password",
-      ),
-    ).toEqual({ status: "invalid" });
-    expect((await logged(db))[0].text).toBe(
-      "Anmeldung von „anna“ fehlgeschlagen (nur per Passkey)",
-    );
-  });
+      expect(
+        await attemptLogin(
+          db,
+          new LoginRateLimiter(),
+          IP,
+          "anna",
+          "a-good-password",
+        ),
+      ).toEqual({ status: "invalid" });
+      expect((await logged(db))[0].text).toBe(
+        "Anmeldung von „anna“ fehlgeschlagen (nur per Passkey)",
+      );
+    },
+  );
 
   it("keeps an unknown Nutzername out of the log", async () => {
     const db = await freshDb();

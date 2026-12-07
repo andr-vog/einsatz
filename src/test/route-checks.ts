@@ -176,7 +176,12 @@ export function expectRouteRequiresMobileView(
     itNamesEveryMethod(route, calls);
 
     for (const [method, { send }] of entries(calls)) {
-      for (const caller of ["anonymous", "helfer", "mitarbeit"] as const) {
+      for (const caller of [
+        "anonymous",
+        "helfer",
+        "mitarbeit",
+        "funktion",
+      ] as const) {
         it(`refuses ${method} from ${caller}`, async () => {
           await options.actAs(caller);
           expect(await answerOf(send)).toEqual({ status: 403 });

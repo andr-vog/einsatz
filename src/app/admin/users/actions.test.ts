@@ -169,7 +169,7 @@ expectBadCallsRejected(
       ),
       rejects(
         "an account of another role",
-        "Einrichtungslinks gibt es nur für die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
+        "Einrichtungslinks gibt es nur für Funktionskonten und die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
         (f) => actions.createSetupLinkAction(f.userId),
       ),
     ],

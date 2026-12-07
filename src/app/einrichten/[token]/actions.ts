@@ -56,5 +56,7 @@ export async function completeSetupAction(
   }
   const ip = clientIp(await headers());
   await signInBrowser(user, ip, "Passkey über Einrichtungslink");
-  redirect("/m");
+  // Die Startseite schickt jede Rolle weiter: Einsatzleiter mobil zur
+  // Mobilansicht, ein Funktionskonto auf seine Gerät-Startseite.
+  redirect("/");
 }

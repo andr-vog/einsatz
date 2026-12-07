@@ -221,3 +221,36 @@ export async function signInHelperDevice(
 ): Promise<string> {
   return (await aHelperAccount(db, frameOperationId, vehicleId)).token;
 }
+
+/**
+ * Ein Funktionskonto der Art Anzeige (Spezifikation 24, Etappe 3), mit
+ * Sitzung; mit `frameOperationId` dem Rahmeneinsatz zugeteilt. Liefert das
+ * Sitzungs-Token für {@link SESSION_COOKIE} und die Konto-Id.
+ */
+export async function aDisplayDevice(
+  db: Db,
+  frameOperationId: string | null = null,
+  username = `Anzeige-${randomUUID().slice(0, 8)}`,
+): Promise<{ token: string; userId: string }> {
+  const userId = randomUUID();
+  await db.query(
+    `INSERT INTO users (id, username, password_hash, role, device_kind)
+     VALUES ($1, $2, 'x', 'funktion', 'anzeige')`,
+    [userId, username],
+  );
+  if (frameOperationId) {
+    await db.query(
+      `INSERT INTO device_allocations (id, frame_operation_id, user_id, started_by)
+       VALUES ($1, $2, $3, 'chef')`,
+      [randomUUID(), frameOperationId, userId],
+    );
+  }
+  const token = randomUUID();
+  await insertSession(db, {
+    token,
+    userId,
+    expiresAt: new Date(Date.now() + 3_600_000),
+    secondFactor: true,
+  });
+  return { token, userId };
+}

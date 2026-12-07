@@ -79,19 +79,24 @@ const ROLE_LABELS: Record<Role, string> = {
   mitarbeit: "Mitarbeit",
   einsatzleiter_mobil: "Einsatzleiter mobil",
   helfer: "Helfer",
+  funktion: "Anzeige (Funktionskonto)",
 };
 
 /**
  * Neu vergeben werden nur Admin und Führung (Spezifikation 24): Wer nur in
- * einzelnen Diensten mitarbeitet, ist Helfer und wird eingeteilt.
+ * einzelnen Diensten mitarbeitet, ist Helfer und wird eingeteilt. Dazu
+ * Funktionskonten für ortsfeste Geräte, heute die Anzeige im ELW; sie
+ * wechseln ihre Rolle nie.
  */
 const SELECTABLE_ROLES: Role[] = ["admin", "fuehrung"];
+const CREATABLE_ROLES: Role[] = [...SELECTABLE_ROLES, "funktion"];
 
 /** Rollen, die in Helfer aufgehen; Konten mit ihnen lassen sich umwandeln. */
 const OLD_ROLES: Role[] = ["mitarbeit", "einsatzleiter_mobil"];
 
-/** Einsatzleiter mobil meldet sich nur per Passkey an, ohne Passwort. */
-const PASSKEY_ONLY: Role = "einsatzleiter_mobil";
+/** Einsatzleiter mobil und Funktionskonten melden sich nur per Passkey an, ohne Passwort. */
+const PASSKEY_ONLY: Role[] = ["einsatzleiter_mobil", "funktion"];
+const passkeyOnly = (role: Role) => PASSKEY_ONLY.includes(role);
 
 const berlinTime = (iso: string) =>
   new Intl.DateTimeFormat("de-DE", {
@@ -156,6 +161,7 @@ export function UserAdminPanel({
   const passkeyAccount = accounts.find((a) => a.id === passkeysOf) ?? null;
   const [setupLink, setSetupLink] = useState<{
     username: string;
+    device: boolean;
     token: string;
     expiresAt: string;
   } | null>(null);
@@ -183,6 +189,7 @@ export function UserAdminPanel({
     if (result.token && result.expiresAt) {
       setSetupLink({
         username: account.username,
+        device: account.role === "funktion",
         token: result.token,
         expiresAt: result.expiresAt,
       });
@@ -192,7 +199,7 @@ export function UserAdminPanel({
 
   const create = async () => {
     const result = await run(
-      onCreate(username, role === PASSKEY_ONLY ? "" : password, role),
+      onCreate(username, passkeyOnly(role) ? "" : password, role),
     );
     if (!result.error) {
       setUsername("");
@@ -240,15 +247,21 @@ export function UserAdminPanel({
           />
           <NativeSelect
             label="Rolle"
-            data={roleOptions()}
+            data={CREATABLE_ROLES.map((r) => ({
+              value: r,
+              label: ROLE_LABELS[r],
+            }))}
             value={role}
             onChange={(e) => setRole(e.currentTarget.value as Role)}
             description="Helfer legst du unter „Helfer“ an; Rechte bekommen sie aus der Einteilung."
           />
-          {role === PASSKEY_ONLY ? (
+          {passkeyOnly(role) ? (
             <Text size="sm" c="dimmed">
-              Ohne Passwort: Einsatzleiter mobil meldet sich nur per Passkey an.
-              Nach dem Anlegen einen Einrichtungslink erzeugen.
+              Ohne Passwort: Eine Anzeige ist ein Gerät, etwa der Fernseher im
+              ELW, und meldet sich nur per Passkey an. Nach dem Anlegen einen
+              Einrichtungslink erzeugen und auf dem Gerät öffnen. Im
+              Rahmeneinsatz teilt die Führung sie unter „Einteilung“ zu; dann
+              zeigt sie das Dashboard.
             </Text>
           ) : (
             <PasswordInput
@@ -312,23 +325,25 @@ export function UserAdminPanel({
               </Group>
               <Group gap="xs">
                 {/* Helfer wechseln ihre Rolle nicht hier (Seite „Helfer“). */}
-                {account.id !== currentUserId && account.role !== "helfer" && (
-                  <NativeSelect
-                    size="xs"
-                    aria-label={`Rolle von ${account.username}`}
-                    data={roleOptions(account.role)}
-                    value={account.role}
-                    disabled={pending}
-                    onChange={(e) => {
-                      setError(null);
-                      setRoleChange({
-                        account,
-                        role: e.currentTarget.value as Role,
-                      });
-                      setRoleChangeAsked(true);
-                    }}
-                  />
-                )}
+                {account.id !== currentUserId &&
+                  account.role !== "helfer" &&
+                  account.role !== "funktion" && (
+                    <NativeSelect
+                      size="xs"
+                      aria-label={`Rolle von ${account.username}`}
+                      data={roleOptions(account.role)}
+                      value={account.role}
+                      disabled={pending}
+                      onChange={(e) => {
+                        setError(null);
+                        setRoleChange({
+                          account,
+                          role: e.currentTarget.value as Role,
+                        });
+                        setRoleChangeAsked(true);
+                      }}
+                    />
+                  )}
                 {convert && OLD_ROLES.includes(account.role) && (
                   <Button
                     size="xs"
@@ -390,7 +405,7 @@ export function UserAdminPanel({
                     Link widerrufen
                   </Button>
                 )}
-                {account.role === PASSKEY_ONLY
+                {passkeyOnly(account.role)
                   ? account.active && (
                       <Button
                         size="xs"
@@ -512,14 +527,14 @@ export function UserAdminPanel({
                 neu zugewiesen werden.
               </Text>
             )}
-            {roleChange.role === PASSKEY_ONLY && (
+            {passkeyOnly(roleChange.role) && (
               <Text style={{ overflowWrap: "anywhere" }}>
                 Danach meldet sich {roleChange.account.username} nur noch per
                 Passkey an; das Passwort gilt nicht mehr. Den ersten Passkey
                 legt ein Einrichtungslink an.
               </Text>
             )}
-            {roleChange.account.role === PASSKEY_ONLY && (
+            {passkeyOnly(roleChange.account.role) && (
               <Text style={{ overflowWrap: "anywhere" }}>
                 {roleChange.account.username} hat kein bekanntes Passwort:
                 danach „Passwort zurücksetzen“.
@@ -564,6 +579,7 @@ export function UserAdminPanel({
 
       <SetupLinkModal
         username={setupLink?.username ?? ""}
+        device={setupLink?.device}
         link={setupLink}
         onClose={() => setSetupLink(null)}
       />

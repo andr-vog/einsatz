@@ -67,7 +67,7 @@ async function checkCredentials(
   }
   // Erst nach der Passwortprüfung, damit die Antwortzeit nichts verrät.
   if (!user.active) return { user: null, refused: "Konto deaktiviert" };
-  if (user.role === "einsatzleiter_mobil") {
+  if (user.role === "einsatzleiter_mobil" || user.role === "funktion") {
     return { user: null, refused: "nur per Passkey" };
   }
   if (!user.hasAccess) return { user: null, refused: "ohne Zugang" };

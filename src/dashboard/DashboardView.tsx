@@ -75,6 +75,11 @@ export interface DashboardViewProps {
     frameOperationId: string,
     text: string,
   ) => Promise<ActionResult>;
+  /**
+   * Eine Anzeige (Funktionskonto) lädt so oft neu: Endet ihre Zuteilung,
+   * schickt der Server sie dabei auf ihre Startseite.
+   */
+  lookAgainMs?: number;
   /** Für Tests austauschbar: Live-Strom und Uhr. */
   eventsHook?: (url: string, onChanged: () => void) => LiveConnection;
   clock?: () => number;
@@ -111,6 +116,7 @@ export function DashboardView({
   onSave,
   onDelete,
   onSaveNote,
+  lookAgainMs,
   eventsHook = useFrameOperationEvents,
   clock = realClock,
 }: DashboardViewProps) {
@@ -126,6 +132,11 @@ export function DashboardView({
     () => router.refresh(),
   );
   const online = useOnline() && connected;
+  useEffect(() => {
+    if (!lookAgainMs) return;
+    const timer = setInterval(() => router.refresh(), lookAgainMs);
+    return () => clearInterval(timer);
+  }, [lookAgainMs, router]);
   const [loadedAt, setLoadedAt] = useState(() => clock());
   // biome-ignore lint/correctness/useExhaustiveDependencies: neue Daten heißen neuer Stand
   useEffect(() => setLoadedAt(clock()), [data, clock]);

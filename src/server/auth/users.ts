@@ -6,7 +6,8 @@ export type Role =
   | "fuehrung"
   | "mitarbeit"
   | "einsatzleiter_mobil"
-  | "helfer";
+  | "helfer"
+  | "funktion";
 
 /**
  * Der breit durch die App gereichte Identitätstyp – **ohne** Passwort-Hash.
@@ -94,11 +95,13 @@ export async function insertUser(
     passwordHash: string;
     role: Role;
     passwordChangeRequired?: boolean;
+    /** Nur für Funktionskonten: was das Gerät tut (Spezifikation 24). */
+    deviceKind?: string;
   },
 ): Promise<User> {
   const { rows } = await db.query<UserRow>(
-    `INSERT INTO users (id, username, password_hash, role, password_change_required)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO users (id, username, password_hash, role, password_change_required, device_kind)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING ${USER_COLUMNS}`,
     [
       randomUUID(),
@@ -106,6 +109,7 @@ export async function insertUser(
       user.passwordHash,
       user.role,
       user.passwordChangeRequired ?? false,
+      user.role === "funktion" ? (user.deviceKind ?? "anzeige") : null,
     ],
   );
   return toUser(rows[0]);

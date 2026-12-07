@@ -32,6 +32,7 @@ import {
   findUserBySessionToken,
 } from "@/server/auth/sessions";
 import { insertUser } from "@/server/auth/users";
+import { endDeviceAllocation } from "@/server/devices/device-allocations";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
@@ -41,6 +42,7 @@ import {
   useStreamClock,
   WITHIN_A_HEARTBEAT,
 } from "@/test/live-connections";
+import { aDisplayDevice } from "@/test/patient-device";
 import { expectRouteRequiresLogin, type SendAs } from "@/test/route-checks";
 import { signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
@@ -173,6 +175,21 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     await assignMember(db(), frameOperationId, carla.id, "anna");
     const stream = await openLageansicht();
     await unassignMember(db(), frameOperationId, carla.id, "anna");
+    await elapse(WITHIN_A_HEARTBEAT);
+
+    expect(stream.ended()).toBe(true);
+  });
+
+  it("lets in a display only while allocated, and ends within 30 seconds once the allocation ends", async () => {
+    const other = await newFrameOperation();
+    const display = await aDisplayDevice(db(), frameOperationId);
+    state.token = display.token;
+    await expect(openLiveEvents(other)).rejects.toMatchObject({
+      redirectTo: "/geraet",
+    });
+
+    const stream = await openLageansicht();
+    await endDeviceAllocation(db(), frameOperationId, display.userId, "anna");
     await elapse(WITHIN_A_HEARTBEAT);
 
     expect(stream.ended()).toBe(true);

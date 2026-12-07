@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
+import { allocationOf } from "@/server/devices/device-allocations";
 import {
   deviceTokenOrNew,
   KNOWN_DEVICE_TTL_MS,
@@ -197,7 +198,13 @@ export async function currentSessionEnd(): Promise<Date | null> {
  * er ist gerade in die Führung eines Rahmeneinsatzes eingeteilt (Spez. 24).
  */
 export async function requireUser(): Promise<AuthenticatedUser> {
-  const user = await requireAccountHolder();
+  return admitToFullApp(await requireAccountHolder());
+}
+
+/** Die Prüfung aus {@link requireUser} für einen schon geprüften Kontoinhaber. */
+async function admitToFullApp(
+  user: AuthenticatedUser,
+): Promise<AuthenticatedUser> {
   if (
     user.role === "helfer" &&
     (await frameOperationIdsLedBy(getDb(), user.id)).length === 0
@@ -214,8 +221,39 @@ export async function requireUser(): Promise<AuthenticatedUser> {
 export async function requireAccountHolder(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  return admitAccountHolder(user);
+}
+
+function admitAccountHolder(user: AuthenticatedUser): AuthenticatedUser {
   if (user.role === "einsatzleiter_mobil") redirect("/m");
+  if (user.role === "funktion") redirect("/geraet");
   return user;
+}
+
+/**
+ * Für die Startseite eines Geräts (`/geraet`): nur Funktionskonten;
+ * Unangemeldete gehen zur Anmeldung, alle anderen in ihre Anwendung.
+ */
+export async function requireFunctionAccount(): Promise<AuthenticatedUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "funktion") redirect("/");
+  return user;
+}
+
+/**
+ * Für Kartenkacheln: jeder, der irgendwo eine Karte sieht, also jeder
+ * Angemeldete außer Helfern ohne Einteilung in die Führung und Geräten ohne
+ * Zuteilung.
+ */
+export async function requireMapViewer(): Promise<AuthenticatedUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role === "funktion") {
+    if (!(await allocationOf(getDb(), user.id))) redirect("/geraet");
+    return user;
+  }
+  return requireUser();
 }
 
 /**
@@ -226,6 +264,7 @@ export async function requireHelfer(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "einsatzleiter_mobil") redirect("/m");
+  if (user.role === "funktion") redirect("/geraet");
   if (user.role !== "helfer") redirect("/");
   return user;
 }
@@ -240,6 +279,7 @@ export async function requireHelfer(): Promise<AuthenticatedUser> {
 export async function requireMobileView(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.role === "funktion") redirect("/geraet");
   if (
     user.role === "helfer" &&
     (await frameOperationIdsLedBy(getDb(), user.id)).length === 0
@@ -275,7 +315,22 @@ export async function requireFrameOperationRight(
   right: Right,
   frameOperation: FrameOperationRef,
 ): Promise<AuthenticatedUser> {
-  const user = await requireUser();
+  const signedIn = await getCurrentUser();
+  if (!signedIn) redirect("/login");
+  // Ein Gerät kommt nur in den Rahmeneinsatz, dem es zugeteilt ist, und nur
+  // mit dem, was seine Zuteilung gibt; sonst zurück auf seine Startseite.
+  if (signedIn.role === "funktion") {
+    const db = getDb();
+    const id =
+      typeof frameOperation === "function"
+        ? await frameOperation(db)
+        : frameOperation;
+    if (id === null || !(await mayInFrameOperation(db, signedIn, right, id))) {
+      redirect("/geraet");
+    }
+    return signedIn;
+  }
+  const user = await admitToFullApp(admitAccountHolder(signedIn));
   if (seesAllFrameOperations(user.role)) {
     if (!hasRight(user.role, right)) redirect("/uebersicht");
     return user;

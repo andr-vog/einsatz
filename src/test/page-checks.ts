@@ -39,6 +39,11 @@ export function expectPageRequiresLogin<P>(
       expect(await visit(page, props)).toEqual({ redirectTo: "/m" });
     });
 
+    it("sends a Funktionskonto to its device page", async () => {
+      await actAs("funktion");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/geraet" });
+    });
+
     if (!forHelfer) {
       it("sends Helfer to Mein Dienst", async () => {
         await actAs("helfer");
@@ -96,6 +101,11 @@ export function expectPageForMobileView<P>(
       expect(await visit(page, props)).toEqual({ redirectTo: "/h" });
     });
 
+    it("sends a Funktionskonto to its device page", async () => {
+      await actAs("funktion");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/geraet" });
+    });
+
     for (const role of ["einsatzleiter_mobil", "admin", "fuehrung"] as const) {
       it(`shows ${role} the page`, async () => {
         await actAs(role);
@@ -131,8 +141,46 @@ export function expectPageForHelfer<P>(
       });
     }
 
+    it("sends a Funktionskonto to its device page", async () => {
+      await actAs("funktion");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/geraet" });
+    });
+
     it("shows a Helfer the page", async () => {
       await actAs("helfer");
+      expect(await visit(page, props)).toBe("rendered");
+    });
+  });
+}
+
+/**
+ * Registers tests that the page belongs to Funktionskonten alone (the start
+ * page of a device, Spezifikation 24): an anonymous caller goes to the login,
+ * every other role to the start page, and a Funktionskonto sees it.
+ */
+export function expectPageForFunctionAccount<P>(
+  page: (props: P) => unknown,
+  options: PageOptions<P>,
+): void {
+  const { actAs, props } = options;
+  describe("for Funktionskonten only", () => {
+    itSendsAnAnonymousCallerToTheLogin(page, options);
+
+    for (const role of [
+      "admin",
+      "fuehrung",
+      "mitarbeit",
+      "einsatzleiter_mobil",
+      "helfer",
+    ] as const) {
+      it(`sends ${role} to the start page`, async () => {
+        await actAs(role);
+        expect(await visit(page, props)).toEqual({ redirectTo: "/" });
+      });
+    }
+
+    it("shows a Funktionskonto the page", async () => {
+      await actAs("funktion");
       expect(await visit(page, props)).toBe("rendered");
     });
   });

@@ -267,6 +267,13 @@ function pageChecks(source: string): RequiredChecks {
       publicRefusedIn: HELFER_AREA,
     };
   }
+  if (source.startsWith(DEVICE_AREA)) {
+    return {
+      definedIn,
+      helpers: [["expectPageForFunctionAccount"]],
+      publicRefusedIn: DEVICE_AREA,
+    };
+  }
   if (source.startsWith(ADMIN_AREA)) {
     return {
       definedIn,
@@ -313,6 +320,9 @@ const MOBILE_AREA = "src/app/m/";
 
 /** „Mein Dienst“ of the Helfer (Spezifikation 24): pages and actions for Helfer alone. */
 const HELFER_AREA = "src/app/h/";
+
+/** The start page of a Funktionskonto (Spezifikation 24, Etappe 3): for devices alone. */
+const DEVICE_AREA = "src/app/geraet/";
 
 /** The area under `src/app/` whose routes and pages are opened by a link token. */
 function tokenArea(source: string): string | undefined {
