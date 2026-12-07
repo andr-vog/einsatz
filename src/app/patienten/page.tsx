@@ -23,7 +23,6 @@ import {
   createRecordAction,
   keepUnlockedAction,
   lockDeviceAction,
-  signOutDeviceAction,
   unlockDeviceAction,
 } from "./actions";
 import {
@@ -96,9 +95,6 @@ export default async function PatientenPage() {
         incidents={page.incidents}
         vehicleCallSign={device.vehicle?.callSign ?? null}
         onCreate={createRecordAction}
-        onSignOut={
-          device.viaAccount || device.tablet ? undefined : signOutDeviceAction
-        }
         accountHome={device.viaAccount}
         board={board}
       />

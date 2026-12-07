@@ -35,10 +35,10 @@ import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import {
   accountPatientDevice,
-  findPatientDevice,
   type PatientDevice,
   UHS_DEVICE_LOCKED,
 } from "@/server/patient-records/patient-devices";
+import { currentPatientDevice } from "@/server/patient-records/patient-session";
 import { uhsBoard } from "@/server/patient-records/placements";
 import {
   createRecord,
@@ -65,11 +65,10 @@ import {
 import { freshDb } from "@/test/db";
 import {
   aHelperAccount,
+  aSignedInUhsTablet,
   aUhs,
   aUhsAccount,
-  PATIENT_COOKIE,
   SESSION_COOKIE,
-  signInUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -92,9 +91,7 @@ const ctx = () => testPatientContext(db(), state.keys as never);
 
 /** Ein Nutzer ist angemeldet – zählt für Geräte-Actions nicht. */
 const actAs: ActAs = async (caller) => {
-  const device = state.cookies.get(PATIENT_COOKIE);
   state.cookies.clear();
-  if (device) state.cookies.set(PATIENT_COOKIE, device);
   if (caller !== "anonymous") {
     state.cookies.set("einsatz_session", await signIn(db(), caller));
   }
@@ -107,8 +104,7 @@ beforeEach(async () => {
 });
 
 async function currentDevice() {
-  const token = state.cookies.get(PATIENT_COOKIE) as string;
-  const device = await findPatientDevice(db(), token);
+  const device = await currentPatientDevice();
   if (!device) throw new Error("kein Gerät");
   return device;
 }
@@ -220,7 +216,10 @@ expectBadCallsRejected(
     actAs,
     prepare: async (fixture) => {
       const stationId = await aUhs(db(), fixture.frameOperationId, "UHS Test");
-      state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
+      state.cookies.set(
+        SESSION_COOKIE,
+        (await aSignedInUhsTablet(db(), stationId)).token,
+      );
       await createRecord(ctx(), await currentDevice(), {
         kind: "patientenprotokoll",
       });
@@ -228,13 +227,14 @@ expectBadCallsRejected(
   },
 );
 
-describe("as UHS-Gerät", () => {
-  async function aSignedInUhs(operator: string | null = "Anna") {
+describe("as UHS-Tablet", () => {
+  async function aSignedInUhs(operator: string | null = "Anna Admin") {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
     state.cookies.set(
-      PATIENT_COOKIE,
-      await signInUhsDevice(db(), stationId, operator),
+      SESSION_COOKIE,
+      (await aSignedInUhsTablet(db(), stationId, operator, "UHS-Tablet-1"))
+        .token,
     );
     return { op, stationId };
   }
@@ -279,9 +279,9 @@ describe("as UHS-Gerät", () => {
         .map((e) => [e.actor, e.kind]),
     ).toEqual(
       expect.arrayContaining([
-        ["UHS 1 · UHS-Gerät 1 · Anna", "uhs-bereich-angelegt"],
-        ["UHS 1 · UHS-Gerät 1 · Anna", "uhs-bereich-geändert"],
-        ["UHS 1 · UHS-Gerät 1 · Anna", "uhs-bereich-stillgelegt"],
+        ["UHS 1 · UHS-Tablet-1 · Anna Admin", "uhs-bereich-angelegt"],
+        ["UHS 1 · UHS-Tablet-1 · Anna Admin", "uhs-bereich-geändert"],
+        ["UHS 1 · UHS-Tablet-1 · Anna Admin", "uhs-bereich-stillgelegt"],
       ]),
     );
   });

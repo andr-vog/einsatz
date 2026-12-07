@@ -131,7 +131,6 @@ describe("Mein Dienst", () => {
       ],
       records: [],
     });
-    expect(home.props.onSignOut).toBeUndefined();
   });
 
   it("opens the Belegungstafel to the UHS-Leitung only after the second factor", async () => {

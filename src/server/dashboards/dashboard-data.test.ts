@@ -15,13 +15,7 @@ import { appendEntry } from "@/server/journal/journal";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { saveNote } from "@/server/notes/frame-operation-notes";
 import { fileKeyStore } from "@/server/patient-records/key-store";
-import {
-  createUhsCode,
-  findPatientDevice,
-  type PatientDevice,
-  redeemPatientCode,
-  unlockUhsDevice,
-} from "@/server/patient-records/patient-devices";
+import type { PatientDevice } from "@/server/patient-records/patient-devices";
 import { createRecord } from "@/server/patient-records/records";
 import { createSection } from "@/server/sections/sections";
 import { acceptVehicle } from "@/server/staging/staging-stays";
@@ -35,6 +29,7 @@ import {
   setVehicleStatus,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
+import { aUhsDevice } from "@/test/patient-device";
 import { JOURNAL_LIMIT, loadDashboardData } from "./dashboard-data";
 
 let db: Db;
@@ -69,18 +64,7 @@ async function uhsDevice(frameOperationId: string): Promise<PatientDevice> {
     kind: "uhs",
     author: "anna",
   });
-  const { code } = await createUhsCode(db, {
-    stationId: station.id,
-    actor: "chef",
-  });
-  const { token } = await redeemPatientCode(db, { code, pin: "4711" });
-  const locked = (await findPatientDevice(db, token)) as PatientDevice;
-  await unlockUhsDevice(db, {
-    deviceId: locked.id,
-    pin: "4711",
-    operator: "Anna",
-  });
-  return (await findPatientDevice(db, token)) as PatientDevice;
+  return aUhsDevice(db, station.id);
 }
 
 describe("loadDashboardData", () => {

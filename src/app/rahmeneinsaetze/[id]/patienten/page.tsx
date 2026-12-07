@@ -19,10 +19,6 @@ import {
   patientRecordsEnabled,
 } from "@/server/patient-records/patient-db";
 import {
-  deviceName,
-  listPatientDevices,
-} from "@/server/patient-records/patient-devices";
-import {
   patientContext,
   sessionMaySeePatients,
 } from "@/server/patient-records/patient-session";
@@ -35,15 +31,11 @@ import {
 import { listStations } from "@/server/strength/stations";
 import { listHandedIncidents } from "@/server/uhs/uhs-handovers";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
-import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
 import { toAnnouncedItem, toBoardItem, toHandedItem } from "@/uhs/board-item";
 import { UhsBoard } from "@/uhs/UhsBoard";
 import {
   createRecordArchivesAction,
-  createUhsCodeAction,
   saveFramePatientSettingsAction,
-  signOutPatientDeviceAction,
-  signOutUhsDevicesAction,
 } from "../patient-actions";
 import {
   createUhsSectionAsLeadAction,
@@ -54,7 +46,7 @@ import {
 
 /**
  * Die Patientenprotokolle eines Rahmeneinsatzes für Führung und ELW: die
- * Liste ohne Inhalte, für Admin und Führung die Geräte und die Einstellungen
+ * Liste ohne Inhalte, für Admin und Führung die Zugänge und die Einstellungen
  * des Rahmeneinsatzes, nach dem Ende statt ihrer die Ablage als PDF/A. Kein Lesezugriff im Sinne des
  * Lesezugriffs-Protokolls; den hat erst das Herunterladen.
  */
@@ -88,18 +80,7 @@ export default async function PatientenUebersichtPage({
     browser: "",
   });
   const leads = hasRight(user.role, "einsätze-führen") && !closed;
-  const devices = leads ? await listPatientDevices(db, id) : [];
   const settings = leads ? await readFramePatientSettings(db, id) : null;
-  const item = (d: (typeof devices)[number]) => ({
-    id: d.id,
-    label:
-      d.kind === "uhs"
-        ? deviceName(d)
-        : [deviceName(d), d.holderName, d.vehicleCallSign]
-            .filter(Boolean)
-            .join(" · "),
-    lastUsedAt: d.lastUsedAt.toISOString(),
-  });
   const archives =
     closed && userReadsRecords(user.role, true)
       ? await listRecordArchives(getPatientDb(), id)
@@ -107,7 +88,6 @@ export default async function PatientenUebersichtPage({
   const uhs = closed
     ? []
     : (await listStations(db, id)).filter((s) => s.kind === "uhs");
-  const stations = leads ? uhs : [];
   const sections = uhs.length ? await listUhsSections(db, id) : [];
   const boards = await Promise.all(
     uhs.map(async (station) => ({
@@ -122,7 +102,6 @@ export default async function PatientenUebersichtPage({
       ],
     })),
   );
-  const _vehicles = leads ? await listFrameOperationVehicles(db, id) : [];
 
   return (
     <PatientOverview
@@ -182,22 +161,7 @@ export default async function PatientenUebersichtPage({
           onSave: saveFramePatientSettingsAction.bind(null, id),
         }
       }
-      devices={
-        leads
-          ? {
-              stations: stations.map((s) => ({
-                id: s.id,
-                name: s.name,
-                devices: devices
-                  .filter((d) => d.kind === "uhs" && d.stationId === s.id)
-                  .map(item),
-                onCreateCode: createUhsCodeAction.bind(null, s.id),
-                onSignOutAll: signOutUhsDevicesAction.bind(null, s.id),
-              })),
-              onSignOut: signOutPatientDeviceAction,
-            }
-          : null
-      }
+      showAccessHint={leads}
     />
   );
 }

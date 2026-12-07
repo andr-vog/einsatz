@@ -357,9 +357,6 @@ describe("checkTestFiles: pages", () => {
         "src/app/raum/page.tsx": "",
         "src/app/raum/page.test.tsx":
           "expectPageRequiresLogin(Page, { actAs });",
-        "src/app/raum/anmelden/[code]/page.tsx": "",
-        "src/app/raum/anmelden/[code]/page.test.tsx":
-          "expectPageRequiresRoomDevice(Page, { signOut });",
         "src/app/raum/actions.ts": '"use server";',
         "src/app/raum/actions.test.ts":
           "expectEveryActionRequiresLogin(a, { actAs });\nexpectBadCallsRejected(a);",
@@ -369,7 +366,6 @@ describe("checkTestFiles: pages", () => {
       }),
     ).toEqual([
       `src/app/raum/page.tsx: its test file src/app/raum/page.test.tsx does not call expectPageRequiresRoomDevice (${PAGE_CHECKS})`,
-      `src/app/raum/anmelden/[code]/page.tsx: its test file src/app/raum/anmelden/[code]/page.test.tsx does not call expectPageRequiresRoomCode (${PAGE_CHECKS})`,
       `src/app/raum/actions.ts: its test file src/app/raum/actions.test.ts does not call expectEveryActionRequiresRoomDevice (${ACTION_CHECKS})`,
       `src/app/raum/events/route.ts: its test file src/app/raum/events/route.test.ts does not call expectRouteRequiresRoomDevice (${ROUTE_CHECKS})`,
     ]);
@@ -441,9 +437,6 @@ describe("checkTestFiles: pages", () => {
         "src/app/patienten/page.tsx": "",
         "src/app/patienten/page.test.tsx":
           "expectPageRequiresRoomDevice(Page, { signOut });",
-        "src/app/patienten/anmelden/[code]/page.tsx": "",
-        "src/app/patienten/anmelden/[code]/page.test.tsx":
-          "expectPageRequiresPatientDevice(Page, { signOut });",
         "src/app/patienten/actions.ts": '"use server";',
         "src/app/patienten/actions.test.ts":
           "expectEveryActionRequiresLogin(a, { actAs });\nexpectBadCallsRejected(a);",
@@ -453,7 +446,6 @@ describe("checkTestFiles: pages", () => {
       }),
     ).toEqual([
       `src/app/patienten/page.tsx: its test file src/app/patienten/page.test.tsx does not call expectPageRequiresPatientDevice (${PAGE_CHECKS})`,
-      `src/app/patienten/anmelden/[code]/page.tsx: its test file src/app/patienten/anmelden/[code]/page.test.tsx does not call expectPageRequiresPatientCode (${PAGE_CHECKS})`,
       `src/app/patienten/actions.ts: its test file src/app/patienten/actions.test.ts does not call expectEveryActionRequiresPatientDevice (${ACTION_CHECKS})`,
       `src/app/patienten/events/route.ts: its test file src/app/patienten/events/route.test.ts does not call expectRouteRequiresPatientDevice (${ROUTE_CHECKS})`,
     ]);

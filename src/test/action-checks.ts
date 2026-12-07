@@ -15,7 +15,6 @@ import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
 import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
 import * as patientActions from "@/app/rahmeneinsaetze/[id]/patient-actions";
 import * as registrationActions from "@/app/rahmeneinsaetze/[id]/registration-actions";
-import * as roomDeviceActions from "@/app/rahmeneinsaetze/[id]/room-device-actions";
 import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
 import * as uhsSectionActions from "@/app/rahmeneinsaetze/[id]/uhs-section-actions";
 import * as vehicleActions from "@/app/rahmeneinsaetze/[id]/vehicle-actions";
@@ -62,8 +61,7 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
  * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
- * Traccar, the Zuweisung of Mitarbeit, the Raumgeräte of a
- * Bereitstellungsraum, the devices, settings and Ablage of the
+ * Traccar, the Zuweisung of Mitarbeit, the settings and Ablage of the
  * Patientenprotokoll, the UHS-Bereiche, deploying and releasing vehicles (also
  * adding them to and removing them from an Einzeleinsatz),
  * reopening an Einsatz, the Dashboards and the Helfer (Spezifikation 24).
@@ -78,7 +76,6 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(viewLinkActions),
   ...Object.values(traccarActions),
   ...Object.values(memberActions),
-  ...Object.values(roomDeviceActions),
   ...Object.values(patientActions),
   ...Object.values(uhsSectionActions),
   vehicleActions.deployVehicleAction,

@@ -46,10 +46,6 @@ export const frameOperationOfStagingStay = lookup(
   "SELECT frame_operation_id FROM staging_stays WHERE id = $1",
 );
 
-export const frameOperationOfPatientDevice = lookup(
-  "SELECT frame_operation_id FROM patient_devices WHERE id = $1",
-);
-
 /** Ein UHS-Bereich (Spezifikation 22). */
 export const frameOperationOfUhsSection = lookup(
   "SELECT frame_operation_id FROM uhs_sections WHERE id = $1",

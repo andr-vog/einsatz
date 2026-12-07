@@ -35,10 +35,7 @@ vi.mock("next/navigation", async (original) => ({
 
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
-import {
-  findPatientDevice,
-  type PatientDevice,
-} from "@/server/patient-records/patient-devices";
+import type { PatientDevice } from "@/server/patient-records/patient-devices";
 import { listRecordReads } from "@/server/patient-records/read-log";
 import {
   createRecord,
@@ -47,7 +44,7 @@ import {
 import { freshDb } from "@/test/db";
 import {
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -75,9 +72,9 @@ beforeEach(async () => {
 async function aRecordOfMax() {
   const op = await createFrameOperation(db(), { name: "Stadtlauf" });
   const ctx = testPatientContext(db(), state.keys as never);
-  const device = (await findPatientDevice(
+  const device = (await aUhsDevice(
     db(),
-    await signInUhsDevice(db(), await aUhs(db(), op.id)),
+    await aUhs(db(), op.id),
   )) as PatientDevice;
   const { id } = await createRecord(ctx, device, {
     kind: "kleines-protokoll",

@@ -72,7 +72,6 @@ import {
 import { listLagePatients } from "@/server/patient-records/records";
 import { listSections } from "@/server/sections/sections";
 import { readOrganizationDefaultView } from "@/server/settings/app-settings";
-import { listRoomDevices } from "@/server/staging/room-devices";
 import {
   arrivalChoices,
   listStagingStays,
@@ -152,10 +151,6 @@ import {
   resolveRegistrationAction,
   revokeRegistrationCodeAction,
 } from "./registration-actions";
-import {
-  createRoomCodeAction,
-  signOutRoomDevicesAction,
-} from "./room-device-actions";
 import { createSectionAction, renameSectionAction } from "./section-actions";
 import { acceptVehicleAction, departVehicleAction } from "./staging-actions";
 import {
@@ -631,20 +626,6 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       onCreateStation={createStationAction.bind(null, frameOperation.id)}
       onRenameStation={renameStationAction}
       onLinkStationSymbol={linkStationSymbolAction}
-      {...(canLead && frameOperation.status !== "closed"
-        ? {
-            roomDevices: (await listRoomDevices(db, frameOperation.id)).map(
-              (d) => ({
-                stationId: d.stationId,
-                number: d.number,
-                signedInAt: d.signedInAt.toISOString(),
-                lastUsedAt: d.lastUsedAt.toISOString(),
-              }),
-            ),
-            onCreateRoomCode: createRoomCodeAction,
-            onSignOutRoomDevices: signOutRoomDevicesAction,
-          }
-        : {})}
       onRecordStrengthReport={recordStrengthReportAction}
       onReportTotalStrength={reportTotalStrengthAction.bind(
         null,

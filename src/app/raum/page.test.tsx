@@ -24,7 +24,6 @@ vi.mock("next/headers", () => ({
 import type { ReactElement } from "react";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { createIncident } from "@/server/incidents/incidents";
-import { createRoomCode, redeemRoomCode } from "@/server/staging/room-devices";
 import { createStation } from "@/server/strength/stations";
 import type { StagingRoomViewProps } from "@/staging/StagingRoomView";
 import { freshDb } from "@/test/db";
@@ -68,33 +67,6 @@ describe("RaumPage", () => {
       keyword: "Wasser 1",
       actor: "anna",
     });
-    const { code } = await createRoomCode(db(), {
-      stationId: nord.id,
-      actor: "chef",
-    });
-    state.cookies.set(
-      "einsatz_raum",
-      (await redeemRoomCode(db(), { code })).token,
-    );
-
-    const { props } = (await Page()) as ReactElement<StagingRoomViewProps>;
-
-    expect(props.room).toEqual({ id: nord.id, name: "BR Nord" });
-    expect(props.device).toEqual({ label: "Raumgerät 1" });
-    expect(props.otherRooms.map((r) => r.name)).toEqual(["BR Süd"]);
-    expect(props.incidents).toEqual([
-      expect.objectContaining({ number: 1, title: "Wasser 1" }),
-    ]);
-  });
-
-  it("shows a BR-Tablet the room of its allocation under its own name", async () => {
-    const op = await createFrameOperation(db(), { name: "Hochwasser" });
-    const nord = await createStation(db(), {
-      frameOperationId: op.id,
-      name: "BR Nord",
-      kind: "bereitstellungsraum",
-      author: "anna",
-    });
     state.cookies.set(
       "einsatz_session",
       (await aRoomTablet(db(), op.id, nord.id, "BR-Tablet-1")).token,
@@ -104,6 +76,10 @@ describe("RaumPage", () => {
 
     expect(props.room).toEqual({ id: nord.id, name: "BR Nord" });
     expect(props.device).toEqual({ label: "BR-Tablet-1" });
+    expect(props.otherRooms.map((r) => r.name)).toEqual(["BR Süd"]);
+    expect(props.incidents).toEqual([
+      expect.objectContaining({ number: 1, title: "Wasser 1" }),
+    ]);
   });
 
   it("sends a Funktionskonto without a room to its device page", async () => {

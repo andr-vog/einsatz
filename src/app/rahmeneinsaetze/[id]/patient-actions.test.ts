@@ -36,11 +36,7 @@ import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
-import {
-  findPatientDevice,
-  type PatientDevice,
-  redeemPatientCode,
-} from "@/server/patient-records/patient-devices";
+import type { PatientDevice } from "@/server/patient-records/patient-devices";
 import { listRecordArchives } from "@/server/patient-records/record-archives";
 import { createRecord } from "@/server/patient-records/records";
 import {
@@ -53,20 +49,14 @@ import { INVALID_ID, NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import {
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./patient-actions";
 
-const {
-  createRecordArchivesAction,
-  createUhsCodeAction,
-  saveFramePatientSettingsAction,
-  signOutPatientDeviceAction,
-  signOutUhsDevicesAction,
-} = actions;
+const { createRecordArchivesAction, saveFramePatientSettingsAction } = actions;
 const db = () => state.db as Db;
 const actAs: ActAs = async (caller) => {
   state.token = caller === "anonymous" ? undefined : await signIn(db(), caller);
@@ -80,38 +70,12 @@ beforeEach(async () => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: [
-    "createRecordArchivesAction",
-    "createUhsCodeAction",
-    "saveFramePatientSettingsAction",
-    "signOutPatientDeviceAction",
-    "signOutUhsDevicesAction",
-  ],
+  leadOnly: ["createRecordArchivesAction", "saveFramePatientSettingsAction"],
 });
 
 expectBadCallsRejected(
   actions,
   {
-    createUhsCodeAction: [
-      rejects("a non-UUID Stellen-ID", INVALID_ID, () =>
-        createUhsCodeAction(NOT_A_UUID),
-      ),
-      rejects(
-        "a Stelle that is no UHS",
-        "UHS-Geräte gibt es nur für eine UHS.",
-        (f) => createUhsCodeAction(f.stationId),
-      ),
-    ],
-    signOutUhsDevicesAction: [
-      rejects("a non-UUID Stellen-ID", INVALID_ID, () =>
-        signOutUhsDevicesAction(NOT_A_UUID),
-      ),
-    ],
-    signOutPatientDeviceAction: [
-      rejects("a non-UUID Geräte-ID", "Gerät nicht gefunden.", () =>
-        signOutPatientDeviceAction(NOT_A_UUID),
-      ),
-    ],
     createRecordArchivesAction: [
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         createRecordArchivesAction(NOT_A_UUID),
@@ -151,62 +115,11 @@ expectBadCallsRejected(
 expectForeignObjectsRejected(
   actions,
   {
-    createUhsCodeAction: "takes no Rahmeneinsatz-ID",
-    signOutUhsDevicesAction: "takes no Rahmeneinsatz-ID",
-    signOutPatientDeviceAction: "takes no Rahmeneinsatz-ID",
     createRecordArchivesAction: "takes only the Rahmeneinsatz-ID",
     saveFramePatientSettingsAction: "takes only the Rahmeneinsatz-ID",
   },
   { db, actAs },
 );
-
-describe("patient device actions", () => {
-  it("hands out a UHS code in the name of the user, and signs the UHS-Geräte out", async () => {
-    state.token = await signInAs(db(), "chef");
-    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const stationId = await aUhs(db(), op.id);
-
-    const result = await createUhsCodeAction(stationId);
-
-    expect(result.expiresAt).toEqual(expect.any(String));
-    const { token } = await redeemPatientCode(db(), {
-      code: result.code ?? "",
-      pin: "4711",
-    });
-    expect(await findPatientDevice(db(), token)).not.toBeNull();
-    expect(
-      (await listLogEntries(db(), op.id)).find(
-        (e) => e.kind === "uhs-code-erzeugt",
-      ),
-    ).toMatchObject({ actor: "chef" });
-
-    expect(await signOutUhsDevicesAction(stationId)).toEqual({});
-    expect(await findPatientDevice(db(), token)).toBeNull();
-  });
-
-  it("signs a single UHS-Gerät out", async () => {
-    state.token = await signInAs(db(), "chef");
-    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const token = await signInUhsDevice(db(), await aUhs(db(), op.id));
-    const device = await findPatientDevice(db(), token);
-
-    expect(await signOutPatientDeviceAction(device?.id ?? "")).toEqual({});
-    expect(await findPatientDevice(db(), token)).toBeNull();
-  });
-
-  it("refuses a device of another Rahmeneinsatz to a Mitarbeit that leads only this one", async () => {
-    const other = await createFrameOperation(db(), { name: "Fest" });
-    const device = await findPatientDevice(
-      db(),
-      await signInUhsDevice(db(), await aUhs(db(), other.id)),
-    );
-    await actAs("mitarbeit");
-
-    await expect(
-      signOutPatientDeviceAction(device?.id ?? ""),
-    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
-  });
-});
 
 describe("saveFramePatientSettingsAction", () => {
   it("stores the settings in the name of the user", async () => {
@@ -252,9 +165,9 @@ describe("createRecordArchivesAction", () => {
   it("makes the missing PDF/A of a closed Rahmeneinsatz in the name of the user", async () => {
     state.token = await signInAs(db(), "chef");
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const device = (await findPatientDevice(
+    const device = (await aUhsDevice(
       db(),
-      await signInUhsDevice(db(), await aUhs(db(), op.id)),
+      await aUhs(db(), op.id),
     )) as PatientDevice;
     await createRecord(testPatientContext(db(), state.keys as never), device, {
       kind: "einfaches-ereignis",

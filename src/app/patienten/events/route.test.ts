@@ -20,13 +20,12 @@ vi.mock("next/headers", () => ({
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { freshDb } from "@/test/db";
 import {
+  aSignedInUhsTablet,
   aUhs,
   aUhsAccount,
   aUhsTablet,
-  PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
-  signInUhsDevice,
 } from "@/test/patient-device";
 import { expectRouteRequiresPatientDevice } from "@/test/route-checks";
 import * as route from "./route";
@@ -96,8 +95,9 @@ describe("GET /patienten/events", () => {
     const db = state.db as Db;
     const op = await createFrameOperation(db, { name: "Stadtlauf" });
     state.cookies.set(
-      PATIENT_COOKIE,
-      await signInUhsDevice(db, await aUhs(db, op.id)),
+      SESSION_COOKIE,
+      (await aSignedInUhsTablet(db, await aUhs(db, op.id), "UHS-Tablet-1"))
+        .token,
     );
     await db.query(
       "UPDATE patient_devices SET last_used_at = now() - interval '2 hours'",

@@ -255,14 +255,10 @@ export default function DatenschutzPage() {
             es die zuletzt gemeldete Position mit ihrem Zeitpunkt. Den Weg hält
             die Anwendung als Fahrzeugspur fest (ein Punkt je 25 m Bewegung,
             sonst alle fünf Minuten) und nimmt ihn in den Einsatzbericht auf;
-            die Spur wird wie der Rahmeneinsatz aufbewahrt. Ein Smartphone in
-            einem Bereitstellungsraum („Raumgerät“) meldet sich ohne Nutzerkonto
-            per QR-Code an. Gespeichert werden nur Hashes von Code und Sitzung,
-            die laufende Nummer des Geräts, wer den Code erzeugt hat und wann
-            das Gerät angemeldet und zuletzt genutzt wurde. Das Cookie
-            „__Secure-einsatz_raum“ (httpOnly, nur über HTTPS) hält die
-            Anmeldung höchstens sieben Tage; nach zwölf Stunden ohne Nutzung ist
-            das Gerät abgemeldet.
+            die Spur wird wie der Rahmeneinsatz aufbewahrt. Ein Tablet in einem
+            Bereitstellungsraum („BR-Tablet“) meldet sich mit einem eigenen
+            Gerätekonto an; die Führung teilt es dem Raum zu, und im technischen
+            Protokoll steht, wer es wann zugeteilt hat.
           </Text>
         </Stack>
 
@@ -490,13 +486,12 @@ export default function DatenschutzPage() {
             </ListItem>
           </List>
           <Text>
-            Geräte der Unfallhilfsstelle und Helfergeräte melden sich ohne
-            Nutzerkonto per QR-Code an. Gespeichert werden nur Hashes von Code
-            und Sitzung, die Nummer des Geräts und Zeitpunkte. Das Cookie
-            „__Secure-einsatz_patienten“ (httpOnly, nur über HTTPS, nur für den
-            Bereich „/patienten“) hält die Anmeldung höchstens sieben Tage; nach
-            zwölf Stunden ohne Nutzung ist das Gerät abgemeldet. Es ist
-            unbedingt erforderlich (§ 25 Abs. 2 TDDDG).
+            Helfer erfassen Patienten mit dem eigenen Nutzerkonto, solange sie
+            auf ein Fahrzeug oder in eine Unfallhilfsstelle eingeteilt sind. Ein
+            Tablet der Unfallhilfsstelle („UHS-Tablet“) meldet sich mit einem
+            eigenen Gerätekonto an; wer es bedient, entsperrt es mit seinem
+            Namen und einer persönlichen Tablet-PIN, von der nur ein Hash
+            gespeichert wird. Jeder Eintrag steht unter dem Namen dieser Person.
           </Text>
           <Text>
             Mit dem Ende des Rahmeneinsatzes entsteht je Protokoll ein PDF/A zur

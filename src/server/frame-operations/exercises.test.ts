@@ -6,10 +6,7 @@ import { insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { appendEntry } from "@/server/journal/journal";
-import {
-  findPatientDevice,
-  type PatientDevice,
-} from "@/server/patient-records/patient-devices";
+import type { PatientDevice } from "@/server/patient-records/patient-devices";
 import { placeRecord } from "@/server/patient-records/placements";
 import {
   createRecord,
@@ -22,11 +19,7 @@ import {
   journalAndStrengthIn,
   oneOfEachIn,
 } from "@/test/frame-operation-fixture";
-import {
-  aUhs,
-  signInUhsDevice,
-  testPatientContext,
-} from "@/test/patient-device";
+import { aUhs, aUhsDevice, testPatientContext } from "@/test/patient-device";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import {
   createFrameOperation,
@@ -109,10 +102,7 @@ async function aFullExercise(db: Db) {
     [op.id, user.id],
   );
   const ctx = testPatientContext(db);
-  const device = (await findPatientDevice(
-    db,
-    await signInUhsDevice(db, await aUhs(db, op.id)),
-  )) as PatientDevice;
+  const device = (await aUhsDevice(db, await aUhs(db, op.id))) as PatientDevice;
   const { id: recordId } = await createRecord(ctx, device, {
     kind: "einfaches-ereignis",
   });

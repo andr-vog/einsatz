@@ -1503,33 +1503,6 @@ describe("SituationWorkspace", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith(...args));
   });
 
-  it("hands the Raumgeräte of a Bereitstellungsraum to the Führung", async () => {
-    const onCreateRoomCode = vi.fn(async () => ({ error: "nein" }));
-    renderWorkspace({
-      stations: [
-        {
-          id: "br1",
-          name: "BR Nord",
-          kind: "bereitstellungsraum",
-          reports: [],
-        },
-      ],
-      roomDevices: [],
-      onCreateRoomCode,
-      onSignOutRoomDevices: vi.fn(async () => ({})),
-    });
-    await selectMainView("Stärke");
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Raumgeräte von BR Nord verwalten" }),
-    );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "QR-Code für ein Smartphone" }),
-    );
-
-    expect(onCreateRoomCode).toHaveBeenCalledWith("br1");
-  });
-
   it("links a Bereitstellungsraum with a Kartenzeichen of the map", async () => {
     const onLinkStationSymbol = vi.fn(async () => ({}));
     renderWorkspace({

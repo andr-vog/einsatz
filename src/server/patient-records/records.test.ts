@@ -21,17 +21,11 @@ import {
   aHelperAccount,
   aHelperDevice,
   aUhsAccount,
+  aUhsDevice,
 } from "@/test/patient-device";
 import { saveFramePatientSettings } from "./frame-settings";
 import { fileKeyStore } from "./key-store";
-import {
-  accountPatientDevice,
-  createUhsCode,
-  findPatientDevice,
-  type PatientDevice,
-  redeemPatientCode,
-  unlockUhsDevice,
-} from "./patient-devices";
+import { accountPatientDevice, type PatientDevice } from "./patient-devices";
 import { placeRecord } from "./placements";
 import { listRecordReads } from "./read-log";
 import {
@@ -94,14 +88,9 @@ async function setup(db: Db) {
 async function uhsDevice(
   db: Db,
   stationId: string,
-  operator = "Anna",
+  operator = "Anna Admin",
 ): Promise<PatientDevice> {
-  const { code } = await createUhsCode(db, { stationId, actor: "chef" });
-  const { token } = await redeemPatientCode(db, { code, pin: "4711" });
-  const locked = await findPatientDevice(db, token);
-  if (!locked) throw new Error("kein Gerät");
-  await unlockUhsDevice(db, { deviceId: locked.id, pin: "4711", operator });
-  return (await findPatientDevice(db, token)) as PatientDevice;
+  return aUhsDevice(db, stationId, operator);
 }
 
 const helperDevice = (db: Db, frameOperationId: string) =>
@@ -150,7 +139,7 @@ describe("createRecord", () => {
       kind: "patientenprotokoll",
       status: "offen",
       holder: "UHS 1",
-      createdBy: "UHS 1 · UHS-Gerät 1 · Anna",
+      createdBy: "UHS 1 · UHS-Tablet-1 · Anna Admin",
       lateEntry: false,
       access: { read: true, write: true, addend: false },
     });
@@ -165,7 +154,7 @@ describe("createRecord", () => {
       "P 1 in UHS 1 aufgenommen",
       "P 2 in UHS 1 aufgenommen (nacherfasst)",
     ]);
-    expect(etb.at(-1)?.author).toBe("UHS 1 · UHS-Gerät 1 · Anna");
+    expect(etb.at(-1)?.author).toBe("UHS 1 · UHS-Tablet-1 · Anna Admin");
     expect((await listLogEntries(db, op.id)).map((e) => e.text)).toContain(
       "P 1 angelegt (Patientenprotokoll)",
     );
@@ -464,8 +453,8 @@ describe("saveRecordValues", () => {
         .filter((c) => c.key === "personalien.nachname")
         .map((c) => [c.value, c.changedBy, c.device]),
     ).toEqual([
-      ["Maier", "UHS 1 · UHS-Gerät 1 · Anna", "UHS-Gerät 1"],
-      ["Meier", "UHS 1 · UHS-Gerät 1 · Anna", "UHS-Gerät 1"],
+      ["Maier", "UHS 1 · UHS-Tablet-1 · Anna Admin", "UHS-Gerät 1"],
+      ["Meier", "UHS 1 · UHS-Tablet-1 · Anna Admin", "UHS-Gerät 1"],
     ]);
     const { rows } = await db.query<{ value: string }>(
       "SELECT value FROM patient.record_values",
@@ -876,7 +865,7 @@ describe("closeRecord", () => {
     expect(record).toMatchObject({
       status: "abgeschlossen",
       closure: "rettungsdienst",
-      closedBy: "UHS 1 · UHS-Gerät 1 · Anna",
+      closedBy: "UHS 1 · UHS-Tablet-1 · Anna Admin",
       access: { write: false, addend: true },
     });
     expect(record?.values).toMatchObject({
@@ -966,7 +955,7 @@ describe("addRecordAddendum", () => {
       {
         text: "Patient kam zurück, Pflaster",
         createdAt: expect.any(Date),
-        createdBy: "UHS 1 · UHS-Gerät 1 · Anna",
+        createdBy: "UHS 1 · UHS-Tablet-1 · Anna Admin",
       },
     ]);
   });

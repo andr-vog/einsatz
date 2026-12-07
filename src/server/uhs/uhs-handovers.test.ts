@@ -6,14 +6,13 @@ import {
   getIncident,
   reopenIncident,
 } from "@/server/incidents/incidents";
-import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { createStation } from "@/server/strength/stations";
 import {
   assignVehicle,
   deployForeignVehicleDirect,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
-import { aUhs, signInUhsDevice } from "@/test/patient-device";
+import { aUhs, aUhsDevice } from "@/test/patient-device";
 import {
   finishHandedIncident,
   HANDOVER_NOT_FOUND,
@@ -112,8 +111,8 @@ describe("finishHandedIncident", () => {
       actor: "chef",
       handOverTo: uhs1,
     });
-    const other = await findPatientDevice(db, await signInUhsDevice(db, uhs2));
-    const own = await findPatientDevice(db, await signInUhsDevice(db, uhs1));
+    const other = await aUhsDevice(db, uhs2);
+    const own = await aUhsDevice(db, uhs1);
     if (!other || !own) throw new Error("kein Gerät");
 
     await expect(finishHandedIncident(db, other, incident.id)).rejects.toThrow(

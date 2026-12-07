@@ -4,12 +4,8 @@ import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { backdateClosing } from "@/test/closing";
 import { freshDb } from "@/test/db";
-import {
-  aUhs,
-  signInUhsDevice,
-  testPatientContext,
-} from "@/test/patient-device";
-import { findPatientDevice, type PatientDevice } from "./patient-devices";
+import { aUhs, aUhsDevice, testPatientContext } from "@/test/patient-device";
+import type { PatientDevice } from "./patient-devices";
 import { createRecord, type PatientContext, saveRecordValues } from "./records";
 import {
   purgeExpiredRecords,
@@ -26,10 +22,7 @@ async function closedWithRecord(
   closedAgo: string,
 ) {
   const op = await createFrameOperation(db, { name });
-  const device = (await findPatientDevice(
-    db,
-    await signInUhsDevice(db, await aUhs(db, op.id)),
-  )) as PatientDevice;
+  const device = (await aUhsDevice(db, await aUhs(db, op.id))) as PatientDevice;
   const { id } = await createRecord(ctx, device, {
     kind: "einfaches-ereignis",
   });

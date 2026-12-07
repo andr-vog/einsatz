@@ -20,7 +20,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
-import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { CLOSURE_LABELS, recordLabel } from "./closures";
 import {
@@ -48,8 +47,6 @@ export interface DeviceHomeProps {
     incidentId: string | null,
     lateEntry: boolean,
   ) => Promise<ActionResult & { number?: number }>;
-  /** Ohne: ein Helfer über sein Konto; er meldet sich unter „Mein Dienst“ ab. */
-  onSignOut?: () => Promise<ActionResult>;
   /** Über das Konto: der Weg zurück zu „Mein Dienst“. */
   accountHome?: boolean;
   /**
@@ -76,7 +73,6 @@ export function DeviceHome(props: DeviceHomeProps) {
   const [error, setError] = useState<string | null>(null);
   // Helfergerät: für welchen Einsatz (oder ohne, "") die Protokollart gewählt wird.
   const [choosingFor, setChoosingFor] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
 
   const create = async (kind: ProtocolKind, forIncident = incidentId) => {
     setBusy(kind);
@@ -231,18 +227,6 @@ export function DeviceHome(props: DeviceHomeProps) {
         </Button>
       )}
 
-      {props.onSignOut && (
-        <Group gap="sm">
-          <Button
-            variant="subtle"
-            color="red"
-            onClick={() => setSigningOut(true)}
-          >
-            Gerät abmelden
-          </Button>
-        </Group>
-      )}
-
       <Modal
         opened={choosingFor !== null}
         onClose={() => setChoosingFor(null)}
@@ -286,20 +270,6 @@ export function DeviceHome(props: DeviceHomeProps) {
           )}
         </Stack>
       </Modal>
-      <ConfirmationModal
-        opened={signingOut}
-        title="Gerät abmelden?"
-        confirmLabel="Abmelden"
-        onClose={() => setSigningOut(false)}
-        onConfirm={async () => {
-          if (!props.onSignOut) return {};
-          const result = await props.onSignOut();
-          if (!result.error) router.refresh();
-          return result;
-        }}
-      >
-        <Text size="sm">Danach braucht dieses Gerät einen neuen QR-Code.</Text>
-      </ConfirmationModal>
     </Stack>
   );
 }

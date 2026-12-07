@@ -13,7 +13,6 @@ function renderHome(overrides: Partial<DeviceHomeProps> = {}) {
     vehicleCallSign: "RTW 1/83-1",
     kinds: ["einfaches-ereignis", "patientenprotokoll"],
     onCreate: vi.fn(async () => ({ number: 1 })),
-    onSignOut: vi.fn(async () => ({})),
     ...overrides,
   };
   render(<DeviceHome {...props} />);

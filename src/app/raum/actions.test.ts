@@ -23,7 +23,6 @@ vi.mock("next/headers", () => ({
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { listEntries } from "@/server/journal/journal";
-import { createRoomCode, redeemRoomCode } from "@/server/staging/room-devices";
 import {
   acceptVehicle,
   listStagingStays,
@@ -41,7 +40,7 @@ import {
   rejects,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { aRoomTablet } from "@/test/patient-device";
+import { aRoomTablet, aRoomTabletOf } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./actions";
 
@@ -59,12 +58,10 @@ const ARRIVAL = {
 };
 
 const db = () => state.db as Db;
-const ROOM_COOKIE = "einsatz_raum";
 
-/** Meldet ein Raumgerät für den Raum an, wie nach dem Scannen. */
+/** Meldet ein BR-Tablet an, das dem Raum zugeteilt ist. */
 async function signInRoomDevice(stationId: string): Promise<void> {
-  const { code } = await createRoomCode(db(), { stationId, actor: "chef" });
-  state.cookies.set(ROOM_COOKIE, (await redeemRoomCode(db(), { code })).token);
+  state.cookies.set("einsatz_session", await aRoomTabletOf(db(), stationId));
 }
 
 /** Ein Nutzer ist angemeldet – zählt für Raum-Actions nicht. */
@@ -82,7 +79,7 @@ beforeEach(async () => {
 
 expectEveryActionRequiresRoomDevice(actions, {
   signOut: async () => {
-    // Auch mit einer Nutzer-Sitzung: Raum-Actions kennen nur Raumgeräte.
+    // Auch mit einer Nutzer-Sitzung: Raum-Actions kennen nur BR-Tablets.
     await actAs("admin");
   },
 });
@@ -118,7 +115,7 @@ expectBadCallsRejected(
   },
 );
 
-describe("as Raumgerät", () => {
+describe("as BR-Tablet (Funktionskonto)", () => {
   async function aRoomWithDevice() {
     const op = await createFrameOperation(db(), { name: "Hochwasser" });
     const room = await createStation(db(), {
@@ -131,7 +128,7 @@ describe("as Raumgerät", () => {
     return { op, room };
   }
 
-  it("accepts a vehicle in its room under the name of the room and the number of the device", async () => {
+  it("accepts a vehicle in its room under the name of the room and of the tablet", async () => {
     const { op, room } = await aRoomWithDevice();
 
     expect(await acceptVehicleAsRoomAction(ARRIVAL)).toEqual({});
@@ -140,16 +137,16 @@ describe("as Raumgerät", () => {
       {
         stationId: room.id,
         callSign: "Florian 1/44",
-        acceptedBy: "BR Nord · Raumgerät 1",
+        acceptedBy: "BR Nord · BR-Tablet-1",
       },
     ]);
     expect((await listEntries(db(), op.id)).at(-1)).toMatchObject({
-      author: "BR Nord · Raumgerät 1",
+      author: "BR Nord · BR-Tablet-1",
       text: "Florian 1/44 in BR Nord eingetroffen",
     });
     expect((await listLogEntries(db(), op.id)).at(-1)).toMatchObject({
       kind: "fahrzeug-angenommen",
-      actor: "BR Nord · Raumgerät 1",
+      actor: "BR Nord · BR-Tablet-1",
     });
   });
 
@@ -169,7 +166,7 @@ describe("as Raumgerät", () => {
       (await listLogEntries(db(), op.id)).find(
         (e) => e.kind === "fahrzeug-abgegangen",
       ),
-    ).toMatchObject({ actor: "BR Nord · Raumgerät 1" });
+    ).toMatchObject({ actor: "BR Nord · BR-Tablet-1" });
   });
 
   it("does not touch a vehicle in another room", async () => {
@@ -198,26 +195,7 @@ describe("as Raumgerät", () => {
   });
 });
 
-describe("as BR-Tablet (Funktionskonto)", () => {
-  it("accepts a vehicle in the room of its allocation under the name of the tablet", async () => {
-    const op = await createFrameOperation(db(), { name: "Hochwasser" });
-    const room = await createStation(db(), {
-      frameOperationId: op.id,
-      name: "BR Nord",
-      kind: "bereitstellungsraum",
-      author: "anna",
-    });
-    state.cookies.set(
-      "einsatz_session",
-      (await aRoomTablet(db(), op.id, room.id, "BR-Tablet-1")).token,
-    );
-
-    expect(await acceptVehicleAsRoomAction(ARRIVAL)).toEqual({});
-    expect(await listStagingStays(db(), op.id)).toMatchObject([
-      { stationId: room.id, acceptedBy: "BR Nord · BR-Tablet-1" },
-    ]);
-  });
-
+describe("as BR-Tablet without an allocation", () => {
   it("does nothing without an allocation", async () => {
     const op = await createFrameOperation(db(), { name: "Hochwasser" });
     state.cookies.set(

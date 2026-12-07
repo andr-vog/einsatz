@@ -18,7 +18,7 @@ import {
 } from "./actions";
 
 /**
- * Die Raumansicht eines Raumgeräts (Raumkonto, Spezifikation 19): nur dieser
+ * Die Raumansicht eines BR-Tablets (Spezifikation 19 und 24): nur dieser
  * Raum. Als Abgangsziel nur Nummer und Stichwort der offenen Einsätze und die
  * Namen der anderen Räume.
  */
@@ -55,7 +55,7 @@ export default async function RaumPage() {
       {...(await arrivalChoices(db))}
       onAccept={acceptVehicleAsRoomAction}
       onDepart={departVehicleAsRoomAction}
-      device={{ label: device.tabletName ?? `Raumgerät ${device.number}` }}
+      device={{ label: device.tabletName }}
     />
   );
 }

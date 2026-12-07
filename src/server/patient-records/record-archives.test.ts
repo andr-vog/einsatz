@@ -7,13 +7,8 @@ import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { freshDb } from "@/test/db";
-import {
-  aUhs,
-  signInUhsDevice,
-  testPatientContext,
-} from "@/test/patient-device";
+import { aUhs, aUhsDevice, testPatientContext } from "@/test/patient-device";
 import { sealPatientData } from "./patient-crypto";
-import { findPatientDevice, type PatientDevice } from "./patient-devices";
 import { listRecordReads } from "./read-log";
 import {
   createRecordArchives,
@@ -47,8 +42,7 @@ const asUser = (role: Role, frameOperationId: string) => ({
 async function setup(db: Db) {
   const op = await createFrameOperation(db, { name: "Stadtlauf" });
   const ctx: PatientContext = testPatientContext(db);
-  const token = await signInUhsDevice(db, await aUhs(db, op.id));
-  const device = (await findPatientDevice(db, token)) as PatientDevice;
+  const device = await aUhsDevice(db, await aUhs(db, op.id));
   const first = await createRecord(ctx, device, { kind: "einfaches-ereignis" });
   await saveRecordValues(ctx, device, first.id, [
     { key: "befund.notfallsituation", value: "Pflaster", base: null },
@@ -118,8 +112,7 @@ describe("createRecordArchives", () => {
     const db = await freshDb();
     const op = await createFrameOperation(db, { name: "Stadtlauf" });
     const ctx: PatientContext = testPatientContext(db);
-    const token = await signInUhsDevice(db, await aUhs(db, op.id));
-    const device = (await findPatientDevice(db, token)) as PatientDevice;
+    const device = await aUhsDevice(db, await aUhs(db, op.id));
     const broken = await createRecord(ctx, device, {
       kind: "patientenprotokoll",
     });
