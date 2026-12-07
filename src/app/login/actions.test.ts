@@ -26,7 +26,7 @@ import {
   PASSWORD as FIXTURE_PASSWORD,
   type Fixture,
 } from "@/test/frame-operation-fixture";
-import { signIn } from "@/test/sign-in";
+import { insertHelferUser, signIn } from "@/test/sign-in";
 import { SoftAuthenticator } from "@/test/soft-authenticator";
 import { enableTotp } from "@/test/totp";
 
@@ -96,12 +96,12 @@ const actAs: ActAs = async (caller) => {
 beforeEach(async () => {
   state.db = await freshDb();
   state.cookieJar.clear();
-  // Mitarbeit ohne Pflicht zum zweiten Faktor: Das Passwort allein meldet an.
-  ({ id: annaId } = await insertUser(state.db as Db, {
-    username: "anna",
-    passwordHash: await hashPassword(PASSWORD),
-    role: "mitarbeit",
-  }));
+  // Helfer ohne Pflicht zum zweiten Faktor: Das Passwort allein meldet an.
+  ({ id: annaId } = await insertHelferUser(
+    state.db as Db,
+    "anna",
+    await hashPassword(PASSWORD),
+  ));
 });
 
 expectEveryActionRequiresLogin(actions, {
@@ -253,10 +253,7 @@ describe("loginAction with a second factor", () => {
   const db = () => state.db as Db;
   const challengeCookie = () => state.cookieJar.get("einsatz_login");
 
-  async function aUser(
-    username: string,
-    role: "admin" | "fuehrung" | "mitarbeit",
-  ) {
+  async function aUser(username: string, role: "admin" | "fuehrung") {
     return insertUser(db(), {
       username,
       passwordHash: await hashPassword(PASSWORD),
@@ -296,19 +293,17 @@ describe("loginAction with a second factor", () => {
     },
   );
 
-  it("sends Mitarbeit without TOTP to set it up once „2FA für alle“ is on", async () => {
+  it("lets a Helfer in without TOTP, even with „2FA für alle“", async () => {
     await db().query("UPDATE app_settings SET two_factor_for_all = true");
-    expect(await loginTo("anna")).toMatchObject({
-      redirectTo: "/login/2fa-einrichten",
-    });
+    expect(await loginTo("anna")).toMatchObject({ redirectTo: "/" });
   });
 
-  it("sends Mitarbeit without TOTP to the start page", async () => {
+  it("sends a Helfer without TOTP to the start page", async () => {
     expect(await loginTo("anna")).toMatchObject({ redirectTo: "/" });
     expect(state.cookieJar.get("einsatz_session")).toBeDefined();
   });
 
-  it.each(["admin", "mitarbeit"] as const)(
+  it.each(["admin", "fuehrung"] as const)(
     "sends %s with a start password to choose an own one first, before any second factor",
     async (role) => {
       const bert = await insertUser(db(), {
@@ -327,7 +322,7 @@ describe("loginAction with a second factor", () => {
     },
   );
 
-  it("asks anyone with TOTP for the second factor, Mitarbeit too", async () => {
+  it("asks anyone with TOTP for the second factor, a Helfer too", async () => {
     await enableTotp(db(), annaId);
     expect(await loginTo("anna")).toMatchObject({
       redirectTo: "/login/zweiter-faktor",
@@ -341,7 +336,7 @@ describe("loginAction with a second factor", () => {
 const NO_FIXTURE = {} as Fixture;
 
 describe("passkeyLoginAction", () => {
-  async function withPasskey(role: "fuehrung" | "einsatzleiter_mobil") {
+  async function withPasskey(role: "fuehrung" | "funktion") {
     const db = state.db as Db;
     const user = await insertUser(db, {
       username: "bernd",
@@ -412,9 +407,9 @@ describe("passkeyLoginAction", () => {
     ).toMatchObject({ id: user.id });
   });
 
-  it("signs in Einsatzleiter mobil, who has no password login of their own", async () => {
+  it("signs in a Funktionskonto, which has no password login of its own", async () => {
     state.forwardedFor = "198.51.100.62";
-    const { device } = await withPasskey("einsatzleiter_mobil");
+    const { device } = await withPasskey("funktion");
     expect(await passkeyLogin(device)).toEqual({ redirectTo: "/" });
   });
 

@@ -193,9 +193,9 @@ export async function currentSessionEnd(): Promise<Date | null> {
 
 /**
  * Wie {@link getCurrentUser}, leitet aber unangemeldete Zugriffe auf /login
- * um. Einsatzleiter mobil hat in der vollen Anwendung nichts zu suchen und
- * landet auf der Mobilansicht `/m`, ein Helfer auf „Mein Dienst“ `/h`, außer
- * er ist gerade in die Führung eines Rahmeneinsatzes eingeteilt (Spez. 24).
+ * um. Ein Helfer landet auf „Mein Dienst“ `/h`, außer er ist gerade in die
+ * Führung eines Rahmeneinsatzes eingeteilt (Spez. 24); ein Funktionskonto
+ * auf seiner Geräteseite `/geraet`.
  */
 export async function requireUser(): Promise<AuthenticatedUser> {
   return admitToFullApp(await requireAccountHolder());
@@ -215,8 +215,8 @@ async function admitToFullApp(
 }
 
 /**
- * Für die eigene Kontoseite: jeder Angemeldete außer Einsatzleiter mobil,
- * auch Helfer (Passwort ändern, Passkey anlegen).
+ * Für die eigene Kontoseite: jeder Angemeldete außer Funktionskonten, auch
+ * Helfer (Passwort ändern, Passkey anlegen).
  */
 export async function requireAccountHolder(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
@@ -225,7 +225,6 @@ export async function requireAccountHolder(): Promise<AuthenticatedUser> {
 }
 
 function admitAccountHolder(user: AuthenticatedUser): AuthenticatedUser {
-  if (user.role === "einsatzleiter_mobil") redirect("/m");
   if (user.role === "funktion") redirect("/geraet");
   return user;
 }
@@ -263,7 +262,6 @@ export async function requireMapViewer(): Promise<AuthenticatedUser> {
 export async function requireHelfer(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role === "einsatzleiter_mobil") redirect("/m");
   if (user.role === "funktion") redirect("/geraet");
   if (user.role !== "helfer") redirect("/");
   return user;
@@ -273,15 +271,12 @@ export async function requireHelfer(): Promise<AuthenticatedUser> {
  * Für „Mein Dienst“ und die Benachrichtigungen (Spezifikation 24): jede
  * Person, die man einteilen kann und die mit eigenem Konto arbeitet, also
  * Helfer, Führung und Admin. Unangemeldete gehen zur Anmeldung,
- * Einsatzleiter mobil zu `/m`, Funktionskonten zu `/geraet`, Mitarbeit zur
- * Startseite.
+ * Funktionskonten zu `/geraet`.
  */
 export async function requireMyService(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role === "einsatzleiter_mobil") redirect("/m");
   if (user.role === "funktion") redirect("/geraet");
-  if (!["helfer", "fuehrung", "admin"].includes(user.role)) redirect("/");
   return user;
 }
 
@@ -321,9 +316,8 @@ export type FrameOperationRef =
   | ((db: Queryable) => Promise<string | null>);
 
 /**
- * Erzwingt ein Recht in einem bestimmten Rahmeneinsatz: Mitarbeit kommt nur in
- * Rahmeneinsätze, denen sie zugewiesen ist, wer in die Führung eingeteilt ist,
- * nur in diesen und mit dem, was seine Funktion gibt
+ * Erzwingt ein Recht in einem bestimmten Rahmeneinsatz: Wer in die Führung
+ * eingeteilt ist, kommt nur in diesen und mit dem, was seine Funktion gibt
  * ({@link mayInFrameOperation}). Wer alle Rahmeneinsätze sieht, braucht keine
  * Nachschau; für alle anderen gilt ein unbekanntes Objekt als fremd.
  */

@@ -73,7 +73,7 @@ expectPageForMobileView(MobileFrameOperationPage, {
 });
 
 describe("mobile Rahmeneinsatz page", () => {
-  beforeEach(() => actAs("einsatzleiter_mobil"));
+  beforeEach(() => actAs("fuehrung"));
 
   it("shows the map with its routes under /m, and the open Einsätze", async () => {
     const overlay = await createImageOverlay(db, {

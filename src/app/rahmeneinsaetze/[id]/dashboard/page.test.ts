@@ -33,7 +33,6 @@ import {
 import { DashboardView } from "@/dashboard/DashboardView";
 import { STANDARD_LAYOUT } from "@/dashboard/layout";
 import { LOOK_AGAIN_MS } from "@/devices/DeviceWaiting";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { endDeviceAllocation } from "@/server/devices/device-allocations";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
@@ -41,7 +40,7 @@ import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
 import { aDisplayDevice } from "@/test/patient-device";
-import { signIn } from "@/test/sign-in";
+import { assignAsAssistant, signIn } from "@/test/sign-in";
 import DashboardFensterPage from "./page";
 
 let db: Db;
@@ -58,7 +57,7 @@ beforeEach(async () => {
 expectPageRequiresLogin(DashboardFensterPage, {
   actAs,
   props: () => ({ params: Promise.resolve({ id: randomUUID() }) }),
-  refuses: ["mitarbeit"],
+  refuses: ["fuehrungsassistenz"],
 });
 
 const visit = async (id: string) =>
@@ -88,11 +87,11 @@ describe("Dashboard-Fenster page", () => {
     });
   });
 
-  it("is open, read only, to a Mitarbeit assigned to the Rahmeneinsatz", async () => {
-    await actAs("mitarbeit");
+  it("is open, read only, to a Führungsassistenz of the Rahmeneinsatz", async () => {
+    await actAs("fuehrungsassistenz");
     const op = await createFrameOperation(db, { name: "Stadtlauf" });
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me?.id as string, "chef");
+    await assignAsAssistant(db, op.id, me?.id as string);
 
     expect((await visit(op.id)).props.canEdit).toBe(false);
   });

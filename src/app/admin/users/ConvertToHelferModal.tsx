@@ -21,7 +21,7 @@ export interface ConvertToHelferInput {
 
 export interface ConvertToHelferModalProps {
   /** Das Konto mit alter Rolle, das umgewandelt wird; null schließt. */
-  account: { id: string; username: string; mitarbeit: boolean } | null;
+  account: { id: string; username: string } | null;
   /** Gliederungen mit Kürzel. */
   units: { id: string; name: string; abbreviation: string }[];
   onConvert: (id: string, input: ConvertToHelferInput) => Promise<ActionResult>;
@@ -82,9 +82,8 @@ export function ConvertToHelferModal({
             <Text size="sm">
               <strong>{account.username}</strong> wird Helfer: Rechte gibt es
               dann nur noch aus der Einteilung. Nutzername, Passwort und
-              Passkeys bleiben, alle Sitzungen enden.
-              {account.mitarbeit &&
-                " Wo das Konto einem laufenden oder vorbereiteten Rahmeneinsatz zugewiesen ist, wird es dort als Führungsassistenz eingeteilt."}
+              Passkeys bleiben. Das Konto bleibt deaktiviert, bis du es unter
+              „Helfer“ wieder aktivierst.
             </Text>
             {error && (
               <Alert color="red" role="alert">

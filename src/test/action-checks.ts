@@ -12,7 +12,6 @@ import * as adminUsersActions from "@/app/admin/users/actions";
 import * as dashboardActions from "@/app/dashboard/actions";
 import * as assignmentActions from "@/app/rahmeneinsaetze/[id]/assignment-actions";
 import * as incidentActions from "@/app/rahmeneinsaetze/[id]/incident-actions";
-import * as memberActions from "@/app/rahmeneinsaetze/[id]/member-actions";
 import * as patientActions from "@/app/rahmeneinsaetze/[id]/patient-actions";
 import * as registrationActions from "@/app/rahmeneinsaetze/[id]/registration-actions";
 import * as traccarActions from "@/app/rahmeneinsaetze/[id]/traccar-actions";
@@ -21,8 +20,6 @@ import * as vehicleActions from "@/app/rahmeneinsaetze/[id]/vehicle-actions";
 import * as viewLinkActions from "@/app/rahmeneinsaetze/[id]/view-link-actions";
 import * as createActions from "@/app/rahmeneinsaetze/actions";
 import * as lifecycleActions from "@/app/rahmeneinsaetze/lifecycle-actions";
-import { assignMember } from "@/server/auth/frame-operation-members";
-import type { Role } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { PATIENT_DEVICE_SIGNED_OUT } from "@/server/patient-records/patient-devices";
@@ -35,13 +32,14 @@ import {
   oneOfEach,
   oneOfEachIn,
 } from "./frame-operation-fixture";
+import { assignAsAssistant, type Caller, lastSignedIn } from "./sign-in";
 import { uploadsDirPerTest } from "./uploads-dir";
 
 /** A `"use server"` module, imported whole: `import * as actions from "./actions"`. */
 export type ActionModule = Record<string, unknown>;
 
 /** Who calls the next action; the test file owns the mocked cookie state. */
-export type ActAs = (caller: "anonymous" | Role) => Promise<void>;
+export type ActAs = (caller: "anonymous" | Caller) => Promise<void>;
 
 /**
  * Admin-only by AC-6, whatever a test file declares: every export of the user
@@ -61,7 +59,7 @@ const ADMIN_ONLY: ReadonlySet<unknown> = new Set([
 /**
  * For Admin and Führung only (Backlog 02), whatever a test file declares: the
  * Stammdaten, creating, closing and reopening an Rahmeneinsatz, Ansichtslinks,
- * Traccar, the Zuweisung of Mitarbeit, the settings and Ablage of the
+ * Traccar, the settings and Ablage of the
  * Patientenprotokoll, the UHS-Bereiche, deploying and releasing vehicles (also
  * adding them to and removing them from an Einzeleinsatz),
  * reopening an Einsatz, the Dashboards and the Helfer (Spezifikation 24).
@@ -75,7 +73,6 @@ const LEAD_ONLY: ReadonlySet<unknown> = new Set([
   ...Object.values(lifecycleActions),
   ...Object.values(viewLinkActions),
   ...Object.values(traccarActions),
-  ...Object.values(memberActions),
   ...Object.values(patientActions),
   ...Object.values(uhsSectionActions),
   vehicleActions.deployVehicleAction,
@@ -101,13 +98,13 @@ const FOR_HELFER: ReadonlySet<unknown> = new Set(Object.values(accountActions));
 
 /**
  * Registers tests that every export of `module` sends an anonymous caller to
- * the login, Einsatzleiter mobil to its own page, a Funktionskonto (Spez. 24)
- * to its device page and Helfer (except to their
- * own account) to „Mein Dienst“, except those declared
- * `public`; that every export declared `adminOnly` sends Führung and
- * Mitarbeit to the overview, every one declared `leadOnly` sends Mitarbeit
- * there, and every other one sends Mitarbeit there unless it is assigned to
- * the Rahmeneinsatz, which a call without arguments never names. Each export is
+ * the login, a Funktionskonto (Spez. 24) to its device page and Helfer
+ * without an Einteilung in the Führung (except to their own account) to „Mein
+ * Dienst“, except those declared `public`; that every export declared
+ * `adminOnly` sends Führung and a Führungsassistenz to the overview, every one
+ * declared `leadOnly` sends a Führungsassistenz there, and every other one
+ * sends a Führungsassistenz there unless it is eingeteilt in the
+ * Rahmeneinsatz, which a call without arguments never names. Each export is
  * called without arguments: every action checks the caller before its input.
  */
 export function expectEveryActionRequiresLogin(
@@ -163,11 +160,6 @@ export function expectEveryActionRequiresLogin(
           });
         });
 
-        it("sends Einsatzleiter mobil to its own page", async () => {
-          await actAs("einsatzleiter_mobil");
-          await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
-        });
-
         it("sends a Funktionskonto to its device page", async () => {
           await actAs("funktion");
           await expect(action()).rejects.toMatchObject({
@@ -182,11 +174,11 @@ export function expectEveryActionRequiresLogin(
           });
         }
 
-        const refused: Role[] = adminOnly.includes(name)
-          ? ["fuehrung", "mitarbeit"]
+        const refused: Caller[] = adminOnly.includes(name)
+          ? ["fuehrung", "fuehrungsassistenz"]
           : FOR_EVERY_ROLE.has(action)
             ? []
-            : ["mitarbeit"];
+            : ["fuehrungsassistenz"];
         for (const role of refused) {
           it(`sends ${role} to the overview`, async () => {
             await actAs(role);
@@ -203,7 +195,7 @@ export function expectEveryActionRequiresLogin(
 /**
  * Registers tests that every export of `module` – a module of „Mein Dienst“
  * (Spezifikation 24) under `src/app/h/` – belongs to Helfer alone: an
- * anonymous caller goes to the login, Einsatzleiter mobil to its own page and
+ * anonymous caller goes to the login, a Funktionskonto to its device page and
  * every other role to the start page. Each export is called without
  * arguments: every action checks the caller before its input.
  */
@@ -222,12 +214,7 @@ export function expectEveryActionRequiresHelfer(
           });
         });
 
-        it("sends Einsatzleiter mobil to its own page", async () => {
-          await actAs("einsatzleiter_mobil");
-          await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
-        });
-
-        for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
+        for (const role of ["admin", "fuehrung"] as const) {
           it(`sends ${role} to the start page`, async () => {
             await actAs(role);
             await expect(action()).rejects.toMatchObject({ redirectTo: "/" });
@@ -248,10 +235,9 @@ export function expectEveryActionRequiresHelfer(
 /**
  * Registers tests that every export of `module` – a module of „Mein Dienst“
  * under `src/app/h/` – belongs to Helfer, Führung and Admin: an anonymous
- * caller goes to the login, Einsatzleiter mobil to its own page, a
- * Funktionskonto to its device page, Mitarbeit to the start page. Each
- * export is called without arguments: every action checks the caller before
- * its input.
+ * caller goes to the login, a Funktionskonto to its device page. Each export
+ * is called without arguments: every action checks the caller before its
+ * input.
  */
 export function expectEveryActionRequiresMyService(
   module: ActionModule,
@@ -266,16 +252,6 @@ export function expectEveryActionRequiresMyService(
           await expect(action()).rejects.toMatchObject({
             redirectTo: "/login",
           });
-        });
-
-        it("sends Einsatzleiter mobil to its own page", async () => {
-          await actAs("einsatzleiter_mobil");
-          await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
-        });
-
-        it("sends mitarbeit to the start page", async () => {
-          await actAs("mitarbeit");
-          await expect(action()).rejects.toMatchObject({ redirectTo: "/" });
         });
 
         it("sends a Funktionskonto to its device page", async () => {
@@ -502,18 +478,18 @@ export function expectForeignObjectsRejected(
     }
   });
 
-  describe("calls by Mitarbeit", () => {
+  describe("calls by a Führungsassistenz", () => {
     const uploadsDir = uploadsDirPerTest();
 
     for (const [name, entry] of calls) {
       const leadOnly = LEAD_ONLY.has(module[name]);
-      it(`refuses ${name} to Mitarbeit outside its Rahmeneinsatz${leadOnly ? " and inside" : ", accepts it inside"}`, async () => {
+      it(`refuses ${name} to a Führungsassistenz outside its Rahmeneinsatz${leadOnly ? " and inside" : ", accepts it inside"}`, async () => {
         const a = await insertFrameOperation(db(), {
           name: "A",
           description: null,
         });
         const objects = await oneOfEachIn(db(), a.id);
-        await actAs("mitarbeit");
+        await actAs("fuehrungsassistenz");
         const before = await snapshotDbAndUploads(db(), uploadsDir());
 
         await expect(entry.call(objects, a.id)).rejects.toMatchObject({
@@ -521,7 +497,7 @@ export function expectForeignObjectsRejected(
         });
         expect(await snapshotDbAndUploads(db(), uploadsDir())).toEqual(before);
 
-        await assignMember(db(), a.id, await newestMitarbeit(db()), "lead");
+        await assignAsAssistant(db(), a.id, lastSignedIn());
         if (leadOnly) {
           await expect(entry.call(objects, a.id)).rejects.toMatchObject({
             redirectTo: "/uebersicht",
@@ -532,15 +508,6 @@ export function expectForeignObjectsRejected(
       });
     }
   });
-}
-
-/** The Mitarbeit `actAs("mitarbeit")` just signed in. */
-async function newestMitarbeit(db: Db): Promise<string> {
-  const { rows } = await db.query<{ id: string }>(
-    `SELECT id FROM users WHERE role = 'mitarbeit'
-      ORDER BY created_at DESC, id LIMIT 1`,
-  );
-  return rows[0].id;
 }
 
 type ServerAction = () => Promise<unknown>;

@@ -39,7 +39,6 @@ import {
   FrameOperationLogPanel,
 } from "@/map/FrameOperationLogPanel";
 import { HEADER_HEIGHT } from "@/map/lageansicht-sizes";
-import { MemberPanel, type MemberPanelProps } from "@/map/MemberPanel";
 import { OfflineIndicator } from "@/map/OfflineIndicator";
 import { useKeyboardOpen } from "@/map/useKeyboardOpen";
 import {
@@ -75,7 +74,6 @@ export function LageansichtShell({
   onSetDefaultView,
   setDefaultViewDisabled,
   canShare = false,
-  members = null,
   registration = null,
   navigation = null,
   help = null,
@@ -130,7 +128,7 @@ export function LageansichtShell({
     validHours: number,
   ) => Promise<CreateViewLinkResult>;
   onRevokeViewLink: (id: string) => Promise<ActionResult>;
-  /** Das technische Einsatzprotokoll, nur lesend; null für Mitarbeit. */
+  /** Das technische Einsatzprotokoll, nur lesend; null für die Führungsassistenz. */
   frameOperationLog: FrameOperationLogItem[] | null;
   /** Macht den gerade gezeigten Kartenausschnitt zum Standard-Ausschnitt. */
   onSetDefaultView: () => Promise<ActionResult>;
@@ -138,8 +136,6 @@ export function LageansichtShell({
   setDefaultViewDisabled: boolean;
   /** Ansichtslinks verwalten nur Admin und Führung. */
   canShare?: boolean;
-  /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */
-  members?: MemberPanelProps | null;
   /** Registrierungs-QR und Anwesenheit der Helfer, nur für Admin und Führung. */
   registration?: RegistrationPanelProps | null;
   /** Die Hauptansichten-Leiste unten am Handy. */
@@ -150,7 +146,6 @@ export function LageansichtShell({
 }) {
   const [shareOpened, share] = useDisclosure(false);
   const [logOpened, log] = useDisclosure(false);
-  const [membersOpened, membersDialog] = useDisclosure(false);
   const [registrationOpened, registrationDialog] = useDisclosure(false);
   const [openServiceOpened, openServiceConfirmation] = useDisclosure(false);
   const [plannedStartOpened, plannedStartDialog] = useDisclosure(false);
@@ -224,9 +219,6 @@ export function LageansichtShell({
           </Menu.Item>
         )}
         {canShare && <Menu.Item onClick={share.open}>Teilen</Menu.Item>}
-        {members && (
-          <Menu.Item onClick={membersDialog.open}>Mitarbeit</Menu.Item>
-        )}
         {registration && (
           <Menu.Item onClick={registrationDialog.open}>
             Helfer-Registrierung
@@ -435,18 +427,6 @@ export function LageansichtShell({
             onRevoke={onRevokeViewLink}
           />
         </Modal>
-        {members && (
-          <Modal
-            stackId="mitarbeit"
-            opened={membersOpened}
-            onClose={membersDialog.close}
-            returnFocus={false}
-            onExitTransitionEnd={focusMenuButton}
-            title="Mitarbeit"
-          >
-            <MemberPanel {...members} />
-          </Modal>
-        )}
         {registration && (
           <Modal
             stackId="helfer-registrierung"

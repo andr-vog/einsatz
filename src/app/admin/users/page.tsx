@@ -1,4 +1,4 @@
-import { Container, Stack, Title } from "@mantine/core";
+import { Anchor, Container, Stack, Text, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireAdmin } from "@/server/auth/current-user";
 import { openSetupLinks } from "@/server/auth/passkey-setup-links";
@@ -48,6 +48,10 @@ export default async function UsersAdminPage() {
       <Stack>
         <BackLink href="/admin" label="Datenversorgung" />
         <Title order={2}>Nutzerverwaltung</Title>
+        <Text size="sm">
+          Hier stehen Admin, Führung und Funktionskonten. Persönliche Konten von
+          Helfern pflegst du unter <Anchor href="/admin/helfer">Helfer</Anchor>.
+        </Text>
         <UserAdminPanel
           accounts={accounts}
           onCreate={createAccountAction}

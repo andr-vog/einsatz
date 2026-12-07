@@ -23,7 +23,7 @@ import {
   deviceKindLabel,
   isDeviceKind,
 } from "@/devices/device-kinds";
-import type { Role } from "@/server/auth/users";
+import type { AccountRole, Role } from "@/server/auth/users";
 import { AccountPasskeysModal } from "./AccountPasskeysModal";
 import {
   type ConvertToHelferInput,
@@ -34,7 +34,7 @@ import { SetupLinkModal } from "./SetupLinkModal";
 export interface AccountSummary {
   id: string;
   username: string;
-  role: Role;
+  role: AccountRole;
   /** Funktionskonto: seine Art („anzeige“, „uhs“, „bereitstellungsraum“). */
   deviceKind?: string | null;
   active: boolean;
@@ -82,11 +82,11 @@ export interface UserAdminPanelProps {
   };
 }
 
-const ROLE_LABELS: Record<Role, string> = {
+const ROLE_LABELS: Record<AccountRole, string> = {
   admin: "Admin",
   fuehrung: "Führung",
-  mitarbeit: "Mitarbeit",
-  einsatzleiter_mobil: "Einsatzleiter mobil",
+  mitarbeit: "Mitarbeit (alte Rolle)",
+  einsatzleiter_mobil: "Einsatzleiter mobil (alte Rolle)",
   helfer: "Helfer",
   funktion: "Funktionskonto",
 };
@@ -127,12 +127,12 @@ const accountLabel = (account: AccountSummary) =>
     ? `Gerät · ${deviceKindLabel(account.deviceKind)}`
     : ROLE_LABELS[account.role];
 
-/** Rollen, die in Helfer aufgehen; Konten mit ihnen lassen sich umwandeln. */
-const OLD_ROLES: Role[] = ["mitarbeit", "einsatzleiter_mobil"];
+/** Alte Rollen (Migration 092): nur an deaktivierten Konten, umwandeln oder löschen. */
+const isLegacyRole = (role: AccountRole) =>
+  role === "mitarbeit" || role === "einsatzleiter_mobil";
 
-/** Einsatzleiter mobil und Funktionskonten melden sich nur per Passkey an, ohne Passwort. */
-const PASSKEY_ONLY: Role[] = ["einsatzleiter_mobil", "funktion"];
-const passkeyOnly = (role: Role) => PASSKEY_ONLY.includes(role);
+/** Funktionskonten melden sich nur per Passkey an, ohne Passwort. */
+const passkeyOnly = (role: AccountRole) => role === "funktion";
 
 const berlinTime = (iso: string) =>
   new Intl.DateTimeFormat("de-DE", {
@@ -144,8 +144,8 @@ const berlinTime = (iso: string) =>
 const passkeysRemoved = (account: AccountSummary) =>
   `Die Passkeys von ${account.username} werden entfernt.`;
 
-const roleOptions = (current?: Role) =>
-  (current && !SELECTABLE_ROLES.includes(current)
+const roleOptions = (current?: AccountRole) =>
+  (current && !(SELECTABLE_ROLES as AccountRole[]).includes(current)
     ? [...SELECTABLE_ROLES, current]
     : SELECTABLE_ROLES
   ).map((role) => ({ value: role, label: ROLE_LABELS[role] }));
@@ -166,9 +166,7 @@ export function UserAdminPanel({
   convert,
 }: UserAdminPanelProps) {
   const [converting, setConverting] = useState<AccountSummary | null>(null);
-  const oldRoles = accounts.filter(
-    (a) => a.active && OLD_ROLES.includes(a.role),
-  ).length;
+  const oldRoles = accounts.filter((a) => isLegacyRole(a.role)).length;
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -268,10 +266,11 @@ export function UserAdminPanel({
           {oldRoles === 1
             ? "Ein Konto hat noch"
             : `${oldRoles} Konten haben noch`}{" "}
-          die Rolle Mitarbeit oder Einsatzleiter mobil. Beide gehen in Helfer
-          auf: „In Helfer umwandeln“ ergänzt Namen und Gliederung, die Rechte
-          kommen dann aus der Einteilung. Feste Führungskräfte stellst du
-          stattdessen auf Führung.
+          eine alte Rolle (Mitarbeit oder Einsatzleiter mobil) und ist deshalb
+          deaktiviert. „In Helfer umwandeln“ ergänzt Namen und Gliederung; unter
+          „Helfer“ aktivierst du das Konto dann wieder, die Rechte kommen aus
+          der Einteilung. Feste Führungskräfte stellst du stattdessen auf
+          Führung, nicht mehr gebrauchte Konten löschst du.
         </Alert>
       )}
 
@@ -376,7 +375,7 @@ export function UserAdminPanel({
                       }}
                     />
                   )}
-                {convert && OLD_ROLES.includes(account.role) && (
+                {convert && isLegacyRole(account.role) && (
                   <Button
                     size="xs"
                     variant="light"
@@ -456,7 +455,8 @@ export function UserAdminPanel({
                         Einrichtungslink
                       </Button>
                     )
-                  : account.id !== currentUserId && (
+                  : account.id !== currentUserId &&
+                    !isLegacyRole(account.role) && (
                       <Button
                         size="xs"
                         variant="light"
@@ -483,7 +483,7 @@ export function UserAdminPanel({
                   >
                     Deaktivieren
                   </Button>
-                ) : (
+                ) : isLegacyRole(account.role) ? null : (
                   <Button
                     size="xs"
                     variant="light"
@@ -552,13 +552,6 @@ export function UserAdminPanel({
               {ROLE_LABELS[roleChange.role]} geändert. Alle Sitzungen von{" "}
               {roleChange.account.username} enden.
             </Text>
-            {roleChange.account.role === "mitarbeit" && (
-              <Text fw={600} style={{ overflowWrap: "anywhere" }}>
-                Alle Zuweisungen von {roleChange.account.username} zu
-                Rahmeneinsätzen enden; kommt die Rolle Mitarbeit zurück, muss
-                neu zugewiesen werden.
-              </Text>
-            )}
             {passkeyOnly(roleChange.role) && (
               <Text style={{ overflowWrap: "anywhere" }}>
                 Danach meldet sich {roleChange.account.username} nur noch per
@@ -676,7 +669,6 @@ export function UserAdminPanel({
             converting && {
               id: converting.id,
               username: converting.username,
-              mitarbeit: converting.role === "mitarbeit",
             }
           }
           units={convert.units}

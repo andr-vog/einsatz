@@ -23,7 +23,6 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listEntries } from "@/server/journal/journal";
@@ -42,7 +41,7 @@ import {
   rejects,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { signIn, signInAs } from "@/test/sign-in";
+import { assignAsAssistant, signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./staging-actions";
 
 const { acceptVehicleAction, departVehicleAction } = actions;
@@ -164,8 +163,8 @@ describe("staging actions", () => {
     });
   });
 
-  it("lets Mitarbeit accept only in a Rahmeneinsatz it is assigned to", async () => {
-    await actAs("mitarbeit");
+  it("lets a Führungsassistenz accept only in the Rahmeneinsatz of its Einteilung", async () => {
+    await actAs("fuehrungsassistenz");
     const { op, room } = await aRoom();
 
     await expect(
@@ -173,7 +172,7 @@ describe("staging actions", () => {
     ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
 
     const user = await findUserBySessionToken(db(), state.token as string);
-    await assignMember(db(), op.id, user?.id as string, "lead");
+    await assignAsAssistant(db(), op.id, user?.id as string);
     expect(await acceptVehicleAction(op.id, room.id, ARRIVAL)).toEqual({});
   });
 });

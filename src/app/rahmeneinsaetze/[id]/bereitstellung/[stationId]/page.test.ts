@@ -23,7 +23,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { acceptVehicle } from "@/server/staging/staging-stays";
@@ -31,7 +30,7 @@ import { createStation } from "@/server/strength/stations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
-import { signIn } from "@/test/sign-in";
+import { assignAsAssistant, signIn } from "@/test/sign-in";
 import BereitstellungsraumPage from "./page";
 
 let db: Db;
@@ -50,7 +49,7 @@ expectPageRequiresLogin(BereitstellungsraumPage, {
   props: () => ({
     params: Promise.resolve({ id: randomUUID(), stationId: randomUUID() }),
   }),
-  refuses: ["mitarbeit"],
+  refuses: ["fuehrungsassistenz"],
 });
 
 const visit = async (id: string, stationId: string) =>
@@ -102,11 +101,11 @@ describe("Bereitstellungsraum page", () => {
     });
   });
 
-  it("is open to a Mitarbeit assigned to the Rahmeneinsatz", async () => {
-    await actAs("mitarbeit");
+  it("is open to a Führungsassistenz of the Rahmeneinsatz", async () => {
+    await actAs("fuehrungsassistenz");
     const { op, room } = await aRoom();
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me?.id as string, "chef");
+    await assignAsAssistant(db, op.id, me?.id as string);
 
     expect((await visit(op.id, room.id)).props.room).toMatchObject({
       name: "BR Nord",

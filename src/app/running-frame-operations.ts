@@ -6,7 +6,7 @@ import { listFrameOperations } from "@/server/frame-operations/frame-operations"
 
 /**
  * Was gerade läuft oder vorbereitet ist, für Startseite und Übersicht:
- * Mitarbeit und die Führung aus der Einteilung sehen nur ihre Rahmeneinsätze.
+ * Die Führung aus der Einteilung sieht nur ihre Rahmeneinsätze.
  */
 export async function listRunningFrameOperations(
   db: Db,

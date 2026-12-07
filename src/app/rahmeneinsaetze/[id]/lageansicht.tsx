@@ -24,10 +24,6 @@ import { archiveMailPreset } from "@/server/archive/archive-mail";
 import { getArchiveInfo } from "@/server/archive/archives";
 import { listAreas } from "@/server/areas/areas";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
-import {
-  listAssignableUsers,
-  listMembers,
-} from "@/server/auth/frame-operation-members";
 import { hasRight, mayInFrameOperation } from "@/server/auth/permissions";
 import { actorName } from "@/server/auth/users";
 import type { Queryable } from "@/server/db/db";
@@ -145,7 +141,6 @@ import {
   placeMapSymbolAction,
   updateMapSymbolCompositionAction,
 } from "./map-symbol-actions";
-import { assignMemberAction, unassignMemberAction } from "./member-actions";
 import {
   createRegistrationCodeAction,
   resolveRegistrationAction,
@@ -228,7 +223,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   const frameOperation = await getFrameOperation(db, id);
   if (!frameOperation) notFound();
   // Traccar, Zuweisung und das technische Protokoll nur für Admin und
-  // Führung; Mitarbeit bekommt deren Daten gar nicht erst, auch keine
+  // Führung; die Führungsassistenz bekommt deren Daten gar nicht erst, auch keine
   // Traccar-Gerätenummern an den Kartenzeichen.
   const canLead = hasRight(user.role, "einsätze-führen");
   // Einteilen, Registrierungs-QR und Ansichtslinks auch für die
@@ -340,15 +335,6 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         revokedBy: l.revokedBy,
       }))
     : [];
-  const members = canLead
-    ? {
-        members: await listMembers(db, frameOperation.id),
-        assignable: await listAssignableUsers(db),
-        onAssign: assignMemberAction.bind(null, frameOperation.id),
-        onUnassign: unassignMemberAction.bind(null, frameOperation.id),
-        readOnly: frameOperation.status === "closed",
-      }
-    : null;
   const registration = canDirect
     ? await registrationView(db, frameOperation.id, {
         readOnly: frameOperation.status === "closed",
@@ -549,7 +535,6 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       viewLinks={viewLinks}
       // Ansichtslinks eines abgeschlossenen funktionieren nicht mehr.
       canShare={canDirect && frameOperation.status !== "closed"}
-      members={members}
       registration={registration}
       assignment={assignment}
       onCreateViewLink={createViewLinkAction.bind(null, frameOperation.id)}

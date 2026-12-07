@@ -28,11 +28,8 @@ export function MobileFrameOperationList({
   username: string;
   frameOperations: MobileFrameOperation[];
   logout: () => Promise<void>;
-  /**
-   * Wohin es für alle außer Einsatzleiter mobil zurückgeht: „Mein Dienst“
-   * oder die Lageführung. Ohne: Einsatzleiter mobil mit fester Sitzungsdauer.
-   */
-  home?: { href: string; label: string };
+  /** Wohin es zurückgeht: „Mein Dienst“ oder die Lageführung. */
+  home: { href: string; label: string };
 }) {
   return (
     <Container size="xs" px="sm" py="md">
@@ -78,20 +75,17 @@ export function MobileFrameOperationList({
             </Stack>
           </Card>
         ))}
-        {home && (
-          <Button
-            component={Link}
-            href={home.href}
-            variant="light"
-            size="lg"
-            fullWidth
-          >
-            {home.label}
-          </Button>
-        )}
+        <Button
+          component={Link}
+          href={home.href}
+          variant="light"
+          size="lg"
+          fullWidth
+        >
+          {home.label}
+        </Button>
         <Text size="sm" c="dark.6">
           Angemeldet als {username}.
-          {!home && " Nach 12 Stunden ist eine neue Anmeldung nötig."}
         </Text>
         <form action={logout}>
           <Button type="submit" variant="default" size="lg" fullWidth>

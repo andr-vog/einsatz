@@ -461,8 +461,8 @@ export default function DatenschutzPage() {
               (Unfallhilfsstelle oder eingeteilter Helfer). Ein Helfer liest
               seine Protokolle bis 20 Minuten nach Übergabe oder Abschluss. Die
               Einsatzleitung liest mit, etwa um einen Patienten im Krankenhaus
-              anzumelden; die Mitarbeit im Einsatzleitwagen sieht dabei weder
-              Name noch Anschrift noch Telefon.
+              anzumelden; die Führungsassistenz im Einsatzleitwagen sieht dabei
+              weder Name noch Anschrift noch Telefon.
             </ListItem>
             <ListItem>
               Wer Patientenprotokolle liest, muss sich mit zweitem Faktor

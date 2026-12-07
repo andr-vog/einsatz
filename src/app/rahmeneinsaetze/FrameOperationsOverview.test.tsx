@@ -261,7 +261,7 @@ describe("FrameOperationsOverview", () => {
     expect(screen.queryByRole("link", { name: "Stammdaten" })).toBeNull();
   });
 
-  describe("for Mitarbeit", () => {
+  describe("for a Führungsassistenz", () => {
     const frameOperations = [
       {
         id: "op-1",
@@ -535,7 +535,7 @@ describe("FrameOperationsOverview", () => {
     ).toBeNull();
   });
 
-  it("links the archive of a closed Rahmeneinsatz for download, also for Mitarbeit", () => {
+  it("links the archive of a closed Rahmeneinsatz for download, also for a Führungsassistenz", () => {
     render(
       <FrameOperationsOverview
         frameOperations={[op({ id: "a", status: "closed", hasArchive: true })]}
@@ -698,7 +698,7 @@ describe("FrameOperationsOverview", () => {
       expect(within(dialog).getByLabelText(/Geplanter Beginn/)).toBeVisible();
     });
 
-    it("offers Mitarbeit no way to prepare a Dienst", () => {
+    it("offers a Führungsassistenz no way to prepare a Dienst", () => {
       render(
         <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
       );

@@ -40,7 +40,7 @@ export interface FrameOperationScope {
  * Gemeinsamer Ablauf mutierender Rahmeneinsatz-Actions – neben `handleUpload` (die
  * Upload-Routen) der Choke-Point, den die Auth-Tests (S2) absichern, analog
  * zum `guarded` der Nutzerverwaltung: erzwingt Anmeldung und Recht im
- * Rahmeneinsatz (`scope`, für Mitarbeit nur zugewiesene Rahmeneinsätze), führt die
+ * Rahmeneinsatz (`scope`, für Führungsassistenz nur die ihrer Einteilung), führt die
  * Domänenlogik aus, revalidiert danach den Rahmeneinsatz und übersetzt eine
  * Business-{@link ValidationError} einheitlich in einen Formularfehler.
  * Unerwartete Fehler fliegen weiter, außer mit `fallback`: dann werden sie

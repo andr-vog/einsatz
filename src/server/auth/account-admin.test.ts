@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
-import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createHelfer } from "@/server/helfer/helfer";
 import { appendEntry, listEntries } from "@/server/journal/journal";
@@ -19,6 +18,7 @@ import {
   deleteAccount,
   FUNCTION_ACCOUNT_FIXED,
   HELFER_ELSEWHERE,
+  LEGACY_ROLE_INACTIVE,
   removePasskeyOf,
   replaceStartPassword,
   resetPassword,
@@ -30,7 +30,6 @@ import {
   lockedUntil,
   recordFailure,
 } from "./account-lock";
-import { assignMember, isMember } from "./frame-operation-members";
 import { createChallenge } from "./login-challenges";
 import { listPasskeys } from "./passkeys";
 import { hashPassword, verifyPassword } from "./password";
@@ -74,6 +73,20 @@ function createAnna(db: Db) {
 }
 
 const CHEF = { id: "00000000-0000-0000-0000-00000000c4ef", username: "chef" };
+
+/** Ein Konto mit alter Rolle, wie Migration 092 es hinterlässt: deaktiviert. */
+async function anOldAccount(
+  db: Db,
+  role: "mitarbeit" | "einsatzleiter_mobil",
+): Promise<string> {
+  const id = randomUUID();
+  await db.query(
+    `INSERT INTO users (id, username, password_hash, role, deactivated_at)
+     VALUES ($1, 'elmo', 'x', $2, now())`,
+    [id, role],
+  );
+  return id;
+}
 
 async function logged(db: Db) {
   return (await listSystemLogEntries(db))
@@ -299,29 +312,17 @@ describe("setRole (last-admin protection)", () => {
 
     await setRole(db, anna.id, "fuehrung", "chef");
     expect(await findUserBySessionToken(db, "anna-tok")).not.toBeNull();
-    await setRole(db, anna.id, "mitarbeit", "chef");
+    await setRole(db, anna.id, "admin", "chef");
 
     expect(await findUserBySessionToken(db, "anna-tok")).toBeNull();
     expect((await logged(db)).at(-1)).toEqual({
       kind: "nutzer-rolle-geändert",
       actor: "chef",
-      text: "Rolle von „anna“ von Führung auf Mitarbeit geändert",
+      text: "Rolle von „anna“ von Führung auf Admin geändert",
     });
     expect(
       (await logged(db)).filter((e) => e.kind === "nutzer-rolle-geändert"),
     ).toHaveLength(1);
-  });
-
-  it("creates Einsatzleiter mobil without a start password, so only a passkey logs in", async () => {
-    const db = await freshDb();
-    await seedAdmin(db);
-    const el = await createAccount(
-      db,
-      { username: "el", password: "", role: "einsatzleiter_mobil" },
-      "chef",
-    );
-    expect(el.role).toBe("einsatzleiter_mobil");
-    expect(await verifyPassword("", el.passwordHash)).toBe(false);
   });
 
   it("creates a display as a Funktionskonto without a start password", async () => {
@@ -389,12 +390,38 @@ describe("setRole (last-admin protection)", () => {
     );
   });
 
-  it("changes a role to Einsatzleiter mobil", async () => {
+  it("gives no account the old roles Mitarbeit and Einsatzleiter mobil", async () => {
     const db = await freshDb();
     await seedAdmin(db);
     const anna = await createAnna(db);
-    await setRole(db, anna.id, "einsatzleiter_mobil", "chef");
-    expect((await findUserById(db, anna.id))?.role).toBe("einsatzleiter_mobil");
+    for (const role of ["mitarbeit", "einsatzleiter_mobil"] as Bad[]) {
+      await expect(setRole(db, anna.id, role, "chef")).rejects.toThrow(
+        new ValidationError("Unbekannte Rolle."),
+      );
+      await expect(
+        createAccount(db, { username: "neu", password: "", role }, "chef"),
+      ).rejects.toThrow(new ValidationError("Unbekannte Rolle."));
+    }
+  });
+
+  it("gives a deactivated account with an old role Führung, so it can be reactivated", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const id = await anOldAccount(db, "einsatzleiter_mobil");
+
+    await expect(setAccountActive(db, id, true, CHEF)).rejects.toThrow(
+      new ValidationError(LEGACY_ROLE_INACTIVE("einsatzleiter_mobil")),
+    );
+    await setRole(db, id, "fuehrung", "chef");
+    await setAccountActive(db, id, true, CHEF);
+
+    expect(await findUserById(db, id)).toMatchObject({
+      role: "fuehrung",
+      active: true,
+    });
+    expect((await logged(db)).at(-2)?.text).toBe(
+      "Rolle von „elmo“ von Einsatzleiter mobil auf Führung geändert",
+    );
   });
 
   it("refuses an unknown role", async () => {
@@ -877,31 +904,6 @@ describe("deleteAccount", () => {
     }
   });
 
-  it("ends the Zuweisungen still open, in the technisches Protokoll", async () => {
-    const db = await freshDb();
-    await seedAdmin(db);
-    const op = await insertFrameOperation(db, {
-      name: "Lage",
-      description: null,
-    });
-    const carla = await createAccount(db, {
-      username: "carla",
-      password: "a-good-password",
-      role: "mitarbeit",
-    });
-    await assignMember(db, op.id, carla.id, "chef");
-    await db.query("UPDATE users SET deactivated_at = now() WHERE id = $1", [
-      carla.id,
-    ]);
-
-    await deleteAccount(db, carla.id, CHEF);
-
-    expect(await isMember(db, op.id, carla.id)).toBe(false);
-    expect((await listLogEntries(db, op.id)).at(-1)?.text).toBe(
-      "Zuweisung von Nutzer „carla“ entzogen (Konto gelöscht)",
-    );
-  });
-
   it("refuses an active account, the caller's own and an unknown one", async () => {
     const db = await freshDb();
     const chef = await seedAdmin(db);
@@ -934,98 +936,24 @@ describe("deleteAccount", () => {
   });
 });
 
-describe("the Zuweisungen of a Mitarbeit", () => {
-  async function assignedCarla(db: Db) {
-    await seedAdmin(db);
-    const op = await insertFrameOperation(db, {
-      name: "Lage",
-      description: null,
-    });
-    const carla = await createAccount(db, {
-      username: "carla",
-      password: "a-good-password",
-      role: "mitarbeit",
-    });
-    await assignMember(db, op.id, carla.id, "chef");
-    return { op, carla };
-  }
-
-  it("end when the role moves away from Mitarbeit, and stay ended when it comes back", async () => {
-    const db = await freshDb();
-    const { op, carla } = await assignedCarla(db);
-
-    await setRole(db, carla.id, "fuehrung", "chef");
-    await setRole(db, carla.id, "mitarbeit", "chef");
-
-    expect(await isMember(db, op.id, carla.id)).toBe(false);
-    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
-      kind: "mitarbeit-entzogen",
-      actor: "chef",
-      text: "Zuweisung von Nutzer „carla“ entzogen (Rolle geändert)",
-    });
-  });
-
-  it("leave no Zuweisung behind when assigning and deactivating run at once", async () => {
-    const db = await freshDb();
-    await seedAdmin(db);
-    const op = await insertFrameOperation(db, {
-      name: "Lage",
-      description: null,
-    });
-    const carla = await createAccount(db, {
-      username: "carla",
-      password: "a-good-password",
-      role: "mitarbeit",
-    });
-
-    await raceBehindLock(
-      db,
-      `SELECT id FROM users WHERE id = '${carla.id}' FOR UPDATE`,
-      [
-        () => assignMember(db, op.id, carla.id, "anna"),
-        () => setAccountActive(db, carla.id, false, CHEF),
-      ],
-    );
-
-    expect(await findUserById(db, carla.id)).toMatchObject({ active: false });
-    expect(await isMember(db, op.id, carla.id)).toBe(false);
-  });
-
+describe("role changes at once", () => {
   it("logs one role change when two run at once", async () => {
     const db = await freshDb();
     await seedAdmin(db);
-    const carla = await createAccount(db, {
-      username: "carla",
-      password: "a-good-password",
-      role: "mitarbeit",
-    });
+    const carla = await createAnna(db);
 
     await raceBehindLock(
       db,
       `SELECT id FROM users WHERE id = '${carla.id}' FOR UPDATE`,
       [
-        () => setRole(db, carla.id, "fuehrung", "chef"),
-        () => setRole(db, carla.id, "fuehrung", "chef"),
+        () => setRole(db, carla.id, "admin", "chef"),
+        () => setRole(db, carla.id, "admin", "chef"),
       ],
     );
 
     expect(
       (await logged(db)).filter((e) => e.kind === "nutzer-rolle-geändert"),
     ).toHaveLength(1);
-  });
-
-  it("end when the account is deactivated, and stay ended when it is reactivated", async () => {
-    const db = await freshDb();
-    const { op, carla } = await assignedCarla(db);
-
-    await setAccountActive(db, carla.id, false, CHEF);
-    await setAccountActive(db, carla.id, true, CHEF);
-
-    expect(await isMember(db, op.id, carla.id)).toBe(false);
-    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
-      kind: "mitarbeit-entzogen",
-      text: "Zuweisung von Nutzer „carla“ entzogen (Konto deaktiviert)",
-    });
   });
 });
 
@@ -1034,7 +962,7 @@ describe("the Systemprotokoll of account changes", () => {
     const db = await freshDb();
     const anna = await createAccount(
       db,
-      { username: "anna", password: "a-good-password", role: "mitarbeit" },
+      { username: "anna", password: "a-good-password", role: "fuehrung" },
       "chef",
     );
     await resetPassword(db, anna.id, "reset-password-1", "chef");
@@ -1050,7 +978,7 @@ describe("the Systemprotokoll of account changes", () => {
       {
         kind: "nutzer-angelegt",
         actor: "chef",
-        text: "Nutzer „anna“ mit der Rolle Mitarbeit angelegt",
+        text: "Nutzer „anna“ mit der Rolle Führung angelegt",
       },
       {
         kind: "nutzer-passwort-zurückgesetzt",
@@ -1143,7 +1071,7 @@ describe("open Vor-Anmeldungen", () => {
   it("end with a new role", async () => {
     const db = await freshDb();
     const anna = await annaLoggingIn(db);
-    await setRole(db, anna.id, "mitarbeit", "chef");
+    await setRole(db, anna.id, "admin", "chef");
     expect(await openChallenges(db)).toBe(0);
   });
 
@@ -1179,12 +1107,12 @@ describe("the start password", () => {
     expect(anna.passwordChangeRequired).toBe(true);
   });
 
-  it("is not asked of Einsatzleiter mobil, who has no password", async () => {
+  it("is not asked of a Funktionskonto, which has no password", async () => {
     const db = await freshDb();
     const el = await createAccount(db, {
       username: "el",
       password: "",
-      role: "einsatzleiter_mobil",
+      role: "funktion",
     });
     expect(el.passwordChangeRequired).toBe(false);
   });

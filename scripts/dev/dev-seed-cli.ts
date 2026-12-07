@@ -2,6 +2,7 @@ import { getDb } from "@/server/db/pg";
 import {
   assertDevDatabase,
   DEV_ACCOUNTS,
+  DEV_HELFER,
   devSeed,
   devSeedConfig,
 } from "./dev-seed";
@@ -20,7 +21,7 @@ async function main() {
   try {
     for (const line of await devSeed(db, config)) console.log(line);
     console.log(
-      `Testkonten (Passwort aus DEV_SEED_PASSWORD): ${DEV_ACCOUNTS.map((a) => a.username).join(", ")}. TOTP-Code: npm run dev:totp [admin|fuehrung]`,
+      `Testkonten (Passwort aus DEV_SEED_PASSWORD): ${[...DEV_ACCOUNTS.map((a) => a.username), DEV_HELFER.username].join(", ")}. TOTP-Code: npm run dev:totp [admin|fuehrung]`,
     );
   } finally {
     await db.close();

@@ -12,7 +12,6 @@ import {
   releaseFailure,
   reserveFailure,
 } from "./account-lock";
-import { endAssignmentsOf } from "./frame-operation-members";
 import {
   deletePasskey,
   passkeysRemovedNote,
@@ -23,9 +22,12 @@ import { isRole, roleLabel } from "./permissions";
 import { type LoginRateLimiter, RATE_LIMITED_MESSAGE } from "./rate-limit";
 import { revokeLoginsOfUser } from "./sessions";
 import {
+  type AccountRole,
   countAdmins,
   findUserById,
   insertUser,
+  isLegacyRole,
+  type LegacyRole,
   type Role,
   setUserActive,
   type User,
@@ -61,7 +63,7 @@ export async function createAccount(
   );
   if (!username)
     throw new ValidationError("Der Nutzername darf nicht leer sein.");
-  // Einsatzleiter mobil und Funktionskonten melden sich nur per Passkey an:
+  // Funktionskonten melden sich nur per Passkey an:
   // ein Passwort, das niemand kennt, statt eines Start-Passworts.
   const passkeyOnly = isPasskeyOnly(input.role);
   if (!passkeyOnly) {
@@ -101,8 +103,12 @@ export async function createAccount(
 export const MAX_USERNAME_LENGTH = 200;
 
 /** Rollen, die sich nur per Passkey anmelden, eingerichtet über einen Einrichtungslink. */
-export const isPasskeyOnly = (role: Role): boolean =>
-  role === "einsatzleiter_mobil" || role === "funktion";
+export const isPasskeyOnly = (role: AccountRole): boolean =>
+  role === "funktion";
+
+/** Ein Konto mit alter Rolle bleibt deaktiviert (Migration 092). */
+export const LEGACY_ROLE_INACTIVE = (role: LegacyRole): string =>
+  `Die Rolle ${roleLabel(role)} gibt es nicht mehr; das Konto erst in Helfer umwandeln oder ihm die Rolle Admin oder Führung geben.`;
 
 /** Ein Funktionskonto gehört einem Gerät; es wird nie zu einem persönlichen Konto. */
 export const FUNCTION_ACCOUNT_FIXED =
@@ -141,11 +147,6 @@ export async function setRole(
     await updateUserRole(tx, id, role);
     await revokeLoginsOfUser(tx, id);
     const removed = await removeAllPasskeys(tx, id);
-    // Zuweisungen gelten nur für Mitarbeit; kommt die Rolle zurück, muss
-    // Führung neu zuweisen.
-    if (user.role === "mitarbeit") {
-      await endAssignmentsOf(tx, id, actor, "Rolle geändert");
-    }
     await appendSystemLogEntry(tx, {
       kind: "nutzer-rolle-geändert",
       actor,
@@ -364,10 +365,12 @@ export async function setAccountActive(
     const user = await lockUser(tx, id);
     if (!user) throw userNotFound();
     if (!active) await guardLastAdmin(tx, id, "deaktiviert");
+    if (active && isLegacyRole(user.role)) {
+      throw new ValidationError(LEGACY_ROLE_INACTIVE(user.role));
+    }
     if (!(await setUserActive(tx, id, active))) return;
     if (!active) {
       await revokeLoginsOfUser(tx, id);
-      await endAssignmentsOf(tx, id, actor.username, "Konto deaktiviert");
     }
     await appendSystemLogEntry(tx, {
       kind: active ? "nutzer-reaktiviert" : "nutzer-deaktiviert",
@@ -406,7 +409,6 @@ export async function deleteAccount(
       "INSERT INTO deleted_usernames (username, deleted_by) VALUES ($1, $2)",
       [user.username, actor.username],
     );
-    await endAssignmentsOf(tx, id, actor.username, "Konto gelöscht");
     for (const table of [
       "recovery_codes",
       "login_challenges",

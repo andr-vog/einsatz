@@ -35,7 +35,6 @@ vi.mock("next/navigation", () => ({
 import type { ComponentProps, ReactElement } from "react";
 import { PatientSecondFactorRequired } from "@/patient-records/DevicePages";
 import type { RecordLiveView } from "@/patient-records/RecordLiveView";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import type { PatientDevice } from "@/server/patient-records/patient-devices";
@@ -53,7 +52,11 @@ import {
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
-import { signIn, signInWithSecondFactor } from "@/test/sign-in";
+import {
+  assignAsAssistant,
+  signIn,
+  signInWithSecondFactor,
+} from "@/test/sign-in";
 import Page from "./page";
 
 let db: Db;
@@ -74,7 +77,7 @@ beforeEach(async () => {
 expectPageRequiresLogin(Page, {
   actAs,
   props: () => ({ params: Promise.resolve({ id: randomUUID(), nr: "1" }) }),
-  refuses: ["mitarbeit"],
+  refuses: ["fuehrungsassistenz"],
 });
 
 const visit = async (id: string, nr = "1") =>
@@ -113,11 +116,11 @@ describe("reading a Patientenprotokoll", () => {
     ]);
   });
 
-  it("hides name and address from an assigned Mitarbeit under Erhöhte Vertraulichkeit", async () => {
-    await actAs("mitarbeit");
+  it("hides name and address from a Führungsassistenz under Erhöhte Vertraulichkeit", async () => {
+    await actAs("fuehrungsassistenz");
     const { op } = await aConfidentialRecord();
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me?.id as string, "chef");
+    await assignAsAssistant(db, op.id, me?.id as string);
 
     const props = await visit(op.id);
 

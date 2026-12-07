@@ -41,13 +41,13 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   durchgestrichen sichtbar.
 - **Technisches Einsatzprotokoll**, getrennt vom ETB und nur lesbar: technische
   Ereignisse wie Tracker-Zuordnungen, „veraltet“/„wieder live“, die
-  Zuweisung von Mitarbeit und Ereignisse eingesetzter Fahrzeuge.
+  Einteilung von Helfern und Ereignisse eingesetzter Fahrzeuge.
 - **Stärkemeldungen** je Station mit Summen und Verlauf, geschrieben als
   F/UF/E/G („0/1/3/4“, in der Oberfläche mit unterstrichener Gesamtstärke).
 - **Fahrzeug- und Kräfteübersicht**: Führung und Admin setzen Fahrzeuge der
   Stammdaten in einen Rahmeneinsatz ein und lösen sie wieder heraus. Je Fahrzeug
   FMS-Status per Klick (1–4, 6–8), Sprechwunsch (5, 0) als quittierbarer
-  Hinweis und Besatzung; das dürfen auch Mitarbeiter. Summen je Status
+  Hinweis und Besatzung; das darf auch die Führungsassistenz. Summen je Status
   stehen getrennt neben denen der Stärkemeldungen. Jede Änderung steht im ETB
   und im technischen Einsatzprotokoll. Ein Fahrzeug lässt sich mit einem
   Kartenzeichen verknüpfen, das dann seinen Status zeigt.
@@ -75,19 +75,28 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   selbst fest (ein Punkt je 25 m oder 5 Minuten), zeigt ihn auf Wunsch auf der
   Lagekarte, nimmt ihn als Skizze in Archiv und Zwischenstand auf und bietet
   ihn Führung und Admin als GPX an.
-- **Rollen**: Admin (Nutzerverwaltung, Systemprotokoll und alles Übrige),
-  Führung (alle Rahmeneinsätze, Stammdaten), Mitarbeit (ETB, Stärke, Lagekarte und
-  Fahrzeugstatus, nur in zugewiesenen Rahmeneinsätzen) und Einsatzleiter mobil (nur die Mobilansicht
-  unter `/m`, Anmeldung per Passkey). Jede Server Action, Seite und Route prüft die Rolle.
-  Nutzer werden nie gelöscht, nur deaktiviert.
+- **Rollen und Einteilung**: Admin (Nutzerverwaltung, Systemprotokoll und
+  alles Übrige), Führung (alle Rahmeneinsätze, Stammdaten), Helfer (persönliches
+  Konto, Start bei „Mein Dienst“ unter `/h`) und Funktionskonto (ortsfestes
+  Gerät wie Anzeige, UHS- oder BR-Tablet, nur per Passkey). Was ein Helfer in
+  einem Rahmeneinsatz darf, ergibt seine Einteilung: Einsatzleitung und
+  Führungsassistenz arbeiten in der Lage mit (ETB, Stärke, Lagekarte,
+  Fahrzeugstatus), die Einsatzleitung teilt dazu ein; Fahrzeug, UHS und
+  Bereitstellungsraum geben die Rechte dort. Die Mobilansicht unter `/m` sehen
+  Admin, Führung und die Führung aus der Einteilung. Jede Server Action, Seite
+  und Route prüft Rolle und Einteilung. Die früheren Rollen Mitarbeit und
+  Einsatzleiter mobil gibt es nicht mehr; solche Konten bleiben deaktiviert,
+  bis sie in Helfer umgewandelt sind.
 - **Stammdaten** für Admins und Führung: Fahrzeuge mit Funkrufname, Typ,
   Gliederung, Regelbesatzung, optionalem taktischem Zeichen und
   Standard-Traccar-Gerät sowie Gliederungen (Ortsverein, Bereitschaft, SEG).
   Stammdaten werden nie gelöscht, nur deaktiviert; jede Änderung landet im
   Systemprotokoll.
 - **Zwei-Faktor-Anmeldung** mit einer Authenticator-App (TOTP) und zehn
-  Wiederherstellungscodes, Pflicht für Admin und Führung, per Einstellung für
-  alle Rollen. Admins können sie zurücksetzen. Nach 10 Fehlversuchen in
+  Wiederherstellungscodes, Pflicht für Admin und Führung. Helfer brauchen sie
+  erst für das, was sie verlangt (etwa Patientenprotokolle lesen).
+  Passkeys gibt es für alle Konten. Admins können die Zwei-Faktor-Anmeldung
+  zurücksetzen. Nach 10 Fehlversuchen in
   15 Minuten ist die Passwort-Anmeldung eines Kontos 15 Minuten gesperrt;
   Admins können die Sperre vorzeitig aufheben.
 - **Systemprotokoll** für Admins: Anmeldungen mit gekürzter IP-Adresse,
@@ -115,7 +124,6 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 Spezifikationen liegen unter [changes/backlog/](changes/backlog/). Als Nächstes
 stehen an:
 
-- Passkeys – Voraussetzung, bevor die App im Netz erreichbar ist.
 - Fahrzeuge im Einsatz mit automatischer Übernahme des Traccar-Geräts aus den
   Stammdaten.
 
@@ -312,11 +320,11 @@ ein anderer Server nutzen. Tests ohne Datenbank laufen auch ohne den Container.
 Für Browser-Checks legt `npm run dev:seed` reproduzierbare Testkonten und einen
 Rahmeneinsatz an, idempotent, also beliebig oft aufrufbar:
 
-| Konto                 | Rolle     | Zweiter Faktor |
-| --------------------- | --------- | -------------- |
-| `admin@dev.local`     | Admin     | TOTP           |
-| `fuehrung@dev.local`  | Führung   | TOTP           |
-| `mitarbeit@dev.local` | Mitarbeit | –              |
+| Konto                | Rolle   | Zweiter Faktor |
+| -------------------- | ------- | -------------- |
+| `admin@dev.local`    | Admin   | TOTP           |
+| `fuehrung@dev.local` | Führung | TOTP           |
+| `DEVMiaMitarbeit`    | Helfer  | –              |
 
 Das Passwort kommt aus `DEV_SEED_PASSWORD`, das TOTP-Geheimnis (Base32) aus
 `DEV_SEED_TOTP_SECRET`; ohne sie gelten feste Werte, die nur lokal taugen.
@@ -330,7 +338,8 @@ und technisches Protokoll füllen sich wie im echten Betrieb.
 Dazu entsteht der Rahmeneinsatz „Übung Dev“ mit drei eingesetzten Fahrzeugen
 aus den Stammdaten (fehlen welche, legt das Script „Dev RTW 1“ usw. an) und je
 einem Einsatz mit Einsatzstelle unerledigt, laufend und abgeschlossen;
-`mitarbeit@dev.local` ist ihm zugewiesen. Ein offener „Übung Dev“ bleibt bei
+der Helfer `DEVMiaMitarbeit` (Gliederung „OV Dev“) ist dort als
+Führungsassistenz eingeteilt. Ein offener „Übung Dev“ bleibt bei
 weiteren Aufrufen unverändert; wer frische Testdaten will, schließt ihn ab und
 ruft das Script erneut auf. Vorhandene Testkonten bringt jeder Aufruf zurück
 auf Rolle und Passwort, aktiviert und entsperrt sie.

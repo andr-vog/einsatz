@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { hashPassword } from "@/server/auth/password";
 import { insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
@@ -8,6 +7,7 @@ import {
   setFrameOperationStatus,
 } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
+import { assignAsAssistant, insertHelferUser } from "@/test/sign-in";
 import { listRunningFrameOperations } from "./running-frame-operations";
 
 let db: Db;
@@ -16,12 +16,14 @@ beforeEach(async () => {
   db = await freshDb();
 });
 
-const aUser = async (role: "fuehrung" | "mitarbeit") =>
-  insertUser(db, {
-    username: role,
-    passwordHash: await hashPassword("a-good-password"),
-    role,
-  });
+const aUser = async (role: "fuehrung" | "helfer") => {
+  const passwordHash = await hashPassword("a-good-password");
+  const { id } =
+    role === "helfer"
+      ? await insertHelferUser(db, role, passwordHash)
+      : await insertUser(db, { username: role, passwordHash, role });
+  return { id, role };
+};
 
 describe("listRunningFrameOperations", () => {
   it("lists the running and prepared Einsätze, not the closed ones", async () => {
@@ -48,15 +50,15 @@ describe("listRunningFrameOperations", () => {
     ]);
   });
 
-  it("shows Mitarbeit only the Einsätze it is assigned to", async () => {
+  it("shows a Helfer only the Einsätze they lead or assist", async () => {
     const mine = await insertFrameOperation(db, {
       name: "Brand",
       description: null,
       kind: "single",
     });
     await insertFrameOperation(db, { name: "Marathon", description: null });
-    const me = await aUser("mitarbeit");
-    await assignMember(db, mine.id, me.id, "chef");
+    const me = await aUser("helfer");
+    await assignAsAssistant(db, mine.id, me.id);
 
     expect(await listRunningFrameOperations(db, me)).toEqual([
       {

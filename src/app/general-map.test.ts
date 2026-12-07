@@ -19,13 +19,12 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { setOrganizationDefaultView } from "@/server/settings/app-settings";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
-import { signIn } from "@/test/sign-in";
+import { assignAsAssistant, signIn } from "@/test/sign-in";
 import { geocodeAddressAction, nearestAddressAction } from "./actions";
 import { loadGeneralMap } from "./general-map";
 import {
@@ -74,20 +73,23 @@ describe("loadGeneralMap", () => {
     expect((await start()).organizationDefaultView).toEqual(view);
   });
 
-  it("offers Mitarbeit only the Einsätze it is assigned to", async () => {
+  it("offers a Führungsassistenz only the Einsätze of its Einteilung", async () => {
     const mine = await insertFrameOperation(db, {
       name: "Brand",
       description: null,
       kind: "single",
     });
     await insertFrameOperation(db, { name: "Marathon", description: null });
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, mine.id, me!.id, "chef");
+    await assignAsAssistant(db, mine.id, me!.id);
 
     const props = await start();
 
-    expect(props.running.map((o) => o.name)).toEqual(["Brand"]);
+    expect(props.running.map((o) => o.name)).toEqual([
+      expect.stringMatching(/^Anderswo /),
+      "Brand",
+    ]);
     expect(props.hasAdminNotices).toBe(false);
     expect(props.newIncident).toBeNull();
   });

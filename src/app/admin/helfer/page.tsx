@@ -1,4 +1,4 @@
-import { Container, Stack } from "@mantine/core";
+import { Anchor, Container, Stack, Text } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
@@ -41,6 +41,12 @@ export default async function HelferPage() {
           onInvite={createInvitationAction}
           onMailInvitation={mailInvitationAction}
         />
+        {user.role === "admin" && (
+          <Text size="sm" c="dimmed">
+            Konten für Admin, Führung und Geräte stehen in der{" "}
+            <Anchor href="/admin/users">Nutzerverwaltung</Anchor>.
+          </Text>
+        )}
       </Stack>
     </Container>
   );

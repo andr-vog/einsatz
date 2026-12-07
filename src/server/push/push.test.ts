@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const aUser = async (db: Db, username = "hanna") =>
-  (await insertUser(db, { username, passwordHash: "x", role: "mitarbeit" })).id;
+  (await insertUser(db, { username, passwordHash: "x", role: "fuehrung" })).id;
 
 const withEndpoint = (endpoint: string) => ({
   ...aSubscription(),

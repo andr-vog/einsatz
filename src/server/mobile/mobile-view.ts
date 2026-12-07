@@ -91,16 +91,15 @@ export async function findMobileFrameOperation(
 }
 
 /**
- * Ob der Nutzer einen Rahmeneinsatz in der Mobilansicht sieht: Einsatzleiter
- * mobil jeden, alle anderen die, in denen sie mitarbeiten dürfen (Admin und
- * Führung alle, Mitarbeit zugewiesene, die Führung aus der Einteilung ihren).
+ * Ob der Nutzer einen Rahmeneinsatz in der Mobilansicht sieht: die, in denen
+ * er mitarbeiten darf (Admin und Führung alle, die Führung aus der Einteilung
+ * ihren).
  */
 export async function mayViewMobile(
   db: Queryable,
   user: Pick<AuthenticatedUser, "id" | "role">,
   frameOperationId: string,
 ): Promise<boolean> {
-  if (user.role === "einsatzleiter_mobil") return true;
   return mayWorkInFrameOperation(db, user, frameOperationId);
 }
 
@@ -111,7 +110,6 @@ export async function listMobileFrameOperationsOf(
   now: Date = new Date(),
 ): Promise<MobileFrameOperation[]> {
   const all = await listMobileFrameOperations(db, now);
-  if (user.role === "einsatzleiter_mobil") return all;
   const visible = await visibleFrameOperationIds(db, user);
   return visible ? all.filter((o) => visible.has(o.id)) : all;
 }

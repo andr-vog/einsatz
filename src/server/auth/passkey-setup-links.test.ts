@@ -29,7 +29,7 @@ const CONFIG: WebAuthnConfig = {
 };
 const INVALID = new ValidationError(SETUP_LINK_INVALID);
 
-async function seed(db: Db, role: Role = "einsatzleiter_mobil") {
+async function seed(db: Db, role: Role = "funktion") {
   return insertUser(db, {
     username: "el-nord",
     passwordHash: await hashPassword("niemand-kennt-es"),
@@ -118,11 +118,11 @@ describe("creating a setup link", () => {
     });
   });
 
-  it("exists only for Einsatzleiter mobil and Funktionskonten", async () => {
+  it("exists only for Funktionskonten", async () => {
     const db = await freshDb();
     const anna = await seed(db, "fuehrung");
     await expect(createSetupLink(db, anna.id, "chef")).rejects.toThrow(
-      /nur für Funktionskonten und die Rolle Einsatzleiter mobil/,
+      /nur für Funktionskonten;/,
     );
   });
 
@@ -190,7 +190,10 @@ describe("using a setup link", () => {
     expect(await findSetupLink(db, token)).toBeNull();
 
     await setUserActive(db, el.id, true);
-    await db.query("UPDATE users SET role = 'fuehrung' WHERE id = $1", [el.id]);
+    await db.query(
+      "UPDATE users SET role = 'fuehrung', device_kind = NULL WHERE id = $1",
+      [el.id],
+    );
     expect(await findSetupLink(db, token)).toBeNull();
   });
 

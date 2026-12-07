@@ -59,8 +59,8 @@ expectRouteRequiresMobileView(
   { actAs },
 );
 
-describe("signed in as Einsatzleiter mobil", () => {
-  beforeEach(() => actAs("einsatzleiter_mobil"));
+describe("signed in as Führung", () => {
+  beforeEach(() => actAs("fuehrung"));
 
   expectNonUuidObjectIdRefused(route, {
     GET: {
@@ -75,7 +75,7 @@ describe("mobile overlay route", () => {
   uploadsDirPerTest();
 
   it("serves a visible overlay's image without caching, and answers 404 once it is hidden", async () => {
-    await actAs("einsatzleiter_mobil");
+    await actAs("fuehrung");
     const overlay = await anImageOverlay(
       frameOperationId,
       await storeOverlayImage(frameOperationId, Buffer.from("webp-bytes")),
@@ -91,7 +91,7 @@ describe("mobile overlay route", () => {
   });
 
   it("answers 404 for an overlay of another Rahmeneinsatz", async () => {
-    await actAs("einsatzleiter_mobil");
+    await actAs("fuehrung");
     const other = await aFrameOperation("Andere Lage");
     const overlay = await anImageOverlay(other.id, `${other.id}/karte.png`);
     expect((await get(overlay.id)).status).toBe(404);

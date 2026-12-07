@@ -1,4 +1,4 @@
-import { beforeEach, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
 
 const state = vi.hoisted(() => ({
@@ -37,3 +37,23 @@ beforeEach(async () => {
 });
 
 expectPageRequiresAdmin(UsersAdminPage, { actAs });
+
+/** Alle `href` im Elementbaum der Seite (ohne zu rendern). */
+function hrefsIn(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(hrefsIn);
+  if (!node || typeof node !== "object") return [];
+  const props = (node as { props?: { href?: unknown; children?: unknown } })
+    .props;
+  if (!props) return [];
+  return [
+    ...(typeof props.href === "string" ? [props.href] : []),
+    ...hrefsIn(props.children),
+  ];
+}
+
+describe("UsersAdminPage", () => {
+  it("points to the Helfer, whose accounts are kept there", async () => {
+    await actAs("admin");
+    expect(hrefsIn(await UsersAdminPage())).toContain("/admin/helfer");
+  });
+});

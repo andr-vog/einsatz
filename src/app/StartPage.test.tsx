@@ -86,7 +86,7 @@ describe("StartPage", () => {
     );
   });
 
-  it("offers Mitarbeit no Helfer", () => {
+  it("offers a Führungsassistenz no Helfer", () => {
     setup({ canLead: false });
     expect(screen.queryByRole("link", { name: "Helfer" })).toBeNull();
   });
@@ -153,7 +153,7 @@ describe("StartPage", () => {
     ).toHaveAttribute("href", "/rahmeneinsaetze");
   });
 
-  it("offers Mitarbeit only the Rahmeneinsätze", () => {
+  it("offers a Führungsassistenz only the Rahmeneinsätze", () => {
     setup({ canLead: false });
     expect(
       screen.queryByRole("button", { name: /Einsatz anlegen/ }),

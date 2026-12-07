@@ -52,12 +52,14 @@ describe("Dashboard-Fenster without Rahmeneinsatz", () => {
     expect(page.props.running.map((o) => o.id)).toEqual([op.id]);
   });
 
-  it("shows Mitarbeit only its own Rahmeneinsätze", async () => {
-    await actAs("mitarbeit");
+  it("shows a Führungsassistenz only the Rahmeneinsätze of its Einteilung", async () => {
+    await actAs("fuehrungsassistenz");
     await createFrameOperation(db, { name: "Stadtlauf" });
     const page = (await DashboardWartetPage()) as {
-      props: { running: unknown[] };
+      props: { running: { name: string }[] };
     };
-    expect(page.props.running).toEqual([]);
+    expect(page.props.running.map((o) => o.name)).toEqual([
+      expect.stringMatching(/^Anderswo /),
+    ]);
   });
 });

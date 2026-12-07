@@ -7,7 +7,6 @@ import {
   aHelperAccount,
   aLeadAccount,
 } from "@/test/patient-device";
-import { assignMember } from "./frame-operation-members";
 import {
   hasRight,
   mayInFrameOperation,
@@ -27,8 +26,8 @@ const MATRIX: Record<Right, Role[]> = {
   "helfer-verwalten": ["admin", "fuehrung"],
   "einsätze-führen": ["admin", "fuehrung"],
   "einsatz-leiten": ["admin", "fuehrung"],
-  "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
-  "lage-ansehen": ["admin", "fuehrung", "mitarbeit"],
+  "einsätze-mitarbeiten": ["admin", "fuehrung"],
+  "lage-ansehen": ["admin", "fuehrung"],
 };
 
 describe("hasRight", () => {
@@ -40,14 +39,6 @@ describe("hasRight", () => {
       });
     }
   }
-
-  it("gives Einsatzleiter mobil no right in the full application", () => {
-    expect(
-      (Object.keys(MATRIX) as Right[]).filter((r) =>
-        hasRight("einsatzleiter_mobil", r),
-      ),
-    ).toEqual([]);
-  });
 
   it("gives Helfer no right in the full application", () => {
     expect(
@@ -61,10 +52,15 @@ describe("roleLabel", () => {
     expect(ROLES.map(roleLabel)).toEqual([
       "Admin",
       "Führung",
-      "Mitarbeit",
-      "Einsatzleiter mobil",
       "Helfer",
       "Funktionskonto",
+    ]);
+  });
+
+  it("still names the old roles of deactivated accounts", () => {
+    expect([roleLabel("mitarbeit"), roleLabel("einsatzleiter_mobil")]).toEqual([
+      "Mitarbeit",
+      "Einsatzleiter mobil",
     ]);
   });
 });
@@ -76,12 +72,14 @@ describe("mayWorkInFrameOperation", () => {
       name: "Lage",
       description: null,
     });
-    const user = (role: Role) =>
-      insertUser(db, {
+    const user = async (role: Role) => ({
+      ...(await insertUser(db, {
         username: `${role}-${Math.random()}`,
         passwordHash: "x",
         role,
-      });
+      })),
+      role,
+    });
     return { db, op, user };
   }
 
@@ -94,32 +92,15 @@ describe("mayWorkInFrameOperation", () => {
     }
   });
 
-  it("lets Mitarbeit work only in an Rahmeneinsatz it is assigned to", async () => {
-    const { db, op, user } = await setup();
-    const other = await insertFrameOperation(db, {
-      name: "B",
-      description: null,
-    });
-    const helper = await user("mitarbeit");
-    expect(await mayWorkInFrameOperation(db, helper, op.id)).toBe(false);
-
-    await assignMember(db, op.id, helper.id, "lead");
-
-    expect(await mayWorkInFrameOperation(db, helper, op.id)).toBe(true);
-    expect(await mayWorkInFrameOperation(db, helper, other.id)).toBe(false);
-  });
-
-  it("refuses Einsatzleiter mobil and a malformed Rahmeneinsatz-ID", async () => {
-    const { db, op, user } = await setup();
+  it("refuses a malformed Rahmeneinsatz-ID", async () => {
+    const { db, op } = await setup();
+    const { userId } = await aLeadAccount(db, op.id);
     expect(
       await mayWorkInFrameOperation(
         db,
-        await user("einsatzleiter_mobil"),
-        op.id,
+        { id: userId, role: "helfer" },
+        "kein-uuid",
       ),
-    ).toBe(false);
-    expect(
-      await mayWorkInFrameOperation(db, await user("mitarbeit"), "kein-uuid"),
     ).toBe(false);
   });
 });

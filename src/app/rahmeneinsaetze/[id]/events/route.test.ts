@@ -21,20 +21,16 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { setAccountActive } from "@/server/auth/account-admin";
-import {
-  assignMember,
-  unassignMember,
-} from "@/server/auth/frame-operation-members";
 import { createSession } from "@/server/auth/login";
 import {
   deleteOtherSessionsOfUser,
   deleteSession,
   findUserBySessionToken,
 } from "@/server/auth/sessions";
-import { insertUser } from "@/server/auth/users";
 import { endDeviceAllocation } from "@/server/devices/device-allocations";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { endAssignment } from "@/server/helfer/assignments";
 import { freshDb } from "@/test/db";
 import {
   elapse,
@@ -44,7 +40,7 @@ import {
 } from "@/test/live-connections";
 import { aDisplayDevice } from "@/test/patient-device";
 import { expectRouteRequiresLogin, type SendAs } from "@/test/route-checks";
-import { signIn } from "@/test/sign-in";
+import { assignAsAssistant, lastSignedIn, signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
 import * as route from "./route";
 import { GET } from "./route";
@@ -160,21 +156,16 @@ describe("a Live-Verbindung of the Lageansicht", () => {
     expect(otherUsersStream.ended()).toBe(false);
   });
 
-  it("lets in a Mitarbeit only while assigned, and ends within 30 seconds once unassigned", async () => {
-    const carla = await insertUser(db(), {
-      username: "carla",
-      passwordHash: "x",
-      role: "mitarbeit",
-    });
-    const { token } = await createSession(db(), carla.id);
-    state.token = token;
+  it("lets in a Führungsassistenz only while assigned, and ends within 30 seconds once the Einteilung ends", async () => {
+    state.token = await signIn(db(), "fuehrungsassistenz");
+    const carla = lastSignedIn();
     await expect(openLiveEvents(frameOperationId)).rejects.toMatchObject({
       redirectTo: "/uebersicht",
     });
 
-    await assignMember(db(), frameOperationId, carla.id, "anna");
+    await assignAsAssistant(db(), frameOperationId, carla);
     const stream = await openLageansicht();
-    await unassignMember(db(), frameOperationId, carla.id, "anna");
+    await endAssignment(db(), frameOperationId, carla, "anna");
     await elapse(WITHIN_A_HEARTBEAT);
 
     expect(stream.ended()).toBe(true);

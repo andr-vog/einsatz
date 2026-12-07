@@ -108,7 +108,7 @@ describe("findPatientRecords", () => {
     expect(entry.text).not.toContain("Müller");
   });
 
-  it("searches an admin only Rahmeneinsätze that have ended, and refuses Mitarbeit", async () => {
+  it("searches an admin only Rahmeneinsätze that have ended, and refuses a Helfer", async () => {
     const db = await freshDb();
     const ctx = testPatientContext(db);
     const running = await withPatients(db, ctx, "Läuft", [
@@ -126,7 +126,7 @@ describe("findPatientRecords", () => {
     ).toEqual([ended.op.id]);
     expect(await listRecordReads(db, running.ids[0])).toEqual([]);
     await expect(
-      findPatientRecords(ctx, viewer("mitarbeit"), { nachname: "Müller" }),
+      findPatientRecords(ctx, viewer("helfer"), { nachname: "Müller" }),
     ).rejects.toThrow(/Admin und Führung/);
   });
 

@@ -559,7 +559,7 @@ describe("readRecordForArchive", () => {
 });
 
 describe("access", () => {
-  it("shows a record to Führung and Mitarbeit with contents, to Admin only after the Rahmeneinsatz, and logs reads, the same read once a minute", async () => {
+  it("shows a record to Führung and a Helfer with contents, to Admin only after the Rahmeneinsatz, and logs reads, the same read once a minute", async () => {
     const db = await freshDb();
     const { op, uhs1, ctx } = await setup(db);
     const device = await uhsDevice(db, uhs1.id);
@@ -573,7 +573,7 @@ describe("access", () => {
     const chef = await readRecord(ctx, asUser("fuehrung", op.id), 1);
     expect(chef?.values["personalien.nachname"]).toBe("Maier");
     expect(chef?.access).toMatchObject({ read: true, write: false });
-    expect(await readRecord(ctx, asUser("mitarbeit", op.id), 1)).not.toBeNull();
+    expect(await readRecord(ctx, asUser("helfer", op.id), 1)).not.toBeNull();
     expect(await readRecord(ctx, asUser("admin", op.id), 1)).toBeNull();
     expect(
       (await listRecords(ctx, asUser("admin", op.id))).map((r) => r.number),
@@ -585,14 +585,13 @@ describe("access", () => {
     );
     expect(await readRecord(ctx, asUser("admin", op.id), 1)).not.toBeNull();
     expect(await readRecord(ctx, asUser("fuehrung", op.id), 1)).not.toBeNull();
-    expect(await readRecord(ctx, asUser("mitarbeit", op.id), 1)).toBeNull();
     expect(await readRecord(ctx, asUser("helfer", op.id), 1)).toBeNull();
 
     expect(
       (await listRecordReads(db, id)).map((r) => [r.reader, r.device]),
     ).toEqual([
       ["chef", "Browser 3f9a1c2e"],
-      ["mitarbeit", "Browser 3f9a1c2e"],
+      ["helfer", "Browser 3f9a1c2e"],
       ["admin", "Browser 3f9a1c2e"],
     ]);
     // Der zweite Zugriff der Führung liegt in derselben Minute: kein neuer Eintrag.
@@ -600,13 +599,13 @@ describe("access", () => {
     await readRecord({ ...ctx, now: inAMinute }, asUser("fuehrung", op.id), 1);
     expect((await listRecordReads(db, id)).map((r) => r.reader)).toEqual([
       "chef",
-      "mitarbeit",
+      "helfer",
       "admin",
       "chef",
     ]);
   });
 
-  it("hides name and address from Mitarbeit under Erhöhte Vertraulichkeit, also in the history", async () => {
+  it("hides name and address from the Führung aus der Einteilung under Erhöhte Vertraulichkeit, also in the history", async () => {
     const db = await freshDb();
     const { op, uhs1, ctx } = await setup(db);
     const device = await uhsDevice(db, uhs1.id);
@@ -619,12 +618,9 @@ describe("access", () => {
       { key: "personalien.vertraulich", value: true, base: null },
     ]);
 
-    const elw = await readRecord(ctx, asUser("mitarbeit", op.id), 1);
+    // Die Führung aus der Einteilung im ELW ist ein Helfer.
+    const elw = await readRecord(ctx, asUser("helfer", op.id), 1);
     expect(elw?.confidentialHidden).toBe(true);
-    // Die Führung aus der Einteilung (Helfer) liest wie die Mitarbeit.
-    const lead = await readRecord(ctx, asUser("helfer", op.id), 1);
-    expect(lead?.confidentialHidden).toBe(true);
-    expect(lead?.values["personalien.nachname"]).toBeUndefined();
     expect(elw?.values["personalien.nachname"]).toBeUndefined();
     expect(elw?.values["personalien.geschlecht"]).toBe("weiblich");
     expect(JSON.stringify(elw?.history)).not.toContain("Maier");

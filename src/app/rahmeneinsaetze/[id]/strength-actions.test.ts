@@ -24,7 +24,6 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 import type { ActionResult } from "@/app/action-result";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import {
@@ -57,7 +56,7 @@ import {
   type JournalAndStrength,
 } from "@/test/frame-operation-fixture";
 import { liveEventsFor } from "@/test/live-events";
-import { signIn, signInAs } from "@/test/sign-in";
+import { assignAsAssistant, signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./strength-actions";
 
 const {
@@ -532,10 +531,10 @@ describe("strength actions in a Rahmeneinsatz in Vorbereitung", () => {
     });
 
   it("creates and renames a Stelle without an ETB entry", async () => {
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     const op = await planned();
     const me = await findUserBySessionToken(db(), state.token as string);
-    await assignMember(db(), op.id, me!.id, "chef");
+    await assignAsAssistant(db(), op.id, me!.id);
 
     expect(await createStationAction(op.id, "UHSt 1")).toEqual({});
     const [station] = await listStations(db(), op.id);

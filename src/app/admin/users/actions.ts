@@ -124,7 +124,7 @@ export async function removePasskeyAction(
 }
 
 /**
- * Erzeugt einen Einrichtungslink für Einsatzleiter mobil. Den Token gibt es
+ * Erzeugt einen Einrichtungslink für ein Funktionskonto. Den Token gibt es
  * nur in dieser Antwort; die Seite baut daraus Link und QR-Code.
  */
 export async function createSetupLinkAction(

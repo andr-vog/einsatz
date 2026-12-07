@@ -49,7 +49,7 @@ describe("mobile start page", () => {
       description: null,
       status: "planned",
     });
-    await actAs("einsatzleiter_mobil");
+    await actAs("fuehrung");
 
     const page = (await MobilePage()) as ReactElement<{
       children: ReactElement[];

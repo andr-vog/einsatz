@@ -19,13 +19,16 @@ const closed = {
   exercise: false,
 };
 
+const HOME = { href: "/h", label: "Zu Mein Dienst" };
+
 describe("MobileFrameOperationList", () => {
   it("links each Rahmeneinsatz to its mobile page with its open Einsätze", () => {
     render(
       <MobileFrameOperationList
-        username="el-mobil"
+        username="STMLeaLang"
         frameOperations={[running, closed]}
         logout={vi.fn()}
+        home={HOME}
       />,
     );
 
@@ -43,9 +46,10 @@ describe("MobileFrameOperationList", () => {
   it("marks an exercise", () => {
     render(
       <MobileFrameOperationList
-        username="el-mobil"
+        username="STMLeaLang"
         frameOperations={[{ ...running, exercise: true }, closed]}
         logout={vi.fn()}
+        home={HOME}
       />,
     );
     expect(
@@ -63,9 +67,10 @@ describe("MobileFrameOperationList", () => {
   it("says one open Einsatz in the singular", () => {
     render(
       <MobileFrameOperationList
-        username="el-mobil"
+        username="STMLeaLang"
         frameOperations={[{ ...running, openIncidents: 1 }]}
         logout={vi.fn()}
+        home={HOME}
       />,
     );
     expect(screen.getByText("1 offener Einsatz")).toBeInTheDocument();
@@ -74,30 +79,30 @@ describe("MobileFrameOperationList", () => {
   it("says so when nothing is running, and offers to sign out", () => {
     render(
       <MobileFrameOperationList
-        username="el-mobil"
+        username="STMLeaLang"
         frameOperations={[]}
         logout={vi.fn()}
+        home={HOME}
       />,
     );
     expect(screen.getByText("Zurzeit läuft kein Einsatz.")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Abmelden" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/el-mobil/)).toBeInTheDocument();
+    expect(screen.getByText(/STMLeaLang/)).toBeInTheDocument();
   });
 
-  it("leads everyone but Einsatzleiter mobil back home, without the 12 hours", () => {
+  it("leads back home", () => {
     render(
       <MobileFrameOperationList
         username="STMLeaLang"
         frameOperations={[]}
         logout={vi.fn()}
-        home={{ href: "/h", label: "Zu Mein Dienst" }}
+        home={HOME}
       />,
     );
     expect(
       screen.getByRole("link", { name: "Zu Mein Dienst" }),
     ).toHaveAttribute("href", "/h");
-    expect(screen.queryByText(/12 Stunden/)).toBeNull();
   });
 });

@@ -23,9 +23,9 @@ export const DEVICE_REFUSED =
   "Das Gerät hat keinen Passkey angelegt. Abgebrochen? Dann bitte erneut versuchen.";
 
 /**
- * Die Seite hinter einem Einrichtungslink: Einsatzleiter mobil legt hier
- * den Passkey auf dem eigenen Handy an, ein Funktionskonto auf seinem Gerät
- * (Fernseher im ELW); danach ist es angemeldet.
+ * Die Seite hinter einem Einrichtungslink: Ein Funktionskonto legt hier den
+ * Passkey auf seinem Gerät an (Fernseher im ELW, UHS-Tablet); danach ist es
+ * angemeldet.
  */
 export function PasskeySetupForm({
   username,

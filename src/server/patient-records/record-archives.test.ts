@@ -160,7 +160,7 @@ describe("createRecordArchives", () => {
 });
 
 describe("readRecordArchive", () => {
-  it("gives the PDF/A to Führung and Admin after the end, logs the read, and refuses Mitarbeit", async () => {
+  it("gives the PDF/A to Führung and Admin after the end, logs the read, and refuses a Helfer", async () => {
     const db = await freshDb();
     const { op, ctx } = await setup(db);
     expect(await readRecordArchive(ctx, asUser("fuehrung", op.id), 1)).toBe(
@@ -184,9 +184,7 @@ describe("readRecordArchive", () => {
     expect(
       await readRecordArchive(ctx, asUser("admin", op.id), 2),
     ).not.toBeNull();
-    expect(await readRecordArchive(ctx, asUser("mitarbeit", op.id), 1)).toBe(
-      null,
-    );
+    expect(await readRecordArchive(ctx, asUser("helfer", op.id), 1)).toBe(null);
     expect(await readRecordArchive(ctx, asUser("fuehrung", op.id), 9)).toBe(
       null,
     );
@@ -204,7 +202,7 @@ describe("readRecordArchive", () => {
     await closeFrameOperation(db, op.id, "chef");
     await createRecordArchives(ctx, op.id, "chef");
 
-    expect(await readAllRecordArchives(ctx, asUser("mitarbeit", op.id))).toBe(
+    expect(await readAllRecordArchives(ctx, asUser("helfer", op.id))).toBe(
       null,
     );
     const all = await readAllRecordArchives(ctx, asUser("admin", op.id));

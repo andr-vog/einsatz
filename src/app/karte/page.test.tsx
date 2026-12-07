@@ -40,8 +40,8 @@ beforeEach(async () => {
 expectPageRequiresLogin(KarteWartetPage, { actAs });
 
 describe("Kartenfenster without Rahmeneinsatz", () => {
-  it("shows the Lagekarte and follows the main window, also for Mitarbeit", async () => {
-    await actAs("mitarbeit");
+  it("shows the Lagekarte and follows the main window, also for a Führungsassistenz", async () => {
+    await actAs("fuehrungsassistenz");
     const page = (await KarteWartetPage()) as {
       type: unknown;
       props: { map: { tileUrl: string; newIncident: unknown } };

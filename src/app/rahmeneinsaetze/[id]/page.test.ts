@@ -30,7 +30,6 @@ vi.mock("next/navigation", () => ({
 
 import { NO_ROUTE } from "@/journal/entry-route";
 import { createArchive } from "@/server/archive/archives";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import {
   createFrameOperation,
@@ -58,7 +57,7 @@ import { createViewLink } from "@/server/viewlinks/view-links";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
-import { signIn } from "@/test/sign-in";
+import { assignAsAssistant, signIn } from "@/test/sign-in";
 import LageansichtPage from "./page";
 
 let db: Db;
@@ -76,7 +75,7 @@ beforeEach(async () => {
 expectPageRequiresLogin(LageansichtPage, {
   actAs,
   props: () => ({ params: Promise.resolve({ id: randomUUID() }) }),
-  refuses: ["mitarbeit"],
+  refuses: ["fuehrungsassistenz"],
 });
 
 describe("Lageansicht page", () => {
@@ -249,7 +248,7 @@ describe("Lageansicht page", () => {
     ).rejects.toMatchObject({ notFound: true });
   });
 
-  it("shows Führung the Ansichtslinks and the Zuweisung", async () => {
+  it("shows Führung the Ansichtslinks", async () => {
     const op = await insertFrameOperation(db, {
       name: "Lage",
       description: null,
@@ -261,14 +260,9 @@ describe("Lageansicht page", () => {
 
     expect(props.canShare).toBe(true);
     expect(props.viewLinks).toHaveLength(1);
-    expect(props.members).toMatchObject({
-      members: [],
-      assignable: [],
-      readOnly: false,
-    });
   });
 
-  it("shows the Zuweisungen of a closed Rahmeneinsatz read only", async () => {
+  it("shares no closed Rahmeneinsatz and offers no PDF while it lacks an archive", async () => {
     const op = await insertFrameOperation(db, {
       name: "Lage",
       description: null,
@@ -281,7 +275,6 @@ describe("Lageansicht page", () => {
 
     const { props } = await visit(op.id);
 
-    expect(props.members).toMatchObject({ readOnly: true });
     expect(props.canShare).toBe(false);
     expect(props.archiveUrl).toBeNull();
     expect(props.interimPdfUrl).toBeNull();
@@ -340,7 +333,7 @@ describe("Lageansicht page", () => {
     vi.unstubAllEnvs();
   });
 
-  it("lets an assigned Mitarbeit in, without Ansichtslinks, Traccar, Zuweisung or technisches Protokoll", async () => {
+  it("lets a Führungsassistenz in, without Ansichtslinks, Traccar or technisches Protokoll", async () => {
     const op = await insertFrameOperation(db, {
       name: "Lage",
       description: null,
@@ -359,16 +352,15 @@ describe("Lageansicht page", () => {
       { id: 4711, name: "Tracker RTW" },
       "anna",
     );
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me!.id, "anna");
+    await assignAsAssistant(db, op.id, me!.id);
 
     const { props } = await visit(op.id);
 
     expect(props).toMatchObject({
       canShare: false,
       viewLinks: [],
-      members: null,
       traccar: null,
       frameOperationLog: null,
       symbols: [
@@ -428,16 +420,15 @@ describe("the Lageansicht page of a Rahmeneinsatz in Vorbereitung", () => {
       notConducted: false,
       onOpenService: expect.any(Function),
       onChangePlannedStart: expect.any(Function),
-      members: { readOnly: false },
       vehicles: { deployable: [] },
     });
   });
 
-  it("offers an assigned Mitarbeit no „Dienst eröffnen“", async () => {
+  it("offers a Führungsassistenz no „Dienst eröffnen“", async () => {
     const op = await planned();
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me!.id, "anna");
+    await assignAsAssistant(db, op.id, me!.id);
 
     const { props } = await visit(op.id);
 
@@ -522,14 +513,14 @@ describe("the Lageansicht page of an Einzeleinsatz", () => {
     expect(Object.values(after)).toContain("R 2");
   });
 
-  it("offers an assigned Mitarbeit no expansion", async () => {
+  it("offers a Führungsassistenz no expansion", async () => {
     const { frameOperationId } = await createSingleIncident(db, {
       title: "Brand",
       actor: "chef",
     });
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, frameOperationId, me!.id, "anna");
+    await assignAsAssistant(db, frameOperationId, me!.id);
 
     const { props } = await visit(frameOperationId);
 
@@ -620,11 +611,11 @@ describe("the vehicles on the Lageansicht page", () => {
     });
   });
 
-  it("shows Mitarbeit the deployed vehicles, but nothing to deploy", async () => {
+  it("shows a Führungsassistenz the deployed vehicles, but nothing to deploy", async () => {
     const op = await withVehicles();
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me!.id, "anna");
+    await assignAsAssistant(db, op.id, me!.id);
 
     const { props } = await visit(op.id);
 

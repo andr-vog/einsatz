@@ -22,7 +22,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createIncident } from "@/server/incidents/incidents";
@@ -43,7 +42,7 @@ import {
 import { INVALID_ID, NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
-import { signIn, signInAs } from "@/test/sign-in";
+import { assignAsAssistant, signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./vehicle-actions";
 
 const {
@@ -404,7 +403,7 @@ describe("vehicle actions", () => {
     });
   });
 
-  it("lets Mitarbeit change status and Sprechwunsch only in its own Rahmeneinsatz", async () => {
+  it("lets a Führungsassistenz change status and Sprechwunsch only in its own Rahmeneinsatz", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Lage",
       description: null,
@@ -430,13 +429,13 @@ describe("vehicle actions", () => {
       vehicleId: vehicle.id,
       actor: "anna",
     });
-    state.token = await signInAs(db(), "carla", "mitarbeit");
+    state.token = await signInAs(db(), "carla", "fuehrungsassistenz");
     const [carla] = (
       await db().query<{ id: string }>(
         "SELECT id FROM users WHERE username = 'carla'",
       )
     ).rows;
-    await assignMember(db(), op.id, carla.id, "anna");
+    await assignAsAssistant(db(), op.id, carla.id);
 
     for (const call of [
       () => setVehicleStatusAction(deployed.id, 3),
@@ -460,7 +459,7 @@ describe("vehicle actions", () => {
       2,
     );
 
-    await assignMember(db(), other.id, carla.id, "anna");
+    await assignAsAssistant(db(), other.id, carla.id);
     expect(await setVehicleStatusAction(deployed.id, 3)).toEqual({});
     expect(await requestSpeechAction(deployed.id, 0)).toEqual({});
     expect(await acknowledgeSpeechRequestAction(deployed.id)).toEqual({});
@@ -475,12 +474,12 @@ describe("vehicle actions", () => {
     // technischen Protokoll, die Besatzung auch im ETB.
     expect(
       (await listEntries(db(), other.id))
-        .filter((e) => e.author === "carla")
+        .filter((e) => e.author === "Hanna Helfer")
         .map((e) => e.type),
     ).toEqual(["besatzung-geändert"]);
     expect(
       (await listLogEntries(db(), other.id))
-        .filter((e) => e.actor === "carla")
+        .filter((e) => e.actor === "Hanna Helfer")
         .map((e) => e.kind),
     ).toEqual([
       "fahrzeugstatus",
@@ -532,7 +531,7 @@ describe("vehicle actions", () => {
     ).not.toBe(foreign.id);
   });
 
-  it("assigns, moves and returns a vehicle in the name of Mitarbeit, but not to an Einsatz of another Rahmeneinsatz", async () => {
+  it("assigns, moves and returns a vehicle in the name of a Führungsassistenz, but not to an Einsatz of another Rahmeneinsatz", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Lage",
       description: null,
@@ -573,13 +572,13 @@ describe("vehicle actions", () => {
       title: "F",
       actor: "anna",
     });
-    state.token = await signInAs(db(), "carla", "mitarbeit");
+    state.token = await signInAs(db(), "carla", "fuehrungsassistenz");
     const [carla] = (
       await db().query<{ id: string }>(
         "SELECT id FROM users WHERE username = 'carla'",
       )
     ).rows;
-    await assignMember(db(), op.id, carla.id, "anna");
+    await assignAsAssistant(db(), op.id, carla.id);
 
     expect(await assignVehicleAction(deployed.id, foreign.id)).toEqual({
       error: "Einsatz nicht gefunden.",
@@ -592,7 +591,7 @@ describe("vehicle actions", () => {
     expect(await returnVehicleToPoolAction(deployed.id)).toEqual({});
     expect(
       (await listLogEntries(db(), op.id))
-        .filter((e) => e.actor === "carla")
+        .filter((e) => e.actor === "Hanna Helfer")
         .map((e) => e.kind),
     ).toEqual([
       "fahrzeug-zugewiesen",

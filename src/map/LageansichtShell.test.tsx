@@ -216,7 +216,7 @@ describe("LageansichtShell", () => {
       ).toBeNull();
     });
 
-    it("offers no „Dienst eröffnen“ unless told how (Mitarbeit)", async () => {
+    it("offers no „Dienst eröffnen“ unless told how (Führungsassistenz)", async () => {
       renderShell({ status: "planned" });
       await openMenu("desktop-header");
       await screen.findAllByRole("menuitem");
@@ -250,7 +250,7 @@ describe("LageansichtShell", () => {
       expect(onExpand).toHaveBeenCalledTimes(1);
     });
 
-    it("offers no expansion unless told how (Mitarbeit)", async () => {
+    it("offers no expansion unless told how (Führungsassistenz)", async () => {
       renderShell({ single: true });
       await openMenu("desktop-header");
       await screen.findAllByRole("menuitem");
@@ -316,33 +316,19 @@ describe("LageansichtShell", () => {
       ).not.toContain("Teilen");
     });
 
-    it("leaves out Teilen for Mitarbeit and offers Mitarbeit to Admin and Führung", async () => {
-      renderShell({
-        canShare: false,
-        members: {
-          members: [{ id: "u1", username: "carla" }],
-          assignable: [{ id: "u1", username: "carla" }],
-          onAssign: vi.fn(async () => ({})),
-          onUnassign: vi.fn(async () => ({})),
-        },
-      });
+    it("leaves out Teilen and offers no Mitarbeit dialog any more", async () => {
+      renderShell({ canShare: false });
       await openMenu(testId);
       expect(
         (await screen.findAllByRole("menuitem")).map(
           (item) => item.textContent,
         ),
       ).toEqual([
-        "Mitarbeit",
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
         "Zur allgemeinen Lagekarte",
         "Zur Lageführung",
       ]);
-      await userEvent.click(
-        screen.getByRole("menuitem", { name: "Mitarbeit" }),
-      );
-      const dialog = await screen.findByRole("dialog", { name: "Mitarbeit" });
-      expect(within(dialog).getByText("carla")).toBeInTheDocument();
     });
 
     it("offers Admin and Führung the Helfer-Registrierung", async () => {
@@ -368,7 +354,7 @@ describe("LageansichtShell", () => {
       ).toBeInTheDocument();
     });
 
-    it("leaves out Technisches Protokoll for Mitarbeit", async () => {
+    it("leaves out Technisches Protokoll for a Führungsassistenz", async () => {
       renderShell({ canShare: false, frameOperationLog: null });
       await openMenu(testId);
       expect(

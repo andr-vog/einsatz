@@ -62,7 +62,6 @@ import {
 import { liveState } from "./live-state";
 import { type MainView, MainViewBar } from "./MainViewBar";
 import { MainWindowMissing } from "./MainWindowMissing";
-import type { MemberPanelProps } from "./MemberPanel";
 import {
   closeLageansichtNotifications,
   SITUATION_MAP,
@@ -168,12 +167,10 @@ export interface SituationWorkspaceProps
     validHours: number,
   ) => Promise<CreateViewLinkResult>;
   onRevokeViewLink: (id: string) => Promise<ActionResult>;
-  /** Das technische Einsatzprotokoll; null für Mitarbeit. */
+  /** Das technische Einsatzprotokoll; null für die Führungsassistenz. */
   frameOperationLog: FrameOperationLogItem[] | null;
   /** Ansichtslinks verwalten nur Admin und Führung. */
   canShare?: boolean;
-  /** Die Zuweisung von Mitarbeit, nur für Admin und Führung. */
-  members?: MemberPanelProps | null;
   /** Registrierungs-QR und Anwesenheit der Helfer, nur für Admin und Führung. */
   registration?: RegistrationPanelProps | null;
   /** Die Einteilungstafel, nur für Admin und Führung. */
@@ -290,7 +287,6 @@ export function SituationWorkspace({
   onRevokeViewLink,
   frameOperationLog,
   canShare,
-  members,
   registration,
   assignment,
   onSetDefaultView,
@@ -669,7 +665,6 @@ export function SituationWorkspace({
       onRevokeViewLink={onRevokeViewLink}
       frameOperationLog={frameOperationLog}
       canShare={canShare}
-      members={members}
       registration={registration}
       onSetDefaultView={saveDefaultView}
       setDefaultViewDisabled={!mapShown}

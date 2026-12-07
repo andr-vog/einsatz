@@ -23,7 +23,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { assignMember } from "@/server/auth/frame-operation-members";
 import {
   insertFrameOperation,
   NO_INCIDENTS_WHILE_PLANNED,
@@ -48,7 +47,7 @@ import {
 import { NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
-import { signIn, signInAs } from "@/test/sign-in";
+import { assignAsAssistant, signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./incident-actions";
 
 const {
@@ -261,7 +260,7 @@ expectForeignObjectsRejected(
 
 describe("incident actions", () => {
   it("open, change, write to and close an Einsatz in the name of the user, telling the open views", async () => {
-    state.token = await signInAs(db(), "carla", "mitarbeit");
+    state.token = await signInAs(db(), "carla", "fuehrungsassistenz");
     const op = await insertFrameOperation(db(), {
       name: "Marathon",
       description: null,
@@ -271,7 +270,7 @@ describe("incident actions", () => {
         "SELECT id FROM users WHERE username = 'carla'",
       )
     ).rows;
-    await assignMember(db(), op.id, carla.id, "anna");
+    await assignAsAssistant(db(), op.id, carla.id);
 
     const { result, events } = await liveEventsFor(op.id, () =>
       createIncidentAction(op.id, {
@@ -287,7 +286,7 @@ describe("incident actions", () => {
     expect(incident).toMatchObject({
       number: 1,
       keyword: "RD 1",
-      openedBy: "carla",
+      openedBy: "Hanna Helfer",
     });
     expect(incident.mapSymbolId).not.toBeNull();
 
@@ -298,7 +297,7 @@ describe("incident actions", () => {
     const offline = {
       id: randomUUID(),
       recordedAt: new Date(Date.now() - 60_000).toISOString(),
-      author: "carla",
+      author: "Hanna Helfer",
     };
     expect(await addIncidentEntryAction(incident.id, ENTRY, offline)).toEqual(
       {},
@@ -313,15 +312,15 @@ describe("incident actions", () => {
         e.recordedAt?.toISOString() ?? null,
       ]),
     ).toEqual([
-      ["Gestürzt", "carla", null],
-      ["RTW vor Ort", "carla", null],
-      ["RTW vor Ort", "carla", offline.recordedAt],
+      ["Gestürzt", "Hanna Helfer", null],
+      ["RTW vor Ort", "Hanna Helfer", null],
+      ["RTW vor Ort", "Hanna Helfer", offline.recordedAt],
     ]);
     expect(await closeIncidentAction(incident.id)).toEqual({});
     expect(await getIncident(db(), incident.id)).toMatchObject({
       keyword: "RD 2",
       status: "closed",
-      closedBy: "carla",
+      closedBy: "Hanna Helfer",
     });
   });
 
@@ -353,19 +352,19 @@ describe("incident actions", () => {
     );
   });
 
-  it("puts the Einsatzstelle at a position when editing (also Mitarbeit)", async () => {
+  it("puts the Einsatzstelle at a position when editing (also a Führungsassistenz)", async () => {
     await actAs("fuehrung");
     const op = await insertFrameOperation(db(), {
       name: "Marathon",
       description: null,
     });
-    state.token = await signInAs(db(), "carla", "mitarbeit");
+    state.token = await signInAs(db(), "carla", "fuehrungsassistenz");
     const [carla] = (
       await db().query<{ id: string }>(
         "SELECT id FROM users WHERE username = 'carla'",
       )
     ).rows;
-    await assignMember(db(), op.id, carla.id, "anna");
+    await assignAsAssistant(db(), op.id, carla.id);
     expect(
       await createIncidentAction(op.id, {
         ...INPUT,
@@ -497,13 +496,13 @@ describe("incident actions", () => {
     });
     await closeIncident(db(), { id: incident.id, actor: "anna" });
 
-    state.token = await signInAs(db(), "carla", "mitarbeit");
+    state.token = await signInAs(db(), "carla", "fuehrungsassistenz");
     const [carla] = (
       await db().query<{ id: string }>(
         "SELECT id FROM users WHERE username = 'carla'",
       )
     ).rows;
-    await assignMember(db(), op.id, carla.id, "anna");
+    await assignAsAssistant(db(), op.id, carla.id);
     await expect(reopenIncidentAction(incident.id)).rejects.toMatchObject({
       redirectTo: "/uebersicht",
     });
@@ -516,7 +515,7 @@ describe("incident actions", () => {
     });
   });
 
-  it("refuses Mitarbeit an Einsatz of a Rahmeneinsatz it is not assigned to", async () => {
+  it("refuses a Führungsassistenz an Einsatz of another Rahmeneinsatz", async () => {
     const op = await insertFrameOperation(db(), {
       name: "Marathon",
       description: null,
@@ -526,7 +525,7 @@ describe("incident actions", () => {
       title: "Läufer",
       actor: "anna",
     });
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
 
     for (const call of [
       () => updateIncidentAction(incident.id, INPUT),
@@ -557,13 +556,13 @@ describe("incident actions", () => {
     );
     const input = { ...INPUT, title: "Läufer", mapSymbolId: null };
 
-    state.token = await signInAs(db(), "carla", "mitarbeit");
+    state.token = await signInAs(db(), "carla", "fuehrungsassistenz");
     const [carla] = (
       await db().query<{ id: string }>(
         "SELECT id FROM users WHERE username = 'carla'",
       )
     ).rows;
-    await assignMember(db(), op.id, carla.id, "anna");
+    await assignAsAssistant(db(), op.id, carla.id);
     expect(await updateIncidentAction(incident.id, input)).toEqual({
       error:
         "Ein Kartenzeichen mit Traccar-Gerät dürfen nur Führung und Admin löschen.",

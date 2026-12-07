@@ -11,7 +11,10 @@ async function account(
   username: string,
   role: Role,
 ): Promise<AuthenticatedUser> {
-  return insertUser(db, { username, passwordHash: "h", role });
+  return {
+    ...(await insertUser(db, { username, passwordHash: "h", role })),
+    role,
+  };
 }
 
 /** Ein Passkey-Eintrag; für diese Hinweise zählt nur, dass es ihn gibt. */
@@ -42,7 +45,7 @@ describe("admin notices", () => {
     const db = await freshDb();
     const admin = await account(db, "anna", "admin");
     await withPasskey(db, admin);
-    await account(db, "bernd", "mitarbeit");
+    await account(db, "bernd", "fuehrung");
     await account(db, "carla", "fuehrung");
     const now = new Date();
     await lock(db, "bernd", now);
@@ -77,7 +80,7 @@ describe("admin notices", () => {
     const db = await freshDb();
     const admin = await account(db, "anna", "admin");
     await withPasskey(db, admin);
-    const el = await account(db, "el-nord", "einsatzleiter_mobil");
+    const el = await account(db, "elw-anzeige", "funktion");
     await db.query(
       `INSERT INTO passkey_setup_links (token_hash, user_id, created_by, expires_at, used_at)
        VALUES ('h', $1, 'anna', now() + interval '1 hour', now())`,
@@ -85,7 +88,7 @@ describe("admin notices", () => {
     );
 
     expect((await adminNotices(db, admin))?.setupLinksUsed).toEqual([
-      { username: "el-nord", usedAt: expect.any(Date) },
+      { username: "elw-anzeige", usedAt: expect.any(Date) },
     ]);
   });
 });

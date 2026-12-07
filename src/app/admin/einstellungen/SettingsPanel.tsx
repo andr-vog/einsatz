@@ -36,9 +36,10 @@ export function SettingsPanel({
           }}
         />
         <Text size="sm" c="dimmed">
-          Für Admin und Führung ist sie immer Pflicht. Eingeschaltet gilt sie
-          auch für Mitarbeit: Wer noch keinen zweiten Faktor hat, richtet ihn
-          bei der nächsten Anmeldung ein. Laufende Sitzungen bleiben bestehen.
+          Für Admin und Führung ist sie immer Pflicht. Helfer brauchen den
+          zweiten Faktor nur für das, was ihn verlangt (etwa Patientenprotokolle
+          lesen), Funktionskonten melden sich per Passkey an. Der Schalter wirkt
+          damit derzeit auf keine Rolle.
         </Text>
         <ErrorAlert
           error={saving.error}

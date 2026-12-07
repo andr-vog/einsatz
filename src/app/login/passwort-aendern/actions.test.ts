@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
 
 import { createAccount } from "@/server/auth/account-admin";
 import { createChallenge, findChallenge } from "@/server/auth/login-challenges";
-import { verifyPassword } from "@/server/auth/password";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { findUserById, type Role } from "@/server/auth/users";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
@@ -44,7 +44,7 @@ import {
   rejects,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
-import { signIn } from "@/test/sign-in";
+import { insertHelferUser, signIn } from "@/test/sign-in";
 import { enableTotp } from "@/test/totp";
 import { LOGIN_EXPIRED } from "../login-messages";
 import * as actions from "./actions";
@@ -93,12 +93,25 @@ expectBadCallsRejected(
 );
 
 describe("replaceStartPasswordAction", () => {
+  /** Ein Helfer hat keine Pflicht zum zweiten Faktor. */
+  async function anAccount(role: Role): Promise<{ id: string }> {
+    if (role !== "helfer") {
+      return createAccount(db(), { username: "anna", password: START, role });
+    }
+    const helfer = await insertHelferUser(
+      db(),
+      "anna",
+      await hashPassword(START),
+    );
+    await db().query(
+      "UPDATE users SET password_change_required = true WHERE id = $1",
+      [helfer.id],
+    );
+    return helfer;
+  }
+
   async function atTheChange(role: Role) {
-    const user = await createAccount(db(), {
-      username: "anna",
-      password: START,
-      role,
-    });
+    const user = await anAccount(role);
     state.cookieJar.set("einsatz_login", {
       value: await createChallenge(db(), user.id, "passwort-aendern"),
     });
@@ -113,7 +126,7 @@ describe("replaceStartPasswordAction", () => {
   };
 
   it("sets the own password and signs in an account without a second factor", async () => {
-    const anna = await atTheChange("mitarbeit");
+    const anna = await atTheChange("helfer");
 
     expect(await submit(OWN)).toMatchObject({ redirectTo: "/" });
 
@@ -176,7 +189,7 @@ describe("replaceStartPasswordAction", () => {
   ])(
     "refuses %s and keeps the start password",
     async (_, password, repeat, error) => {
-      const anna = await atTheChange("mitarbeit");
+      const anna = await atTheChange("helfer");
 
       expect(await submit(password, repeat)).toEqual({ error });
 
@@ -188,11 +201,7 @@ describe("replaceStartPasswordAction", () => {
   );
 
   it("refuses a Vor-Anmeldung for another step", async () => {
-    const anna = await createAccount(db(), {
-      username: "anna",
-      password: START,
-      role: "mitarbeit",
-    });
+    const anna = await anAccount("helfer");
     state.cookieJar.set("einsatz_login", {
       value: await createChallenge(db(), anna.id, "zweiter-faktor"),
     });
@@ -201,7 +210,7 @@ describe("replaceStartPasswordAction", () => {
   });
 
   it("refuses while the account is locked, sending back to the login", async () => {
-    await atTheChange("mitarbeit");
+    await atTheChange("helfer");
     await db().query(
       "INSERT INTO login_locks (username_lower, locked_until) VALUES ('anna', now() + interval '10 minutes')",
     );

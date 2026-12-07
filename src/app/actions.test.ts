@@ -151,8 +151,8 @@ expectBadCallsRejected(
 );
 
 describe("geocodeAddressAction", () => {
-  it("finds the address Photon finds, also for Mitarbeit", async () => {
-    await actAs("mitarbeit");
+  it("finds the address Photon finds, also for a Führungsassistenz", async () => {
+    await actAs("fuehrungsassistenz");
 
     expect(await geocodeAddressAction("Steinheim")).toEqual([
       { label: "Steinheim", lat: 48.96, lng: 9.28 },
@@ -175,8 +175,8 @@ describe("geocodeAddressAction", () => {
 });
 
 describe("what3wordsAtAction", () => {
-  it("gives the three words of a point, also for Mitarbeit", async () => {
-    await actAs("mitarbeit");
+  it("gives the three words of a point, also for a Führungsassistenz", async () => {
+    await actAs("fuehrungsassistenz");
 
     expect(await what3wordsAtAction(STEINHEIM)).toEqual(SQUARE);
     expect(state.w3wCalls).toEqual([STEINHEIM]);
@@ -185,7 +185,7 @@ describe("what3wordsAtAction", () => {
 
 describe("what3wordsPositionAction", () => {
   it("gives the point of three words", async () => {
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
 
     expect(
       await what3wordsPositionAction("gefüllt.kleiner.nachmittag"),
@@ -195,7 +195,7 @@ describe("what3wordsPositionAction", () => {
 
 describe("nearestAddressAction", () => {
   it("gives the nearest address of a point", async () => {
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
 
     expect(await nearestAddressAction(STEINHEIM)).toEqual({
       label: "Marktplatz, Steinheim",

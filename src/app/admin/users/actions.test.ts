@@ -90,16 +90,16 @@ expectBadCallsRejected(
       rejects(
         "a Nutzername as a number",
         "Der Nutzername muss Text sein.",
-        () => createAccountAction(7 as Bad, NEW_PASSWORD, "mitarbeit"),
+        () => createAccountAction(7 as Bad, NEW_PASSWORD, "fuehrung"),
       ),
       rejects("a Nutzername of 201", tooLong("Der Nutzername", "200"), () =>
-        createAccountAction(text(201), NEW_PASSWORD, "mitarbeit"),
+        createAccountAction(text(201), NEW_PASSWORD, "fuehrung"),
       ),
       rejects("a password of null", NOT_TEXT, () =>
-        createAccountAction("anna", null as Bad, "mitarbeit"),
+        createAccountAction("anna", null as Bad, "fuehrung"),
       ),
       rejects("a password as a number", NOT_TEXT, () =>
-        createAccountAction("anna", 7 as Bad, "mitarbeit"),
+        createAccountAction("anna", 7 as Bad, "fuehrung"),
       ),
       rejects('the role "root"', "Unbekannte Rolle.", () =>
         createAccountAction("anna", NEW_PASSWORD, "root" as Bad),
@@ -118,7 +118,7 @@ expectBadCallsRejected(
       ),
       rejects(
         "a Führung account",
-        "Nur Konten mit der Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
+        "Nur Konten mit der alten Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
         (f) =>
           actions.convertToHelferAction(f.userId, {
             firstName: "A",
@@ -169,7 +169,7 @@ expectBadCallsRejected(
       ),
       rejects(
         "an account of another role",
-        "Einrichtungslinks gibt es nur für Funktionskonten und die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
+        "Einrichtungslinks gibt es nur für Funktionskonten; alle anderen legen Passkeys auf ihrer Kontoseite an.",
         (f) => actions.createSetupLinkAction(f.userId),
       ),
     ],
@@ -215,7 +215,7 @@ expectBadCallsRejected(
 );
 
 describe("createAccountAction", () => {
-  it.each(["admin", "fuehrung", "mitarbeit"] as const)(
+  it.each(["admin", "fuehrung"] as const)(
     "creates an account with the role %s",
     async (role) => {
       expect(await createAccountAction("bob", PASSWORD, role)).toEqual({});
@@ -225,11 +225,9 @@ describe("createAccountAction", () => {
   );
 });
 
-describe("Einsatzleiter mobil", () => {
+describe("a Funktionskonto", () => {
   it("is created without a start password and gets a setup link", async () => {
-    expect(await createAccountAction("el", "", "einsatzleiter_mobil")).toEqual(
-      {},
-    );
+    expect(await createAccountAction("el", "", "funktion")).toEqual({});
     const el = await findUserByUsername(db, "el");
     const link = await actions.createSetupLinkAction(el!.id);
     expect(link).toEqual({
@@ -241,7 +239,7 @@ describe("Einsatzleiter mobil", () => {
 
 describe("removePasskeyAction", () => {
   it("removes another account's passkey in the admin's name", async () => {
-    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    await createAccountAction("bob", PASSWORD, "fuehrung");
     const bob = (await findUserByUsername(db, "bob"))!;
     const passkey = await enrollPasskey(db, bob);
 
@@ -278,7 +276,7 @@ describe("the admin's own account", () => {
 
 describe("setAccountActiveAction", () => {
   it("deactivates and reactivates an account in the admin's name", async () => {
-    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    await createAccountAction("bob", PASSWORD, "fuehrung");
     const bob = await findUserByUsername(db, "bob");
 
     expect(await setAccountActiveAction(bob!.id, false)).toEqual({});
@@ -292,7 +290,7 @@ describe("setAccountActiveAction", () => {
 
 describe("deleteAccountAction", () => {
   it("deletes a deactivated account in the admin's name, and refuses an active one", async () => {
-    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    await createAccountAction("bob", PASSWORD, "fuehrung");
     const bob = (await findUserByUsername(db, "bob"))!;
 
     expect(await actions.deleteAccountAction(bob.id)).toEqual({
@@ -306,7 +304,7 @@ describe("deleteAccountAction", () => {
 
 describe("unlockAccountAction", () => {
   it("lifts the lock of another account in the admin's name", async () => {
-    await createAccountAction("bob", PASSWORD, "mitarbeit");
+    await createAccountAction("bob", PASSWORD, "fuehrung");
     const bob = await findUserByUsername(db, "bob");
     await db.query(
       "INSERT INTO login_locks (username_lower, locked_until) VALUES ('bob', now() + interval '10 minutes')",

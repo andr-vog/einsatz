@@ -13,7 +13,7 @@ import { StartPage } from "../StartPage";
 
 /**
  * Die Übersicht: Einsatz anlegen, Dienst vorbereiten, Rahmeneinsätze und
- * was gerade läuft oder vorbereitet ist (Mitarbeit nur Zugewiesenes).
+ * was gerade läuft oder vorbereitet ist (Führungsassistenz nur das ihrer Einteilung).
  * Gestartet wird auf der Lagekarte (`/`); von dort geht es hierher.
  */
 export default async function Uebersicht() {

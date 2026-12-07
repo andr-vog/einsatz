@@ -234,7 +234,10 @@ describe("migrate", () => {
       );
     }
 
-    await migrate(db);
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "092_legacy_roles.sql"),
+    );
 
     const { rows } = await db.query<{ token_hash: string }>(
       "SELECT token_hash FROM sessions",
@@ -360,7 +363,6 @@ describe("migrate", () => {
       "view_links",
       "stations",
       "frame_operation_log",
-      "frame_operation_members",
       "frame_operation_vehicles",
     ]) {
       const { rows } = await db.query<{ id: string }>(
@@ -1587,5 +1589,97 @@ describe("exercises (Migration 076)", () => {
         )
       ).rows,
     ).toEqual([{ n: 1 }]);
+  });
+});
+
+describe("legacy roles (Migration 092)", () => {
+  it("deactivates the active accounts of Mitarbeit and Einsatzleiter mobil, ends their sessions and notes each in the Systemprotokoll", async () => {
+    const db = await emptyDb();
+    await migrate(
+      db,
+      loadMigrations().filter((m) => m.name < "092_legacy_roles.sql"),
+    );
+    for (const [id, username, role, deactivated] of [
+      ["00000000-0000-0000-0000-000000000001", "anna", "admin", false],
+      ["00000000-0000-0000-0000-000000000002", "mia", "mitarbeit", false],
+      [
+        "00000000-0000-0000-0000-000000000003",
+        "elmo",
+        "einsatzleiter_mobil",
+        false,
+      ],
+      ["00000000-0000-0000-0000-000000000004", "otto", "mitarbeit", true],
+    ] as const) {
+      await db.query(
+        `INSERT INTO users (id, username, password_hash, role, deactivated_at)
+         VALUES ($1, $2, 'x', $3, $4)`,
+        [id, username, role, deactivated ? new Date("2026-12-01") : null],
+      );
+      await db.query(
+        `INSERT INTO sessions (token_hash, user_id, expires_at)
+         VALUES ($1, $2, now() + interval '1 hour')`,
+        [`hash-${username}`, id],
+      );
+    }
+
+    await migrate(db);
+
+    const { rows: users } = await db.query<{
+      username: string;
+      role: string;
+      active: boolean;
+    }>(
+      "SELECT username, role, deactivated_at IS NULL AS active FROM users ORDER BY username",
+    );
+    expect(users).toEqual([
+      { username: "anna", role: "admin", active: true },
+      { username: "elmo", role: "einsatzleiter_mobil", active: false },
+      { username: "mia", role: "mitarbeit", active: false },
+      { username: "otto", role: "mitarbeit", active: false },
+    ]);
+    const { rows: sessions } = await db.query<{ token_hash: string }>(
+      "SELECT token_hash FROM sessions ORDER BY token_hash",
+    );
+    expect(sessions.map((s) => s.token_hash)).toEqual(["hash-anna"]);
+    const { rows: log } = await db.query<{ kind: string; text: string }>(
+      "SELECT kind, text FROM system_log ORDER BY text",
+    );
+    expect(log).toEqual([
+      {
+        kind: "nutzer-deaktiviert",
+        text: "Nutzer „elmo“ deaktiviert: Die Rolle Einsatzleiter mobil gibt es nicht mehr; als Helfer umwandeln",
+      },
+      {
+        kind: "nutzer-deaktiviert",
+        text: "Nutzer „mia“ deaktiviert: Die Rolle Mitarbeit gibt es nicht mehr; als Helfer umwandeln",
+      },
+    ]);
+  });
+
+  it("keeps the old roles only on deactivated accounts", async () => {
+    const db = await freshDb();
+    await expect(
+      db.query(
+        "INSERT INTO users (id, username, password_hash, role) VALUES ($1, 'neu', 'x', 'mitarbeit')",
+        [randomUUID()],
+      ),
+    ).rejects.toThrow(/users_role_check/);
+    const id = randomUUID();
+    await db.query(
+      `INSERT INTO users (id, username, password_hash, role, deactivated_at)
+       VALUES ($1, 'alt', 'x', 'einsatzleiter_mobil', now())`,
+      [id],
+    );
+    await expect(
+      db.query("UPDATE users SET deactivated_at = NULL WHERE id = $1", [id]),
+    ).rejects.toThrow(/users_role_check/);
+  });
+
+  it("drops the Zuweisung of Mitarbeit", async () => {
+    const db = await freshDb();
+    const { rows } = await db.query<{ t: string | null }>(
+      "SELECT to_regclass('frame_operation_members')::text AS t",
+    );
+    expect(rows).toEqual([{ t: null }]);
   });
 });

@@ -55,14 +55,14 @@ expectPublicPage(PasskeySetupPage, {
 describe("passkey setup page", () => {
   it("names the account a valid link belongs to", async () => {
     const el = await insertUser(db, {
-      username: "el-nord",
+      username: "elw-anzeige",
       passwordHash: await hashPassword("niemand-kennt-es"),
-      role: "einsatzleiter_mobil",
+      role: "funktion",
     });
     const { token } = await createSetupLink(db, el.id, "chef");
     const page = await open(token);
     expect(page.props.children.props).toMatchObject({
-      username: "el-nord",
+      username: "elw-anzeige",
       available: true,
     });
   });

@@ -100,7 +100,7 @@ describe("GET /rahmeneinsaetze/[id]/spuren/gpx", () => {
 
   it("is only for Führung and Admin", async () => {
     const op = await withTrack();
-    state.token = await signIn(db(), "mitarbeit");
+    state.token = await signIn(db(), "fuehrungsassistenz");
 
     await expect(get(op.id)).rejects.toMatchObject({
       redirectTo: expect.any(String),

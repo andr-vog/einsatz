@@ -7,7 +7,6 @@ import {
   setRole,
 } from "@/server/auth/account-admin";
 import { lockedUntil, unlockAccountByName } from "@/server/auth/account-lock";
-import { assignMember } from "@/server/auth/frame-operation-members";
 import {
   attemptLogin,
   completeLogin,
@@ -18,7 +17,7 @@ import {
   deleteChallenge,
   findConfirmedEnrollment,
 } from "@/server/auth/login-challenges";
-import { verifyPassword } from "@/server/auth/password";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { LoginRateLimiter } from "@/server/auth/rate-limit";
 import { deleteSession } from "@/server/auth/sessions";
 import {
@@ -32,6 +31,7 @@ import {
   keepPasswordAsOwn,
   type Role,
   type User,
+  updateUserPasswordHash,
 } from "@/server/auth/users";
 import type { Db, Queryable } from "@/server/db/db";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
@@ -39,11 +39,14 @@ import {
   type FrameOperation,
   listFrameOperations,
 } from "@/server/frame-operations/frame-operations";
+import { assign } from "@/server/helfer/assignments";
+import { insertHelfer, setHelferActive } from "@/server/helfer/helfer";
 import {
   closeIncident,
   createIncident,
   type Incident,
 } from "@/server/incidents/incidents";
+import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import {
   assignVehicle,
@@ -69,8 +72,19 @@ export const DEV_FRAME_OPERATION_NAME = "Übung Dev";
 export const DEV_ACCOUNTS = [
   { key: "admin", username: "admin@dev.local", role: "admin" },
   { key: "fuehrung", username: "fuehrung@dev.local", role: "fuehrung" },
-  { key: "mitarbeit", username: "mitarbeit@dev.local", role: "mitarbeit" },
 ] as const satisfies readonly { key: string; username: string; role: Role }[];
+
+/**
+ * Ein Helfer der Gliederung „OV Dev“ (Kürzel DEV), in „Übung Dev“ als
+ * Führungsassistenz eingeteilt: arbeitet im ELW mit, wie früher die Rolle
+ * Mitarbeit (Spezifikation 24).
+ */
+export const DEV_HELFER = {
+  firstName: "Mia",
+  lastName: "Mitarbeit",
+  username: "DEVMiaMitarbeit",
+  unit: { name: "OV Dev", kind: "ortsverein", abbreviation: "DEV" },
+} as const;
 
 export type DevAccountKey = (typeof DEV_ACCOUNTS)[number]["key"];
 
@@ -231,11 +245,71 @@ export async function devSeed(
     if (spec.role === "admin") admin = user;
     users[spec.key] = user;
   }
+  const helfer = await ensureDevHelfer(
+    db,
+    config.password,
+    users.admin.username,
+    report,
+  );
   for (const spec of DEV_ACCOUNTS) {
     await signInAndOut(db, spec.key, users[spec.key], config, report);
   }
-  await ensureFrameOperation(db, users, report);
+  await signInAndOut(db, null, helfer, config, report);
+  await ensureFrameOperation(db, users, helfer, report);
   return report;
+}
+
+/**
+ * Legt {@link DEV_HELFER} samt Gliederung an oder bringt ihn auf Passwort und
+ * Aktivität, wie {@link ensureAccount} die Testkonten.
+ */
+async function ensureDevHelfer(
+  db: Db,
+  password: string,
+  actor: string,
+  report: string[],
+): Promise<User> {
+  const { rows: units } = await db.query<{ id: string }>(
+    "SELECT id FROM organizational_units WHERE abbreviation = $1",
+    [DEV_HELFER.unit.abbreviation],
+  );
+  const unitId =
+    units[0]?.id ??
+    (await createOrganizationalUnit(db, { ...DEV_HELFER.unit }, actor)).id;
+  const existing = await findUserByUsername(db, DEV_HELFER.username);
+  if (!existing) {
+    const passwordHash = await hashPassword(password);
+    await db.transaction((tx) =>
+      insertHelfer(
+        tx,
+        {
+          firstName: DEV_HELFER.firstName,
+          lastName: DEV_HELFER.lastName,
+          organizationalUnitId: unitId,
+          email: null,
+        },
+        { actor, passwordHash, logText: "für die Entwicklung angelegt" },
+      ),
+    );
+    report.push(`Helfer ${DEV_HELFER.username} angelegt.`);
+  } else {
+    if (!existing.active) {
+      await setHelferActive(db, existing.id, true, actor);
+      report.push(`Helfer ${DEV_HELFER.username} reaktiviert.`);
+    }
+    if (!(await verifyPassword(password, existing.passwordHash))) {
+      await updateUserPasswordHash(
+        db,
+        existing.id,
+        await hashPassword(password),
+        false,
+      );
+      report.push(`Passwort von ${DEV_HELFER.username} zurückgesetzt.`);
+    }
+  }
+  const found = await findUserByUsername(db, DEV_HELFER.username);
+  if (!found) throw new Error(`Helfer ${DEV_HELFER.username} fehlt.`);
+  return found;
 }
 
 async function ensureAccount(
@@ -286,7 +360,7 @@ async function ensureAccount(
  */
 async function signInAndOut(
   db: Db,
-  key: DevAccountKey,
+  key: DevAccountKey | null,
   user: User,
   config: { password: string; totpSecret: string },
   report: string[],
@@ -303,7 +377,7 @@ async function signInAndOut(
     throw new Error(`Anmeldung von ${user.username} fehlgeschlagen.`);
   }
   let session: { token: string };
-  if (await hasTotp(db, user.id)) {
+  if (key && (await hasTotp(db, user.id))) {
     const challenge = await createChallenge(db, user.id, "zweiter-faktor");
     const code = await devTotpCode(db, key, config.totpSecret);
     const result = await verifySecondFactor(
@@ -318,8 +392,8 @@ async function signInAndOut(
         `Der zweite Faktor von ${user.username} passt nicht zu DEV_SEED_TOTP_SECRET. Die Zwei-Faktor-Anmeldung des Kontos in der Nutzerverwaltung zurücksetzen und npm run dev:seed erneut ausführen.`,
       );
     }
-    session = await completeLogin(db, user, SEED_IP, result.method);
-  } else if (await twoFactorRequired(db, user.role)) {
+    session = await completeLogin(db, attempt.user, SEED_IP, result.method);
+  } else if (await twoFactorRequired(db, attempt.user.role)) {
     const challenge = await createChallenge(db, user.id, "einrichtung");
     await pendingTotpEnrollment(
       db,
@@ -334,10 +408,15 @@ async function signInAndOut(
       throw new Error(`TOTP für ${user.username} nicht eingerichtet.`);
     }
     await deleteChallenge(db, challenge);
-    session = await completeLogin(db, user, SEED_IP, "Passwort und TOTP");
+    session = await completeLogin(
+      db,
+      attempt.user,
+      SEED_IP,
+      "Passwort und TOTP",
+    );
     report.push(`TOTP für ${user.username} eingerichtet.`);
   } else {
-    session = await completeLogin(db, user, SEED_IP, "Passwort");
+    session = await completeLogin(db, attempt.user, SEED_IP, "Passwort");
   }
   await deleteSession(db, session.token);
 }
@@ -351,6 +430,7 @@ const SITE_OFFSETS = [
 async function ensureFrameOperation(
   db: Db,
   users: Record<DevAccountKey, User>,
+  helfer: User,
   report: string[],
 ): Promise<void> {
   const actor = users.fuehrung.username;
@@ -396,7 +476,26 @@ async function ensureFrameOperation(
       `Rahmeneinsatz „${DEV_FRAME_OPERATION_NAME}“ mit 3 Fahrzeugen und 3 Einsätzen (unerledigt, laufend, abgeschlossen) angelegt.`,
     );
   }
-  await assignMember(db, operation.id, users.mitarbeit.id, actor);
+  const { rows: assigned } = await db.query(
+    `SELECT 1 FROM assignments
+      WHERE frame_operation_id = $1 AND user_id = $2 AND ended_at IS NULL`,
+    [operation.id, helfer.id],
+  );
+  if (assigned.length === 0) {
+    await assign(
+      db,
+      operation.id,
+      {
+        userId: helfer.id,
+        target: { place: "fuehrung" },
+        function: "fuehrungsassistenz",
+      },
+      actor,
+    );
+    report.push(
+      `${DEV_HELFER.username} in „${DEV_FRAME_OPERATION_NAME}“ als Führungsassistenz eingeteilt.`,
+    );
+  }
 }
 
 const DEV_VEHICLES = [

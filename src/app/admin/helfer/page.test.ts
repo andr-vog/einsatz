@@ -84,3 +84,25 @@ describe("HelferPage", () => {
     expect(props.units.map((u) => u.abbreviation)).toEqual(["STM"]);
   });
 });
+
+/** Alle `href` im Elementbaum der Seite (ohne zu rendern). */
+function hrefsIn(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(hrefsIn);
+  if (!node || typeof node !== "object") return [];
+  const props = (node as { props?: { href?: unknown; children?: unknown } })
+    .props;
+  if (!props) return [];
+  return [
+    ...(typeof props.href === "string" ? [props.href] : []),
+    ...hrefsIn(props.children),
+  ];
+}
+
+describe("HelferPage links", () => {
+  it("points an admin to the Nutzerverwaltung, not the Führung", async () => {
+    await actAs("admin");
+    expect(hrefsIn(await HelferPage())).toContain("/admin/users");
+    await actAs("fuehrung");
+    expect(hrefsIn(await HelferPage())).not.toContain("/admin/users");
+  });
+});

@@ -61,7 +61,7 @@ describe("account page", () => {
     expect(screen.getByText(/Noch keine Tablet-PIN gesetzt/)).toBeVisible();
   });
 
-  it("leads Admin and Führung to Mein Dienst for the Benachrichtigungen, but not Mitarbeit", async () => {
+  it("leads Admin and Führung to Mein Dienst for the Benachrichtigungen; a Helfer comes from there", async () => {
     for (const role of ["admin", "fuehrung"] as const) {
       await actAs(role);
       const { unmount } = render(await AccountPage());
@@ -72,9 +72,11 @@ describe("account page", () => {
       ).toHaveAttribute("href", "/h");
       unmount();
     }
-    await actAs("mitarbeit");
+    await actAs("fuehrungsassistenz");
     render(await AccountPage());
-    expect(screen.queryByRole("link", { name: /Mein Dienst/ })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: /Mein Dienst: deine Einteilung/ }),
+    ).toBeNull();
   });
 
   it("offers to log out everywhere else", async () => {
@@ -101,7 +103,7 @@ describe("account page for Helfer", () => {
 describe("passkeys on the account page", () => {
   it("lists the account's own passkeys only", async () => {
     await actAs("fuehrung");
-    const other = await signIn(db, "mitarbeit");
+    const other = await signIn(db, "fuehrungsassistenz");
     for (const [token, name] of [
       [state.token ?? "", "Eigenes iPhone"],
       [other, "Fremder Laptop"],
