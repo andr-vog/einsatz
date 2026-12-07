@@ -2,6 +2,7 @@
 
 import type { ActionResult } from "@/app/action-result";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
+import { actorName } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import { frameOperationOfStation } from "@/server/frame-operations/frame-operation-of";
 import {
@@ -26,7 +27,7 @@ export async function createRoomCodeAction(
   const { error } = await changeFrameOperation(async () => {
     const result = await createRoomCode(getDb(), {
       stationId,
-      actor: user.username,
+      actor: actorName(user),
     });
     created = result;
     return result.frameOperationId;
@@ -44,7 +45,7 @@ export async function signOutRoomDevicesAction(
     frameOperationOfStation(stationId),
   );
   const { error } = await changeFrameOperation(() =>
-    signOutRoomDevices(getDb(), { stationId, actor: user.username }),
+    signOutRoomDevices(getDb(), { stationId, actor: actorName(user) }),
   );
   return error === undefined ? {} : { error };
 }

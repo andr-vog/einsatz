@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Queryable } from "@/server/db/db";
+import { helferDisplayName } from "@/server/helfer/helfer-names";
 import { forgetDevicesOfUser } from "./known-devices";
 import { deleteChallengesForUser } from "./login-challenges";
 import type { AuthenticatedUser, Role } from "./users";
@@ -167,6 +168,9 @@ interface JoinedRow {
   id: string;
   username: string;
   role: Role;
+  first_name: string | null;
+  last_name: string | null;
+  abbreviation: string | null;
 }
 
 /**
@@ -182,15 +186,30 @@ export async function findUserBySessionToken(
   now: Date = new Date(),
 ): Promise<AuthenticatedUser | null> {
   const { rows } = await db.query<JoinedRow>(
-    `SELECT u.id, u.username, u.role
+    `SELECT u.id, u.username, u.role, u.first_name, u.last_name,
+            o.abbreviation
        FROM sessions s
        JOIN users u ON u.id = s.user_id
+       LEFT JOIN organizational_units o ON o.id = u.organizational_unit_id
       WHERE s.token_hash = $1 AND s.expires_at > $2 AND s.last_seen_at > $3
         AND u.deactivated_at IS NULL`,
     [hashSessionToken(token), now.toISOString(), idleCutoff(now).toISOString()],
   );
   const row = rows[0];
-  return row ? { id: row.id, username: row.username, role: row.role } : null;
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    role: row.role,
+    displayName:
+      row.first_name && row.last_name
+        ? helferDisplayName({
+            firstName: row.first_name,
+            lastName: row.last_name,
+            abbreviation: row.abbreviation,
+          })
+        : row.username,
+  };
 }
 
 /** Wer zuletzt vor diesem Zeitpunkt genutzt wurde, ist zu lange ungenutzt. */

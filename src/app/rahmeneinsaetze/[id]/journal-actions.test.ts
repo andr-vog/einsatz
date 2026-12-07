@@ -54,6 +54,7 @@ import {
   type JournalAndStrength,
 } from "@/test/frame-operation-fixture";
 import { liveEventsFor } from "@/test/live-events";
+import { aLeadAccount } from "@/test/patient-device";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./journal-actions";
 
@@ -143,6 +144,29 @@ describe("journal actions", () => {
       }),
     ]);
     expect(events).toBe(1);
+  });
+
+  it("names a Helfer in the Führung as „Lea Lang (STM)“, not by its username", async () => {
+    const op = await aFrameOperation();
+    const lead = await aLeadAccount(db(), op.id, "fuehrungsassistenz");
+    await db().query(
+      `UPDATE organizational_units SET abbreviation = 'STM'
+        WHERE id = (SELECT organizational_unit_id FROM users WHERE id = $1)`,
+      [lead.userId],
+    );
+    state.token = lead.token;
+
+    expect(
+      await addJournalEntryAction(op.id, ENTRY, {
+        id: randomUUID(),
+        recordedAt: null,
+        author: "Lea Lang (STM)",
+      }),
+    ).toEqual({});
+
+    expect(await listEntries(db(), op.id)).toEqual([
+      expect.objectContaining({ author: "Lea Lang (STM)" }),
+    ]);
   });
 
   it("takes an entry written offline once, with the time it was recorded", async () => {

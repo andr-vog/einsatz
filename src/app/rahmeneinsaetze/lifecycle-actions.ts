@@ -8,6 +8,7 @@ import {
   sendArchiveMail,
 } from "@/server/archive/archive-mail";
 import { ARCHIVE_FAILED, createArchive } from "@/server/archive/archives";
+import { actorName } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { changePlannedStart } from "@/server/frame-operations/create-frame-operation";
 import {
@@ -130,7 +131,7 @@ async function changeStatus(
       whenClosed: true,
     },
     async (db, user) => {
-      await change(db, frameOperationId, user.username);
+      await change(db, frameOperationId, actorName(user));
       return frameOperationId;
     },
     fallback,

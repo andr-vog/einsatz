@@ -3,6 +3,7 @@
 import type { ActionResult } from "@/app/action-result";
 import type { SymbolComposition } from "@/map/composition";
 import { hasRight } from "@/server/auth/permissions";
+import { actorName } from "@/server/auth/users";
 import {
   createMapSymbol,
   deleteMapSymbol,
@@ -66,7 +67,7 @@ export async function deleteMapSymbolAction(
         db,
         frameOperationId,
         id,
-        user.username,
+        actorName(user),
         hasRight(user.role, "einsätze-führen"),
       );
       return frameOperationId;

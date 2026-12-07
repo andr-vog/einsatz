@@ -26,6 +26,7 @@ import {
   listMembers,
 } from "@/server/auth/frame-operation-members";
 import { hasRight, mayInFrameOperation } from "@/server/auth/permissions";
+import { actorName } from "@/server/auth/users";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
@@ -529,7 +530,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
           ? setPlannedStartAction.bind(null, frameOperation.id)
           : null
       }
-      currentUsername={user.username}
+      currentUsername={actorName(user)}
       staging={
         rooms.length > 0
           ? {

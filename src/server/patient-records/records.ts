@@ -26,7 +26,11 @@ import type {
   TemplateContent,
   TemplateCustomItem,
 } from "@/patient-records/template";
-import type { AuthenticatedUser, Role } from "@/server/auth/users";
+import {
+  type AuthenticatedUser,
+  actorName,
+  type Role,
+} from "@/server/auth/users";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { closeIncident } from "@/server/incidents/incidents";
@@ -835,7 +839,7 @@ export interface RecordDetail extends RecordSummary {
 function readerOf(viewer: RecordViewer) {
   if (viewer.kind === "user") {
     return {
-      name: viewer.user.username,
+      name: actorName(viewer.user),
       userId: viewer.user.id,
       device: viewer.browser,
     };

@@ -16,7 +16,18 @@ export interface AuthenticatedUser {
   id: string;
   username: string;
   role: Role;
+  /**
+   * Wie die Person in ETB und Protokollen heißt (Spezifikation 24): „Stefan
+   * Koch (GRO)“; ohne hinterlegten Namen der Nutzername. Nur die angemeldete
+   * Sitzung kennt ihn ({@link actorName}).
+   */
+  displayName?: string;
 }
+
+/** Der Urheber, unter dem eine Änderung festgehalten wird: der angezeigte Name. */
+export const actorName = (
+  user: Pick<AuthenticatedUser, "username" | "displayName">,
+): string => user.displayName ?? user.username;
 
 /**
  * Nur auth-intern: der Identitätstyp **mit** Passwort-Hash. Ausschließlich für

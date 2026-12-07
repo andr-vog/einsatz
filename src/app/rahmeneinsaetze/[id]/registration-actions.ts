@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import { actorName } from "@/server/auth/users";
 import {
   createRegistrationCode,
   resolveRegistration,
@@ -18,7 +19,7 @@ export async function createRegistrationCodeAction(
   return frameOperationAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await createRegistrationCode(db, frameOperationId, user.username);
+      await createRegistrationCode(db, frameOperationId, actorName(user));
       return frameOperationId;
     },
   );
@@ -31,7 +32,7 @@ export async function revokeRegistrationCodeAction(
   return frameOperationAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await revokeRegistrationCode(db, frameOperationId, user.username);
+      await revokeRegistrationCode(db, frameOperationId, actorName(user));
       return frameOperationId;
     },
   );
@@ -54,7 +55,7 @@ export async function resolveRegistrationAction(
         frameOperationId,
         registrationId,
         confirm,
-        user.username,
+        actorName(user),
       );
       return frameOperationId;
     },

@@ -7,6 +7,7 @@ import { siteHitNear } from "@/incidents/incident";
 import { locateSite } from "@/incidents/locate-site";
 import { FALLBACK_VIEW } from "@/map/view";
 import { requireRight } from "@/server/auth/current-user";
+import { actorName } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import {
   createFrameOperation,
@@ -56,7 +57,7 @@ export async function prepareFrameOperationAction(
       name,
       description,
       plannedStart,
-      actor: user.username,
+      actor: actorName(user),
       exercise: exerciseFrom(formData),
     });
     frameOperationId = frameOperation.id;
@@ -121,7 +122,7 @@ export async function createSingleIncidentAction(
       // Ein vorhandenes Kartenzeichen weist createSingleIncident ab.
       site,
       freeText: input.freeText,
-      actor: user.username,
+      actor: actorName(user),
       exercise: input.exercise === true,
     });
     frameOperationId = created.frameOperationId;

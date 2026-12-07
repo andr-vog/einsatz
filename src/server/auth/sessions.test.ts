@@ -62,7 +62,12 @@ describe("sessions repository", () => {
     });
 
     const found = await findUserBySessionToken(db, "tok");
-    expect(found).toMatchObject({ id: user.id, username: "anna" });
+    // Ohne hinterlegten Namen heißt das Konto als Urheber wie sein Nutzername.
+    expect(found).toMatchObject({
+      id: user.id,
+      username: "anna",
+      displayName: "anna",
+    });
     // Der breit gereichte Identitätstyp trägt keinen Passwort-Hash.
     expect(found).not.toHaveProperty("passwordHash");
   });

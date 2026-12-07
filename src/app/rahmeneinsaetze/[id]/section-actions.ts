@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import { actorName } from "@/server/auth/users";
 import { frameOperationOfSection } from "@/server/frame-operations/frame-operation-of";
 import { createSection, renameSection } from "@/server/sections/sections";
 import { frameOperationAction } from "./frame-operation-action";
@@ -16,7 +17,7 @@ export async function createSectionAction(
       await createSection(db, {
         frameOperationId,
         name,
-        actor: user.username,
+        actor: actorName(user),
       });
       return frameOperationId;
     },
@@ -37,7 +38,7 @@ export async function renameSectionAction(
       const section = await renameSection(db, {
         id: sectionId,
         name,
-        actor: user.username,
+        actor: actorName(user),
       });
       return section.frameOperationId;
     },

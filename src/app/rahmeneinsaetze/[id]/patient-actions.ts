@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
+import { actorName } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import {
   frameOperationOfPatientDevice,
@@ -45,7 +46,7 @@ export async function createUhsCodeAction(
   const { error } = await changeFrameOperation(async () => {
     const result = await createUhsCode(getDb(), {
       stationId,
-      actor: user.username,
+      actor: actorName(user),
     });
     created = result;
     revalidatePatients(result.frameOperationId);
@@ -66,7 +67,7 @@ export async function signOutUhsDevicesAction(
   const { error } = await changeFrameOperation(async () => {
     const frameOperationId = await signOutUhsDevices(getDb(), {
       stationId,
-      actor: user.username,
+      actor: actorName(user),
     });
     revalidatePatients(frameOperationId);
     return frameOperationId;
@@ -89,7 +90,7 @@ export async function signOutPatientDeviceAction(
     await signOutPatientDevice(getDb(), {
       deviceId,
       frameOperationId,
-      actor: user.username,
+      actor: actorName(user),
     });
     revalidatePatients(frameOperationId);
     return frameOperationId;
@@ -115,7 +116,7 @@ export async function createRecordArchivesAction(
       await createRecordArchives(
         patientContext(),
         frameOperationId,
-        user.username,
+        actorName(user),
       );
       return frameOperationId;
     },
@@ -138,7 +139,7 @@ export async function saveFramePatientSettingsAction(
       await saveFramePatientSettings(db, {
         frameOperationId,
         settings,
-        actor: user.username,
+        actor: actorName(user),
       });
       return frameOperationId;
     },

@@ -2,6 +2,7 @@
 
 import type { ActionResult } from "@/app/action-result";
 import { requireRight } from "@/server/auth/current-user";
+import { actorName } from "@/server/auth/users";
 import { traccar } from "@/server/traccar/traccar";
 import {
   applyTraccarPositions,
@@ -70,7 +71,7 @@ export async function assignTraccarDeviceAction(
         frameOperationId,
         symbolId,
         device,
-        user.username,
+        actorName(user),
       );
       const latest = runtime.feed.latest(device.id);
       if (latest) await applyTraccarPositions(db, [latest]);
@@ -91,7 +92,7 @@ export async function unassignTraccarDeviceAction(
         db,
         frameOperationId,
         symbolId,
-        user.username,
+        actorName(user),
       );
       return frameOperationId;
     },
