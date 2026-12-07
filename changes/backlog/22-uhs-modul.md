@@ -1,6 +1,6 @@
 # 22 UHS-Modul mit Bereichen
 
-**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen). Etappe 1 in PR #144 (Migration 081); Etappen 2 und 3 offen.
+**Status:** entschieden (Andreas, 06.12.2026: alle Fragen wie empfohlen). Etappen 1 bis 3 umgesetzt (Migrationen 081 und 083); dazu „Aufnehmen aus der Übergabe“ (siehe „Nach Etappe 3“).
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Stelle, UHS, UHS-Gerät, Patientenprotokoll, Übergabe). Bezug: Spezifikation 19 (Stellenart `uhs`, Raumansicht als Muster), 20 (Patientenprotokoll, UHS-Geräte, Versorgungskette), 18 (Reiter „Stellen“).
 
@@ -73,6 +73,15 @@ Eine UHS (Unfallhilfsstelle) ist heute eine Stelle mit Stärke und Geräten, die
 3. Ankündigung aus dem Fahrzeug (abhängig vom Fahrzeug-Vorhaben).
    Umgesetzt mit Migration 083 (082 belegt das Dashboard): `patient.record_announcements` (nur anhängen, Zurückziehen setzt `withdrawn_at`). Ankündigen darf nur ein Helfergerät, das das offene Protokoll führt, mit Eintreffen in 5–30 min oder ohne Zeit; eine neue Ankündigung ersetzt die alte. Sie gilt, bis das Protokoll übergeben oder abgeschlossen ist; das ergibt sich beim Lesen. Die Belegungstafel zeigt „Angekündigt“ nur, wenn jemand angekündigt ist, ohne Link aufs Protokoll (die UHS liest es erst nach der Übergabe). Die Zahlen im Lagebild nennen „2 angekündigt“. Kein ETB-Eintrag.
    Dazu (Andreas, 06.12.2026: „Theoretisch kann auch eine EL einen Einsatz an UHS verweisen … beides offen halten und den Einsatz mit ‚an UHS übergeben‘ beenden“): Beim Abschluss eines Einsatzes wählt die Einsatzleitung „An UHS 1 übergeben“. Der Einsatz bekommt `handed_to_station_id` und die Fahrzeuge, das ETB sagt „Einsatz 3 an UHS 1 übergeben und abgeschlossen: …“. Die UHS sieht ihn unter „Angekündigt“ (E 3, Titel, Fahrzeuge, Zeit) und markiert ihn als erledigt. Wiederöffnen hebt die Übergabe auf.
+
+### Nach Etappe 3 (07.12.2026)
+
+- **Aufnehmen aus der Übergabe:** Die Karte eines an die UHS übergebenen Einsatzes („E 3“ unter „Angekündigt“) hat den Knopf **„Aufnehmen“**. Er legt ein Protokoll an, das mit diesem Einsatz verknüpft ist (Nummer, Stichwort, Adresse vorbelegt, obwohl der Einsatz schon abgeschlossen ist), legt es in den Eingang und markiert die Übergabe als erledigt. „Erledigt“ ohne Aufnahme bleibt für den Fall, dass niemand kommt. Kommen aus einem Einsatz mehrere Patienten, legt die UHS die weiteren ohne Verknüpfung an. Verknüpfen kann eine UHS nur mit einem Einsatz, der an sie übergeben und noch nicht erledigt ist.
+- **Ohne Netz:** Tafel und Protokolle gehen nur online (keine Gesundheitsdaten auf dem Gerät). Rückfall auf Papier und Nacherfassung („nacherfasst“) stehen im README unter „Betrieb in der UHS“.
+
+## Später
+
+- **Sichtungskategorie und PAK-Nummer für den MANV:** Für den Sanitätsdienst bleibt es bei „keine Sichtungskategorie“ (Entscheidung 5). Beim MANV arbeitet die Einsatzeinheit aber am Behandlungsplatz, und dort zählt die Lage nach SK I–III (rot, gelb, grün, dazu blau/schwarz) und der Nummer der Patientenanhängekarte. Vorgemerkt: SK als optionales Feld im Protokoll, Zahlen je SK im Lagebild und die PAK-Nummer als zweites Kennzeichen neben „P 12“. Erst angehen, wenn ein Behandlungsplatz mit der App betrieben werden soll.
 
 ## Entscheidungen (06.12.2026)
 
