@@ -1,4 +1,4 @@
-import { Container, Divider, Group, Stack, Title } from "@mantine/core";
+import { Anchor, Container, Divider, Group, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
 import { requireAccountHolder } from "@/server/auth/current-user";
 import { listPasskeys } from "@/server/auth/passkeys";
@@ -45,6 +45,11 @@ export default async function AccountPage() {
           <LogoutButton action={logoutAction} />
         </Group>
         <Title order={2}>Konto: {user.username}</Title>
+        {(user.role === "admin" || user.role === "fuehrung") && (
+          <Anchor href="/h">
+            Mein Dienst: deine Einteilung und Benachrichtigungen aufs Handy
+          </Anchor>
+        )}
         <ChangePasswordForm action={changePasswordAction} />
         <Divider />
         <TwoFactorPanel

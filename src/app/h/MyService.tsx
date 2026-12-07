@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
+import { BackLink } from "@/app/BackLink";
 import { useFrameOperationEvents } from "@/map/useFrameOperationEvents";
 import { formatBerlinShort } from "@/time/berlin-clock";
 import { PushSettings, type PushSettingsProps } from "./PushSettings";
@@ -59,6 +60,8 @@ export interface MyServiceProps {
    */
   uhs?: { frameOperationId: string; open: boolean; needsTabletPin: boolean };
   stepUp: StepUpProps;
+  /** Für Admin und Führung: der Weg zurück in die Lageführung. */
+  backToLead?: boolean;
   /** Benachrichtigungen auf diesem Gerät (Spezifikation 24, Etappe 4). */
   push?: PushSettingsProps;
   logout: () => Promise<void>;
@@ -86,6 +89,9 @@ export function MyService(props: MyServiceProps) {
     <Container size="xs" px="sm" py="md">
       {props.patients && <LiveRefresh eventsHook={props.eventsHook} />}
       <Stack gap="md">
+        {props.backToLead && (
+          <BackLink href="/uebersicht" label="Lageführung" />
+        )}
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Stack gap={0} style={{ minWidth: 0 }}>
             <Title order={1} size="h3">
@@ -101,10 +107,17 @@ export function MyService(props: MyServiceProps) {
           <Card withBorder>
             <Stack gap="xs">
               <Text fw={700}>Du bist gerade in keinem Dienst.</Text>
-              <Text size="sm">
-                Vor Ort zeigt die Führung einen Registrierungs-QR. Scanne ihn
-                mit diesem Handy, dann bist du als anwesend gemeldet.
-              </Text>
+              {props.backToLead ? (
+                <Text size="sm">
+                  Wirst du in einem Rahmeneinsatz eingeteilt, etwa auf ein
+                  Fahrzeug oder in eine UHS, steht es hier.
+                </Text>
+              ) : (
+                <Text size="sm">
+                  Vor Ort zeigt die Führung einen Registrierungs-QR. Scanne ihn
+                  mit diesem Handy, dann bist du als anwesend gemeldet.
+                </Text>
+              )}
             </Stack>
           </Card>
         ) : (

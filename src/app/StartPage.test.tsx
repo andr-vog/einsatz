@@ -110,8 +110,17 @@ describe("StartPage", () => {
   });
 
   it("leads a Helfer in the Führung back to Mein Dienst instead of the Lagekarte", () => {
-    setup({ myService: true });
+    setup({ myService: "instead" });
     expect(screen.queryByRole("link", { name: "Lagekarte" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Mein Dienst" })).toHaveAttribute(
+      "href",
+      "/h",
+    );
+  });
+
+  it("offers Admin and Führung Mein Dienst beside the Lagekarte", () => {
+    setup({ myService: "also" });
+    expect(screen.getByRole("link", { name: "Lagekarte" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Mein Dienst" })).toHaveAttribute(
       "href",
       "/h",

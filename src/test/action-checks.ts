@@ -246,6 +246,50 @@ export function expectEveryActionRequiresHelfer(
 }
 
 /**
+ * Registers tests that every export of `module` – a module of „Mein Dienst“
+ * under `src/app/h/` – belongs to Helfer, Führung and Admin: an anonymous
+ * caller goes to the login, Einsatzleiter mobil to its own page, a
+ * Funktionskonto to its device page, Mitarbeit to the start page. Each
+ * export is called without arguments: every action checks the caller before
+ * its input.
+ */
+export function expectEveryActionRequiresMyService(
+  module: ActionModule,
+  options: { actAs: ActAs },
+): void {
+  const { actAs } = options;
+  describe("Helfer, Führung or Admin required", () => {
+    for (const [name, action] of exportedActions(module)) {
+      describe(name, () => {
+        it("sends an anonymous caller to the login", async () => {
+          await actAs("anonymous");
+          await expect(action()).rejects.toMatchObject({
+            redirectTo: "/login",
+          });
+        });
+
+        it("sends Einsatzleiter mobil to its own page", async () => {
+          await actAs("einsatzleiter_mobil");
+          await expect(action()).rejects.toMatchObject({ redirectTo: "/m" });
+        });
+
+        it("sends mitarbeit to the start page", async () => {
+          await actAs("mitarbeit");
+          await expect(action()).rejects.toMatchObject({ redirectTo: "/" });
+        });
+
+        it("sends a Funktionskonto to its device page", async () => {
+          await actAs("funktion");
+          await expect(action()).rejects.toMatchObject({
+            redirectTo: "/geraet",
+          });
+        });
+      });
+    }
+  });
+}
+
+/**
  * Registers tests that every export of `module` – a module of the Raumgerät
  * (Spezifikation 19) under `src/app/raum/` – answers a caller without a
  * signed-in Raumgerät with `ROOM_SIGNED_OUT`, except those declared `public`.

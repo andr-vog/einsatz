@@ -510,8 +510,8 @@ export default function DatenschutzPage() {
             15. Benachrichtigungen (Web Push)
           </Title>
           <Text>
-            Helfer können auf „Mein Dienst“ freiwillig und je Gerät
-            Benachrichtigungen einschalten und jederzeit dort wieder
+            Helfer, Führung und Admins können auf „Mein Dienst“ freiwillig und
+            je Gerät Benachrichtigungen einschalten und jederzeit dort wieder
             ausschalten; Abmelden schaltet sie auf dem Gerät ebenfalls aus. Sie
             ergänzen die Alarmierung und ersetzen sie nicht; eine Zustellung ist
             nicht garantiert, eine Quittung gibt es nicht. Benachrichtigt wird,

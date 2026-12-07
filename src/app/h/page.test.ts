@@ -31,6 +31,7 @@ vi.mock("next/navigation", () => ({
 
 import { DeviceHome, type DeviceHomeProps } from "@/patient-records/DeviceHome";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { assign } from "@/server/helfer/assignments";
 import {
   createRegistrationCode,
   markPresent,
@@ -40,7 +41,7 @@ import { setDevicePin } from "@/server/patient-records/patient-devices";
 import { assignVehicle } from "@/server/vehicles/frame-operation-vehicles";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
-import { expectPageForHelfer } from "@/test/page-checks";
+import { expectPageForMyService } from "@/test/page-checks";
 import {
   aHelperAccount,
   aUhs,
@@ -67,7 +68,7 @@ beforeEach(async () => {
   state.keys = testKeyStore();
 });
 
-expectPageForHelfer(MyServicePage, { actAs });
+expectPageForMyService(MyServicePage, { actAs });
 
 describe("Mein Dienst", () => {
   it("shows the name and where the Helfer is present", async () => {
@@ -94,6 +95,35 @@ describe("Mein Dienst", () => {
           assignment: null,
         },
       ],
+    });
+    expect(page.props.patients).toBeUndefined();
+  });
+
+  it("shows Führung its Einteilung and the Benachrichtigungen, without recording patients here", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const { vehicleId } = await aHelperAccount(db, op.id);
+    await actAs("fuehrung");
+    const { rows } = await db.query<{ id: string }>(
+      "SELECT id FROM users WHERE username = 'u-fuehrung'",
+    );
+    await assign(
+      db,
+      op.id,
+      {
+        userId: rows[0].id,
+        target: { place: "fahrzeug", vehicleId },
+        function: "fahrzeugfuehrer",
+      },
+      "chef",
+    );
+
+    const page = (await MyServicePage()) as ReactElement<MyServiceProps>;
+
+    expect(page.props).toMatchObject({
+      displayName: "u-fuehrung",
+      backToLead: true,
+      entries: [{ assignment: { place: "fahrzeug" } }],
+      push: { publicKey: expect.stringMatching(/^[A-Za-z0-9_-]{87}$/) },
     });
     expect(page.props.patients).toBeUndefined();
   });

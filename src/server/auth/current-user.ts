@@ -270,6 +270,22 @@ export async function requireHelfer(): Promise<AuthenticatedUser> {
 }
 
 /**
+ * Für „Mein Dienst“ und die Benachrichtigungen (Spezifikation 24): jede
+ * Person, die man einteilen kann und die mit eigenem Konto arbeitet, also
+ * Helfer, Führung und Admin. Unangemeldete gehen zur Anmeldung,
+ * Einsatzleiter mobil zu `/m`, Funktionskonten zu `/geraet`, Mitarbeit zur
+ * Startseite.
+ */
+export async function requireMyService(): Promise<AuthenticatedUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role === "einsatzleiter_mobil") redirect("/m");
+  if (user.role === "funktion") redirect("/geraet");
+  if (!["helfer", "fuehrung", "admin"].includes(user.role)) redirect("/");
+  return user;
+}
+
+/**
  * Für die Seiten der Mobilansicht (`/m`), der Handy-Ansicht der Lage
  * (Spezifikation 05 und 24): jeder, der die Lage eines Rahmeneinsatzes sehen
  * darf. Unangemeldete gehen zur Anmeldung, ein Helfer ohne Einteilung in die
