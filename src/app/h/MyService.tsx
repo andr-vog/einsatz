@@ -166,6 +166,18 @@ function Entry({
             </Title>
             <Badge variant="light">{assignment.functionLabel}</Badge>
           </Group>
+          {assignment.place === "fuehrung" && (
+            <Button
+              component={Link}
+              href={`/rahmeneinsaetze/${entry.frameOperationId}`}
+              size="xl"
+              h={80}
+              fullWidth
+              mt="sm"
+            >
+              Lage öffnen
+            </Button>
+          )}
           {uhs?.open && (
             <Button
               component={Link}

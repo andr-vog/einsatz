@@ -27,6 +27,7 @@ export default async function Uebersicht() {
       <StartPage
         canLead={hasRight(user.role, "einsätze-führen")}
         isAdmin={user.role === "admin"}
+        myService={user.role === "helfer"}
         running={running}
         createSingleAction={createSingleIncidentAction}
         locateSite={locateSiteAction}

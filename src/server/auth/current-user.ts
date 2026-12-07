@@ -11,8 +11,9 @@ import {
 import { completeLogin, type LoginMethod } from "./login";
 import { CHALLENGE_TTL_MS, type ChallengePurpose } from "./login-challenges";
 import {
+  frameOperationIdsLedBy,
   hasRight,
-  mayWorkInFrameOperation,
+  mayInFrameOperation,
   type Right,
   seesAllFrameOperations,
 } from "./permissions";
@@ -191,12 +192,18 @@ export async function currentSessionEnd(): Promise<Date | null> {
 
 /**
  * Wie {@link getCurrentUser}, leitet aber unangemeldete Zugriffe auf /login
- * um. Einsatzleiter mobil und Helfer haben in der vollen Anwendung nichts zu
- * suchen und landen auf ihrer eigenen Seite (`/m` bzw. „Mein Dienst“ `/h`).
+ * um. Einsatzleiter mobil hat in der vollen Anwendung nichts zu suchen und
+ * landet auf der Mobilansicht `/m`, ein Helfer auf „Mein Dienst“ `/h`, außer
+ * er ist gerade in die Führung eines Rahmeneinsatzes eingeteilt (Spez. 24).
  */
 export async function requireUser(): Promise<AuthenticatedUser> {
   const user = await requireAccountHolder();
-  if (user.role === "helfer") redirect("/h");
+  if (
+    user.role === "helfer" &&
+    (await frameOperationIdsLedBy(getDb(), user.id)).length === 0
+  ) {
+    redirect("/h");
+  }
   return user;
 }
 
@@ -252,15 +259,20 @@ export type FrameOperationRef =
 
 /**
  * Erzwingt ein Recht in einem bestimmten Rahmeneinsatz: Mitarbeit kommt nur in
- * Rahmeneinsätze, denen sie zugewiesen ist. Wer alle Rahmeneinsätze sieht, braucht keine
+ * Rahmeneinsätze, denen sie zugewiesen ist, wer in die Führung eingeteilt ist,
+ * nur in diesen und mit dem, was seine Funktion gibt
+ * ({@link mayInFrameOperation}). Wer alle Rahmeneinsätze sieht, braucht keine
  * Nachschau; für alle anderen gilt ein unbekanntes Objekt als fremd.
  */
 export async function requireFrameOperationRight(
   right: Right,
   frameOperation: FrameOperationRef,
 ): Promise<AuthenticatedUser> {
-  const user = await requireRight(right);
-  if (seesAllFrameOperations(user.role)) return user;
+  const user = await requireUser();
+  if (seesAllFrameOperations(user.role)) {
+    if (!hasRight(user.role, right)) redirect("/uebersicht");
+    return user;
+  }
   const db = getDb();
   const frameOperationId =
     typeof frameOperation === "function"
@@ -268,7 +280,7 @@ export async function requireFrameOperationRight(
       : frameOperation;
   if (
     frameOperationId === null ||
-    !(await mayWorkInFrameOperation(db, user, frameOperationId))
+    !(await mayInFrameOperation(db, user, right, frameOperationId))
   ) {
     redirect("/uebersicht");
   }

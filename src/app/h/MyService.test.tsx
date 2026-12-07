@@ -99,6 +99,29 @@ describe("MyService", () => {
     ).toBeVisible();
   });
 
+  it("leads the Führung from the Einteilung to the Lage", () => {
+    render(
+      <MyService
+        {...BASE}
+        entries={[
+          {
+            ...ENTRY,
+            assignment: {
+              place: "fuehrung",
+              placeName: "Führung",
+              functionLabel: "Einsatzleitung",
+              colleagues: [],
+            },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Lage öffnen" })).toHaveAttribute(
+      "href",
+      "/rahmeneinsaetze/f1",
+    );
+  });
+
   it("leads to the own account and lets the Helfer log out", () => {
     render(<MyService {...BASE} entries={[]} />);
     expect(screen.getByRole("link", { name: /Konto/ })).toHaveAttribute(

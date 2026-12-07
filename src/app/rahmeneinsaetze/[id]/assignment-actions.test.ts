@@ -33,6 +33,7 @@ import {
 import { INVALID_ID, NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
+import { aLeadAccount } from "@/test/patient-device";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./assignment-actions";
 
@@ -172,5 +173,41 @@ describe("assignment actions", () => {
       ["anwesenheit-beendet", "anna"],
       ["helfer-anwesend", "anna"],
     ]);
+  });
+
+  it("lets the Einsatzleitung from the Einteilung assign in its own Rahmeneinsatz, not the Führungsassistenz", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "Andere",
+      description: null,
+    });
+    const lead = await aLeadAccount(db(), op.id, "einsatzleitung");
+    const assistant = await aLeadAccount(db(), op.id, "fuehrungsassistenz", {
+      name: "Max Muster",
+    });
+    state.token = lead.token;
+
+    expect(
+      await assignAction(op.id, {
+        userId: assistant.userId,
+        target: { place: "fuehrung" },
+        function: "einsatzleitung",
+      }),
+    ).toEqual({});
+    await expect(addPresentAction(other.id, lead.userId)).rejects.toMatchObject(
+      { redirectTo: "/uebersicht" },
+    );
+
+    state.token = (
+      await aLeadAccount(db(), op.id, "fuehrungsassistenz", {
+        name: "Ina Iske",
+      })
+    ).token;
+    await expect(
+      endAssignmentAction(op.id, assistant.userId, false),
+    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
   });
 });

@@ -67,6 +67,8 @@ export interface StartPageProps {
   adminNotices?: AdminNoticesView | null;
   /** „Datenversorgung öffnen“ nur für Admins. */
   isAdmin?: boolean;
+  /** Für Helfer in der Führung eines Rahmeneinsatzes: zurück zu „Mein Dienst“. */
+  myService?: boolean;
 }
 
 /**
@@ -81,6 +83,7 @@ export function StartPage({
   prepareAction,
   adminNotices,
   isAdmin = false,
+  myService = false,
 }: StartPageProps) {
   // Wer hier ist, hat seinen Start; „Lagekarte“ führt danach auf die Karte.
   useEffect(markStartChosen, []);
@@ -115,9 +118,15 @@ export function StartPage({
           >
             Dashboard in weiterem Fenster
           </Button>
-          <Anchor component={Link} href="/" size="sm">
-            Lagekarte
-          </Anchor>
+          {myService ? (
+            <Anchor component={Link} href="/h" size="sm">
+              Mein Dienst
+            </Anchor>
+          ) : (
+            <Anchor component={Link} href="/" size="sm">
+              Lagekarte
+            </Anchor>
+          )}
           <Anchor component={Link} href="/account" size="sm">
             Konto
           </Anchor>

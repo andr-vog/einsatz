@@ -24,7 +24,7 @@ export async function createViewLinkAction(
   validHours: number,
 ): Promise<CreateViewLinkResult> {
   const user = await requireFrameOperationRight(
-    "einsätze-führen",
+    "einsatz-leiten",
     frameOperationId,
   );
   let created: CreatedViewLink | undefined;
@@ -46,7 +46,7 @@ export async function revokeViewLinkAction(
   id: string,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await revokeViewLink(db, frameOperationId, id, user.username);
       return frameOperationId;

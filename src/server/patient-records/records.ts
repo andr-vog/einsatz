@@ -162,6 +162,9 @@ const time = (value: Date | string | null): number =>
 /**
  * Ob ein Nutzer Inhalte von Protokollen liest: die Führung immer, die
  * Mitarbeit (ELW) während des Einsatzes, ein Admin erst nach dem Abschluss.
+ * Ein Helfer liest hier nur, wenn er in die Führung des Rahmeneinsatzes
+ * eingeteilt ist (Spez. 24), was der Aufrufer prüft (wie die Zuweisung der
+ * Mitarbeit); die Einteilung endet mit dem Rahmeneinsatz.
  */
 export function userReadsRecords(
   role: Role,
@@ -170,7 +173,7 @@ export function userReadsRecords(
   return (
     role === "fuehrung" ||
     (role === "admin" && frameOperationClosed) ||
-    (role === "mitarbeit" && !frameOperationClosed)
+    ((role === "mitarbeit" || role === "helfer") && !frameOperationClosed)
   );
 }
 
@@ -188,7 +191,8 @@ export function recordAccess(
       read: userReadsRecords(viewer.user.role, frameOperationClosed),
       write: false,
       addend: false,
-      confidential: viewer.user.role !== "mitarbeit",
+      confidential:
+        viewer.user.role !== "mitarbeit" && viewer.user.role !== "helfer",
     };
   }
   const { device } = viewer;

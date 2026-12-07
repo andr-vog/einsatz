@@ -597,6 +597,7 @@ describe("access", () => {
     expect(await readRecord(ctx, asUser("admin", op.id), 1)).not.toBeNull();
     expect(await readRecord(ctx, asUser("fuehrung", op.id), 1)).not.toBeNull();
     expect(await readRecord(ctx, asUser("mitarbeit", op.id), 1)).toBeNull();
+    expect(await readRecord(ctx, asUser("helfer", op.id), 1)).toBeNull();
 
     expect(
       (await listRecordReads(db, id)).map((r) => [r.reader, r.device]),
@@ -631,6 +632,10 @@ describe("access", () => {
 
     const elw = await readRecord(ctx, asUser("mitarbeit", op.id), 1);
     expect(elw?.confidentialHidden).toBe(true);
+    // Die Führung aus der Einteilung (Helfer) liest wie die Mitarbeit.
+    const lead = await readRecord(ctx, asUser("helfer", op.id), 1);
+    expect(lead?.confidentialHidden).toBe(true);
+    expect(lead?.values["personalien.nachname"]).toBeUndefined();
     expect(elw?.values["personalien.nachname"]).toBeUndefined();
     expect(elw?.values["personalien.geschlecht"]).toBe("weiblich");
     expect(JSON.stringify(elw?.history)).not.toContain("Maier");

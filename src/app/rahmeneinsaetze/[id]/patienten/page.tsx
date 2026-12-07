@@ -1,6 +1,10 @@
 import { Stack, Title } from "@mantine/core";
 import { notFound } from "next/navigation";
-import { PatientSecondFactorRequired } from "@/patient-records/DevicePages";
+import { stepUpProps } from "@/app/h/step-up-props";
+import {
+  PatientSecondFactorRequired,
+  PatientSecondFactorStepUp,
+} from "@/patient-records/DevicePages";
 import { PatientOverview } from "@/patient-records/PatientOverview";
 import { toRecordListItem } from "@/patient-records/record-data";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
@@ -61,7 +65,17 @@ export default async function PatientenUebersichtPage({
 }) {
   const { id } = await params;
   const user = await requireFrameOperationRight("einsätze-mitarbeiten", id);
-  if (!(await sessionMaySeePatients())) return <PatientSecondFactorRequired />;
+  if (!(await sessionMaySeePatients())) {
+    // Die Führung aus der Einteilung bestätigt sich ohne neue Anmeldung.
+    return user.role === "helfer" ? (
+      <PatientSecondFactorStepUp
+        back={`/rahmeneinsaetze/${id}`}
+        {...(await stepUpProps(getDb(), user.id))}
+      />
+    ) : (
+      <PatientSecondFactorRequired />
+    );
+  }
   if (!isUuid(id) || !patientRecordsEnabled()) notFound();
   const db = getDb();
   const frameOperation = await getFrameOperation(db, id);
