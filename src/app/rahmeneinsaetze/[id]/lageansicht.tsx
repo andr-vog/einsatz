@@ -764,7 +764,7 @@ async function assignmentView(
   };
 }
 
-/** Die Anzeigen für die Einteilungstafel; ohne Funktionskonten keine. */
+/** Die Geräte für die Einteilungstafel; ohne Funktionskonten keine. */
 async function devicesView(
   db: Queryable,
   frameOperationId: string,
@@ -774,7 +774,9 @@ async function devicesView(
   const item = (d: DeviceView) => ({
     userId: d.userId,
     name: d.name,
+    kind: d.kind === "uhs" ? ("uhs" as const) : ("anzeige" as const),
     elsewhere: d.elsewhere,
+    stationName: d.stationName,
   });
   return {
     allocated: allocated.map(item),

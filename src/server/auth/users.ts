@@ -48,6 +48,8 @@ export interface User extends AuthenticatedUser {
 
 /** Ein Konto, wie die Nutzerverwaltung es zeigt. */
 export interface Account extends AuthenticatedUser {
+  /** Funktionskonto: seine Art („anzeige“, „uhs“), sonst null. */
+  deviceKind: string | null;
   active: boolean;
   /** Bis wann die Passwort-Anmeldung gesperrt ist (Kontosperre), sonst `null`. */
   lockedUntil: Date | null;
@@ -141,10 +143,15 @@ export async function findUserById(
 /** Alle Konten, auch deaktivierte, alphabetisch nach Nutzername – ohne Passwort-Hash. */
 export async function listUsers(db: Queryable): Promise<Account[]> {
   const { rows } = await db.query<
-    UserRow & { locked_until: Date | null; two_factor: boolean }
+    UserRow & {
+      locked_until: Date | null;
+      two_factor: boolean;
+      device_kind: string | null;
+    }
   >(
     `SELECT u.id, u.username, u.password_hash, u.role, u.deactivated_at,
-            l.locked_until, u.totp_secret IS NOT NULL AS two_factor
+            l.locked_until, u.totp_secret IS NOT NULL AS two_factor,
+            u.device_kind
        FROM users u
        LEFT JOIN login_locks l
          ON l.username_lower = lower(u.username) AND l.locked_until > now()
@@ -155,6 +162,7 @@ export async function listUsers(db: Queryable): Promise<Account[]> {
     active: row.deactivated_at === null,
     lockedUntil: row.locked_until ? new Date(row.locked_until) : null,
     twoFactor: row.two_factor,
+    deviceKind: row.device_kind,
   }));
 }
 

@@ -14,6 +14,7 @@ import {
   aHelperAccount,
   aHelperDevice,
   aUhsAccount,
+  aUhsTablet,
 } from "@/test/patient-device";
 import {
   accountPatientDevice,
@@ -21,9 +22,12 @@ import {
   deviceActor,
   deviceLabel,
   findPatientDevice,
+  hasDevicePin,
   INVALID_PATIENT_CODE,
+  keepTabletUnlocked,
   keepUhsDeviceUnlocked,
   listPatientDevices,
+  lockTablet,
   lockUhsDevice,
   PATIENT_CODE_TTL_MS,
   PATIENT_DEVICE_IDLE_LIMIT_MS,
@@ -31,9 +35,14 @@ import {
   PIN_MAX_FAILURES,
   patientCodeInfo,
   redeemPatientCode,
+  setDevicePin,
   signOutPatientDevice,
   signOutUhsDevices,
+  TABLET_BLOCKED,
+  tabletOperators,
+  tabletPatientDevice,
   UHS_LOCK_AFTER_MS,
+  unlockTablet,
   unlockUhsDevice,
 } from "./patient-devices";
 
@@ -467,6 +476,143 @@ describe("UHS über das Konto", () => {
       "UPDATE assignments SET ended_at = now(), ended_by = 'chef'",
     );
     expect(await accountPatientDevice(db, userId)).toBeNull();
+  });
+});
+
+describe("UHS-Tablet als Funktionskonto", () => {
+  async function tabletSetup() {
+    const db = await freshDb();
+    const { op, uhs } = await setup(db);
+    const lead = await aUhsAccount(db, op.id, uhs.id, {
+      lead: true,
+      name: "Ute Leitung",
+    });
+    const helper = await aUhsAccount(db, op.id, uhs.id, { name: "Max Muster" });
+    await setDevicePin(db, lead.userId, "4711");
+    const tablet = await aUhsTablet(db, op.id, uhs.id, "UHS-Tablet-1");
+    const device = await tabletPatientDevice(db, tablet.userId);
+    if (!device) throw new Error("kein Tablet");
+    return { db, op, uhs, lead, helper, tablet, device };
+  }
+
+  it("works in its UHS, locked until someone of the UHS unlocks it", async () => {
+    const { db, op, device } = await tabletSetup();
+    expect(device).toMatchObject({
+      kind: "uhs",
+      stationName: "UHS 1",
+      holderName: "UHS-Tablet-1",
+      tablet: true,
+      viaAccount: false,
+      locked: true,
+      operator: null,
+    });
+    expect(deviceLabel(device)).toBe("UHS 1 · UHS-Tablet-1");
+    expect(await tabletOperators(db, device)).toEqual([
+      { userId: expect.any(String), name: "Max Muster", hasPin: false },
+      { userId: expect.any(String), name: "Ute Leitung", hasPin: true },
+    ]);
+    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toContain(
+      "UHS-Tablet „UHS-Tablet-1“ arbeitet in „UHS 1“",
+    );
+  });
+
+  it("unlocks with the name and Tablet-PIN of the person, whose function counts", async () => {
+    const { db, lead, helper, tablet, device } = await tabletSetup();
+    await unlockTablet(db, { device, userId: lead.userId, pin: "4711" });
+
+    const open = await tabletPatientDevice(db, tablet.userId);
+    expect(open).toMatchObject({
+      locked: false,
+      operator: "Ute Leitung",
+      uhsHelper: false,
+    });
+    expect(open && deviceActor(open)).toBe(
+      "UHS 1 · UHS-Tablet-1 · Ute Leitung",
+    );
+
+    await setDevicePin(db, helper.userId, "1234");
+    await lockTablet(db, device.id);
+    await unlockTablet(db, { device, userId: helper.userId, pin: "1234" });
+    expect(await tabletPatientDevice(db, tablet.userId)).toMatchObject({
+      operator: "Max Muster",
+      uhsHelper: true,
+    });
+  });
+
+  it("locks after the idle time, and when the person leaves the UHS", async () => {
+    const { db, lead, tablet, device } = await tabletSetup();
+    const now = new Date();
+    await unlockTablet(db, { device, userId: lead.userId, pin: "4711", now });
+    await keepTabletUnlocked(db, device.id, now);
+    expect(
+      await tabletPatientDevice(
+        db,
+        tablet.userId,
+        new Date(now.getTime() + UHS_LOCK_AFTER_MS + 1),
+      ),
+    ).toMatchObject({ locked: true });
+
+    await db.query(
+      "UPDATE assignments SET ended_at = now(), ended_by = 'chef' WHERE user_id = $1",
+      [lead.userId],
+    );
+    expect(await tabletPatientDevice(db, tablet.userId)).toMatchObject({
+      locked: true,
+      operator: null,
+    });
+  });
+
+  it("refuses someone not in the UHS, and someone without a Tablet-PIN", async () => {
+    const { db, op, helper, device } = await tabletSetup();
+    const other = await aHelperAccount(db, op.id);
+    await expect(
+      unlockTablet(db, { device, userId: other.userId, pin: "4711" }),
+    ).rejects.toThrow("nicht (mehr) in diese UHS eingeteilt");
+    await expect(
+      unlockTablet(db, { device, userId: helper.userId, pin: "4711" }),
+    ).rejects.toThrow(
+      "Max Muster hat noch keine Tablet-PIN. Sie lässt sich unter „Konto“ setzen.",
+    );
+  });
+
+  it("ends its allocation after too many wrong PINs", async () => {
+    const { db, op, lead, tablet, device } = await tabletSetup();
+    for (let i = 1; i < PIN_MAX_FAILURES; i++) {
+      await expect(
+        unlockTablet(db, { device, userId: lead.userId, pin: "0000" }),
+      ).rejects.toThrow("Die PIN stimmt nicht.");
+    }
+    await expect(
+      unlockTablet(db, { device, userId: lead.userId, pin: "0000" }),
+    ).rejects.toThrow(TABLET_BLOCKED);
+
+    expect(await tabletPatientDevice(db, tablet.userId)).toBeNull();
+    expect((await listLogEntries(db, op.id)).at(-1)?.text).toBe(
+      `UHS-Tablet „UHS-Tablet-1“ nach ${PIN_MAX_FAILURES} falschen PINs nicht mehr zugeteilt`,
+    );
+  });
+
+  it("has no device without an allocation to a UHS", async () => {
+    const db = await freshDb();
+    const { op } = await setup(db);
+    const tablet = await aUhsTablet(db, op.id, null);
+    expect(await tabletPatientDevice(db, tablet.userId)).toBeNull();
+  });
+
+  it("keeps the Tablet-PIN as a hash, four to eight digits", async () => {
+    const db = await freshDb();
+    const { userId } = await aHelperAccount(db, (await setup(db)).op.id);
+    await expect(setDevicePin(db, userId, "12")).rejects.toThrow(
+      "Die PIN hat vier bis acht Ziffern.",
+    );
+    expect(await hasDevicePin(db, userId)).toBe(false);
+    await setDevicePin(db, userId, "4711");
+    expect(await hasDevicePin(db, userId)).toBe(true);
+    const { rows } = await db.query<{ device_pin_hash: string }>(
+      "SELECT device_pin_hash FROM users WHERE id = $1",
+      [userId],
+    );
+    expect(rows[0].device_pin_hash).not.toContain("4711");
   });
 });
 

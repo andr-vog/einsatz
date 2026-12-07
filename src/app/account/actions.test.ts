@@ -11,6 +11,7 @@ import {
 import { hasTotp } from "@/server/auth/totp";
 import { insertUser, type User } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
+import { hasDevicePin } from "@/server/patient-records/patient-devices";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import {
   type ActAs,
@@ -153,6 +154,19 @@ expectBadCallsRejected(
       actions.regenerateRecoveryCodesAction,
     ),
     disableTotpAction: confirmedCodeCalls(actions.disableTotpAction),
+    setDevicePinAction: [
+      rejects(
+        "a PIN that is not text",
+        "Die PIN hat vier bis acht Ziffern.",
+        () => actions.setDevicePinAction(42 as Bad),
+      ),
+      rejects("letters", "Die PIN hat vier bis acht Ziffern.", () =>
+        actions.setDevicePinAction("12ab"),
+      ),
+      rejects("too short a PIN", "Die PIN hat vier bis acht Ziffern.", () =>
+        actions.setDevicePinAction("123"),
+      ),
+    ],
     passkeyRegistrationOptionsAction: [
       rejects(
         "a current password that is not text",
@@ -303,6 +317,19 @@ describe("changePasswordAction rate limit", () => {
     }
     expect(await changePassword("198.51.100.13", PASSWORD)).toBe(RATE_LIMITED);
     expect(await passwordIs(PASSWORD)).toBe(true);
+  });
+});
+
+describe("setDevicePinAction", () => {
+  it("sets the own Tablet-PIN", async () => {
+    const token = await signIn(db, "helfer");
+    state.cookieJar.set(SESSION_COOKIE, { value: token });
+    const me = await findUserBySessionToken(db, token);
+    expect(await hasDevicePin(db, me?.id as string)).toBe(false);
+
+    expect(await actions.setDevicePinAction("4711")).toEqual({});
+
+    expect(await hasDevicePin(db, me?.id as string)).toBe(true);
   });
 });
 

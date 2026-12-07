@@ -33,6 +33,7 @@ export default async function PatientenUebergabePage({
       <LockScreen
         deviceLabel={deviceLabel(device)}
         onUnlock={unlockDeviceAction}
+        operators={page.operators}
       />
     );
   }

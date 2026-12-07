@@ -67,12 +67,14 @@ export async function addPresentAction(
 }
 
 /**
- * Teilt dem Rahmeneinsatz ein ortsfestes Gerät zu, heute eine Anzeige; war es
- * anderswo zugeteilt, erfährt das auch der andere Rahmeneinsatz.
+ * Teilt dem Rahmeneinsatz ein ortsfestes Gerät zu, eine Anzeige oder ein
+ * UHS-Tablet einer seiner UHS; war es anderswo zugeteilt, erfährt das auch
+ * der andere Rahmeneinsatz.
  */
 export async function allocateDeviceAction(
   frameOperationId: string,
   userId: string,
+  stationId?: string,
 ): Promise<ActionResult> {
   return frameOperationAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
@@ -82,6 +84,7 @@ export async function allocateDeviceAction(
         frameOperationId,
         userId,
         actorName(user),
+        stationId,
       );
       if (previous) revalidateFrameOperation(previous);
       return frameOperationId;

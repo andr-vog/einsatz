@@ -12,11 +12,13 @@ import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import {
   deviceActor,
   keepUhsDeviceUnlocked,
+  lockTablet,
   lockUhsDevice,
   PATIENT_DEVICE_SIGNED_OUT,
   type PatientDevice,
   signOutPatientDevice,
   UHS_DEVICE_LOCKED,
+  unlockTablet,
   unlockUhsDevice,
 } from "@/server/patient-records/patient-devices";
 import {
@@ -212,7 +214,10 @@ export async function linkRecordIncidentAction(
   });
 }
 
-/** Entsperrt ein UHS-Gerät mit PIN; wer bedient, nennt seinen Namen. */
+/**
+ * Entsperrt ein UHS-Gerät mit PIN; wer bedient, nennt seinen Namen. Am
+ * UHS-Tablet wählt er sich aus der Liste und nimmt seine Tablet-PIN.
+ */
 export async function unlockDeviceAction(
   pin: string,
   operator: string,
@@ -221,6 +226,11 @@ export async function unlockDeviceAction(
     async (device) => {
       if (device.kind !== "uhs" || device.viaAccount) {
         throw new ValidationError(NO_LOCK);
+      }
+      // Am UHS-Tablet (Funktionskonto) ist `operator` die gewählte Person.
+      if (device.tablet) {
+        await unlockTablet(getDb(), { device, userId: operator, pin });
+        return undefined;
       }
       await unlockUhsDevice(getDb(), { deviceId: device.id, pin, operator });
       return undefined;
@@ -236,7 +246,8 @@ export async function lockDeviceAction(): Promise<ActionResult> {
       if (device.kind !== "uhs" || device.viaAccount) {
         throw new ValidationError(NO_LOCK);
       }
-      await lockUhsDevice(getDb(), device.id);
+      if (device.tablet) await lockTablet(getDb(), device.id);
+      else await lockUhsDevice(getDb(), device.id);
       return undefined;
     },
     { whileLocked: true },
@@ -255,6 +266,11 @@ export async function signOutDeviceAction(): Promise<ActionResult> {
       if (device.viaAccount) {
         throw new ValidationError(
           "Über das eigene Konto meldest du dich unter „Mein Dienst“ ab.",
+        );
+      }
+      if (device.tablet) {
+        throw new ValidationError(
+          "Das UHS-Tablet gibt die Führung frei, indem sie die Zuteilung beendet.",
         );
       }
       await signOutPatientDevice(getDb(), {

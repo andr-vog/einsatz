@@ -30,6 +30,7 @@ export default async function UsersAdminPage() {
     id: u.id,
     username: u.username,
     role: u.role,
+    deviceKind: u.deviceKind,
     active: u.active,
     lockedUntil: u.lockedUntil?.toISOString() ?? null,
     twoFactor: u.twoFactor,

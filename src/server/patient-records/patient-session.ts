@@ -17,6 +17,9 @@ import {
   accountPatientDevice,
   findPatientDevice,
   type PatientDevice,
+  type TabletOperator,
+  tabletOperators,
+  tabletPatientDevice,
 } from "./patient-devices";
 import { deviceIncidents, type PatientContext } from "./records";
 
@@ -67,7 +70,8 @@ export async function patientDeviceToken(): Promise<string | undefined> {
  * Das Gerät dieser Anfrage, oder null: ein angemeldetes UHS-Gerät (Cookie),
  * sonst das Gerät am Konto des angemeldeten Nutzers, wenn er auf ein
  * Fahrzeug, einen Trupp oder in eine UHS eingeteilt ist (Spezifikation 24);
- * als UHS-Leitung nur in einer Sitzung mit zweitem Faktor. Als Benutzung
+ * als UHS-Leitung nur in einer Sitzung mit zweitem Faktor; für ein
+ * Funktionskonto sein UHS-Tablet (Spezifikation 24, Etappe 3b). Als Benutzung
  * zählt wie bei Nutzern eine Action oder eine aufgerufene Seite, nicht das
  * automatische Neuladen nach Änderungen.
  */
@@ -81,6 +85,12 @@ export async function currentPatientDevice(): Promise<PatientDevice | null> {
   }
   const user = await getCurrentUser();
   if (!user) return null;
+  // UHS-Tablet als Funktionskonto: nur mit dem zweiten Faktor des Geräts
+  // (Passkey); die PIN sagt nur, wer gerade bedient.
+  if (user.role === "funktion") {
+    if (!(await sessionMaySeePatients())) return null;
+    return tabletPatientDevice(getDb(), user.id);
+  }
   const own = await accountPatientDevice(getDb(), user.id);
   // UHS-Leitung: erst nach dem Schritt nach oben zum zweiten Faktor.
   if (own?.needsSecondFactor && !(await sessionMaySeePatients())) return null;
@@ -113,6 +123,8 @@ export async function patientDevicePage(): Promise<{
   frameOperationName: string;
   incidents: { id: string; label: string; address: string | null }[];
   stations: { id: string; name: string }[];
+  /** UHS-Tablet: wer es entsperren darf. */
+  operators?: TabletOperator[];
 } | null> {
   if (!patientRecordsEnabled()) return null;
   const device = await currentPatientDevice();
@@ -133,6 +145,7 @@ export async function patientDevicePage(): Promise<{
     frameOperationName: frameOperation.name,
     incidents,
     stations,
+    operators: device.tablet ? await tabletOperators(db, device) : undefined,
   };
 }
 

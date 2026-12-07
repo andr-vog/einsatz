@@ -254,3 +254,37 @@ export async function aDisplayDevice(
   });
   return { token, userId };
 }
+
+/**
+ * Ein UHS-Tablet als Funktionskonto (Spezifikation 24, Etappe 3b), mit
+ * Sitzung mit zweitem Faktor; mit `stationId` dieser UHS zugeteilt.
+ */
+export async function aUhsTablet(
+  db: Db,
+  frameOperationId: string,
+  stationId: string | null,
+  username = `UHS-Tablet-${randomUUID().slice(0, 8)}`,
+): Promise<{ token: string; userId: string }> {
+  const userId = randomUUID();
+  await db.query(
+    `INSERT INTO users (id, username, password_hash, role, device_kind)
+     VALUES ($1, $2, 'x', 'funktion', 'uhs')`,
+    [userId, username],
+  );
+  if (stationId) {
+    await db.query(
+      `INSERT INTO device_allocations
+         (id, frame_operation_id, user_id, station_id, started_by)
+       VALUES ($1, $2, $3, $4, 'chef')`,
+      [randomUUID(), frameOperationId, userId, stationId],
+    );
+  }
+  const token = randomUUID();
+  await insertSession(db, {
+    token,
+    userId,
+    expiresAt: new Date(Date.now() + 3_600_000),
+    secondFactor: true,
+  });
+  return { token, userId };
+}

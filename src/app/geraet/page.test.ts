@@ -25,7 +25,7 @@ import { closeFrameOperation } from "@/server/frame-operations/frame-operation-l
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageForFunctionAccount } from "@/test/page-checks";
-import { aDisplayDevice } from "@/test/patient-device";
+import { aDisplayDevice, aUhs, aUhsTablet } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import { logoutAction } from "../account/actions";
 import GeraetPage from "./page";
@@ -55,6 +55,7 @@ describe("device start page", () => {
     expect(page.type).toBe(DeviceWaiting);
     expect(page.props).toMatchObject({
       name: "ELW-Anzeige",
+      kind: "anzeige",
       logout: logoutAction,
     });
   });
@@ -66,6 +67,14 @@ describe("device start page", () => {
     await expect(visit()).rejects.toMatchObject({
       redirectTo: `/rahmeneinsaetze/${op.id}/dashboard`,
     });
+  });
+
+  it("sends an allocated UHS-Tablet to the board of its UHS", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const uhs = await aUhs(db, op.id);
+    state.token = (await aUhsTablet(db, op.id, uhs)).token;
+
+    await expect(visit()).rejects.toMatchObject({ redirectTo: "/patienten" });
   });
 
   it("waits again once its Rahmeneinsatz is closed", async () => {

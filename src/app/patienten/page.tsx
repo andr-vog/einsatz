@@ -43,11 +43,14 @@ import {
  */
 export default async function PatientenPage() {
   const page = await patientDevicePage();
-  const helfer = (await getCurrentUser())?.role === "helfer";
+  const role = (await getCurrentUser())?.role;
+  const helfer = role === "helfer";
   // Helfer arbeiten über das Konto unter „Mein Dienst“ (Spezifikation 24);
-  // dort steht auch, was ihnen fehlt (Einteilung, zweiter Faktor).
+  // dort steht auch, was ihnen fehlt (Einteilung, zweiter Faktor). Ein
+  // Funktionskonto ohne Zuteilung als UHS-Tablet wartet auf seiner Startseite.
   if (!page) {
     if (helfer) redirect("/h");
+    if (role === "funktion") redirect("/geraet");
     return <PatientSignedOut />;
   }
   const { device } = page;
@@ -57,6 +60,7 @@ export default async function PatientenPage() {
       <LockScreen
         deviceLabel={deviceLabel(device)}
         onUnlock={unlockDeviceAction}
+        operators={page.operators}
       />
     );
   }
@@ -92,7 +96,9 @@ export default async function PatientenPage() {
         incidents={page.incidents}
         vehicleCallSign={device.vehicle?.callSign ?? null}
         onCreate={createRecordAction}
-        onSignOut={device.viaAccount ? undefined : signOutDeviceAction}
+        onSignOut={
+          device.viaAccount || device.tablet ? undefined : signOutDeviceAction
+        }
         accountHome={device.viaAccount}
         board={board}
       />

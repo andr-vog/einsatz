@@ -39,7 +39,12 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { announceRecord } from "@/server/patient-records/announcements";
 import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
-import { findPatientDevice } from "@/server/patient-records/patient-devices";
+import {
+  findPatientDevice,
+  setDevicePin,
+  tabletPatientDevice,
+  unlockTablet,
+} from "@/server/patient-records/patient-devices";
 import { createRecord } from "@/server/patient-records/records";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresPatientDevice } from "@/test/page-checks";
@@ -47,6 +52,7 @@ import {
   aHelperDevice,
   aUhs,
   aUhsAccount,
+  aUhsTablet,
   PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
@@ -115,6 +121,58 @@ describe("PatientenPage", () => {
 
     expect(shown.type).toBe(LockScreen);
     expect(shown.props.deviceLabel).toBe("UHS 1 · UHS-Gerät 1");
+  });
+
+  it("shows a UHS-Tablet (Funktionskonto) the lock screen with the people of its UHS", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    await aUhsAccount(db(), op.id, stationId, { name: "Ute Leitung" });
+    const tablet = await aUhsTablet(db(), op.id, stationId, "UHS-Tablet-1");
+    state.cookies.set(SESSION_COOKIE, tablet.token);
+
+    const shown = (await Page()) as ReactElement<
+      ComponentProps<typeof LockScreen>
+    >;
+
+    expect(shown.type).toBe(LockScreen);
+    expect(shown.props.deviceLabel).toBe("UHS 1 · UHS-Tablet-1");
+    expect(shown.props.operators).toEqual([
+      { userId: expect.any(String), name: "Ute Leitung", hasPin: false },
+    ]);
+  });
+
+  it("sends a Funktionskonto without a UHS to its device page", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    state.cookies.set(
+      SESSION_COOKIE,
+      (await aUhsTablet(db(), op.id, null)).token,
+    );
+    await expect(Page()).rejects.toMatchObject({ redirectTo: "/geraet" });
+  });
+
+  it("shows an unlocked UHS-Tablet its board under the name of its operator, without signing out", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    const ute = await aUhsAccount(db(), op.id, stationId, {
+      name: "Ute Leitung",
+      lead: true,
+    });
+    await setDevicePin(db(), ute.userId, "2468");
+    const tablet = await aUhsTablet(db(), op.id, stationId, "UHS-Tablet-1");
+    const device = await tabletPatientDevice(db(), tablet.userId);
+    await unlockTablet(db(), {
+      device: device as NonNullable<typeof device>,
+      userId: ute.userId,
+      pin: "2468",
+    });
+    state.cookies.set(SESSION_COOKIE, tablet.token);
+
+    const shell = (await Page()) as Shell;
+
+    expect(shell.props.operator).toBe("Ute Leitung");
+    expect(shell.props.locks).toBe(true);
+    expect(shell.props.children.props.onSignOut).toBeUndefined();
+    expect(shell.props.children.props.board).toBeDefined();
   });
 
   it("shows an unlocked UHS-Gerät its records, the open Einsätze with number and Stichwort", async () => {

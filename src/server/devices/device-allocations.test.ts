@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { setUserActive } from "@/server/auth/users";
+import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { createStation } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
-import { aDisplayDevice } from "@/test/patient-device";
+import { aDisplayDevice, aUhsTablet } from "@/test/patient-device";
 import {
   allocateDevice,
   allocationOf,
@@ -35,14 +37,26 @@ describe("device allocations", () => {
     expect(await devicesFor(db, op.id)).toEqual({
       allocated: [],
       available: [
-        { userId, name: "ELW-Anzeige", kind: "anzeige", elsewhere: null },
+        {
+          userId,
+          name: "ELW-Anzeige",
+          kind: "anzeige",
+          elsewhere: null,
+          stationName: null,
+        },
       ],
     });
 
     await allocateDevice(db, other.id, userId, "anna");
 
     expect((await devicesFor(db, op.id)).available).toEqual([
-      { userId, name: "ELW-Anzeige", kind: "anzeige", elsewhere: other.number },
+      {
+        userId,
+        name: "ELW-Anzeige",
+        kind: "anzeige",
+        elsewhere: other.number,
+        stationName: null,
+      },
     ]);
     expect((await devicesFor(db, other.id)).allocated).toMatchObject([
       { userId, elsewhere: null },
@@ -57,6 +71,7 @@ describe("device allocations", () => {
       frameOperationNumber: op.number,
       frameOperationName: "Lage",
       kind: "anzeige",
+      stationId: null,
     });
 
     await closeFrameOperation(db, op.id);
@@ -116,5 +131,51 @@ describe("device allocations", () => {
     ).rejects.toThrow(
       new ValidationError("Das Gerät ist hier nicht zugeteilt."),
     );
+  });
+
+  it("allocates a UHS-Tablet to a UHS of the Rahmeneinsatz, and moves it between them", async () => {
+    const { db, op, other } = await setup();
+    const one = await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHS 1",
+      kind: "uhs",
+      author: "anna",
+    });
+    const two = await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHS 2",
+      kind: "uhs",
+      author: "anna",
+    });
+    const foreign = await createStation(db, {
+      frameOperationId: other.id,
+      name: "UHS Markt",
+      kind: "uhs",
+      author: "anna",
+    });
+    const { userId } = await aUhsTablet(db, op.id, null, "UHS-Tablet-1");
+
+    await expect(allocateDevice(db, op.id, userId, "anna")).rejects.toThrow(
+      "Ein UHS-Tablet braucht seine UHS.",
+    );
+    await expect(
+      allocateDevice(db, op.id, userId, "anna", foreign.id),
+    ).rejects.toThrow("Diese UHS gibt es im Rahmeneinsatz nicht.");
+
+    await allocateDevice(db, op.id, userId, "anna", one.id);
+    expect(await allocationOf(db, userId)).toMatchObject({
+      kind: "uhs",
+      stationId: one.id,
+    });
+    expect((await devicesFor(db, op.id)).allocated).toMatchObject([
+      { name: "UHS-Tablet-1", kind: "uhs", stationName: "UHS 1" },
+    ]);
+
+    await allocateDevice(db, op.id, userId, "anna", two.id);
+    expect((await allocationOf(db, userId))?.stationId).toBe(two.id);
+    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toEqual([
+      "UHS-Tablet „UHS-Tablet-1“ „UHS 1“ zugeteilt",
+      "UHS-Tablet „UHS-Tablet-1“ „UHS 2“ zugeteilt",
+    ]);
   });
 });

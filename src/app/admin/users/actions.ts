@@ -42,9 +42,14 @@ export async function createAccountAction(
   username: string,
   password: string,
   role: Role,
+  deviceKind?: string,
 ): Promise<ActionResult> {
   return guarded((admin) =>
-    createAccount(getDb(), { username, password, role }, admin.username),
+    createAccount(
+      getDb(),
+      { username, password, role, deviceKind },
+      admin.username,
+    ),
   );
 }
 

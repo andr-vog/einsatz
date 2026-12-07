@@ -341,6 +341,38 @@ describe("setRole (last-admin protection)", () => {
     expect(rows[0].device_kind).toBe("anzeige");
   });
 
+  it("creates a UHS-Tablet, and refuses an unknown device kind", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const tablet = await createAccount(
+      db,
+      {
+        username: "UHS-Tablet-1",
+        password: "",
+        role: "funktion",
+        deviceKind: "uhs",
+      },
+      "chef",
+    );
+    const { rows } = await db.query<{ device_kind: string }>(
+      "SELECT device_kind FROM users WHERE id = $1",
+      [tablet.id],
+    );
+    expect(rows[0].device_kind).toBe("uhs");
+    await expect(
+      createAccount(
+        db,
+        {
+          username: "x",
+          password: "",
+          role: "funktion",
+          deviceKind: "toaster",
+        },
+        "chef",
+      ),
+    ).rejects.toThrow(new ValidationError("Unbekannte Geräteart."));
+  });
+
   it("never changes the role of a Funktionskonto, nor gives it to a person", async () => {
     const db = await freshDb();
     await seedAdmin(db);

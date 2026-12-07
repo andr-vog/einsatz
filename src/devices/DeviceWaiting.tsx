@@ -4,6 +4,7 @@ import { Badge, Center, Stack, Text, Title } from "@mantine/core";
 import { useEffect } from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
 import { useScreenWakeLock } from "@/dashboard/useScreenWakeLock";
+import { type DeviceKind, deviceKindLabel } from "./device-kinds";
 
 /** So oft schaut ein wartendes Gerät nach, ob es zugeteilt wurde. */
 export const LOOK_AGAIN_MS = 30_000;
@@ -18,10 +19,12 @@ const reloadPage = () => window.location.reload();
  */
 export function DeviceWaiting({
   name,
+  kind,
   logout,
   reload = reloadPage,
 }: {
   name: string;
+  kind: DeviceKind;
   logout: () => Promise<void>;
   /** Für Tests austauschbar. */
   reload?: () => void;
@@ -39,15 +42,16 @@ export function DeviceWaiting({
           {name}
         </Title>
         <Badge size="lg" color="gray" variant="light">
-          Anzeige · nicht zugeteilt
+          {deviceKindLabel(kind)} · nicht zugeteilt
         </Badge>
         <Text size="lg" ta="center">
-          Diese Anzeige ist gerade keinem Rahmeneinsatz zugeteilt.
+          Dieses Gerät ist gerade keinem Rahmeneinsatz zugeteilt.
         </Text>
         <Text c="dimmed" ta="center">
-          Die Führung teilt sie in der Lageansicht unter „Einteilung“ zu. Dann
-          erscheint hier von selbst das Dashboard; die Seite schaut alle 30
-          Sekunden nach.
+          {kind === "uhs"
+            ? "Die Führung teilt es in der Lageansicht unter „Einteilung“ einer UHS zu. Dann erscheint hier von selbst die Belegungstafel;"
+            : "Die Führung teilt es in der Lageansicht unter „Einteilung“ zu. Dann erscheint hier von selbst das Dashboard;"}{" "}
+          die Seite schaut alle 30 Sekunden nach.
         </Text>
         <LogoutButton action={logout} />
       </Stack>

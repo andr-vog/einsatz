@@ -17,6 +17,12 @@ import { useState } from "react";
 import type { PasskeyView } from "@/app/account/PasskeyPanel";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import {
+  DEVICE_KINDS,
+  type DeviceKind,
+  deviceKindLabel,
+  isDeviceKind,
+} from "@/devices/device-kinds";
 import type { Role } from "@/server/auth/users";
 import { AccountPasskeysModal } from "./AccountPasskeysModal";
 import {
@@ -29,6 +35,8 @@ export interface AccountSummary {
   id: string;
   username: string;
   role: Role;
+  /** Funktionskonto: seine Art („anzeige“, „uhs“). */
+  deviceKind?: string | null;
   active: boolean;
   /** Bis wann die Passwort-Anmeldung gesperrt ist (ISO-Zeit), sonst `null`. */
   lockedUntil: string | null;
@@ -45,6 +53,7 @@ export interface UserAdminPanelProps {
     username: string,
     password: string,
     role: Role,
+    deviceKind?: DeviceKind,
   ) => Promise<ActionResult>;
   onSetRole: (id: string, role: Role) => Promise<ActionResult>;
   onResetPassword: (id: string, password: string) => Promise<ActionResult>;
@@ -79,7 +88,7 @@ const ROLE_LABELS: Record<Role, string> = {
   mitarbeit: "Mitarbeit",
   einsatzleiter_mobil: "Einsatzleiter mobil",
   helfer: "Helfer",
-  funktion: "Anzeige (Funktionskonto)",
+  funktion: "Funktionskonto",
 };
 
 /**
@@ -89,7 +98,25 @@ const ROLE_LABELS: Record<Role, string> = {
  * wechseln ihre Rolle nie.
  */
 const SELECTABLE_ROLES: Role[] = ["admin", "fuehrung"];
-const CREATABLE_ROLES: Role[] = [...SELECTABLE_ROLES, "funktion"];
+
+/** Was „Konto anlegen“ anbietet: Rollen und die Arten der Funktionskonten. */
+type Creatable = "admin" | "fuehrung" | DeviceKind;
+const CREATABLE: { value: Creatable; label: string }[] = [
+  { value: "admin", label: "Admin" },
+  { value: "fuehrung", label: "Führung" },
+  ...DEVICE_KINDS.map((kind) => ({
+    value: kind,
+    label: `${deviceKindLabel(kind)} (Funktionskonto)`,
+  })),
+];
+const roleOf = (c: Creatable): Role =>
+  c === "admin" || c === "fuehrung" ? c : "funktion";
+
+/** Wie ein Konto in der Liste heißt: ein Funktionskonto nach seiner Art. */
+const accountLabel = (account: AccountSummary) =>
+  account.role === "funktion" && isDeviceKind(account.deviceKind)
+    ? `Gerät · ${deviceKindLabel(account.deviceKind)}`
+    : ROLE_LABELS[account.role];
 
 /** Rollen, die in Helfer aufgehen; Konten mit ihnen lassen sich umwandeln. */
 const OLD_ROLES: Role[] = ["mitarbeit", "einsatzleiter_mobil"];
@@ -136,7 +163,8 @@ export function UserAdminPanel({
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>("fuehrung");
+  const [creating, setCreating] = useState<Creatable>("fuehrung");
+  const role = roleOf(creating);
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [resetValue, setResetValue] = useState("");
   // Bleibt nach dem Schließen gesetzt, damit der Name beim Ausblenden
@@ -199,12 +227,14 @@ export function UserAdminPanel({
 
   const create = async () => {
     const result = await run(
-      onCreate(username, passkeyOnly(role) ? "" : password, role),
+      role === "funktion"
+        ? onCreate(username, "", role, creating as DeviceKind)
+        : onCreate(username, password, role),
     );
     if (!result.error) {
       setUsername("");
       setPassword("");
-      setRole("fuehrung");
+      setCreating("fuehrung");
     }
   };
 
@@ -247,21 +277,16 @@ export function UserAdminPanel({
           />
           <NativeSelect
             label="Rolle"
-            data={CREATABLE_ROLES.map((r) => ({
-              value: r,
-              label: ROLE_LABELS[r],
-            }))}
-            value={role}
-            onChange={(e) => setRole(e.currentTarget.value as Role)}
+            data={CREATABLE}
+            value={creating}
+            onChange={(e) => setCreating(e.currentTarget.value as Creatable)}
             description="Helfer legst du unter „Helfer“ an; Rechte bekommen sie aus der Einteilung."
           />
           {passkeyOnly(role) ? (
             <Text size="sm" c="dimmed">
-              Ohne Passwort: Eine Anzeige ist ein Gerät, etwa der Fernseher im
-              ELW, und meldet sich nur per Passkey an. Nach dem Anlegen einen
-              Einrichtungslink erzeugen und auf dem Gerät öffnen. Im
-              Rahmeneinsatz teilt die Führung sie unter „Einteilung“ zu; dann
-              zeigt sie das Dashboard.
+              {creating === "uhs"
+                ? "Ohne Passwort: Ein UHS-Tablet ist ein Gerät der UHS und meldet sich nur per Passkey an. Nach dem Anlegen einen Einrichtungslink erzeugen und auf dem Tablet öffnen. Im Rahmeneinsatz teilt die Führung es unter „Einteilung“ einer UHS zu; entsperrt wird es mit dem eigenen Namen und der persönlichen Tablet-PIN."
+                : "Ohne Passwort: Eine Anzeige ist ein Gerät, etwa der Fernseher im ELW, und meldet sich nur per Passkey an. Nach dem Anlegen einen Einrichtungslink erzeugen und auf dem Gerät öffnen. Im Rahmeneinsatz teilt die Führung sie unter „Einteilung“ zu; dann zeigt sie das Dashboard."}
             </Text>
           ) : (
             <PasswordInput
@@ -293,7 +318,7 @@ export function UserAdminPanel({
                   {account.username}
                 </Text>
                 <Badge color={account.role === "admin" ? "drk" : "gray"}>
-                  {ROLE_LABELS[account.role]}
+                  {accountLabel(account)}
                 </Badge>
                 {!account.active && (
                   <Badge color="gray" variant="outline">

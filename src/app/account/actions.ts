@@ -38,6 +38,7 @@ import {
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import { clientIp } from "@/server/http/client-ip";
+import { setDevicePin } from "@/server/patient-records/patient-devices";
 import {
   assertUuid,
   formText,
@@ -347,4 +348,19 @@ export async function deletePasskeyAction(
     throw error;
   }
   return {};
+}
+
+/**
+ * Setzt die persönliche Tablet-PIN (Spezifikation 24, Etappe 3b), mit der
+ * die Person ein UHS-Tablet ihrer UHS entsperrt.
+ */
+export async function setDevicePinAction(pin: string): Promise<ActionResult> {
+  const user = await requireAccountHolder();
+  try {
+    await setDevicePin(getDb(), user.id, pin);
+    return {};
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
 }
