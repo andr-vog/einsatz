@@ -123,13 +123,24 @@
 
 /* Am Handy untereinander, in Lesereihenfolge (die Reihenfolge im DOM). */
 @media (max-width: 48em) {
+  /* Jeder Baustein so hoch wie sein Inhalt: Die Höhe im Raster ist für den
+     großen Bildschirm gedacht und ließe am Handy leere Kästen stehen. */
   .dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
     min-height: 0;
   }
   .dashboard-widget {
     grid-column: 1;
-    grid-row: auto / span var(--h);
+    grid-row: auto;
+  }
+  .dashboard-widget__body {
+    flex: none;
+    max-height: 60vh;
+  }
+  .dashboard-widget--lagekarte .dashboard-widget__body {
+    height: 50vh;
+    max-height: none;
   }
   .dashboard__head {
     flex-wrap: wrap;
