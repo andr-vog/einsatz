@@ -65,8 +65,9 @@ export async function patientDeviceToken(): Promise<string | undefined> {
 
 /**
  * Das Gerät dieser Anfrage, oder null: ein angemeldetes UHS-Gerät (Cookie),
- * sonst das Helfergerät am Konto des angemeldeten Nutzers, wenn er auf ein
- * Fahrzeug oder einen Trupp eingeteilt ist (Spezifikation 24). Als Benutzung
+ * sonst das Gerät am Konto des angemeldeten Nutzers, wenn er auf ein
+ * Fahrzeug, einen Trupp oder in eine UHS eingeteilt ist (Spezifikation 24);
+ * als UHS-Leitung nur in einer Sitzung mit zweitem Faktor. Als Benutzung
  * zählt wie bei Nutzern eine Action oder eine aufgerufene Seite, nicht das
  * automatische Neuladen nach Änderungen.
  */
@@ -79,7 +80,11 @@ export async function currentPatientDevice(): Promise<PatientDevice | null> {
     if (device) return device;
   }
   const user = await getCurrentUser();
-  return user ? accountPatientDevice(getDb(), user.id) : null;
+  if (!user) return null;
+  const own = await accountPatientDevice(getDb(), user.id);
+  // UHS-Leitung: erst nach dem Schritt nach oben zum zweiten Faktor.
+  if (own?.needsSecondFactor && !(await sessionMaySeePatients())) return null;
+  return own;
 }
 
 /** Beide Verbindungen und die Schlüssel des Patientenprotokolls. */

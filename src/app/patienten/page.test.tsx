@@ -46,6 +46,7 @@ import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
   aHelperDevice,
   aUhs,
+  aUhsAccount,
   PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
@@ -182,6 +183,48 @@ describe("PatientenPage", () => {
     expect(board.props.onPlace).toBeDefined();
     expect(board.props.manage).toBeDefined();
     expect(board.props.announced).toEqual([]);
+  });
+
+  it("shows a UHS-Helfer with account the Belegungstafel without lock and without managing sections", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    const { token } = await aUhsAccount(db(), op.id, stationId);
+    state.cookies.set(SESSION_COOKIE, token);
+
+    const shell = (await Page()) as Shell;
+
+    expect(shell.props).toMatchObject({
+      deviceLabel: "UHS 1 · Max Muster",
+      locks: false,
+    });
+    const home = shell.props.children.props;
+    expect(home.accountHome).toBe(true);
+    expect(home.onSignOut).toBeUndefined();
+    const board = home.board?.node as ReactElement<
+      ComponentProps<typeof UhsBoard>
+    >;
+    expect(board.props.onPlace).toBeDefined();
+    expect(board.props.manage).toBeUndefined();
+  });
+
+  it("lets the UHS-Leitung manage sections only after the second factor", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    const plain = await aUhsAccount(db(), op.id, stationId, { lead: true });
+    state.cookies.set(SESSION_COOKIE, plain.token);
+    await expect(Page()).rejects.toMatchObject({ redirectTo: "/h" });
+
+    const strong = await aUhsAccount(db(), op.id, stationId, {
+      lead: true,
+      secondFactor: true,
+      name: "Uwe Leitung",
+    });
+    state.cookies.set(SESSION_COOKIE, strong.token);
+    const home = ((await Page()) as Shell).props.children.props;
+    const board = home.board?.node as ReactElement<
+      ComponentProps<typeof UhsBoard>
+    >;
+    expect(board.props.manage).toBeDefined();
   });
 
   it("shows a UHS-Gerät the patients announced at its UHS, not at another", async () => {

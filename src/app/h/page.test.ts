@@ -40,7 +40,12 @@ import { assignVehicle } from "@/server/vehicles/frame-operation-vehicles";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageForHelfer } from "@/test/page-checks";
-import { aHelperAccount, testKeyStore } from "@/test/patient-device";
+import {
+  aHelperAccount,
+  aUhs,
+  aUhsAccount,
+  testKeyStore,
+} from "@/test/patient-device";
 import { signInAs } from "@/test/sign-in";
 import type { MyServiceProps } from "./MyService";
 import MyServicePage from "./page";
@@ -125,5 +130,26 @@ describe("Mein Dienst", () => {
       records: [],
     });
     expect(home.props.onSignOut).toBeUndefined();
+  });
+
+  it("opens the Belegungstafel to the UHS-Leitung only after the second factor", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const stationId = await aUhs(db, op.id);
+    const plain = await aUhsAccount(db, op.id, stationId, { lead: true });
+    state.token = plain.token;
+
+    let page = (await MyServicePage()) as ReactElement<MyServiceProps>;
+    expect(page.props.uhs).toEqual({ frameOperationId: op.id, open: false });
+    expect(page.props.patients).toBeUndefined();
+    expect(page.props.stepUp.hasTotp).toBe(false);
+
+    const strong = await aUhsAccount(db, op.id, stationId, {
+      lead: true,
+      secondFactor: true,
+      name: "Uwe Leitung",
+    });
+    state.token = strong.token;
+    page = (await MyServicePage()) as ReactElement<MyServiceProps>;
+    expect(page.props.uhs).toEqual({ frameOperationId: op.id, open: true });
   });
 });

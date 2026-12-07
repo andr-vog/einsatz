@@ -78,7 +78,61 @@ export async function aHelperAccount(
   vehicleId: string | null = null,
   name = "Max Muster",
 ): Promise<{ token: string; userId: string; vehicleId: string }> {
-  const [firstName, ...rest] = name.split(" ");
+  const vehicle = vehicleId ?? randomUUID();
+  if (!vehicleId) {
+    await db.query(
+      `INSERT INTO frame_operation_vehicles (id, frame_operation_id, call_sign,
+         vehicle_type, leaders, sub_leaders, crew)
+       VALUES ($1, $2, $3, 'RTW', 0, 1, 2)`,
+      [vehicle, frameOperationId, `RTW ${vehicle.slice(0, 4)}`],
+    );
+  }
+  const { token, userId } = await anAssignedAccount(db, frameOperationId, {
+    place: "fahrzeug",
+    vehicleId: vehicle,
+    function: "helfer",
+    name,
+  });
+  return { token, userId, vehicleId: vehicle };
+}
+
+/**
+ * Eine Person mit eigenem Konto, in die UHS `stationId` eingeteilt, als
+ * UHS-Helfer oder UHS-Leitung; mit `secondFactor` entstand ihre Sitzung mit
+ * zweitem Faktor.
+ */
+export async function aUhsAccount(
+  db: Db,
+  frameOperationId: string,
+  stationId: string,
+  options: {
+    lead?: boolean;
+    secondFactor?: boolean;
+    name?: string;
+  } = {},
+): Promise<{ token: string; userId: string }> {
+  return anAssignedAccount(db, frameOperationId, {
+    place: "stelle",
+    stationId,
+    function: options.lead ? "uhs-leitung" : "uhs-helfer",
+    name: options.name ?? (options.lead ? "Ute Leitung" : "Max Muster"),
+    secondFactor: options.secondFactor,
+  });
+}
+
+async function anAssignedAccount(
+  db: Db,
+  frameOperationId: string,
+  input: {
+    place: "fahrzeug" | "stelle";
+    vehicleId?: string;
+    stationId?: string;
+    function: string;
+    name: string;
+    secondFactor?: boolean;
+  },
+): Promise<{ token: string; userId: string }> {
+  const [firstName, ...rest] = input.name.split(" ");
   const lastName = rest.join(" ") || "Helfer";
   const unitId = randomUUID();
   await db.query(
@@ -91,32 +145,32 @@ export async function aHelperAccount(
      VALUES ($1, $2, 'x', 'helfer', $3, $4, $5)`,
     [userId, `h-${userId.slice(0, 8)}`, firstName, lastName, unitId],
   );
-  const vehicle = vehicleId ?? randomUUID();
-  if (!vehicleId) {
-    await db.query(
-      `INSERT INTO frame_operation_vehicles (id, frame_operation_id, call_sign,
-         vehicle_type, leaders, sub_leaders, crew)
-       VALUES ($1, $2, $3, 'RTW', 0, 1, 2)`,
-      [vehicle, frameOperationId, `RTW ${vehicle.slice(0, 4)}`],
-    );
-  }
   await db.query(
     "INSERT INTO attendances (frame_operation_id, user_id) VALUES ($1, $2)",
     [frameOperationId, userId],
   );
   await db.query(
     `INSERT INTO assignments (id, frame_operation_id, user_id, place,
-       frame_operation_vehicle_id, function, strength, started_by)
-     VALUES ($1, $2, $3, 'fahrzeug', $4, 'helfer', 'E', 'chef')`,
-    [randomUUID(), frameOperationId, userId, vehicle],
+       frame_operation_vehicle_id, station_id, function, strength, started_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'E', 'chef')`,
+    [
+      randomUUID(),
+      frameOperationId,
+      userId,
+      input.place,
+      input.vehicleId ?? null,
+      input.stationId ?? null,
+      input.function,
+    ],
   );
   const token = randomUUID();
   await insertSession(db, {
     token,
     userId,
     expiresAt: new Date(Date.now() + 3_600_000),
+    secondFactor: input.secondFactor,
   });
-  return { token, userId, vehicleId: vehicle };
+  return { token, userId };
 }
 
 /** Das Helfergerät eines Helfers aus {@link aHelperAccount}. */

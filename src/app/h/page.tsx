@@ -2,35 +2,65 @@ import { DeviceHome } from "@/patient-records/DeviceHome";
 import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
 import { requireHelfer } from "@/server/auth/current-user";
+import { hasTotp } from "@/server/auth/totp";
+import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import { findHelfer } from "@/server/helfer/helfer";
 import { myService } from "@/server/helfer/my-service";
 import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
+import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
+import { accountPatientDevice } from "@/server/patient-records/patient-devices";
 import {
   patientContext,
   patientDevicePage,
+  sessionMaySeePatients,
 } from "@/server/patient-records/patient-session";
 import { listRecords } from "@/server/patient-records/records";
 import { logoutAction } from "../account/actions";
 import { createRecordAction } from "../patienten/actions";
+import {
+  stepUpOptionsAction,
+  stepUpPasskeyAction,
+  stepUpTotpAction,
+} from "./actions";
 import { MyService } from "./MyService";
 
 /**
  * „Mein Dienst“, die Startseite der Helfer (Spezifikation 24): wo der Helfer
- * eingeteilt ist und mit wem, die Notiz der Führung, und auf einem Fahrzeug
- * oder Trupp gleich das Erfassen von Patienten mit seinen Protokollen.
+ * eingeteilt ist und mit wem, die Notiz der Führung, auf einem Fahrzeug oder
+ * Trupp gleich das Erfassen von Patienten mit seinen Protokollen, in einer
+ * UHS der Weg zur Belegungstafel (als UHS-Leitung nach dem Schritt nach oben
+ * zum zweiten Faktor).
  */
 export default async function MyServicePage() {
   const user = await requireHelfer();
   const db = getDb();
   const helfer = await findHelfer(db, user.id);
   const entries = await myService(db, user.id);
+  const own = patientRecordsEnabled()
+    ? await accountPatientDevice(db, user.id)
+    : null;
   return (
     <MyService
       displayName={helfer?.displayName ?? user.username}
       username={user.username}
       entries={entries.map((e) => ({ ...e, since: e.since.toISOString() }))}
-      patients={await patientsOf()}
+      patients={own?.kind === "helfer" ? await patientsOf() : undefined}
+      uhs={
+        own?.kind === "uhs"
+          ? {
+              frameOperationId: own.frameOperationId,
+              open: !own.needsSecondFactor || (await sessionMaySeePatients()),
+            }
+          : undefined
+      }
+      stepUp={{
+        hasTotp: await hasTotp(db, user.id),
+        passkeys: webauthnConfig() !== null,
+        onPasskeyOptions: stepUpOptionsAction,
+        onPasskey: stepUpPasskeyAction,
+        onTotp: stepUpTotpAction,
+      }}
       logout={logoutAction}
     />
   );

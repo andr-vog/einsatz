@@ -3,6 +3,7 @@
 import {
   Anchor,
   Badge,
+  Button,
   Card,
   Container,
   Group,
@@ -17,6 +18,7 @@ import { type ReactNode, useEffect } from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
 import { useFrameOperationEvents } from "@/map/useFrameOperationEvents";
 import { formatBerlinShort } from "@/time/berlin-clock";
+import { StepUp, type StepUpProps } from "./StepUp";
 
 /** Wie oft „Mein Dienst“ ohne Live-Verbindung nachsieht, ob sich die Einteilung geändert hat. */
 const REFRESH_MS = 30_000;
@@ -45,6 +47,12 @@ export interface MyServiceProps {
    * Protokolle, im Dienst `frameOperationId`.
    */
   patients?: { frameOperationId: string; node: ReactNode };
+  /**
+   * In einer UHS: ob die Belegungstafel offen ist; als UHS-Leitung erst nach
+   * dem Schritt nach oben zum zweiten Faktor.
+   */
+  uhs?: { frameOperationId: string; open: boolean };
+  stepUp: StepUpProps;
   logout: () => Promise<void>;
   /** Für Tests: ersetzt die Live-Verbindung. */
   eventsHook?: typeof useFrameOperationEvents;
@@ -101,6 +109,12 @@ export function MyService(props: MyServiceProps) {
                   ? props.patients.node
                   : undefined
               }
+              uhs={
+                props.uhs?.frameOperationId === entry.frameOperationId
+                  ? props.uhs
+                  : undefined
+              }
+              stepUp={props.stepUp}
             />
           ))
         )}
@@ -115,9 +129,13 @@ export function MyService(props: MyServiceProps) {
 function Entry({
   entry,
   patients,
+  uhs,
+  stepUp,
 }: {
   entry: MyServiceEntryProps;
   patients?: ReactNode;
+  uhs?: { open: boolean };
+  stepUp: StepUpProps;
 }) {
   const { assignment } = entry;
   if (!assignment) {
@@ -148,10 +166,26 @@ function Entry({
             </Title>
             <Badge variant="light">{assignment.functionLabel}</Badge>
           </Group>
-          {assignment.place === "uhs" && (
-            <Text size="sm" c="dimmed" mt="xs">
-              Die Protokolle der UHS führst du vorerst am UHS-Tablet.
-            </Text>
+          {uhs?.open && (
+            <Button
+              component={Link}
+              href="/patienten"
+              size="xl"
+              h={80}
+              fullWidth
+              mt="sm"
+            >
+              Belegungstafel öffnen
+            </Button>
+          )}
+          {uhs && !uhs.open && (
+            <Stack gap="sm" mt="sm">
+              <Text size="sm">
+                Als UHS-Leitung siehst du alle Protokolle der UHS. Dafür
+                bestätigst du dich einmal mit deinem zweiten Faktor.
+              </Text>
+              <StepUp {...stepUp} />
+            </Stack>
           )}
         </Card>
       )}

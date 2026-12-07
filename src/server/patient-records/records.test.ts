@@ -17,7 +17,11 @@ import {
   deployForeignVehicleDirect,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
-import { aHelperAccount, aHelperDevice } from "@/test/patient-device";
+import {
+  aHelperAccount,
+  aHelperDevice,
+  aUhsAccount,
+} from "@/test/patient-device";
 import { saveFramePatientSettings } from "./frame-settings";
 import { fileKeyStore } from "./key-store";
 import {
@@ -752,6 +756,59 @@ describe("handOverRecord", () => {
     await expect(handOverRecord(ctx, device, id, posten.id)).rejects.toThrow(
       "Stelle nicht gefunden.",
     );
+  });
+});
+
+describe("UHS über das Konto", () => {
+  async function uhsAccount(
+    db: Db,
+    frameOperationId: string,
+    stationId: string,
+    lead = false,
+  ) {
+    const { userId } = await aUhsAccount(db, frameOperationId, stationId, {
+      lead,
+    });
+    return (await accountPatientDevice(db, userId)) as PatientDevice;
+  }
+
+  it("lets a UHS-Helfer write like the UHS, but read what left the UHS only 20 minutes", async () => {
+    const db = await freshDb();
+    const { op, uhs1, ctx } = await setup(db);
+    const tablet = await uhsDevice(db, uhs1.id);
+    const helper = await uhsAccount(db, op.id, uhs1.id);
+    const lead = await uhsAccount(db, op.id, uhs1.id, true);
+    const { id } = await createRecord(ctx, helper, {
+      kind: "einfaches-ereignis",
+    });
+    await saveRecordValues(ctx, tablet, id, [
+      { key: "befund.notfallsituation", value: "x", base: null },
+    ]);
+    const closedAt = new Date();
+    await closeRecord({ ...ctx, now: closedAt }, helper, id, {
+      closure: "entlassung",
+    });
+
+    const soon = new Date(closedAt.getTime() + HELPER_ACCESS_AFTER_MS - 1000);
+    const late = new Date(closedAt.getTime() + HELPER_ACCESS_AFTER_MS + 1000);
+    expect(
+      await readRecord({ ...ctx, now: soon }, asDevice(helper), 1),
+    ).toMatchObject({ access: { addend: true } });
+    expect(
+      await readRecord({ ...ctx, now: late }, asDevice(helper), 1),
+    ).toBeNull();
+    expect(await listRecords({ ...ctx, now: late }, asDevice(helper))).toEqual(
+      [],
+    );
+    expect(
+      await readRecord({ ...ctx, now: late }, asDevice(lead), 1),
+    ).not.toBeNull();
+    expect(
+      await readRecord({ ...ctx, now: late }, asDevice(tablet), 1),
+    ).not.toBeNull();
+    expect(
+      (await listEntries(db, op.id)).map((e) => [e.author, e.text]),
+    ).toContainEqual(["UHS 1 · Max Muster", "P 1 in UHS 1 aufgenommen"]);
   });
 });
 

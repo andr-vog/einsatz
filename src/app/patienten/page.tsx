@@ -43,12 +43,15 @@ import {
  */
 export default async function PatientenPage() {
   const page = await patientDevicePage();
-  if (!page) return <PatientSignedOut />;
-  const { device } = page;
-  // Helfer erfassen über das Konto unter „Mein Dienst“ (Spezifikation 24).
-  if (device.viaAccount && (await getCurrentUser())?.role === "helfer") {
-    redirect("/h");
+  const helfer = (await getCurrentUser())?.role === "helfer";
+  // Helfer arbeiten über das Konto unter „Mein Dienst“ (Spezifikation 24);
+  // dort steht auch, was ihnen fehlt (Einteilung, zweiter Faktor).
+  if (!page) {
+    if (helfer) redirect("/h");
+    return <PatientSignedOut />;
   }
+  const { device } = page;
+  if (helfer && device.viaAccount && device.kind === "helfer") redirect("/h");
   if (device.locked) {
     return (
       <LockScreen
@@ -63,7 +66,11 @@ export default async function PatientenPage() {
   });
   const board =
     device.kind === "uhs" && device.stationId
-      ? await uhsBoardOf(device.frameOperationId, device.stationId)
+      ? await uhsBoardOf(
+          device.frameOperationId,
+          device.stationId,
+          !device.uhsHelper,
+        )
       : undefined;
   const settings = await readFramePatientSettings(
     getDb(),
@@ -74,7 +81,7 @@ export default async function PatientenPage() {
       deviceLabel={deviceLabel(device)}
       operator={device.operator}
       frameOperationName={page.frameOperationName}
-      locks={device.kind === "uhs"}
+      locks={device.kind === "uhs" && !device.viaAccount}
       onLock={lockDeviceAction}
       onActivity={keepUnlockedAction}
     >
@@ -86,6 +93,7 @@ export default async function PatientenPage() {
         vehicleCallSign={device.vehicle?.callSign ?? null}
         onCreate={createRecordAction}
         onSignOut={device.viaAccount ? undefined : signOutDeviceAction}
+        accountHome={device.viaAccount}
         board={board}
       />
     </DeviceShell>
@@ -93,7 +101,11 @@ export default async function PatientenPage() {
 }
 
 /** Die Belegungstafel eines UHS-Geräts mit Verlegen und Bereichepflege. */
-async function uhsBoardOf(frameOperationId: string, stationId: string) {
+async function uhsBoardOf(
+  frameOperationId: string,
+  stationId: string,
+  lead: boolean,
+) {
   const sections = (await listUhsSections(getDb(), frameOperationId)).filter(
     (s) => s.stationId === stationId,
   );
@@ -124,12 +136,16 @@ async function uhsBoardOf(frameOperationId: string, stationId: string) {
         onFinishHandover={finishHandoverAction}
         onPlace={placeRecordAction}
         onAdmit={admitToSectionAction}
-        manage={{
-          onCreate: createUhsSectionAction,
-          onUpdate: updateUhsSectionAction,
-          onMove: moveUhsSectionAction,
-          onRetire: retireUhsSectionAction,
-        }}
+        manage={
+          lead
+            ? {
+                onCreate: createUhsSectionAction,
+                onUpdate: updateUhsSectionAction,
+                onMove: moveUhsSectionAction,
+                onRetire: retireUhsSectionAction,
+              }
+            : undefined
+        }
       />
     ),
   };

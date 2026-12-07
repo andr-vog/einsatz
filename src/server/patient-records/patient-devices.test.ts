@@ -10,7 +10,11 @@ import {
   releaseVehicle,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
-import { aHelperAccount, aHelperDevice } from "@/test/patient-device";
+import {
+  aHelperAccount,
+  aHelperDevice,
+  aUhsAccount,
+} from "@/test/patient-device";
 import {
   accountPatientDevice,
   createUhsCode,
@@ -392,6 +396,77 @@ describe("Helfergeräte am Konto", () => {
     await expect(
       redeemPatientCode(db, { code: "alt", holderName: "Max" }),
     ).rejects.toThrow(INVALID_PATIENT_CODE);
+  });
+});
+
+describe("UHS über das Konto", () => {
+  it("gives a UHS-Helfer a device of the UHS without lock, numbered with its tablets", async () => {
+    const db = await freshDb();
+    const { op, uhs } = await setup(db);
+    await uhsDevice(db, uhs.id);
+    const { userId } = await aUhsAccount(db, op.id, uhs.id);
+
+    const device = await accountPatientDevice(db, userId);
+
+    expect(device).toMatchObject({
+      kind: "uhs",
+      stationId: uhs.id,
+      stationName: "UHS 1",
+      number: 2,
+      locked: false,
+      operator: null,
+      holderName: "Max Muster",
+      viaAccount: true,
+      uhsHelper: true,
+      needsSecondFactor: false,
+      vehicle: null,
+    });
+    expect(device && deviceLabel(device)).toBe("UHS 1 · Max Muster");
+    expect(device && deviceActor(device)).toBe("UHS 1 · Max Muster");
+    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toContain(
+      "Max Muster arbeitet als UHS-Helfer in „UHS 1“ über das eigene Konto",
+    );
+    expect((await listPatientDevices(db, op.id)).map((d) => d.number)).toEqual([
+      1,
+    ]);
+  });
+
+  it("asks the UHS-Leitung for a second factor, and follows a change of function", async () => {
+    const db = await freshDb();
+    const { op, uhs } = await setup(db);
+    const { userId } = await aUhsAccount(db, op.id, uhs.id, { lead: true });
+
+    const lead = await accountPatientDevice(db, userId);
+    expect(lead).toMatchObject({ uhsHelper: false, needsSecondFactor: true });
+
+    await db.query("UPDATE assignments SET function = 'uhs-helfer'");
+    expect(await accountPatientDevice(db, userId)).toMatchObject({
+      id: lead?.id,
+      uhsHelper: true,
+      needsSecondFactor: false,
+    });
+  });
+
+  it("keeps account devices out of the sign-out of all tablets of a UHS", async () => {
+    const db = await freshDb();
+    const { op, uhs } = await setup(db);
+    const { userId } = await aUhsAccount(db, op.id, uhs.id);
+    const device = await accountPatientDevice(db, userId);
+
+    await signOutUhsDevices(db, { stationId: uhs.id, actor: "chef" });
+
+    expect((await accountPatientDevice(db, userId))?.id).toBe(device?.id);
+  });
+
+  it("ends with the assignment to the UHS", async () => {
+    const db = await freshDb();
+    const { op, uhs } = await setup(db);
+    const { userId } = await aUhsAccount(db, op.id, uhs.id);
+    expect(await accountPatientDevice(db, userId)).not.toBeNull();
+    await db.query(
+      "UPDATE assignments SET ended_at = now(), ended_by = 'chef'",
+    );
+    expect(await accountPatientDevice(db, userId)).toBeNull();
   });
 });
 
