@@ -56,7 +56,7 @@ const db = () => state.db as Db;
 const leadId = async () =>
   (
     await db().query<{ id: string }>(
-      "SELECT id FROM users WHERE role IN ('fuehrung', 'mitarbeit') ORDER BY created_at DESC LIMIT 1",
+      "SELECT id FROM users WHERE role IN ('fuehrung', 'helfer') ORDER BY created_at DESC LIMIT 1",
     )
   ).rows[0].id;
 
