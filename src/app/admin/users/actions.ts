@@ -19,6 +19,7 @@ import {
 import { resetTwoFactor } from "@/server/auth/totp";
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
+import { convertToHelfer } from "@/server/helfer/helfer";
 import { ValidationError } from "@/server/validation";
 
 const ADMIN_USERS_PATH = "/admin/users";
@@ -142,4 +143,17 @@ export async function createSetupLinkAction(
 /** Widerruft den offenen Einrichtungslink eines Kontos. */
 export async function revokeSetupLinkAction(id: string): Promise<ActionResult> {
   return guarded((admin) => revokeSetupLink(getDb(), id, admin.username));
+}
+
+/**
+ * Wandelt ein Konto mit alter Rolle (Mitarbeit, Einsatzleiter mobil) in einen
+ * Helfer um (Spezifikation 24).
+ */
+export async function convertToHelferAction(
+  id: string,
+  input: unknown,
+): Promise<ActionResult> {
+  return guarded((admin) =>
+    convertToHelfer(getDb(), id, input, admin.username),
+  );
 }

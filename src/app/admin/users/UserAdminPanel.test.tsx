@@ -101,7 +101,7 @@ describe("UserAdminPanel", () => {
     expect(within(rowOf("anna")).queryByText("deaktiviert")).toBeNull();
   });
 
-  it("creates an account with the chosen role, Mitarbeit unless chosen otherwise", async () => {
+  it("creates an account with the chosen role, Führung unless chosen otherwise", async () => {
     const props = setup();
     fireEvent.change(screen.getByLabelText(/Nutzername/), {
       target: { value: "bob" },
@@ -109,25 +109,88 @@ describe("UserAdminPanel", () => {
     fireEvent.change(screen.getByLabelText(/Start-Passwort/), {
       target: { value: "a-good-password" },
     });
-    expect(screen.getByLabelText("Rolle")).toHaveValue("mitarbeit");
-    await userEvent.selectOptions(screen.getByLabelText("Rolle"), "Führung");
+    expect(screen.getByLabelText("Rolle")).toHaveValue("fuehrung");
+    await userEvent.selectOptions(screen.getByLabelText("Rolle"), "Admin");
     await userEvent.click(
       screen.getByRole("button", { name: "Konto anlegen" }),
     );
     expect(props.onCreate).toHaveBeenCalledWith(
       "bob",
       "a-good-password",
-      "fuehrung",
+      "admin",
     );
   });
 
-  it("offers every role, Einsatzleiter mobil too", () => {
+  it("offers only Admin and Führung: Mitarbeit and Einsatzleiter mobil go into Helfer", () => {
     setup();
     expect(
       [...(screen.getByLabelText("Rolle") as HTMLSelectElement).options].map(
         (o) => o.text,
       ),
-    ).toEqual(["Admin", "Führung", "Mitarbeit", "Einsatzleiter mobil"]);
+    ).toEqual(["Admin", "Führung"]);
+    expect(
+      [
+        ...(screen.getByLabelText("Rolle von anna") as HTMLSelectElement)
+          .options,
+      ].map((o) => o.text),
+    ).toEqual(["Admin", "Führung"]);
+  });
+
+  it("offers no role change for a Helfer, who is managed under „Helfer“", () => {
+    setup({
+      accounts: [
+        ...accounts,
+        {
+          id: "h1",
+          username: "STMLeaLang",
+          role: "helfer",
+          active: true,
+          lockedUntil: null,
+          twoFactor: false,
+          passkeys: [],
+          setupLinkUntil: null,
+        },
+      ],
+    });
+    expect(screen.queryByLabelText("Rolle von STMLeaLang")).toBeNull();
+  });
+
+  it("offers to convert an account with an old role into a Helfer", async () => {
+    const onConvert = vi.fn(async () => ({}));
+    setup({
+      accounts: [
+        ...accounts,
+        {
+          id: "u3",
+          username: "carla",
+          role: "mitarbeit",
+          active: true,
+          lockedUntil: null,
+          twoFactor: false,
+          passkeys: [],
+          setupLinkUntil: null,
+        },
+      ],
+      convert: {
+        units: [{ id: "o1", name: "OV Steinheim", abbreviation: "STM" }],
+        onConvert,
+      },
+    });
+    expect(screen.getByText(/Ein Konto hat noch/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Rolle von carla")).toHaveValue("mitarbeit");
+    expect(
+      within(rowOf("anna")).queryByRole("button", {
+        name: "In Helfer umwandeln",
+      }),
+    ).toBeNull();
+    await userEvent.click(
+      within(rowOf("carla")).getByRole("button", {
+        name: "In Helfer umwandeln",
+      }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "In Helfer umwandeln" }),
+    ).toHaveTextContent(/carla/);
   });
 
   describe("Einsatzleiter mobil", () => {
@@ -141,26 +204,6 @@ describe("UserAdminPanel", () => {
       passkeys: [],
       setupLinkUntil: null,
     };
-
-    it("is created without a start password", async () => {
-      const props = setup();
-      fireEvent.change(screen.getByLabelText(/Nutzername/), {
-        target: { value: "el-nord" },
-      });
-      await userEvent.selectOptions(
-        screen.getByLabelText("Rolle"),
-        "Einsatzleiter mobil",
-      );
-      expect(screen.queryByLabelText(/Start-Passwort/)).toBeNull();
-      await userEvent.click(
-        screen.getByRole("button", { name: "Konto anlegen" }),
-      );
-      expect(props.onCreate).toHaveBeenCalledWith(
-        "el-nord",
-        "",
-        "einsatzleiter_mobil",
-      );
-    });
 
     it("gets a setup link with a QR code instead of a password reset", async () => {
       const props = setup({ accounts: [...accounts, EL] });
@@ -253,20 +296,6 @@ describe("UserAdminPanel", () => {
       );
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-
-    it("says what changes when a role becomes Einsatzleiter mobil", async () => {
-      setup();
-      await userEvent.selectOptions(
-        screen.getByLabelText("Rolle von anna"),
-        "Einsatzleiter mobil",
-      );
-      const dialog = await screen.findByRole("dialog", {
-        name: "Rolle ändern",
-      });
-      expect(dialog).toHaveTextContent(
-        "Danach meldet sich anna nur noch per Passkey an",
-      );
-    });
   });
 
   it("names the password rules under the start password", () => {
@@ -291,17 +320,17 @@ describe("UserAdminPanel", () => {
 
     it("asks first, saying that the sessions end, and changes only once confirmed", async () => {
       const props = setup();
-      const dialog = await askToChange("anna", "Mitarbeit");
+      const dialog = await askToChange("anna", "Admin");
 
       expect(dialog).toHaveTextContent(
-        "Die Rolle von anna wird von Führung auf Mitarbeit geändert. Alle Sitzungen von anna enden.",
+        "Die Rolle von anna wird von Führung auf Admin geändert. Alle Sitzungen von anna enden.",
       );
       expect(props.onSetRole).not.toHaveBeenCalled();
       expect(screen.getByLabelText("Rolle von anna")).toHaveValue("fuehrung");
 
       await confirm(dialog);
 
-      expect(props.onSetRole).toHaveBeenCalledWith("u1", "mitarbeit");
+      expect(props.onSetRole).toHaveBeenCalledWith("u1", "admin");
     });
 
     it("changes nothing when cancelled", async () => {
@@ -530,7 +559,7 @@ describe("UserAdminPanel", () => {
       await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
 
       fireEvent.change(screen.getByLabelText("Rolle von anna"), {
-        target: { value: "mitarbeit" },
+        target: { value: "admin" },
       });
       expect(
         await screen.findByRole("dialog", { name: "Rolle ändern" }),

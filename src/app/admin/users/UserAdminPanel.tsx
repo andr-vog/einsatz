@@ -19,6 +19,10 @@ import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import type { Role } from "@/server/auth/users";
 import { AccountPasskeysModal } from "./AccountPasskeysModal";
+import {
+  type ConvertToHelferInput,
+  ConvertToHelferModal,
+} from "./ConvertToHelferModal";
 import { SetupLinkModal } from "./SetupLinkModal";
 
 export interface AccountSummary {
@@ -56,6 +60,17 @@ export interface UserAdminPanelProps {
   onRevokeSetupLink: (id: string) => Promise<ActionResult>;
   /** Das eigene Konto lässt sich nicht deaktivieren. */
   currentUserId?: string;
+  /**
+   * Konten mit alter Rolle (Mitarbeit, Einsatzleiter mobil) in Helfer
+   * umwandeln (Spezifikation 24): Gliederungen mit Kürzel und die Action.
+   */
+  convert?: {
+    units: { id: string; name: string; abbreviation: string }[];
+    onConvert: (
+      id: string,
+      input: ConvertToHelferInput,
+    ) => Promise<ActionResult>;
+  };
 }
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -66,12 +81,14 @@ const ROLE_LABELS: Record<Role, string> = {
   helfer: "Helfer",
 };
 
-const SELECTABLE_ROLES: Role[] = [
-  "admin",
-  "fuehrung",
-  "mitarbeit",
-  "einsatzleiter_mobil",
-];
+/**
+ * Neu vergeben werden nur Admin und Führung (Spezifikation 24): Wer nur in
+ * einzelnen Diensten mitarbeitet, ist Helfer und wird eingeteilt.
+ */
+const SELECTABLE_ROLES: Role[] = ["admin", "fuehrung"];
+
+/** Rollen, die in Helfer aufgehen; Konten mit ihnen lassen sich umwandeln. */
+const OLD_ROLES: Role[] = ["mitarbeit", "einsatzleiter_mobil"];
 
 /** Einsatzleiter mobil meldet sich nur per Passkey an, ohne Passwort. */
 const PASSKEY_ONLY: Role = "einsatzleiter_mobil";
@@ -105,11 +122,16 @@ export function UserAdminPanel({
   onCreateSetupLink,
   onRevokeSetupLink,
   currentUserId,
+  convert,
 }: UserAdminPanelProps) {
+  const [converting, setConverting] = useState<AccountSummary | null>(null);
+  const oldRoles = accounts.filter(
+    (a) => a.active && OLD_ROLES.includes(a.role),
+  ).length;
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>("mitarbeit");
+  const [role, setRole] = useState<Role>("fuehrung");
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [resetValue, setResetValue] = useState("");
   // Bleibt nach dem Schließen gesetzt, damit der Name beim Ausblenden
@@ -175,7 +197,7 @@ export function UserAdminPanel({
     if (!result.error) {
       setUsername("");
       setPassword("");
-      setRole("mitarbeit");
+      setRole("fuehrung");
     }
   };
 
@@ -195,6 +217,18 @@ export function UserAdminPanel({
         </Alert>
       )}
 
+      {convert && oldRoles > 0 && (
+        <Alert color="blue" title="Alte Rollen">
+          {oldRoles === 1
+            ? "Ein Konto hat noch"
+            : `${oldRoles} Konten haben noch`}{" "}
+          die Rolle Mitarbeit oder Einsatzleiter mobil. Beide gehen in Helfer
+          auf: „In Helfer umwandeln“ ergänzt Namen und Gliederung, die Rechte
+          kommen dann aus der Einteilung. Feste Führungskräfte stellst du
+          stattdessen auf Führung.
+        </Alert>
+      )}
+
       <Paper withBorder p="md">
         <Stack>
           <Title order={4}>Konto anlegen</Title>
@@ -209,6 +243,7 @@ export function UserAdminPanel({
             data={roleOptions()}
             value={role}
             onChange={(e) => setRole(e.currentTarget.value as Role)}
+            description="Helfer legst du unter „Helfer“ an; Rechte bekommen sie aus der Einteilung."
           />
           {role === PASSKEY_ONLY ? (
             <Text size="sm" c="dimmed">
@@ -276,7 +311,8 @@ export function UserAdminPanel({
                 )}
               </Group>
               <Group gap="xs">
-                {account.id !== currentUserId && (
+                {/* Helfer wechseln ihre Rolle nicht hier (Seite „Helfer“). */}
+                {account.id !== currentUserId && account.role !== "helfer" && (
                   <NativeSelect
                     size="xs"
                     aria-label={`Rolle von ${account.username}`}
@@ -292,6 +328,19 @@ export function UserAdminPanel({
                       setRoleChangeAsked(true);
                     }}
                   />
+                )}
+                {convert && OLD_ROLES.includes(account.role) && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    disabled={pending}
+                    onClick={() => {
+                      setError(null);
+                      setConverting(account);
+                    }}
+                  >
+                    In Helfer umwandeln
+                  </Button>
                 )}
                 {account.twoFactor && account.id !== currentUserId && (
                   <Button
@@ -573,6 +622,20 @@ export function UserAdminPanel({
           lässt sich nicht rückgängig machen.
         </Text>
       </ConfirmationModal>
+      {convert && (
+        <ConvertToHelferModal
+          account={
+            converting && {
+              id: converting.id,
+              username: converting.username,
+              mitarbeit: converting.role === "mitarbeit",
+            }
+          }
+          units={convert.units}
+          onConvert={convert.onConvert}
+          onClose={() => setConverting(null)}
+        />
+      )}
     </Stack>
   );
 }
