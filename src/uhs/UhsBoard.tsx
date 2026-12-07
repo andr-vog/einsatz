@@ -218,47 +218,43 @@ export function UhsBoard(props: UhsBoardProps) {
               </Group>
               {announced.map((item) => (
                 <Paper key={item.id} withBorder p={6}>
-                  <Group justify="space-between" align="flex-start" gap={4}>
-                    <Box>
-                      <Text fw={700}>{item.label}</Text>
-                      <Text size="xs" c="dimmed">
-                        {item.detail}
-                      </Text>
-                      <Text size="xs">
-                        {`${item.source} · gemeldet ${timeOfDay(item.announcedAt)}`}
-                        {item.expectedAt
-                          ? ` · Eintreffen ca. ${timeOfDay(item.expectedAt)}`
-                          : ""}
-                      </Text>
-                    </Box>
-                    {item.incident &&
-                      (props.onAdmitHandover || props.onFinishHandover) && (
-                        <Stack gap={4} align="flex-end">
-                          {props.onAdmitHandover && (
-                            <Button
-                              size="compact-sm"
-                              loading={busy === item.id}
-                              aria-label={`Patient aus ${item.label} aufnehmen`}
-                              onClick={() => admitHandover(item.id)}
-                            >
-                              Aufnehmen
-                            </Button>
-                          )}
-                          {props.onFinishHandover && (
-                            <Button
-                              size="compact-xs"
-                              variant="subtle"
-                              color="gray"
-                              disabled={busy === item.id}
-                              aria-label={`${item.label} erledigt`}
-                              onClick={() => finishHandover(item.id)}
-                            >
-                              Erledigt
-                            </Button>
-                          )}
-                        </Stack>
-                      )}
-                  </Group>
+                  <Text fw={700}>{item.label}</Text>
+                  <Text size="xs" c="dimmed">
+                    {item.detail}
+                  </Text>
+                  <Text size="xs">
+                    {`${item.source} · ${item.incident ? "übergeben" : "gemeldet"} ${timeOfDay(item.announcedAt)}`}
+                    {item.expectedAt
+                      ? ` · Eintreffen ca. ${timeOfDay(item.expectedAt)}`
+                      : ""}
+                  </Text>
+                  {item.incident &&
+                    (props.onAdmitHandover || props.onFinishHandover) && (
+                      <Group gap="xs" mt={6} wrap="nowrap">
+                        {props.onAdmitHandover && (
+                          <Button
+                            size="compact-sm"
+                            flex={1}
+                            loading={busy === item.id}
+                            aria-label={`Patient aus ${item.label} aufnehmen`}
+                            onClick={() => admitHandover(item.id)}
+                          >
+                            Aufnehmen
+                          </Button>
+                        )}
+                        {props.onFinishHandover && (
+                          <Button
+                            size="compact-sm"
+                            variant="default"
+                            disabled={busy === item.id}
+                            aria-label={`${item.label} erledigt`}
+                            onClick={() => finishHandover(item.id)}
+                          >
+                            Erledigt
+                          </Button>
+                        )}
+                      </Group>
+                    )}
                 </Paper>
               ))}
             </Stack>
