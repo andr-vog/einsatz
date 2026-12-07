@@ -77,29 +77,31 @@ export function expectPageRequiresLead<P>(
 }
 
 /**
- * Registers tests that the page belongs to Einsatzleiter mobil alone: an
- * anonymous caller goes to the login, every other role to the overview, and
- * Einsatzleiter mobil sees it.
+ * Registers tests for a page of the mobile view (`src/app/m/`), the phone
+ * view of the Lage: an anonymous caller goes to the login, a Helfer without
+ * an Einteilung in the Führung to „Mein Dienst“, and Einsatzleiter mobil,
+ * Admin and Führung see it (Mitarbeit only what it is assigned to, which the
+ * test file checks).
  */
-export function expectPageForEinsatzleiterMobil<P>(
+export function expectPageForMobileView<P>(
   page: (props: P) => unknown,
   options: PageOptions<P>,
 ): void {
   const { actAs, props } = options;
-  describe("for Einsatzleiter mobil only", () => {
+  describe("mobile view", () => {
     itSendsAnAnonymousCallerToTheLogin(page, options);
 
-    for (const role of ["admin", "fuehrung", "mitarbeit", "helfer"] as const) {
-      it(`sends ${role} to the start page`, async () => {
+    it("sends a Helfer without Führung to Mein Dienst", async () => {
+      await actAs("helfer");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/h" });
+    });
+
+    for (const role of ["einsatzleiter_mobil", "admin", "fuehrung"] as const) {
+      it(`shows ${role} the page`, async () => {
         await actAs(role);
-        expect(await visit(page, props)).toEqual({ redirectTo: "/" });
+        expect(await visit(page, props)).toBe("rendered");
       });
     }
-
-    it("shows Einsatzleiter mobil the page", async () => {
-      await actAs("einsatzleiter_mobil");
-      expect(await visit(page, props)).toBe("rendered");
-    });
   });
 }
 

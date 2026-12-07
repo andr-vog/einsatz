@@ -85,4 +85,19 @@ describe("MobileFrameOperationList", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/el-mobil/)).toBeInTheDocument();
   });
+
+  it("leads everyone but Einsatzleiter mobil back home, without the 12 hours", () => {
+    render(
+      <MobileFrameOperationList
+        username="STMLeaLang"
+        frameOperations={[]}
+        logout={vi.fn()}
+        home={{ href: "/h", label: "Zu Mein Dienst" }}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Zu Mein Dienst" }),
+    ).toHaveAttribute("href", "/h");
+    expect(screen.queryByText(/12 Stunden/)).toBeNull();
+  });
 });

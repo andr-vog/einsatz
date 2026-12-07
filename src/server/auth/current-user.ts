@@ -231,14 +231,21 @@ export async function requireHelfer(): Promise<AuthenticatedUser> {
 }
 
 /**
- * Für die Seiten der Mobilansicht (`/m`): Nur Einsatzleiter mobil kommt
- * hinein, Unangemeldete gehen zur Anmeldung, alle anderen Rollen in die volle
- * Anwendung.
+ * Für die Seiten der Mobilansicht (`/m`), der Handy-Ansicht der Lage
+ * (Spezifikation 05 und 24): jeder, der die Lage eines Rahmeneinsatzes sehen
+ * darf. Unangemeldete gehen zur Anmeldung, ein Helfer ohne Einteilung in die
+ * Führung zu „Mein Dienst“. Welche Rahmeneinsätze, sagt
+ * {@link mayViewMobile}.
  */
-export async function requireEinsatzleiterMobil(): Promise<AuthenticatedUser> {
+export async function requireMobileView(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "einsatzleiter_mobil") redirect("/");
+  if (
+    user.role === "helfer" &&
+    (await frameOperationIdsLedBy(getDb(), user.id)).length === 0
+  ) {
+    redirect("/h");
+  }
   return user;
 }
 

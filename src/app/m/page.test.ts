@@ -24,7 +24,7 @@ import { MobileFrameOperationList } from "@/mobile/MobileFrameOperationList";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
-import { expectPageForEinsatzleiterMobil } from "@/test/page-checks";
+import { expectPageForMobileView } from "@/test/page-checks";
 import { signIn } from "@/test/sign-in";
 import MobilePage from "./page";
 
@@ -39,7 +39,7 @@ beforeEach(async () => {
   state.db = db;
 });
 
-expectPageForEinsatzleiterMobil(MobilePage, { actAs });
+expectPageForMobileView(MobilePage, { actAs });
 
 describe("mobile start page", () => {
   it("lists the running Rahmeneinsätze", async () => {

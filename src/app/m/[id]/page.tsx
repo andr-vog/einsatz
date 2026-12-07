@@ -4,12 +4,13 @@ import { MobileSituationView } from "@/mobile/MobileSituationView";
 import { SessionEndReload } from "@/mobile/SessionEndReload";
 import {
   currentSessionEnd,
-  requireEinsatzleiterMobil,
+  requireMobileView,
 } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import {
   findMobileFrameOperation,
   loadMobileSituation,
+  mayViewMobile,
 } from "@/server/mobile/mobile-view";
 import {
   getPatientDb,
@@ -27,10 +28,12 @@ export default async function MobileFrameOperationPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireEinsatzleiterMobil();
+  const user = await requireMobileView();
   const { id } = await params;
   const db = getDb();
-  const frameOperation = await findMobileFrameOperation(db, id);
+  const frameOperation = (await mayViewMobile(db, user, id))
+    ? await findMobileFrameOperation(db, id)
+    : null;
   const map =
     frameOperation &&
     (await loadReadOnlySituationMap(db, frameOperation.id, "/m", id));

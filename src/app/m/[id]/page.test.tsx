@@ -38,7 +38,7 @@ import { createStation } from "@/server/strength/stations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { PLACEMENT } from "@/test/frame-operation-fixture";
-import { expectPageForEinsatzleiterMobil } from "@/test/page-checks";
+import { expectPageForMobileView } from "@/test/page-checks";
 import { signIn } from "@/test/sign-in";
 import MobileFrameOperationPage from "./page";
 
@@ -67,7 +67,7 @@ beforeEach(async () => {
   state.patientRecords = false;
 });
 
-expectPageForEinsatzleiterMobil(MobileFrameOperationPage, {
+expectPageForMobileView(MobileFrameOperationPage, {
   actAs,
   props: () => ({ params: Promise.resolve({ id: frameOperationId }) }),
 });

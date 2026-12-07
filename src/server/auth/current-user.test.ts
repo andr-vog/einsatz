@@ -39,8 +39,8 @@ import {
   getCurrentUser,
   knownDeviceToken,
   loginChallengeToken,
-  requireEinsatzleiterMobil,
   requireFrameOperationRight,
+  requireMobileView,
   requireRight,
   requireUser,
   setLoginChallengeCookie,
@@ -337,21 +337,38 @@ describe("role checks", () => {
     });
   });
 
-  it("keeps the mobile view to Einsatzleiter mobil", async () => {
-    const mobile = await signInAs("einsatzleiter_mobil");
-    await expect(requireEinsatzleiterMobil()).resolves.toMatchObject({
-      id: mobile.id,
-    });
-
-    for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
-      await signInAs(role);
-      await expect(requireEinsatzleiterMobil()).rejects.toMatchObject({
-        redirectTo: "/",
+  it("opens the mobile view to all who see a Lage, a Helfer only from the Führung", async () => {
+    for (const role of [
+      "einsatzleiter_mobil",
+      "admin",
+      "fuehrung",
+      "mitarbeit",
+    ] as const) {
+      const user = await signInAs(role);
+      await expect(requireMobileView()).resolves.toMatchObject({
+        id: user.id,
       });
     }
 
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    state.cookieJar.set("einsatz_session", {
+      value: (await aHelperAccount(db(), op.id)).token,
+    });
+    await expect(requireMobileView()).rejects.toMatchObject({
+      redirectTo: "/h",
+    });
+    state.cookieJar.set("einsatz_session", {
+      value: (await aLeadAccount(db(), op.id)).token,
+    });
+    await expect(requireMobileView()).resolves.toMatchObject({
+      role: "helfer",
+    });
+
     state.cookieJar.clear();
-    await expect(requireEinsatzleiterMobil()).rejects.toMatchObject({
+    await expect(requireMobileView()).rejects.toMatchObject({
       redirectTo: "/login",
     });
   });

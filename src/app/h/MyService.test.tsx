@@ -120,6 +120,9 @@ describe("MyService", () => {
       "href",
       "/rahmeneinsaetze/f1",
     );
+    expect(
+      screen.getByRole("link", { name: /Lageüberblick fürs Handy/ }),
+    ).toHaveAttribute("href", "/m/f1");
   });
 
   it("leads to the own account and lets the Helfer log out", () => {

@@ -23,7 +23,7 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { geocodeQueryForTokenLink } from "@/server/geocoder/geocode-service";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
-import { expectRouteRequiresEinsatzleiterMobil } from "@/test/route-checks";
+import { expectRouteRequiresMobileView } from "@/test/route-checks";
 import { signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
 import * as route from "./route";
@@ -49,7 +49,7 @@ beforeEach(async () => {
   ]);
 });
 
-expectRouteRequiresEinsatzleiterMobil(
+expectRouteRequiresMobileView(
   route,
   { GET: { send: () => call() } },
   { actAs },

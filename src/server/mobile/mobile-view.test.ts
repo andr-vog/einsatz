@@ -13,11 +13,13 @@ import {
 import { backdateClosing } from "@/test/closing";
 import { freshDb } from "@/test/db";
 import { journalAndStrengthIn } from "@/test/frame-operation-fixture";
+import { aLeadAccount } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import {
   findMobileFrameOperation,
   frameOperationForMobileSession,
   listMobileFrameOperations,
+  listMobileFrameOperationsOf,
   loadMobileSituation,
 } from "./mobile-view";
 
@@ -255,13 +257,35 @@ describe("frameOperationForMobileSession", () => {
     ).toMatchObject({ id: op.id });
   });
 
-  it("refuses other roles, no session and an unknown session", async () => {
+  it("shows Admin and Führung every Rahmeneinsatz, the Führung from the Einteilung its own", async () => {
     const db = await freshDb();
     const op = await anOperation(db, "Läuft");
-    for (const role of ["admin", "fuehrung", "mitarbeit"] as const) {
+    const other = await anOperation(db, "Woanders");
+    for (const role of ["admin", "fuehrung"] as const) {
       const token = await signIn(db, role);
-      expect(await frameOperationForMobileSession(db, token, op.id)).toBeNull();
+      expect(
+        await frameOperationForMobileSession(db, token, op.id),
+      ).toMatchObject({ id: op.id });
     }
+    const { token, userId } = await aLeadAccount(db, op.id);
+    expect(
+      await frameOperationForMobileSession(db, token, op.id),
+    ).toMatchObject({ id: op.id });
+    expect(
+      await frameOperationForMobileSession(db, token, other.id),
+    ).toBeNull();
+    expect(
+      (
+        await listMobileFrameOperationsOf(db, { id: userId, role: "helfer" })
+      ).map((o) => o.name),
+    ).toEqual(["Läuft"]);
+  });
+
+  it("refuses Mitarbeit not assigned, no session and an unknown session", async () => {
+    const db = await freshDb();
+    const op = await anOperation(db, "Läuft");
+    const token = await signIn(db, "mitarbeit");
+    expect(await frameOperationForMobileSession(db, token, op.id)).toBeNull();
     expect(
       await frameOperationForMobileSession(db, undefined, op.id),
     ).toBeNull();
