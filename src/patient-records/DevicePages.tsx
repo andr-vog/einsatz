@@ -2,6 +2,7 @@
 
 import {
   Alert,
+  Anchor,
   Button,
   Container,
   PasswordInput,
@@ -10,9 +11,11 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
+import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
+import { StepUp, type StepUpProps } from "@/app/h/StepUp";
 import {
   INVALID_PATIENT_CODE,
   PATIENT_DEVICE_SIGNED_OUT,
@@ -41,6 +44,34 @@ export function PatientSecondFactorRequired() {
       title="Zweiter Faktor nötig"
       text="Patientenprotokolle sieht nur, wer sich mit zweitem Faktor angemeldet hat. Bitte abmelden und neu anmelden."
     />
+  );
+}
+
+/**
+ * Wie {@link PatientSecondFactorRequired}, für ein Konto, das sich ohne neue
+ * Anmeldung bestätigen kann (Spezifikation 24, Schritt nach oben): die
+ * Führung aus der Einteilung.
+ */
+export function PatientSecondFactorStepUp({
+  back,
+  ...props
+}: StepUpProps & { back: string }) {
+  return (
+    <Container size="xs" px="sm" py="xl">
+      <Stack gap="sm">
+        <Anchor component={Link} href={back} size="sm">
+          ← Zurück zur Lage
+        </Anchor>
+        <Title order={1} size="h3">
+          Zweiter Faktor nötig
+        </Title>
+        <Text>
+          Patientenprotokolle liest du nur mit zweitem Faktor. Bestätige dich
+          einmal, du bleibst angemeldet.
+        </Text>
+        <StepUp {...props} />
+      </Stack>
+    </Container>
   );
 }
 

@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
+import { endAssignment } from "@/server/helfer/assignments";
 import { freshDb } from "@/test/db";
+import { aHelperAccount, aLeadAccount } from "@/test/patient-device";
 import { assignMember } from "./frame-operation-members";
 import {
   hasRight,
+  mayInFrameOperation,
   mayWorkInFrameOperation,
   type Right,
   ROLES,
   roleLabel,
+  visibleFrameOperationIds,
 } from "./permissions";
 import { insertUser, type Role } from "./users";
 
@@ -18,6 +22,7 @@ const MATRIX: Record<Right, Role[]> = {
   "stammdaten-pflegen": ["admin", "fuehrung"],
   "helfer-verwalten": ["admin", "fuehrung"],
   "einsätze-führen": ["admin", "fuehrung"],
+  "einsatz-leiten": ["admin", "fuehrung"],
   "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
 };
 
@@ -110,5 +115,67 @@ describe("mayWorkInFrameOperation", () => {
     expect(
       await mayWorkInFrameOperation(db, await user("mitarbeit"), "kein-uuid"),
     ).toBe(false);
+  });
+});
+
+describe("rights from the Einteilung in the Führung", () => {
+  async function setup(fn: "einsatzleitung" | "fuehrungsassistenz") {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, { name: "A", description: null });
+    const other = await insertFrameOperation(db, {
+      name: "B",
+      description: null,
+    });
+    const { userId } = await aLeadAccount(db, op.id, fn);
+    const helfer = { id: userId, role: "helfer" as const };
+    return { db, op, other, helfer };
+  }
+
+  it("refuses a Helfer without Einteilung in the Führung", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, { name: "A", description: null });
+    const { userId } = await aHelperAccount(db, op.id);
+    const helfer = { id: userId, role: "helfer" as const };
+    expect(await mayWorkInFrameOperation(db, helfer, op.id)).toBe(false);
+    expect(await visibleFrameOperationIds(db, helfer)).toEqual(new Set());
+  });
+
+  it("gives the Einsatzleitung Mitarbeit and leading in its own Rahmeneinsatz only", async () => {
+    const { db, op, other, helfer } = await setup("einsatzleitung");
+    expect(await mayWorkInFrameOperation(db, helfer, op.id)).toBe(true);
+    expect(await mayInFrameOperation(db, helfer, "einsatz-leiten", op.id)).toBe(
+      true,
+    );
+    expect(
+      await mayInFrameOperation(db, helfer, "einsätze-führen", op.id),
+    ).toBe(false);
+    expect(await mayWorkInFrameOperation(db, helfer, other.id)).toBe(false);
+    expect(await visibleFrameOperationIds(db, helfer)).toEqual(
+      new Set([op.id]),
+    );
+  });
+
+  it("gives the Führungsassistenz Mitarbeit, but no leading", async () => {
+    const { db, op, helfer } = await setup("fuehrungsassistenz");
+    expect(await mayWorkInFrameOperation(db, helfer, op.id)).toBe(true);
+    expect(await mayInFrameOperation(db, helfer, "einsatz-leiten", op.id)).toBe(
+      false,
+    );
+  });
+
+  it("ends the rights with the Einteilung", async () => {
+    const { db, op, helfer } = await setup("einsatzleitung");
+    await endAssignment(db, op.id, helfer.id, "anna");
+    expect(await mayWorkInFrameOperation(db, helfer, op.id)).toBe(false);
+    expect(await visibleFrameOperationIds(db, helfer)).toEqual(new Set());
+  });
+
+  it("ends the rights with the Rahmeneinsatz", async () => {
+    const { db, op, helfer } = await setup("einsatzleitung");
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
+      [op.id],
+    );
+    expect(await mayWorkInFrameOperation(db, helfer, op.id)).toBe(false);
   });
 });

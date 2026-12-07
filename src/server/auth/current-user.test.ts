@@ -32,6 +32,7 @@ vi.mock("next/headers", () => ({
 import type { Db } from "@/server/db/db";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
+import { aHelperAccount, aLeadAccount } from "@/test/patient-device";
 import {
   clearLoginChallengeCookie,
   currentSessionEnd,
@@ -303,6 +304,37 @@ describe("role checks", () => {
     await expect(
       requireFrameOperationRight("einsätze-führen", op.id),
     ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
+  });
+
+  it("sends a Helfer to Mein Dienst unless it is in the Führung of a Rahmeneinsatz", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "Andere",
+      description: null,
+    });
+    const onVehicle = await aHelperAccount(db(), op.id);
+    state.cookieJar.set("einsatz_session", { value: onVehicle.token });
+    await expect(requireUser()).rejects.toMatchObject({ redirectTo: "/h" });
+
+    const { token } = await aLeadAccount(db(), op.id, "fuehrungsassistenz");
+    state.cookieJar.set("einsatz_session", { value: token });
+
+    await expect(requireUser()).resolves.toMatchObject({ role: "helfer" });
+    await expect(
+      requireFrameOperationRight("einsätze-mitarbeiten", op.id),
+    ).resolves.toMatchObject({ role: "helfer" });
+    await expect(
+      requireFrameOperationRight("einsatz-leiten", op.id),
+    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
+    await expect(
+      requireFrameOperationRight("einsätze-mitarbeiten", other.id),
+    ).rejects.toMatchObject({ redirectTo: "/uebersicht" });
+    await expect(requireRight("einsätze-führen")).rejects.toMatchObject({
+      redirectTo: "/uebersicht",
+    });
   });
 
   it("keeps the mobile view to Einsatzleiter mobil", async () => {

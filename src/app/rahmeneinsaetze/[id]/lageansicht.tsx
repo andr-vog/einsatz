@@ -25,7 +25,7 @@ import {
   listAssignableUsers,
   listMembers,
 } from "@/server/auth/frame-operation-members";
-import { hasRight } from "@/server/auth/permissions";
+import { hasRight, mayInFrameOperation } from "@/server/auth/permissions";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
@@ -222,10 +222,18 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
   const db = getDb();
   const frameOperation = await getFrameOperation(db, id);
   if (!frameOperation) notFound();
-  // Ansichtslinks, Traccar, Zuweisung und das technische Protokoll nur für
-  // Admin und Führung; Mitarbeit bekommt deren Daten gar nicht erst, auch
-  // keine Traccar-Gerätenummern an den Kartenzeichen.
+  // Traccar, Zuweisung und das technische Protokoll nur für Admin und
+  // Führung; Mitarbeit bekommt deren Daten gar nicht erst, auch keine
+  // Traccar-Gerätenummern an den Kartenzeichen.
   const canLead = hasRight(user.role, "einsätze-führen");
+  // Einteilen, Registrierungs-QR und Ansichtslinks auch für die
+  // Einsatzleitung aus der Einteilung (Spez. 24).
+  const canDirect = await mayInFrameOperation(
+    db,
+    user,
+    "einsatz-leiten",
+    frameOperation.id,
+  );
 
   const entries = (await listEntries(db, frameOperation.id)).map((e) =>
     toView(e, frameOperation),
@@ -317,7 +325,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
     aspect: o.widthPx / o.heightPx,
     visible: o.visible,
   }));
-  const viewLinks = canLead
+  const viewLinks = canDirect
     ? (await listViewLinks(db, frameOperation.id)).map((l) => ({
         id: l.id,
         label: l.label,
@@ -336,12 +344,12 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         readOnly: frameOperation.status === "closed",
       }
     : null;
-  const registration = canLead
+  const registration = canDirect
     ? await registrationView(db, frameOperation.id, {
         readOnly: frameOperation.status === "closed",
       })
     : null;
-  const assignment = canLead
+  const assignment = canDirect
     ? await assignmentView(db, frameOperation.id, board, {
         readOnly: frameOperation.status === "closed",
       })
@@ -535,7 +543,7 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       }
       viewLinks={viewLinks}
       // Ansichtslinks eines abgeschlossenen funktionieren nicht mehr.
-      canShare={canLead && frameOperation.status !== "closed"}
+      canShare={canDirect && frameOperation.status !== "closed"}
       members={members}
       registration={registration}
       assignment={assignment}

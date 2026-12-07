@@ -33,7 +33,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 import type { ComponentProps, ReactElement } from "react";
-import { PatientSecondFactorRequired } from "@/patient-records/DevicePages";
+import {
+  PatientSecondFactorRequired,
+  PatientSecondFactorStepUp,
+} from "@/patient-records/DevicePages";
 import type { PatientOverview } from "@/patient-records/PatientOverview";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
@@ -51,6 +54,7 @@ import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
 import {
   aHelperDevice,
+  aLeadAccount,
   aUhs,
   signInUhsDevice,
   testKeyStore,
@@ -153,6 +157,35 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     expect(board.props.records).toMatchObject([{ number: 1 }]);
     expect(board.props.manage).toBeUndefined();
     expect(board.props.onPlace).toBeUndefined();
+  });
+
+  it("lets the Führung from the Einteilung read like Mitarbeit, after the second factor", async () => {
+    const { op } = await aFrameOperationWithRecord();
+    state.token = (
+      await aLeadAccount(db, op.id, "fuehrungsassistenz", {
+        secondFactor: true,
+      })
+    ).token;
+
+    const { props } = await visit(op.id);
+
+    expect(props.canRead).toBe(true);
+    expect(props.devices).toBeNull();
+    expect(boardsOf(props)[0].props.manage).toBeUndefined();
+  });
+
+  it("asks the Führung from the Einteilung for the second factor without a new login", async () => {
+    const { op } = await aFrameOperationWithRecord();
+    state.token = (await aLeadAccount(db, op.id)).token;
+
+    const page = (await visit(op.id)) as unknown as {
+      type: unknown;
+      props: { onTotp: unknown; back: string };
+    };
+
+    expect(page.type).toBe(PatientSecondFactorStepUp);
+    expect(page.props.back).toBe(`/rahmeneinsaetze/${op.id}`);
+    expect(page.props.onTotp).toEqual(expect.any(Function));
   });
 
   it("shows the Führung each UHS's Belegungstafel to read, with managing its sections", async () => {

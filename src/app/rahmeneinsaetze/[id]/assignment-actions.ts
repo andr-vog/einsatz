@@ -16,7 +16,7 @@ export async function assignAction(
   input: unknown,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await assign(db, frameOperationId, input, user.username);
       return frameOperationId;
@@ -34,7 +34,7 @@ export async function endAssignmentAction(
   leave: boolean,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await endAssignment(db, frameOperationId, userId, user.username, {
         leave: leave === true,
@@ -50,7 +50,7 @@ export async function addPresentAction(
   userId: string,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await addPresent(db, frameOperationId, userId, user.username);
       return frameOperationId;

@@ -3,8 +3,7 @@ import { incidentLabel } from "@/incidents/incident";
 import { archiveMailPreset } from "@/server/archive/archive-mail";
 import { getArchiveInfo } from "@/server/archive/archives";
 import { requireUser } from "@/server/auth/current-user";
-import { listFrameOperationIdsOfMember } from "@/server/auth/frame-operation-members";
-import { hasRight, seesAllFrameOperations } from "@/server/auth/permissions";
+import { hasRight, visibleFrameOperationIds } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
@@ -35,10 +34,8 @@ export default async function FrameOperationsPage() {
   const user = await requireUser();
   const db = getDb();
   const all = await listFrameOperations(db);
-  // Mitarbeit sieht nur die Rahmeneinsätze, denen sie zugewiesen ist.
-  const assigned = seesAllFrameOperations(user.role)
-    ? null
-    : new Set(await listFrameOperationIdsOfMember(db, user.id));
+  // Mitarbeit und die Führung aus der Einteilung sehen nur ihre Rahmeneinsätze.
+  const assigned = await visibleFrameOperationIds(db, user);
   const frameOperations = assigned
     ? all.filter((o) => assigned.has(o.id))
     : all;

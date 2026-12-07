@@ -20,9 +20,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { GeneralMapView, type GeneralMapViewProps } from "@/map/GeneralMapView";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
+import { aLeadAccount } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import { geocodeAddressAction } from "./actions";
 import Home from "./page";
@@ -52,5 +54,14 @@ describe("start page", () => {
     expect(page.type).toBe(GeneralMapView);
     expect(page.props.onGeocode).toBe(geocodeAddressAction);
     expect(page.props.mapWindow).toBeUndefined();
+  });
+
+  it("sends a Helfer in the Führung to Mein Dienst, where its day starts", async () => {
+    const op = await insertFrameOperation(db, {
+      name: "Lage",
+      description: null,
+    });
+    state.token = (await aLeadAccount(db, op.id)).token;
+    await expect(Home()).rejects.toMatchObject({ redirectTo: "/h" });
   });
 });

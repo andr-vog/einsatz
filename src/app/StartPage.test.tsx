@@ -106,6 +106,16 @@ describe("StartPage", () => {
       "href",
       "/account",
     );
+    expect(screen.queryByRole("link", { name: "Mein Dienst" })).toBeNull();
+  });
+
+  it("leads a Helfer in the Führung back to Mein Dienst instead of the Lagekarte", () => {
+    setup({ myService: true });
+    expect(screen.queryByRole("link", { name: "Lagekarte" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Mein Dienst" })).toHaveAttribute(
+      "href",
+      "/h",
+    );
   });
 
   it("shows an admin the notices it is given", () => {

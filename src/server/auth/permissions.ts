@@ -1,6 +1,9 @@
 import type { Queryable } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
-import { isMember } from "./frame-operation-members";
+import {
+  isMember,
+  listFrameOperationIdsOfMember,
+} from "./frame-operation-members";
 import type { AuthenticatedUser, Role } from "./users";
 
 /** Alle Rollen, in der Reihenfolge, in der die Oberfläche sie anbietet. */
@@ -38,8 +41,14 @@ const RIGHTS = {
   "stammdaten-pflegen": ["admin", "fuehrung"],
   /** Helfer anlegen, einladen, Registrierungen zuordnen, Helfer deaktivieren (Spez. 24). */
   "helfer-verwalten": ["admin", "fuehrung"],
-  /** Rahmeneinsätze anlegen, abschließen, wieder öffnen; Ansichtslinks, Traccar, Zuweisung. */
+  /** Rahmeneinsätze anlegen, abschließen, wieder öffnen; Fahrzeuge, Traccar, Zuweisung. */
   "einsätze-führen": ["admin", "fuehrung"],
+  /**
+   * Im Rahmeneinsatz einteilen, Registrierungs-QR zeigen, Ansichtslinks
+   * ausgeben (Spez. 24). Dazu im eigenen Rahmeneinsatz die Einsatzleitung
+   * aus der Einteilung ({@link mayInFrameOperation}).
+   */
+  "einsatz-leiten": ["admin", "fuehrung"],
   /** Rahmeneinsatz ansehen; ETB, Stärke, Lagekarte. */
   "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
 } as const satisfies Record<string, readonly Role[]>;
@@ -55,15 +64,106 @@ export const seesAllFrameOperations = (role: Role): boolean =>
   hasRight(role, "einsätze-führen");
 
 /**
- * Ob der Nutzer in diesem Rahmeneinsatz mitarbeiten darf: Admin und Führung in
- * jedem, Mitarbeit nur in zugewiesenen, sonst niemand.
+ * Was die Einteilung in die Führung in ihrem Rahmeneinsatz gibt (Spez. 24):
+ * Die Führungsassistenz arbeitet mit wie Mitarbeit, die Einsatzleitung teilt
+ * zudem ein, zeigt den Registrierungs-QR und gibt Ansichtslinks aus. Alles
+ * Weitere (Rahmeneinsatz abschließen, Fahrzeuge, Traccar) bleibt bei Admin und
+ * Führung.
  */
-export async function mayWorkInFrameOperation(
+const LEAD_FUNCTION_RIGHTS: Record<LeadFunction, readonly Right[]> = {
+  einsatzleitung: ["einsätze-mitarbeiten", "einsatz-leiten"],
+  fuehrungsassistenz: ["einsätze-mitarbeiten"],
+};
+
+type LeadFunction = "einsatzleitung" | "fuehrungsassistenz";
+
+/**
+ * Die Funktion des Nutzers in der Führung dieses Rahmeneinsatzes, solange
+ * die Einteilung offen ist und der Rahmeneinsatz nicht abgeschlossen; sonst
+ * null.
+ */
+export async function leadFunctionIn(
   db: Queryable,
-  user: AuthenticatedUser,
+  frameOperationId: string,
+  userId: string,
+): Promise<LeadFunction | null> {
+  if (!isUuid(frameOperationId)) return null;
+  const { rows } = await db.query<{ function: LeadFunction }>(
+    `SELECT a.function FROM assignments a
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+      WHERE a.frame_operation_id = $1 AND a.user_id = $2
+        AND a.place = 'fuehrung' AND a.ended_at IS NULL
+        AND f.status <> 'closed'`,
+    [frameOperationId, userId],
+  );
+  return rows[0]?.function ?? null;
+}
+
+/**
+ * Die Rahmeneinsätze, in deren Führung der Nutzer gerade eingeteilt ist
+ * (offen, nicht abgeschlossen).
+ */
+export async function frameOperationIdsLedBy(
+  db: Queryable,
+  userId: string,
+): Promise<string[]> {
+  const { rows } = await db.query<{ frame_operation_id: string }>(
+    `SELECT a.frame_operation_id FROM assignments a
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+      WHERE a.user_id = $1 AND a.place = 'fuehrung' AND a.ended_at IS NULL
+        AND f.status <> 'closed'`,
+    [userId],
+  );
+  return rows.map((r) => r.frame_operation_id);
+}
+
+/**
+ * Die Rahmeneinsätze, die der Nutzer in der vollen Anwendung sieht: `null`
+ * heißt alle (Admin, Führung); sonst die, denen er als Mitarbeit zugewiesen
+ * oder in deren Führung er eingeteilt ist.
+ */
+export async function visibleFrameOperationIds(
+  db: Queryable,
+  user: Pick<AuthenticatedUser, "id" | "role">,
+): Promise<Set<string> | null> {
+  if (seesAllFrameOperations(user.role)) return null;
+  const ids = await frameOperationIdsLedBy(db, user.id);
+  if (hasRight(user.role, "einsätze-mitarbeiten")) {
+    ids.push(...(await listFrameOperationIdsOfMember(db, user.id)));
+  }
+  return new Set(ids);
+}
+
+/**
+ * Ob der Nutzer ein Recht in diesem Rahmeneinsatz hat: Admin und Führung in
+ * jedem, wie ihre Rolle es gibt; Mitarbeit mitarbeiten in zugewiesenen; wer
+ * in die Führung des Rahmeneinsatzes eingeteilt ist, was seine Funktion gibt
+ * ({@link LEAD_FUNCTION_RIGHTS}); sonst niemand.
+ */
+export async function mayInFrameOperation(
+  db: Queryable,
+  user: Pick<AuthenticatedUser, "id" | "role">,
+  right: Right,
   frameOperationId: string,
 ): Promise<boolean> {
-  if (!hasRight(user.role, "einsätze-mitarbeiten")) return false;
-  if (seesAllFrameOperations(user.role)) return true;
-  return isUuid(frameOperationId) && isMember(db, frameOperationId, user.id);
+  if (seesAllFrameOperations(user.role)) return hasRight(user.role, right);
+  if (!isUuid(frameOperationId)) return false;
+  if (
+    right === "einsätze-mitarbeiten" &&
+    hasRight(user.role, right) &&
+    (await isMember(db, frameOperationId, user.id))
+  ) {
+    return true;
+  }
+  if (user.role === "einsatzleiter_mobil") return false;
+  const lead = await leadFunctionIn(db, frameOperationId, user.id);
+  return lead !== null && LEAD_FUNCTION_RIGHTS[lead].includes(right);
 }
+
+/** Ob der Nutzer in diesem Rahmeneinsatz mitarbeiten darf ({@link mayInFrameOperation}). */
+export const mayWorkInFrameOperation = (
+  db: Queryable,
+  user: Pick<AuthenticatedUser, "id" | "role">,
+  frameOperationId: string,
+): Promise<boolean> =>
+  mayInFrameOperation(db, user, "einsätze-mitarbeiten", frameOperationId);

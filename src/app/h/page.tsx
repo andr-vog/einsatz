@@ -2,8 +2,6 @@ import { DeviceHome } from "@/patient-records/DeviceHome";
 import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
 import { requireHelfer } from "@/server/auth/current-user";
-import { hasTotp } from "@/server/auth/totp";
-import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import { findHelfer } from "@/server/helfer/helfer";
 import { myService } from "@/server/helfer/my-service";
@@ -18,12 +16,8 @@ import {
 import { listRecords } from "@/server/patient-records/records";
 import { logoutAction } from "../account/actions";
 import { createRecordAction } from "../patienten/actions";
-import {
-  stepUpOptionsAction,
-  stepUpPasskeyAction,
-  stepUpTotpAction,
-} from "./actions";
 import { MyService } from "./MyService";
+import { stepUpProps } from "./step-up-props";
 
 /**
  * „Mein Dienst“, die Startseite der Helfer (Spezifikation 24): wo der Helfer
@@ -54,13 +48,7 @@ export default async function MyServicePage() {
             }
           : undefined
       }
-      stepUp={{
-        hasTotp: await hasTotp(db, user.id),
-        passkeys: webauthnConfig() !== null,
-        onPasskeyOptions: stepUpOptionsAction,
-        onPasskey: stepUpPasskeyAction,
-        onTotp: stepUpTotpAction,
-      }}
+      stepUp={await stepUpProps(db, user.id)}
       logout={logoutAction}
     />
   );

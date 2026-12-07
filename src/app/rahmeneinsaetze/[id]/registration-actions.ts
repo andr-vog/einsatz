@@ -16,7 +16,7 @@ export async function createRegistrationCodeAction(
   frameOperationId: string,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await createRegistrationCode(db, frameOperationId, user.username);
       return frameOperationId;
@@ -29,7 +29,7 @@ export async function revokeRegistrationCodeAction(
   frameOperationId: string,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await revokeRegistrationCode(db, frameOperationId, user.username);
       return frameOperationId;
@@ -47,7 +47,7 @@ export async function resolveRegistrationAction(
   confirm: boolean,
 ): Promise<ActionResult> {
   return frameOperationAction(
-    { right: "einsätze-führen", frameOperation: frameOperationId },
+    { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
       await resolveRegistration(
         db,

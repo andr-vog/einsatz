@@ -120,11 +120,30 @@ export async function aUhsAccount(
   });
 }
 
+/**
+ * Eine Person mit eigenem Konto (Rolle Helfer), in die Führung des
+ * Rahmeneinsatzes eingeteilt, als Einsatzleitung oder Führungsassistenz; mit
+ * `secondFactor` entstand ihre Sitzung mit zweitem Faktor.
+ */
+export function aLeadAccount(
+  db: Db,
+  frameOperationId: string,
+  fn: "einsatzleitung" | "fuehrungsassistenz" = "einsatzleitung",
+  { name = "Lea Lang", secondFactor = false } = {},
+): Promise<{ token: string; userId: string }> {
+  return anAssignedAccount(db, frameOperationId, {
+    place: "fuehrung",
+    function: fn,
+    name,
+    secondFactor,
+  });
+}
+
 async function anAssignedAccount(
   db: Db,
   frameOperationId: string,
   input: {
-    place: "fahrzeug" | "stelle";
+    place: "fahrzeug" | "stelle" | "fuehrung";
     vehicleId?: string;
     stationId?: string;
     function: string;
