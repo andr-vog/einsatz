@@ -259,17 +259,47 @@ export async function aDisplayDevice(
  * Ein UHS-Tablet als Funktionskonto (Spezifikation 24, Etappe 3b), mit
  * Sitzung mit zweitem Faktor; mit `stationId` dieser UHS zugeteilt.
  */
-export async function aUhsTablet(
+export function aUhsTablet(
   db: Db,
   frameOperationId: string,
   stationId: string | null,
   username = `UHS-Tablet-${randomUUID().slice(0, 8)}`,
 ): Promise<{ token: string; userId: string }> {
+  return aStationTablet(db, "uhs", frameOperationId, stationId, username);
+}
+
+/**
+ * Ein BR-Tablet als Funktionskonto (Spezifikation 24, Etappe 3c), mit
+ * Sitzung ohne zweiten Faktor; mit `stationId` diesem Bereitstellungsraum
+ * zugeteilt.
+ */
+export function aRoomTablet(
+  db: Db,
+  frameOperationId: string,
+  stationId: string | null,
+  username = `BR-Tablet-${randomUUID().slice(0, 8)}`,
+): Promise<{ token: string; userId: string }> {
+  return aStationTablet(
+    db,
+    "bereitstellungsraum",
+    frameOperationId,
+    stationId,
+    username,
+  );
+}
+
+async function aStationTablet(
+  db: Db,
+  kind: "uhs" | "bereitstellungsraum",
+  frameOperationId: string,
+  stationId: string | null,
+  username: string,
+): Promise<{ token: string; userId: string }> {
   const userId = randomUUID();
   await db.query(
     `INSERT INTO users (id, username, password_hash, role, device_kind)
-     VALUES ($1, $2, 'x', 'funktion', 'uhs')`,
-    [userId, username],
+     VALUES ($1, $2, 'x', 'funktion', $3)`,
+    [userId, username, kind],
   );
   if (stationId) {
     await db.query(
@@ -284,7 +314,7 @@ export async function aUhsTablet(
     token,
     userId,
     expiresAt: new Date(Date.now() + 3_600_000),
-    secondFactor: true,
+    secondFactor: kind === "uhs",
   });
   return { token, userId };
 }

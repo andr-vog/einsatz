@@ -51,4 +51,18 @@ describe("DeviceWaiting", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/einer UHS zu/)).toBeInTheDocument();
   });
+
+  it("says that a BR-Tablet waits for its Bereitstellungsraum", () => {
+    render(
+      <DeviceWaiting
+        name="BR-Tablet-1"
+        kind="bereitstellungsraum"
+        logout={async () => {}}
+      />,
+    );
+    expect(screen.getByText("BR-Tablet · nicht zugeteilt")).toBeInTheDocument();
+    expect(
+      screen.getByText(/einem Bereitstellungsraum zu/),
+    ).toBeInTheDocument();
+  });
 });

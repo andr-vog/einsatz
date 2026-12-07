@@ -132,6 +132,7 @@ describe("UserAdminPanel", () => {
       "Führung",
       "Anzeige (Funktionskonto)",
       "UHS-Tablet (Funktionskonto)",
+      "BR-Tablet (Funktionskonto)",
     ]);
     expect(
       [
@@ -205,6 +206,29 @@ describe("UserAdminPanel", () => {
         name: "Einrichtungslink",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("creates a BR-Tablet, saying where it works", async () => {
+    const props = setup();
+    fireEvent.change(screen.getByLabelText(/Nutzername/), {
+      target: { value: "BR-Tablet-1" },
+    });
+    await userEvent.selectOptions(
+      screen.getByLabelText("Rolle"),
+      "BR-Tablet (Funktionskonto)",
+    );
+    expect(
+      screen.getByText(/einem Bereitstellungsraum zu/),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Konto anlegen" }),
+    );
+    expect(props.onCreate).toHaveBeenCalledWith(
+      "BR-Tablet-1",
+      "",
+      "funktion",
+      "bereitstellungsraum",
+    );
   });
 
   it("creates a UHS-Tablet, saying how it is unlocked", async () => {

@@ -6,7 +6,7 @@ import { insertFrameOperation } from "@/server/frame-operations/frame-operations
 import { createStation } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
-import { aDisplayDevice, aUhsTablet } from "@/test/patient-device";
+import { aDisplayDevice, aRoomTablet, aUhsTablet } from "@/test/patient-device";
 import {
   allocateDevice,
   allocationOf,
@@ -174,8 +174,50 @@ describe("device allocations", () => {
     await allocateDevice(db, op.id, userId, "anna", two.id);
     expect((await allocationOf(db, userId))?.stationId).toBe(two.id);
     expect((await listLogEntries(db, op.id)).map((e) => e.text)).toEqual([
-      "UHS-Tablet „UHS-Tablet-1“ „UHS 1“ zugeteilt",
-      "UHS-Tablet „UHS-Tablet-1“ „UHS 2“ zugeteilt",
+      "UHS-Tablet „UHS-Tablet-1“ der UHS „UHS 1“ zugeteilt",
+      "UHS-Tablet „UHS-Tablet-1“ der UHS „UHS 2“ zugeteilt",
+    ]);
+  });
+
+  it("allocates a BR-Tablet to a Bereitstellungsraum, not to a UHS", async () => {
+    const { db, op } = await setup();
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    const uhs = await createStation(db, {
+      frameOperationId: op.id,
+      name: "UHS 1",
+      kind: "uhs",
+      author: "anna",
+    });
+    const { userId } = await aRoomTablet(db, op.id, null, "BR-Tablet-1");
+
+    await expect(allocateDevice(db, op.id, userId, "anna")).rejects.toThrow(
+      "Ein BR-Tablet braucht seinen Bereitstellungsraum.",
+    );
+    await expect(
+      allocateDevice(db, op.id, userId, "anna", uhs.id),
+    ).rejects.toThrow(
+      "Diesen Bereitstellungsraum gibt es im Rahmeneinsatz nicht.",
+    );
+
+    await allocateDevice(db, op.id, userId, "anna", room.id);
+    expect(await allocationOf(db, userId)).toMatchObject({
+      kind: "bereitstellungsraum",
+      stationId: room.id,
+    });
+    expect((await devicesFor(db, op.id)).allocated).toMatchObject([
+      {
+        name: "BR-Tablet-1",
+        kind: "bereitstellungsraum",
+        stationName: "BR Nord",
+      },
+    ]);
+    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toEqual([
+      "BR-Tablet „BR-Tablet-1“ dem Bereitstellungsraum „BR Nord“ zugeteilt",
     ]);
   });
 });

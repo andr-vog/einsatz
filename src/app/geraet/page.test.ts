@@ -22,10 +22,16 @@ vi.mock("next/navigation", () => ({
 import { DeviceWaiting } from "@/devices/DeviceWaiting";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { createStation } from "@/server/strength/stations";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageForFunctionAccount } from "@/test/page-checks";
-import { aDisplayDevice, aUhs, aUhsTablet } from "@/test/patient-device";
+import {
+  aDisplayDevice,
+  aRoomTablet,
+  aUhs,
+  aUhsTablet,
+} from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import { logoutAction } from "../account/actions";
 import GeraetPage from "./page";
@@ -75,6 +81,19 @@ describe("device start page", () => {
     state.token = (await aUhsTablet(db, op.id, uhs)).token;
 
     await expect(visit()).rejects.toMatchObject({ redirectTo: "/patienten" });
+  });
+
+  it("sends an allocated BR-Tablet to the view of its room", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const room = await createStation(db, {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    state.token = (await aRoomTablet(db, op.id, room.id)).token;
+
+    await expect(visit()).rejects.toMatchObject({ redirectTo: "/raum" });
   });
 
   it("waits again once its Rahmeneinsatz is closed", async () => {

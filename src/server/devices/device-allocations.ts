@@ -3,6 +3,7 @@ import {
   DEVICE_KINDS,
   type DeviceKind,
   deviceKindLabel,
+  stationKindOf,
 } from "@/devices/device-kinds";
 import { frameOperationNumber } from "@/frame-operations/frame-operation-number";
 import type { Db, Queryable } from "@/server/db/db";
@@ -138,8 +139,8 @@ export async function devicesFor(
 }
 
 /**
- * Teilt ein Gerät dem Rahmeneinsatz zu, ein UHS-Tablet einer seiner UHS
- * (`stationId`). War es einem anderen Rahmeneinsatz zugeteilt, endet die
+ * Teilt ein Gerät dem Rahmeneinsatz zu, ein UHS- bzw. BR-Tablet dabei einer
+ * seiner Stellen (`stationId`). War es einem anderen Rahmeneinsatz zugeteilt, endet die
  * Zuteilung dort; dessen ID kommt zurück, damit auch er davon erfährt.
  */
 export async function allocateDevice(
@@ -154,10 +155,12 @@ export async function allocateDevice(
   return db.transaction(async (tx) => {
     await lockOpenFrameOperation(tx, frameOperationId);
     const device = await lockDevice(tx, userId);
-    const station =
-      device.kind === "uhs"
-        ? await uhsOf(tx, frameOperationId, stationId)
-        : null;
+    const station = await stationFor(
+      tx,
+      frameOperationId,
+      device.kind,
+      stationId,
+    );
     const label = `${deviceKindLabel(device.kind)} „${device.name}“`;
     const { rows: open } = await tx.query<{
       id: string;
@@ -202,7 +205,7 @@ export async function allocateDevice(
       kind: "helfer-eingeteilt",
       actor,
       text: station
-        ? `${label} „${station.name}“ zugeteilt`
+        ? `${label} ${STATION_PLACES[device.kind]} „${station.name}“ zugeteilt`
         : `${label} zugeteilt`,
     });
     return { previous };
@@ -256,24 +259,46 @@ async function lockDevice(
   return { name: rows[0].username, kind: rows[0].device_kind };
 }
 
-/** Die UHS `stationId` dieses Rahmeneinsatzes, für ein UHS-Tablet. */
-async function uhsOf(
+/** „der UHS“ bzw. „dem Bereitstellungsraum“: wem ein Gerät zugeteilt wird. */
+const STATION_PLACES: Record<DeviceKind, string> = {
+  anzeige: "",
+  uhs: "der UHS",
+  bereitstellungsraum: "dem Bereitstellungsraum",
+};
+
+const STATION_MISSING: Record<"uhs" | "bereitstellungsraum", string> = {
+  uhs: "Ein UHS-Tablet braucht seine UHS.",
+  bereitstellungsraum: "Ein BR-Tablet braucht seinen Bereitstellungsraum.",
+};
+
+const STATION_UNKNOWN: Record<"uhs" | "bereitstellungsraum", string> = {
+  uhs: "Diese UHS gibt es im Rahmeneinsatz nicht.",
+  bereitstellungsraum:
+    "Diesen Bereitstellungsraum gibt es im Rahmeneinsatz nicht.",
+};
+
+/**
+ * Die Stelle `stationId` dieses Rahmeneinsatzes, an der ein Gerät dieser
+ * Art arbeitet (UHS bzw. Bereitstellungsraum); eine Anzeige hat keine.
+ */
+async function stationFor(
   tx: Queryable,
   frameOperationId: string,
+  kind: DeviceKind,
   stationId: unknown,
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string } | null> {
+  const stationKind = stationKindOf(kind);
+  if (!stationKind) return null;
   if (stationId === null || stationId === undefined) {
-    throw new ValidationError("Ein UHS-Tablet braucht seine UHS.");
+    throw new ValidationError(STATION_MISSING[stationKind]);
   }
   assertUuid(stationId);
   const { rows } = await tx.query<{ id: string; name: string }>(
     `SELECT id, name FROM stations
-      WHERE id = $1 AND frame_operation_id = $2 AND kind = 'uhs'`,
-    [stationId, frameOperationId],
+      WHERE id = $1 AND frame_operation_id = $2 AND kind = $3`,
+    [stationId, frameOperationId, stationKind],
   );
-  if (!rows[0]) {
-    throw new ValidationError("Diese UHS gibt es im Rahmeneinsatz nicht.");
-  }
+  if (!rows[0]) throw new ValidationError(STATION_UNKNOWN[stationKind]);
   return rows[0];
 }
 

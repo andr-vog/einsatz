@@ -255,6 +255,47 @@ describe("AssignmentPanel", () => {
     expect(devices.onAllocate).toHaveBeenCalledWith("t2", "s1");
   });
 
+  it("allocates a BR-Tablet to the only Bereitstellungsraum, not to a UHS", async () => {
+    const devices = {
+      allocated: [],
+      available: [device("b1", "BR-Tablet-1", { kind: "bereitstellungsraum" })],
+      onAllocate: vi.fn(async (): Promise<ActionResult> => ({})),
+      onEnd: vi.fn(async (): Promise<ActionResult> => ({})),
+    };
+    setup({
+      devices,
+      board: {
+        ...BOARD,
+        stations: [
+          ...BOARD.stations,
+          {
+            id: "r1",
+            name: "BR Nord",
+            kind: "bereitstellungsraum",
+            people: [],
+          },
+        ],
+      },
+    });
+    const cardOf = card("Geräte");
+
+    await userEvent.click(
+      within(cardOf).getByRole("combobox", { name: "Gerät zuteilen" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "BR-Tablet-1" }),
+    );
+    expect(
+      within(cardOf).getByRole("combobox", {
+        name: "In welchen Bereitstellungsraum?",
+      }),
+    ).toHaveValue("BR Nord");
+    await userEvent.click(
+      within(cardOf).getByRole("button", { name: "Zuteilen" }),
+    );
+    expect(devices.onAllocate).toHaveBeenCalledWith("b1", "r1");
+  });
+
   it("shows no Geräte card without devices to show", () => {
     setup({
       readOnly: true,

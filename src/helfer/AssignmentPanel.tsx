@@ -84,18 +84,18 @@ export interface AssignmentPanelProps {
   onCrewFromAssignments: (vehicleId: string) => Promise<ActionResult>;
   /** Abgeschlossener Rahmeneinsatz: nur ansehen. */
   readOnly?: boolean;
-  /** Ortsfeste Geräte (Funktionskonten), heute Anzeigen; fehlt, wenn es keine gibt. */
+  /** Ortsfeste Geräte (Funktionskonten); fehlt, wenn es keine gibt. */
   devices?: DevicesView;
 }
 
 export interface DeviceItemView {
   userId: string;
   name: string;
-  /** Anzeige oder UHS-Tablet. */
-  kind: "anzeige" | "uhs";
+  /** Anzeige, UHS-Tablet oder BR-Tablet. */
+  kind: "anzeige" | "uhs" | "bereitstellungsraum";
   /** Bei einem anderen offenen Rahmeneinsatz zugeteilt: dessen Nummer. */
   elsewhere: string | null;
-  /** UHS-Tablet hier: seine UHS. */
+  /** UHS- bzw. BR-Tablet hier: seine Stelle. */
   stationName: string | null;
 }
 
@@ -368,7 +368,7 @@ export function AssignmentPanel({
             (!readOnly && devices.available.length > 0)) && (
             <DevicesCard
               devices={devices}
-              uhs={board.stations.filter((s) => s.kind === "uhs")}
+              stations={board.stations}
               readOnly={readOnly}
             />
           )}
@@ -495,26 +495,30 @@ function AssignDialog({
 
 /**
  * Die Geräte des Rahmeneinsatzes (Spezifikation 24, Etappe 3): Wer
- * einteilt, teilt hier auch Fernseher und UHS-Tablets zu; eine zugeteilte
+ * einteilt, teilt hier auch Fernseher und Tablets zu; eine zugeteilte
  * Anzeige zeigt das Dashboard dieses Rahmeneinsatzes, ein UHS-Tablet arbeitet
- * in seiner UHS.
+ * in seiner UHS, ein BR-Tablet in seinem Bereitstellungsraum.
  */
 function DevicesCard({
   devices,
-  uhs,
+  stations,
   readOnly,
 }: {
   devices: DevicesView;
-  uhs: { id: string; name: string }[];
+  stations: { id: string; name: string; kind: "uhs" | "bereitstellungsraum" }[];
   readOnly: boolean;
 }) {
   const action = useActionRunner();
   const [choice, setChoice] = useState<string | null>(null);
   const [picked, setStation] = useState<string | null>(null);
-  // Gibt es nur eine UHS, ist sie gemeint.
-  const station = picked ?? (uhs.length === 1 ? uhs[0].id : null);
   const chosen = devices.available.find((d) => d.userId === choice);
-  const needsUhs = chosen?.kind === "uhs";
+  const placeKind = chosen && chosen.kind !== "anzeige" ? chosen.kind : null;
+  const places = stations.filter((s) => s.kind === placeKind);
+  // Gibt es nur eine passende Stelle, ist sie gemeint.
+  const station =
+    (picked && places.some((s) => s.id === picked) ? picked : null) ??
+    (places.length === 1 ? places[0].id : null);
+  const needsStation = placeKind !== null;
   return (
     <Card withBorder padding="sm" aria-label="Geräte">
       <Title order={5} mb="xs">
@@ -532,9 +536,9 @@ function DevicesCard({
                 {d.name}
               </Text>
               <Text size="xs" c="dimmed">
-                {d.kind === "uhs"
-                  ? `UHS-Tablet in ${d.stationName}`
-                  : "zeigt das Dashboard"}
+                {d.kind === "anzeige"
+                  ? "zeigt das Dashboard"
+                  : `${d.kind === "uhs" ? "UHS-Tablet" : "BR-Tablet"} in ${d.stationName}`}
               </Text>
             </Stack>
             {!readOnly && (
@@ -568,12 +572,22 @@ function DevicesCard({
               value={choice}
               onChange={setChoice}
             />
-            {needsUhs && (
+            {needsStation && (
               <Select
                 size="xs"
-                label="In welche UHS?"
-                placeholder={uhs.length ? "UHS wählen" : "Keine UHS angelegt"}
-                data={uhs.map((s) => ({ value: s.id, label: s.name }))}
+                label={
+                  placeKind === "uhs"
+                    ? "In welche UHS?"
+                    : "In welchen Bereitstellungsraum?"
+                }
+                placeholder={
+                  places.length
+                    ? "Stelle wählen"
+                    : placeKind === "uhs"
+                      ? "Keine UHS angelegt"
+                      : "Kein Bereitstellungsraum angelegt"
+                }
+                data={places.map((s) => ({ value: s.id, label: s.name }))}
                 value={station}
                 onChange={setStation}
               />
@@ -581,12 +595,12 @@ function DevicesCard({
             <Button
               size="xs"
               w="fit-content"
-              disabled={!choice || (needsUhs && !station) || action.busy}
+              disabled={!choice || (needsStation && !station) || action.busy}
               onClick={async () => {
                 const id = choice;
                 if (!id) return;
                 const result = await action.run(() =>
-                  needsUhs && station
+                  needsStation && station
                     ? devices.onAllocate(id, station)
                     : devices.onAllocate(id),
                 );

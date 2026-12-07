@@ -774,7 +774,7 @@ async function devicesView(
   const item = (d: DeviceView) => ({
     userId: d.userId,
     name: d.name,
-    kind: d.kind === "uhs" ? ("uhs" as const) : ("anzeige" as const),
+    kind: d.kind,
     elsewhere: d.elsewhere,
     stationName: d.stationName,
   });

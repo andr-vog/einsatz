@@ -41,6 +41,7 @@ import {
   rejects,
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
+import { aRoomTablet } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./actions";
 
@@ -194,5 +195,37 @@ describe("as Raumgerät", () => {
       ),
     ).toEqual({ error: "Aufenthalt nicht gefunden." });
     expect((await listStagingStays(db(), op.id))[0].departedAt).toBeNull();
+  });
+});
+
+describe("as BR-Tablet (Funktionskonto)", () => {
+  it("accepts a vehicle in the room of its allocation under the name of the tablet", async () => {
+    const op = await createFrameOperation(db(), { name: "Hochwasser" });
+    const room = await createStation(db(), {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    state.cookies.set(
+      "einsatz_session",
+      (await aRoomTablet(db(), op.id, room.id, "BR-Tablet-1")).token,
+    );
+
+    expect(await acceptVehicleAsRoomAction(ARRIVAL)).toEqual({});
+    expect(await listStagingStays(db(), op.id)).toMatchObject([
+      { stationId: room.id, acceptedBy: "BR Nord · BR-Tablet-1" },
+    ]);
+  });
+
+  it("does nothing without an allocation", async () => {
+    const op = await createFrameOperation(db(), { name: "Hochwasser" });
+    state.cookies.set(
+      "einsatz_session",
+      (await aRoomTablet(db(), op.id, null)).token,
+    );
+    expect(await acceptVehicleAsRoomAction(ARRIVAL)).toMatchObject({
+      error: expect.any(String),
+    });
   });
 });

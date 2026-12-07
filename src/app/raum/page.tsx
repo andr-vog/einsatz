@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
@@ -22,7 +24,11 @@ import {
  */
 export default async function RaumPage() {
   const device = await currentRoomDevice();
-  if (!device) return <RoomSignedOut />;
+  if (!device) {
+    // Ein Funktionskonto ohne Zuteilung wartet auf seiner Startseite.
+    if ((await getCurrentUser())?.role === "funktion") redirect("/geraet");
+    return <RoomSignedOut />;
+  }
   const db = getDb();
   const id = device.frameOperationId;
   const frameOperation = await getFrameOperation(db, id);
@@ -49,7 +55,7 @@ export default async function RaumPage() {
       {...(await arrivalChoices(db))}
       onAccept={acceptVehicleAsRoomAction}
       onDepart={departVehicleAsRoomAction}
-      device={{ label: `Raumgerät ${device.number}` }}
+      device={{ label: device.tabletName ?? `Raumgerät ${device.number}` }}
     />
   );
 }

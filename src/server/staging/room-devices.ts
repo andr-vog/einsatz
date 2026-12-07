@@ -39,13 +39,59 @@ export interface RoomDevice {
   stationId: string;
   roomName: string;
   number: number;
+  /** BR-Tablet (Funktionskonto, Spezifikation 24): sein Name. */
+  tabletName?: string;
 }
 
-/** „BR Nord · Raumgerät 2“: wer im technischen Protokoll steht. */
+/**
+ * „BR Nord · Raumgerät 2“ bzw. „BR Nord · BR-Tablet-1“: wer im technischen
+ * Protokoll steht.
+ */
 export const roomDeviceLabel = (device: {
   roomName: string;
   number: number;
-}): string => `${device.roomName} · Raumgerät ${device.number}`;
+  tabletName?: string;
+}): string =>
+  `${device.roomName} · ${device.tabletName ?? `Raumgerät ${device.number}`}`;
+
+/**
+ * Das BR-Tablet (Funktionskonto) `userId` als Raumgerät, solange es einem
+ * Bereitstellungsraum eines nicht abgeschlossenen Rahmeneinsatzes zugeteilt
+ * ist, sonst null. Es braucht keinen Code: Angemeldet ist es über sein Konto.
+ */
+export async function roomTabletDevice(
+  db: Queryable,
+  userId: string,
+): Promise<RoomDevice | null> {
+  const { rows } = await db.query<{
+    frame_operation_id: string;
+    station_id: string;
+    name: string;
+    username: string;
+  }>(
+    `SELECT a.frame_operation_id, a.station_id, s.name, u.username
+       FROM device_allocations a
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+       JOIN stations s ON s.id = a.station_id
+                      AND s.kind = 'bereitstellungsraum'
+       JOIN users u ON u.id = a.user_id
+      WHERE a.user_id = $1 AND a.ended_at IS NULL AND f.status <> 'closed'
+        AND u.role = 'funktion' AND u.device_kind = 'bereitstellungsraum'
+        AND u.deactivated_at IS NULL`,
+    [userId],
+  );
+  const row = rows[0];
+  return row
+    ? {
+        id: userId,
+        frameOperationId: row.frame_operation_id,
+        stationId: row.station_id,
+        roomName: row.name,
+        number: 0,
+        tabletName: row.username,
+      }
+    : null;
+}
 
 /** Nur Hashes liegen in der Datenbank. */
 const hash = (secret: string): string =>

@@ -6,7 +6,13 @@ const state = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
 }));
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), { redirectTo: to });
+  },
+}));
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
   cookies: async () => ({
     get: (name: string) => {
       const value = state.cookies.get(name);
@@ -23,6 +29,7 @@ import { createStation } from "@/server/strength/stations";
 import type { StagingRoomViewProps } from "@/staging/StagingRoomView";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresRoomDevice } from "@/test/page-checks";
+import { aRoomTablet } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import Page from "./page";
 
@@ -78,5 +85,33 @@ describe("RaumPage", () => {
     expect(props.incidents).toEqual([
       expect.objectContaining({ number: 1, title: "Wasser 1" }),
     ]);
+  });
+
+  it("shows a BR-Tablet the room of its allocation under its own name", async () => {
+    const op = await createFrameOperation(db(), { name: "Hochwasser" });
+    const nord = await createStation(db(), {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    state.cookies.set(
+      "einsatz_session",
+      (await aRoomTablet(db(), op.id, nord.id, "BR-Tablet-1")).token,
+    );
+
+    const { props } = (await Page()) as ReactElement<StagingRoomViewProps>;
+
+    expect(props.room).toEqual({ id: nord.id, name: "BR Nord" });
+    expect(props.device).toEqual({ label: "BR-Tablet-1" });
+  });
+
+  it("sends a Funktionskonto without a room to its device page", async () => {
+    const op = await createFrameOperation(db(), { name: "Hochwasser" });
+    state.cookies.set(
+      "einsatz_session",
+      (await aRoomTablet(db(), op.id, null)).token,
+    );
+    await expect(Page()).rejects.toMatchObject({ redirectTo: "/geraet" });
   });
 });
