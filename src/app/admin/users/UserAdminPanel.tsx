@@ -35,7 +35,7 @@ export interface AccountSummary {
   id: string;
   username: string;
   role: Role;
-  /** Funktionskonto: seine Art („anzeige“, „uhs“). */
+  /** Funktionskonto: seine Art („anzeige“, „uhs“, „bereitstellungsraum“). */
   deviceKind?: string | null;
   active: boolean;
   /** Bis wann die Passwort-Anmeldung gesperrt ist (ISO-Zeit), sonst `null`. */
@@ -109,6 +109,15 @@ const CREATABLE: { value: Creatable; label: string }[] = [
     label: `${deviceKindLabel(kind)} (Funktionskonto)`,
   })),
 ];
+/** Was ein Funktionskonto ist und wie es eingerichtet wird, je Art. */
+const DEVICE_HINTS: Record<DeviceKind, string> = {
+  anzeige:
+    "Ohne Passwort: Eine Anzeige ist ein Gerät, etwa der Fernseher im ELW, und meldet sich nur per Passkey an. Nach dem Anlegen einen Einrichtungslink erzeugen und auf dem Gerät öffnen. Im Rahmeneinsatz teilt die Führung sie unter „Einteilung“ zu; dann zeigt sie das Dashboard.",
+  uhs: "Ohne Passwort: Ein UHS-Tablet ist ein Gerät der UHS und meldet sich nur per Passkey an. Nach dem Anlegen einen Einrichtungslink erzeugen und auf dem Tablet öffnen. Im Rahmeneinsatz teilt die Führung es unter „Einteilung“ einer UHS zu; entsperrt wird es mit dem eigenen Namen und der persönlichen Tablet-PIN.",
+  bereitstellungsraum:
+    "Ohne Passwort: Ein BR-Tablet ist ein Gerät des Bereitstellungsraums und meldet sich nur per Passkey an. Nach dem Anlegen einen Einrichtungslink erzeugen und auf dem Tablet öffnen. Im Rahmeneinsatz teilt die Führung es unter „Einteilung“ einem Bereitstellungsraum zu; dann zeigt es die Raumansicht (Annahme und Abgang).",
+};
+
 const roleOf = (c: Creatable): Role =>
   c === "admin" || c === "fuehrung" ? c : "funktion";
 
@@ -284,9 +293,7 @@ export function UserAdminPanel({
           />
           {passkeyOnly(role) ? (
             <Text size="sm" c="dimmed">
-              {creating === "uhs"
-                ? "Ohne Passwort: Ein UHS-Tablet ist ein Gerät der UHS und meldet sich nur per Passkey an. Nach dem Anlegen einen Einrichtungslink erzeugen und auf dem Tablet öffnen. Im Rahmeneinsatz teilt die Führung es unter „Einteilung“ einer UHS zu; entsperrt wird es mit dem eigenen Namen und der persönlichen Tablet-PIN."
-                : "Ohne Passwort: Eine Anzeige ist ein Gerät, etwa der Fernseher im ELW, und meldet sich nur per Passkey an. Nach dem Anlegen einen Einrichtungslink erzeugen und auf dem Gerät öffnen. Im Rahmeneinsatz teilt die Führung sie unter „Einteilung“ zu; dann zeigt sie das Dashboard."}
+              {DEVICE_HINTS[creating as DeviceKind]}
             </Text>
           ) : (
             <PasswordInput

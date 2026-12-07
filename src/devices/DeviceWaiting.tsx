@@ -11,6 +11,15 @@ export const LOOK_AGAIN_MS = 30_000;
 
 const reloadPage = () => window.location.reload();
 
+/** Wer das Gerät zuteilt und was es dann zeigt, je Art. */
+const WHAT_HAPPENS: Record<DeviceKind, string> = {
+  anzeige:
+    "Die Führung teilt es in der Lageansicht unter „Einteilung“ zu. Dann erscheint hier von selbst das Dashboard;",
+  uhs: "Die Führung teilt es in der Lageansicht unter „Einteilung“ einer UHS zu. Dann erscheint hier von selbst die Belegungstafel;",
+  bereitstellungsraum:
+    "Die Führung teilt es in der Lageansicht unter „Einteilung“ einem Bereitstellungsraum zu. Dann erscheint hier von selbst die Raumansicht;",
+};
+
 /**
  * Ein ortsfestes Gerät ohne Zuteilung (Spezifikation 24): sagt, welches
  * Gerät es ist und was zu tun ist, und lädt sich regelmäßig neu. Als Laden
@@ -48,10 +57,7 @@ export function DeviceWaiting({
           Dieses Gerät ist gerade keinem Rahmeneinsatz zugeteilt.
         </Text>
         <Text c="dimmed" ta="center">
-          {kind === "uhs"
-            ? "Die Führung teilt es in der Lageansicht unter „Einteilung“ einer UHS zu. Dann erscheint hier von selbst die Belegungstafel;"
-            : "Die Führung teilt es in der Lageansicht unter „Einteilung“ zu. Dann erscheint hier von selbst das Dashboard;"}{" "}
-          die Seite schaut alle 30 Sekunden nach.
+          {WHAT_HAPPENS[kind]} die Seite schaut alle 30 Sekunden nach.
         </Text>
         <LogoutButton action={logout} />
       </Stack>

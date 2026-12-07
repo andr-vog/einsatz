@@ -1,7 +1,12 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { getCurrentUser } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
-import { findRoomDevice, type RoomDevice } from "./room-devices";
+import {
+  findRoomDevice,
+  type RoomDevice,
+  roomTabletDevice,
+} from "./room-devices";
 
 /**
  * Wie lange der Browser das Cookie behält. Gültig ist die Sitzung bis zum
@@ -41,8 +46,15 @@ export async function roomDeviceToken(): Promise<string | undefined> {
   return (await cookies()).get(roomCookie().name)?.value;
 }
 
-/** Das angemeldete Raumgerät dieser Anfrage, oder null. */
+/**
+ * Das angemeldete Raumgerät dieser Anfrage, oder null: per Code
+ * angemeldet (Cookie) oder ein BR-Tablet, also ein Funktionskonto mit
+ * Zuteilung an einen Bereitstellungsraum (Spezifikation 24).
+ */
 export async function currentRoomDevice(): Promise<RoomDevice | null> {
   const token = await roomDeviceToken();
-  return token ? findRoomDevice(getDb(), token) : null;
+  const byCode = token ? await findRoomDevice(getDb(), token) : null;
+  if (byCode) return byCode;
+  const user = await getCurrentUser();
+  return user?.role === "funktion" ? roomTabletDevice(getDb(), user.id) : null;
 }
