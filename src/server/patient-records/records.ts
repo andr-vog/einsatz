@@ -414,10 +414,16 @@ export async function deviceIncidents(
   return rows;
 }
 
+/**
+ * Der Einsatz, mit dem ein neues Protokoll verknüpft wird: ein offener oder,
+ * für eine UHS, einer, den die Einsatzleitung an diese UHS übergab und den sie
+ * noch nicht als erledigt markiert hat (er ist dann schon abgeschlossen).
+ */
 async function openIncidentOf(
   db: Queryable,
   frameOperationId: string,
   incidentId: string,
+  stationId: string | null = null,
 ): Promise<IncidentInfo> {
   assertUuid(incidentId);
   const { rows } = await db.query<{
@@ -429,8 +435,10 @@ async function openIncidentOf(
     reported_at: Date | string;
   }>(
     `SELECT id, number, title, keyword, address, reported_at FROM incidents
-      WHERE id = $1 AND frame_operation_id = $2 AND closed_at IS NULL`,
-    [incidentId, frameOperationId],
+      WHERE id = $1 AND frame_operation_id = $2
+        AND (closed_at IS NULL
+             OR (handed_to_station_id = $3 AND uhs_done_at IS NULL))`,
+    [incidentId, frameOperationId, stationId],
   );
   const row = rows[0];
   if (!row) throw new ValidationError("Einsatz nicht gefunden.");
@@ -517,7 +525,12 @@ export async function createRecord(
   const incident =
     incidentId === null
       ? null
-      : await openIncidentOf(ctx.db, frameOperationId, incidentId);
+      : await openIncidentOf(
+          ctx.db,
+          frameOperationId,
+          incidentId,
+          device.kind === "uhs" ? device.stationId : null,
+        );
   const settings = await readFramePatientSettings(ctx.db, frameOperationId);
   if (!offeredKinds(settings).includes(kind)) {
     throw new ValidationError(KIND_NOT_OFFERED);

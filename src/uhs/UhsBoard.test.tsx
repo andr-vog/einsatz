@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@/test/render";
 import { type BoardItem, UhsBoard } from "./UhsBoard";
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
 const sections = [
   { id: "s1", name: "Sichtung", places: null, color: "gray" as const },
   { id: "s2", name: "Behandlung liegend", places: 1, color: "red" as const },
@@ -111,6 +114,35 @@ describe("UhsBoard", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "E 3 erledigt" })).toBeNull();
+  });
+
+  it("admits the patient of a handed over Einsatz and opens the new protocol", async () => {
+    const onAdmitHandover = vi.fn(async () => ({ number: 7 }));
+    render(
+      <UhsBoard
+        sections={sections}
+        records={records}
+        announced={[
+          {
+            id: "i3",
+            label: "E 3",
+            detail: "Läufer km 23",
+            source: "RTW 1/83-1",
+            announcedAt: "2026-12-06T10:42:00Z",
+            expectedAt: null,
+            incident: true,
+          },
+        ]}
+        hrefBase="/patienten/"
+        onAdmitHandover={onAdmitHandover}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Patient aus E 3 aufnehmen" }),
+    );
+    expect(onAdmitHandover).toHaveBeenCalledWith("i3");
+    expect(push).toHaveBeenCalledWith("/patienten/7");
   });
 
   it("leaves out „Angekündigt“ while no one is announced", () => {

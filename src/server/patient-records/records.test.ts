@@ -7,9 +7,10 @@ import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
-import { createIncident } from "@/server/incidents/incidents";
+import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
+import { finishHandedIncident } from "@/server/uhs/uhs-handovers";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
 import {
   assignVehicle,
@@ -219,6 +220,46 @@ describe("createRecord", () => {
       "einsatz.adresse": "Hauptstraße 3",
     });
     expect(record?.values["zeiten.alarmierung"]).toEqual(expect.any(String));
+  });
+
+  it("links an Einsatz the Einsatzleitung handed over to this UHS, not one handed to another or done", async () => {
+    const db = await freshDb();
+    const { op, uhs1, uhs2, ctx } = await setup(db);
+    const own = await uhsDevice(db, uhs1.id);
+    const other = await uhsDevice(db, uhs2.id);
+    const incident = await createIncident(db, {
+      frameOperationId: op.id,
+      title: "Läufer km 23",
+      address: "Ziel",
+      actor: "anna",
+    });
+    await closeIncident(db, {
+      id: incident.id,
+      actor: "chef",
+      handOverTo: uhs1.id,
+    });
+
+    await expect(
+      createRecord(ctx, other, {
+        kind: "patientenprotokoll",
+        incidentId: incident.id,
+      }),
+    ).rejects.toThrow("Einsatz nicht gefunden.");
+    await createRecord(ctx, own, {
+      kind: "patientenprotokoll",
+      incidentId: incident.id,
+    });
+    const record = await readRecord(ctx, asDevice(own), 1);
+    expect(record?.incident?.id).toBe(incident.id);
+    expect(record?.values["einsatz.adresse"]).toBe("Ziel");
+
+    await finishHandedIncident(db, own, incident.id);
+    await expect(
+      createRecord(ctx, own, {
+        kind: "patientenprotokoll",
+        incidentId: incident.id,
+      }),
+    ).rejects.toThrow("Einsatz nicht gefunden.");
   });
 
   it("refuses an unknown kind, an Einsatz of another Rahmeneinsatz and a Rahmeneinsatz in Vorbereitung", async () => {

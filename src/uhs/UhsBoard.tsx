@@ -83,6 +83,13 @@ export interface UhsBoardProps {
   ) => Promise<ActionResult>;
   /** Einen übergebenen Einsatz als erledigt markieren; ohne nur lesen. */
   onFinishHandover?: (incidentId: string) => Promise<ActionResult>;
+  /**
+   * Den Patienten eines übergebenen Einsatzes aufnehmen: neues Protokoll mit
+   * dem Einsatz, die Übergabe ist damit erledigt.
+   */
+  onAdmitHandover?: (
+    incidentId: string,
+  ) => Promise<ActionResult & { number?: number }>;
   /** Neuer Patient direkt in einem Bereich (Selbstvorsteller). */
   onAdmit?: (sectionId: string) => Promise<ActionResult & { number?: number }>;
   /** „Bereiche verwalten“: ohne nur die Tafel. */
@@ -132,6 +139,19 @@ export function UhsBoard(props: UhsBoardProps) {
     setError(null);
     try {
       const result = await props.onAdmit(sectionId);
+      if (result.error) setError(result.error);
+      else if (result.number) router.push(`${props.hrefBase}${result.number}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const admitHandover = async (incidentId: string) => {
+    if (!props.onAdmitHandover) return;
+    setBusy(incidentId);
+    setError(null);
+    try {
+      const result = await props.onAdmitHandover(incidentId);
       if (result.error) setError(result.error);
       else if (result.number) router.push(`${props.hrefBase}${result.number}`);
     } finally {
@@ -211,17 +231,33 @@ export function UhsBoard(props: UhsBoardProps) {
                           : ""}
                       </Text>
                     </Box>
-                    {item.incident && props.onFinishHandover && (
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        loading={busy === item.id}
-                        aria-label={`${item.label} erledigt`}
-                        onClick={() => finishHandover(item.id)}
-                      >
-                        Erledigt
-                      </Button>
-                    )}
+                    {item.incident &&
+                      (props.onAdmitHandover || props.onFinishHandover) && (
+                        <Stack gap={4} align="flex-end">
+                          {props.onAdmitHandover && (
+                            <Button
+                              size="compact-sm"
+                              loading={busy === item.id}
+                              aria-label={`Patient aus ${item.label} aufnehmen`}
+                              onClick={() => admitHandover(item.id)}
+                            >
+                              Aufnehmen
+                            </Button>
+                          )}
+                          {props.onFinishHandover && (
+                            <Button
+                              size="compact-xs"
+                              variant="subtle"
+                              color="gray"
+                              disabled={busy === item.id}
+                              aria-label={`${item.label} erledigt`}
+                              onClick={() => finishHandover(item.id)}
+                            >
+                              Erledigt
+                            </Button>
+                          )}
+                        </Stack>
+                      )}
                   </Group>
                 </Paper>
               ))}
