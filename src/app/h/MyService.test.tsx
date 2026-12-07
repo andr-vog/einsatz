@@ -149,12 +149,38 @@ describe("MyService", () => {
             },
           },
         ]}
-        uhs={{ frameOperationId: "f1", open: true }}
+        uhs={{ frameOperationId: "f1", open: true, needsTabletPin: false }}
       />,
     );
     expect(
       screen.getByRole("link", { name: "Belegungstafel öffnen" }),
     ).toHaveAttribute("href", "/patienten");
+  });
+
+  it("points to the account to set the Tablet-PIN for the UHS-Tablet", () => {
+    render(
+      <MyService
+        {...BASE}
+        entries={[
+          {
+            ...ENTRY,
+            assignment: {
+              place: "uhs",
+              placeName: "UHS 1",
+              functionLabel: "UHS-Helfer",
+              colleagues: [],
+            },
+          },
+        ]}
+        uhs={{ frameOperationId: "f1", open: true, needsTabletPin: true }}
+      />,
+    );
+    expect(
+      screen.getByText(/In deiner UHS steht ein UHS-Tablet/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Tablet-PIN setzen" }),
+    ).toHaveAttribute("href", "/account");
   });
 
   it("asks the UHS-Leitung for the second factor before the Belegungstafel", async () => {
@@ -172,7 +198,7 @@ describe("MyService", () => {
             },
           },
         ]}
-        uhs={{ frameOperationId: "f1", open: false }}
+        uhs={{ frameOperationId: "f1", open: false, needsTabletPin: false }}
       />,
     );
     expect(
