@@ -101,6 +101,9 @@ describe("UhsBoard", () => {
     expect(
       within(column("Angekündigt")).getByText("Läufer km 23"),
     ).toBeInTheDocument();
+    expect(
+      within(column("Angekündigt")).getByText(/RTW 1\/83-1 · übergeben/),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "E 3 erledigt" }));
     expect(onFinishHandover).toHaveBeenCalledWith("i3");
