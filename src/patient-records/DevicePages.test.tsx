@@ -4,22 +4,6 @@ import { render, screen } from "@/test/render";
 import { LockScreen } from "./DevicePages";
 
 describe("LockScreen", () => {
-  it("unlocks a UHS-Gerät with a typed name and the PIN of the device", async () => {
-    const onUnlock = vi.fn(async () => ({}));
-    render(
-      <LockScreen deviceLabel="UHS 1 · UHS-Gerät 1" onUnlock={onUnlock} />,
-    );
-
-    await userEvent.type(
-      screen.getByRole("textbox", { name: /Wer bedient das Gerät/ }),
-      "Anna",
-    );
-    await userEvent.type(screen.getByLabelText(/^PIN/), "4711");
-    await userEvent.click(screen.getByRole("button", { name: "Entsperren" }));
-
-    expect(onUnlock).toHaveBeenCalledWith("4711", "Anna");
-  });
-
   it("unlocks a UHS-Tablet with a person of its UHS and her Tablet-PIN", async () => {
     const onUnlock = vi.fn(async () => ({}));
     render(

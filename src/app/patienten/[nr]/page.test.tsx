@@ -35,7 +35,6 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { announceRecord } from "@/server/patient-records/announcements";
 import {
   accountPatientDevice,
-  findPatientDevice,
   type PatientDevice,
 } from "@/server/patient-records/patient-devices";
 import { listRecordReads } from "@/server/patient-records/read-log";
@@ -44,10 +43,9 @@ import { freshDb } from "@/test/db";
 import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
   aHelperAccount,
+  aSignedInUhsTablet,
   aUhs,
-  PATIENT_COOKIE,
   SESSION_COOKIE,
-  signInUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -77,15 +75,19 @@ async function aUhsWithRecord({ locked = false } = {}) {
   const op = await createFrameOperation(db(), { name: "Stadtlauf" });
   const stationId = await aUhs(db(), op.id);
   await aUhs(db(), op.id, "UHS 2");
-  const token = await signInUhsDevice(db(), stationId);
-  const device = (await findPatientDevice(db(), token)) as PatientDevice;
+  const { token, device } = await aSignedInUhsTablet(
+    db(),
+    stationId,
+    "Anna Admin",
+    "UHS-Tablet-1",
+  );
   const { id } = await createRecord(ctx(), device, {
     kind: "einfaches-ereignis",
   });
   if (locked) {
     await db().query("UPDATE patient_devices SET unlocked_until = NULL");
   }
-  state.cookies.set(PATIENT_COOKIE, token);
+  state.cookies.set(SESSION_COOKIE, token);
   return { device, id };
 }
 
@@ -125,7 +127,7 @@ describe("PatientenProtokollPage", () => {
       "UHS 2",
     ]);
     expect(await listRecordReads(db(), id)).toMatchObject([
-      { reader: "UHS 1 · UHS-Gerät 1 · Anna", device: "UHS-Gerät 1" },
+      { reader: "UHS 1 · UHS-Tablet-1 · Anna Admin", device: "UHS-Gerät 1" },
     ]);
   });
 

@@ -35,10 +35,7 @@ import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
-import {
-  findPatientDevice,
-  type PatientDevice,
-} from "@/server/patient-records/patient-devices";
+import type { PatientDevice } from "@/server/patient-records/patient-devices";
 import { listRecordReads } from "@/server/patient-records/read-log";
 import {
   createRecordArchives,
@@ -48,7 +45,7 @@ import { createRecord } from "@/server/patient-records/records";
 import { freshDb } from "@/test/db";
 import {
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -110,9 +107,9 @@ async function archived(
 ) {
   const op = await createFrameOperation(db(), { name: "Stadtlauf „Nord“" });
   const ctx = testPatientContext(db(), state.keys as never);
-  const device = (await findPatientDevice(
+  const device = (await aUhsDevice(
     db(),
-    await signInUhsDevice(db(), await aUhs(db(), op.id)),
+    await aUhs(db(), op.id),
   )) as PatientDevice;
   await createRecord(ctx, device, { kind: "einfaches-ereignis" });
   await beforeClose(op.id);

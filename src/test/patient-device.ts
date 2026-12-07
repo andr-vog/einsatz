@@ -7,17 +7,13 @@ import type { Db } from "@/server/db/db";
 import { fileKeyStore } from "@/server/patient-records/key-store";
 import {
   accountPatientDevice,
-  createUhsCode,
-  findPatientDevice,
   type PatientDevice,
-  redeemPatientCode,
-  unlockUhsDevice,
+  setDevicePin,
+  tabletPatientDevice,
+  unlockTablet,
 } from "@/server/patient-records/patient-devices";
 import type { PatientContext } from "@/server/patient-records/records";
 import { createStation } from "@/server/strength/stations";
-
-/** Das Cookie eines UHS-Geräts außerhalb der Produktion. */
-export const PATIENT_COOKIE = "einsatz_patienten";
 
 /** Das Cookie der Sitzung eines Nutzers außerhalb der Produktion. */
 export const SESSION_COOKIE = "einsatz_session";
@@ -48,22 +44,65 @@ export async function aUhs(
 }
 
 /**
- * Meldet ein UHS-Gerät an (PIN 4711) und entsperrt es, wenn `operator`
- * gegeben ist; liefert das Token für das Cookie.
+ * Ein UHS-Tablet der UHS `stationId`, angemeldet und zugeteilt. Ist
+ * `operator` gegeben, ist eine UHS-Leitung dieses Namens in die UHS
+ * eingeteilt (Tablet-PIN 4711) und hat das Tablet entsperrt; sonst ist es
+ * gesperrt. Ohne `username` heißt es nach seiner Reihenfolge in der
+ * Datenbank „UHS-Tablet-1“, „UHS-Tablet-2“ … Liefert das Sitzungs-Token für
+ * {@link SESSION_COOKIE} und das Gerät, wie es danach aussieht.
  */
-export async function signInUhsDevice(
+export async function aSignedInUhsTablet(
   db: Db,
   stationId: string,
-  operator: string | null = "Anna",
-): Promise<string> {
-  const { code } = await createUhsCode(db, { stationId, actor: "chef" });
-  const { token } = await redeemPatientCode(db, { code, pin: "4711" });
+  operator: string | null = "Anna Admin",
+  username?: string,
+): Promise<{ token: string; userId: string; device: PatientDevice }> {
+  const {
+    rows: [station],
+  } = await db.query<{ frame_operation_id: string }>(
+    "SELECT frame_operation_id FROM stations WHERE id = $1",
+    [stationId],
+  );
+  const {
+    rows: [tablets],
+  } = await db.query<{ count: number }>(
+    "SELECT count(*)::int AS count FROM users WHERE device_kind = 'uhs'",
+  );
+  const { token, userId } = await aUhsTablet(
+    db,
+    station.frame_operation_id,
+    stationId,
+    username ?? `UHS-Tablet-${tablets.count + 1}`,
+  );
+  const locked = await tabletPatientDevice(db, userId);
+  if (!locked) throw new Error("kein UHS-Tablet");
   if (operator) {
-    const device = await findPatientDevice(db, token);
-    if (!device) throw new Error("kein Gerät");
-    await unlockUhsDevice(db, { deviceId: device.id, pin: "4711", operator });
+    const person = await anAssignedAccount(db, station.frame_operation_id, {
+      place: "stelle",
+      stationId,
+      function: "uhs-leitung",
+      name: operator,
+    });
+    await setDevicePin(db, person.userId, "4711");
+    await unlockTablet(db, {
+      device: locked,
+      userId: person.userId,
+      pin: "4711",
+    });
   }
-  return token;
+  const device = await tabletPatientDevice(db, userId);
+  if (!device) throw new Error("kein UHS-Tablet");
+  return { token, userId, device };
+}
+
+/** Das Gerät eines UHS-Tablets aus {@link aSignedInUhsTablet}. */
+export async function aUhsDevice(
+  db: Db,
+  stationId: string,
+  operator: string | null = "Anna Admin",
+  username?: string,
+): Promise<PatientDevice> {
+  return (await aSignedInUhsTablet(db, stationId, operator, username)).device;
 }
 
 /**
@@ -286,6 +325,26 @@ export function aRoomTablet(
     stationId,
     username,
   );
+}
+
+/**
+ * Ein BR-Tablet, dem Bereitstellungsraum `stationId` zugeteilt, mit Sitzung;
+ * liefert das Sitzungs-Token für {@link SESSION_COOKIE}.
+ */
+export async function aRoomTabletOf(
+  db: Db,
+  stationId: string,
+  username = "BR-Tablet-1",
+): Promise<string> {
+  const {
+    rows: [station],
+  } = await db.query<{ frame_operation_id: string }>(
+    "SELECT frame_operation_id FROM stations WHERE id = $1",
+    [stationId],
+  );
+  return (
+    await aRoomTablet(db, station.frame_operation_id, stationId, username)
+  ).token;
 }
 
 async function aStationTablet(

@@ -1,18 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-type CookieOptions = Record<string, unknown>;
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
-  cookieJar: new Map<string, { value: string; options?: CookieOptions }>(),
+  cookies: new Map<string, string>(),
 }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
   cookies: async () => ({
-    get: (name: string) => state.cookieJar.get(name),
-    set: (name: string, value: string, options?: CookieOptions) => {
-      state.cookieJar.set(name, { value, options });
+    get: (name: string) => {
+      const value = state.cookies.get(name);
+      return value === undefined ? undefined : { value };
     },
   }),
 }));
@@ -21,68 +20,40 @@ import type { Db } from "@/server/db/db";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { createStation } from "@/server/strength/stations";
 import { freshDb } from "@/test/db";
-import { createRoomCode, redeemRoomCode } from "./room-devices";
-import { currentRoomDevice, setRoomCookie } from "./room-session";
+import { aRoomTablet, SESSION_COOKIE } from "@/test/patient-device";
+import { signIn } from "@/test/sign-in";
+import { currentRoomDevice } from "./room-session";
 
-async function aDeviceToken(db: Db): Promise<string> {
-  const op = await createFrameOperation(db, { name: "Hochwasser" });
-  const room = await createStation(db, {
-    frameOperationId: op.id,
-    name: "BR Nord",
-    kind: "bereitstellungsraum",
-    author: "anna",
-  });
-  const { code } = await createRoomCode(db, {
-    stationId: room.id,
-    actor: "chef",
-  });
-  return (await redeemRoomCode(db, { code })).token;
-}
+const db = () => state.db as Db;
 
 beforeEach(async () => {
   state.db = await freshDb();
-  state.cookieJar.clear();
-});
-afterEach(() => vi.unstubAllEnvs());
-
-describe("setRoomCookie", () => {
-  it("keeps the cookie under /raum only, strict and http-only", async () => {
-    await setRoomCookie("tok");
-
-    expect([...state.cookieJar.keys()]).toEqual(["einsatz_raum"]);
-    expect(state.cookieJar.get("einsatz_raum")?.options).toMatchObject({
-      path: "/raum",
-      httpOnly: true,
-      sameSite: "strict",
-      secure: false,
-    });
-  });
-
-  it("names it __Secure-einsatz_raum in production", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-
-    await setRoomCookie("tok");
-
-    expect([...state.cookieJar.keys()]).toEqual(["__Secure-einsatz_raum"]);
-    expect(state.cookieJar.get("__Secure-einsatz_raum")?.options).toMatchObject(
-      { secure: true },
-    );
-  });
+  state.cookies.clear();
 });
 
 describe("currentRoomDevice", () => {
-  it("finds the device of the cookie", async () => {
-    await setRoomCookie(await aDeviceToken(state.db as Db));
+  it("finds the BR-Tablet of the session with its room", async () => {
+    const op = await createFrameOperation(db(), { name: "Hochwasser" });
+    const room = await createStation(db(), {
+      frameOperationId: op.id,
+      name: "BR Nord",
+      kind: "bereitstellungsraum",
+      author: "anna",
+    });
+    state.cookies.set(
+      SESSION_COOKIE,
+      (await aRoomTablet(db(), op.id, room.id, "BR-Tablet-1")).token,
+    );
 
     expect(await currentRoomDevice()).toMatchObject({
       roomName: "BR Nord",
-      number: 1,
+      tabletName: "BR-Tablet-1",
     });
   });
 
-  it("knows no device without the cookie or with an unknown token", async () => {
+  it("knows no device without a session or for a user", async () => {
     expect(await currentRoomDevice()).toBeNull();
-    await setRoomCookie("nichts");
+    state.cookies.set(SESSION_COOKIE, await signIn(db(), "fuehrung"));
     expect(await currentRoomDevice()).toBeNull();
   });
 });

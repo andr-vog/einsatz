@@ -43,10 +43,6 @@ import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { announceRecord } from "@/server/patient-records/announcements";
-import {
-  findPatientDevice,
-  type PatientDevice,
-} from "@/server/patient-records/patient-devices";
 import { createRecordArchives } from "@/server/patient-records/record-archives";
 import { createRecord } from "@/server/patient-records/records";
 import type { ActAs } from "@/test/action-checks";
@@ -56,7 +52,7 @@ import {
   aHelperDevice,
   aLeadAccount,
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -101,9 +97,8 @@ const visit = async (id: string) =>
 async function aFrameOperationWithRecord() {
   const op = await createFrameOperation(db, { name: "Stadtlauf" });
   const stationId = await aUhs(db, op.id);
-  const token = await signInUhsDevice(db, stationId);
+  const device = await aUhsDevice(db, stationId);
   await aHelperDevice(db, op.id);
-  const device = (await findPatientDevice(db, token)) as PatientDevice;
   await createRecord(testPatientContext(db, state.keys as never), device, {
     kind: "patientenprotokoll",
   });
@@ -111,7 +106,7 @@ async function aFrameOperationWithRecord() {
 }
 
 describe("Patientenprotokolle of a Rahmeneinsatz", () => {
-  it("shows the Führung the records and the devices per UHS", async () => {
+  it("shows the Führung the records, how devices get access and the settings", async () => {
     await actAs("fuehrung");
     const { op } = await aFrameOperationWithRecord();
 
@@ -122,9 +117,7 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
       canRead: true,
       records: [{ number: 1, holder: "UHS 1", status: "offen" }],
     });
-    expect(props.devices?.stations).toMatchObject([
-      { name: "UHS 1", devices: [{ label: "UHS-Gerät 1" }] },
-    ]);
+    expect(props.showAccessHint).toBe(true);
     expect(props.settings?.settings).toEqual({
       disabledKinds: [],
       extraFields: [],
@@ -139,10 +132,10 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
 
     expect(props.canRead).toBe(false);
     expect(props.records).toHaveLength(1);
-    expect(props.devices).not.toBeNull();
+    expect(props.showAccessHint).toBe(true);
   });
 
-  it("lets an assigned Mitarbeit read, without the devices", async () => {
+  it("lets an assigned Mitarbeit read, without the access hint", async () => {
     await actAs("mitarbeit");
     const { op } = await aFrameOperationWithRecord();
     const me = await findUserBySessionToken(db, state.token as string);
@@ -151,7 +144,7 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     const { props } = await visit(op.id);
 
     expect(props.canRead).toBe(true);
-    expect(props.devices).toBeNull();
+    expect(props.showAccessHint).toBe(false);
     expect(props.settings).toBeNull();
     const [board] = boardsOf(props);
     expect(board.props.records).toMatchObject([{ number: 1 }]);
@@ -170,7 +163,7 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
     const { props } = await visit(op.id);
 
     expect(props.canRead).toBe(true);
-    expect(props.devices).toBeNull();
+    expect(props.showAccessHint).toBe(false);
     expect(boardsOf(props)[0].props.manage).toBeUndefined();
   });
 
@@ -241,7 +234,7 @@ describe("Patientenprotokolle of a Rahmeneinsatz", () => {
       missing: 1,
       zipHref: `/rahmeneinsaetze/${op.id}/patienten/ablage`,
     });
-    expect(before.devices).toBeNull();
+    expect(before.showAccessHint).toBe(false);
     expect(before.settings).toBeNull();
 
     await createRecordArchives(

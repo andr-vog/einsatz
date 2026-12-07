@@ -230,26 +230,14 @@ function pageChecks(source: string): RequiredChecks {
   if (source.startsWith(ROOM_AREA)) {
     return {
       definedIn,
-      helpers: [
-        [
-          source.startsWith(`${ROOM_AREA}anmelden/`)
-            ? "expectPageRequiresRoomCode"
-            : "expectPageRequiresRoomDevice",
-        ],
-      ],
+      helpers: [["expectPageRequiresRoomDevice"]],
       publicRefusedIn: ROOM_AREA,
     };
   }
   if (source.startsWith(PATIENT_AREA)) {
     return {
       definedIn,
-      helpers: [
-        [
-          source.startsWith(`${PATIENT_AREA}anmelden/`)
-            ? "expectPageRequiresPatientCode"
-            : "expectPageRequiresPatientDevice",
-        ],
-      ],
+      helpers: [["expectPageRequiresPatientDevice"]],
       publicRefusedIn: PATIENT_AREA,
     };
   }

@@ -40,7 +40,6 @@ import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { announceRecord } from "@/server/patient-records/announcements";
 import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import {
-  findPatientDevice,
   setDevicePin,
   tabletPatientDevice,
   unlockTablet,
@@ -50,13 +49,12 @@ import { freshDb } from "@/test/db";
 import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
   aHelperDevice,
+  aSignedInUhsTablet,
   aUhs,
   aUhsAccount,
   aUhsTablet,
-  PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
-  signInUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -87,42 +85,6 @@ type Shell = ReactElement<
 >;
 
 describe("PatientenPage", () => {
-  it("counts opening the page as use of the device, but not the automatic reload", async () => {
-    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const stationId = await aUhs(db(), op.id);
-    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
-    const lastUsedHoursAgo = async () => {
-      const { rows } = await db().query<{ hours: number }>(
-        "SELECT round(extract(epoch FROM now() - last_used_at) / 3600)::int AS hours FROM patient_devices",
-      );
-      return rows[0].hours;
-    };
-    await db().query(
-      "UPDATE patient_devices SET last_used_at = now() - interval '2 hours'",
-    );
-
-    await Page();
-    expect(await lastUsedHoursAgo()).toBe(2);
-
-    state.headers = { "sec-fetch-mode": "navigate" };
-    await Page();
-    expect(await lastUsedHoursAgo()).toBe(0);
-  });
-
-  it("shows only the lock screen on a locked UHS-Gerät", async () => {
-    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const stationId = await aUhs(db(), op.id);
-    state.cookies.set(
-      PATIENT_COOKIE,
-      await signInUhsDevice(db(), stationId, null),
-    );
-
-    const shown = (await Page()) as ReactElement<{ deviceLabel: string }>;
-
-    expect(shown.type).toBe(LockScreen);
-    expect(shown.props.deviceLabel).toBe("UHS 1 · UHS-Gerät 1");
-  });
-
   it("shows a UHS-Tablet (Funktionskonto) the lock screen with the people of its UHS", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
@@ -150,7 +112,7 @@ describe("PatientenPage", () => {
     await expect(Page()).rejects.toMatchObject({ redirectTo: "/geraet" });
   });
 
-  it("shows an unlocked UHS-Tablet its board under the name of its operator, without signing out", async () => {
+  it("shows an unlocked UHS-Tablet its board under the name of its operator", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
     const ute = await aUhsAccount(db(), op.id, stationId, {
@@ -171,11 +133,10 @@ describe("PatientenPage", () => {
 
     expect(shell.props.operator).toBe("Ute Leitung");
     expect(shell.props.locks).toBe(true);
-    expect(shell.props.children.props.onSignOut).toBeUndefined();
     expect(shell.props.children.props.board).toBeDefined();
   });
 
-  it("shows an unlocked UHS-Gerät its records, the open Einsätze with number and Stichwort", async () => {
+  it("shows an unlocked UHS-Tablet its records, the open Einsätze with number and Stichwort", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
     await createIncident(db(), {
@@ -184,10 +145,13 @@ describe("PatientenPage", () => {
       keyword: "RD 1",
       actor: "anna",
     });
-    const token = await signInUhsDevice(db(), stationId);
-    state.cookies.set(PATIENT_COOKIE, token);
-    const device = await findPatientDevice(db(), token);
-    if (!device) throw new Error("kein Gerät");
+    const { token, device } = await aSignedInUhsTablet(
+      db(),
+      stationId,
+      "Anna Admin",
+      "UHS-Tablet-1",
+    );
+    state.cookies.set(SESSION_COOKIE, token);
     await createRecord(testPatientContext(db(), state.keys as never), device, {
       kind: "patientenprotokoll",
     });
@@ -195,8 +159,8 @@ describe("PatientenPage", () => {
     const shell = (await Page()) as Shell;
 
     expect(shell.props).toMatchObject({
-      deviceLabel: "UHS 1 · UHS-Gerät 1",
-      operator: "Anna",
+      deviceLabel: "UHS 1 · UHS-Tablet-1",
+      operator: "Anna Admin",
       frameOperationName: "Stadtlauf",
       locks: true,
     });
@@ -207,17 +171,19 @@ describe("PatientenPage", () => {
     expect(home.incidents).toEqual([
       { id: expect.any(String), label: "E 1 RD 1", address: null },
     ]);
-    expect(home.onSignOut).toBeDefined();
   });
 
-  it("shows an unlocked UHS-Gerät the Belegungstafel of its UHS with the record in the entrance", async () => {
+  it("shows an unlocked UHS-Tablet the Belegungstafel of its UHS with the record in the entrance", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
     await aUhs(db(), op.id, "UHS 2");
-    const token = await signInUhsDevice(db(), stationId);
-    state.cookies.set(PATIENT_COOKIE, token);
-    const device = await findPatientDevice(db(), token);
-    if (!device) throw new Error("kein Gerät");
+    const { token, device } = await aSignedInUhsTablet(
+      db(),
+      stationId,
+      "Anna Admin",
+      "UHS-Tablet-1",
+    );
+    state.cookies.set(SESSION_COOKIE, token);
     await createRecord(testPatientContext(db(), state.keys as never), device, {
       kind: "patientenprotokoll",
     });
@@ -257,7 +223,6 @@ describe("PatientenPage", () => {
     });
     const home = shell.props.children.props;
     expect(home.accountHome).toBe(true);
-    expect(home.onSignOut).toBeUndefined();
     const board = home.board?.node as ReactElement<
       ComponentProps<typeof UhsBoard>
     >;
@@ -297,7 +262,10 @@ describe("PatientenPage", () => {
       });
       await announceRecord(ctx, helper, id, { stationId: target });
     }
-    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
+    state.cookies.set(
+      SESSION_COOKIE,
+      (await aSignedInUhsTablet(db(), stationId)).token,
+    );
 
     const home = ((await Page()) as Shell).props.children.props;
     const board = home.board?.node as ReactElement<
@@ -320,7 +288,10 @@ describe("PatientenPage", () => {
       actor: "chef",
       handOverTo: stationId,
     });
-    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
+    state.cookies.set(
+      SESSION_COOKIE,
+      (await aSignedInUhsTablet(db(), stationId)).token,
+    );
 
     const home = ((await Page()) as Shell).props.children.props;
     const board = home.board?.node as ReactElement<
@@ -348,7 +319,10 @@ describe("PatientenPage", () => {
       actor: "chef",
     });
     const stationId = await aUhs(db(), op.id);
-    state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
+    state.cookies.set(
+      SESSION_COOKIE,
+      (await aSignedInUhsTablet(db(), stationId)).token,
+    );
 
     const shell = (await Page()) as Shell;
 

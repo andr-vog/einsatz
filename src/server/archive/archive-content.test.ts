@@ -16,7 +16,6 @@ import { createSingleIncident } from "@/server/incidents/single-incident";
 import { appendEntry, listEntries } from "@/server/journal/journal";
 import { annulEntry, correctEntry } from "@/server/journal/journal-history";
 import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
-import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { placeRecord } from "@/server/patient-records/placements";
 import { createRecord } from "@/server/patient-records/records";
 import { createSection } from "@/server/sections/sections";
@@ -30,11 +29,7 @@ import { recordTrackPoints } from "@/server/tracks/track-points";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
-import {
-  aUhs,
-  signInUhsDevice,
-  testPatientContext,
-} from "@/test/patient-device";
+import { aUhs, aUhsDevice, testPatientContext } from "@/test/patient-device";
 import { loadArchiveContent, loadInterimContent } from "./archive-content";
 
 async function closedWithEverything(db: Db) {
@@ -248,7 +243,7 @@ describe("loadArchiveContent", () => {
     const db = await freshDb();
     const op = await createFrameOperation(db, { name: "Stadtlauf" });
     const uhs = await aUhs(db, op.id, "UHS Nord");
-    const device = await findPatientDevice(db, await signInUhsDevice(db, uhs));
+    const device = await aUhsDevice(db, uhs);
     if (!device) throw new Error("kein Gerät");
     const ctx = testPatientContext(db);
     const record = await createRecord(ctx, device, {

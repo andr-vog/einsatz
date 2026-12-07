@@ -99,7 +99,7 @@ describe("DatenschutzPage", () => {
       [/Lesezugriff/, /protokolliert/],
       [/zweite[mn]? Faktor/],
       [/10 Jahre/, /automatisch gelöscht/, /Schlüssel/],
-      [/__Secure-einsatz_patienten/, /„\/patienten“/],
+      [/UHS-Tablet/, /Tablet-PIN/, /Hash/],
       [/Nachtrag/],
       [/Ortssuche/, /nicht/],
     ]) {
@@ -435,7 +435,7 @@ describe("what the privacy statement says the application keeps and deletes", ()
       "the Traccar positions and the Fahrzeugspur",
       [/Traccar/, /zuletzt gemeldete Position/, /Fahrzeugspur/, /25 m/],
     ],
-    ["the Raumgeräte", [/Raumgerät/, /__Secure-einsatz_raum/, /zwölf Stunden/]],
+    ["the BR-Tablets", [/BR-Tablet/, /Gerätekonto/, /teilt es dem Raum zu/]],
   ])("names %s", (_what, parts) => {
     render(<DatenschutzPage />);
     expect(paragraphsWith(...parts)).not.toHaveLength(0);

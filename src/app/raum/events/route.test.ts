@@ -17,7 +17,6 @@ vi.mock("next/headers", () => ({
 }));
 
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
-import { createRoomCode, redeemRoomCode } from "@/server/staging/room-devices";
 import { createStation } from "@/server/strength/stations";
 import { freshDb } from "@/test/db";
 import { aRoomTablet } from "@/test/patient-device";
@@ -52,6 +51,7 @@ describe("GET /raum/events", () => {
 
     const response = await route.GET();
     expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
     await response.body?.cancel();
 
     state.cookies.set(
@@ -59,30 +59,5 @@ describe("GET /raum/events", () => {
       (await aRoomTablet(db, op.id, null)).token,
     );
     expect((await route.GET()).status).toBe(403);
-  });
-
-  it("streams the changes for a signed-in Raumgerät", async () => {
-    const db = state.db as Db;
-    const op = await createFrameOperation(db, { name: "Hochwasser" });
-    const room = await createStation(db, {
-      frameOperationId: op.id,
-      name: "BR Nord",
-      kind: "bereitstellungsraum",
-      author: "anna",
-    });
-    const { code } = await createRoomCode(db, {
-      stationId: room.id,
-      actor: "chef",
-    });
-    state.cookies.set(
-      "einsatz_raum",
-      (await redeemRoomCode(db, { code })).token,
-    );
-
-    const response = await route.GET();
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toContain("text/event-stream");
-    await response.body?.cancel();
   });
 });

@@ -11,11 +11,9 @@ import {
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
 import { aJournalAndStrength } from "@/test/frame-operation-fixture";
-import { aHelperDevice } from "@/test/patient-device";
 import {
   frameOperationOfEntry,
   frameOperationOfIncident,
-  frameOperationOfPatientDevice,
   frameOperationOfSection,
   frameOperationOfStagingStay,
   frameOperationOfStation,
@@ -56,7 +54,6 @@ describe("the Rahmeneinsatz of an object", () => {
     for (const of of [
       frameOperationOfEntry,
       frameOperationOfIncident,
-      frameOperationOfPatientDevice,
       frameOperationOfSection,
       frameOperationOfStagingStay,
       frameOperationOfStation,
@@ -93,17 +90,6 @@ describe("the Rahmeneinsatz of an object", () => {
     expect(await frameOperationOfVehicle(id)(db)).toBe(f.frameOperationId);
     await releaseVehicle(db, { id, actor: "anna" });
     expect(await frameOperationOfVehicle(id)(db)).toBeNull();
-  });
-});
-
-describe("the Rahmeneinsatz of a UHS- or Helfergerät", () => {
-  it("is found from the device", async () => {
-    const db = await freshDb();
-    const f = await aJournalAndStrength(db);
-    const device = await aHelperDevice(db, f.frameOperationId);
-    expect(await frameOperationOfPatientDevice(device?.id ?? "")(db)).toBe(
-      f.frameOperationId,
-    );
   });
 });
 

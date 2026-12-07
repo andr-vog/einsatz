@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Db } from "@/server/db/db";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
@@ -8,7 +7,7 @@ import { freshDb } from "@/test/db";
 import {
   aHelperDevice,
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testPatientContext,
 } from "@/test/patient-device";
 import {
@@ -18,19 +17,12 @@ import {
   listAnnouncements,
   withdrawAnnouncement,
 } from "./announcements";
-import { findPatientDevice, type PatientDevice } from "./patient-devices";
 import {
   closeRecord,
   createRecord,
   handOverRecord,
   NOT_WRITABLE,
 } from "./records";
-
-async function device(db: Db, token: string): Promise<PatientDevice> {
-  const found = await findPatientDevice(db, token);
-  if (!found) throw new Error("kein Gerät");
-  return found;
-}
 
 async function setup() {
   const db = await freshDb();
@@ -127,7 +119,7 @@ describe("announceRecord", () => {
 
   it("refuses a UHS device, a record the helper does not hold, a Stelle that is no UHS and a bad time", async () => {
     const { db, op, uhs1, helper, ctx, record } = await setup();
-    const uhs = await device(db, await signInUhsDevice(db, uhs1));
+    const uhs = await aUhsDevice(db, uhs1);
     const posten = await createStation(db, {
       frameOperationId: op.id,
       name: "Posten",

@@ -34,11 +34,11 @@ import { createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import { listAnnouncements } from "@/server/patient-records/announcements";
 import {
-  findPatientDevice,
   PATIENT_DEVICE_SIGNED_OUT,
   setDevicePin,
   UHS_DEVICE_LOCKED,
 } from "@/server/patient-records/patient-devices";
+import { currentPatientDevice } from "@/server/patient-records/patient-session";
 import {
   createRecord,
   NOT_WRITABLE,
@@ -62,13 +62,12 @@ import {
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
 import {
+  aSignedInUhsTablet,
   aUhs,
   aUhsAccount,
   aUhsTablet,
-  PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
-  signInUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -86,18 +85,15 @@ const {
   linkRecordIncidentAction,
   lockDeviceAction,
   saveRecordValuesAction,
-  signOutDeviceAction,
   unlockDeviceAction,
 } = actions;
 
 const db = () => state.db as Db;
 const ctx = () => testPatientContext(db(), state.keys as never);
 
-/** Ein Nutzer ist angemeldet – zählt für Geräte-Actions nicht. */
+/** Ein Nutzer ist angemeldet – ohne Einteilung zählt er für Geräte-Actions nicht. */
 const actAs: ActAs = async (caller) => {
-  const device = state.cookies.get(PATIENT_COOKIE);
   state.cookies.clear();
-  if (device) state.cookies.set(PATIENT_COOKIE, device);
   if (caller !== "anonymous") {
     state.cookies.set("einsatz_session", await signIn(db(), caller));
   }
@@ -110,8 +106,7 @@ beforeEach(async () => {
 });
 
 async function currentDevice() {
-  const token = state.cookies.get(PATIENT_COOKIE) as string;
-  const device = await findPatientDevice(db(), token);
+  const device = await currentPatientDevice();
   if (!device) throw new Error("kein Gerät");
   return device;
 }
@@ -219,20 +214,22 @@ expectBadCallsRejected(
       ),
     ],
     unlockDeviceAction: [
-      rejects("no name", "Der Name fehlt.", () =>
+      rejects("no name", "Bitte deinen Namen wählen.", () =>
         unlockDeviceAction("4711", undefined as Bad),
       ),
     ],
     lockDeviceAction: "takes no input",
     keepUnlockedAction: "takes no input",
-    signOutDeviceAction: "takes no input",
   },
   {
     db,
     actAs,
     prepare: async (fixture) => {
       const stationId = await aUhs(db(), fixture.frameOperationId);
-      state.cookies.set(PATIENT_COOKIE, await signInUhsDevice(db(), stationId));
+      state.cookies.set(
+        SESSION_COOKIE,
+        (await aSignedInUhsTablet(db(), stationId)).token,
+      );
       await createRecord(ctx(), await currentDevice(), {
         kind: "patientenprotokoll",
       });
@@ -249,19 +246,15 @@ async function firstRecordId(): Promise<string> {
   return rows[0].id;
 }
 
-describe("as UHS-Gerät", () => {
-  async function aSignedInUhs(operator: string | null = "Anna") {
+describe("as UHS-Tablet (Funktionskonto)", () => {
+  it("creates, fills, hands over a record under the name of the tablet and its operator", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
     state.cookies.set(
-      PATIENT_COOKIE,
-      await signInUhsDevice(db(), stationId, operator),
+      SESSION_COOKIE,
+      (await aSignedInUhsTablet(db(), stationId, "Anna Admin", "UHS-Tablet-1"))
+        .token,
     );
-    return { op, stationId };
-  }
-
-  it("creates, fills, hands over a record under the name of the device and its operator", async () => {
-    const { op } = await aSignedInUhs();
     const uhs2 = await aUhs(db(), op.id, "UHS 2");
 
     expect(await createRecordAction("patientenprotokoll", null, false)).toEqual(
@@ -282,8 +275,8 @@ describe("as UHS-Gerät", () => {
       (await listEntries(db(), op.id)).map((e) => [e.author, e.text]),
     ).toEqual(
       expect.arrayContaining([
-        ["UHS 1 · UHS-Gerät 1 · Anna", "P 1 in UHS 1 aufgenommen"],
-        ["UHS 1 · UHS-Gerät 1 · Anna", "P 1 an UHS 2 übergeben"],
+        ["UHS 1 · UHS-Tablet-1 · Anna Admin", "P 1 in UHS 1 aufgenommen"],
+        ["UHS 1 · UHS-Tablet-1 · Anna Admin", "P 1 an UHS 2 übergeben"],
       ]),
     );
     expect(
@@ -293,32 +286,6 @@ describe("as UHS-Gerät", () => {
     ).toEqual({ error: NOT_WRITABLE });
   });
 
-  it("does nothing while locked but unlock, and locks again on request", async () => {
-    await aSignedInUhs(null);
-
-    expect(await createRecordAction("patientenprotokoll", null, false)).toEqual(
-      {
-        error: UHS_DEVICE_LOCKED,
-      },
-    );
-    expect(await unlockDeviceAction("1234", "Anna")).toEqual({
-      error: "Die PIN stimmt nicht.",
-    });
-    expect(await unlockDeviceAction("4711", "Anna")).toEqual({});
-    expect((await currentDevice()).operator).toBe("Anna");
-    expect(await lockDeviceAction()).toEqual({});
-    expect((await currentDevice()).locked).toBe(true);
-  });
-
-  it("signs itself out", async () => {
-    await aSignedInUhs();
-
-    expect(await signOutDeviceAction()).toEqual({});
-    expect(state.cookies.has(PATIENT_COOKIE)).toBe(false);
-  });
-});
-
-describe("as UHS-Tablet (Funktionskonto)", () => {
   it("unlocks for a person of its UHS with her Tablet-PIN, writes under her name and locks again", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
@@ -339,9 +306,7 @@ describe("as UHS-Tablet (Funktionskonto)", () => {
     expect(await createRecordAction("patientenprotokoll", null, false)).toEqual(
       { number: 1 },
     );
-    expect(await signOutDeviceAction()).toMatchObject({
-      error: expect.any(String),
-    });
+    expect((await currentDevice()).operator).toBe("Ute Leitung");
     expect(await lockDeviceAction()).toEqual({});
     expect(await createRecordAction("patientenprotokoll", null, false)).toEqual(
       { error: UHS_DEVICE_LOCKED },
@@ -360,7 +325,7 @@ describe("as Helfer über das Konto", () => {
       },
     );
     expect(await unlockDeviceAction("4711", "Max")).toEqual({
-      error: "Nur ein UHS-Gerät hat eine Sperre.",
+      error: "Nur ein UHS-Tablet hat eine Sperre.",
     });
   });
 
@@ -430,13 +395,10 @@ describe("as Helfer über das Konto", () => {
     );
   });
 
-  it("cannot sign itself out, and loses access with the assignment", async () => {
+  it("loses access with the assignment", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     state.cookies.set(SESSION_COOKIE, await signInHelperDevice(db(), op.id));
 
-    expect(await signOutDeviceAction()).toEqual({
-      error: "Über das eigene Konto meldest du dich unter „Mein Dienst“ ab.",
-    });
     await db().query(
       "UPDATE assignments SET ended_at = now(), ended_by = 'chef'",
     );

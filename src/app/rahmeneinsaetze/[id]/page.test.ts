@@ -45,7 +45,6 @@ import {
 } from "@/server/incidents/single-incident";
 import { createMapSymbol } from "@/server/mapsymbols/map-symbols";
 import { createVehicle } from "@/server/masterdata/vehicles";
-import { createRoomCode, redeemRoomCode } from "@/server/staging/room-devices";
 import { acceptVehicle } from "@/server/staging/staging-stays";
 import { createStation, linkStationSymbol } from "@/server/strength/stations";
 import { assignTraccarDevice } from "@/server/traccar/traccar-assignments";
@@ -233,35 +232,6 @@ describe("Lageansicht page", () => {
     expect(props.stations).toEqual([
       expect.objectContaining({ uhs: undefined, boardHref: undefined }),
     ]);
-  });
-
-  it("hands the Raumgeräte only to the Führung", async () => {
-    const op = await createFrameOperation(db, { name: "Lage" });
-    const room = await createStation(db, {
-      frameOperationId: op.id,
-      name: "BR Nord",
-      kind: "bereitstellungsraum",
-      author: "anna",
-    });
-    const { code } = await createRoomCode(db, {
-      stationId: room.id,
-      actor: "chef",
-    });
-    await redeemRoomCode(db, { code });
-
-    await actAs("fuehrung");
-    const lead = (await visit(op.id)).props;
-    expect(lead.roomDevices).toEqual([
-      expect.objectContaining({ stationId: room.id, number: 1 }),
-    ]);
-    expect(lead.onCreateRoomCode).toBeTypeOf("function");
-
-    await actAs("mitarbeit");
-    const me = await findUserBySessionToken(db, state.token as string);
-    await assignMember(db, op.id, me?.id ?? "", "anna");
-    const staff = (await visit(op.id)).props;
-    expect(staff.onCreateRoomCode).toBeUndefined();
-    expect(staff.roomDevices).toBeUndefined();
   });
 
   it("passes no Bereitstellung without a Bereitstellungsraum", async () => {

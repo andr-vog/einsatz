@@ -67,10 +67,6 @@ import { storeOverlayImage } from "@/server/image-overlays/image-storage";
 import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import { createSingleIncident } from "@/server/incidents/single-incident";
 import { listEntries } from "@/server/journal/journal";
-import {
-  findPatientDevice,
-  type PatientDevice,
-} from "@/server/patient-records/patient-devices";
 import { listRecordArchives } from "@/server/patient-records/record-archives";
 import * as recordPdf from "@/server/patient-records/record-pdf";
 import { createRecord } from "@/server/patient-records/records";
@@ -89,7 +85,7 @@ import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
 import {
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -289,8 +285,7 @@ describe("closeFrameOperationAction with Patientenprotokollen", () => {
     state.patients = true;
     const op = await frameOperationWithUpload("active");
     const ctx = testPatientContext(db, state.keys as never);
-    const token = await signInUhsDevice(db, await aUhs(db, op.id));
-    const device = (await findPatientDevice(db, token)) as PatientDevice;
+    const device = await aUhsDevice(db, await aUhs(db, op.id));
     await createRecord(ctx, device, { kind: "einfaches-ereignis" });
     await createRecord(ctx, device, { kind: "kleines-protokoll" });
     return op;
@@ -385,8 +380,7 @@ describe("sendArchiveMailAction", () => {
     state.token = await signInAs(db, "chefin", "fuehrung");
     const op = await frameOperationWithUpload("active");
     const ctx = testPatientContext(db, state.keys as never);
-    const token = await signInUhsDevice(db, await aUhs(db, op.id));
-    const device = (await findPatientDevice(db, token)) as PatientDevice;
+    const device = await aUhsDevice(db, await aUhs(db, op.id));
     await createRecord(ctx, device, { kind: "einfaches-ereignis" });
     expect(await closeFrameOperationAction(op.id)).toEqual({});
     expect(await listRecordArchives(db, op.id)).toHaveLength(1);

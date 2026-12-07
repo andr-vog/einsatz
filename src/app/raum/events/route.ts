@@ -7,7 +7,7 @@ import { currentRoomDevice } from "@/server/staging/room-session";
 const LIVE_CONNECTIONS_PER_ROOM_DEVICE = 5;
 
 /**
- * SSE-Strom des Raumgeräts bzw. BR-Tablets: Änderungen am Rahmeneinsatz
+ * SSE-Strom des BR-Tablets: Änderungen am Rahmeneinsatz
  * seines Raums, solange es dort angemeldet bzw. zugeteilt ist.
  */
 export async function GET() {

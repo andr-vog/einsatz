@@ -6,13 +6,9 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
-import {
-  aUhs,
-  signInUhsDevice,
-  testPatientContext,
-} from "@/test/patient-device";
+import { aUhs, aUhsDevice, testPatientContext } from "@/test/patient-device";
 import { disclosurePdf, findPatientRecords } from "./disclosure";
-import { findPatientDevice, type PatientDevice } from "./patient-devices";
+import type { PatientDevice } from "./patient-devices";
 import { listRecordReads } from "./read-log";
 import { createRecord, type PatientContext, saveRecordValues } from "./records";
 
@@ -36,10 +32,7 @@ async function withPatients(
   patients: Record<string, string>[],
 ) {
   const op = await createFrameOperation(db, { name });
-  const device = (await findPatientDevice(
-    db,
-    await signInUhsDevice(db, await aUhs(db, op.id)),
-  )) as PatientDevice;
+  const device = (await aUhsDevice(db, await aUhs(db, op.id))) as PatientDevice;
   const ids: string[] = [];
   for (const values of patients) {
     const { id } = await createRecord(ctx, device, {

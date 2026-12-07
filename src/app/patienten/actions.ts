@@ -10,19 +10,14 @@ import {
 } from "@/server/patient-records/announcements";
 import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import {
-  deviceActor,
-  keepUhsDeviceUnlocked,
+  keepTabletUnlocked,
   lockTablet,
-  lockUhsDevice,
   PATIENT_DEVICE_SIGNED_OUT,
   type PatientDevice,
-  signOutPatientDevice,
   UHS_DEVICE_LOCKED,
   unlockTablet,
-  unlockUhsDevice,
 } from "@/server/patient-records/patient-devices";
 import {
-  clearPatientCookie,
   currentPatientDevice,
   patientContext,
 } from "@/server/patient-records/patient-session";
@@ -41,13 +36,13 @@ import { ValidationError } from "@/server/validation";
 /**
  * Die Actions eines UHS- oder Helfergeräts (Spezifikation 20, Etappe 3):
  * Jede nimmt Rahmeneinsatz, UHS bzw. Helfer aus der Anmeldung des Geräts,
- * nie aus der Eingabe. Ein gesperrtes UHS-Gerät darf nur entsperren; jede
+ * nie aus der Eingabe. Ein gesperrtes UHS-Tablet darf nur entsperren; jede
  * andere Bedienung hält es entsperrt. Live erfahren Führung und ELW nur, dass
  * sich etwas geändert hat, nie was.
  */
 
 const NOT_SET_UP = "Das Patientenprotokoll ist nicht eingerichtet.";
-const NO_LOCK = "Nur ein UHS-Gerät hat eine Sperre.";
+const NO_LOCK = "Nur ein UHS-Tablet hat eine Sperre.";
 
 async function asDevice<T extends object = ActionResult>(
   run: (device: PatientDevice) => Promise<T | undefined>,
@@ -66,8 +61,8 @@ async function asDevice<T extends object = ActionResult>(
     if (err instanceof ValidationError) return { error: err.message };
     throw err;
   }
-  if (device.kind === "uhs" && !device.viaAccount && !options.whileLocked) {
-    await keepUhsDeviceUnlocked(getDb(), device.id);
+  if (device.tablet && !options.whileLocked) {
+    await keepTabletUnlocked(getDb(), device.id);
   }
   publishFrameOperationChanged(device.frameOperationId);
   revalidatePath("/patienten", "layout");
@@ -215,8 +210,8 @@ export async function linkRecordIncidentAction(
 }
 
 /**
- * Entsperrt ein UHS-Gerät mit PIN; wer bedient, nennt seinen Namen. Am
- * UHS-Tablet wählt er sich aus der Liste und nimmt seine Tablet-PIN.
+ * Entsperrt das UHS-Tablet: Wer bedient, wählt sich aus der Liste
+ * (`operator` ist seine Konto-Id) und nimmt seine Tablet-PIN.
  */
 export async function unlockDeviceAction(
   pin: string,
@@ -224,30 +219,20 @@ export async function unlockDeviceAction(
 ): Promise<ActionResult> {
   return asDevice(
     async (device) => {
-      if (device.kind !== "uhs" || device.viaAccount) {
-        throw new ValidationError(NO_LOCK);
-      }
-      // Am UHS-Tablet (Funktionskonto) ist `operator` die gewählte Person.
-      if (device.tablet) {
-        await unlockTablet(getDb(), { device, userId: operator, pin });
-        return undefined;
-      }
-      await unlockUhsDevice(getDb(), { deviceId: device.id, pin, operator });
+      if (!device.tablet) throw new ValidationError(NO_LOCK);
+      await unlockTablet(getDb(), { device, userId: operator, pin });
       return undefined;
     },
     { whileLocked: true },
   );
 }
 
-/** Sperrt ein UHS-Gerät sofort. */
+/** Sperrt das UHS-Tablet sofort. */
 export async function lockDeviceAction(): Promise<ActionResult> {
   return asDevice(
     async (device) => {
-      if (device.kind !== "uhs" || device.viaAccount) {
-        throw new ValidationError(NO_LOCK);
-      }
-      if (device.tablet) await lockTablet(getDb(), device.id);
-      else await lockUhsDevice(getDb(), device.id);
+      if (!device.tablet) throw new ValidationError(NO_LOCK);
+      await lockTablet(getDb(), device.id);
       return undefined;
     },
     { whileLocked: true },
@@ -257,30 +242,4 @@ export async function lockDeviceAction(): Promise<ActionResult> {
 /** Zeigt, dass das UHS-Gerät bedient wird: Die Sperre greift später. */
 export async function keepUnlockedAction(): Promise<ActionResult> {
   return asDevice(async () => undefined);
-}
-
-/** Meldet dieses Gerät ab. */
-export async function signOutDeviceAction(): Promise<ActionResult> {
-  return asDevice(
-    async (device) => {
-      if (device.viaAccount) {
-        throw new ValidationError(
-          "Über das eigene Konto meldest du dich unter „Mein Dienst“ ab.",
-        );
-      }
-      if (device.tablet) {
-        throw new ValidationError(
-          "Das UHS-Tablet gibt die Führung frei, indem sie die Zuteilung beendet.",
-        );
-      }
-      await signOutPatientDevice(getDb(), {
-        deviceId: device.id,
-        frameOperationId: device.frameOperationId,
-        actor: deviceActor(device),
-      });
-      await clearPatientCookie();
-      return undefined;
-    },
-    { whileLocked: true },
-  );
 }

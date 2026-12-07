@@ -10,7 +10,7 @@ import { readFramePatientSettings } from "@/server/patient-records/frame-setting
 import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
 import {
   deviceActor,
-  keepUhsDeviceUnlocked,
+  keepTabletUnlocked,
   PATIENT_DEVICE_SIGNED_OUT,
   type PatientDevice,
   UHS_DEVICE_LOCKED,
@@ -66,7 +66,7 @@ async function asUhsDevice<T extends object = ActionResult>(
     if (err instanceof ValidationError) return { error: err.message };
     throw err;
   }
-  if (!device.viaAccount) await keepUhsDeviceUnlocked(getDb(), device.id);
+  if (device.tablet) await keepTabletUnlocked(getDb(), device.id);
   publishFrameOperationChanged(device.frameOperationId);
   revalidatePath("/patienten", "layout");
   return result ?? {};

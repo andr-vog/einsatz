@@ -35,7 +35,6 @@ vi.mock("next/navigation", async (original) => ({
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
-import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { placeRecord } from "@/server/patient-records/placements";
 import { createRecord } from "@/server/patient-records/records";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
@@ -54,7 +53,7 @@ import {
 import { freshDb } from "@/test/db";
 import {
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -172,10 +171,7 @@ describe("UHS-Bereiche as Führung", () => {
     state.token = await signInAs(db(), "chef");
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const stationId = await aUhs(db(), op.id);
-    const device = await findPatientDevice(
-      db(),
-      await signInUhsDevice(db(), stationId),
-    );
+    const device = await aUhsDevice(db(), stationId);
     if (!device) throw new Error("kein Gerät");
     const ctx = testPatientContext(db(), state.keys as never);
     const { id } = await createRecord(ctx, device, {

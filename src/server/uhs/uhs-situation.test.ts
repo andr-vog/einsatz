@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { announceRecord } from "@/server/patient-records/announcements";
-import { findPatientDevice } from "@/server/patient-records/patient-devices";
 import { placeRecord } from "@/server/patient-records/placements";
 import { createRecord } from "@/server/patient-records/records";
 import { createStation } from "@/server/strength/stations";
@@ -10,7 +9,7 @@ import { freshDb } from "@/test/db";
 import {
   aHelperDevice,
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testPatientContext,
 } from "@/test/patient-device";
 import { listUhsSections } from "./uhs-sections";
@@ -27,7 +26,7 @@ describe("loadUhsOccupancy", () => {
       name: "Stelle",
       author: "anna",
     });
-    const device = await findPatientDevice(db, await signInUhsDevice(db, uhs1));
+    const device = await aUhsDevice(db, uhs1);
     if (!device) throw new Error("kein Gerät");
     const ctx = testPatientContext(db);
     const a = await createRecord(ctx, device, { kind: "patientenprotokoll" });

@@ -19,11 +19,10 @@ import {
 import { ValidationError } from "@/server/validation";
 
 /**
- * Die Actions eines Raumgeräts (Raumkonto, Spezifikation 19): Jede nimmt
- * Raum und Rahmeneinsatz aus der Anmeldung des Geräts, nie aus der Eingabe,
- * und schreibt unter dem Namen des Raums mit der Nummer des Geräts
- * („BR Nord · Raumgerät 2“), damit sich jede Änderung einem Gerät zuordnen
- * lässt.
+ * Die Actions eines BR-Tablets (Spezifikation 19 und 24): Jede nimmt Raum
+ * und Rahmeneinsatz aus der Zuteilung des Tablets, nie aus der Eingabe, und
+ * schreibt unter dem Namen des Raums und des Tablets („BR Nord ·
+ * BR-Tablet-1“), damit sich jede Änderung einem Gerät zuordnen lässt.
  */
 async function asRoom(
   run: (device: {

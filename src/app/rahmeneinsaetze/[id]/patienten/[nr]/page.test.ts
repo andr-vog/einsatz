@@ -38,10 +38,7 @@ import type { RecordLiveView } from "@/patient-records/RecordLiveView";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
-import {
-  findPatientDevice,
-  type PatientDevice,
-} from "@/server/patient-records/patient-devices";
+import type { PatientDevice } from "@/server/patient-records/patient-devices";
 import { listRecordReads } from "@/server/patient-records/read-log";
 import {
   createRecord,
@@ -52,7 +49,7 @@ import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
 import {
   aUhs,
-  signInUhsDevice,
+  aUhsDevice,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -90,10 +87,7 @@ const visit = async (id: string, nr = "1") =>
 async function aConfidentialRecord() {
   const op = await createFrameOperation(db, { name: "Stadtlauf" });
   const stationId = await aUhs(db, op.id);
-  const device = (await findPatientDevice(
-    db,
-    await signInUhsDevice(db, stationId),
-  )) as PatientDevice;
+  const device = (await aUhsDevice(db, stationId)) as PatientDevice;
   const ctx = testPatientContext(db, state.keys as never);
   const { id } = await createRecord(ctx, device, {
     kind: "patientenprotokoll",

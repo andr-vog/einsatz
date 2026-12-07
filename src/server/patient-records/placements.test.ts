@@ -8,15 +8,9 @@ import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
 import { listUhsSections } from "@/server/uhs/uhs-sections";
 import { freshDb } from "@/test/db";
-import { aHelperDevice } from "@/test/patient-device";
+import { aHelperDevice, aUhsDevice } from "@/test/patient-device";
 import { fileKeyStore } from "./key-store";
-import {
-  createUhsCode,
-  findPatientDevice,
-  type PatientDevice,
-  redeemPatientCode,
-  unlockUhsDevice,
-} from "./patient-devices";
+import type { PatientDevice } from "./patient-devices";
 import {
   countUhsOccupancy,
   placeRecord,
@@ -44,16 +38,7 @@ afterEach(() => {
 });
 
 async function uhsDevice(db: Db, stationId: string): Promise<PatientDevice> {
-  const { code } = await createUhsCode(db, { stationId, actor: "chef" });
-  const { token } = await redeemPatientCode(db, { code, pin: "4711" });
-  const locked = await findPatientDevice(db, token);
-  if (!locked) throw new Error("kein Gerät");
-  await unlockUhsDevice(db, {
-    deviceId: locked.id,
-    pin: "4711",
-    operator: "Anna",
-  });
-  return (await findPatientDevice(db, token)) as PatientDevice;
+  return aUhsDevice(db, stationId);
 }
 
 async function setup(db: Db) {
@@ -108,8 +93,12 @@ describe("Belegung", () => {
     expect(
       history.map((p) => [p.sectionId, p.until === null, p.placedBy]),
     ).toEqual([
-      [of(uhs1.id, "Sichtung"), false, "UHS 1 · UHS-Gerät 1 · Anna"],
-      [of(uhs1.id, "Behandlung liegend"), true, "UHS 1 · UHS-Gerät 1 · Anna"],
+      [of(uhs1.id, "Sichtung"), false, "UHS 1 · UHS-Tablet-1 · Anna Admin"],
+      [
+        of(uhs1.id, "Behandlung liegend"),
+        true,
+        "UHS 1 · UHS-Tablet-1 · Anna Admin",
+      ],
     ]);
 
     await placeRecord(ctx, device, id, null);
