@@ -80,14 +80,56 @@ describe("DeviceHome", () => {
     ).toBeEnabled();
   });
 
-  it("keeps the kinds and the incident choice on a UHS-Gerät", () => {
-    renderHome({ kind: "uhs", vehicleCallSign: null });
+  it("takes a patient on a UHS-Gerät with one big button, Einsatz and Nacherfassung chosen first", async () => {
+    const props = renderHome({ kind: "uhs", vehicleCallSign: null });
     expect(
-      screen.getByRole("button", { name: "Patientenprotokoll" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Einsatz")).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Patientenprotokoll" }),
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Patient ohne Einsatz erfassen" }),
     ).toBeNull();
+
+    await userEvent.selectOptions(screen.getByLabelText("Einsatz"), "e3");
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Papierprotokoll nacherfassen" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Patient aufnehmen" }),
+    );
+    expect(await screen.findByText("Welches Protokoll?")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Patientenprotokoll" }),
+    );
+
+    await waitFor(() =>
+      expect(props.onCreate).toHaveBeenCalledWith(
+        "patientenprotokoll",
+        "e3",
+        true,
+      ),
+    );
+  });
+
+  it("takes a patient right away on a UHS-Gerät offering one kind only", async () => {
+    const props = renderHome({
+      kind: "uhs",
+      vehicleCallSign: null,
+      incidents: [],
+      kinds: ["patientenprotokoll"],
+    });
+    expect(screen.queryByLabelText("Einsatz")).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Patient aufnehmen" }),
+    );
+
+    await waitFor(() =>
+      expect(props.onCreate).toHaveBeenCalledWith(
+        "patientenprotokoll",
+        null,
+        false,
+      ),
+    );
+    expect(screen.queryByText("Welches Protokoll?")).toBeNull();
   });
 });

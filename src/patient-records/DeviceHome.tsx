@@ -60,9 +60,10 @@ export interface DeviceHomeProps {
 }
 
 /**
- * Die Startseite eines UHS- oder Helfergeräts: neues Protokoll je
- * Protokollart (auch als Nacherfassung eines Papierprotokolls, Entscheidung
- * 10), die eigenen Protokolle, offene zuerst. Ein Helfer (unter „Mein
+ * Die Startseite eines UHS- oder Helfergeräts: groß „Patient aufnehmen“,
+ * davor Einsatz und Nacherfassung eines Papierprotokolls (Entscheidung 10);
+ * die Protokollart wählt man danach, gibt es nur eine, geht es gleich los.
+ * Darunter Belegungstafel bzw. die eigenen Protokolle, offene zuerst. Ein Helfer (unter „Mein
  * Dienst“) sieht statt der Protokollarten groß „Patient zu Einsatz
  * erfassen“ für den Einsatz seines Fahrzeugs und klein „Patient ohne Einsatz
  * erfassen“ (Andreas, 06.12.2026); die Protokollart wählt er danach.
@@ -153,55 +154,46 @@ export function DeviceHome(props: DeviceHomeProps) {
         </Paper>
       )}
       {!helper && (
-        <Stack gap="sm">
-          <Title order={2} size="h4">
-            Neues Protokoll
-          </Title>
-          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
-            {kinds.map((kind) => (
-              <Button
-                key={kind}
-                size="lg"
-                h={72}
-                variant="light"
-                loading={busy === kind}
-                disabled={busy !== null}
-                onClick={() => create(kind)}
-                styles={{
-                  label: {
-                    whiteSpace: "normal",
-                    textAlign: "center",
-                    hyphens: "auto",
-                    overflowWrap: "anywhere",
-                  },
-                }}
-              >
-                {PROTOCOL_KIND_LABELS[kind]}
-              </Button>
-            ))}
-          </SimpleGrid>
-          <Group gap="md" align="flex-end">
-            {props.incidents.length > 0 && (
-              <NativeSelect
-                label="Einsatz"
-                value={incidentId}
-                onChange={(e) => setIncidentId(e.currentTarget.value)}
-                data={[
-                  { value: "", label: "ohne Einsatz" },
-                  ...props.incidents.map((i) => ({
-                    value: i.id,
-                    label: i.label,
-                  })),
-                ]}
+        <Paper withBorder p="md">
+          <Stack gap="sm">
+            <Group gap="md" align="flex-end">
+              {props.incidents.length > 0 && (
+                <NativeSelect
+                  label="Einsatz"
+                  value={incidentId}
+                  onChange={(e) => setIncidentId(e.currentTarget.value)}
+                  data={[
+                    { value: "", label: "ohne Einsatz" },
+                    ...props.incidents.map((i) => ({
+                      value: i.id,
+                      label: i.label,
+                    })),
+                  ]}
+                />
+              )}
+              <Switch
+                label="Papierprotokoll nacherfassen"
+                checked={lateEntry}
+                onChange={(e) => setLateEntry(e.currentTarget.checked)}
               />
-            )}
-            <Switch
-              label="Papierprotokoll nacherfassen"
-              checked={lateEntry}
-              onChange={(e) => setLateEntry(e.currentTarget.checked)}
-            />
-          </Group>
-        </Stack>
+            </Group>
+            {/* Mit nur einer Protokollart gleich los, sonst danach wählen. */}
+            <Button
+              size="xl"
+              h={96}
+              fullWidth
+              loading={busy !== null && kinds.length === 1}
+              disabled={busy !== null || kinds.length === 0}
+              onClick={() =>
+                kinds.length === 1
+                  ? create(kinds[0])
+                  : setChoosingFor(incidentId)
+              }
+            >
+              Patient aufnehmen
+            </Button>
+          </Stack>
+        </Paper>
       )}
 
       {props.board ? (
@@ -285,11 +277,13 @@ export function DeviceHome(props: DeviceHomeProps) {
               </Button>
             ))}
           </SimpleGrid>
-          <Switch
-            label="Papierprotokoll nacherfassen"
-            checked={lateEntry}
-            onChange={(e) => setLateEntry(e.currentTarget.checked)}
-          />
+          {helper && (
+            <Switch
+              label="Papierprotokoll nacherfassen"
+              checked={lateEntry}
+              onChange={(e) => setLateEntry(e.currentTarget.checked)}
+            />
+          )}
         </Stack>
       </Modal>
       <ConfirmationModal
