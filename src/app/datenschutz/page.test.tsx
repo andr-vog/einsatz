@@ -22,6 +22,20 @@ describe("DatenschutzPage", () => {
     expect(screen.queryByText(/Jorgen|Hamburg|nicht bestellt/)).toBeNull();
   });
 
+  it("beschreibt Benachrichtigungen als freiwillig, ohne Patientendaten, mit den Push-Diensten als Empfänger", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /freiwillig/,
+        /ersetzen sie nicht/,
+        /keine Angaben über Patienten/,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      paragraphsWith(/Push-Dienst/, /Einwilligung/, /Ende-zu-Ende/),
+    ).not.toHaveLength(0);
+  });
+
   it("nennt die Aufsichtsbehörde in Baden-Württemberg", () => {
     render(<DatenschutzPage />);
     expect(

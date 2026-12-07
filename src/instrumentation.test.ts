@@ -18,6 +18,8 @@ const pruning = vi.hoisted(() => ({ startLoginLogPruning: vi.fn() }));
 vi.mock("@/server/systemlog/login-log-pruning", () => pruning);
 const retention = vi.hoisted(() => ({ startPatientRetention: vi.fn() }));
 vi.mock("@/server/patient-records/retention", () => retention);
+const push = vi.hoisted(() => ({ startPushDelivery: vi.fn() }));
+vi.mock("@/server/push/push-delivery", () => push);
 // Was die Datenbank über die Rollen der App sagt, gibt der Test vor.
 const database = vi.hoisted(() => ({ roleRights: vi.fn() }));
 vi.mock("@/server/db/role-rights", () => database);
@@ -52,6 +54,7 @@ afterEach(() => {
   traccar.startTraccar.mockClear();
   pruning.startLoginLogPruning.mockClear();
   retention.startPatientRetention.mockClear();
+  push.startPushDelivery.mockClear();
   database.roleRights.mockReset();
   keys.loadServiceKeys.mockReset();
 });
@@ -146,6 +149,11 @@ describe("server start-up", () => {
   it("starts the daily deletion of Patientenprotokolle past their retention in Node.js", async () => {
     await register();
     expect(retention.startPatientRetention).toHaveBeenCalled();
+  });
+
+  it("starts the delivery of Benachrichtigungen in Node.js", async () => {
+    await register();
+    expect(push.startPushDelivery).toHaveBeenCalled();
   });
 
   it("starts without W3W_API_KEY and warns that What3Words stays off", async () => {

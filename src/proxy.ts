@@ -30,7 +30,7 @@ export const config = {
   matcher: [
     {
       source:
-        "/((?!_next/static|_next/image|icon\\.svg|sw\\.js|manifest\\.webmanifest|(?:rahmeneinsaetze|view|m)/[^/]+/(?:events|geocode|overlays|kml|archiv|zwischenstand|spuren|kacheln)(?:/|$)|rahmeneinsaetze/[^/]+/patienten/(?:ablage|[^/]+/pdf)(?:/|$)|patientenauskunft/[^/]+/[^/]+(?:/|$)|(?:raum|patienten)/events(?:/|$)|kacheln/|admin/aktualisierung/stand(?:/|$)|gesund(?:/|$)).*)",
+        "/((?!_next/static|_next/image|icon\\.svg|sw\\.js|manifest\\.webmanifest|h/(?:push-sw\\.js|manifest\\.webmanifest|[a-z0-9-]+\\.png)$|(?:rahmeneinsaetze|view|m)/[^/]+/(?:events|geocode|overlays|kml|archiv|zwischenstand|spuren|kacheln)(?:/|$)|rahmeneinsaetze/[^/]+/patienten/(?:ablage|[^/]+/pdf)(?:/|$)|patientenauskunft/[^/]+/[^/]+(?:/|$)|(?:raum|patienten)/events(?:/|$)|kacheln/|admin/aktualisierung/stand(?:/|$)|gesund(?:/|$)).*)",
       missing: [
         { type: "header", key: "next-action" },
         { type: "header", key: "next-router-prefetch" },
