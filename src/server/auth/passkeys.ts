@@ -45,6 +45,15 @@ export const MAX_PASSKEYS_PER_USER = 20;
 export const PASSKEY_NOT_ADDED =
   "Der Passkey ließ sich nicht hinzufügen. Bitte erneut versuchen.";
 
+/**
+ * Die Schlüsselarten, die ein neuer Passkey haben darf: ES256 (COSE -7) und
+ * RS256 (-257), ohne Ed25519 (-8), das `@simplewebauthn/server` sonst zuerst
+ * anbietet. Proton Pass legt Ed25519-Passkeys an, kann mit ihnen aber nicht
+ * anmelden (AuthenticatorError 38): Die Abfrage öffnet sich dann wieder und
+ * wieder. ES256 können alle Geräte.
+ */
+const SUPPORTED_ALGORITHMS = [-7, -257];
+
 type Purpose = "registrierung" | "anmeldung";
 
 /**
@@ -79,6 +88,7 @@ export async function passkeyRegistrationOptions(
       residentKey: "required",
       userVerification: "required",
     },
+    supportedAlgorithmIDs: SUPPORTED_ALGORITHMS,
   });
   await storeChallenge(db, options.challenge, "registrierung", user.id);
   return options;

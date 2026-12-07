@@ -130,6 +130,18 @@ describe("adding a passkey", () => {
     });
   });
 
+  it("offers only ES256 and RS256, not Ed25519", async () => {
+    // Proton Pass legt Ed25519-Passkeys an, kann mit ihnen aber nicht
+    // anmelden (AuthenticatorError 38). ES256 können alle Geräte.
+    const db = await freshDb();
+    const anna = await seedAnna(db);
+    const options = await passkeyRegistrationOptions(db, anna, CONFIG);
+    expect(options.pubKeyCredParams).toEqual([
+      { alg: -7, type: "public-key" },
+      { alg: -257, type: "public-key" },
+    ]);
+  });
+
   it("asks the device not to register a second passkey it already holds", async () => {
     const db = await freshDb();
     const anna = await seedAnna(db);
