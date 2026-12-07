@@ -26,6 +26,7 @@ import {
   unlockDeviceAction,
 } from "./actions";
 import {
+  admitHandoverAction,
   admitToSectionAction,
   createUhsSectionAction,
   finishHandoverAction,
@@ -117,6 +118,7 @@ async function uhsBoardOf(frameOperationId: string, stationId: string) {
         records={records.map(toBoardItem)}
         announced={announced}
         hrefBase="/patienten/"
+        onAdmitHandover={admitHandoverAction}
         onFinishHandover={finishHandoverAction}
         onPlace={placeRecordAction}
         onAdmit={admitToSectionAction}

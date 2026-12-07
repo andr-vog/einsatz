@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
 import { offeredKinds } from "@/patient-records/frame-settings";
+import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
 import { publishFrameOperationChanged } from "@/server/events/frame-operation-events";
 import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
@@ -68,6 +69,14 @@ async function asUhsDevice<T extends object = ActionResult>(
   return result ?? {};
 }
 
+/** Die Protokollart einer Aufnahme: Patientenprotokoll, sonst die erste angebotene. */
+async function defaultKind(db: Queryable, frameOperationId: string) {
+  const kinds = offeredKinds(
+    await readFramePatientSettings(db, frameOperationId),
+  );
+  return kinds.includes("patientenprotokoll") ? "patientenprotokoll" : kinds[0];
+}
+
 /** Legt einen Patienten in einen Bereich oder mit null zurück in den Eingang. */
 export async function placeRecordAction(
   recordId: string,
@@ -89,12 +98,7 @@ export async function admitToSectionAction(
   return asUhsDevice(async (device) => {
     const ctx = patientContext();
     await activeUhsSection(ctx.db, sectionId, device.stationId);
-    const kinds = offeredKinds(
-      await readFramePatientSettings(ctx.db, device.frameOperationId),
-    );
-    const kind = kinds.includes("patientenprotokoll")
-      ? "patientenprotokoll"
-      : kinds[0];
+    const kind = await defaultKind(ctx.db, device.frameOperationId);
     const { id, number } = await createRecord(ctx, device, { kind });
     await placeRecord(ctx, device, id, sectionId);
     return { number };
@@ -172,5 +176,22 @@ export async function finishHandoverAction(
   return asUhsDevice(async (device) => {
     await finishHandedIncident(getDb(), device, incidentId);
     return undefined;
+  });
+}
+
+/**
+ * Nimmt den Patienten eines Einsatzes auf, den die Einsatzleitung an diese
+ * UHS übergab: ein neues Protokoll, mit dem Einsatz verknüpft (Nummer,
+ * Stichwort, Adresse vorbelegt), im Eingang. Die Übergabe ist damit erledigt.
+ */
+export async function admitHandoverAction(
+  incidentId: string,
+): Promise<ActionResult & { number?: number }> {
+  return asUhsDevice(async (device) => {
+    const ctx = patientContext();
+    const kind = await defaultKind(ctx.db, device.frameOperationId);
+    const { number } = await createRecord(ctx, device, { kind, incidentId });
+    await finishHandedIncident(getDb(), device, incidentId);
+    return { number };
   });
 }

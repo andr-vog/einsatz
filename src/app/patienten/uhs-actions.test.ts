@@ -40,6 +40,7 @@ import {
 import { uhsBoard } from "@/server/patient-records/placements";
 import {
   createRecord,
+  listLagePatients,
   NOT_WRITABLE,
   RECORD_NOT_FOUND,
 } from "@/server/patient-records/records";
@@ -72,6 +73,7 @@ import { signIn } from "@/test/sign-in";
 import * as actions from "./uhs-actions";
 
 const {
+  admitHandoverAction,
   admitToSectionAction,
   createUhsSectionAction,
   finishHandoverAction,
@@ -200,6 +202,14 @@ expectBadCallsRejected(
         finishHandoverAction(UNKNOWN),
       ),
     ],
+    admitHandoverAction: [
+      rejects("a non-UUID Einsatz", INVALID_ID, () =>
+        admitHandoverAction(NOT_A_UUID),
+      ),
+      rejects("an Einsatz not handed over", "Einsatz nicht gefunden.", () =>
+        admitHandoverAction(UNKNOWN),
+      ),
+    ],
   },
   {
     db,
@@ -297,6 +307,32 @@ describe("as UHS-Gerät", () => {
 
     expect(await finishHandoverAction(incident.id)).toEqual({});
     expect(await listHandedIncidents(db(), op.id)).toEqual([]);
+  });
+
+  it("admits the patient of an Einsatz handed over to its UHS: linked, in the entrance, handover done", async () => {
+    const { op, stationId } = await aSignedInUhs();
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer km 23",
+      actor: "anna",
+    });
+    await closeIncident(db(), {
+      id: incident.id,
+      actor: "chef",
+      handOverTo: stationId,
+    });
+
+    expect(await admitHandoverAction(incident.id)).toEqual({ number: 1 });
+
+    const [card] = await uhsBoard(db(), op.id, stationId);
+    expect(card.sectionId).toBeNull();
+    expect((await listLagePatients(db(), op.id))[0].incidentId).toBe(
+      incident.id,
+    );
+    expect(await listHandedIncidents(db(), op.id)).toEqual([]);
+    expect(await admitHandoverAction(incident.id)).toEqual({
+      error: "Einsatz nicht gefunden.",
+    });
   });
 
   it("does nothing while locked", async () => {
