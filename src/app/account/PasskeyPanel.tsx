@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
+import { passkeyRegistrationError } from "@/app/passkey-device-error";
 import { useActionRunner } from "@/app/useActionRunner";
 import { formatBerlinShort } from "@/time/berlin-clock";
 
@@ -79,8 +80,9 @@ export function PasskeyPanel({
     let response: RegistrationResponseJSON;
     try {
       response = await startRegistration({ optionsJSON: options });
-    } catch {
-      setError(DEVICE_REFUSED);
+    } catch (error) {
+      const message = passkeyRegistrationError(error, DEVICE_REFUSED);
+      if (message) setError(message);
       return;
     }
     const result = await run(() => onAdd(name, response));
