@@ -332,3 +332,19 @@ export async function deviceKindOf(
   );
   return rows[0]?.device_kind ?? null;
 }
+
+/** Ob gerade ein UHS-Tablet in der UHS `stationId` arbeitet. */
+export async function uhsHasTablet(
+  db: Queryable,
+  stationId: string,
+): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM device_allocations a
+       JOIN users u ON u.id = a.user_id
+      WHERE a.station_id = $1 AND a.ended_at IS NULL
+        AND u.role = 'funktion' AND u.device_kind = 'uhs'
+        AND u.deactivated_at IS NULL`,
+    [stationId],
+  );
+  return rows.length > 0;
+}

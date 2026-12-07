@@ -3,11 +3,15 @@ import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
 import { requireHelfer } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
+import { uhsHasTablet } from "@/server/devices/device-allocations";
 import { findHelfer } from "@/server/helfer/helfer";
 import { myService } from "@/server/helfer/my-service";
 import { readFramePatientSettings } from "@/server/patient-records/frame-settings";
 import { patientRecordsEnabled } from "@/server/patient-records/patient-db";
-import { accountPatientDevice } from "@/server/patient-records/patient-devices";
+import {
+  accountPatientDevice,
+  hasDevicePin,
+} from "@/server/patient-records/patient-devices";
 import {
   patientContext,
   patientDevicePage,
@@ -45,6 +49,10 @@ export default async function MyServicePage() {
           ? {
               frameOperationId: own.frameOperationId,
               open: !own.needsSecondFactor || (await sessionMaySeePatients()),
+              needsTabletPin:
+                own.stationId !== null &&
+                (await uhsHasTablet(db, own.stationId)) &&
+                !(await hasDevicePin(db, user.id)),
             }
           : undefined
       }

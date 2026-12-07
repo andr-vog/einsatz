@@ -36,6 +36,7 @@ import {
   markPresent,
 } from "@/server/helfer/registration";
 import { createIncident } from "@/server/incidents/incidents";
+import { setDevicePin } from "@/server/patient-records/patient-devices";
 import { assignVehicle } from "@/server/vehicles/frame-operation-vehicles";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
@@ -44,6 +45,7 @@ import {
   aHelperAccount,
   aUhs,
   aUhsAccount,
+  aUhsTablet,
   testKeyStore,
 } from "@/test/patient-device";
 import { signInAs } from "@/test/sign-in";
@@ -139,7 +141,11 @@ describe("Mein Dienst", () => {
     state.token = plain.token;
 
     let page = (await MyServicePage()) as ReactElement<MyServiceProps>;
-    expect(page.props.uhs).toEqual({ frameOperationId: op.id, open: false });
+    expect(page.props.uhs).toEqual({
+      frameOperationId: op.id,
+      open: false,
+      needsTabletPin: false,
+    });
     expect(page.props.patients).toBeUndefined();
     expect(page.props.stepUp.hasTotp).toBe(false);
 
@@ -150,6 +156,21 @@ describe("Mein Dienst", () => {
     });
     state.token = strong.token;
     page = (await MyServicePage()) as ReactElement<MyServiceProps>;
-    expect(page.props.uhs).toEqual({ frameOperationId: op.id, open: true });
+    expect(page.props.uhs).toMatchObject({ open: true });
+  });
+
+  it("asks for a Tablet-PIN while a UHS-Tablet works in the UHS, until one is set", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const stationId = await aUhs(db, op.id);
+    const me = await aUhsAccount(db, op.id, stationId);
+    state.token = me.token;
+    await aUhsTablet(db, op.id, stationId);
+
+    let page = (await MyServicePage()) as ReactElement<MyServiceProps>;
+    expect(page.props.uhs?.needsTabletPin).toBe(true);
+
+    await setDevicePin(db, me.userId, "2468");
+    page = (await MyServicePage()) as ReactElement<MyServiceProps>;
+    expect(page.props.uhs?.needsTabletPin).toBe(false);
   });
 });

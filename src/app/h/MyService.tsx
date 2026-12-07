@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Alert,
   Anchor,
   Badge,
   Button,
@@ -51,7 +52,11 @@ export interface MyServiceProps {
    * In einer UHS: ob die Belegungstafel offen ist; als UHS-Leitung erst nach
    * dem Schritt nach oben zum zweiten Faktor.
    */
-  uhs?: { frameOperationId: string; open: boolean };
+  /**
+   * In einer UHS: ob die Belegungstafel offen ist und ob dort ein UHS-Tablet
+   * arbeitet, für das diese Person noch keine Tablet-PIN hat.
+   */
+  uhs?: { frameOperationId: string; open: boolean; needsTabletPin: boolean };
   stepUp: StepUpProps;
   logout: () => Promise<void>;
   /** Für Tests: ersetzt die Live-Verbindung. */
@@ -119,7 +124,7 @@ export function MyService(props: MyServiceProps) {
           ))
         )}
         <Anchor component={Link} href="/account" size="sm">
-          Konto: Passwort ändern, Passkey anlegen ({props.username})
+          Konto: Passwort, Passkey, Tablet-PIN ({props.username})
         </Anchor>
       </Stack>
     </Container>
@@ -134,7 +139,7 @@ function Entry({
 }: {
   entry: MyServiceEntryProps;
   patients?: ReactNode;
-  uhs?: { open: boolean };
+  uhs?: { open: boolean; needsTabletPin: boolean };
   stepUp: StepUpProps;
 }) {
   const { assignment } = entry;
@@ -201,6 +206,17 @@ function Entry({
             >
               Belegungstafel öffnen
             </Button>
+          )}
+          {uhs?.needsTabletPin && (
+            <Alert color="orange" mt="sm" p="sm">
+              <Text size="sm">
+                In deiner UHS steht ein UHS-Tablet. Entsperrt wird es mit deinem
+                Namen und deiner Tablet-PIN, die du einmal setzt.
+              </Text>
+              <Anchor component={Link} href="/account" size="sm" fw={700}>
+                Tablet-PIN setzen
+              </Anchor>
+            </Alert>
           )}
           {uhs && !uhs.open && (
             <Stack gap="sm" mt="sm">
