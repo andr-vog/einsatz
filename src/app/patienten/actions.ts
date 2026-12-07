@@ -45,6 +45,7 @@ import { ValidationError } from "@/server/validation";
  */
 
 const NOT_SET_UP = "Das Patientenprotokoll ist nicht eingerichtet.";
+const NO_LOCK = "Nur ein UHS-Gerät hat eine Sperre.";
 
 async function asDevice<T extends object = ActionResult>(
   run: (device: PatientDevice) => Promise<T | undefined>,
@@ -63,7 +64,7 @@ async function asDevice<T extends object = ActionResult>(
     if (err instanceof ValidationError) return { error: err.message };
     throw err;
   }
-  if (device.kind === "uhs" && !options.whileLocked) {
+  if (device.kind === "uhs" && !device.viaAccount && !options.whileLocked) {
     await keepUhsDeviceUnlocked(getDb(), device.id);
   }
   publishFrameOperationChanged(device.frameOperationId);
@@ -218,8 +219,8 @@ export async function unlockDeviceAction(
 ): Promise<ActionResult> {
   return asDevice(
     async (device) => {
-      if (device.kind !== "uhs") {
-        throw new ValidationError("Nur ein UHS-Gerät hat eine Sperre.");
+      if (device.kind !== "uhs" || device.viaAccount) {
+        throw new ValidationError(NO_LOCK);
       }
       await unlockUhsDevice(getDb(), { deviceId: device.id, pin, operator });
       return undefined;
@@ -232,6 +233,9 @@ export async function unlockDeviceAction(
 export async function lockDeviceAction(): Promise<ActionResult> {
   return asDevice(
     async (device) => {
+      if (device.kind !== "uhs" || device.viaAccount) {
+        throw new ValidationError(NO_LOCK);
+      }
       await lockUhsDevice(getDb(), device.id);
       return undefined;
     },

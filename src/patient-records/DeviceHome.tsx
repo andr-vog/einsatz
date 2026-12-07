@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Anchor,
   Badge,
   Box,
   Button,
@@ -49,6 +50,8 @@ export interface DeviceHomeProps {
   ) => Promise<ActionResult & { number?: number }>;
   /** Ohne: ein Helfer über sein Konto; er meldet sich unter „Mein Dienst“ ab. */
   onSignOut?: () => Promise<ActionResult>;
+  /** Über das Konto: der Weg zurück zu „Mein Dienst“. */
+  accountHome?: boolean;
   /**
    * UHS-Gerät: die Belegungstafel (Spezifikation 22) statt der Liste offener
    * Protokolle, mit den Nummern der Protokolle darauf.
@@ -99,6 +102,11 @@ export function DeviceHome(props: DeviceHomeProps) {
 
   return (
     <Stack gap="lg">
+      {props.accountHome && (
+        <Anchor component={Link} href="/h" size="sm">
+          ← Mein Dienst
+        </Anchor>
+      )}
       <ErrorAlert error={error} onClose={() => setError(null)} />
       {helper && (
         <Paper withBorder p="md">

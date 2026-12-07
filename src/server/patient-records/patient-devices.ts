@@ -82,8 +82,15 @@ export interface PatientDevice {
    * offenen Einsatz, dem es gerade zugewiesen ist; sonst null.
    */
   vehicle: PatientDeviceVehicle | null;
-  /** Helfergerät am Konto eines eingeteilten Helfers (Spezifikation 24). */
+  /** Gerät am Konto einer eingeteilten Person (Spezifikation 24). */
   viaAccount: boolean;
+  /**
+   * UHS über das Konto als UHS-Helfer: liest Abgeschlossenes oder
+   * Übergebenes nur noch 20 Minuten und pflegt keine Bereiche.
+   */
+  uhsHelper: boolean;
+  /** UHS-Leitung über das Konto: nur mit zweitem Faktor in der Sitzung. */
+  needsSecondFactor: boolean;
 }
 
 /** Das Fahrzeug eines Helfergeräts. */
@@ -100,10 +107,10 @@ export const deviceName = (device: {
   number: number;
   viaAccount?: boolean;
 }): string =>
-  device.kind === "uhs"
-    ? `UHS-Gerät ${device.number}`
-    : device.viaAccount
-      ? "eigenes Konto"
+  device.viaAccount
+    ? "eigenes Konto"
+    : device.kind === "uhs"
+      ? `UHS-Gerät ${device.number}`
       : `Helfergerät ${device.number}`;
 
 /**
@@ -112,6 +119,7 @@ export const deviceName = (device: {
  */
 export function deviceActor(device: PatientDevice): string {
   const label = deviceLabel(device);
+  if (device.viaAccount) return label;
   return device.kind === "uhs" && device.operator
     ? `${label} · ${device.operator}`
     : label;
@@ -122,6 +130,10 @@ export function deviceActor(device: PatientDevice): string {
  * Max Muster · RTW 1“: der Kopf des Geräts.
  */
 export function deviceLabel(device: PatientDevice): string {
+  // Über das Konto in der UHS: „UHS 1 · Lea Lang (STM)“.
+  if (device.kind === "uhs" && device.viaAccount) {
+    return `${device.stationName} · ${device.holderName}`;
+  }
   if (device.kind === "uhs")
     return `${device.stationName} · ${deviceName(device)}`;
   // Über das Konto: „Vico Vogelgesang (STM) · RTW 1/83-1“.
@@ -432,8 +444,10 @@ const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
   stationName: row.station_name,
   number: row.number,
   holderName: row.holder_name,
+  // Ein Gerät am Konto hat keine Sperre: Es ist das Handy der Person.
   locked:
     row.kind === "uhs" &&
+    row.user_id === null &&
     (row.unlocked_until === null ||
       new Date(row.unlocked_until).getTime() <= now.getTime()),
   operator: row.kind === "uhs" ? row.operator : null,
@@ -446,6 +460,8 @@ const toDevice = (row: DeviceRow, now: Date): PatientDevice => ({
           incidentId: row.incident_id,
         },
   viaAccount: row.user_id !== null,
+  uhsHelper: false,
+  needsSecondFactor: false,
 });
 
 /**
@@ -474,7 +490,7 @@ export async function findPatientDevice(
        LEFT JOIN frame_operation_vehicles v
          ON v.id = d.frame_operation_vehicle_id
        JOIN frame_operations f ON f.id = d.frame_operation_id
-      WHERE d.session_hash = $1 AND d.revoked_at IS NULL
+      WHERE d.session_hash = $1 AND d.revoked_at IS NULL AND d.user_id IS NULL
         AND d.kind = 'uhs' AND s.kind = 'uhs' AND f.status <> 'closed'`,
     [hash(token)],
   );
@@ -605,6 +621,7 @@ export async function signOutUhsDevices(
       `UPDATE patient_devices SET revoked_at = now(), revoked_by = $2,
               unlocked_until = NULL, operator = NULL
         WHERE station_id = $1 AND kind = 'uhs' AND revoked_at IS NULL
+          AND user_id IS NULL
         RETURNING session_hash`,
       [input.stationId, input.actor],
     );
@@ -723,49 +740,56 @@ export async function listPatientDevices(
 }
 
 /**
- * Das Helfergerät am Konto `userId` (Spezifikation 24): Ist die Person in
- * einem laufenden Rahmeneinsatz auf ein Fahrzeug oder einen Trupp eingeteilt,
- * erfasst sie darüber Patienten, ohne QR-Code. Je Konto und Fahrzeug gibt es
- * ein Gerät; beim ersten Mal wird es angelegt und steht im technischen
- * Einsatzprotokoll. Ohne solche Einteilung null: Mit der Einteilung endet
- * der Zugriff.
+ * Das Gerät am Konto `userId` (Spezifikation 24): Ist die Person in einem
+ * offenen Rahmeneinsatz auf ein Fahrzeug oder einen Trupp eingeteilt, ist es
+ * ein Helfergerät; ist sie in eine UHS eingeteilt, ein UHS-Gerät dieser UHS,
+ * als UHS-Helfer mit begrenztem Lesen, als UHS-Leitung wie ein UHS-Tablet,
+ * aber nur mit zweitem Faktor ({@link PatientDevice.needsSecondFactor}). Je
+ * Konto und Stelle gibt es ein Gerät; beim ersten Mal wird es angelegt und
+ * steht im technischen Einsatzprotokoll. Ohne solche Einteilung null: Mit
+ * der Einteilung endet der Zugriff.
  */
 export async function accountPatientDevice(
   db: Db,
   userId: string,
   now: Date = new Date(),
 ): Promise<PatientDevice | null> {
-  const assignment = await vehicleAssignmentOf(db, userId);
+  const assignment = await deviceAssignmentOf(db, userId);
   if (!assignment) return null;
-  const existing = await accountDeviceRow(db, userId, assignment.vehicleId);
-  if (existing) return toDevice(existing, now);
+  const existing = await accountDeviceRow(db, userId, assignment);
+  if (existing) return withRole(toDevice(existing, now), assignment);
   await db.transaction(async (tx) => {
     await lockOpenFrameOperation(tx, assignment.frameOperationId);
     // Unter der Sperre noch einmal: ein gleichzeitiger Aufruf war schneller,
     // oder die Einteilung hat sich inzwischen geändert.
-    const current = await vehicleAssignmentOf(tx, userId);
+    const current = await deviceAssignmentOf(tx, userId);
     if (
-      current?.vehicleId !== assignment.vehicleId ||
-      (await accountDeviceRow(tx, userId, assignment.vehicleId))
+      current?.placeId !== assignment.placeId ||
+      (await accountDeviceRow(tx, userId, assignment))
     ) {
       return;
     }
+    const uhs = assignment.place === "uhs";
     const {
       rows: [next],
     } = await tx.query<{ number: number }>(
-      `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient_devices
-        WHERE kind = 'helfer' AND frame_operation_id = $1`,
-      [assignment.frameOperationId],
+      uhs
+        ? `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient_devices
+            WHERE kind = 'uhs' AND station_id = $1`
+        : `SELECT COALESCE(MAX(number), 0) + 1 AS number FROM patient_devices
+            WHERE kind = 'helfer' AND frame_operation_id = $1`,
+      [uhs ? assignment.placeId : assignment.frameOperationId],
     );
     await tx.query(
       `INSERT INTO patient_devices
          (id, frame_operation_id, kind, code_hash, code_expires_at, created_at,
           created_by, number, session_hash, signed_in_at, last_used_at,
-          holder_name, frame_operation_vehicle_id, user_id)
-       VALUES ($1, $2, 'helfer', $3, $4, $4, $5, $6, $7, $4, $4, $8, $9, $10)`,
+          holder_name, frame_operation_vehicle_id, station_id, user_id)
+       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $5, $5, $9, $10, $11, $12)`,
       [
         randomUUID(),
         assignment.frameOperationId,
+        uhs ? "uhs" : "helfer",
         // Weder Code noch Sitzung werden je ausgegeben: Das Gerät gibt es
         // nur über die Anmeldung des Kontos.
         hash(secret()),
@@ -774,7 +798,8 @@ export async function accountPatientDevice(
         next.number,
         hash(secret()),
         assignment.name,
-        assignment.vehicleId,
+        uhs ? null : assignment.placeId,
+        uhs ? assignment.placeId : null,
         userId,
       ],
     );
@@ -782,43 +807,74 @@ export async function accountPatientDevice(
       frameOperationId: assignment.frameOperationId,
       kind: "patientengerät-angemeldet",
       actor: assignment.username,
-      text: `${assignment.name} erfasst Patienten auf „${assignment.callSign}“ über das eigene Konto`,
+      text: uhs
+        ? `${assignment.name} arbeitet als ${assignment.function === "uhs-leitung" ? "UHS-Leitung" : "UHS-Helfer"} in „${assignment.placeName}“ über das eigene Konto`
+        : `${assignment.name} erfasst Patienten auf „${assignment.placeName}“ über das eigene Konto`,
     });
   });
-  const created = await accountDeviceRow(db, userId, assignment.vehicleId);
-  return created ? toDevice(created, now) : null;
+  const created = await accountDeviceRow(db, userId, assignment);
+  return created ? withRole(toDevice(created, now), assignment) : null;
 }
 
-/** Die Einteilung auf ein Fahrzeug in einem offenen Rahmeneinsatz. */
-async function vehicleAssignmentOf(
-  db: Queryable,
-  userId: string,
-): Promise<{
+/** Die Rolle in der UHS folgt der Einteilung, wie sie jetzt ist. */
+const withRole = (
+  device: PatientDevice,
+  assignment: DeviceAssignment,
+): PatientDevice =>
+  assignment.place === "uhs"
+    ? {
+        ...device,
+        uhsHelper: assignment.function !== "uhs-leitung",
+        needsSecondFactor: assignment.function === "uhs-leitung",
+      }
+    : device;
+
+interface DeviceAssignment {
   frameOperationId: string;
-  vehicleId: string;
-  callSign: string;
+  place: "fahrzeug" | "uhs";
+  /** Das eingesetzte Fahrzeug bzw. die UHS (Stelle). */
+  placeId: string;
+  placeName: string;
+  function: string;
   username: string;
   name: string;
-} | null> {
+}
+
+/**
+ * Die Einteilung auf ein Fahrzeug oder in eine UHS in einem offenen
+ * Rahmeneinsatz; Führung und Bereitstellungsraum haben kein Gerät.
+ */
+async function deviceAssignmentOf(
+  db: Queryable,
+  userId: string,
+): Promise<DeviceAssignment | null> {
   const { rows } = await db.query<{
     frame_operation_id: string;
-    vehicle_id: string;
-    call_sign: string;
+    place: "fahrzeug" | "stelle";
+    vehicle_id: string | null;
+    station_id: string | null;
+    place_name: string;
+    function: string;
     username: string;
     first_name: string | null;
     last_name: string | null;
     abbreviation: string | null;
   }>(
-    `SELECT a.frame_operation_id, a.frame_operation_vehicle_id AS vehicle_id,
-            v.call_sign, u.username, u.first_name, u.last_name, o.abbreviation
+    `SELECT a.frame_operation_id, a.place,
+            a.frame_operation_vehicle_id AS vehicle_id, a.station_id,
+            COALESCE(v.call_sign, s.name) AS place_name, a.function,
+            u.username, u.first_name, u.last_name, o.abbreviation
        FROM assignments a
        JOIN frame_operations f ON f.id = a.frame_operation_id
-       JOIN frame_operation_vehicles v ON v.id = a.frame_operation_vehicle_id
+       LEFT JOIN frame_operation_vehicles v
+         ON v.id = a.frame_operation_vehicle_id AND v.released_at IS NULL
+       LEFT JOIN stations s ON s.id = a.station_id AND s.kind = 'uhs'
        JOIN users u ON u.id = a.user_id
        LEFT JOIN organizational_units o ON o.id = u.organizational_unit_id
-      WHERE a.user_id = $1 AND a.ended_at IS NULL AND a.place = 'fahrzeug'
-        AND f.status <> 'closed' AND v.released_at IS NULL
-        AND u.deactivated_at IS NULL
+      WHERE a.user_id = $1 AND a.ended_at IS NULL
+        AND ((a.place = 'fahrzeug' AND v.id IS NOT NULL)
+          OR (a.place = 'stelle' AND s.id IS NOT NULL))
+        AND f.status <> 'closed' AND u.deactivated_at IS NULL
       ORDER BY a.started_at DESC
       LIMIT 1`,
     [userId],
@@ -827,8 +883,10 @@ async function vehicleAssignmentOf(
   if (!row) return null;
   return {
     frameOperationId: row.frame_operation_id,
-    vehicleId: row.vehicle_id,
-    callSign: row.call_sign,
+    place: row.place === "fahrzeug" ? "fahrzeug" : "uhs",
+    placeId: (row.vehicle_id ?? row.station_id) as string,
+    placeName: row.place_name,
+    function: row.function,
     username: row.username,
     name:
       row.first_name && row.last_name
@@ -844,19 +902,20 @@ async function vehicleAssignmentOf(
 async function accountDeviceRow(
   db: Queryable,
   userId: string,
-  vehicleId: string,
+  assignment: DeviceAssignment,
 ): Promise<DeviceRow | null> {
   const { rows } = await db.query<DeviceRow>(
     `SELECT d.id, d.kind, d.frame_operation_id, d.station_id,
-            NULL AS station_name, d.number, d.holder_name, d.operator,
+            s.name AS station_name, d.number, d.holder_name, NULL AS operator,
             d.unlocked_until, d.last_used_at,
             d.frame_operation_vehicle_id AS vehicle_id, v.call_sign,
             v.incident_id, d.user_id
        FROM patient_devices d
-       JOIN frame_operation_vehicles v ON v.id = d.frame_operation_vehicle_id
-      WHERE d.user_id = $1 AND d.frame_operation_vehicle_id = $2
-        AND d.revoked_at IS NULL`,
-    [userId, vehicleId],
+       LEFT JOIN frame_operation_vehicles v ON v.id = d.frame_operation_vehicle_id
+       LEFT JOIN stations s ON s.id = d.station_id
+      WHERE d.user_id = $1 AND d.revoked_at IS NULL
+        AND (d.frame_operation_vehicle_id = $2 OR d.station_id = $2)`,
+    [userId, assignment.placeId],
   );
   return rows[0] ?? null;
 }

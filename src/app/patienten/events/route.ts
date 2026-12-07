@@ -8,26 +8,34 @@ import {
   accountPatientDevice,
   findPatientDevice,
 } from "@/server/patient-records/patient-devices";
-import { patientDeviceToken } from "@/server/patient-records/patient-session";
+import {
+  patientDeviceToken,
+  sessionMaySeePatients,
+} from "@/server/patient-records/patient-session";
 
 const LIVE_CONNECTIONS_PER_PATIENT_DEVICE = 5;
 
 /**
  * SSE-Strom eines UHS- oder Helfergeräts: „hat sich geändert“ für seinen
  * Rahmeneinsatz, ohne Inhalte; das Gerät lädt danach, was es sehen darf.
- * Ein Helfer über sein Konto bekommt ihn, solange er auf das Fahrzeug
- * eingeteilt ist; endet die Einteilung, endet auch die Verbindung.
+ * Wer über sein Konto arbeitet, bekommt ihn, solange er auf das Fahrzeug
+ * oder in die UHS eingeteilt ist (UHS-Leitung nur mit zweitem Faktor);
+ * endet die Einteilung, endet auch die Verbindung.
  */
 export async function GET() {
   const token = await patientDeviceToken();
-  const userId = token ? null : (await getCurrentUser())?.id;
+  const userId = (await getCurrentUser())?.id ?? null;
+  // Die Sitzung behält ihren zweiten Faktor, so lange sie besteht.
+  const secondFactor = userId ? await sessionMaySeePatients() : false;
   // Die Live-Verbindung ist keine Benutzung: Sie hält das Gerät nicht angemeldet.
-  const find = () =>
-    token
-      ? findPatientDevice(getDb(), token, new Date(), { use: false })
-      : userId
-        ? accountPatientDevice(getDb(), userId)
-        : Promise.resolve(null);
+  const find = async () => {
+    const byCookie = token
+      ? await findPatientDevice(getDb(), token, new Date(), { use: false })
+      : null;
+    if (byCookie || !userId) return byCookie;
+    const own = await accountPatientDevice(getDb(), userId);
+    return own && (!own.needsSecondFactor || secondFactor) ? own : null;
+  };
   const device = await find();
   if (!device) {
     return new NextResponse("Kein Zugang", { status: 403 });

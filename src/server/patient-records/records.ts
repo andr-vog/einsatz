@@ -57,7 +57,9 @@ import { normalizeRecordValue } from "./value-validation";
  * - Schreiben nur das Gerät, das das Protokoll gerade führt: die UHS (jedes
  *   ihrer UHS-Geräte) oder das Helfergerät, solange es offen ist.
  * - Eine UHS liest jedes Protokoll, das sie einmal geführt hat, bis zum Ende
- *   des Rahmeneinsatzes, und schreibt Nachträge an abgeschlossene.
+ *   des Rahmeneinsatzes, und schreibt Nachträge an abgeschlossene; ein
+ *   UHS-Helfer über das Konto (Spezifikation 24) liest Abgeschlossenes oder
+ *   Übergebenes nur noch 20 Minuten.
  * - Ein Helfergerät liest seine Protokolle bis 20 Minuten nach Übergabe oder
  *   Abschluss.
  * - Führung liest alle, auch nach dem Ende des Rahmeneinsatzes; Mitarbeit
@@ -195,7 +197,18 @@ export function recordAccess(
   }
   const current = holders.find((h) => h.until === null);
   if (device.kind === "uhs") {
-    const involved = holders.some((h) => h.station_id === device.stationId);
+    // UHS-Helfer über das Konto (Spezifikation 24): wie ein Helfer auf dem
+    // Fahrzeug, nur für die UHS: was sie führt, und das übrige noch 20
+    // Minuten nach Übergabe oder Abschluss.
+    const involved = device.uhsHelper
+      ? holders.some(
+          (h) =>
+            h.station_id === device.stationId &&
+            Math.min(time(h.until), time(record.closed_at)) +
+              HELPER_ACCESS_AFTER_MS >
+              now.getTime(),
+        )
+      : holders.some((h) => h.station_id === device.stationId);
     return {
       read: involved,
       write: open && current?.station_id === device.stationId,

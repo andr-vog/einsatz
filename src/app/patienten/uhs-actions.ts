@@ -43,11 +43,13 @@ import { ValidationError } from "@/server/validation";
 
 const NOT_SET_UP = "Das Patientenprotokoll ist nicht eingerichtet.";
 const ONLY_UHS = "Nur ein UHS-Gerät führt eine Belegung.";
+const ONLY_LEAD = "Bereiche pflegt die UHS-Leitung.";
 
 type UhsDevice = PatientDevice & { stationId: string };
 
 async function asUhsDevice<T extends object = ActionResult>(
   run: (device: UhsDevice) => Promise<T | undefined>,
+  options: { lead?: true } = {},
 ): Promise<T | ActionResult> {
   const device = await currentPatientDevice();
   if (!device) return { error: PATIENT_DEVICE_SIGNED_OUT };
@@ -56,6 +58,7 @@ async function asUhsDevice<T extends object = ActionResult>(
   if (device.kind !== "uhs" || device.stationId === null) {
     return { error: ONLY_UHS };
   }
+  if (options.lead && device.uhsHelper) return { error: ONLY_LEAD };
   let result: T | undefined;
   try {
     result = await run(device as UhsDevice);
@@ -63,7 +66,7 @@ async function asUhsDevice<T extends object = ActionResult>(
     if (err instanceof ValidationError) return { error: err.message };
     throw err;
   }
-  await keepUhsDeviceUnlocked(getDb(), device.id);
+  if (!device.viaAccount) await keepUhsDeviceUnlocked(getDb(), device.id);
   publishFrameOperationChanged(device.frameOperationId);
   revalidatePath("/patienten", "layout");
   return result ?? {};
@@ -109,14 +112,17 @@ export async function admitToSectionAction(
 export async function createUhsSectionAction(
   section: unknown,
 ): Promise<ActionResult> {
-  return asUhsDevice(async (device) => {
-    await createUhsSection(getDb(), {
-      stationId: device.stationId,
-      section,
-      actor: deviceActor(device),
-    });
-    return undefined;
-  });
+  return asUhsDevice(
+    async (device) => {
+      await createUhsSection(getDb(), {
+        stationId: device.stationId,
+        section,
+        actor: deviceActor(device),
+      });
+      return undefined;
+    },
+    { lead: true },
+  );
 }
 
 /** Ändert Name, Plätze oder Farbe eines Bereichs der eigenen UHS. */
@@ -124,15 +130,18 @@ export async function updateUhsSectionAction(
   sectionId: string,
   section: unknown,
 ): Promise<ActionResult> {
-  return asUhsDevice(async (device) => {
-    await updateUhsSection(getDb(), {
-      sectionId,
-      section,
-      actor: deviceActor(device),
-      stationId: device.stationId,
-    });
-    return undefined;
-  });
+  return asUhsDevice(
+    async (device) => {
+      await updateUhsSection(getDb(), {
+        sectionId,
+        section,
+        actor: deviceActor(device),
+        stationId: device.stationId,
+      });
+      return undefined;
+    },
+    { lead: true },
+  );
 }
 
 /** Schiebt einen Bereich der eigenen UHS nach oben oder unten. */
@@ -140,30 +149,36 @@ export async function moveUhsSectionAction(
   sectionId: string,
   direction: string,
 ): Promise<ActionResult> {
-  return asUhsDevice(async (device) => {
-    await moveUhsSection(getDb(), {
-      sectionId,
-      direction,
-      stationId: device.stationId,
-    });
-    return undefined;
-  });
+  return asUhsDevice(
+    async (device) => {
+      await moveUhsSection(getDb(), {
+        sectionId,
+        direction,
+        stationId: device.stationId,
+      });
+      return undefined;
+    },
+    { lead: true },
+  );
 }
 
 /** Legt einen leeren Bereich der eigenen UHS still. */
 export async function retireUhsSectionAction(
   sectionId: string,
 ): Promise<ActionResult> {
-  return asUhsDevice(async (device) => {
-    const ctx = patientContext();
-    await retireUhsSection(ctx.db, {
-      sectionId,
-      actor: deviceActor(device),
-      stationId: device.stationId,
-      occupied: (id) => sectionOccupied(ctx.pdb, device.frameOperationId, id),
-    });
-    return undefined;
-  });
+  return asUhsDevice(
+    async (device) => {
+      const ctx = patientContext();
+      await retireUhsSection(ctx.db, {
+        sectionId,
+        actor: deviceActor(device),
+        stationId: device.stationId,
+        occupied: (id) => sectionOccupied(ctx.pdb, device.frameOperationId, id),
+      });
+      return undefined;
+    },
+    { lead: true },
+  );
 }
 
 /**

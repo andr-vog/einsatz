@@ -66,6 +66,7 @@ import { freshDb } from "@/test/db";
 import {
   aHelperAccount,
   aUhs,
+  aUhsAccount,
   PATIENT_COOKIE,
   SESSION_COOKIE,
   signInUhsDevice,
@@ -373,5 +374,31 @@ describe("as Helfergerät", () => {
       error: "Nur ein UHS-Gerät führt eine Belegung.",
     });
     expect(NOT_WRITABLE).toBeTruthy();
+  });
+});
+
+describe("als UHS-Helfer über das Konto", () => {
+  it("places and admits patients, but leaves the sections to the UHS-Leitung", async () => {
+    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
+    const stationId = await aUhs(db(), op.id);
+    const helper = await aUhsAccount(db(), op.id, stationId);
+    state.cookies.set(SESSION_COOKIE, helper.token);
+    const sichtung = (await listUhsSections(db(), op.id)).find(
+      (s) => s.stationId === stationId && s.name === "Sichtung",
+    );
+
+    expect(await admitToSectionAction(sichtung?.id ?? "")).toEqual({
+      number: 1,
+    });
+    expect(await createUhsSectionAction({ name: "Ruhe" })).toEqual({
+      error: "Bereiche pflegt die UHS-Leitung.",
+    });
+
+    const lead = await aUhsAccount(db(), op.id, stationId, {
+      lead: true,
+      secondFactor: true,
+    });
+    state.cookies.set(SESSION_COOKIE, lead.token);
+    expect(await createUhsSectionAction({ name: "Ruhe" })).toEqual({});
   });
 });

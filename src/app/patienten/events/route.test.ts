@@ -21,6 +21,7 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { freshDb } from "@/test/db";
 import {
   aUhs,
+  aUhsAccount,
   PATIENT_COOKIE,
   SESSION_COOKIE,
   signInHelperDevice,
@@ -50,6 +51,25 @@ describe("GET /patienten/events", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/event-stream");
+    await response.body?.cancel();
+  });
+
+  it("streams to the UHS-Leitung only in a session with second factor", async () => {
+    const db = state.db as Db;
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const stationId = await aUhs(db, op.id);
+    const plain = await aUhsAccount(db, op.id, stationId, { lead: true });
+    state.cookies.set(SESSION_COOKIE, plain.token);
+    expect((await route.GET()).status).toBe(403);
+
+    const strong = await aUhsAccount(db, op.id, stationId, {
+      lead: true,
+      secondFactor: true,
+      name: "Uwe Leitung",
+    });
+    state.cookies.set(SESSION_COOKIE, strong.token);
+    const response = await route.GET();
+    expect(response.status).toBe(200);
     await response.body?.cancel();
   });
 

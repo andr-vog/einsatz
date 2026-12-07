@@ -1,5 +1,6 @@
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test/render";
+import { render, screen, waitFor } from "@/test/render";
 import { MyService, type MyServiceEntryProps } from "./MyService";
 
 const BASE = {
@@ -7,6 +8,13 @@ const BASE = {
   username: "STMVicoVogelgesang",
   logout: vi.fn(async () => {}),
   eventsHook: vi.fn(() => ({ connected: true })),
+  stepUp: {
+    hasTotp: true,
+    passkeys: true,
+    onPasskeyOptions: vi.fn(async () => ({})),
+    onPasskey: vi.fn(async () => ({})),
+    onTotp: vi.fn(async () => ({})),
+  },
 };
 
 const ENTRY: MyServiceEntryProps = {
@@ -84,6 +92,9 @@ describe("MyService", () => {
     expect(screen.getByRole("heading", { name: "UHS 1" })).toBeVisible();
     expect(screen.getByText("Mit dir in UHS 1")).toBeVisible();
     expect(
+      screen.queryByRole("link", { name: "Belegungstafel öffnen" }),
+    ).toBeNull();
+    expect(
       screen.getByText("Außer dir ist hier niemand eingeteilt."),
     ).toBeVisible();
   });
@@ -95,5 +106,60 @@ describe("MyService", () => {
       "/account",
     );
     expect(screen.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  });
+
+  it("leads a UHS-Helfer to the Belegungstafel", () => {
+    render(
+      <MyService
+        {...BASE}
+        entries={[
+          {
+            ...ENTRY,
+            assignment: {
+              place: "uhs",
+              placeName: "UHS 1",
+              functionLabel: "UHS-Helfer",
+              colleagues: [],
+            },
+          },
+        ]}
+        uhs={{ frameOperationId: "f1", open: true }}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Belegungstafel öffnen" }),
+    ).toHaveAttribute("href", "/patienten");
+  });
+
+  it("asks the UHS-Leitung for the second factor before the Belegungstafel", async () => {
+    render(
+      <MyService
+        {...BASE}
+        entries={[
+          {
+            ...ENTRY,
+            assignment: {
+              place: "uhs",
+              placeName: "UHS 1",
+              functionLabel: "UHS-Leitung",
+              colleagues: [],
+            },
+          },
+        ]}
+        uhs={{ frameOperationId: "f1", open: false }}
+      />,
+    );
+    expect(
+      screen.queryByRole("link", { name: "Belegungstafel öffnen" }),
+    ).toBeNull();
+    expect(screen.getByText(/bestätigst du dich einmal/)).toBeVisible();
+    await userEvent.type(
+      screen.getByLabelText(/Code aus der Authenticator-App/),
+      "123456",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Bestätigen" }));
+    await waitFor(() =>
+      expect(BASE.stepUp.onTotp).toHaveBeenCalledWith("123456"),
+    );
   });
 });
