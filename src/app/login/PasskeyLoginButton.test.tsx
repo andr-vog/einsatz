@@ -8,7 +8,11 @@ const browser = vi.hoisted(() => ({
 }));
 vi.mock("@simplewebauthn/browser", () => browser);
 
-import { NO_PASSKEY_CHOSEN, PasskeyLoginButton } from "./PasskeyLoginButton";
+import { NO_PASSKEY_CHOSEN, WRONG_ADDRESS } from "@/app/passkey-device-error";
+import { PasskeyLoginButton } from "./PasskeyLoginButton";
+
+const domError = (name: string) =>
+  Object.assign(new Error("vom Gerät"), { name });
 
 const OPTIONS = { challenge: "abc" };
 const RESPONSE = { id: "cred-1" };
@@ -67,12 +71,31 @@ describe("PasskeyLoginButton", () => {
   });
 
   it("explains when no passkey was chosen", async () => {
-    browser.startAuthentication.mockRejectedValue(new Error("NotAllowedError"));
+    browser.startAuthentication.mockRejectedValue(domError("NotAllowedError"));
     const props = setup();
     await userEvent.click(await button());
     expect(await screen.findByRole("alert")).toHaveTextContent(
       NO_PASSKEY_CHOSEN,
     );
+    expect(props.onLogin).not.toHaveBeenCalled();
+  });
+
+  it("says when the passkey does not belong to this address", async () => {
+    browser.startAuthentication.mockRejectedValue(domError("SecurityError"));
+    setup();
+    await userEvent.click(await button());
+    expect(await screen.findByRole("alert")).toHaveTextContent(WRONG_ADDRESS);
+  });
+
+  it("stays quiet when a newer request replaced the query", async () => {
+    browser.startAuthentication.mockRejectedValue(domError("AbortError"));
+    const props = setup();
+    await userEvent.click(await button());
+    await vi.waitFor(() =>
+      expect(browser.startAuthentication).toHaveBeenCalled(),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(props.onLogin).not.toHaveBeenCalled();
   });
 

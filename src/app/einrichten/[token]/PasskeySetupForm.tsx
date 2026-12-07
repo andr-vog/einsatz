@@ -16,6 +16,7 @@ import {
 } from "@simplewebauthn/browser";
 import { type FormEvent, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { passkeyRegistrationError } from "@/app/passkey-device-error";
 import { useActionRunner } from "@/app/useActionRunner";
 
 export const DEVICE_REFUSED =
@@ -72,8 +73,9 @@ export function PasskeySetupForm({
     let response: RegistrationResponseJSON;
     try {
       response = await startRegistration({ optionsJSON: options });
-    } catch {
-      setError(DEVICE_REFUSED);
+    } catch (error) {
+      const message = passkeyRegistrationError(error, DEVICE_REFUSED);
+      if (message) setError(message);
       return;
     }
     await run(() => onComplete(name, response));

@@ -9,10 +9,8 @@ import {
 } from "@simplewebauthn/browser";
 import { useEffect, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { passkeyLoginError } from "@/app/passkey-device-error";
 import { useActionRunner } from "@/app/useActionRunner";
-
-export const NO_PASSKEY_CHOSEN =
-  "Kein Passkey gewählt. Abgebrochen, oder liegt auf diesem Gerät keiner für diese Seite?";
 
 /**
  * „Mit Passkey anmelden“: Das Gerät bietet seine Passkeys für diese Seite an,
@@ -45,8 +43,9 @@ export function PasskeyLoginButton({
     let response: AuthenticationResponseJSON;
     try {
       response = await startAuthentication({ optionsJSON: options });
-    } catch {
-      setError(NO_PASSKEY_CHOSEN);
+    } catch (error) {
+      const message = passkeyLoginError(error);
+      if (message) setError(message);
       return;
     }
     await run(() => onLogin(response));
