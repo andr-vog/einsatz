@@ -5,7 +5,9 @@ import { openSetupLinks } from "@/server/auth/passkey-setup-links";
 import { listPasskeysByUser } from "@/server/auth/passkeys";
 import { listUsers } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
+import { registrationUnits } from "@/server/helfer/registration";
 import {
+  convertToHelferAction,
   createAccountAction,
   createSetupLinkAction,
   deleteAccountAction,
@@ -58,6 +60,10 @@ export default async function UsersAdminPage() {
           onCreateSetupLink={createSetupLinkAction}
           onRevokeSetupLink={revokeSetupLinkAction}
           currentUserId={admin.id}
+          convert={{
+            units: await registrationUnits(db),
+            onConvert: convertToHelferAction,
+          }}
         />
       </Stack>
     </Container>

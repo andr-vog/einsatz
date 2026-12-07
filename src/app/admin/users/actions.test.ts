@@ -78,6 +78,7 @@ expectEveryActionRequiresLogin(actions, {
     "createSetupLinkAction",
     "revokeSetupLinkAction",
     "removePasskeyAction",
+    "convertToHelferAction",
   ],
   actAs,
 });
@@ -102,6 +103,28 @@ expectBadCallsRejected(
       ),
       rejects('the role "root"', "Unbekannte Rolle.", () =>
         createAccountAction("anna", NEW_PASSWORD, "root" as Bad),
+      ),
+    ],
+    convertToHelferAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        actions.convertToHelferAction(NOT_A_UUID, {}),
+      ),
+      rejects("no names", "Vorname und Nachname sind Pflicht.", (f) =>
+        actions.convertToHelferAction(f.userId, {
+          firstName: "",
+          lastName: "",
+          organizationalUnitId: f.userId,
+        }),
+      ),
+      rejects(
+        "a Führung account",
+        "Nur Konten mit der Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
+        (f) =>
+          actions.convertToHelferAction(f.userId, {
+            firstName: "A",
+            lastName: "B",
+            organizationalUnitId: f.userId,
+          }),
       ),
     ],
     setRoleAction: [

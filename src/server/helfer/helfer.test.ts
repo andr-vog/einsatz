@@ -1,12 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import {
+  assignMember,
+  listFrameOperationIdsOfMember,
+} from "@/server/auth/frame-operation-members";
 import { authenticate } from "@/server/auth/login";
-import { insertSession } from "@/server/auth/sessions";
+import { findUserBySessionToken, insertSession } from "@/server/auth/sessions";
+import { findUserById, insertUser } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import { freshDb } from "@/test/db";
+import { assignmentBoard } from "./assignments";
 import {
+  convertToHelfer,
   createHelfer,
   importHelfer,
   listHelfer,
@@ -209,5 +217,101 @@ describe("setHelferActive", () => {
     await expect(setHelferActive(db, id, false, "fuehrung")).rejects.toThrow(
       "Helfer nicht gefunden.",
     );
+  });
+});
+
+describe("convertToHelfer", () => {
+  it("turns Mitarbeit into a Helfer with names, keeps the username and makes its assignments Führungsassistenz", async () => {
+    const db = await freshDb();
+    const unit = await steinheim(db);
+    const anna = await insertUser(db, {
+      username: "anna",
+      passwordHash: "x",
+      role: "mitarbeit",
+    });
+    const running = await insertFrameOperation(db, {
+      name: "Stadtlauf",
+      description: null,
+    });
+    const closed = await insertFrameOperation(db, {
+      name: "Vorbei",
+      description: null,
+    });
+    await assignMember(db, running.id, anna.id, "chef");
+    await assignMember(db, closed.id, anna.id, "chef");
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
+      [closed.id],
+    );
+    await insertSession(db, {
+      token: "tok",
+      userId: anna.id,
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
+
+    expect(
+      await convertToHelfer(
+        db,
+        anna.id,
+        { firstName: "Anna", lastName: "Arndt", organizationalUnitId: unit.id },
+        "chef",
+      ),
+    ).toEqual({ frameOperationIds: [running.id] });
+
+    expect(await listHelfer(db)).toMatchObject([
+      { username: "anna", displayName: "Anna Arndt (STM)", hasAccess: true },
+    ]);
+    expect(await findUserBySessionToken(db, "tok")).toBeNull();
+    expect((await assignmentBoard(db, running.id)).fuehrung).toMatchObject([
+      { userId: anna.id, function: "fuehrungsassistenz" },
+    ]);
+    expect(await listFrameOperationIdsOfMember(db, anna.id)).toEqual([]);
+    expect((await listSystemLogEntries(db))[0]).toMatchObject({
+      kind: "nutzer-rolle-geändert",
+      actor: "chef",
+      text: "„anna“ in Helfer umgewandelt (Anna Arndt, OV Steinheim)",
+    });
+  });
+
+  it("turns Einsatzleiter mobil into a Helfer, but no other role", async () => {
+    const db = await freshDb();
+    const unit = await steinheim(db);
+    const input = {
+      firstName: "Ela",
+      lastName: "Mobil",
+      organizationalUnitId: unit.id,
+    };
+    const el = await insertUser(db, {
+      username: "el",
+      passwordHash: "x",
+      role: "einsatzleiter_mobil",
+    });
+    await convertToHelfer(db, el.id, input, "chef");
+    expect((await findUserById(db, el.id))?.role).toBe("helfer");
+
+    const chef = await insertUser(db, {
+      username: "chef",
+      passwordHash: "x",
+      role: "fuehrung",
+    });
+    await expect(
+      convertToHelfer(db, chef.id, { ...input, firstName: "Chef" }, "admin"),
+    ).rejects.toThrow(
+      "Nur Konten mit der Rolle Mitarbeit oder Einsatzleiter mobil lassen sich in Helfer umwandeln.",
+    );
+  });
+
+  it("refuses a name the Gliederung already has as Helfer", async () => {
+    const db = await freshDb();
+    const unit = await steinheim(db);
+    await createHelfer(db, vico(unit.id), "chef");
+    const old = await insertUser(db, {
+      username: "vico",
+      passwordHash: "x",
+      role: "mitarbeit",
+    });
+    await expect(
+      convertToHelfer(db, old.id, vico(unit.id), "chef"),
+    ).rejects.toThrow("Vico Vogelgesang (STM) gibt es schon als Helfer.");
   });
 });
