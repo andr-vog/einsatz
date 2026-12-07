@@ -77,10 +77,12 @@ describe("PatientenUebergabePage", () => {
 
     const shown = (await Page(params("1"))) as ReactElement<{
       children: ReactElement<ComponentProps<typeof RecordView>>;
+      back: { href: string; label: string };
     }>;
 
     expect(shown.props.children.type).toBe(RecordView);
     expect(shown.props.children.props.variant).toBe("übergabe");
+    expect(shown.props.back).toEqual({ href: "/patienten/1", label: "P 1" });
     expect(await listRecordReads(db(), id)).toMatchObject([
       { reader: "Helfer 1 · Max Muster", device: "Helfergerät 1" },
     ]);

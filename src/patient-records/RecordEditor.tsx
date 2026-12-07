@@ -189,6 +189,17 @@ export function RecordEditor(props: RecordEditorProps) {
     return () => clearTimeout(timer);
   }, [edits, error, save]);
 
+  // Wer das Protokoll verlässt („Übersicht“), bevor das Speichern nach der
+  // Eingabe greift, verliert nichts: Offenes geht beim Verlassen noch raus.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(
+    () => () => {
+      if (Object.keys(editsRef.current).length > 0) void saveRef.current();
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();

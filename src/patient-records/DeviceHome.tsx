@@ -181,7 +181,12 @@ export function DeviceHome(props: DeviceHomeProps) {
                 disabled={busy !== null}
                 onClick={() => create(kind)}
                 styles={{
-                  label: { whiteSpace: "normal", textAlign: "center" },
+                  label: {
+                    whiteSpace: "normal",
+                    textAlign: "center",
+                    hyphens: "auto",
+                    overflowWrap: "anywhere",
+                  },
                 }}
               >
                 {PROTOCOL_KIND_LABELS[kind]}
@@ -284,7 +289,12 @@ export function DeviceHome(props: DeviceHomeProps) {
                 disabled={busy !== null}
                 onClick={() => create(kind, choosingFor ?? "")}
                 styles={{
-                  label: { whiteSpace: "normal", textAlign: "center" },
+                  label: {
+                    whiteSpace: "normal",
+                    textAlign: "center",
+                    hyphens: "auto",
+                    overflowWrap: "anywhere",
+                  },
                 }}
               >
                 {PROTOCOL_KIND_LABELS[kind]}

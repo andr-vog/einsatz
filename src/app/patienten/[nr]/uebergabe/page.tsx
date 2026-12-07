@@ -1,4 +1,5 @@
 import { Text } from "@mantine/core";
+import { recordLabel } from "@/patient-records/closures";
 import { LockScreen, PatientSignedOut } from "@/patient-records/DevicePages";
 import { DeviceShell } from "@/patient-records/DeviceShell";
 import { RecordView } from "@/patient-records/RecordView";
@@ -47,6 +48,11 @@ export default async function PatientenUebergabePage({
       locks={device.kind === "uhs"}
       onLock={lockDeviceAction}
       onActivity={keepUnlockedAction}
+      back={
+        detail
+          ? { href: `/patienten/${nr}`, label: recordLabel(Number(nr)) }
+          : { href: "/patienten", label: "Übersicht" }
+      }
     >
       {detail ? (
         <RecordView

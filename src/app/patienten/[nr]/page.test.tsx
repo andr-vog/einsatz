@@ -94,6 +94,7 @@ type Shown = ReactElement<{
     children?: ReactElement;
     header?: ReactElement<{ current: unknown }> | false;
   }>;
+  back?: { href: string; label: string };
 }>;
 
 describe("PatientenProtokollPage", () => {
@@ -110,6 +111,10 @@ describe("PatientenProtokollPage", () => {
     const shown = (await Page(params("1"))) as Shown;
 
     expect(shown.props.children.type).toBe(RecordEditor);
+    expect(shown.props.back).toEqual({
+      href: "/patienten",
+      label: "Übersicht",
+    });
     expect(shown.props.children.props.data).toMatchObject({
       number: 1,
       kindLabel: "Einfaches Ereignis",

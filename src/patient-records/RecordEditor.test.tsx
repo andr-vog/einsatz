@@ -75,8 +75,8 @@ function renderEditor(overrides: Partial<RecordEditorProps> = {}) {
     onLinkIncident: vi.fn(async () => ({})),
     ...overrides,
   };
-  render(<RecordEditor {...props} />);
-  return props;
+  const view = render(<RecordEditor {...props} />);
+  return Object.assign(props, { unmount: view.unmount });
 }
 
 describe("RecordEditor", () => {
@@ -106,6 +106,18 @@ describe("RecordEditor", () => {
 
     expect(props.onSave).toHaveBeenLastCalledWith(DATA.id, [
       { key: "eigen-1", value: "Kopfschmerzen!", base: "v2" },
+    ]);
+  });
+
+  it("saves what is still pending when the device leaves the protocol", async () => {
+    const props = renderEditor();
+    await userEvent.type(screen.getByLabelText("Beschwerden"), "!");
+    expect(props.onSave).not.toHaveBeenCalled();
+
+    props.unmount();
+
+    expect(props.onSave).toHaveBeenCalledWith(DATA.id, [
+      { key: "eigen-1", value: "Kopf!", base: "v1" },
     ]);
   });
 
