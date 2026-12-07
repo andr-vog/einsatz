@@ -5,6 +5,8 @@ import {
   insertFrameOperation,
   setFrameOperationStatus,
 } from "@/server/frame-operations/frame-operations";
+import { assign } from "@/server/helfer/assignments";
+import { createHelfer } from "@/server/helfer/helfer";
 import {
   closeIncident,
   createIncident,
@@ -21,6 +23,7 @@ import { createOrganizationalUnit } from "@/server/masterdata/organizational-uni
 import { createVehicle, setVehicleActive } from "@/server/masterdata/vehicles";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
+import { queuedPushes, subscribe } from "@/test/push";
 import {
   acknowledgeSpeechRequest,
   addVehicleToSingleIncident,
@@ -587,6 +590,55 @@ describe("assignVehicle", () => {
       "fahrzeug-zugewiesen",
       "anna",
       "Fahrzeug „RK 83/1“ Einsatz 1 zugewiesen",
+    ]);
+  });
+
+  it("tells the crew with Benachrichtigungen, without Stichwort or address", async () => {
+    const db = await freshDb();
+    const { op, vehicle } = await deployedRtw(db);
+    const unit = await createOrganizationalUnit(
+      db,
+      { name: "OV Steinheim", kind: "ortsverein", abbreviation: "STM" },
+      "chef",
+    );
+    const { id: lea } = await createHelfer(
+      db,
+      {
+        firstName: "Lea",
+        lastName: "Lang",
+        organizationalUnitId: unit.id,
+        email: null,
+      },
+      "chef",
+    );
+    await assign(
+      db,
+      op.id,
+      {
+        userId: lea,
+        target: { place: "fahrzeug", vehicleId: vehicle.id },
+        function: "helfer",
+      },
+      "chef",
+    );
+    const endpoint = await subscribe(db, lea);
+    const incident = await anIncident(db, op.id);
+
+    await assignVehicle(db, {
+      id: vehicle.id,
+      incidentId: incident.id,
+      actor: "anna",
+    });
+
+    expect(await queuedPushes(db)).toEqual([
+      {
+        endpoint,
+        title: "Neuer Einsatz für RK 83/1",
+        body: "Einsatz 1 · mehr unter „Mein Dienst“",
+        url: "/h",
+        tag: `einsatz-${vehicle.id}`,
+        urgent: true,
+      },
     ]);
   });
 

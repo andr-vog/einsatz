@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { DeviceHome } from "@/patient-records/DeviceHome";
 import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
@@ -18,10 +19,23 @@ import {
   sessionMaySeePatients,
 } from "@/server/patient-records/patient-session";
 import { listRecords } from "@/server/patient-records/records";
+import { vapidKeys } from "@/server/push/push";
 import { logoutAction } from "../account/actions";
 import { createRecordAction } from "../patienten/actions";
+import { disablePushAction, enablePushAction, testPushAction } from "./actions";
 import { MyService } from "./MyService";
 import { stepUpProps } from "./step-up-props";
+
+/**
+ * Eigenes Web-App-Manifest „Einsatz Helfer“ mit Start auf „Mein Dienst“:
+ * Auf dem iPhone kommen Benachrichtigungen nur in einer Web-App vom
+ * Home-Bildschirm an (Spezifikation 24).
+ */
+export const metadata: Metadata = {
+  manifest: "/h/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Einsatz Helfer" },
+  icons: { apple: "/h/apple-touch-icon.png" },
+};
 
 /**
  * „Mein Dienst“, die Startseite der Helfer (Spezifikation 24): wo der Helfer
@@ -57,6 +71,12 @@ export default async function MyServicePage() {
           : undefined
       }
       stepUp={await stepUpProps(db, user.id)}
+      push={{
+        publicKey: (await vapidKeys(db)).publicKey,
+        enable: enablePushAction,
+        disable: disablePushAction,
+        test: testPushAction,
+      }}
       logout={logoutAction}
     />
   );

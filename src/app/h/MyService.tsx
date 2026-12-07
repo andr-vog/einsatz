@@ -19,6 +19,7 @@ import { type ReactNode, useEffect } from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
 import { useFrameOperationEvents } from "@/map/useFrameOperationEvents";
 import { formatBerlinShort } from "@/time/berlin-clock";
+import { PushSettings, type PushSettingsProps } from "./PushSettings";
 import { StepUp, type StepUpProps } from "./StepUp";
 
 /** Wie oft „Mein Dienst“ ohne Live-Verbindung nachsieht, ob sich die Einteilung geändert hat. */
@@ -58,6 +59,8 @@ export interface MyServiceProps {
    */
   uhs?: { frameOperationId: string; open: boolean; needsTabletPin: boolean };
   stepUp: StepUpProps;
+  /** Benachrichtigungen auf diesem Gerät (Spezifikation 24, Etappe 4). */
+  push?: PushSettingsProps;
   logout: () => Promise<void>;
   /** Für Tests: ersetzt die Live-Verbindung. */
   eventsHook?: typeof useFrameOperationEvents;
@@ -123,6 +126,7 @@ export function MyService(props: MyServiceProps) {
             />
           ))
         )}
+        {props.push && <PushSettings {...props.push} />}
         <Anchor component={Link} href="/account" size="sm">
           Konto: Passwort, Passkey, Tablet-PIN ({props.username})
         </Anchor>

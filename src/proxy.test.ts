@@ -123,6 +123,9 @@ describe("proxy: which requests it runs for", () => {
     "/icon.svg",
     "/manifest.webmanifest",
     "/sw.js",
+    "/h/push-sw.js",
+    "/h/manifest.webmanifest",
+    "/h/apple-touch-icon.png",
   ])("does not run for the static asset %s", (url) => {
     expect(runsFor(url)).toBe(false);
   });

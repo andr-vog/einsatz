@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import { assign } from "@/server/helfer/assignments";
+import { createHelfer } from "@/server/helfer/helfer";
 import { listEntries } from "@/server/journal/journal";
 import { createStation } from "@/server/strength/stations";
 import { deployForeignVehicleDirect } from "@/server/vehicles/frame-operation-vehicles";
@@ -10,6 +12,7 @@ import {
   aUhsDevice,
   testPatientContext,
 } from "@/test/patient-device";
+import { queuedPushes, subscribe } from "@/test/push";
 import {
   ANNOUNCEMENT_NOT_FOUND,
   announceRecord,
@@ -73,6 +76,61 @@ describe("announceRecord", () => {
     expect((await listEntries(db, op.id)).map((e) => e.text)).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/angekündigt/)]),
     );
+  });
+
+  it("tells the people of the UHS with Benachrichtigungen, without patient data", async () => {
+    const { db, op, uhs1, uhs2, helper, ctx, record } = await setup();
+    const { id: unit } = (
+      await db.query<{ id: string }>(
+        `INSERT INTO organizational_units (id, name, kind, abbreviation)
+         VALUES (gen_random_uuid(), 'OV Steinheim', 'ortsverein', 'STM')
+         RETURNING id`,
+      )
+    ).rows[0];
+    const person = async (firstName: string, stationId: string, n: number) => {
+      const { id } = await createHelfer(
+        db,
+        {
+          firstName,
+          lastName: "Lang",
+          organizationalUnitId: unit,
+          email: null,
+        },
+        "admin",
+      );
+      await assign(
+        db,
+        op.id,
+        {
+          userId: id,
+          target: { place: "stelle", stationId },
+          function: "uhs-helfer",
+        },
+        "chef",
+      );
+      return subscribe(db, id, n);
+    };
+    const lea = await person("Lea", uhs1, 1);
+    await person("Kai", uhs2, 2);
+    await db.query("DELETE FROM push_outbox");
+
+    await announceRecord(ctx, helper, record.id, {
+      stationId: uhs1,
+      minutes: 10,
+    });
+    await announceRecord(ctx, helper, record.id, { stationId: uhs1 });
+
+    expect(await queuedPushes(db)).toEqual([
+      {
+        endpoint: lea,
+        title: "Patient angekündigt für UHS 1",
+        body: "RTW 1/83-1 · in etwa 10 min",
+        url: "/h",
+        tag: `ankuendigung-${record.id}`,
+        urgent: true,
+      },
+      expect.objectContaining({ endpoint: lea, body: "RTW 1/83-1" }),
+    ]);
   });
 
   it("names the vehicle of the helper and takes no arrival time", async () => {

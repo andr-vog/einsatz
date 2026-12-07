@@ -24,6 +24,7 @@ import {
   symbolName,
 } from "@/server/mapsymbols/map-symbols";
 import { requireCrew } from "@/server/masterdata/vehicles";
+import { crewOf, queuePush } from "@/server/push/push";
 import { closeOpenStay } from "@/server/staging/stay-close";
 import {
   assertObject,
@@ -708,6 +709,15 @@ export async function assignLocked(
     kind: "fahrzeug-zugewiesen",
     actor: actor,
     text: `Fahrzeug „${vehicle.callSign}“ ${incidentName(incident.number)} zugewiesen`,
+  });
+  // Wer auf dem Fahrzeug eingeteilt ist und Benachrichtigungen eingeschaltet
+  // hat, erfährt es auch auf dem Handy; ohne Stichwort und Adresse.
+  await queuePush(tx, await crewOf(tx, vehicle.id), {
+    title: `Neuer Einsatz für ${vehicle.callSign}`,
+    body: `${incidentName(incident.number)} · mehr unter „Mein Dienst“`,
+    url: "/h",
+    tag: `einsatz-${vehicle.id}`,
+    urgent: true,
   });
   // Aus einem Bereitstellungsraum heraus zugewiesen: der Abgang an den Einsatz.
   await closeOpenStay(tx, {

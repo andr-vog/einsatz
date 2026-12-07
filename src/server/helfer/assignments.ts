@@ -15,6 +15,7 @@ import type { Crew } from "@/masterdata/master-data";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
 import { lockOpenFrameOperation } from "@/server/frame-operations/frame-operations";
+import { queuePush } from "@/server/push/push";
 import { assertObject, assertUuid, ValidationError } from "@/server/validation";
 import {
   changeCrewLocked,
@@ -402,6 +403,12 @@ export async function assign(
       actor,
       text: `${name} eingeteilt: ${placeText(place, input.function, input.strength)}${before}`,
     });
+    await queuePush(tx, [input.userId], {
+      title: "Neue Einteilung",
+      body: placeText(place, input.function, input.strength),
+      url: "/h",
+      tag: `einteilung-${frameOperationId}`,
+    });
     const vehicles = new Set<string>();
     if (previous?.frame_operation_vehicle_id) {
       vehicles.add(previous.frame_operation_vehicle_id);
@@ -444,6 +451,12 @@ export async function endAssignment(
         kind: "einteilung-beendet",
         actor,
         text: `${name}: Einteilung ${placeText(old, previous.function, previous.strength)} beendet`,
+      });
+      await queuePush(tx, [userId], {
+        title: "Einteilung beendet",
+        body: placeText(old, previous.function, previous.strength),
+        url: "/h",
+        tag: `einteilung-${frameOperationId}`,
       });
       if (previous.frame_operation_vehicle_id) {
         await followAssignments(tx, previous.frame_operation_vehicle_id, actor);

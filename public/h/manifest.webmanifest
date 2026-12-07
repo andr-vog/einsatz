@@ -1,0 +1,16 @@
+{
+  "id": "/h",
+  "name": "Einsatz Helfer",
+  "short_name": "Einsatz Helfer",
+  "description": "Mein Dienst: Einteilung, Patienten erfassen, Benachrichtigungen",
+  "start_url": "/h",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ea1120",
+  "lang": "de",
+  "icons": [
+    { "src": "/h/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/h/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

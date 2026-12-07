@@ -13,6 +13,7 @@ import {
   setVehicleCrew,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
+import { queuedPushes, subscribe } from "@/test/push";
 import {
   addPresent,
   assign,
@@ -114,6 +115,41 @@ describe("assign", () => {
     expect(await logOf(db, op.id)).toContainEqual([
       "helfer-eingeteilt",
       "Lea Lang (STM) eingeteilt: RK 83/1, Helfer (E)",
+    ]);
+  });
+
+  it("tells the person with Benachrichtigungen, also when it ends", async () => {
+    const db = await freshDb();
+    const { op, vico, lea, rtw } = await setup(db);
+    const endpoint = await subscribe(db, vico);
+
+    await assign(
+      db,
+      op.id,
+      { userId: vico, ...onVehicle(rtw.id, "fahrzeugfuehrer") },
+      "chef",
+    );
+    await assign(db, op.id, { userId: lea, ...onVehicle(rtw.id) }, "chef");
+    await endAssignment(db, op.id, vico, "chef");
+
+    const tag = `einteilung-${op.id}`;
+    expect(await queuedPushes(db)).toEqual([
+      {
+        endpoint,
+        title: "Neue Einteilung",
+        body: "RK 83/1, Fahrzeugführer (UF)",
+        url: "/h",
+        tag,
+        urgent: false,
+      },
+      {
+        endpoint,
+        title: "Einteilung beendet",
+        body: "RK 83/1, Fahrzeugführer (UF)",
+        url: "/h",
+        tag,
+        urgent: false,
+      },
     ]);
   });
 

@@ -37,5 +37,7 @@ export async function register() {
       "@/server/patient-records/retention"
     );
     startPatientRetention();
+    const { startPushDelivery } = await import("@/server/push/push-delivery");
+    startPushDelivery();
   }
 }

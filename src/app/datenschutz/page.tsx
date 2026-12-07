@@ -305,10 +305,11 @@ export default function DatenschutzPage() {
           </Text>
           <Text>
             Ihr Browser kontaktiert bei der Nutzung der Anwendung keinen
-            externen Dienst; alle Inhalte lädt er von der Anwendung selbst. Die
-            Kartenkacheln, die Ortssuche (Abschnitt 9), What3Words (Abschnitt
-            10) und der Abruf von KML-Adressen und -Icons (Abschnitt 11)
-            erfolgen über den Server.
+            externen Dienst; alle Inhalte lädt er von der Anwendung selbst.
+            Ausnahme ist der Push-Dienst seines Herstellers, wenn Sie
+            Benachrichtigungen einschalten (Abschnitt 15). Die Kartenkacheln,
+            die Ortssuche (Abschnitt 9), What3Words (Abschnitt 10) und der Abruf
+            von KML-Adressen und -Icons (Abschnitt 11) erfolgen über den Server.
           </Text>
         </Stack>
 
@@ -506,7 +507,46 @@ export default function DatenschutzPage() {
 
         <Stack gap="xs">
           <Title order={2} size="h4">
-            15. Keine automatisierte Entscheidungsfindung, kein Tracking
+            15. Benachrichtigungen (Web Push)
+          </Title>
+          <Text>
+            Helfer können auf „Mein Dienst“ freiwillig und je Gerät
+            Benachrichtigungen einschalten und jederzeit dort wieder
+            ausschalten; Abmelden schaltet sie auf dem Gerät ebenfalls aus. Sie
+            ergänzen die Alarmierung und ersetzen sie nicht; eine Zustellung ist
+            nicht garantiert, eine Quittung gibt es nicht. Benachrichtigt wird,
+            wenn das Fahrzeug, auf dem Sie eingeteilt sind, einem Einsatz
+            zugewiesen wird, wenn sich Ihre Einteilung ändert und, in einer UHS,
+            wenn ein Patient angekündigt wird. Der Inhalt ist kurz: Funkrufname
+            und Einsatznummer, Stelle und Funktion oder Name der UHS, Absender
+            und erwartete Ankunft; kein Stichwort, keine Adresse und keine
+            Angaben über Patienten.
+          </Text>
+          <Text>
+            Beim Einschalten erzeugt Ihr Browser eine Adresse beim Push-Dienst
+            seines Herstellers oder Betriebssystems (etwa Google Firebase Cloud
+            Messaging bei Android und Chrome, Apple Push Notification Service
+            bei iPhone und Safari, Mozilla bei Firefox, Microsoft bei Edge unter
+            Windows) und zwei Schlüssel. Gespeichert werden diese Adresse, die
+            Schlüssel, die Art des Geräts (etwa „iPhone“), Ihr Konto und der
+            Zeitpunkt der letzten erfolgreichen Zustellung. Der Server schickt
+            jede Benachrichtigung Ende-zu-Ende-verschlüsselt an diese Adresse;
+            der Push-Dienst sieht den Inhalt nicht, aber die IP-Adresse des
+            Servers, den Zeitpunkt und das Gerät, an das er zustellt. Die
+            Anbieter sitzen überwiegend in den USA; Google, Apple und Microsoft
+            sind nach dem EU-US Data Privacy Framework zertifiziert.
+            Rechtsgrundlage ist Ihre Einwilligung beim Einschalten (Art. 6 Abs.
+            1 lit. a DSGVO), die Sie durch Ausschalten jederzeit widerrufen
+            können. Was noch nicht zugestellt ist, wird nach Zustellung,
+            spätestens nach 6 Stunden gelöscht; die Angaben zum Gerät beim
+            Ausschalten, beim Abmelden des Geräts beim Push-Dienst und mit dem
+            Konto.
+          </Text>
+        </Stack>
+
+        <Stack gap="xs">
+          <Title order={2} size="h4">
+            16. Keine automatisierte Entscheidungsfindung, kein Tracking
           </Title>
           <Text>
             Es findet keine automatisierte Entscheidungsfindung einschließlich

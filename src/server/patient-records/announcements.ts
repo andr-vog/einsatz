@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ProtocolKind } from "@/patient-records/field-catalog";
 import type { Queryable } from "@/server/db/db";
+import { queuePush, staffOf } from "@/server/push/push";
 import { assertUuid, ValidationError } from "@/server/validation";
 import { deviceActor, type PatientDevice } from "./patient-devices";
 import { lockForDevice, NOT_WRITABLE, type PatientContext } from "./records";
@@ -173,6 +174,17 @@ export async function announceRecord(
         minutes,
       ],
     );
+  });
+  // Die Eingeteilten der UHS erfahren es auch auf dem Handy, ohne
+  // Patientendaten: nur von wem und wann etwa.
+  await queuePush(ctx.db, await staffOf(ctx.db, input.stationId), {
+    title: `Patient angekündigt für ${stations[0].name}`,
+    body: `${device.vehicle?.callSign ?? "Ein Helfer"}${
+      minutes === null ? "" : ` · in etwa ${minutes} min`
+    }`,
+    url: "/h",
+    tag: `ankuendigung-${recordId}`,
+    urgent: true,
   });
 }
 
