@@ -34,6 +34,7 @@ import type { RecordData } from "@/patient-records/record-data";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { announceRecord } from "@/server/patient-records/announcements";
 import {
+  accountPatientDevice,
   findPatientDevice,
   type PatientDevice,
 } from "@/server/patient-records/patient-devices";
@@ -42,9 +43,10 @@ import { closeRecord, createRecord } from "@/server/patient-records/records";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
+  aHelperAccount,
   aUhs,
   PATIENT_COOKIE,
-  signInHelperDevice,
+  SESSION_COOKIE,
   signInUhsDevice,
   testKeyStore,
   testPatientContext,
@@ -130,13 +132,14 @@ describe("PatientenProtokollPage", () => {
 
     const op = await createFrameOperation(db(), { name: "Lauf" });
     const uhs = await aUhs(db(), op.id);
-    const token = await signInHelperDevice(db(), op.id);
-    const helper = (await findPatientDevice(db(), token)) as PatientDevice;
+    const { token, userId } = await aHelperAccount(db(), op.id);
+    const helper = (await accountPatientDevice(db(), userId)) as PatientDevice;
     const { id } = await createRecord(ctx(), helper, {
       kind: "einfaches-ereignis",
     });
     await announceRecord(ctx(), helper, id, { stationId: uhs, minutes: 5 });
-    state.cookies.set(PATIENT_COOKIE, token);
+    state.cookies.clear();
+    state.cookies.set(SESSION_COOKIE, token);
 
     const header = ((await Page(params("1"))) as Shown).props.children.props
       .header;

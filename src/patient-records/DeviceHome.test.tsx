@@ -42,17 +42,20 @@ describe("DeviceHome", () => {
     );
   });
 
-  it("waits for an alarm, but records a patient without incident at any time", async () => {
+  it("records a patient without incident with the big button while the vehicle is not alarmed", async () => {
     const props = renderHome({ incidents: [] });
     expect(
-      screen.getByRole("button", { name: "Patient zu Einsatz erfassen" }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: "Patient zu Einsatz erfassen" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Patient ohne Einsatz erfassen" }),
+    ).toBeNull();
     expect(
       screen.getByText(/ist gerade keinem Einsatz zugewiesen/),
     ).toBeInTheDocument();
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Patient ohne Einsatz erfassen" }),
+      screen.getByRole("button", { name: "Patient erfassen" }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Einfaches Ereignis" }),

@@ -480,9 +480,11 @@ const writer = (device: PatientDevice) => ({
 const holderName = (device: PatientDevice) =>
   device.kind === "uhs"
     ? (device.stationName as string)
-    : device.vehicle
-      ? `Helfer ${device.number} (${device.vehicle.callSign})`
-      : `Helfer ${device.number}`;
+    : device.viaAccount
+      ? `${device.holderName} (${device.vehicle?.callSign})`
+      : device.vehicle
+        ? `Helfer ${device.number} (${device.vehicle.callSign})`
+        : `Helfer ${device.number}`;
 
 /**
  * Legt ein Protokoll an, geführt von der UHS des Geräts bzw. vom Helfergerät,

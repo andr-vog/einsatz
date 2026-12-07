@@ -1,20 +1,26 @@
+import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { insertSession } from "@/server/auth/sessions";
 import type { Db } from "@/server/db/db";
 import { fileKeyStore } from "@/server/patient-records/key-store";
 import {
-  createHelperCode,
+  accountPatientDevice,
   createUhsCode,
   findPatientDevice,
+  type PatientDevice,
   redeemPatientCode,
   unlockUhsDevice,
 } from "@/server/patient-records/patient-devices";
 import type { PatientContext } from "@/server/patient-records/records";
 import { createStation } from "@/server/strength/stations";
 
-/** Das Cookie eines UHS- oder Helfergeräts außerhalb der Produktion. */
+/** Das Cookie eines UHS-Geräts außerhalb der Produktion. */
 export const PATIENT_COOKIE = "einsatz_patienten";
+
+/** Das Cookie der Sitzung eines Nutzers außerhalb der Produktion. */
+export const SESSION_COOKIE = "einsatz_session";
 
 /** Ein Schlüsselspeicher in einem eigenen Verzeichnis für einen Test. */
 export const testKeyStore = () =>
@@ -60,18 +66,85 @@ export async function signInUhsDevice(
   return token;
 }
 
-/** Meldet das Helfergerät von „Max Muster“ an; liefert das Token. */
+/**
+ * Ein Helfer mit eigenem Konto (Spezifikation 24), angemeldet und auf das
+ * Fahrzeug `vehicleId` eingeteilt; ohne Fahrzeug auf ein eigenes, das nur
+ * dafür direkt in der Tabelle entsteht (ohne ETB-Eintrag). Liefert das
+ * Sitzungs-Token für {@link SESSION_COOKIE}, die Konto-Id und das Fahrzeug.
+ */
+export async function aHelperAccount(
+  db: Db,
+  frameOperationId: string,
+  vehicleId: string | null = null,
+  name = "Max Muster",
+): Promise<{ token: string; userId: string; vehicleId: string }> {
+  const [firstName, ...rest] = name.split(" ");
+  const lastName = rest.join(" ") || "Helfer";
+  const unitId = randomUUID();
+  await db.query(
+    "INSERT INTO organizational_units (id, name, kind) VALUES ($1, $2, 'ortsverein')",
+    [unitId, `OV ${unitId}`],
+  );
+  const userId = randomUUID();
+  await db.query(
+    `INSERT INTO users (id, username, password_hash, role, first_name, last_name, organizational_unit_id)
+     VALUES ($1, $2, 'x', 'helfer', $3, $4, $5)`,
+    [userId, `h-${userId.slice(0, 8)}`, firstName, lastName, unitId],
+  );
+  const vehicle = vehicleId ?? randomUUID();
+  if (!vehicleId) {
+    await db.query(
+      `INSERT INTO frame_operation_vehicles (id, frame_operation_id, call_sign,
+         vehicle_type, leaders, sub_leaders, crew)
+       VALUES ($1, $2, $3, 'RTW', 0, 1, 2)`,
+      [vehicle, frameOperationId, `RTW ${vehicle.slice(0, 4)}`],
+    );
+  }
+  await db.query(
+    "INSERT INTO attendances (frame_operation_id, user_id) VALUES ($1, $2)",
+    [frameOperationId, userId],
+  );
+  await db.query(
+    `INSERT INTO assignments (id, frame_operation_id, user_id, place,
+       frame_operation_vehicle_id, function, strength, started_by)
+     VALUES ($1, $2, $3, 'fahrzeug', $4, 'helfer', 'E', 'chef')`,
+    [randomUUID(), frameOperationId, userId, vehicle],
+  );
+  const token = randomUUID();
+  await insertSession(db, {
+    token,
+    userId,
+    expiresAt: new Date(Date.now() + 3_600_000),
+  });
+  return { token, userId, vehicleId: vehicle };
+}
+
+/** Das Helfergerät eines Helfers aus {@link aHelperAccount}. */
+export async function aHelperDevice(
+  db: Db,
+  frameOperationId: string,
+  vehicleId: string | null = null,
+  name = "Max Muster",
+): Promise<PatientDevice> {
+  const { userId } = await aHelperAccount(
+    db,
+    frameOperationId,
+    vehicleId,
+    name,
+  );
+  const device = await accountPatientDevice(db, userId);
+  if (!device) throw new Error("kein Helfergerät");
+  return device;
+}
+
+/**
+ * Meldet einen Helfer mit eigenem Konto an, der auf ein Fahrzeug eingeteilt
+ * ist; liefert das Sitzungs-Token für {@link SESSION_COOKIE}.
+ */
 export async function signInHelperDevice(
   db: Db,
   frameOperationId: string,
   vehicleId: string | null = null,
 ): Promise<string> {
-  const { code } = await createHelperCode(db, {
-    frameOperationId,
-    stationId: null,
-    vehicleId,
-    actor: "chef",
-  });
-  return (await redeemPatientCode(db, { code, holderName: "Max Muster" }))
-    .token;
+  return (await aHelperAccount(db, frameOperationId, vehicleId)).token;
 }

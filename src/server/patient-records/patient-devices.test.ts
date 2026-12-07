@@ -10,8 +10,9 @@ import {
   releaseVehicle,
 } from "@/server/vehicles/frame-operation-vehicles";
 import { freshDb } from "@/test/db";
+import { aHelperAccount, aHelperDevice } from "@/test/patient-device";
 import {
-  createHelperCode,
+  accountPatientDevice,
   createUhsCode,
   deviceActor,
   deviceLabel,
@@ -59,20 +60,6 @@ async function deployRtw(db: Db, frameOperationId: string) {
 async function uhsDevice(db: Db, stationId: string, now = new Date()) {
   const { code } = await createUhsCode(db, { stationId, actor: "chef", now });
   const { token } = await redeemPatientCode(db, { code, pin: "4711", now });
-  return token;
-}
-
-async function helperDevice(
-  db: Db,
-  frameOperationId: string,
-  name = "Max Muster",
-) {
-  const { code } = await createHelperCode(db, {
-    frameOperationId,
-    stationId: null,
-    actor: "chef",
-  });
-  const { token } = await redeemPatientCode(db, { code, holderName: name });
   return token;
 }
 
@@ -281,83 +268,44 @@ describe("UHS-Geräte", () => {
   });
 });
 
-describe("Helfergeräte", () => {
-  it("signs in a helper with their name, numbered per Rahmeneinsatz", async () => {
-    const db = await freshDb();
-    const { op, uhs } = await setup(db);
-    const { code } = await createHelperCode(db, {
-      frameOperationId: op.id,
-      stationId: uhs.id,
-      actor: "UHS 1 · UHS-Gerät 1 · Anna",
-    });
-    expect(await patientCodeInfo(db, code)).toEqual({
-      kind: "helfer",
-      stationName: null,
-      vehicleCallSign: null,
-      frameOperationName: "Stadtlauf",
-    });
-    await expect(
-      redeemPatientCode(db, { code, holderName: "  " }),
-    ).rejects.toThrow(/Name des Helfers fehlt/);
-
-    const { token } = await redeemPatientCode(db, {
-      code,
-      holderName: "Max Muster",
-    });
-    const device = await findPatientDevice(db, token);
-
-    expect(device).toMatchObject({
-      kind: "helfer",
-      stationId: uhs.id,
-      number: 1,
-      holderName: "Max Muster",
-      locked: false,
-      vehicle: null,
-    });
-    expect(device && deviceActor(device)).toBe("Helfer 1 · Max Muster");
-    expect(device && deviceLabel(device)).toBe("Helfer 1 · Max Muster");
-    const second = await findPatientDevice(
-      db,
-      await helperDevice(db, op.id, "Eva"),
-    );
-    expect(second?.number).toBe(2);
-    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toEqual(
-      expect.arrayContaining([
-        "QR-Code für ein Helfergerät von „UHS 1“ erzeugt",
-        "Helfergerät 1 (Max Muster) angemeldet",
-      ]),
-    );
-  });
-
-  it("assigns a helper to a deployed vehicle and follows its alarm to an incident", async () => {
+describe("Helfergeräte am Konto", () => {
+  it("gives a helper on a vehicle a device at their account, without a code", async () => {
     const db = await freshDb();
     const { op } = await setup(db);
     const rtw = await deployRtw(db, op.id);
-    const { code } = await createHelperCode(db, {
-      frameOperationId: op.id,
-      stationId: null,
-      vehicleId: rtw.id,
-      actor: "chef",
-    });
-    expect(await patientCodeInfo(db, code)).toMatchObject({
+    const { userId } = await aHelperAccount(db, op.id, rtw.id);
+
+    const device = await accountPatientDevice(db, userId);
+
+    expect(device).toMatchObject({
       kind: "helfer",
-      vehicleCallSign: "RTW 1/83-1",
-    });
-    const { token } = await redeemPatientCode(db, {
-      code,
+      frameOperationId: op.id,
+      number: 1,
       holderName: "Max Muster",
+      locked: false,
+      viaAccount: true,
+      vehicle: { id: rtw.id, callSign: "RTW 1/83-1", incidentId: null },
     });
-
-    const device = await findPatientDevice(db, token);
-    expect(device?.vehicle).toEqual({
-      id: rtw.id,
-      callSign: "RTW 1/83-1",
-      incidentId: null,
-    });
-    expect(device && deviceLabel(device)).toBe(
-      "Helfer 1 · Max Muster · RTW 1/83-1",
+    expect(device && deviceLabel(device)).toBe("Max Muster · RTW 1/83-1");
+    expect(device && deviceActor(device)).toBe("Max Muster · RTW 1/83-1");
+    expect((await accountPatientDevice(db, userId))?.id).toBe(device?.id);
+    expect(
+      (await listLogEntries(db, op.id)).filter((e) =>
+        e.text.includes("über das eigene Konto"),
+      ),
+    ).toHaveLength(1);
+    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toContain(
+      "Max Muster erfasst Patienten auf „RTW 1/83-1“ über das eigene Konto",
     );
+    // Die Geräteliste der Führung zeigt nur Geräte mit QR-Code.
+    expect(await listPatientDevices(db, op.id)).toEqual([]);
+  });
 
+  it("follows the alarm of the vehicle to an incident", async () => {
+    const db = await freshDb();
+    const { op } = await setup(db);
+    const rtw = await deployRtw(db, op.id);
+    const { userId } = await aHelperAccount(db, op.id, rtw.id);
     const incident = await createIncident(db, {
       frameOperationId: op.id,
       title: "Läufer gestürzt",
@@ -368,89 +316,91 @@ describe("Helfergeräte", () => {
       incidentId: incident.id,
       actor: "anna",
     });
-    expect((await findPatientDevice(db, token))?.vehicle?.incidentId).toBe(
+    expect((await accountPatientDevice(db, userId))?.vehicle?.incidentId).toBe(
       incident.id,
     );
-    expect((await listPatientDevices(db, op.id))[0]).toMatchObject({
-      holderName: "Max Muster",
-      vehicleCallSign: "RTW 1/83-1",
-    });
-    expect((await listLogEntries(db, op.id)).map((e) => e.text)).toEqual(
-      expect.arrayContaining([
-        "QR-Code für ein Helfergerät auf „RTW 1/83-1“ von der Führung erzeugt",
-        "Helfergerät 1 (Max Muster, RTW 1/83-1) angemeldet",
-      ]),
-    );
   });
 
-  it("assigns only vehicles deployed in the same Rahmeneinsatz, and only by the Führung", async () => {
-    const db = await freshDb();
-    const { op, uhs } = await setup(db);
-    const other = await createFrameOperation(db, { name: "Anders" });
-    const foreign = await deployRtw(db, other.id);
-    await expect(
-      createHelperCode(db, {
-        frameOperationId: op.id,
-        stationId: null,
-        vehicleId: foreign.id,
-        actor: "chef",
-      }),
-    ).rejects.toThrow("Fahrzeug nicht gefunden.");
-    const rtw = await deployRtw(db, op.id);
-    await expect(
-      createHelperCode(db, {
-        frameOperationId: op.id,
-        stationId: uhs.id,
-        vehicleId: rtw.id,
-        actor: "UHS 1",
-      }),
-    ).rejects.toThrow(/nur die Führung/);
-    await releaseVehicle(db, { id: rtw.id, actor: "anna" });
-    await expect(
-      createHelperCode(db, {
-        frameOperationId: op.id,
-        stationId: null,
-        vehicleId: rtw.id,
-        actor: "chef",
-      }),
-    ).rejects.toThrow("Fahrzeug nicht gefunden.");
-  });
-
-  it("keeps several helper codes valid side by side", async () => {
+  it("ends access with the assignment, a released vehicle or a closed Rahmeneinsatz", async () => {
     const db = await freshDb();
     const { op } = await setup(db);
-    const a = await createHelperCode(db, {
-      frameOperationId: op.id,
-      stationId: null,
-      actor: "chef",
-    });
-    const b = await createHelperCode(db, {
-      frameOperationId: op.id,
-      stationId: null,
-      actor: "chef",
-    });
-    expect(await patientCodeInfo(db, a.code)).not.toBeNull();
-    expect(await patientCodeInfo(db, b.code)).not.toBeNull();
+    const a = await aHelperAccount(db, op.id);
+    const b = await aHelperAccount(db, op.id, null, "Eva Muster");
+    const c = await aHelperAccount(db, op.id, null, "Ole Muster");
+    expect(await accountPatientDevice(db, a.userId)).not.toBeNull();
+
+    await db.query(
+      "UPDATE assignments SET ended_at = now(), ended_by = 'chef' WHERE user_id = $1",
+      [a.userId],
+    );
+    await releaseVehicle(db, { id: b.vehicleId, actor: "anna" });
+    expect(await accountPatientDevice(db, a.userId)).toBeNull();
+    expect(await accountPatientDevice(db, b.userId)).toBeNull();
+    expect(await accountPatientDevice(db, c.userId)).not.toBeNull();
+
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
+      [op.id],
+    );
+    expect(await accountPatientDevice(db, c.userId)).toBeNull();
   });
 
-  it("refuses a UHS of another Rahmeneinsatz as issuer", async () => {
+  it("gives a new device on another vehicle and numbers them per Rahmeneinsatz", async () => {
     const db = await freshDb();
-    const { uhs } = await setup(db);
-    const other = await createFrameOperation(db, { name: "Fest" });
+    const { op } = await setup(db);
+    const a = await aHelperAccount(db, op.id);
+    const first = await accountPatientDevice(db, a.userId);
+    const rtw = await deployRtw(db, op.id);
+    await db.query(
+      "UPDATE assignments SET frame_operation_vehicle_id = $2 WHERE user_id = $1",
+      [a.userId, rtw.id],
+    );
+
+    const second = await accountPatientDevice(db, a.userId);
+
+    expect(second?.id).not.toBe(first?.id);
+    expect(second).toMatchObject({ number: 2, vehicle: { id: rtw.id } });
+    const other = await aHelperAccount(db, op.id, rtw.id, "Eva Muster");
+    expect((await accountPatientDevice(db, other.userId))?.number).toBe(3);
+  });
+
+  it("is not found by a cookie and cannot be signed in with a code", async () => {
+    const db = await freshDb();
+    const { op } = await setup(db);
+    const device = await aHelperDevice(db, op.id);
+    await db.query(
+      `UPDATE patient_devices SET session_hash = encode(sha256('tok'), 'hex')
+        WHERE id = $1`,
+      [device.id],
+    );
+    expect(await findPatientDevice(db, "tok")).toBeNull();
     await expect(
-      createHelperCode(db, {
-        frameOperationId: other.id,
-        stationId: uhs.id,
+      signOutPatientDevice(db, {
+        deviceId: device.id,
+        frameOperationId: op.id,
         actor: "chef",
       }),
-    ).rejects.toThrow("Stelle nicht gefunden.");
+    ).rejects.toThrow("Gerät nicht gefunden.");
+    await db.query(
+      `INSERT INTO patient_devices (id, frame_operation_id, kind, code_hash,
+         code_expires_at, created_at, created_by)
+       VALUES (gen_random_uuid(), $1, 'helfer', encode(sha256('alt'), 'hex'),
+         now() + interval '1 hour', now(), 'chef')`,
+      [op.id],
+    );
+    expect(await patientCodeInfo(db, "alt")).toBeNull();
+    await expect(
+      redeemPatientCode(db, { code: "alt", holderName: "Max" }),
+    ).rejects.toThrow(INVALID_PATIENT_CODE);
   });
+});
 
+describe("signOutPatientDevice", () => {
   it("signs out a single device of its Rahmeneinsatz only", async () => {
     const db = await freshDb();
-    const { op } = await setup(db);
+    const { op, uhs } = await setup(db);
     const other = await createFrameOperation(db, { name: "Fest" });
-    const token = await helperDevice(db, op.id);
+    const token = await uhsDevice(db, uhs.id);
     const device = await findPatientDevice(db, token);
     if (!device) throw new Error("kein Gerät");
     await expect(
@@ -469,7 +419,7 @@ describe("Helfergeräte", () => {
 
     expect(await findPatientDevice(db, token)).toBeNull();
     expect((await listLogEntries(db, op.id)).map((e) => e.text)).toContain(
-      "Helfergerät 1 (Max Muster) abgemeldet",
+      "UHS-Gerät 1 von „UHS 1“ abgemeldet",
     );
   });
 });
@@ -477,10 +427,10 @@ describe("Helfergeräte", () => {
 describe("findPatientDevice and listPatientDevices", () => {
   it("counts a look-up as use only when asked, so live updates keep no device signed in", async () => {
     const db = await freshDb();
-    const { op } = await setup(db);
-    const token = await helperDevice(db, op.id);
-    const other = await helperDevice(db, op.id, "Erika Muster");
+    const { uhs } = await setup(db);
     const signedIn = new Date();
+    const token = await uhsDevice(db, uhs.id, signedIn);
+    const other = await uhsDevice(db, uhs.id, signedIn);
     const later = (ms: number) => new Date(signedIn.getTime() + ms);
 
     // Live-Verbindung und automatisches Neuladen: kein Lebenszeichen.
@@ -507,13 +457,13 @@ describe("findPatientDevice and listPatientDevices", () => {
     const { op, uhs } = await setup(db);
     const now = new Date();
     const token = await uhsDevice(db, uhs.id, now);
-    const helper = await helperDevice(db, op.id);
+    const second = await uhsDevice(db, uhs.id);
 
     expect(
       (await listPatientDevices(db, op.id)).map((d) => [d.kind, d.number]),
     ).toEqual([
       ["uhs", 1],
-      ["helfer", 1],
+      ["uhs", 2],
     ]);
     const idle = new Date(Date.now() + PATIENT_DEVICE_IDLE_LIMIT_MS + 60_000);
     expect(await findPatientDevice(db, token, idle)).toBeNull();
@@ -523,7 +473,7 @@ describe("findPatientDevice and listPatientDevices", () => {
       "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
       [op.id],
     );
-    expect(await findPatientDevice(db, helper)).toBeNull();
+    expect(await findPatientDevice(db, second)).toBeNull();
     expect(await findPatientDevice(db, "unbekannt")).toBeNull();
   });
 });

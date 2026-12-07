@@ -63,6 +63,7 @@ import { liveEventsFor } from "@/test/live-events";
 import {
   aUhs,
   PATIENT_COOKIE,
+  SESSION_COOKIE,
   signInHelperDevice,
   signInUhsDevice,
   testKeyStore,
@@ -75,7 +76,6 @@ const {
   addRecordAddendumAction,
   closeIncidentAction,
   closeRecordAction,
-  createHelperCodeAction,
   createRecordAction,
   announceRecordAction,
   handOverRecordAction,
@@ -222,7 +222,6 @@ expectBadCallsRejected(
     ],
     lockDeviceAction: "takes no input",
     keepUnlockedAction: "takes no input",
-    createHelperCodeAction: "takes no input",
     signOutDeviceAction: "takes no input",
   },
   {
@@ -308,31 +307,24 @@ describe("as UHS-Gerät", () => {
     expect((await currentDevice()).locked).toBe(true);
   });
 
-  it("issues a QR code for a Helfergerät and signs itself out", async () => {
+  it("signs itself out", async () => {
     await aSignedInUhs();
 
-    expect(await createHelperCodeAction()).toEqual({
-      code: expect.any(String),
-      expiresAt: expect.any(String),
-    });
     expect(await signOutDeviceAction()).toEqual({});
     expect(state.cookies.has(PATIENT_COOKIE)).toBe(false);
   });
 });
 
-describe("as Helfergerät", () => {
-  it("writes its own records but issues no QR codes and has no lock", async () => {
+describe("as Helfer über das Konto", () => {
+  it("writes its own records and has no lock", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+    state.cookies.set(SESSION_COOKIE, await signInHelperDevice(db(), op.id));
 
     expect(await createRecordAction("einfaches-ereignis", null, false)).toEqual(
       {
         number: 1,
       },
     );
-    expect(await createHelperCodeAction()).toEqual({
-      error: "QR-Codes für Helfer gibt die UHS oder die Führung aus.",
-    });
     expect(await unlockDeviceAction("4711", "Max")).toEqual({
       error: "Nur ein UHS-Gerät hat eine Sperre.",
     });
@@ -341,7 +333,7 @@ describe("as Helfergerät", () => {
   it("announces its patient at a UHS and withdraws it, live for the Führung", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
     const uhs = await aUhs(db(), op.id);
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
+    state.cookies.set(SESSION_COOKIE, await signInHelperDevice(db(), op.id));
     await createRecordAction("einfaches-ereignis", null, false);
     const record = await firstRecordId();
     const announced = await liveEventsFor(op.id, () =>
@@ -379,7 +371,7 @@ describe("as Helfergerät", () => {
     });
     const uhs = await aUhs(db(), op.id);
     state.cookies.set(
-      PATIENT_COOKIE,
+      SESSION_COOKIE,
       await signInHelperDevice(db(), op.id, rtw.id),
     );
 
@@ -396,30 +388,26 @@ describe("as Helfergerät", () => {
     ).toEqual(
       expect.arrayContaining([
         [
-          "Helfer 1 · Max Muster · RTW 1/83-1",
-          "P 1 von Helfer 1 (RTW 1/83-1) aufgenommen",
+          "Max Muster · RTW 1/83-1",
+          "P 1 von Max Muster (RTW 1/83-1) aufgenommen",
         ],
-        [
-          "Helfer 1 · Max Muster · RTW 1/83-1",
-          "Einsatz 1 abgeschlossen: Läufer gestürzt",
-        ],
+        ["Max Muster · RTW 1/83-1", "Einsatz 1 abgeschlossen: Läufer gestürzt"],
       ]),
     );
   });
 
-  it("is signed out after signing out", async () => {
+  it("cannot sign itself out, and loses access with the assignment", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
-    const token = state.cookies.get(PATIENT_COOKIE) as string;
+    state.cookies.set(SESSION_COOKIE, await signInHelperDevice(db(), op.id));
 
-    expect(await signOutDeviceAction()).toEqual({});
-
-    expect(await findPatientDevice(db(), token)).toBeNull();
-    state.cookies.set(PATIENT_COOKIE, token);
+    expect(await signOutDeviceAction()).toEqual({
+      error: "Über das eigene Konto meldest du dich unter „Mein Dienst“ ab.",
+    });
+    await db().query(
+      "UPDATE assignments SET ended_at = now(), ended_by = 'chef'",
+    );
     expect(await createRecordAction("einfaches-ereignis", null, false)).toEqual(
-      {
-        error: PATIENT_DEVICE_SIGNED_OUT,
-      },
+      { error: PATIENT_DEVICE_SIGNED_OUT },
     );
   });
 });

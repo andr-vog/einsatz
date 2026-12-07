@@ -30,7 +30,7 @@ import type { ComponentProps, ReactElement } from "react";
 import { RecordView } from "@/patient-records/RecordView";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import {
-  findPatientDevice,
+  accountPatientDevice,
   type PatientDevice,
 } from "@/server/patient-records/patient-devices";
 import { listRecordReads } from "@/server/patient-records/read-log";
@@ -38,8 +38,8 @@ import { createRecord } from "@/server/patient-records/records";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresPatientDevice } from "@/test/page-checks";
 import {
-  PATIENT_COOKIE,
-  signInHelperDevice,
+  aHelperAccount,
+  SESSION_COOKIE,
   testKeyStore,
   testPatientContext,
 } from "@/test/patient-device";
@@ -66,14 +66,14 @@ expectPageRequiresPatientDevice(Page, {
 describe("PatientenUebergabePage", () => {
   it("shows the Übergabe-Ansicht of a record of the device and logs the read", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const token = await signInHelperDevice(db(), op.id);
-    const device = (await findPatientDevice(db(), token)) as PatientDevice;
+    const { token, userId } = await aHelperAccount(db(), op.id);
+    const device = (await accountPatientDevice(db(), userId)) as PatientDevice;
     const { id } = await createRecord(
       testPatientContext(db(), state.keys as never),
       device,
       { kind: "patientenprotokoll" },
     );
-    state.cookies.set(PATIENT_COOKIE, token);
+    state.cookies.set(SESSION_COOKIE, token);
 
     const shown = (await Page(params("1"))) as ReactElement<{
       children: ReactElement<ComponentProps<typeof RecordView>>;
@@ -82,7 +82,10 @@ describe("PatientenUebergabePage", () => {
     expect(shown.props.children.type).toBe(RecordView);
     expect(shown.props.children.props.variant).toBe("übergabe");
     expect(await listRecordReads(db(), id)).toMatchObject([
-      { reader: "Helfer 1 · Max Muster", device: "Helfergerät 1" },
+      {
+        reader: `Max Muster · ${device.vehicle?.callSign}`,
+        device: "eigenes Konto",
+      },
     ]);
   });
 });

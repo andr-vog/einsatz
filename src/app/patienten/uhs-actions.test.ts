@@ -34,7 +34,9 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import { listEntries } from "@/server/journal/journal";
 import {
+  accountPatientDevice,
   findPatientDevice,
+  type PatientDevice,
   UHS_DEVICE_LOCKED,
 } from "@/server/patient-records/patient-devices";
 import { uhsBoard } from "@/server/patient-records/placements";
@@ -61,9 +63,10 @@ import {
 } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import {
+  aHelperAccount,
   aUhs,
   PATIENT_COOKIE,
-  signInHelperDevice,
+  SESSION_COOKIE,
   signInUhsDevice,
   testKeyStore,
   testPatientContext,
@@ -321,10 +324,15 @@ describe("as UHS-Gerät", () => {
 describe("as Helfergerät", () => {
   it("has no board", async () => {
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    state.cookies.set(PATIENT_COOKIE, await signInHelperDevice(db(), op.id));
-    await createRecord(ctx(), await currentDevice(), {
-      kind: "patientenprotokoll",
-    });
+    const helper = await aHelperAccount(db(), op.id);
+    state.cookies.set(SESSION_COOKIE, helper.token);
+    await createRecord(
+      ctx(),
+      (await accountPatientDevice(db(), helper.userId)) as PatientDevice,
+      {
+        kind: "patientenprotokoll",
+      },
+    );
     expect(await placeRecordAction(await firstRecordId(), null)).toEqual({
       error: "Nur ein UHS-Gerät führt eine Belegung.",
     });

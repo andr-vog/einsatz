@@ -43,7 +43,6 @@ import {
 } from "@/server/patient-records/patient-devices";
 import { listRecordArchives } from "@/server/patient-records/record-archives";
 import { createRecord } from "@/server/patient-records/records";
-import { deployForeignVehicleDirect } from "@/server/vehicles/frame-operation-vehicles";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -54,7 +53,6 @@ import { INVALID_ID, NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import {
   aUhs,
-  signInHelperDevice,
   signInUhsDevice,
   testKeyStore,
   testPatientContext,
@@ -63,7 +61,6 @@ import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./patient-actions";
 
 const {
-  createHelperCodeAsLeadAction,
   createRecordArchivesAction,
   createUhsCodeAction,
   saveFramePatientSettingsAction,
@@ -84,7 +81,6 @@ beforeEach(async () => {
 expectEveryActionRequiresLogin(actions, {
   actAs,
   leadOnly: [
-    "createHelperCodeAsLeadAction",
     "createRecordArchivesAction",
     "createUhsCodeAction",
     "saveFramePatientSettingsAction",
@@ -109,14 +105,6 @@ expectBadCallsRejected(
     signOutUhsDevicesAction: [
       rejects("a non-UUID Stellen-ID", INVALID_ID, () =>
         signOutUhsDevicesAction(NOT_A_UUID),
-      ),
-    ],
-    createHelperCodeAsLeadAction: [
-      rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
-        createHelperCodeAsLeadAction(NOT_A_UUID),
-      ),
-      rejects("a non-UUID Fahrzeug", INVALID_ID, (f) =>
-        createHelperCodeAsLeadAction(f.frameOperationId, NOT_A_UUID),
       ),
     ],
     signOutPatientDeviceAction: [
@@ -165,14 +153,6 @@ expectForeignObjectsRejected(
   {
     createUhsCodeAction: "takes no Rahmeneinsatz-ID",
     signOutUhsDevicesAction: "takes no Rahmeneinsatz-ID",
-    createHelperCodeAsLeadAction: {
-      error: "Fahrzeug nicht gefunden.",
-      call: (objects, frameOperationIdOfB) =>
-        createHelperCodeAsLeadAction(
-          frameOperationIdOfB,
-          objects.frameOperationVehicleId,
-        ),
-    },
     signOutPatientDeviceAction: "takes no Rahmeneinsatz-ID",
     createRecordArchivesAction: "takes only the Rahmeneinsatz-ID",
     saveFramePatientSettingsAction: "takes only the Rahmeneinsatz-ID",
@@ -204,51 +184,21 @@ describe("patient device actions", () => {
     expect(await findPatientDevice(db(), token)).toBeNull();
   });
 
-  it("hands out a helper code and signs a single device out", async () => {
+  it("signs a single UHS-Gerät out", async () => {
     state.token = await signInAs(db(), "chef");
     const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-
-    const { code } = await createHelperCodeAsLeadAction(op.id);
-    const { token } = await redeemPatientCode(db(), {
-      code: code ?? "",
-      holderName: "Max Muster",
-    });
+    const token = await signInUhsDevice(db(), await aUhs(db(), op.id));
     const device = await findPatientDevice(db(), token);
 
     expect(await signOutPatientDeviceAction(device?.id ?? "")).toEqual({});
     expect(await findPatientDevice(db(), token)).toBeNull();
   });
 
-  it("hands out a helper code for a deployed vehicle", async () => {
-    state.token = await signInAs(db(), "chef");
-    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const rtw = await deployForeignVehicleDirect(db(), {
-      frameOperationId: op.id,
-      vehicle: {
-        callSign: "RTW 1/83-1",
-        vehicleType: "RTW",
-        crew: { leaders: 0, subLeaders: 1, crew: 1 },
-      },
-      actor: "anna",
-    });
-
-    const { code } = await createHelperCodeAsLeadAction(op.id, rtw.id);
-    const { token } = await redeemPatientCode(db(), {
-      code: code ?? "",
-      holderName: "Max Muster",
-    });
-
-    expect((await findPatientDevice(db(), token))?.vehicle).toMatchObject({
-      id: rtw.id,
-      callSign: "RTW 1/83-1",
-    });
-  });
-
   it("refuses a device of another Rahmeneinsatz to a Mitarbeit that leads only this one", async () => {
     const other = await createFrameOperation(db(), { name: "Fest" });
     const device = await findPatientDevice(
       db(),
-      await signInHelperDevice(db(), other.id),
+      await signInUhsDevice(db(), await aUhs(db(), other.id)),
     );
     await actAs("mitarbeit");
 

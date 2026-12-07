@@ -10,7 +10,6 @@ import {
 } from "@/server/frame-operations/frame-operation-of";
 import { saveFramePatientSettings } from "@/server/patient-records/frame-settings";
 import {
-  createHelperCode,
   createUhsCode,
   signOutPatientDevice,
   signOutUhsDevices,
@@ -73,34 +72,6 @@ export async function signOutUhsDevicesAction(
     return frameOperationId;
   });
   return error === undefined ? {} : { error };
-}
-
-/**
- * Ein QR-Code für das Helfergerät eines eingeteilten Helfers, ausgegeben von
- * der Führung (Entscheidung 3), fest zugeteilt einem eingesetzten Fahrzeug
- * (`vehicleId`, Andreas 06.12.2026) oder keinem.
- */
-export async function createHelperCodeAsLeadAction(
-  frameOperationId: string,
-  vehicleId: string | null = null,
-): Promise<CodeResult> {
-  const user = await requireFrameOperationRight(
-    "einsätze-führen",
-    frameOperationId,
-  );
-  let created: { code: string; expiresAt: Date } | undefined;
-  const { error } = await changeFrameOperation(async () => {
-    created = await createHelperCode(getDb(), {
-      frameOperationId,
-      stationId: null,
-      vehicleId,
-      actor: user.username,
-    });
-    revalidatePatients(frameOperationId);
-    return frameOperationId;
-  });
-  if (error !== undefined || !created) return { error };
-  return { code: created.code, expiresAt: created.expiresAt.toISOString() };
 }
 
 /** Meldet ein einzelnes UHS- oder Helfergerät ab. */

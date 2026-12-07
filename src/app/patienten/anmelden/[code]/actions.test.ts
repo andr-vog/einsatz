@@ -30,7 +30,6 @@ vi.mock("next/navigation", async (original) => ({
 
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import {
-  createHelperCode,
   createUhsCode,
   findPatientDevice,
   INVALID_PATIENT_CODE,
@@ -106,22 +105,5 @@ describe("redeemPatientCodeAction", () => {
     expect(await redeemPatientCodeAction(code, { pin: "4711" })).toEqual({
       error: INVALID_PATIENT_CODE,
     });
-  });
-
-  it("signs a Helfergerät in under the name of the helper", async () => {
-    const op = await createFrameOperation(db(), { name: "Stadtlauf" });
-    const { code } = await createHelperCode(db(), {
-      frameOperationId: op.id,
-      stationId: null,
-      actor: "chef",
-    });
-
-    await expect(
-      redeemPatientCodeAction(code, { holderName: "Max Muster" }),
-    ).rejects.toMatchObject({ redirectTo: "/patienten" });
-
-    expect(
-      await findPatientDevice(db(), state.cookies.get(PATIENT_COOKIE) ?? ""),
-    ).toMatchObject({ kind: "helfer", holderName: "Max Muster" });
   });
 });
