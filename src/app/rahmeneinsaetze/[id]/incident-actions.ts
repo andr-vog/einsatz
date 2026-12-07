@@ -5,6 +5,7 @@ import type { IncidentSite } from "@/incidents/incident";
 import type { DeviceEntryInput } from "@/journal/device-entry";
 import type { EntryContent } from "@/journal/entry-route";
 import { hasRight } from "@/server/auth/permissions";
+import { actorName } from "@/server/auth/users";
 import { frameOperationOfIncident } from "@/server/frame-operations/frame-operation-of";
 import {
   addIncidentEntry,
@@ -49,7 +50,7 @@ export async function createIncidentAction(
         site: input.site,
         sectionId: input.sectionId,
         freeText: input.freeText,
-        actor: user.username,
+        actor: actorName(user),
       });
       return frameOperationId;
     },
@@ -87,7 +88,7 @@ export async function updateIncidentAction(
         // Eine wegfallende eigene Einsatzstelle mit Traccar-Gerät darf, wie
         // beim Löschen eines Kartenzeichens, nur Führung und Admin entfernen.
         mayReleaseTracker: hasRight(user.role, "einsätze-führen"),
-        actor: user.username,
+        actor: actorName(user),
       });
       return incident.frameOperationId;
     },
@@ -108,7 +109,7 @@ export async function closeIncidentAction(
     async (db, user) => {
       const incident = await closeIncident(db, {
         id: incidentId,
-        actor: user.username,
+        actor: actorName(user),
         handOverTo,
       });
       return incident.frameOperationId;
@@ -128,7 +129,7 @@ export async function reopenIncidentAction(
     async (db, user) => {
       const incident = await reopenIncident(db, {
         id: incidentId,
-        actor: user.username,
+        actor: actorName(user),
       });
       return incident.frameOperationId;
     },
@@ -148,8 +149,8 @@ export async function addIncidentEntryAction(
       await addIncidentEntry(db, {
         incidentId,
         content,
-        actor: user.username,
-        client: requireDeviceEntry(device, user.username),
+        actor: actorName(user),
+        client: requireDeviceEntry(device, actorName(user)),
       });
       return (await frameOperation(db)) as string;
     },

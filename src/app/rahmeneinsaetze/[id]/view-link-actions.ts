@@ -3,6 +3,7 @@
 import type { ActionResult } from "@/app/action-result";
 import type { CreateViewLinkResult } from "@/map/ViewLinkPanel";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
+import { actorName } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import {
   type CreatedViewLink,
@@ -33,7 +34,7 @@ export async function createViewLinkAction(
       frameOperationId,
       label,
       validHours,
-      actor: user.username,
+      actor: actorName(user),
     });
     return frameOperationId;
   });
@@ -48,7 +49,7 @@ export async function revokeViewLinkAction(
   return frameOperationAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await revokeViewLink(db, frameOperationId, id, user.username);
+      await revokeViewLink(db, frameOperationId, id, actorName(user));
       return frameOperationId;
     },
   );

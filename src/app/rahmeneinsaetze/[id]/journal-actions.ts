@@ -3,6 +3,7 @@
 import type { ActionResult } from "@/app/action-result";
 import type { DeviceEntryInput } from "@/journal/device-entry";
 import type { EntryContent } from "@/journal/entry-route";
+import { actorName } from "@/server/auth/users";
 import { frameOperationOfEntry } from "@/server/frame-operations/frame-operation-of";
 import {
   appendEntry,
@@ -27,13 +28,13 @@ export async function addJournalEntryAction(
       // Geprüft vor dem Aufteilen, damit `null` eine Meldung ergibt; appendEntry
       // prüft für alle übrigen Aufrufer noch einmal.
       const { text, ...route } = requireEntryContent(content);
-      const client = requireDeviceEntry(device, user.username);
+      const client = requireDeviceEntry(device, actorName(user));
       await db.transaction((tx) =>
         appendEntry(tx, {
           frameOperationId,
           text,
           type: "manuell",
-          author: user.username,
+          author: actorName(user),
           route,
           client,
         }),
@@ -53,7 +54,7 @@ export async function correctEntryAction(
       frameOperation: frameOperationOfEntry(entryId),
     },
     async (db, user) => {
-      const entry = await correctEntry(db, entryId, content, user.username);
+      const entry = await correctEntry(db, entryId, content, actorName(user));
       return entry.frameOperationId;
     },
   );
@@ -66,7 +67,7 @@ export async function annulEntryAction(entryId: string): Promise<ActionResult> {
       frameOperation: frameOperationOfEntry(entryId),
     },
     async (db, user) => {
-      const entry = await annulEntry(db, entryId, user.username);
+      const entry = await annulEntry(db, entryId, actorName(user));
       return entry.frameOperationId;
     },
   );

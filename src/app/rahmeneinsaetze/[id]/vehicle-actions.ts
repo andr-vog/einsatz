@@ -2,6 +2,7 @@
 
 import type { ActionResult } from "@/app/action-result";
 import type { Crew } from "@/masterdata/master-data";
+import { actorName } from "@/server/auth/users";
 import { frameOperationOfVehicle } from "@/server/frame-operations/frame-operation-of";
 import { crewFromAssignments } from "@/server/helfer/assignments";
 import type { ForeignVehicleInput } from "@/server/vehicles/frame-operation-vehicles";
@@ -33,7 +34,7 @@ export async function deployVehicleAction(
       await deployVehicle(db, {
         frameOperationId,
         vehicleId,
-        actor: user.username,
+        actor: actorName(user),
       });
       return frameOperationId;
     },
@@ -54,7 +55,7 @@ export async function deployForeignVehicleAction(
       await deployForeignVehicleDirect(db, {
         frameOperationId,
         vehicle,
-        actor: user.username,
+        actor: actorName(user),
       });
       return frameOperationId;
     },
@@ -71,7 +72,10 @@ export async function releaseVehicleAction(
       frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
-      releaseVehicle(db, { id: frameOperationVehicleId, actor: user.username }),
+      releaseVehicle(db, {
+        id: frameOperationVehicleId,
+        actor: actorName(user),
+      }),
   );
 }
 
@@ -86,7 +90,7 @@ export async function addVehicleToSingleIncidentAction(
       await addVehicleToSingleIncident(db, {
         frameOperationId,
         vehicleId,
-        actor: user.username,
+        actor: actorName(user),
       });
       return frameOperationId;
     },
@@ -105,7 +109,7 @@ export async function removeVehicleFromSingleIncidentAction(
     (db, user) =>
       removeVehicleFromSingleIncident(db, {
         id: frameOperationVehicleId,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }
@@ -124,7 +128,7 @@ export async function setVehicleStatusAction(
       setVehicleStatus(db, {
         id: frameOperationVehicleId,
         status,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }
@@ -143,7 +147,7 @@ export async function requestSpeechAction(
       requestSpeech(db, {
         id: frameOperationVehicleId,
         request,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }
@@ -160,7 +164,7 @@ export async function acknowledgeSpeechRequestAction(
     (db, user) =>
       acknowledgeSpeechRequest(db, {
         id: frameOperationVehicleId,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }
@@ -179,7 +183,7 @@ export async function setVehicleCrewAction(
       setVehicleCrew(db, {
         id: frameOperationVehicleId,
         crew,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }
@@ -197,7 +201,7 @@ export async function crewFromAssignmentsAction(
       frameOperation: frameOperationOfVehicle(frameOperationVehicleId),
     },
     (db, user) =>
-      crewFromAssignments(db, frameOperationVehicleId, user.username),
+      crewFromAssignments(db, frameOperationVehicleId, actorName(user)),
   );
 }
 
@@ -218,7 +222,7 @@ export async function linkVehicleSymbolAction(
       linkVehicleSymbol(db, {
         id: frameOperationVehicleId,
         mapSymbolId,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }
@@ -239,7 +243,7 @@ export async function createVehicleSymbolAction(
         id: frameOperationVehicleId,
         lat,
         lng,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }
@@ -261,7 +265,7 @@ export async function assignVehicleAction(
       const vehicle = await assignVehicle(db, {
         id: frameOperationVehicleId,
         incidentId,
-        actor: user.username,
+        actor: actorName(user),
       });
       return vehicle.frameOperationId;
     },
@@ -280,7 +284,7 @@ export async function returnVehicleToPoolAction(
     (db, user) =>
       returnVehicleToPool(db, {
         id: frameOperationVehicleId,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }

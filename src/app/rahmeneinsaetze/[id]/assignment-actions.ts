@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import { actorName } from "@/server/auth/users";
 import { addPresent, assign, endAssignment } from "@/server/helfer/assignments";
 import { frameOperationAction } from "./frame-operation-action";
 
@@ -18,7 +19,7 @@ export async function assignAction(
   return frameOperationAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await assign(db, frameOperationId, input, user.username);
+      await assign(db, frameOperationId, input, actorName(user));
       return frameOperationId;
     },
   );
@@ -36,7 +37,7 @@ export async function endAssignmentAction(
   return frameOperationAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await endAssignment(db, frameOperationId, userId, user.username, {
+      await endAssignment(db, frameOperationId, userId, actorName(user), {
         leave: leave === true,
       });
       return frameOperationId;
@@ -52,7 +53,7 @@ export async function addPresentAction(
   return frameOperationAction(
     { right: "einsatz-leiten", frameOperation: frameOperationId },
     async (db, user) => {
-      await addPresent(db, frameOperationId, userId, user.username);
+      await addPresent(db, frameOperationId, userId, actorName(user));
       return frameOperationId;
     },
   );

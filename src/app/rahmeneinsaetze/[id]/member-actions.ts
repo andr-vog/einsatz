@@ -5,6 +5,7 @@ import {
   assignMember,
   unassignMember,
 } from "@/server/auth/frame-operation-members";
+import { actorName } from "@/server/auth/users";
 import { frameOperationAction } from "./frame-operation-action";
 
 export async function assignMemberAction(
@@ -14,7 +15,7 @@ export async function assignMemberAction(
   return frameOperationAction(
     { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db, user) => {
-      await assignMember(db, frameOperationId, userId, user.username);
+      await assignMember(db, frameOperationId, userId, actorName(user));
       return frameOperationId;
     },
   );
@@ -32,7 +33,7 @@ export async function unassignMemberAction(
       whenClosed: true,
     },
     async (db, user) => {
-      await unassignMember(db, frameOperationId, userId, user.username);
+      await unassignMember(db, frameOperationId, userId, actorName(user));
       return frameOperationId;
     },
   );

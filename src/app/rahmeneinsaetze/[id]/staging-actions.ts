@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import { actorName } from "@/server/auth/users";
 import { frameOperationOfStagingStay } from "@/server/frame-operations/frame-operation-of";
 import {
   type ArrivalInput,
@@ -23,7 +24,7 @@ export async function acceptVehicleAction(
         frameOperationId,
         stationId,
         arrival,
-        actor: user.username,
+        actor: actorName(user),
       });
       return frameOperationId;
     },
@@ -46,7 +47,7 @@ export async function departVehicleAction(
         stayId,
         departure,
         departedAt,
-        actor: user.username,
+        actor: actorName(user),
       }),
   );
 }

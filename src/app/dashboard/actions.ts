@@ -3,6 +3,7 @@
 import type { ActionResult } from "@/app/action-result";
 import { frameOperationAction } from "@/app/rahmeneinsaetze/[id]/frame-operation-action";
 import { requireRight } from "@/server/auth/current-user";
+import { actorName } from "@/server/auth/users";
 import {
   createDashboard,
   deleteDashboard,
@@ -23,7 +24,7 @@ async function guarded<T extends object>(
 ): Promise<T | ActionResult> {
   const user = await requireRight("einsätze-führen");
   try {
-    const result = await fn(user.username);
+    const result = await fn(actorName(user));
     publishAllFrameOperationsChanged();
     return result;
   } catch (error) {
@@ -74,7 +75,7 @@ export async function saveNoteAction(
   return frameOperationAction(
     { right: "einsätze-führen", frameOperation: frameOperationId },
     async (db, user) => {
-      await saveNote(db, { frameOperationId, text, actor: user.username });
+      await saveNote(db, { frameOperationId, text, actor: actorName(user) });
       return frameOperationId;
     },
   );

@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/app/action-result";
+import { actorName } from "@/server/auth/users";
 import {
   frameOperationOfStation,
   frameOperationOfStrengthReport,
@@ -31,7 +32,7 @@ export async function createStationAction(
         frameOperationId,
         name,
         kind,
-        author: user.username,
+        author: actorName(user),
       });
       return frameOperationId;
     },
@@ -47,7 +48,8 @@ export async function renameStationAction(
       right: "einsätze-mitarbeiten",
       frameOperation: frameOperationOfStation(stationId),
     },
-    (db, user) => renameStation(db, { stationId, name, author: user.username }),
+    (db, user) =>
+      renameStation(db, { stationId, name, author: actorName(user) }),
   );
 }
 
@@ -62,7 +64,7 @@ export async function linkStationSymbolAction(
       frameOperation: frameOperationOfStation(stationId),
     },
     (db, user) =>
-      linkStationSymbol(db, { stationId, mapSymbolId, actor: user.username }),
+      linkStationSymbol(db, { stationId, mapSymbolId, actor: actorName(user) }),
   );
 }
 
@@ -77,7 +79,11 @@ export async function recordStrengthReportAction(
     },
     (db, user) =>
       db.transaction((tx) =>
-        recordStrengthReport(tx, { stationId, values, author: user.username }),
+        recordStrengthReport(tx, {
+          stationId,
+          values,
+          author: actorName(user),
+        }),
       ),
   );
 }
@@ -97,7 +103,7 @@ export async function correctStrengthReportAction(
         reportId,
         stationId,
         values,
-        author: user.username,
+        author: actorName(user),
       }),
   );
 }
@@ -110,7 +116,7 @@ export async function annulStrengthReportAction(
       right: "einsätze-mitarbeiten",
       frameOperation: frameOperationOfStrengthReport(reportId),
     },
-    (db, user) => annulStrengthReport(db, reportId, user.username),
+    (db, user) => annulStrengthReport(db, reportId, actorName(user)),
   );
 }
 
@@ -122,7 +128,7 @@ export async function reportTotalStrengthAction(
     async (db, user) => {
       await reportTotalStrength(db, {
         frameOperationId,
-        author: user.username,
+        author: actorName(user),
       });
       return frameOperationId;
     },

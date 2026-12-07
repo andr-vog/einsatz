@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/app/action-result";
+import { actorName } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import {
   frameOperationOfStation,
@@ -48,7 +49,7 @@ export async function createUhsSectionAsLeadAction(
           await createUhsSection(db, {
             stationId,
             section,
-            actor: user.username,
+            actor: actorName(user),
           })
         ).frameOperationId,
       ),
@@ -70,7 +71,7 @@ export async function updateUhsSectionAsLeadAction(
         await updateUhsSection(db, {
           sectionId,
           section,
-          actor: user.username,
+          actor: actorName(user),
         }),
       ),
   );
@@ -102,7 +103,7 @@ export async function retireUhsSectionAsLeadAction(
       return done(
         await retireUhsSection(db, {
           sectionId,
-          actor: user.username,
+          actor: actorName(user),
           occupied: (id) =>
             sectionOccupied(getPatientDb(), frameOperationId, id),
         }),
