@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { allocationOf, devicesFor } from "@/server/devices/device-allocations";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { assignmentBoard } from "@/server/helfer/assignments";
@@ -33,11 +34,17 @@ import {
 import { INVALID_ID, NOT_A_UUID, rejects } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { liveEventsFor } from "@/test/live-events";
-import { aLeadAccount } from "@/test/patient-device";
+import { aDisplayDevice, aLeadAccount } from "@/test/patient-device";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./assignment-actions";
 
-const { addPresentAction, assignAction, endAssignmentAction } = actions;
+const {
+  addPresentAction,
+  allocateDeviceAction,
+  assignAction,
+  endAssignmentAction,
+  endDeviceAllocationAction,
+} = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -60,7 +67,13 @@ beforeEach(async () => {
 
 expectEveryActionRequiresLogin(actions, {
   actAs,
-  leadOnly: ["addPresentAction", "assignAction", "endAssignmentAction"],
+  leadOnly: [
+    "addPresentAction",
+    "allocateDeviceAction",
+    "assignAction",
+    "endAssignmentAction",
+    "endDeviceAllocationAction",
+  ],
 });
 
 const UNKNOWN = "00000000-0000-0000-0000-000000000099";
@@ -114,6 +127,22 @@ expectBadCallsRejected(
         addPresentAction(f.frameOperationId, NOT_A_UUID),
       ),
     ],
+    allocateDeviceAction: [
+      rejects("a non-UUID device", INVALID_ID, (f) =>
+        allocateDeviceAction(f.frameOperationId, NOT_A_UUID),
+      ),
+      rejects("an unknown device", "Gerät nicht gefunden.", (f) =>
+        allocateDeviceAction(f.frameOperationId, UNKNOWN),
+      ),
+    ],
+    endDeviceAllocationAction: [
+      rejects("a non-UUID device", INVALID_ID, (f) =>
+        endDeviceAllocationAction(f.frameOperationId, NOT_A_UUID),
+      ),
+      rejects("an unknown device", "Gerät nicht gefunden.", (f) =>
+        endDeviceAllocationAction(f.frameOperationId, UNKNOWN),
+      ),
+    ],
   },
   { db, actAs },
 );
@@ -132,9 +161,78 @@ expectForeignObjectsRejected(
     },
     endAssignmentAction: "takes the Rahmeneinsatz-ID and Stammdaten",
     addPresentAction: "takes the Rahmeneinsatz-ID and Stammdaten",
+    allocateDeviceAction: "takes the Rahmeneinsatz-ID and Stammdaten",
+    endDeviceAllocationAction: "takes the Rahmeneinsatz-ID and Stammdaten",
   },
   { db, actAs },
 );
+
+describe("device allocation actions", () => {
+  it("allocates a display, moves it to another Rahmeneinsatz telling both, and ends it", async () => {
+    state.token = await signInAs(db(), "anna", "fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "Markt",
+      description: null,
+    });
+    const { userId } = await aDisplayDevice(db(), null, "ELW-Anzeige");
+
+    expect(await allocateDeviceAction(op.id, userId)).toEqual({});
+    expect((await allocationOf(db(), userId))?.frameOperationId).toBe(op.id);
+    expect(await devicesFor(db(), op.id)).toMatchObject({
+      allocated: [{ name: "ELW-Anzeige", kind: "anzeige" }],
+      available: [],
+    });
+
+    const { events } = await liveEventsFor(op.id, async () => {
+      expect(await allocateDeviceAction(other.id, userId)).toEqual({});
+    });
+    expect(events).toBe(1);
+    expect((await devicesFor(db(), op.id)).available).toMatchObject([
+      {
+        name: "ELW-Anzeige",
+        elsewhere: expect.stringMatching(/^\d{4}-\d{3}$/),
+      },
+    ]);
+
+    expect(await endDeviceAllocationAction(other.id, userId)).toEqual({});
+    expect(await allocationOf(db(), userId)).toBeNull();
+    expect(
+      (await listLogEntries(db(), op.id)).map((e) => [e.kind, e.text]),
+    ).toEqual([
+      ["helfer-eingeteilt", "Anzeige „ELW-Anzeige“ zugeteilt"],
+      [
+        "einteilung-beendet",
+        "Anzeige „ELW-Anzeige“ einem anderen Rahmeneinsatz zugeteilt",
+      ],
+    ]);
+    expect((await listLogEntries(db(), other.id)).map((e) => e.text)).toEqual([
+      "Anzeige „ELW-Anzeige“ zugeteilt",
+      "Zuteilung Anzeige „ELW-Anzeige“ beendet",
+    ]);
+  });
+
+  it("lets the Einsatzleitung from the Einteilung allocate in its own Rahmeneinsatz only", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    const other = await insertFrameOperation(db(), {
+      name: "Andere",
+      description: null,
+    });
+    const { userId } = await aDisplayDevice(db());
+    state.token = (await aLeadAccount(db(), op.id, "einsatzleitung")).token;
+
+    expect(await allocateDeviceAction(op.id, userId)).toEqual({});
+    await expect(allocateDeviceAction(other.id, userId)).rejects.toMatchObject({
+      redirectTo: "/uebersicht",
+    });
+  });
+});
 
 describe("assignment actions", () => {
   it("assigns, ends and tells the open views", async () => {

@@ -1,5 +1,6 @@
 import type { Queryable } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
+import { allocationOf } from "@/server/devices/device-allocations";
 import {
   isMember,
   listFrameOperationIdsOfMember,
@@ -13,6 +14,7 @@ export const ROLES = [
   "mitarbeit",
   "einsatzleiter_mobil",
   "helfer",
+  "funktion",
 ] as const satisfies readonly Role[];
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -21,6 +23,7 @@ const ROLE_LABELS: Record<Role, string> = {
   mitarbeit: "Mitarbeit",
   einsatzleiter_mobil: "Einsatzleiter mobil",
   helfer: "Helfer",
+  funktion: "Funktionskonto",
 };
 
 export const roleLabel = (role: Role): string => ROLE_LABELS[role];
@@ -51,6 +54,12 @@ const RIGHTS = {
   "einsatz-leiten": ["admin", "fuehrung"],
   /** Rahmeneinsatz ansehen; ETB, Stärke, Lagekarte. */
   "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
+  /**
+   * Die Lage nur ansehen: Dashboard und Live-Strom. Wer mitarbeitet, darf es
+   * ohnehin; dazu eine Anzeige in dem Rahmeneinsatz, dem sie zugeteilt ist
+   * ({@link mayInFrameOperation}).
+   */
+  "lage-ansehen": ["admin", "fuehrung", "mitarbeit"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Right = keyof typeof RIGHTS;
@@ -71,8 +80,8 @@ export const seesAllFrameOperations = (role: Role): boolean =>
  * Führung.
  */
 const LEAD_FUNCTION_RIGHTS: Record<LeadFunction, readonly Right[]> = {
-  einsatzleitung: ["einsätze-mitarbeiten", "einsatz-leiten"],
-  fuehrungsassistenz: ["einsätze-mitarbeiten"],
+  einsatzleitung: ["einsätze-mitarbeiten", "einsatz-leiten", "lage-ansehen"],
+  fuehrungsassistenz: ["einsätze-mitarbeiten", "lage-ansehen"],
 };
 
 type LeadFunction = "einsatzleitung" | "fuehrungsassistenz";
@@ -149,13 +158,19 @@ export async function mayInFrameOperation(
   if (seesAllFrameOperations(user.role)) return hasRight(user.role, right);
   if (!isUuid(frameOperationId)) return false;
   if (
-    right === "einsätze-mitarbeiten" &&
+    (right === "einsätze-mitarbeiten" || right === "lage-ansehen") &&
     hasRight(user.role, right) &&
     (await isMember(db, frameOperationId, user.id))
   ) {
     return true;
   }
   if (user.role === "einsatzleiter_mobil") return false;
+  if (user.role === "funktion") {
+    return (
+      right === "lage-ansehen" &&
+      (await allocationOf(db, user.id))?.frameOperationId === frameOperationId
+    );
+  }
   const lead = await leadFunctionIn(db, frameOperationId, user.id);
   return lead !== null && LEAD_FUNCTION_RIGHTS[lead].includes(right);
 }

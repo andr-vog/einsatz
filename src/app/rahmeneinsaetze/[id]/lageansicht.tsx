@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
-import type { AssignmentPanelProps } from "@/helfer/AssignmentPanel";
+import type {
+  AssignmentPanelProps,
+  DevicesView,
+} from "@/helfer/AssignmentPanel";
 import { assignmentLine } from "@/helfer/assignment-functions";
 import type { RegistrationPanelProps } from "@/helfer/RegistrationPanel";
 import {
@@ -29,6 +32,10 @@ import { hasRight, mayInFrameOperation } from "@/server/auth/permissions";
 import { actorName } from "@/server/auth/users";
 import type { Queryable } from "@/server/db/db";
 import { getDb } from "@/server/db/pg";
+import {
+  type DeviceView,
+  devicesFor,
+} from "@/server/devices/device-allocations";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
@@ -99,8 +106,10 @@ import {
 } from "./area-actions";
 import {
   addPresentAction,
+  allocateDeviceAction,
   assignAction,
   endAssignmentAction,
+  endDeviceAllocationAction,
 } from "./assignment-actions";
 import { geocodeAddressAction } from "./geocode-actions";
 import {
@@ -751,5 +760,26 @@ async function assignmentView(
     onAddPresent: addPresentAction.bind(null, frameOperationId),
     onCrewFromAssignments: crewFromAssignmentsAction,
     readOnly,
+    devices: await devicesView(db, frameOperationId),
+  };
+}
+
+/** Die Anzeigen für die Einteilungstafel; ohne Funktionskonten keine. */
+async function devicesView(
+  db: Queryable,
+  frameOperationId: string,
+): Promise<DevicesView | undefined> {
+  const { allocated, available } = await devicesFor(db, frameOperationId);
+  if (allocated.length === 0 && available.length === 0) return undefined;
+  const item = (d: DeviceView) => ({
+    userId: d.userId,
+    name: d.name,
+    elsewhere: d.elsewhere,
+  });
+  return {
+    allocated: allocated.map(item),
+    available: available.map(item),
+    onAllocate: allocateDeviceAction.bind(null, frameOperationId),
+    onEnd: endDeviceAllocationAction.bind(null, frameOperationId),
   };
 }

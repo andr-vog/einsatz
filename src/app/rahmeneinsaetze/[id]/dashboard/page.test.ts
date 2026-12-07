@@ -32,12 +32,15 @@ import {
 } from "@/app/dashboard/actions";
 import { DashboardView } from "@/dashboard/DashboardView";
 import { STANDARD_LAYOUT } from "@/dashboard/layout";
+import { LOOK_AGAIN_MS } from "@/devices/DeviceWaiting";
 import { assignMember } from "@/server/auth/frame-operation-members";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { endDeviceAllocation } from "@/server/devices/device-allocations";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
 import { expectPageRequiresLogin } from "@/test/page-checks";
+import { aDisplayDevice } from "@/test/patient-device";
 import { signIn } from "@/test/sign-in";
 import DashboardFensterPage from "./page";
 
@@ -92,6 +95,31 @@ describe("Dashboard-Fenster page", () => {
     await assignMember(db, op.id, me?.id as string, "chef");
 
     expect((await visit(op.id)).props.canEdit).toBe(false);
+  });
+
+  it("shows a display the dashboard of the Rahmeneinsatz it is allocated to, read only, looking again", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const other = await createFrameOperation(db, { name: "Markt" });
+    state.token = (await aDisplayDevice(db, op.id)).token;
+
+    expect((await visit(op.id)).props).toMatchObject({
+      canEdit: false,
+      lookAgainMs: LOOK_AGAIN_MS,
+    });
+    await expect(visit(other.id)).rejects.toMatchObject({
+      redirectTo: "/geraet",
+    });
+  });
+
+  it("sends a display back to its start page once its allocation ended", async () => {
+    const op = await createFrameOperation(db, { name: "Stadtlauf" });
+    const display = await aDisplayDevice(db, op.id);
+    state.token = display.token;
+    await endDeviceAllocation(db, op.id, display.userId, "chef");
+
+    await expect(visit(op.id)).rejects.toMatchObject({
+      redirectTo: "/geraet",
+    });
   });
 
   it("is not found for an id that is not a UUID", async () => {

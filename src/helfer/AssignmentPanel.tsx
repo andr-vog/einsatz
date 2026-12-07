@@ -84,6 +84,22 @@ export interface AssignmentPanelProps {
   onCrewFromAssignments: (vehicleId: string) => Promise<ActionResult>;
   /** Abgeschlossener Rahmeneinsatz: nur ansehen. */
   readOnly?: boolean;
+  /** Ortsfeste Geräte (Funktionskonten), heute Anzeigen; fehlt, wenn es keine gibt. */
+  devices?: DevicesView;
+}
+
+export interface DeviceItemView {
+  userId: string;
+  name: string;
+  /** Bei einem anderen offenen Rahmeneinsatz zugeteilt: dessen Nummer. */
+  elsewhere: string | null;
+}
+
+export interface DevicesView {
+  allocated: DeviceItemView[];
+  available: DeviceItemView[];
+  onAllocate: (userId: string) => Promise<ActionResult>;
+  onEnd: (userId: string) => Promise<ActionResult>;
 }
 
 /** Eine Stelle der Tafel, als Wert für die Auswahl „Stelle“. */
@@ -138,6 +154,7 @@ export function AssignmentPanel({
   onAddPresent,
   onCrewFromAssignments,
   readOnly = false,
+  devices,
 }: AssignmentPanelProps) {
   const action = useActionRunner();
   const [editing, setEditing] = useState<{
@@ -341,6 +358,11 @@ export function AssignmentPanel({
             </Stack>
           </Card>
         ))}
+        {devices &&
+          (devices.allocated.length > 0 ||
+            (!readOnly && devices.available.length > 0)) && (
+            <DevicesCard devices={devices} readOnly={readOnly} />
+          )}
       </SimpleGrid>
 
       {editing && (
@@ -459,5 +481,90 @@ function AssignDialog({
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+/**
+ * Die Anzeigen des Rahmeneinsatzes (Spezifikation 24, Etappe 3): Wer
+ * einteilt, teilt hier auch die Fernseher zu; eine zugeteilte Anzeige zeigt
+ * das Dashboard dieses Rahmeneinsatzes.
+ */
+function DevicesCard({
+  devices,
+  readOnly,
+}: {
+  devices: DevicesView;
+  readOnly: boolean;
+}) {
+  const action = useActionRunner();
+  const [choice, setChoice] = useState<string | null>(null);
+  return (
+    <Card withBorder padding="sm" aria-label="Anzeigen">
+      <Title order={5} mb="xs">
+        Anzeigen
+      </Title>
+      <Stack gap="xs">
+        <ErrorAlert
+          error={action.error}
+          onClose={() => action.setError(null)}
+        />
+        {devices.allocated.map((d) => (
+          <Group key={d.userId} justify="space-between" wrap="nowrap" gap="xs">
+            <Stack gap={0} style={{ minWidth: 0 }}>
+              <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+                {d.name}
+              </Text>
+              <Text size="xs" c="dimmed">
+                zeigt das Dashboard
+              </Text>
+            </Stack>
+            {!readOnly && (
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                disabled={action.busy}
+                onClick={() => action.run(() => devices.onEnd(d.userId))}
+              >
+                Zuteilung beenden
+              </Button>
+            )}
+          </Group>
+        ))}
+        {devices.allocated.length === 0 && (
+          <Text size="xs" c="dimmed">
+            Keine Anzeige zugeteilt
+          </Text>
+        )}
+        {!readOnly && devices.available.length > 0 && (
+          <Group gap="xs" wrap="nowrap" align="flex-end">
+            <Select
+              style={{ flex: 1 }}
+              size="xs"
+              label="Anzeige zuteilen"
+              placeholder="Gerät wählen"
+              data={devices.available.map((d) => ({
+                value: d.userId,
+                label: d.elsewhere ? `${d.name} (bei ${d.elsewhere})` : d.name,
+              }))}
+              value={choice}
+              onChange={setChoice}
+            />
+            <Button
+              size="xs"
+              disabled={!choice || action.busy}
+              onClick={async () => {
+                const id = choice;
+                if (!id) return;
+                const result = await action.run(() => devices.onAllocate(id));
+                if (result && !result.error) setChoice(null);
+              }}
+            >
+              Zuteilen
+            </Button>
+          </Group>
+        )}
+      </Stack>
+    </Card>
   );
 }

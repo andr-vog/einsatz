@@ -72,6 +72,16 @@ describe("creating a setup link", () => {
     });
   });
 
+  it("sets up a Funktionskonto too, the display itself opening the link", async () => {
+    const db = await freshDb();
+    const tv = await seed(db, "funktion");
+    const { token } = await createSetupLink(db, tv.id, "chef");
+
+    const { user } = await setUp(db, token, "Fernseher ELW");
+
+    expect(user).toEqual({ id: tv.id, username: "el-nord" });
+  });
+
   it("stores only a hash of the token", async () => {
     const db = await freshDb();
     const el = await seed(db);
@@ -108,11 +118,11 @@ describe("creating a setup link", () => {
     });
   });
 
-  it("exists only for Einsatzleiter mobil", async () => {
+  it("exists only for Einsatzleiter mobil and Funktionskonten", async () => {
     const db = await freshDb();
     const anna = await seed(db, "fuehrung");
     await expect(createSetupLink(db, anna.id, "chef")).rejects.toThrow(
-      /nur für die Rolle Einsatzleiter mobil/,
+      /nur für Funktionskonten und die Rolle Einsatzleiter mobil/,
     );
   });
 

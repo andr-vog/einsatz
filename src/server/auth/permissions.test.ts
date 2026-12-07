@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { endAssignment } from "@/server/helfer/assignments";
 import { freshDb } from "@/test/db";
-import { aHelperAccount, aLeadAccount } from "@/test/patient-device";
+import {
+  aDisplayDevice,
+  aHelperAccount,
+  aLeadAccount,
+} from "@/test/patient-device";
 import { assignMember } from "./frame-operation-members";
 import {
   hasRight,
@@ -24,6 +28,7 @@ const MATRIX: Record<Right, Role[]> = {
   "einsätze-führen": ["admin", "fuehrung"],
   "einsatz-leiten": ["admin", "fuehrung"],
   "einsätze-mitarbeiten": ["admin", "fuehrung", "mitarbeit"],
+  "lage-ansehen": ["admin", "fuehrung", "mitarbeit"],
 };
 
 describe("hasRight", () => {
@@ -59,6 +64,7 @@ describe("roleLabel", () => {
       "Mitarbeit",
       "Einsatzleiter mobil",
       "Helfer",
+      "Funktionskonto",
     ]);
   });
 });
@@ -177,5 +183,51 @@ describe("rights from the Einteilung in the Führung", () => {
       [op.id],
     );
     expect(await mayWorkInFrameOperation(db, helfer, op.id)).toBe(false);
+  });
+});
+
+describe("Funktionskonto", () => {
+  it("gives a function account no right in the full application", () => {
+    expect(
+      (Object.keys(MATRIX) as Right[]).filter((r) => hasRight("funktion", r)),
+    ).toEqual([]);
+  });
+
+  it("lets a display only view the frame operation it is allocated to", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, { name: "A", description: null });
+    const other = await insertFrameOperation(db, {
+      name: "B",
+      description: null,
+    });
+    const { userId } = await aDisplayDevice(db, op.id);
+    const device = { id: userId, role: "funktion" as const };
+    expect(await mayInFrameOperation(db, device, "lage-ansehen", op.id)).toBe(
+      true,
+    );
+    expect(
+      await mayInFrameOperation(db, device, "einsätze-mitarbeiten", op.id),
+    ).toBe(false);
+    expect(
+      await mayInFrameOperation(db, device, "lage-ansehen", other.id),
+    ).toBe(false);
+  });
+
+  it("ends a display's view when its frame operation closes", async () => {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, { name: "A", description: null });
+    const { userId } = await aDisplayDevice(db, op.id);
+    await db.query(
+      "UPDATE frame_operations SET status = 'closed', closed_at = now() WHERE id = $1",
+      [op.id],
+    );
+    expect(
+      await mayInFrameOperation(
+        db,
+        { id: userId, role: "funktion" },
+        "lage-ansehen",
+        op.id,
+      ),
+    ).toBe(false);
   });
 });

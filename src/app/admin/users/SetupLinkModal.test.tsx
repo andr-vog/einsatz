@@ -40,4 +40,19 @@ describe("SetupLinkModal", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("says to open the link of a Funktionskonto on the device itself", async () => {
+    render(
+      <SetupLinkModal
+        username="ELW-Anzeige"
+        device
+        link={LINK}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByText(/Auf dem Gerät ELW-Anzeige selbst öffnen/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Mit dem Handy/)).toBeNull();
+  });
 });

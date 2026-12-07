@@ -3,7 +3,7 @@ import {
   currentSessionToken,
   requireFrameOperationRight,
 } from "@/server/auth/current-user";
-import { mayWorkInFrameOperation } from "@/server/auth/permissions";
+import { mayInFrameOperation } from "@/server/auth/permissions";
 import { findUserBySessionToken } from "@/server/auth/sessions";
 import { getDb } from "@/server/db/pg";
 import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
@@ -19,7 +19,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const user = await requireFrameOperationRight("einsätze-mitarbeiten", id);
+  const user = await requireFrameOperationRight("lage-ansehen", id);
   const token = await currentSessionToken();
   if (!(await getFrameOperation(getDb(), id))) {
     return new NextResponse("Rahmeneinsatz nicht gefunden", { status: 404 });
@@ -40,7 +40,7 @@ export async function GET(
       const current = token ? await findUserBySessionToken(db, token) : null;
       return (
         current?.id === user.id &&
-        (await mayWorkInFrameOperation(db, current, id)) &&
+        (await mayInFrameOperation(db, current, "lage-ansehen", id)) &&
         (await getFrameOperation(db, id)) !== null
       );
     },

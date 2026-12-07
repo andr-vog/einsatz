@@ -121,13 +121,13 @@ describe("UserAdminPanel", () => {
     );
   });
 
-  it("offers only Admin and Führung: Mitarbeit and Einsatzleiter mobil go into Helfer", () => {
+  it("offers only Admin, Führung and a display: Mitarbeit and Einsatzleiter mobil go into Helfer", () => {
     setup();
     expect(
       [...(screen.getByLabelText("Rolle") as HTMLSelectElement).options].map(
         (o) => o.text,
       ),
-    ).toEqual(["Admin", "Führung"]);
+    ).toEqual(["Admin", "Führung", "Anzeige (Funktionskonto)"]);
     expect(
       [
         ...(screen.getByLabelText("Rolle von anna") as HTMLSelectElement)
@@ -153,6 +153,44 @@ describe("UserAdminPanel", () => {
       ],
     });
     expect(screen.queryByLabelText("Rolle von STMLeaLang")).toBeNull();
+  });
+
+  it("creates a display without a password, and offers it a setup link but no role change", async () => {
+    const props = setup({
+      accounts: [
+        ...accounts,
+        {
+          id: "f1",
+          username: "ELW-Anzeige",
+          role: "funktion",
+          active: true,
+          lockedUntil: null,
+          twoFactor: false,
+          passkeys: [],
+          setupLinkUntil: null,
+        },
+      ],
+    });
+    fireEvent.change(screen.getByLabelText(/Nutzername/), {
+      target: { value: "Saal-TV" },
+    });
+    await userEvent.selectOptions(
+      screen.getByLabelText("Rolle"),
+      "Anzeige (Funktionskonto)",
+    );
+    expect(screen.queryByLabelText(/Start-Passwort/)).toBeNull();
+    expect(screen.getByText(/Fernseher im ELW/)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Konto anlegen" }),
+    );
+    expect(props.onCreate).toHaveBeenCalledWith("Saal-TV", "", "funktion");
+
+    expect(screen.queryByLabelText("Rolle von ELW-Anzeige")).toBeNull();
+    expect(
+      within(rowOf("ELW-Anzeige")).getByRole("button", {
+        name: "Einrichtungslink",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("offers to convert an account with an old role into a Helfer", async () => {

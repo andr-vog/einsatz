@@ -24,7 +24,8 @@ export const DEVICE_REFUSED =
 
 /**
  * Die Seite hinter einem Einrichtungslink: Einsatzleiter mobil legt hier
- * den Passkey auf dem eigenen Handy an und ist danach angemeldet.
+ * den Passkey auf dem eigenen Handy an, ein Funktionskonto auf seinem Gerät
+ * (Fernseher im ELW); danach ist es angemeldet.
  */
 export function PasskeySetupForm({
   username,
@@ -94,7 +95,7 @@ export function PasskeySetupForm({
       <Stack>
         <Title order={2}>Passkey einrichten</Title>
         <Text>
-          Für <strong>{username}</strong>. Das Handy fragt gleich nach
+          Für <strong>{username}</strong>. Das Gerät fragt gleich nach
           Fingerabdruck, Gesicht oder Geräte-PIN. Danach meldest du dich nur
           noch so an, ohne Passwort.
         </Text>

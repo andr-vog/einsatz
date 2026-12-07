@@ -22,6 +22,12 @@ const TTL_HOURS = SETUP_LINK_TTL_MS / (60 * 60_000);
 export const SETUP_LINK_INVALID =
   "Dieser Einrichtungslink gilt nicht (mehr). Bitte bei einem Admin einen neuen erfragen.";
 
+/**
+ * Wer sich nur per Passkey anmeldet und ihn über einen Einrichtungslink auf
+ * das Gerät bekommt: Einsatzleiter mobil und Funktionskonten (Spez. 24).
+ */
+const SETUP_LINK_ROLES: string[] = ["einsatzleiter_mobil", "funktion"];
+
 /** Wem ein gültiger Einrichtungslink gehört. */
 export interface SetupLinkOwner {
   userId: string;
@@ -30,8 +36,8 @@ export interface SetupLinkOwner {
 }
 
 /**
- * Erzeugt einen Einrichtungslink für ein aktives Konto der Rolle
- * Einsatzleiter mobil: 4 Stunden gültig, einmal nutzbar. Noch offene Links
+ * Erzeugt einen Einrichtungslink für ein aktives Funktionskonto oder Konto
+ * der Rolle Einsatzleiter mobil: 4 Stunden gültig, einmal nutzbar. Noch offene Links
  * des Kontos verfallen damit, und das Konto verliert seine Passkeys und
  * Sitzungen: Hat jemand anderes einen früheren Link zuerst eingelöst, kommt
  * er danach nicht mehr herein. Liefert den Token, der nur hier im Klartext
@@ -58,9 +64,9 @@ export async function createSetupLink(
     );
     const user = rows[0];
     if (!user) throw new ValidationError("Nutzer nicht gefunden.");
-    if (user.role !== "einsatzleiter_mobil") {
+    if (!SETUP_LINK_ROLES.includes(user.role)) {
       throw new ValidationError(
-        "Einrichtungslinks gibt es nur für die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
+        "Einrichtungslinks gibt es nur für Funktionskonten und die Rolle Einsatzleiter mobil; alle anderen legen Passkeys auf ihrer Kontoseite an.",
       );
     }
     if (!user.active) {
@@ -96,8 +102,8 @@ export async function findSetupLink(
     `SELECT l.user_id, u.username, l.expires_at
        FROM passkey_setup_links AS l JOIN users AS u ON u.id = l.user_id
       WHERE l.token_hash = $1 AND l.used_at IS NULL AND l.expires_at > now()
-        AND u.deactivated_at IS NULL AND u.role = 'einsatzleiter_mobil'`,
-    [hashToken(token)],
+        AND u.deactivated_at IS NULL AND u.role = ANY($2)`,
+    [hashToken(token), SETUP_LINK_ROLES],
   );
   const row = rows[0];
   return row
@@ -155,8 +161,8 @@ export async function completeSetupLink(
       const { rows: still } = await tx.query(
         `SELECT 1 FROM users
           WHERE id = $1 AND deactivated_at IS NULL
-            AND role = 'einsatzleiter_mobil'`,
-        [user.id],
+            AND role = ANY($2)`,
+        [user.id, SETUP_LINK_ROLES],
       );
       if (still.length === 0) throw new ValidationError(SETUP_LINK_INVALID);
     });

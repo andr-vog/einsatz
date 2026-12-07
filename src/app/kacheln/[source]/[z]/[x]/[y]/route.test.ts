@@ -22,7 +22,9 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
+import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { freshDb } from "@/test/db";
+import { aDisplayDevice } from "@/test/patient-device";
 import { expectRouteRequiresLogin, type SendAs } from "@/test/route-checks";
 import { signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
@@ -80,6 +82,20 @@ describe("tile route", () => {
       "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/3/2/4.png",
       expect.anything(),
     );
+  });
+
+  it("serves a display only while it is allocated to a Rahmeneinsatz", async () => {
+    const op = await insertFrameOperation(db(), {
+      name: "Lage",
+      description: null,
+    });
+    state.token = (await aDisplayDevice(db())).token;
+    await expect(get("3", "4", "2.png")).rejects.toMatchObject({
+      redirectTo: "/geraet",
+    });
+
+    state.token = (await aDisplayDevice(db(), op.id)).token;
+    expect((await get("3", "4", "2.png")).status).toBe(200);
   });
 
   it("answers 404 for a tile that does not exist, without asking a tile server", async () => {

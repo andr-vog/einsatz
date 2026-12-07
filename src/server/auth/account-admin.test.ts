@@ -17,6 +17,7 @@ import {
   confirmCurrentPassword,
   createAccount,
   deleteAccount,
+  FUNCTION_ACCOUNT_FIXED,
   HELFER_ELSEWHERE,
   removePasskeyOf,
   replaceStartPassword,
@@ -321,6 +322,39 @@ describe("setRole (last-admin protection)", () => {
     );
     expect(el.role).toBe("einsatzleiter_mobil");
     expect(await verifyPassword("", el.passwordHash)).toBe(false);
+  });
+
+  it("creates a display as a Funktionskonto without a start password", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const tv = await createAccount(
+      db,
+      { username: "ELW-Anzeige", password: "", role: "funktion" },
+      "chef",
+    );
+    expect(tv.role).toBe("funktion");
+    expect(await verifyPassword("", tv.passwordHash)).toBe(false);
+    const { rows } = await db.query<{ device_kind: string }>(
+      "SELECT device_kind FROM users WHERE id = $1",
+      [tv.id],
+    );
+    expect(rows[0].device_kind).toBe("anzeige");
+  });
+
+  it("never changes the role of a Funktionskonto, nor gives it to a person", async () => {
+    const db = await freshDb();
+    await seedAdmin(db);
+    const anna = await createAnna(db);
+    const tv = await createAccount(
+      db,
+      { username: "ELW-Anzeige", password: "", role: "funktion" },
+      "chef",
+    );
+    const fixed = new ValidationError(FUNCTION_ACCOUNT_FIXED);
+    await expect(setRole(db, tv.id, "fuehrung", "chef")).rejects.toThrow(fixed);
+    await expect(setRole(db, anna.id, "funktion", "chef")).rejects.toThrow(
+      fixed,
+    );
   });
 
   it("changes a role to Einsatzleiter mobil", async () => {
