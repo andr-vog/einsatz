@@ -386,7 +386,7 @@ describe("checkTestFiles: pages", () => {
     ]);
   });
 
-  it("requires the Helfer checks under h/ instead of the login", () => {
+  it("requires the checks of „Mein Dienst“ under h/ instead of the login", () => {
     expect(
       check({
         "src/app/h/page.tsx": "",
@@ -396,8 +396,8 @@ describe("checkTestFiles: pages", () => {
           "expectEveryActionRequiresLogin(a, { actAs });\nexpectBadCallsRejected(a);",
       }),
     ).toEqual([
-      `src/app/h/page.tsx: its test file src/app/h/page.test.tsx does not call expectPageForHelfer (${PAGE_CHECKS})`,
-      `src/app/h/actions.ts: its test file src/app/h/actions.test.ts does not call expectEveryActionRequiresHelfer (${ACTION_CHECKS})`,
+      `src/app/h/page.tsx: its test file src/app/h/page.test.tsx does not call expectPageForHelfer or expectPageForMyService (${PAGE_CHECKS})`,
+      `src/app/h/actions.ts: its test file src/app/h/actions.test.ts does not call expectEveryActionRequiresMyService or expectEveryActionRequiresHelfer (${ACTION_CHECKS})`,
     ]);
   });
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DeviceHome } from "@/patient-records/DeviceHome";
 import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
-import { requireHelfer } from "@/server/auth/current-user";
+import { requireMyService } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { uhsHasTablet } from "@/server/devices/device-allocations";
 import { findHelfer } from "@/server/helfer/helfer";
@@ -22,8 +22,12 @@ import { listRecords } from "@/server/patient-records/records";
 import { vapidKeys } from "@/server/push/push";
 import { logoutAction } from "../account/actions";
 import { createRecordAction } from "../patienten/actions";
-import { disablePushAction, enablePushAction, testPushAction } from "./actions";
 import { MyService } from "./MyService";
+import {
+  disablePushAction,
+  enablePushAction,
+  testPushAction,
+} from "./push-actions";
 import { stepUpProps } from "./step-up-props";
 
 /**
@@ -38,20 +42,25 @@ export const metadata: Metadata = {
 };
 
 /**
- * „Mein Dienst“, die Startseite der Helfer (Spezifikation 24): wo der Helfer
+ * „Mein Dienst“, die Startseite der Helfer (Spezifikation 24), über das
+ * Konto auch für Führung und Admin erreichbar (Einteilung, Benachrichtigungen):
+ * wo der Helfer
  * eingeteilt ist und mit wem, die Notiz der Führung, auf einem Fahrzeug oder
  * Trupp gleich das Erfassen von Patienten mit seinen Protokollen, in einer
  * UHS der Weg zur Belegungstafel (als UHS-Leitung nach dem Schritt nach oben
  * zum zweiten Faktor).
  */
 export default async function MyServicePage() {
-  const user = await requireHelfer();
+  const user = await requireMyService();
   const db = getDb();
   const helfer = await findHelfer(db, user.id);
   const entries = await myService(db, user.id);
-  const own = patientRecordsEnabled()
-    ? await accountPatientDevice(db, user.id)
-    : null;
+  // Patienten erfassen Helfer hier; Führung und Admin arbeiten dafür in der
+  // vollen Anwendung.
+  const own =
+    user.role === "helfer" && patientRecordsEnabled()
+      ? await accountPatientDevice(db, user.id)
+      : null;
   return (
     <MyService
       displayName={helfer?.displayName ?? user.username}
@@ -71,6 +80,7 @@ export default async function MyServicePage() {
           : undefined
       }
       stepUp={await stepUpProps(db, user.id)}
+      backToLead={user.role !== "helfer"}
       push={{
         publicKey: (await vapidKeys(db)).publicKey,
         enable: enablePushAction,

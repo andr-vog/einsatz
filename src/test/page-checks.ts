@@ -151,6 +151,44 @@ export function expectPageForHelfer<P>(
 }
 
 /**
+ * Registers tests that the page is „Mein Dienst“ (Spezifikation 24): for
+ * Helfer, Führung and Admin; an anonymous caller goes to the login,
+ * Einsatzleiter mobil to its own page, a Funktionskonto to its device page
+ * and Mitarbeit to the start page.
+ */
+export function expectPageForMyService<P>(
+  page: (props: P) => unknown,
+  options: PageOptions<P>,
+): void {
+  const { actAs, props } = options;
+  describe("for Helfer, Führung and Admin", () => {
+    itSendsAnAnonymousCallerToTheLogin(page, options);
+
+    it("sends Einsatzleiter mobil to its own page", async () => {
+      await actAs("einsatzleiter_mobil");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/m" });
+    });
+
+    it("sends mitarbeit to the start page", async () => {
+      await actAs("mitarbeit");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/" });
+    });
+
+    it("sends a Funktionskonto to its device page", async () => {
+      await actAs("funktion");
+      expect(await visit(page, props)).toEqual({ redirectTo: "/geraet" });
+    });
+
+    for (const role of ["helfer", "fuehrung", "admin"] as const) {
+      it(`shows ${role} the page`, async () => {
+        await actAs(role);
+        expect(await visit(page, props)).toBe("rendered");
+      });
+    }
+  });
+}
+
+/**
  * Registers tests that the page belongs to Funktionskonten alone (the start
  * page of a device, Spezifikation 24): an anonymous caller goes to the login,
  * every other role to the start page, and a Funktionskonto sees it.

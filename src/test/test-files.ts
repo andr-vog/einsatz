@@ -175,6 +175,9 @@ function requiredChecks(
 function actionChecks(source: string): RequiredChecks {
   const helpers = [
     [
+      ...(source.startsWith(HELFER_AREA)
+        ? ["expectEveryActionRequiresMyService"]
+        : []),
       source.startsWith(ROOM_AREA)
         ? "expectEveryActionRequiresRoomDevice"
         : source.startsWith(PATIENT_AREA)
@@ -251,7 +254,7 @@ function pageChecks(source: string): RequiredChecks {
   if (source.startsWith(HELFER_AREA)) {
     return {
       definedIn,
-      helpers: [["expectPageForHelfer"]],
+      helpers: [["expectPageForHelfer", "expectPageForMyService"]],
       publicRefusedIn: HELFER_AREA,
     };
   }
@@ -306,7 +309,10 @@ const PATIENT_AREA = "src/app/patienten/";
  */
 const MOBILE_AREA = "src/app/m/";
 
-/** „Mein Dienst“ of the Helfer (Spezifikation 24): pages and actions for Helfer alone. */
+/**
+ * „Mein Dienst“ (Spezifikation 24): pages and actions for Helfer alone, or
+ * for everyone with an own account who can be eingeteilt.
+ */
 const HELFER_AREA = "src/app/h/";
 
 /** The start page of a Funktionskonto (Spezifikation 24, Etappe 3): for devices alone. */

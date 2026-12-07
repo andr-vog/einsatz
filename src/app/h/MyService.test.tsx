@@ -134,6 +134,18 @@ describe("MyService", () => {
     expect(screen.getByRole("button", { name: "Abmelden" })).toBeVisible();
   });
 
+  it("leads Admin and Führung back to the Lageführung, without the Registrierungs-QR", () => {
+    render(<MyService {...BASE} entries={[]} backToLead />);
+    expect(screen.getByRole("link", { name: /Lageführung/ })).toHaveAttribute(
+      "href",
+      "/uebersicht",
+    );
+    expect(screen.queryByText(/Registrierungs-QR/)).toBeNull();
+    expect(
+      screen.getByText(/Wirst du in einem Rahmeneinsatz eingeteilt/),
+    ).toBeVisible();
+  });
+
   it("leads a UHS-Helfer to the Belegungstafel", () => {
     render(
       <MyService

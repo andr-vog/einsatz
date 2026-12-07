@@ -61,6 +61,22 @@ describe("account page", () => {
     expect(screen.getByText(/Noch keine Tablet-PIN gesetzt/)).toBeVisible();
   });
 
+  it("leads Admin and Führung to Mein Dienst for the Benachrichtigungen, but not Mitarbeit", async () => {
+    for (const role of ["admin", "fuehrung"] as const) {
+      await actAs(role);
+      const { unmount } = render(await AccountPage());
+      expect(
+        screen.getByRole("link", {
+          name: /Mein Dienst: deine Einteilung und Benachrichtigungen/,
+        }),
+      ).toHaveAttribute("href", "/h");
+      unmount();
+    }
+    await actAs("mitarbeit");
+    render(await AccountPage());
+    expect(screen.queryByRole("link", { name: /Mein Dienst/ })).toBeNull();
+  });
+
   it("offers to log out everywhere else", async () => {
     await actAs("fuehrung");
     render(await AccountPage());
