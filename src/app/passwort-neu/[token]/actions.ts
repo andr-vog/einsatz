@@ -7,6 +7,7 @@ import { after } from "next/server";
 import type { ActionResult } from "@/app/action-result";
 import { passkeyLoginOptions } from "@/server/auth/passkeys";
 import {
+  AFTER_RESET,
   findResetLink,
   notifyPasswordChanged,
   RESET_LINK_INVALID,
@@ -22,9 +23,6 @@ import { webauthnConfig } from "@/server/auth/webauthn-config";
 import { getDb } from "@/server/db/pg";
 import { clientIp } from "@/server/http/client-ip";
 import { ValidationError } from "@/server/validation";
-
-/** Wohin es nach dem Zurücksetzen geht: zur Anmeldung, mit Hinweis. */
-export const AFTER_RESET = "/login?passwort-geaendert";
 
 async function redeem(
   token: unknown,

@@ -38,6 +38,14 @@ export const MAX_RESET_MAILS_PER_HOUR = 3;
 /** Länger ist keine Eingabe aus dem Formular „Passwort vergessen“. */
 export const MAX_RESET_INPUT_LENGTH = 254;
 
+export const RESET_UNAVAILABLE =
+  "Passwort zurücksetzen per E-Mail ist hier nicht eingerichtet. Bitte wende dich an die Führung.";
+export const RESET_INPUT_MISSING =
+  "Bitte Nutzername oder E-Mail-Adresse eingeben.";
+
+/** Wohin es nach dem Zurücksetzen geht: zur Anmeldung, mit Hinweis. */
+export const AFTER_RESET = "/login?passwort-geaendert";
+
 export const RESET_LINK_INVALID =
   "Dieser Link gilt nicht (mehr). Bitte über „Passwort vergessen?“ einen neuen anfordern.";
 export const SECOND_FACTOR_NEEDED =

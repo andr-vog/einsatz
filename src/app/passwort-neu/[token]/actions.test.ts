@@ -36,6 +36,7 @@ vi.mock("next/server", () => ({
 import { authenticate } from "@/server/auth/login";
 import { hashPassword } from "@/server/auth/password";
 import {
+  AFTER_RESET,
   RESET_LINK_INVALID,
   requestPasswordReset,
   SECOND_FACTOR_NEEDED,
@@ -52,7 +53,6 @@ import { enrollPasskey } from "@/test/passkey";
 import { signIn } from "@/test/sign-in";
 import { enableTotp } from "@/test/totp";
 import * as actions from "./actions";
-import { AFTER_RESET } from "./actions";
 
 let db: Db;
 

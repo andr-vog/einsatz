@@ -6,16 +6,13 @@ import type { ActionResult } from "@/app/action-result";
 import {
   MAX_RESET_INPUT_LENGTH,
   passwordResetAvailable,
+  RESET_INPUT_MISSING,
+  RESET_UNAVAILABLE,
   requestPasswordReset,
 } from "@/server/auth/password-reset";
 import { passwordResetLimiter } from "@/server/auth/rate-limit-instance";
 import { getDb } from "@/server/db/pg";
 import { clientIp } from "@/server/http/client-ip";
-
-export const RESET_UNAVAILABLE =
-  "Passwort zurücksetzen per E-Mail ist hier nicht eingerichtet. Bitte wende dich an die Führung.";
-export const RESET_INPUT_MISSING =
-  "Bitte Nutzername oder E-Mail-Adresse eingeben.";
 
 /**
  * „Passwort vergessen“ (Spezifikation 26): Die Antwort sagt nie, ob es ein
