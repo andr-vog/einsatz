@@ -30,6 +30,7 @@ Ziel ist ein betriebssicherer Fork als Ersatz für EDP im Bereich Einsatztagebuc
 | 22 | UHS-Modul mit Bereichen | 19, 20 |
 | 23 | Dashboard für den ELW | 17, 18, 22 |
 | 24 | Persönliche Zugänge und Einteilung (löst 04 ab; die Rollen Mitarbeit und Einsatzleiter mobil gibt es seit Migration 092 nicht mehr) | 02, 19, 20, 22 |
+| 25 | Dunkles Design (Vorschlag) | 17, 21, 22, 23 |
 
 **Stand (07.12.2026):** Umgesetzt sind 01 bis 03, 05, 06 und 10 bis 24 (bei 23 Etappe 1 und 2; Etappe 3 entfällt), dazu „Bereiche auf der Karte“ und das ETB als PDF (`etb-exportieren.md`). Noch offen: 04 und 08 (zurückgestellt), 07 Fotos im ETB, 09 Kachel-Overlay, aus 12 die automatische Übernahme des Traccar-Geräts, aus 10 Teile von Betrieb und Netz (Proxy und Tunnel stehen als Anleitung im Testserver-Dokument, nicht im Repository), aus 20 die Punkte unter „Später“ und die Rechtsfragen beim Datenschutzbeauftragten. Ohne Nummer offen: `uploads-in-postgres.md`, `vordefinierte-karten-ebenen.md`, `vorbereitete-einheiten.md`, `reihenfolge-der-kartenzeichen-liste.md`.
 
