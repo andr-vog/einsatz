@@ -29,6 +29,10 @@ vi.mock("next/server", () => ({
 }));
 
 import {
+  RESET_INPUT_MISSING,
+  RESET_UNAVAILABLE,
+} from "@/server/auth/password-reset";
+import {
   type ActAs,
   expectBadCallsRejected,
   expectEveryActionRequiresLogin,
@@ -37,7 +41,6 @@ import { type Bad, rejects, text } from "@/test/bad-calls/bad-call";
 import { freshDb } from "@/test/db";
 import { signIn } from "@/test/sign-in";
 import * as actions from "./actions";
-import { RESET_INPUT_MISSING, RESET_UNAVAILABLE } from "./actions";
 
 let db: Db;
 
