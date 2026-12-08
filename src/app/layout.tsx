@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
-import {
-  ColorSchemeScript,
-  MantineProvider,
-  mantineHtmlProps,
-} from "@mantine/core";
+import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
 import { headers } from "next/headers";
 import { MainWindowBeacon } from "@/map/MainWindowBeacon";
 import { ActionNotifications } from "./ActionNotifications";
 import { AppFooter } from "./AppFooter";
-import { theme } from "./theme";
+import { AppMantineProvider } from "./AppMantineProvider";
+import { PrintColorScheme } from "./PrintColorScheme";
 
 export const metadata: Metadata = {
   title: "Lageführung",
@@ -27,15 +24,16 @@ export default async function RootLayout({
   return (
     <html lang="de" {...mantineHtmlProps}>
       <head>
-        <ColorSchemeScript defaultColorScheme="light" nonce={nonce} />
+        <ColorSchemeScript defaultColorScheme="auto" nonce={nonce} />
       </head>
       <body>
-        <MantineProvider theme={theme} defaultColorScheme="light">
+        <AppMantineProvider>
+          <PrintColorScheme />
           <ActionNotifications />
           <MainWindowBeacon />
           {children}
           <AppFooter />
-        </MantineProvider>
+        </AppMantineProvider>
       </body>
     </html>
   );

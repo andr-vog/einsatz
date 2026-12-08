@@ -70,7 +70,7 @@ export function JournalEntry({
         <Group gap="xs">
           <Text fw={700}>#{shownNumber(entry)}</Text>
           {entry.recordedAt && (
-            <Text size="xs" c="orange.8">
+            <Text size="xs" c="orange">
               offline erfasst {berlinTime(entry.recordedAt)}, nachgetragen
             </Text>
           )}

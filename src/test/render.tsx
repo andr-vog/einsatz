@@ -12,7 +12,7 @@ import {
 import type { ReactElement, ReactNode } from "react";
 import { vi } from "vitest";
 import { ActionNotifications } from "@/app/ActionNotifications";
-import { theme } from "@/app/theme";
+import { cssVariablesResolver, theme } from "@/app/theme";
 
 // Stub-Router, damit Client-Komponenten mit useRouter() (z. B. router.refresh) in Tests laufen.
 export const routerRefresh = vi.fn();
@@ -42,7 +42,11 @@ export function Providers({ children }: { children: ReactNode }) {
     <AppRouterContext.Provider value={stubRouter}>
       {/* env="test": keine Transitions/Portale, und Popover blenden sich nicht
           aus, weil jsdom alles mit 0×0 misst (sonst Flake unter Last). */}
-      <MantineProvider theme={testTheme} env="test">
+      <MantineProvider
+        theme={testTheme}
+        cssVariablesResolver={cssVariablesResolver}
+        env="test"
+      >
         <div data-testid="notifications">
           <ActionNotifications />
         </div>

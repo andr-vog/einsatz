@@ -35,6 +35,14 @@ describe("AppFooter", () => {
     ).toHaveAttribute("href", "/datenschutz");
   });
 
+  it("bietet auf jeder Nicht-Kartenseite den Umschalter für die Darstellung", () => {
+    usePathname.mockReturnValue("/login");
+    render(<AppFooter />);
+    expect(
+      screen.getByRole("button", { name: "Darstellung" }),
+    ).toBeInTheDocument();
+  });
+
   it("wird auf der Vollbild-Karte nicht gerendert", () => {
     usePathname.mockReturnValue("/rahmeneinsaetze/abc");
     render(<AppFooter />);

@@ -4,23 +4,12 @@
   min-height: calc(100dvh / var(--dashboard-zoom, 1));
   display: flex;
   flex-direction: column;
-  background: var(--mantine-color-gray-1);
+  background: light-dark(
+    var(--mantine-color-gray-1),
+    var(--mantine-color-dark-8)
+  );
   color: var(--mantine-color-text);
   zoom: var(--dashboard-zoom, 1);
-}
-
-/* Dunkles Design je Gerät: Mantines Farbvariablen nur hier umgestellt, damit
-   andere Fenster desselben Browsers hell bleiben. */
-.dashboard[data-dark] {
-  --mantine-color-body: var(--mantine-color-dark-7);
-  --mantine-color-text: var(--mantine-color-dark-0);
-  --mantine-color-dimmed: var(--mantine-color-dark-2);
-  --mantine-color-default: var(--mantine-color-dark-6);
-  --mantine-color-default-hover: var(--mantine-color-dark-5);
-  --mantine-color-default-color: var(--mantine-color-dark-0);
-  --mantine-color-default-border: var(--mantine-color-dark-4);
-  background: var(--mantine-color-dark-8);
-  color-scheme: dark;
 }
 
 .dashboard__head {

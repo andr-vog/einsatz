@@ -247,7 +247,7 @@ function Tile({
   const content = (
     <Card withBorder padding="lg" mih={120} h="100%">
       <Stack gap={6}>
-        <Text c="red.7">{icon}</Text>
+        <Text c="red">{icon}</Text>
         <Text fw={700} size="lg">
           {title}
         </Text>
@@ -302,7 +302,7 @@ function RunningGroup({
               <Group gap="xs" wrap="nowrap">
                 <ExerciseBadge exercise={o.exercise} />
                 {o.kind === "single" && (
-                  <Text size="xs" fw={700} c="blue.7" tt="uppercase">
+                  <Text size="xs" fw={700} c="blue" tt="uppercase">
                     Einzeleinsatz
                   </Text>
                 )}

@@ -16,7 +16,11 @@ import {
   type DashboardViewProps,
 } from "./DashboardView";
 import { dashboardData, NOW } from "./data.fixtures";
-import { readDeviceSettings, writeDeviceSettings } from "./device-settings";
+import {
+  readDeviceSettings,
+  STORAGE_KEY,
+  writeDeviceSettings,
+} from "./device-settings";
 import { STANDARD_LAYOUT } from "./layout";
 
 const STANDARD: DashboardChoice = {
@@ -107,7 +111,7 @@ describe("DashboardView", () => {
   });
 
   it("shows the dashboard this device chose and remembers a new choice", async () => {
-    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100, dark: false });
+    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100 });
     show();
     expect(regions()).toEqual(["Uhr"]);
 
@@ -121,7 +125,7 @@ describe("DashboardView", () => {
   });
 
   it("falls back to Standard when the chosen dashboard is gone", () => {
-    writeDeviceSettings({ dashboardId: "weg", zoom: 100, dark: false });
+    writeDeviceSettings({ dashboardId: "weg", zoom: 100 });
     show();
     expect(regions()).toHaveLength(6);
   });
@@ -154,20 +158,43 @@ describe("DashboardView", () => {
     expect(regions()).toHaveLength(6);
   });
 
-  it("remembers zoom and dark design per device", async () => {
+  it("remembers the zoom per device", async () => {
     const { container } = show();
     await userEvent.click(screen.getByRole("button", { name: "Zoom" }));
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "150 %" }),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Dunkles Design" }),
-    );
 
     const root = container.querySelector(".dashboard") as HTMLElement;
     expect(root.style.getPropertyValue("--dashboard-zoom")).toBe("1.5");
-    expect(root).toHaveAttribute("data-dark");
-    expect(readDeviceSettings()).toMatchObject({ zoom: 150, dark: true });
+    expect(readDeviceSettings()).toMatchObject({ zoom: 150 });
+  });
+
+  it("offers the app's Darstellung instead of its own dark switch", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Darstellung" }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Dunkel" }),
+    );
+
+    expect(document.documentElement).toHaveAttribute(
+      "data-mantine-color-scheme",
+      "dark",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Dunkles Design" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("takes over the old dark switch of the device once", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ dashboardId: null, zoom: 100, dark: true }),
+    );
+    show();
+
+    expect(localStorage.getItem("mantine-color-scheme-value")).toBe("dark");
+    expect(localStorage.getItem(STORAGE_KEY)).not.toContain("dark");
   });
 
   it("offers no editing to a Führungsassistenz", () => {
@@ -181,7 +208,7 @@ describe("DashboardView", () => {
   });
 
   it("adds a Baustein, renames and saves the dashboard", async () => {
-    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100, dark: false });
+    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100 });
     const { onSave } = show();
     await userEvent.click(
       screen.getByRole("button", { name: "Dashboard bearbeiten" }),
@@ -210,7 +237,7 @@ describe("DashboardView", () => {
   });
 
   it("removes and sets up a Baustein while editing, and cancels without saving", async () => {
-    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100, dark: false });
+    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100 });
     const { onSave } = show();
     await userEvent.click(
       screen.getByRole("button", { name: "Dashboard bearbeiten" }),
@@ -264,7 +291,7 @@ describe("DashboardView", () => {
   });
 
   it("deletes a dashboard after asking and falls back to Standard", async () => {
-    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100, dark: false });
+    writeDeviceSettings({ dashboardId: "d-uhr", zoom: 100 });
     const { onDelete } = show();
     await userEvent.click(
       screen.getByRole("button", { name: "Dashboard bearbeiten" }),

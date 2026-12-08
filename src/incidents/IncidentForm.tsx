@@ -314,7 +314,7 @@ export function IncidentForm({
           </Text>
         )}
         {locateHint && (
-          <Text size="sm" c="orange.8" role="status">
+          <Text size="sm" c="orange" role="status">
             {locateHint}
           </Text>
         )}

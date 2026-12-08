@@ -186,7 +186,7 @@ function ExtraFieldRow({
 }) {
   const name = field.label.trim() || "Neues Feld";
   return (
-    <Paper withBorder p="sm" bg="var(--mantine-color-gray-0)">
+    <Paper withBorder p="sm" bg="var(--mantine-color-default-hover)">
       <Stack gap="xs">
         <Group align="flex-end">
           <TextInput

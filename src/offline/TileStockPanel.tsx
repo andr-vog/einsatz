@@ -164,7 +164,7 @@ export function TileStockPanel({
       )}
 
       {state.step === "error" && (
-        <Text size="sm" c="red.8">
+        <Text size="sm" c="red">
           {state.message}
         </Text>
       )}

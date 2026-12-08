@@ -321,7 +321,7 @@ function ItemRow({
   const name = item.label || known?.label || "Feld";
 
   return (
-    <Paper withBorder p="sm" bg="var(--mantine-color-gray-0)">
+    <Paper withBorder p="sm" bg="var(--mantine-color-default-hover)">
       <Stack gap="xs">
         <Group gap="xs">
           <Badge

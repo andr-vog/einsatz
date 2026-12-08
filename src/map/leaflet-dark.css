@@ -1,0 +1,46 @@
+/* Dunkles Design (Spezifikation 25): Die Karte selbst bleibt hell, Leaflets
+   Bedienelemente und Popups folgen dem Farbschema der App. Ohne das stünde
+   Mantines heller Text des dunklen Schemas auf Leaflets weißen Kästen. */
+
+[data-mantine-color-scheme="dark"] .leaflet-popup-content-wrapper,
+[data-mantine-color-scheme="dark"] .leaflet-popup-tip,
+[data-mantine-color-scheme="dark"] .leaflet-control-layers-expanded {
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+}
+
+[data-mantine-color-scheme="dark"]
+  .leaflet-container
+  a.leaflet-popup-close-button {
+  color: var(--mantine-color-dimmed);
+}
+
+[data-mantine-color-scheme="dark"] .leaflet-bar a {
+  background-color: var(--mantine-color-default);
+  border-bottom-color: var(--mantine-color-default-border);
+  color: var(--mantine-color-text);
+}
+
+[data-mantine-color-scheme="dark"] .leaflet-bar a:hover,
+[data-mantine-color-scheme="dark"] .leaflet-bar a:focus {
+  background-color: var(--mantine-color-default-hover);
+}
+
+[data-mantine-color-scheme="dark"] .leaflet-bar a.leaflet-disabled {
+  background-color: var(--mantine-color-default);
+  color: var(--mantine-color-dimmed);
+}
+
+[data-mantine-color-scheme="dark"]
+  .leaflet-container
+  .leaflet-control-attribution {
+  background: rgb(36 36 36 / 0.8);
+  color: var(--mantine-color-dimmed);
+}
+
+[data-mantine-color-scheme="dark"]
+  .leaflet-container
+  .leaflet-control-attribution
+  a {
+  color: var(--mantine-color-anchor);
+}

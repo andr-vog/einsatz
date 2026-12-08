@@ -18,6 +18,7 @@ import { IconLayoutDashboard, IconMap } from "@tabler/icons-react";
 import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { ColorSchemeMenuItems } from "@/app/ColorSchemeControl";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { IconButton } from "@/app/IconButton";
 import { OpenServiceConfirmation } from "@/app/rahmeneinsaetze/FrameOperationLifecycleActions";
@@ -241,6 +242,8 @@ export function LageansichtShell({
         <Menu.Item component={Link} href="/uebersicht">
           Zur Lageführung
         </Menu.Item>
+        <Menu.Divider />
+        <ColorSchemeMenuItems />
       </Menu.Dropdown>
     </Menu>
   );

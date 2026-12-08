@@ -58,7 +58,7 @@ export function QueuedJournalEntry({
       </Text>
       {refused && (
         <>
-          <Text size="sm" c="red.8" mt="xs">
+          <Text size="sm" c="red" mt="xs">
             {entry.error}
           </Text>
           <Group gap="xs" mt="xs">

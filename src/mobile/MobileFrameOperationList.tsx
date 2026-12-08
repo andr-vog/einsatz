@@ -52,7 +52,7 @@ export function MobileFrameOperationList({
           >
             <Stack gap={4}>
               <Group justify="space-between" wrap="nowrap" align="flex-start">
-                <Text size="xl" fw={700} c="dark.9">
+                <Text size="xl" fw={700}>
                   {op.name}
                 </Text>
                 <ExerciseBadge exercise={op.exercise} />
@@ -62,13 +62,13 @@ export function MobileFrameOperationList({
                   </Badge>
                 )}
               </Group>
-              <Text size="lg" c="dark.7">
+              <Text size="lg">
                 {op.closedAt
                   ? `abgeschlossen ${formatBerlinShort(op.closedAt)}`
                   : `seit ${formatBerlinShort(op.startedAt)}`}
               </Text>
               {!op.closedAt && (
-                <Text size="lg" fw={600} c="dark.9">
+                <Text size="lg" fw={600}>
                   {openIncidentsText(op.openIncidents)}
                 </Text>
               )}
@@ -84,7 +84,7 @@ export function MobileFrameOperationList({
         >
           {home.label}
         </Button>
-        <Text size="sm" c="dark.6">
+        <Text size="sm" c="dimmed">
           Angemeldet als {username}.
         </Text>
         <form action={logout}>
