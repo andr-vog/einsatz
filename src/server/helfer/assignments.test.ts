@@ -260,6 +260,78 @@ describe("assign", () => {
   });
 });
 
+describe("assign in two Rahmeneinsätze", () => {
+  async function twoOperations(db: Db) {
+    const first = await setup(db);
+    const other = await createFrameOperation(db, { name: "Weinfest" });
+    const station = await createStation(db, {
+      frameOperationId: other.id,
+      name: "UHS Kelter",
+      kind: "uhs",
+      author: "chef",
+    });
+    const inOther = {
+      target: { place: "stelle", stationId: station.id },
+      function: "uhs-helfer",
+    };
+    return { ...first, other, inOther };
+  }
+
+  it("refuses a person assigned in another open Rahmeneinsatz, naming it", async () => {
+    const db = await freshDb();
+    const { op, vico, rtw, other, inOther } = await twoOperations(db);
+    await assign(db, op.id, { userId: vico, ...onVehicle(rtw.id) }, "chef");
+
+    await expect(
+      assign(db, other.id, { userId: vico, ...inOther }, "chef"),
+    ).rejects.toThrow(
+      "Vico Vogelgesang (STM) ist bereits in „Stadtlauf“ eingeteilt. Erst dort die Einteilung beenden.",
+    );
+
+    await endAssignment(db, op.id, vico, "chef");
+    await assign(db, other.id, { userId: vico, ...inOther }, "chef");
+    expect(
+      (await assignmentBoard(db, other.id)).stations[0].people,
+    ).toMatchObject([{ displayName: "Vico Vogelgesang (STM)" }]);
+  });
+
+  it("assigns the person again once the other Rahmeneinsatz is closed", async () => {
+    const db = await freshDb();
+    const { op, vico, rtw, other, inOther } = await twoOperations(db);
+    await assign(db, op.id, { userId: vico, ...onVehicle(rtw.id) }, "chef");
+    await closeFrameOperation(db, op.id, "chef");
+
+    await expect(
+      assign(db, other.id, { userId: vico, ...inOther }, "chef"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("assigns in only one of two Rahmeneinsätze trying at the same time", async () => {
+    const db = await freshDb();
+    const { op, vico, rtw, other, inOther } = await twoOperations(db);
+    const results = await Promise.allSettled([
+      assign(db, op.id, { userId: vico, ...onVehicle(rtw.id) }, "chef"),
+      assign(db, other.id, { userId: vico, ...inOther }, "chef"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("is held by the database too: one open Einteilung per person", async () => {
+    const db = await freshDb();
+    const { op, vico, rtw, other } = await twoOperations(db);
+    await assign(db, op.id, { userId: vico, ...onVehicle(rtw.id) }, "chef");
+    await expect(
+      db.query(
+        `INSERT INTO assignments (id, frame_operation_id, user_id, place,
+           function, strength, started_by)
+         VALUES (gen_random_uuid(), $1, $2, 'fuehrung', 'fuehrungsassistenz',
+                 'UF', 'chef')`,
+        [other.id, vico],
+      ),
+    ).rejects.toThrow("bereits in „Stadtlauf“ eingeteilt");
+  });
+});
+
 describe("Besatzung", () => {
   it("stays as set by hand until taken from the Einteilung again", async () => {
     const db = await freshDb();

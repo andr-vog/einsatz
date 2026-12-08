@@ -361,6 +361,18 @@ export async function assign(
         `${functionLabel(input.function)} passt nicht zu ${place.label}.`,
       );
     }
+    // Eine Person ist höchstens in einem offenen Rahmeneinsatz eingeteilt
+    // (Andreas, 08.12.2026); die Datenbank hält das auch (Migration 095).
+    const elsewhere = await assignedElsewhere(
+      tx,
+      frameOperationId,
+      input.userId,
+    );
+    if (elsewhere) {
+      throw new ValidationError(
+        `${name} ist bereits in „${elsewhere}“ eingeteilt. Erst dort die Einteilung beenden.`,
+      );
+    }
     const previous = await openAssignmentOf(tx, frameOperationId, input.userId);
     if (
       previous &&
@@ -416,6 +428,23 @@ export async function assign(
     if (input.target.place === "fahrzeug") vehicles.add(input.target.vehicleId);
     for (const id of vehicles) await followAssignments(tx, id, actor);
   });
+}
+
+/** Der andere offene Rahmeneinsatz, in dem die Person eingeteilt ist. */
+async function assignedElsewhere(
+  tx: Queryable,
+  frameOperationId: string,
+  userId: string,
+): Promise<string | null> {
+  const { rows } = await tx.query<{ name: string }>(
+    `SELECT f.name FROM assignments a
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+      WHERE a.user_id = $2 AND a.ended_at IS NULL
+        AND a.frame_operation_id <> $1 AND f.status <> 'closed'
+      LIMIT 1`,
+    [frameOperationId, userId],
+  );
+  return rows[0]?.name ?? null;
 }
 
 async function endRow(tx: Queryable, id: string, actor: string) {

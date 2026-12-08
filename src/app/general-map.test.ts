@@ -86,10 +86,7 @@ describe("loadGeneralMap", () => {
 
     const props = await start();
 
-    expect(props.running.map((o) => o.name)).toEqual([
-      expect.stringMatching(/^Anderswo /),
-      "Brand",
-    ]);
+    expect(props.running.map((o) => o.name)).toEqual(["Brand"]);
     expect(props.hasAdminNotices).toBe(false);
     expect(props.newIncident).toBeNull();
   });

@@ -646,6 +646,8 @@ function DeployForm({
           ]
             .filter(Boolean)
             .join(" · "),
+          // Nur in einem offenen Rahmeneinsatz zugleich: erst dort herauslösen.
+          disabled: v.deployedIn.length > 0,
         }))}
         value={chosen}
         onChange={setChosen}

@@ -98,7 +98,7 @@ describe("Übersicht", () => {
     await assignAsAssistant(db, mine.id, me!.id);
 
     expect(await start()).toEqual({
-      names: [expect.stringMatching(/^Anderswo /), "Brand"],
+      names: ["Brand"],
       canLead: false,
       isAdmin: false,
       adminNotices: null,

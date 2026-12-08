@@ -63,12 +63,21 @@ export async function signInWithSecondFactor(
   });
 }
 
-/** Teilt einen Helfer in die Führung des Rahmeneinsatzes ein, als Führungsassistenz. */
+/**
+ * Teilt einen Helfer in die Führung des Rahmeneinsatzes ein, als
+ * Führungsassistenz. Eine Einteilung in einem anderen Rahmeneinsatz endet
+ * vorher: Eine Person ist nur in einem offenen Rahmeneinsatz eingeteilt.
+ */
 export async function assignAsAssistant(
   db: Db,
   frameOperationId: string,
   userId: string,
 ): Promise<void> {
+  await db.query(
+    `UPDATE assignments SET ended_at = clock_timestamp(), ended_by = 'lead'
+      WHERE user_id = $1 AND frame_operation_id <> $2 AND ended_at IS NULL`,
+    [userId, frameOperationId],
+  );
   await assign(
     db,
     frameOperationId,

@@ -150,6 +150,10 @@ describe("GET /rahmeneinsaetze/[id]/patienten/[nr]/pdf", () => {
     const op = await archived(true, (id) =>
       assignAsAssistant(db(), id, me?.id as string),
     );
+    // Mit dem Abschluss endet die Einteilung; in der vollen Anwendung bleibt
+    // sie, wer anderswo eingeteilt ist.
+    const elsewhere = await createFrameOperation(db(), { name: "Anderswo" });
+    await assignAsAssistant(db(), elsewhere.id, me?.id as string);
     await expect(get(op.id)).rejects.toMatchObject({
       redirectTo: "/uebersicht",
     });
