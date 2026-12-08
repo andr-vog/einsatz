@@ -428,8 +428,8 @@ describe("VehiclePanel", () => {
     expect(within(row("RK 85/1")).queryByText("Fremd")).toBeNull();
   });
 
-  it("marks a vehicle deployed in another open Rahmeneinsatz, and still deploys it", async () => {
-    const props = setup();
+  it("shows a vehicle deployed in another open Rahmeneinsatz, but does not offer it", async () => {
+    setup();
     await userEvent.click(
       screen.getByRole("button", { name: "Fahrzeug einsetzen" }),
     );
@@ -439,8 +439,7 @@ describe("VehiclePanel", () => {
         name: "RK 87/1 · KTW · eingesetzt in Marathon",
       }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Einsetzen" }));
-    expect(props.onDeploy).toHaveBeenCalledWith("v10");
+    expect(screen.getByRole("button", { name: "Einsetzen" })).toBeDisabled();
   });
 
   it("releases a vehicle after asking", async () => {

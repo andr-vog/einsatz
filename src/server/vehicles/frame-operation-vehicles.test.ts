@@ -146,23 +146,88 @@ describe("deployVehicle", () => {
     });
   });
 
-  it("deploys a vehicle at most once per Rahmeneinsatz, but in several Rahmeneinsätze", async () => {
+  it("deploys a vehicle in one open Rahmeneinsatz at a time, naming where it is", async () => {
     const db = await freshDb();
     const { op, rtw } = await setUp(db);
     const other = await insertFrameOperation(db, {
-      name: "B",
+      name: "Marathon",
       description: null,
     });
     const deploy = (frameOperationId: string) =>
       deployVehicle(db, { frameOperationId, vehicleId: rtw.id, actor: "anna" });
 
-    await deploy(op.id);
+    const first = await deploy(op.id);
     await expect(deploy(op.id)).rejects.toThrow(
       "Das Fahrzeug „RK 83/1“ ist bereits eingesetzt.",
     );
+    await expect(deploy(other.id)).rejects.toThrow(
+      "Das Fahrzeug „RK 83/1“ ist bereits in „Lage“ eingesetzt. Erst dort herauslösen.",
+    );
+
+    await releaseVehicle(db, { id: first.id, actor: "anna" });
     await expect(deploy(other.id)).resolves.toMatchObject({
       frameOperationId: other.id,
     });
+  });
+
+  it("deploys a vehicle again once its Rahmeneinsatz is closed", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    const other = await insertFrameOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    await deployVehicle(db, {
+      frameOperationId: op.id,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+    await setFrameOperationStatus(db, op.id, "closed");
+
+    await expect(
+      deployVehicle(db, {
+        frameOperationId: other.id,
+        vehicleId: rtw.id,
+        actor: "anna",
+      }),
+    ).resolves.toMatchObject({ frameOperationId: other.id });
+  });
+
+  it("deploys a vehicle in only one of two Rahmeneinsätze trying at the same time", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    const other = await insertFrameOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    const results = await Promise.allSettled(
+      [op.id, other.id].map((frameOperationId) =>
+        deployVehicle(db, { frameOperationId, vehicleId: rtw.id, actor: "a" }),
+      ),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("is held by the database too: a vehicle is open in one Rahmeneinsatz only", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    const other = await insertFrameOperation(db, {
+      name: "Marathon",
+      description: null,
+    });
+    await deployVehicle(db, {
+      frameOperationId: op.id,
+      vehicleId: rtw.id,
+      actor: "anna",
+    });
+    await expect(
+      db.query(
+        `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id,
+           call_sign, vehicle_type, leaders, sub_leaders, crew)
+         VALUES (gen_random_uuid(), $1, $2, 'RK 83/1', 'RTW', 0, 1, 2)`,
+        [other.id, rtw.id],
+      ),
+    ).rejects.toThrow("bereits in „Lage“ eingesetzt");
   });
 
   it("deploys a vehicle once even when two try at the same time", async () => {
@@ -409,9 +474,21 @@ describe("listFrameOperationVehicles", () => {
       vehicleId: rtw.id,
       actor: "a",
     });
+    const elsewhere = await createVehicle(
+      db,
+      {
+        callSign: "RK 86/1",
+        vehicleType: "KTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 0, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
     await deployVehicle(db, {
       frameOperationId: other.id,
-      vehicleId: rtw.id,
+      vehicleId: elsewhere.id,
       actor: "a",
     });
     expect(

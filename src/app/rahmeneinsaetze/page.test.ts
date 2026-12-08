@@ -128,7 +128,7 @@ describe("FrameOperationsPage", () => {
     await assignAsAssistant(db, a.id, me!.id);
 
     expect(await overview()).toEqual({
-      names: [expect.stringMatching(/^Anderswo /), "A"],
+      names: ["A"],
       canLead: false,
     });
   });

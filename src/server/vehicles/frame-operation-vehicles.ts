@@ -261,6 +261,21 @@ export async function deployIn(
     [input.frameOperationId, input.vehicleId],
   );
   if (taken[0]) throw alreadyDeployed(vehicle.call_sign);
+  // Ein Fahrzeug ist höchstens in einem offenen Rahmeneinsatz eingesetzt
+  // (Andreas, 08.12.2026); die Datenbank hält das auch (Migration 095).
+  const { rows: elsewhere } = await tx.query<{ name: string }>(
+    `SELECT o.name FROM frame_operation_vehicles e
+       JOIN frame_operations o ON o.id = e.frame_operation_id
+      WHERE e.vehicle_id = $2 AND e.released_at IS NULL
+        AND e.frame_operation_id <> $1 AND o.status <> 'closed'
+      LIMIT 1`,
+    [input.frameOperationId, input.vehicleId],
+  );
+  if (elsewhere[0]) {
+    throw new ValidationError(
+      `Das Fahrzeug „${vehicle.call_sign}“ ist bereits in „${elsewhere[0].name}“ eingesetzt. Erst dort herauslösen.`,
+    );
+  }
   const { rows } = await tx.query<Row>(
     `INSERT INTO frame_operation_vehicles (id, frame_operation_id, vehicle_id, call_sign,
        vehicle_type, organizational_unit_name, composition, leaders,
