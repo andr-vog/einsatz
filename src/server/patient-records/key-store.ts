@@ -35,7 +35,9 @@ const KEY_FILE = /^([1-9][0-9]*)\.key$/;
 /** Das Verzeichnis der Schlüsseldateien: `PATIENT_KEY_DIR`, sonst `data/patient-keys`. */
 export function patientKeyDir(): string {
   return (
-    process.env.PATIENT_KEY_DIR || join(process.cwd(), "data", "patient-keys")
+    process.env.PATIENT_KEY_DIR ||
+    // Laufzeitpfad: Turbopack soll ihn nicht verfolgen (s. image-storage.ts).
+    join(/* turbopackIgnore: true */ process.cwd(), "data", "patient-keys")
   );
 }
 

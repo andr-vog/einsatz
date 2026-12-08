@@ -11,8 +11,11 @@ import type { UploadKind } from "./image-upload";
  * Wurzelverzeichnis der Uploads. In Produktion das gemountete Docker-Volume
  * (per UPLOADS_DIR), im Dev ein lokales Verzeichnis. Die DB hält nur die Referenz.
  */
+// Laufzeitpfad außerhalb des Codes: Turbopack soll ihn nicht verfolgen,
+// sonst nimmt es das ganze Projekt in die Server-Ausgabe auf.
 const uploadsDir = (): string =>
-  process.env.UPLOADS_DIR ?? join(process.cwd(), "data", "uploads");
+  process.env.UPLOADS_DIR ??
+  join(/* turbopackIgnore: true */ process.cwd(), "data", "uploads");
 
 /** Längste Kante des gespeicherten Overlays; darüber wird verkleinert (fürs Feld). */
 const MAX_EDGE_PX = 3000;
