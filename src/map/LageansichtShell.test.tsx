@@ -301,6 +301,9 @@ describe("LageansichtShell", () => {
         "Technisches Protokoll",
         "Zur allgemeinen Lagekarte",
         "Zur Lageführung",
+        "Automatisch",
+        "Hell",
+        "Dunkel",
       ]);
     });
 
@@ -328,6 +331,9 @@ describe("LageansichtShell", () => {
         "Technisches Protokoll",
         "Zur allgemeinen Lagekarte",
         "Zur Lageführung",
+        "Automatisch",
+        "Hell",
+        "Dunkel",
       ]);
     });
 

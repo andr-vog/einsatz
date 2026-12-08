@@ -201,7 +201,7 @@ export function PushSettings(props: PushSettingsProps) {
           </Text>
         )}
         {notice && (
-          <Text size="sm" c="green.8" role="status">
+          <Text size="sm" c="green" role="status">
             {notice}
           </Text>
         )}

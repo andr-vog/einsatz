@@ -144,7 +144,7 @@ function OnRequest<T extends What3WordsResult | NearestAddressResult>({
         </Text>
       )}
       {answer && "error" in answer && (
-        <Text size="xs" c="orange.8" role="status">
+        <Text size="xs" c="orange" role="status">
           {answer.error}
         </Text>
       )}

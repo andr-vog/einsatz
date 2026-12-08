@@ -82,7 +82,7 @@ export function MobileSituationView({
       >
         <Stack gap="xs">
           <Group gap="xs" wrap="nowrap">
-            <Text size="lg" fw={700} c="dark.9" truncate>
+            <Text size="lg" fw={700} truncate>
               {name}
             </Text>
             <ExerciseBadge exercise={exercise} />
@@ -93,12 +93,12 @@ export function MobileSituationView({
             )}
           </Group>
           {patients && (
-            <Text fw={600} c="dark.9">
+            <Text fw={600}>
               {`Patienten: ${patients.open} in Versorgung, ${patients.total} gesamt`}
             </Text>
           )}
           {uhs.map((u) => (
-            <Text key={u.name} c="dark.9" truncate>
+            <Text key={u.name} truncate>
               {`${u.name}: ${uhsSummary(u)}`}
             </Text>
           ))}
@@ -178,19 +178,19 @@ function Incidents({ incidents }: { incidents: MobileIncident[] }) {
                 </Badge>
               )}
             </Group>
-            <Text size="lg" fw={700} c="dark.9">
+            <Text size="lg" fw={700}>
               {incident.title}
             </Text>
             {incident.address && <Text size="lg">{incident.address}</Text>}
             {incident.sectionName && (
-              <Text c="dark.7">Abschnitt {incident.sectionName}</Text>
+              <Text>Abschnitt {incident.sectionName}</Text>
             )}
-            <Text c="dark.7">
+            <Text>
               {incident.callSigns.length > 0
                 ? incident.callSigns.join(", ")
                 : "Kein Fahrzeug zugewiesen"}
             </Text>
-            <Text size="sm" c="dark.6">
+            <Text size="sm" c="dimmed">
               seit {formatBerlinShort(incident.openedAt)}
             </Text>
           </Stack>
@@ -238,14 +238,14 @@ function Forces({ situation }: { situation: MobileSituation }) {
               {totalPersonsOf(strength)} Personen
             </Text>
             {strength.oldestReportedAt && (
-              <Text c={stale ? "red.8" : "dark.7"} fw={stale ? 700 : 400}>
+              <Text c={stale ? "red" : undefined} fw={stale ? 700 : 400}>
                 älteste Meldung {berlinTimeOfDay(strength.oldestReportedAt)}
                 {stale ? " – veraltet" : ""}
               </Text>
             )}
           </>
         ) : (
-          <Text c="dark.7">Keine Stärkemeldung.</Text>
+          <Text>Keine Stärkemeldung.</Text>
         )}
       </Stack>
     </Stack>

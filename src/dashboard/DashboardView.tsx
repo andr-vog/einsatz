@@ -12,19 +12,19 @@ import {
   Text,
   TextInput,
   Tooltip,
+  useMantineColorScheme,
 } from "@mantine/core";
 import {
   IconCopy,
   IconMaximize,
-  IconMoon,
   IconPencil,
   IconPlus,
-  IconSun,
   IconZoomIn,
 } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/app/action-result";
+import { ColorSchemeControl } from "@/app/ColorSchemeControl";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { useActionRunner } from "@/app/useActionRunner";
@@ -38,7 +38,11 @@ import { berlinTimeOfDay } from "@/strength/strength";
 import { DashboardGrid } from "./DashboardGrid";
 import { WidgetContent } from "./DashboardWidgets";
 import type { DashboardData } from "./data";
-import { useDeviceSettings, ZOOM_STEPS } from "./device-settings";
+import {
+  takeLegacyDark,
+  useDeviceSettings,
+  ZOOM_STEPS,
+} from "./device-settings";
 import {
   addWidget,
   type DashboardLayout,
@@ -123,6 +127,11 @@ export function DashboardView({
   const router = useRouter();
   const frameOperationId = data.frameOperation.id;
   const [settings, changeSettings] = useDeviceSettings();
+  // Der alte Dunkel-Schalter des Dashboards gilt jetzt für die ganze App.
+  const { setColorScheme } = useMantineColorScheme();
+  useEffect(() => {
+    if (takeLegacyDark()) setColorScheme("dark");
+  }, [setColorScheme]);
   const now = useNow(clock);
   useScreenWakeLock();
 
@@ -203,7 +212,6 @@ export function DashboardView({
     <div
       ref={root}
       className={`dashboard${online ? "" : " dashboard--stale"}`}
-      data-dark={settings.dark ? "" : undefined}
       style={{ "--dashboard-zoom": settings.zoom / 100 } as CSSProperties}
     >
       <header className="dashboard__head">
@@ -337,13 +345,7 @@ export function DashboardView({
                 ))}
               </Menu.Dropdown>
             </Menu>
-            <ActionIcon
-              variant="default"
-              aria-label={settings.dark ? "Helles Design" : "Dunkles Design"}
-              onClick={() => changeSettings({ dark: !settings.dark })}
-            >
-              {settings.dark ? <IconSun size={16} /> : <IconMoon size={16} />}
-            </ActionIcon>
+            <ColorSchemeControl size="md" />
             <ActionIcon
               variant="default"
               aria-label="Vollbild"

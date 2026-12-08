@@ -157,7 +157,7 @@ export function SearchBar({
                   </Button>
                 )}
                 {what3words.hint && (
-                  <Text size="sm" c="orange.8">
+                  <Text size="sm" c="orange">
                     {what3words.hint}
                   </Text>
                 )}

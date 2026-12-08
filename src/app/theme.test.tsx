@@ -1,6 +1,7 @@
-import { Modal } from "@mantine/core";
+import { DEFAULT_THEME, Modal, mergeMantineTheme } from "@mantine/core";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@/test/render";
+import { cssVariablesResolver, theme } from "./theme";
 
 function renderModal() {
   render(
@@ -33,4 +34,18 @@ describe("theme", () => {
 
     expect(header).toHaveStyle({ alignItems: "flex-start" });
   });
+});
+
+describe("cssVariablesResolver", () => {
+  it.each(["red", "orange", "green", "blue"])(
+    "setzt %s als Text im hellen Schema dunkel genug",
+    (color) => {
+      const { light } = cssVariablesResolver(
+        mergeMantineTheme(DEFAULT_THEME, theme),
+      );
+      expect(light[`--mantine-color-${color}-text`]).toBe(
+        `var(--mantine-color-${color}-8)`,
+      );
+    },
+  );
 });

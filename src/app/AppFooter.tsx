@@ -2,13 +2,14 @@
 
 import { Anchor, Group } from "@mantine/core";
 import { usePathname } from "next/navigation";
+import { ColorSchemeControl } from "./ColorSchemeControl";
 
 // Die Vollbild-Kartenseiten (Lageansicht /rahmeneinsaetze/<id>, Ansichtslink
 // /view/<token>) füllen die volle Höhe; ein
 // Footer darunter würde die Seite unnötig verlängern. Dort erscheinen Impressum
 // und Datenschutz stattdessen in der Karten-Attribution (siehe leaflet-adapter).
 // Auf allen übrigen Seiten (Login, Einsatzübersicht, Konto …) bleibt der Footer
-// sichtbar.
+// sichtbar, mit dem Umschalter für die Darstellung (Spezifikation 25).
 export function isFullscreenMapPath(pathname: string | null): boolean {
   if (!pathname) return false;
   return (
@@ -33,6 +34,7 @@ export function AppFooter() {
       <Anchor href="/datenschutz" size="xs" c="dimmed">
         Datenschutzerklärung
       </Anchor>
+      <ColorSchemeControl size="sm" />
     </Group>
   );
 }

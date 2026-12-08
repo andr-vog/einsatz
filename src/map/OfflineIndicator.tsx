@@ -101,7 +101,7 @@ export function OfflineIndicator({
             </Text>
           )}
           {refused > 0 && (
-            <Text size="sm" c="red.8">
+            <Text size="sm" c="red">
               {entries(refused)} hat der Server abgewiesen. Sie stehen rot im
               ETB; dort lässt sich ihr Text kopieren.
             </Text>

@@ -1,4 +1,8 @@
-import { createTheme, type MantineColorsTuple } from "@mantine/core";
+import {
+  type CSSVariablesResolver,
+  createTheme,
+  type MantineColorsTuple,
+} from "@mantine/core";
 
 // DRK-Rot als Akzentfarbe (unabhängig von den Organisationsfarben der taktischen Zeichen).
 const drk: MantineColorsTuple = [
@@ -39,4 +43,23 @@ export const theme = createTheme({
       },
     },
   },
+});
+
+/** Farben, die als Text (`c="red"`) Warnungen und Hinweise tragen. */
+const TEXT_COLORS = ["red", "orange", "green", "blue"] as const;
+
+/**
+ * Text in Signalfarben muss auf beiden Hintergründen lesbar sein
+ * (Spezifikation 25, WCAG AA): hell die dunkle Stufe 8 statt Mantines Stufe 6.
+ * Dunkel nimmt Mantine ohnehin die helle Stufe 4.
+ */
+export const cssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: Object.fromEntries(
+    TEXT_COLORS.map((color) => [
+      `--mantine-color-${color}-text`,
+      `var(--mantine-color-${color}-8)`,
+    ]),
+  ),
+  dark: {},
 });
