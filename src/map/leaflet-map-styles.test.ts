@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { mountPlainLeafletMap } from "./leaflet-map.fixtures";
-import { addMapStyles, MAP_STYLE_STORAGE_KEY } from "./leaflet-map-styles";
+import {
+  addMapStyles,
+  MAP_DIMMED_STORAGE_KEY,
+  MAP_STYLE_STORAGE_KEY,
+} from "./leaflet-map-styles";
 
 const TILE_URL = "/kacheln/{source}/{z}/{x}/{y}.png";
 
@@ -35,7 +39,7 @@ it("shows basemap.de by default and credits BKG under CC BY 4.0", () => {
   );
 });
 
-it("offers Karte, Gelände and Luftbild to choose from", () => {
+it("offers Karte, Karte grau, Gelände and Luftbild to choose from", () => {
   const { map, container } = mountPlainLeafletMap();
 
   addMapStyles(map, TILE_URL);
@@ -43,7 +47,7 @@ it("offers Karte, Gelände and Luftbild to choose from", () => {
   const labels = [
     ...container.querySelectorAll(".leaflet-control-layers-base label"),
   ].map((node) => node.textContent?.trim());
-  expect(labels).toEqual(["Karte", "Gelände", "Luftbild (BW)"]);
+  expect(labels).toEqual(["Karte", "Karte grau", "Gelände", "Luftbild (BW)"]);
 });
 
 it("lays the relief over the map for Gelände", () => {
@@ -55,6 +59,47 @@ it("lays the relief over the map for Gelände", () => {
   expect(tileSources(container)).toEqual(new Set(["basemap", "relief"]));
   const relief = container.querySelector(".kachel-multiply");
   expect(relief).not.toBeNull();
+});
+
+it("shows basemap.de in shades of grey for Karte grau and remembers it", () => {
+  const { map, container } = mountPlainLeafletMap();
+  addMapStyles(map, TILE_URL);
+
+  styleRadio(container, "Karte grau").click();
+
+  expect(tileSources(container)).toEqual(new Set(["basemap-grau"]));
+  expect(localStorage.getItem(MAP_STYLE_STORAGE_KEY)).toBe("grau");
+  const credit = container.querySelector(".leaflet-control-attribution");
+  expect(credit?.textContent).toMatch(/BKG/);
+});
+
+const dimCheckbox = (container: HTMLElement) => {
+  const entry = [
+    ...container.querySelectorAll(".leaflet-control-layers-overlays label"),
+  ].find((node) => node.textContent?.trim() === "Karte gedimmt");
+  const box = entry?.querySelector("input");
+  if (!box) throw new Error("Kein Schalter „Karte gedimmt“");
+  return box;
+};
+
+it("dims the tiles, not the symbols, with Karte gedimmt and remembers it", () => {
+  const first = mountPlainLeafletMap();
+  addMapStyles(first.map, TILE_URL);
+  expect(first.container).not.toHaveClass("karte-gedimmt");
+
+  dimCheckbox(first.container).click();
+
+  expect(first.container).toHaveClass("karte-gedimmt");
+  expect(localStorage.getItem(MAP_DIMMED_STORAGE_KEY)).toBe("1");
+
+  const second = mountPlainLeafletMap();
+  addMapStyles(second.map, TILE_URL);
+  expect(second.container).toHaveClass("karte-gedimmt");
+  expect(dimCheckbox(second.container).checked).toBe(true);
+
+  dimCheckbox(second.container).click();
+  expect(second.container).not.toHaveClass("karte-gedimmt");
+  expect(localStorage.getItem(MAP_DIMMED_STORAGE_KEY)).toBeNull();
 });
 
 it("shows aerial images with street names for Luftbild and credits the LGL", () => {

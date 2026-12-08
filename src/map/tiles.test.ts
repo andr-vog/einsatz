@@ -21,9 +21,10 @@ describe("mapTileUrl", () => {
 });
 
 describe("mapStyles", () => {
-  it("offers Karte, Gelände and Luftbild, the Karte first", () => {
+  it("offers Karte, Karte grau, Gelände and Luftbild, the Karte first", () => {
     expect(mapStyles().map((style) => style.id)).toEqual([
       "karte",
+      "grau",
       "gelaende",
       "luftbild",
     ]);
@@ -38,8 +39,8 @@ describe("mapStyles", () => {
   });
 
   it("credits each layer as its licence asks", () => {
-    const [karte, gelaende, luftbild] = mapStyles();
-    for (const layer of [...karte.layers, ...gelaende.layers]) {
+    const [karte, grau, gelaende, luftbild] = mapStyles();
+    for (const layer of [...karte.layers, ...grau.layers, ...gelaende.layers]) {
       expect(layer.attribution).toBe(bkgAttribution());
     }
     for (const layer of luftbild.layers) {
@@ -68,6 +69,7 @@ describe("guards", () => {
     expect(isTileSource("basemap")).toBe(true);
     expect(isTileSource("maptiler")).toBe(false);
     expect(isMapStyleId("luftbild")).toBe(true);
+    expect(isMapStyleId("grau")).toBe(true);
     expect(isMapStyleId("satellit")).toBe(false);
   });
 });

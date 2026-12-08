@@ -91,6 +91,8 @@ export function tileUpstreamUrl(
   switch (tile.source) {
     case "basemap":
       return `${BKG}/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/${z}/${y}/${x}.png`;
+    case "basemap-grau":
+      return `${BKG}/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_grau/default/GLOBAL_WEBMERCATOR/${z}/${y}/${x}.png`;
     case "relief":
       return `${BKG}/wmts_basemapde_schummerung/tile/1.0.0/de_basemapde_web_raster_hillshade/default/GLOBAL_WEBMERCATOR/${z}/${y}/${x}.png`;
     case "luftbild":
