@@ -65,6 +65,14 @@ jobs:
 
       - run: npm run check
 
+      # Der Produktions-Build prüft mehr als tsc und Vitest, etwa dass ein
+      # "use server"-Modul nur async-Funktionen exportiert. Scheitert er erst
+      # beim Image-Bau auf dem Server, bleibt das Update stecken.
+      - name: Produktions-Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
       # Das Archiv eines Rahmeneinsatzes muss PDF/A-2b sein (Backlog 11).
       # veraPDF ist die Referenzprüfung; es braucht Java und läuft daher hier
       # im Container statt in Vitest. Das Image ist auf seinen Digest gepinnt.
