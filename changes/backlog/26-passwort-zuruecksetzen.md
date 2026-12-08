@@ -1,6 +1,6 @@
 # 26 Passwort selbst zurücksetzen
 
-**Status:** Entwurf, Fragen offen (siehe „Offene Fragen“). Andreas entscheidet.
+**Status:** entschieden (Andreas, 08.12.2026, siehe „Entscheidungen“). Umsetzung läuft.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md`. Bezug: Spezifikation 02 (Rollen, zweiter Faktor, Passkeys, Kontosperre), 11 (SMTP-Versand), 24 (Helfer, Einladung, Schritt nach oben).
 
@@ -68,8 +68,7 @@ Mehrere Konten mit derselben Adresse (etwa Führungs- und Helferkonto einer Pers
 
 - Helfer: wie heute auf der Seite „Helfer“ (Admin, Führung).
 - Admin und Führung: neues Feld unter „Nutzer“ (Admin).
-- **Selbst unter „Konto“**: ändern mit aktuellem Passwort; die neue Adresse gilt erst, wenn der Bestätigungslink an sie geklickt ist (24 Stunden). Die alte Adresse bekommt einen Hinweis. Ohne Bestätigung gingen Rücksetzlinks bei einem Tippfehler ins Leere oder an Fremde.
-- Adressen, die Admin oder Führung eintragen, gelten ohne Bestätigung (sie kennen die Person).
+- **Selbst unter „Konto“**: ändern mit aktuellem Passwort, gilt sofort, **ohne Bestätigungslink** (Entscheidung 6). Die alte Adresse bekommt einen Hinweis, damit eine untergeschobene Adresse auffällt.
 
 ### Protokoll
 
@@ -104,7 +103,7 @@ Wenn du das nicht warst, kannst du diese Nachricht ignorieren.
 Dein Passwort bleibt dann unverändert.
 ```
 
-## Offene Fragen
+## Fragen und Entscheidungen
 
 | # | Frage | Empfehlung | Alternative |
 |---|---|---|---|
@@ -118,13 +117,17 @@ Dein Passwort bleibt dann unverändert.
 | 8 | Nach dem Zurücksetzen | **Zur Anmeldung** (der Passwortmanager speichert das neue Passwort dabei). | Direkt angemeldet. |
 | 9 | Admin ohne Passwort **und** ohne zweiten Faktor | Unverändert: zweiter Admin setzt zurück. Das spricht für den geplanten zweiten Admin. | Zusätzlich ein Kommandozeilen-Befehl auf dem Server (`npm run user:reset-password`), wie `user:unlock`. |
 
+## Entscheidungen (08.12.2026)
+
+Alle Fragen wie empfohlen, außer 6: Die Person ändert ihre Adresse unter „Konto“ mit aktuellem Passwort, die neue Adresse gilt **ohne Bestätigungslink**.
+
 ## Umsetzung
 
 Eine Etappe, ein PR.
 
-- **Migration 094:** Tabelle `mail_links` (token_hash, user_id, Art `passwort` oder `adresse`, neue Adresse bei `adresse`, created_at, expires_at, used_at), Index je Konto und Art. Bei Entscheidung 6 „nur Admin/Führung“ entfällt die Art `adresse`.
+- **Migration 094:** Tabelle `password_reset_links` (token_hash, user_id, created_at, expires_at, used_at), Index je Konto.
 - Server: `src/server/auth/password-reset.ts` (anfordern, prüfen, einlösen, Mailtexte), Limiter in `rate-limit-instance.ts`, `revokeLoginsOfUser` löscht offene Rücksetzlinks, Aufräumen abgelaufener Links.
-- Seiten: `/passwort-vergessen`, `/passwort-neu/[token]`, Link auf `/login`; E-Mail-Feld unter „Nutzer“ und „Konto“ (je nach Entscheidung 6), `/email-bestaetigen/[token]`.
+- Seiten: `/passwort-vergessen`, `/passwort-neu/[token]`, Link auf `/login`; E-Mail-Feld unter „Nutzer“ und „Konto“.
 - Datenschutzerklärung, README (Voraussetzung SMTP und `WEBAUTHN_ORIGINS`), `UBIQUITOUS_LANGUAGE.md` („Rücksetzlink“).
 - Tests: gleiche Antwort mit und ohne Konto, keine Mail für Funktionskonto/deaktiviert/ohne Zugang, Ablauf, Einmaligkeit, neuer Link ersetzt alten, Link verfällt bei Passwortwechsel, Öffnen löst nicht ein, zweiter Faktor verlangt und Fehlversuche gezählt, Limits je IP und Konto, Linkadresse nur aus der Einstellung, Sitzungen enden, Passkeys bleiben, Kontosperre aufgehoben, Protokolleinträge ohne Token.
 
