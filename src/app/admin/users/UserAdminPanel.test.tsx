@@ -66,6 +66,7 @@ function setup(over: Partial<UserAdminPanelProps> = {}) {
       expiresAt: "2026-12-04T18:00:00Z",
     })),
     onRevokeSetupLink: vi.fn(async () => ({})),
+    onSetEmail: vi.fn(async () => ({})),
     ...over,
   };
   render(<UserAdminPanel {...props} />);
@@ -752,6 +753,7 @@ describe("UserAdminPanel", () => {
             onRemovePasskey={vi.fn()}
             onCreateSetupLink={vi.fn()}
             onRevokeSetupLink={vi.fn()}
+            onSetEmail={vi.fn()}
           />
         </MantineProvider>,
       );
@@ -858,5 +860,35 @@ describe("UserAdminPanel", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/mindestens 12 Zeichen/);
     expect(notificationArea()).not.toContainElement(alert);
+  });
+});
+
+describe("UserAdminPanel e-mail addresses", () => {
+  it("shows an account's address and sets a new one", async () => {
+    const props = setup({
+      accounts: accounts.map((a) =>
+        a.username === "anna" ? { ...a, email: "anna@example.org" } : a,
+      ),
+    });
+    const row = rowOf("anna");
+    expect(within(row).getByText("anna@example.org")).toBeVisible();
+    fireEvent.click(within(row).getByRole("button", { name: "E-Mail" }));
+    const input = within(row).getByLabelText("E-Mail-Adresse von anna");
+    expect(input).toHaveValue("anna@example.org");
+    fireEvent.change(input, { target: { value: "neu@example.org" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Speichern" }));
+    await waitFor(() =>
+      expect(props.onSetEmail).toHaveBeenCalledWith(
+        accounts.find((a) => a.username === "anna")?.id,
+        "neu@example.org",
+      ),
+    );
+  });
+
+  it("offers it only for Admin and Führung", () => {
+    setup();
+    expect(
+      within(rowOf("otto")).queryByRole("button", { name: "E-Mail" }),
+    ).toBeNull();
   });
 });

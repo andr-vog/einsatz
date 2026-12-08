@@ -169,7 +169,7 @@ export default function DatenschutzPage() {
           <Text>
             Für Helfer speichert die Anwendung zusätzlich Vor- und Nachname, die
             Gliederung (Ortsverein) und, falls angegeben, eine E-Mail-Adresse
-            für die Einladung; der Nutzername wird daraus gebildet. Führung und
+            (siehe unten); der Nutzername wird daraus gebildet. Führung und
             Admin können Helfer vorab anlegen, damit sie eingeteilt werden
             können, bevor sie ein Konto nutzen. Wer den Registrierungs-QR eines
             Dienstes scannt, legt ein Konto an oder meldet sich an; festgehalten
@@ -177,6 +177,16 @@ export default function DatenschutzPage() {
             Person anwesend war. Eine Einladung gilt sieben Tage; gespeichert
             ist nur ein Hash des Links. Die Sitzung eines Helfers endet
             spätestens nach 12 Stunden.
+          </Text>
+          <Text>
+            Für Helfer, Führung und Admin kann eine E-Mail-Adresse hinterlegt
+            werden, freiwillig. Sie dient der Einladung, dem Zurücksetzen eines
+            vergessenen Passworts („Passwort vergessen?“) und Hinweisen, wenn
+            sich Passwort oder Adresse des Kontos ändern. Ein Link zum
+            Zurücksetzen gilt 60 Minuten und nur einmal; gespeichert ist nur ein
+            Hash des Links, gelöscht wird er nach einem Tag. Wer keine Adresse
+            hinterlegt, bekommt ein neues Passwort über Führung oder Admin. Die
+            Adresse lässt sich auf der Kontoseite ändern oder entfernen.
           </Text>
           <Text>
             Eine Sitzung endet, wenn sie 24 Stunden lang nicht genutzt wurde,

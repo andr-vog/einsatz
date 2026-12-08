@@ -80,6 +80,24 @@ describe("users repository", () => {
     ).toBeNull();
   });
 
+  it("lists the e-mail address of each account", async () => {
+    const db = await freshDb();
+    const anna = await insertUser(db, {
+      username: "anna",
+      passwordHash: "h",
+      role: "fuehrung",
+    });
+    await insertUser(db, { username: "bob", passwordHash: "h", role: "admin" });
+    await db.query(
+      "UPDATE users SET email = 'anna@example.org' WHERE id = $1",
+      [anna.id],
+    );
+    expect((await listUsers(db)).map((u) => u.email)).toEqual([
+      "anna@example.org",
+      null,
+    ]);
+  });
+
   it("lists until when an account is locked", async () => {
     const db = await freshDb();
     await insertUser(db, {

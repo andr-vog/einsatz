@@ -3,11 +3,16 @@
 import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import type { ActionResult } from "@/app/action-result";
 import {
   changePassword,
   confirmCurrentPassword,
 } from "@/server/auth/account-admin";
+import {
+  changeOwnEmail,
+  notifyEmailChanged,
+} from "@/server/auth/account-email";
 import {
   clearSessionCookie,
   currentSessionToken,
@@ -20,6 +25,7 @@ import {
   deletePasskey,
   passkeyRegistrationOptions,
 } from "@/server/auth/passkeys";
+import { notifyPasswordChanged } from "@/server/auth/password-reset";
 import { RATE_LIMITED_MESSAGE } from "@/server/auth/rate-limit";
 import { loginRateLimiter } from "@/server/auth/rate-limit-instance";
 import {
@@ -83,7 +89,37 @@ export async function changePasswordAction(
     secondFactor,
   );
   await setSessionCookie(renewed.token, renewed.expiresAt);
+  after(() => notifyPasswordChanged(getDb(), user.id));
   return { success: true };
+}
+
+/**
+ * Ändert die eigene E-Mail-Adresse (Spezifikation 26), nach dem aktuellen
+ * Passwort. Sie gilt sofort; die bisherige Adresse bekommt einen Hinweis.
+ */
+export async function changeEmailAction(
+  email: unknown,
+  currentPassword: unknown,
+): Promise<ActionResult> {
+  const user = await requireAccountHolder();
+  if (typeof currentPassword !== "string") {
+    return { error: "Das aktuelle Passwort muss Text sein." };
+  }
+  try {
+    const change = await changeOwnEmail(
+      getDb(),
+      loginRateLimiter,
+      await requestIp(),
+      user.id,
+      currentPassword,
+      email,
+    );
+    if (change) after(() => notifyEmailChanged(change));
+    return {};
+  } catch (error) {
+    if (error instanceof ValidationError) return { error: error.message };
+    throw error;
+  }
 }
 
 export async function logoutAction(): Promise<void> {

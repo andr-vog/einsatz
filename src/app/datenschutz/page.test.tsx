@@ -36,6 +36,18 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
+  it("beschreibt die E-Mail-Adresse für Einladung und Passwort vergessen", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /freiwillig/,
+        /Passwort vergessen/,
+        /60 Minuten/,
+        /Hash des Links/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
   it("nennt die Aufsichtsbehörde in Baden-Württemberg", () => {
     render(<DatenschutzPage />);
     expect(

@@ -45,6 +45,8 @@ export interface AccountSummary {
   passkeys: PasskeyView[];
   /** Bis wann ein offener Einrichtungslink gilt (ISO-Zeit), sonst `null`. */
   setupLinkUntil: string | null;
+  /** Die E-Mail-Adresse (Admin, Führung), sonst `null`. */
+  email?: string | null;
 }
 
 export interface UserAdminPanelProps {
@@ -67,6 +69,8 @@ export interface UserAdminPanelProps {
     id: string,
   ) => Promise<ActionResult & { token?: string; expiresAt?: string }>;
   onRevokeSetupLink: (id: string) => Promise<ActionResult>;
+  /** Setzt die E-Mail-Adresse eines Admin- oder Führungskontos; leer entfernt sie. */
+  onSetEmail: (id: string, email: string) => Promise<ActionResult>;
   /** Das eigene Konto lässt sich nicht deaktivieren. */
   currentUserId?: string;
   /**
@@ -162,6 +166,7 @@ export function UserAdminPanel({
   onRemovePasskey,
   onCreateSetupLink,
   onRevokeSetupLink,
+  onSetEmail,
   currentUserId,
   convert,
 }: UserAdminPanelProps) {
@@ -174,6 +179,8 @@ export function UserAdminPanel({
   const role = roleOf(creating);
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [resetValue, setResetValue] = useState("");
+  const [emailingId, setEmailingId] = useState<string | null>(null);
+  const [emailValue, setEmailValue] = useState("");
   // Bleibt nach dem Schließen gesetzt, damit der Name beim Ausblenden
   // stehen bleibt.
   const [deactivateTarget, setDeactivateTarget] =
@@ -243,6 +250,11 @@ export function UserAdminPanel({
       setPassword("");
       setCreating("fuehrung");
     }
+  };
+
+  const submitEmail = async (id: string) => {
+    const result = await run(onSetEmail(id, emailValue));
+    if (!result.error) setEmailingId(null);
   };
 
   const submitReset = async (id: string) => {
@@ -436,6 +448,20 @@ export function UserAdminPanel({
                     Link widerrufen
                   </Button>
                 )}
+                {(account.role === "admin" || account.role === "fuehrung") && (
+                  <Button
+                    size="xs"
+                    variant="light"
+                    disabled={pending}
+                    onClick={() => {
+                      setError(null);
+                      setEmailingId(account.id);
+                      setEmailValue(account.email ?? "");
+                    }}
+                  >
+                    E-Mail
+                  </Button>
+                )}
                 {passkeyOnly(account.role)
                   ? account.active && (
                       <Button
@@ -510,6 +536,28 @@ export function UserAdminPanel({
                 )}
               </Group>
             </Group>
+            {account.email && (
+              <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                {account.email}
+              </Text>
+            )}
+            {emailingId === account.id && (
+              <Group mt="xs" gap="xs">
+                <TextInput
+                  aria-label={`E-Mail-Adresse von ${account.username}`}
+                  type="email"
+                  value={emailValue}
+                  onChange={(e) => setEmailValue(e.currentTarget.value)}
+                />
+                <Button
+                  size="xs"
+                  disabled={pending}
+                  onClick={() => submitEmail(account.id)}
+                >
+                  Speichern
+                </Button>
+              </Group>
+            )}
             {resettingId === account.id && (
               <Group mt="xs" gap="xs">
                 {account.passkeys.length > 0 && (

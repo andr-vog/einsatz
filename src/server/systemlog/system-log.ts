@@ -46,7 +46,9 @@ export type SystemLogKind =
   | "helfer-angelegt"
   | "helfer-geändert"
   | "helfer-eingeladen"
-  | "helfer-einladung-eingelöst";
+  | "helfer-einladung-eingelöst"
+  | "passwort-link-verschickt"
+  | "nutzer-email-geändert";
 
 export interface SystemLogEntry {
   id: string;

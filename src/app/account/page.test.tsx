@@ -21,6 +21,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 vi.mock("./actions", () => ({
   changePasswordAction: async () => ({}),
+  changeEmailAction: async () => ({}),
   logoutAction: async () => {},
   logoutOtherSessionsAction: async () => ({}),
   startTotpSetupAction: async () => ({}),
@@ -77,6 +78,19 @@ describe("account page", () => {
     expect(
       screen.queryByRole("link", { name: /Mein Dienst: deine Einteilung/ }),
     ).toBeNull();
+  });
+
+  it("shows the account's own e-mail address", async () => {
+    await actAs("fuehrung");
+    const token = state.token ?? "";
+    const user = await findUserBySessionToken(db, token);
+    await db.query("UPDATE users SET email = 'ich@example.org' WHERE id = $1", [
+      user?.id,
+    ]);
+    render(await AccountPage());
+    expect(screen.getByLabelText(/^E-Mail-Adresse/)).toHaveValue(
+      "ich@example.org",
+    );
   });
 
   it("offers to log out everywhere else", async () => {

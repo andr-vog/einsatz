@@ -1,5 +1,6 @@
 import { Anchor, Container, Divider, Group, Stack, Title } from "@mantine/core";
 import { BackLink } from "@/app/BackLink";
+import { findEmail } from "@/server/auth/account-email";
 import { requireAccountHolder } from "@/server/auth/current-user";
 import { listPasskeys } from "@/server/auth/passkeys";
 import { totpStatus } from "@/server/auth/totp";
@@ -9,6 +10,7 @@ import { getDb } from "@/server/db/pg";
 import { hasDevicePin } from "@/server/patient-records/patient-devices";
 import {
   addPasskeyAction,
+  changeEmailAction,
   changePasswordAction,
   confirmTotpSetupAction,
   deletePasskeyAction,
@@ -22,6 +24,7 @@ import {
 } from "./actions";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { DevicePinPanel } from "./DevicePinPanel";
+import { EmailPanel } from "./EmailPanel";
 import { LogoutButton } from "./LogoutButton";
 import { LogoutOtherSessions } from "./LogoutOtherSessions";
 import { PasskeyPanel } from "./PasskeyPanel";
@@ -51,6 +54,11 @@ export default async function AccountPage() {
           </Anchor>
         )}
         <ChangePasswordForm action={changePasswordAction} />
+        <Divider />
+        <EmailPanel
+          email={await findEmail(db, user.id)}
+          onSave={changeEmailAction}
+        />
         <Divider />
         <TwoFactorPanel
           enabled={totp.enabled}

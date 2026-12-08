@@ -2,6 +2,7 @@ import { Container } from "@mantine/core";
 import { redirect } from "next/navigation";
 import { ClearOfflineData } from "@/offline/ClearOfflineData";
 import { getCurrentUser } from "@/server/auth/current-user";
+import { passwordResetAvailable } from "@/server/auth/password-reset";
 import { webauthnConfig } from "@/server/auth/webauthn-config";
 import {
   loginAction,
@@ -16,16 +17,22 @@ import { PasskeyLoginButton } from "./PasskeyLoginButton";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ abgemeldet?: string | string[] }>;
+  searchParams?: Promise<{
+    abgemeldet?: string | string[];
+    "passwort-geaendert"?: string | string[];
+  }>;
 } = {}) {
   if (await getCurrentUser()) redirect("/");
   // Nach dem Abmelden: Offline-Daten des Geräts löschen (Offline-Modus).
-  const loggedOut = (await searchParams)?.abgemeldet !== undefined;
+  const query = await searchParams;
+  const loggedOut = query?.abgemeldet !== undefined;
   return (
     <Container size="xs">
       {loggedOut && <ClearOfflineData />}
       <LoginForm
         action={loginAction}
+        forgotPassword={passwordResetAvailable()}
+        passwordChanged={query?.["passwort-geaendert"] !== undefined}
         passkeyLogin={
           webauthnConfig() && (
             <PasskeyLoginButton

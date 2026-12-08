@@ -16,6 +16,7 @@ import {
   resetTwoFactorAction,
   revokeSetupLinkAction,
   setAccountActiveAction,
+  setEmailAction,
   setRoleAction,
   unlockAccountAction,
 } from "./actions";
@@ -41,6 +42,7 @@ export default async function UsersAdminPage() {
       lastUsedAt: p.lastUsedAt?.toISOString() ?? null,
     })),
     setupLinkUntil: setupLinks.get(u.id)?.toISOString() ?? null,
+    email: u.email,
   }));
 
   return (
@@ -64,6 +66,7 @@ export default async function UsersAdminPage() {
           onRemovePasskey={removePasskeyAction}
           onCreateSetupLink={createSetupLinkAction}
           onRevokeSetupLink={revokeSetupLinkAction}
+          onSetEmail={setEmailAction}
           currentUserId={admin.id}
           convert={{
             units: await registrationUnits(db),

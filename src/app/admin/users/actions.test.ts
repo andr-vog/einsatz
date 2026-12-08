@@ -4,6 +4,7 @@ import type { Db } from "@/server/db/db";
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
   token: undefined as string | undefined,
+  later: [] as (() => Promise<unknown>)[],
 }));
 
 vi.mock("@/server/db/pg", () => ({ getDb: () => state.db }));
@@ -13,6 +14,11 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: () => (state.token ? { value: state.token } : undefined),
   }),
+}));
+vi.mock("next/server", () => ({
+  after: (fn: () => Promise<unknown>) => {
+    state.later.push(fn);
+  },
 }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -75,6 +81,7 @@ expectEveryActionRequiresLogin(actions, {
     "deleteAccountAction",
     "unlockAccountAction",
     "resetTwoFactorAction",
+    "setEmailAction",
     "createSetupLinkAction",
     "revokeSetupLinkAction",
     "removePasskeyAction",
@@ -141,6 +148,17 @@ expectBadCallsRejected(
       ),
       rejects("a password as a number", NOT_TEXT, (f) =>
         resetPasswordAction(f.userId, 7 as Bad),
+      ),
+    ],
+    setEmailAction: [
+      rejects("a non-UUID Konto-ID", INVALID_ID, () =>
+        actions.setEmailAction(NOT_A_UUID, "a@example.org"),
+      ),
+      rejects("no e-mail address", "„kaputt“ ist keine E-Mail-Adresse.", (f) =>
+        actions.setEmailAction(f.userId, "kaputt"),
+      ),
+      rejects("an address as a number", "Ungültige E-Mail-Adresse.", (f) =>
+        actions.setEmailAction(f.userId, 7 as Bad),
       ),
     ],
     resetTwoFactorAction: [
@@ -315,5 +333,26 @@ describe("unlockAccountAction", () => {
       (await db.query("SELECT 1 FROM login_locks WHERE username_lower = 'bob'"))
         .rows,
     ).toEqual([]);
+  });
+});
+
+describe("setEmailAction", () => {
+  it("sets the address of a Führung account and tells the previous one afterwards", async () => {
+    await actAs("admin");
+    expect(await createAccountAction("anna", PASSWORD, "fuehrung")).toEqual({});
+    const anna = await findUserByUsername(db, "anna");
+    if (!anna) throw new Error("anna fehlt");
+    state.later = [];
+    expect(await actions.setEmailAction(anna.id, "anna@example.org")).toEqual(
+      {},
+    );
+    expect(await actions.setEmailAction(anna.id, "neu@example.org")).toEqual(
+      {},
+    );
+    const { rows } = await db.query("SELECT email FROM users WHERE id = $1", [
+      anna.id,
+    ]);
+    expect(rows[0].email).toBe("neu@example.org");
+    expect(state.later).toHaveLength(2);
   });
 });

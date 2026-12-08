@@ -116,6 +116,13 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   vorbelegt, frühere als Vorschläge); später geht es aus dem Menü der Übersicht
   und der Lageansicht erneut. Jeder Versand, auch ein gescheiterter, steht im
   technischen Protokoll. Patientenprotokolle gehen nie per E-Mail.
+- **Passwort vergessen**: Mit SMTP-Zugang und fester Adresse der Anwendung
+  (`WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGINS`) bietet die Anmeldung „Passwort
+  vergessen?“. Helfer, Führung und Admin mit hinterlegter E-Mail-Adresse
+  bekommen einen Rücksetzlink (60 Minuten, einmal); ein Konto mit zweitem
+  Faktor bestätigt ihn mit Code oder Passkey. Die Antwort verrät nicht, ob es
+  ein Konto gibt. Nach jeder Passwortänderung und beim Wechsel der Adresse
+  geht ein Hinweis an die Person.
 - **Ansichtslinks**, um die Lagekarte ohne Konto zu teilen.
 - **Live-Aktualisierung** für alle Betrachter über Server-Sent Events.
 
@@ -172,9 +179,9 @@ Einrichtung einer Authenticator-App.
 | `AUTH_ENCRYPTION_KEY` | Schlüssel, mit dem die TOTP-Geheimnisse verschlüsselt und die Wiederherstellungscodes als HMAC in der Datenbank liegen: 32 Byte in Base64, erzeugen mit `openssl rand -base64 32`. In Produktion Pflicht, sonst startet die App nicht; in der Entwicklung gilt ohne ihn ein fester Entwicklungsschlüssel. |
 | `TOTP_ISSUER`      | Optional. Name des Eintrags in der Authenticator-App, Standard `Einsatz (DRK)`; als Konto erscheint der Benutzername. |
 | `WEBAUTHN_RP_ID`   | Optional. Domain, an die Passkeys gebunden sind, ohne Schema und Port, z. B. `einsatz.example.org`. Ohne sie sind Passkeys in Produktion aus; in der Entwicklung gilt `localhost`. Ändert sich die Domain, gelten bisherige Passkeys nicht mehr. |
-| `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`, in Produktion nur `https`. Standard `https://<WEBAUTHN_RP_ID>`. |
+| `WEBAUTHN_ORIGINS` | Optional. Adressen, unter denen die App erreichbar ist, kommagetrennt (etwa Tunnel und Gateway), alle unter `WEBAUTHN_RP_ID`, in Produktion nur `https`. Standard `https://<WEBAUTHN_RP_ID>`. Die erste Adresse steht in den Links der E-Mails („Passwort vergessen“). |
 | `W3W_API_KEY`      | Optional. Eigener What3Words-API-Schlüssel der Einheit. Ohne ihn funktioniert alles außer What3Words. |
-| `SMTP_HOST`        | Optional. Mailserver für den Versand des Archivs, nur der Name (z. B. `smtp.example.org`). Ohne SMTP-Angaben fehlt der Versand, alles andere geht; eine halbe Konfiguration hält den Server nicht an, das Log und die Übersicht (für Admins) sagen, was fehlt. |
+| `SMTP_HOST`        | Optional. Mailserver für den Versand des Archivs, der Einladungen und der Rücksetzlinks, nur der Name (z. B. `smtp.example.org`). Ohne SMTP-Angaben fehlt der Versand, alles andere geht; eine halbe Konfiguration hält den Server nicht an, das Log und die Übersicht (für Admins) sagen, was fehlt. |
 | `SMTP_PORT`        | Optional, Standard `587` mit STARTTLS (Pflicht: ohne TLS verschickt die App nichts). `465` und `2465` heißen TLS von Anfang an, jeder andere Port STARTTLS. Hetzner Cloud sperrt ausgehend 25 und 465, dort also 587 oder die Ausweichports des Anbieters (Scaleway TEM: `2465` mit TLS, `2587` mit STARTTLS). |
 | `SMTP_USER`, `SMTP_PASSWORD` | Optional. Anmeldung am Mailserver, beide oder keiner. |
 | `SMTP_FROM`        | Absender, nötig mit `SMTP_HOST`: `lage@example.org` oder `Lageführung <lage@example.org>`. |

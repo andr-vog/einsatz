@@ -2,6 +2,7 @@
 
 import {
   Alert,
+  Anchor,
   Button,
   Paper,
   PasswordInput,
@@ -24,10 +25,16 @@ export type LoginAction = (
 export function LoginForm({
   action,
   passkeyLogin,
+  forgotPassword = false,
+  passwordChanged = false,
 }: {
   action: LoginAction;
   /** Die Anmeldung per Passkey unter dem Formular, wo der Server sie anbietet. */
   passkeyLogin?: ReactNode;
+  /** Ob „Passwort vergessen?“ angeboten wird (Versand eingerichtet). */
+  forgotPassword?: boolean;
+  /** Nach dem Zurücksetzen per Link: Hinweis, sich neu anzumelden. */
+  passwordChanged?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   // Gesteuert, damit der Nutzername nach einer abgelehnten Anmeldung stehen bleibt.
@@ -46,6 +53,11 @@ export function LoginForm({
     >
       <Stack>
         <Title order={2}>Anmelden</Title>
+        {passwordChanged && !state.error && (
+          <Alert color="green">
+            Dein Passwort ist geändert. Bitte melde dich mit dem neuen an.
+          </Alert>
+        )}
         {state.error && (
           <Alert color="red" role="alert">
             {state.error}
@@ -65,6 +77,11 @@ export function LoginForm({
           autoComplete="current-password"
           required
         />
+        {forgotPassword && (
+          <Anchor href="/passwort-vergessen" size="sm">
+            Passwort vergessen?
+          </Anchor>
+        )}
         <Button type="submit" loading={pending} fullWidth>
           Anmelden
         </Button>
