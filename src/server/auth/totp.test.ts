@@ -436,17 +436,6 @@ describe("disableTotp", () => {
     await expect(
       disableTotp(db, user.id, codeAt(secret, at(60)), at(60)),
     ).rejects.toThrow(required);
-
-    const funktion = await enrolledFunktion(db);
-    await db.query("UPDATE app_settings SET two_factor_for_all = true");
-    await expect(
-      disableTotp(
-        db,
-        funktion.user.id,
-        codeAt(funktion.secret, at(60)),
-        at(60),
-      ),
-    ).rejects.toThrow(required);
   });
 });
 

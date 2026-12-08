@@ -14,8 +14,7 @@ import { confirmEnrollmentAction, finishEnrollmentAction } from "./actions";
 import { EnrollmentDone, EnrollmentForm } from "./EnrollmentForm";
 
 /**
- * Pflicht-Einrichtung von TOTP bei der Anmeldung (Admin, Führung oder
- * „2FA für alle“); ohne gültige Vor-Anmeldung zurück zur Anmeldung.
+ * Pflicht-Einrichtung von TOTP bei der Anmeldung (Admin und Führung); ohne gültige Vor-Anmeldung zurück zur Anmeldung.
  */
 export default async function EnrollmentPage() {
   if (await getCurrentUser()) redirect("/");

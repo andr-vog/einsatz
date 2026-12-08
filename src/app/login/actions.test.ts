@@ -293,11 +293,6 @@ describe("loginAction with a second factor", () => {
     },
   );
 
-  it("lets a Helfer in without TOTP, even with „2FA für alle“", async () => {
-    await db().query("UPDATE app_settings SET two_factor_for_all = true");
-    expect(await loginTo("anna")).toMatchObject({ redirectTo: "/" });
-  });
-
   it("sends a Helfer without TOTP to the start page", async () => {
     expect(await loginTo("anna")).toMatchObject({ redirectTo: "/" });
     expect(state.cookieJar.get("einsatz_session")).toBeDefined();

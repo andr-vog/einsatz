@@ -393,7 +393,7 @@ async function signInAndOut(
       );
     }
     session = await completeLogin(db, attempt.user, SEED_IP, result.method);
-  } else if (await twoFactorRequired(db, attempt.user.role)) {
+  } else if (twoFactorRequired(attempt.user.role)) {
     const challenge = await createChallenge(db, user.id, "einrichtung");
     await pendingTotpEnrollment(
       db,

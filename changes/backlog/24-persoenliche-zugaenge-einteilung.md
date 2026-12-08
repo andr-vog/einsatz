@@ -106,7 +106,7 @@ Festes Namensschema (Andreas, 06.12.2026), damit Helfer **schon vorab eingeteilt
   - **Mit zweitem Faktor:** UHS-Leitung, Mitlesen in der Führung, Ablage, Patientenauskunft. Die App fragt beim ersten Zugriff nach dem zweiten Faktor (**Schritt nach oben**, ohne neue Anmeldung). Hat die Person noch keinen, richtet sie ihn dort ein: am einfachsten einen **Passkey** (ein Fingerabdruck, zählt als beide Faktoren), sonst TOTP. Danach gilt die Sitzung als „mit zweitem Faktor“, bis sie endet.
   - Maßgeblich ist die **Einteilung im jeweiligen Rahmeneinsatz**, nicht das Konto: Dieselbe Person kann heute Helfer auf dem RTW sein (Passwort genügt) und morgen UHS-Leitung (zweiter Faktor).
 - Sitzung 12 Stunden wie in der Mobilansicht.
-- Admin und Führung bleiben wie heute (zweiter Faktor Pflicht). Die Einstellung „2FA für alle“ gilt auch für Helfer, wenn sie jemand einschaltet.
+- Admin und Führung bleiben wie heute (zweiter Faktor Pflicht). Die Einstellung „2FA für alle“ entfällt (wirkte nach dem Rollenmodell auf keine Rolle mehr).
 
 ### Was ein Helfer sieht
 

@@ -26,7 +26,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { readAppSettings } from "@/server/settings/app-settings";
 import { forgetServiceKeys, serviceKey } from "@/server/settings/service-keys";
 import { listSystemLogEntries } from "@/server/systemlog/system-log";
 import {
@@ -39,8 +38,7 @@ import { freshDb } from "@/test/db";
 import { signIn, signInWithSecondFactor } from "@/test/sign-in";
 import * as actions from "./actions";
 
-const { setTwoFactorForAllAction, setServiceKeyAction, clearServiceKeyAction } =
-  actions;
+const { setServiceKeyAction, clearServiceKeyAction } = actions;
 
 let db: Db;
 
@@ -75,24 +73,13 @@ beforeEach(async () => {
 });
 
 expectEveryActionRequiresLogin(actions, {
-  adminOnly: [
-    "setTwoFactorForAllAction",
-    "setServiceKeyAction",
-    "clearServiceKeyAction",
-  ],
+  adminOnly: ["setServiceKeyAction", "clearServiceKeyAction"],
   actAs,
 });
 
 expectBadCallsRejected(
   actions,
   {
-    setTwoFactorForAllAction: [
-      rejects(
-        'a value of "ja"',
-        "„Zwei-Faktor-Anmeldung für alle Rollen“ muss ja oder nein sein.",
-        () => setTwoFactorForAllAction("ja" as Bad),
-      ),
-    ],
     setServiceKeyAction: [
       rejects("an unknown key", "Unbekannter Schlüssel.", () =>
         setServiceKeyAction("DATABASE_URL" as Bad, "x"),
@@ -121,20 +108,6 @@ expectBadCallsRejected(
   },
   { db: () => db, actAs },
 );
-
-describe("setTwoFactorForAllAction", () => {
-  it("switches „2FA für alle“ on and off", async () => {
-    await actAs("admin");
-    expect(await setTwoFactorForAllAction(true)).toEqual({});
-    expect(await readAppSettings(db)).toMatchObject({
-      twoFactorForAll: true,
-    });
-    expect(await setTwoFactorForAllAction(false)).toEqual({});
-    expect(await readAppSettings(db)).toMatchObject({
-      twoFactorForAll: false,
-    });
-  });
-});
 
 describe("setServiceKeyAction", () => {
   it("stores a key that takes effect at once", async () => {
