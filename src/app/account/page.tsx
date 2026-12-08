@@ -31,7 +31,7 @@ export default async function AccountPage() {
   const user = await requireAccountHolder();
   const db = getDb();
   const totp = await totpStatus(db, user.id);
-  const required = await twoFactorRequired(db, user.role);
+  const required = twoFactorRequired(user.role);
   const passkeys = await listPasskeys(db, user.id);
   return (
     <Container size="sm" py="lg">

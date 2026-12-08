@@ -24,7 +24,7 @@ export async function continueAfterPassword(
     );
     redirect("/login/zweiter-faktor");
   }
-  if (await twoFactorRequired(db, user.role)) {
+  if (twoFactorRequired(user.role)) {
     await setLoginChallengeCookie(
       await createChallenge(db, user.id, "einrichtung"),
       "einrichtung",

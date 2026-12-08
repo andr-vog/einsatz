@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { freshDb } from "@/test/db";
 import { twoFactorRequired } from "./two-factor";
 
 afterEach(() => {
@@ -7,35 +6,27 @@ afterEach(() => {
 });
 
 describe("twoFactorRequired", () => {
-  it("is required for Admin and Führung, for a Funktionskonto only with „2FA für alle“", async () => {
-    const db = await freshDb();
-    expect(await twoFactorRequired(db, "admin")).toBe(true);
-    expect(await twoFactorRequired(db, "fuehrung")).toBe(true);
-    expect(await twoFactorRequired(db, "funktion")).toBe(false);
-
-    await db.query("UPDATE app_settings SET two_factor_for_all = true");
-
-    expect(await twoFactorRequired(db, "funktion")).toBe(true);
+  it("is required for Admin and Führung, not for a Funktionskonto", () => {
+    expect(twoFactorRequired("admin")).toBe(true);
+    expect(twoFactorRequired("fuehrung")).toBe(true);
+    expect(twoFactorRequired("funktion")).toBe(false);
   });
 
-  it("is required for every role once the Patientenprotokoll is set up (Spezifikation 20, Entscheidung 18)", async () => {
-    const db = await freshDb();
+  it("is required for every role once the Patientenprotokoll is set up (Spezifikation 20, Entscheidung 18)", () => {
     vi.stubEnv(
       "PATIENT_DATABASE_URL",
       "postgres://einsatz_patient:pw@localhost/einsatz",
     );
     for (const role of ["admin", "fuehrung", "funktion"] as const) {
-      expect(await twoFactorRequired(db, role), role).toBe(true);
+      expect(twoFactorRequired(role), role).toBe(true);
     }
   });
 
-  it("is never required for Helfer (Spezifikation 24)", async () => {
-    const db = await freshDb();
+  it("is never required for Helfer (Spezifikation 24)", () => {
     vi.stubEnv(
       "PATIENT_DATABASE_URL",
       "postgres://einsatz_patient:pw@localhost/einsatz",
     );
-    await db.query("UPDATE app_settings SET two_factor_for_all = true");
-    expect(await twoFactorRequired(db, "helfer")).toBe(false);
+    expect(twoFactorRequired("helfer")).toBe(false);
   });
 });

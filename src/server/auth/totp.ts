@@ -389,7 +389,7 @@ export async function disableTotp(
     [userId],
   );
   if (!rows[0]) throw new ValidationError("Nutzer nicht gefunden.");
-  if (await twoFactorRequired(db, rows[0].role)) {
+  if (twoFactorRequired(rows[0].role)) {
     throw new ValidationError(
       "Für dieses Konto ist die Zwei-Faktor-Anmeldung Pflicht; abschalten kann sie nur ein Admin per Zurücksetzen.",
     );
