@@ -46,7 +46,7 @@ Die App soll auch **dunkel** laufen: nachts im ELW und im Fahrzeug, damit der Bi
 
 ### Nachtmodus mit Rotlicht
 
-- Ein Rotlicht-Modus (alles in Rot/Schwarz) wäre für Dunkeladaptation ideal, zerstört aber die Bedeutungsfarben (FMS, Sichtung, Organisationsfarben). **Nicht vorgesehen** (siehe Frage 4). Ersatz: dunkles Design plus „Karte gedimmt“ plus Bildschirmhelligkeit am Gerät.
+- Ein Rotlicht-Modus (alles in Rot/Schwarz) wäre für Dunkeladaptation ideal, zerstört aber die Bedeutungsfarben (FMS, Sichtung, Organisationsfarben). **Nicht vorgesehen** (Entscheidung 4). Ersatz: dunkles Design plus „Karte gedimmt“ plus Bildschirmhelligkeit am Gerät.
 
 ## Etappen
 
