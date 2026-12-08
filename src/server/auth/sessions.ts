@@ -150,6 +150,12 @@ export async function revokeLoginsOfUser(
     "DELETE FROM invitations WHERE user_id = $1 AND used_at IS NULL",
     [userId],
   );
+  // Rücksetzlinks verfallen, bleiben aber für das Limit je Stunde gezählt.
+  await db.query(
+    `UPDATE password_reset_links SET expires_at = least(expires_at, now())
+      WHERE user_id = $1 AND used_at IS NULL`,
+    [userId],
+  );
 }
 
 /** „Überall abmelden": beendet alle Sessions des Nutzers außer dieser. */

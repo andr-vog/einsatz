@@ -1,5 +1,6 @@
 import { pruneExpiredFailures } from "@/server/auth/account-lock";
 import { pruneKnownDevices } from "@/server/auth/known-devices";
+import { pruneResetLinks } from "@/server/auth/password-reset";
 import { getDb } from "@/server/db/pg";
 import { pruneLoginEntries } from "./system-log";
 
@@ -14,7 +15,7 @@ const globalForPruning = globalThis as unknown as {
 /**
  * Löscht beim Start und danach täglich die abgelaufenen Anmeldeeinträge im
  * Systemprotokoll, dazu verfallene Fehlversuche und Sperren der Kontosperre
- * und lange nicht genutzte bekannte Geräte. Ein Fehler hält den Server nicht
+ * lange nicht genutzte bekannte Geräte und alte Rücksetzlinks. Ein Fehler hält den Server nicht
  * an; der nächste Lauf versucht es erneut.
  */
 export function startLoginLogPruning(
@@ -23,6 +24,7 @@ export function startLoginLogPruning(
     await pruneLoginEntries(db);
     await pruneExpiredFailures(db);
     await pruneKnownDevices(db);
+    await pruneResetLinks(db);
   },
 ): void {
   if (globalForPruning.__einsatzLoginLogPruning) return;

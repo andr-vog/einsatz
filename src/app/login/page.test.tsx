@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/server/db/db";
+import { forgetServiceKeys } from "@/server/settings/service-keys";
 
 const state = vi.hoisted(() => ({
   db: undefined as unknown,
@@ -97,5 +98,34 @@ describe("LoginPage with passkeys", () => {
     expect(
       screen.queryByRole("button", { name: "Mit Passkey anmelden" }),
     ).toBeNull();
+  });
+});
+
+describe("LoginPage and a forgotten password", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    forgetServiceKeys();
+  });
+
+  it("offers “Passwort vergessen?” only with mail set up", async () => {
+    render(await LoginPage());
+    expect(
+      screen.queryByRole("link", { name: "Passwort vergessen?" }),
+    ).toBeNull();
+    vi.stubEnv("SMTP_HOST", "mail.example.org");
+    vi.stubEnv("SMTP_FROM", "lage@example.org");
+    render(await LoginPage());
+    expect(
+      screen.getByRole("link", { name: "Passwort vergessen?" }),
+    ).toBeVisible();
+  });
+
+  it("confirms the new password after a reset", async () => {
+    render(
+      await LoginPage({
+        searchParams: Promise.resolve({ "passwort-geaendert": "" }),
+      }),
+    );
+    expect(screen.getByText(/Dein Passwort ist geändert/)).toBeVisible();
   });
 });

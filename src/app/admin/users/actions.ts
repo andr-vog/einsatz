@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import type { ActionResult } from "@/app/action-result";
 import {
   createAccount,
@@ -10,12 +11,17 @@ import {
   setAccountActive,
   setRole,
 } from "@/server/auth/account-admin";
+import {
+  notifyEmailChanged,
+  setAccountEmail,
+} from "@/server/auth/account-email";
 import { unlockAccount } from "@/server/auth/account-lock";
 import { requireAdmin } from "@/server/auth/current-user";
 import {
   createSetupLink,
   revokeSetupLink,
 } from "@/server/auth/passkey-setup-links";
+import { notifyPasswordChanged } from "@/server/auth/password-reset";
 import { resetTwoFactor } from "@/server/auth/totp";
 import type { AuthenticatedUser, Role } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
@@ -80,13 +86,28 @@ export async function resetPasswordAction(
   id: string,
   password: string,
 ): Promise<ActionResult> {
-  return guarded((admin) => {
+  return guarded(async (admin) => {
     if (id === admin.id) {
       throw new ValidationError(
         "Das eigene Passwort lässt sich hier nicht zurücksetzen; bitte auf der Kontoseite ändern.",
       );
     }
-    return resetPassword(getDb(), id, password, admin.username);
+    await resetPassword(getDb(), id, password, admin.username);
+    after(() => notifyPasswordChanged(getDb(), id));
+  });
+}
+
+/**
+ * Setzt die E-Mail-Adresse eines Admin- oder Führungskontos (Spezifikation
+ * 26); leer entfernt sie. Die bisherige Adresse bekommt einen Hinweis.
+ */
+export async function setEmailAction(
+  id: string,
+  email: string,
+): Promise<ActionResult> {
+  return guarded(async (admin) => {
+    const change = await setAccountEmail(getDb(), id, email, admin.username);
+    if (change) after(() => notifyEmailChanged(change));
   });
 }
 

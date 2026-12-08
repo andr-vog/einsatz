@@ -44,6 +44,7 @@ const state = vi.hoisted(() => ({
   forwardedFor: "",
   cookieJar: new Map<string, { value: string; options?: CookieOptions }>(),
   deletedCookies: [] as { name: string; options: CookieOptions }[],
+  later: [] as (() => Promise<unknown>)[],
 }));
 
 type CookieOptions = Record<string, unknown>;
@@ -63,6 +64,11 @@ vi.mock("next/headers", () => ({
       state.deletedCookies.push({ name, options });
     },
   }),
+}));
+vi.mock("next/server", () => ({
+  after: (fn: () => Promise<unknown>) => {
+    state.later.push(fn);
+  },
 }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -120,6 +126,7 @@ beforeEach(async () => {
   state.db = db;
   state.cookieJar.clear();
   state.deletedCookies = [];
+  state.later = [];
   anna = await insertUser(db, {
     username: "anna",
     passwordHash: await hashPassword(PASSWORD),
@@ -142,6 +149,16 @@ expectBadCallsRejected(
     changePasswordAction: UNREADABLE_FORMS,
     logoutAction: "takes no input",
     logoutOtherSessionsAction: "takes no input",
+    changeEmailAction: [
+      rejects("no e-mail address", "„kaputt“ ist keine E-Mail-Adresse.", () =>
+        actions.changeEmailAction("kaputt", FIXTURE_PASSWORD),
+      ),
+      rejects(
+        "a current password that is not text",
+        "Das aktuelle Passwort muss Text sein.",
+        () => actions.changeEmailAction("a@example.org", 42 as Bad),
+      ),
+    ],
     startTotpSetupAction: [
       rejects(
         "a current password that is not text",
@@ -271,6 +288,8 @@ describe("changePasswordAction", () => {
     expect(await findUserBySessionToken(db, token)).toMatchObject({
       id: anna.id,
     });
+    // Danach der Hinweis an die hinterlegte Adresse (Spezifikation 26).
+    expect(state.later).toHaveLength(1);
   });
 
   it.each([false, true])(
@@ -294,6 +313,32 @@ describe("changePasswordAction", () => {
     await call(NO_FIXTURE);
 
     expect(loginRateLimiter.trackedKeyCount).toBe(trackedBefore);
+  });
+});
+
+describe("changeEmailAction", () => {
+  it("changes the own address with the current password", async () => {
+    state.forwardedFor = "198.51.100.40";
+    await db.query("UPDATE users SET email = 'alt@example.org' WHERE id = $1", [
+      anna.id,
+    ]);
+    expect(
+      await actions.changeEmailAction("neu@example.org", PASSWORD),
+    ).toEqual({});
+    const { rows } = await db.query("SELECT email FROM users WHERE id = $1", [
+      anna.id,
+    ]);
+    expect(rows[0].email).toBe("neu@example.org");
+    // Der Hinweis an die bisherige Adresse kommt nach der Antwort.
+    expect(state.later).toHaveLength(1);
+  });
+
+  it("refuses a wrong password and tells nobody", async () => {
+    state.forwardedFor = "198.51.100.41";
+    expect(
+      await actions.changeEmailAction("neu@example.org", "falsch"),
+    ).toEqual({ error: "Das aktuelle Passwort ist nicht korrekt." });
+    expect(state.later).toEqual([]);
   });
 });
 

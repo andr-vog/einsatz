@@ -60,4 +60,21 @@ describe("LoginForm", () => {
     expect(formData.get("username")).toBe("anna");
     expect(formData.get("password")).toBe("a-good-password");
   });
+
+  it("offers “Passwort vergessen?” only when asked to", () => {
+    const { unmount } = render(<LoginForm action={async () => ({})} />);
+    expect(
+      screen.queryByRole("link", { name: "Passwort vergessen?" }),
+    ).toBeNull();
+    unmount();
+    render(<LoginForm action={async () => ({})} forgotPassword />);
+    expect(
+      screen.getByRole("link", { name: "Passwort vergessen?" }),
+    ).toHaveAttribute("href", "/passwort-vergessen");
+  });
+
+  it("confirms a changed password", () => {
+    render(<LoginForm action={async () => ({})} passwordChanged />);
+    expect(screen.getByText(/Dein Passwort ist geändert/)).toBeVisible();
+  });
 });

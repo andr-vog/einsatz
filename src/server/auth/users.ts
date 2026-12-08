@@ -72,6 +72,8 @@ export interface Account extends Omit<AuthenticatedUser, "role"> {
   lockedUntil: Date | null;
   /** Ob die Zwei-Faktor-Anmeldung (TOTP) eingerichtet ist. */
   twoFactor: boolean;
+  /** Die E-Mail-Adresse für Rücksetzlinks und Hinweise, sonst null. */
+  email: string | null;
 }
 
 interface UserRow {
@@ -154,11 +156,12 @@ export async function listUsers(db: Queryable): Promise<Account[]> {
       locked_until: Date | null;
       two_factor: boolean;
       device_kind: string | null;
+      email: string | null;
     }
   >(
     `SELECT u.id, u.username, u.password_hash, u.role, u.deactivated_at,
             l.locked_until, u.totp_secret IS NOT NULL AS two_factor,
-            u.device_kind
+            u.device_kind, u.email
        FROM users u
        LEFT JOIN login_locks l
          ON l.username_lower = lower(u.username) AND l.locked_until > now()
@@ -172,6 +175,7 @@ export async function listUsers(db: Queryable): Promise<Account[]> {
     lockedUntil: row.locked_until ? new Date(row.locked_until) : null,
     twoFactor: row.two_factor,
     deviceKind: row.device_kind,
+    email: row.email,
   }));
 }
 

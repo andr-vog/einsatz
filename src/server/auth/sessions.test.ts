@@ -192,6 +192,23 @@ describe("revokeLoginsOfUser and setup links", () => {
     );
     expect(rows).toEqual([{ token_hash: "benutzt" }]);
   });
+
+  it("ends open reset links, but keeps them counted", async () => {
+    const db = await freshDb();
+    const anna = await seedUser(db);
+    await db.query(
+      `INSERT INTO password_reset_links (token_hash, user_id, expires_at, mailed_to)
+       VALUES ('offen', $1, now() + interval '1 hour', 'a@example.org')`,
+      [anna.id],
+    );
+
+    await revokeLoginsOfUser(db, anna.id);
+
+    const { rows } = await db.query<{ open: boolean }>(
+      "SELECT expires_at > now() AS open FROM password_reset_links",
+    );
+    expect(rows).toEqual([{ open: false }]);
+  });
 });
 
 describe("session idle timeout", () => {

@@ -5,6 +5,7 @@ const globalForLimiter = globalThis as unknown as {
   einsatzLoginLimiter?: LoginRateLimiter;
   einsatzPasskeyOptionsLimiter?: LoginRateLimiter;
   einsatzRegistrationLimiter?: LoginRateLimiter;
+  einsatzPasswordResetLimiter?: LoginRateLimiter;
 };
 
 globalForLimiter.einsatzLoginLimiter ??= new LoginRateLimiter();
@@ -36,3 +37,16 @@ globalForLimiter.einsatzRegistrationLimiter ??= new LoginRateLimiter(
   48,
 );
 export const registrationLimiter = globalForLimiter.einsatzRegistrationLimiter;
+
+/**
+ * „Passwort vergessen“ geht ohne Anmeldung und verschickt Mails: höchstens 5
+ * Anfragen je Adresse in 15 Minuten, IPv6 je /64 (Spezifikation 26).
+ */
+globalForLimiter.einsatzPasswordResetLimiter ??= new LoginRateLimiter(
+  5,
+  5,
+  15 * 60_000,
+  64,
+);
+export const passwordResetLimiter =
+  globalForLimiter.einsatzPasswordResetLimiter;
