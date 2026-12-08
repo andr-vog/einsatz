@@ -35,8 +35,9 @@ Die App soll auch **dunkel** laufen: nachts im ELW und im Fahrzeug, damit der Bi
 
 ### Lagekarte
 
-- **Karte selbst bleibt hell** (Empfehlung, siehe Frage 3): Taktische Zeichen sind für hellen Grund gemacht (BBK-Vorgabe, weiße Füllung, Organisationsfarben); auf einer abgedunkelten Karte werden sie schlecht lesbar oder müssten neu gefärbt werden.
-- Nur die Bedienelemente um die Karte (Leisten, Listen, Popups, Knöpfe) werden dunkel.
+- **Grundkarte in Schwarz-Weiß** (Andreas, 08.12.2026): basemap.de liefert die Grundkarte auch als Graustufen-Variante (`de_basemapde_web_raster_grau`). Neue Kachelquelle „Grundkarte grau“ im Kachel-Proxy, wählbar im Ebenen-Menü. Die farbigen taktischen Zeichen heben sich davon besser ab, und die Karte wirkt nachts weniger grell. Offen: ob „grau“ im dunklen Design automatisch kommt (Frage 3).
+- Die Karte wird nicht invertiert: Taktische Zeichen sind für hellen Grund gemacht (BBK-Vorgabe, weiße Füllung, Organisationsfarben).
+- Die Bedienelemente um die Karte (Leisten, Listen, Popups, Knöpfe) werden dunkel.
 - Für die Nacht im ELW zusätzlich ein Schalter **„Karte gedimmt“** im Ebenen-Menü: die Kacheln (nicht die Zeichen) werden per CSS-Filter abgedunkelt (`brightness`), die Zeichen bleiben unverändert. Gemerkt je Gerät.
 
 ### Druck
@@ -50,7 +51,7 @@ Die App soll auch **dunkel** laufen: nachts im ELW und im Fahrzeug, damit der Bi
 ## Etappen
 
 1. **Grundlage:** Einstellung Automatisch/Hell/Dunkel je Gerät, Umschalter, Druck immer hell, Dashboard-Schalter übernommen, feste Farben umgestellt, Farbtest. Alle Seiten außer der Karte sauber dunkel.
-2. **Karte und Feinschliff:** Bedienelemente der Lagekarte, „Karte gedimmt“, Kontrast der Bedeutungsfarben, axe-Prüfung in beiden Designs, Durchsicht aller Seiten auf Handy, Tablet, PC.
+2. **Karte und Feinschliff:** Grundkarte grau, Bedienelemente der Lagekarte, „Karte gedimmt“, Kontrast der Bedeutungsfarben, axe-Prüfung in beiden Designs, Durchsicht aller Seiten auf Handy, Tablet, PC.
 
 Keine Migration, keine neue Abhängigkeit.
 
@@ -60,7 +61,7 @@ Keine Migration, keine neue Abhängigkeit.
 |---|---|---|
 | 1 | **Zeitpunkt:** jetzt bauen oder erst nach der Generalprobe? Vor der Generalprobe sollten keine neuen Funktionen dazukommen; Etappe 1 berührt viele Seiten. | **Nach der Generalprobe.** Die Spezifikation jetzt entscheiden, dann bauen. |
 | 2 | Standard für neue Geräte: Automatisch (folgt dem Gerät) oder Hell? | **Automatisch.** Wer sein Handy dunkel hat, erwartet es auch hier. |
-| 3 | Lagekarte: hell lassen und nur dimmbar machen, oder echte dunkle Karte (Kacheln invertieren/umfärben)? | **Hell lassen, dimmbar.** basemap.de hat keine dunkle Variante, invertierte Kacheln sehen falsch aus (Wasser, Wald), und die taktischen Zeichen bleiben lesbar. |
+| 3 | Grundkarte grau: nur als wählbare Ebene, oder im dunklen Design automatisch grau statt farbig? | **Wählbar, im dunklen Design automatisch grau** (am Gerät umstellbar). Dazu „Karte gedimmt“ für die Nacht. |
 | 4 | Rotlicht-Nachtmodus für den ELW? | **Nein.** Zerstört Bedeutungsfarben; dunkles Design plus gedimmte Karte reicht. |
 | 5 | Einstellung je Gerät oder je Konto? | **Je Gerät.** Wie beim Dashboard; im ELW wechseln die Personen. |
 | 6 | UHS-Tablet und Patientenprotokoll-Erfassung auch dunkel? Unterschriftenfeld und Sichtungsfarben müssen gut erkennbar bleiben. | **Ja**, das Unterschriftenfeld bleibt aber immer weiß mit schwarzem Strich (wie Papier, und so steht es auch im PDF). |
