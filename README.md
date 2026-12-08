@@ -459,6 +459,37 @@ sperrt ein verlorenes Gerät sofort. Ein erneuter Lauf von
 dann in der Hetzner-Firewall TCP 22 wieder erlauben. Ohne Notfall-Passwort:
 Hetzner-Oberfläche → Rescue → „Root-Passwort zurücksetzen“, dann wie eben.
 
+### Weitere Server-Admins
+
+Ein Server-Admin kommt an alles auf dem Server: Einsatz, Traccar, die
+Datenbanken, die Sicherungen und die Schlüssel des Patientenprotokolls. Eine
+Trennung nach Diensten gibt es auf einem Host nicht (sudo und Docker sind
+root). Wer nur eine Anwendung verwalten soll, wird dort Admin (in Einsatz
+bzw. in der Traccar-Oberfläche) und bekommt keinen SSH-Zugang.
+
+[deploy/server-admin.sh](deploy/server-admin.sh) legt weitere Admins an,
+jeden mit eigenem Login, eigenem SSH-Schlüssel und eigenem WireGuard-Gerät,
+damit sich ein Zugang einzeln sperren lässt:
+
+1. Die Person erzeugt auf ihrem Rechner einen SSH-Schlüssel mit Passphrase
+   (`ssh-keygen -t ed25519`, mit Hardware-Schlüssel `-t ed25519-sk`) und in
+   der WireGuard-App einen leeren Tunnel. Sie schickt beide **öffentlichen**
+   Schlüssel; die privaten bleiben bei ihr.
+2. `sudo bash /opt/einsatz/deploy/server-admin.sh hinzufuegen mmuster --ssh
+   'ssh-ed25519 AAAA… mm@laptop' --wireguard '<öffentlicher Schlüssel>'`
+   legt den Login an (ohne Passwort, sudo ohne Passwort), nimmt ihn in
+   `AllowUsers` auf (mit derselben Einschränkung auf `10.73.0.0/24`) und
+   zeigt die WireGuard-Konfiguration für die Person.
+3. Die Person trägt sie in der App ein und testet `ssh mmuster@10.73.0.1`
+   und `sudo -v`.
+
+`… schluessel mmuster '<Schlüssel>'` trägt einen weiteren SSH-Schlüssel ein,
+`… hinzufuegen mmuster … --geraet mmuster-handy` ein weiteres Gerät, `… liste`
+zeigt alle Logins. `… entfernen mmuster` sperrt sofort: aus `AllowUsers`,
+sudo weg, Konto abgelaufen, Sitzungen beendet, WireGuard-Geräte `mmuster`
+und `mmuster-*` entfernt. Erneute Läufe von `server-einrichten.sh` und
+`wireguard-einrichten.sh` behalten die weiteren Admins bei.
+
 ### Traccar auf demselben Server
 
 [deploy/traccar.sh](deploy/traccar.sh) betreibt Traccar neben der App, in

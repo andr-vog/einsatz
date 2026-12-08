@@ -159,6 +159,13 @@ EOF
   elif [ -f /etc/wireguard/wg0.conf ]; then
     wg_port="$(sed -n 's#^ListenPort *= *\([0-9]*\).*#\1#p' /etc/wireguard/wg0.conf)"
   fi
+  # Weitere Admins (deploy/server-admin.sh) bleiben in AllowUsers.
+  local allow="" u
+  for u in "$LOGIN_USER" $( [ -f /etc/ssh/sshd_config.d/00-einsatz.conf ] &&
+    sed -n 's#^AllowUsers ##p' /etc/ssh/sshd_config.d/00-einsatz.conf | head -n1 | tr ' ' '\n' |
+    sed 's#@.*##' | grep -vx "$LOGIN_USER" || true); do
+    allow="$allow $u${wg_net:+@$wg_net}"
+  done
   local algorithms="$FIDO2_ALGORITHMS"
   [ "$FIDO2_ONLY" -eq 1 ] || algorithms="ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,$algorithms"
   # 00-…: sshd nimmt den ersten Wert, also gilt diese Datei vor der von
@@ -169,7 +176,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
 PubkeyAcceptedAlgorithms $algorithms
-AllowUsers $LOGIN_USER${wg_net:+@$wg_net}
+AllowUsers${allow}
 MaxAuthTries 3
 LoginGraceTime 30
 X11Forwarding no
