@@ -24,7 +24,7 @@
 #   einrichten [--port 51820] [--netz 10.73.0]
 #        WireGuard installieren, Server-Schlüssel und wg0 anlegen, UDP-Port in
 #        ufw öffnen. Erneut aufrufen ist harmlos.
-#   peer NAME [--pubkey SCHLÜSSEL] [--endpoint HOST]
+#   peer NAME [--pubkey SCHLÜSSEL] [--endpoint HOST] [--nutzer LOGIN]
 #        Gerät hinzufügen. Ohne --pubkey erzeugt der Server das Schlüsselpaar
 #        und zeigt die Konfiguration einmal als Text und QR-Code (für die
 #        WireGuard-App am Handy); der private Schlüssel wird nicht gespeichert.
@@ -33,6 +33,8 @@
 #        /opt/infra/.env, sonst die öffentliche IPv4-Adresse.
 #        Jeder Peer bekommt zusätzlich einen PresharedKey (wg genpsk): eine
 #        zweite, symmetrische Schicht über dem Schlüsselaustausch.
+#        --nutzer nennt nur den Login im angezeigten Test-Befehl. Weitere
+#        Server-Admins samt Gerät legt deploy/server-admin.sh an.
 #   psk NAME              neuen PresharedKey für ein Gerät erzeugen (auch zum
 #        Nachrüsten von Geräten ohne); der alte gilt sofort nicht mehr, also
 #        den neuen gleich in der App eintragen.
@@ -65,8 +67,12 @@ net_prefix() { sed -n 's#^Address *= *\([0-9.]*\)\.1/24.*#\1#p' "$WG_CONF"; }
 listen_port() { sed -n 's#^ListenPort *= *\([0-9]*\).*#\1#p' "$WG_CONF"; }
 require_wg() { [ -f "$WG_CONF" ] || die "WireGuard ist noch nicht eingerichtet (einrichten)"; }
 
-login_user() {
-  sed -n 's#^AllowUsers \([a-z_][a-z0-9_-]*\).*#\1#p' "$SSHD_CONF" | head -n1
+login_user() { allow_users | head -n1; }
+
+# Alle Logins aus AllowUsers, ohne @Netz, je Zeile einer (weitere Admins
+# legt deploy/server-admin.sh an).
+allow_users() {
+  sed -n 's#^AllowUsers ##p' "$SSHD_CONF" | head -n1 | tr ' ' '\n' | sed 's#@.*##' | grep . || true
 }
 
 # Offene SSH-Verbindungen aus dem Netz von wg0, je Zeile ADRESSE:PORT.
@@ -147,7 +153,7 @@ default_endpoint() {
 
 cmd_peer() {
   require_wg
-  local name="${1:-}" pubkey="" endpoint="" privkey="" address
+  local name="${1:-}" pubkey="" endpoint="" privkey="" address user=""
   [ -n "$name" ] || die "Name fehlt: peer NAME"
   shift
   [[ "$name" =~ ^[a-z0-9][a-z0-9_-]{0,30}$ ]] || die "Name: Kleinbuchstaben, Ziffern, - und _"
@@ -155,6 +161,7 @@ cmd_peer() {
     case "$1" in
       --pubkey) pubkey="${2:?}"; shift 2 ;;
       --endpoint) endpoint="${2:?}"; shift 2 ;;
+      --nutzer) user="${2:?}"; shift 2 ;;
       *) die "unbekannte Option $1" ;;
     esac
   done
@@ -214,7 +221,7 @@ PersistentKeepalive = 25"
     echo "        Endpoint $endpoint:$(listen_port)"
     echo "        Zulässige IPs $(net_prefix).1/32, Keepalive 25"
   fi
-  echo "Test mit WireGuard an: ssh $(login_user)@$(net_prefix).1"
+  echo "Test mit WireGuard an: ssh ${user:-$(login_user)}@$(net_prefix).1"
 }
 
 cmd_psk() {
@@ -277,9 +284,13 @@ cmd_peers() {
   done
 }
 
+# Alle Logins in AllowUsers mit derselben Einschränkung SUFFIX
+# (@10.73.0.0/24 oder leer).
 set_allow_users() {
-  local value="$1"
-  sed -i "s#^AllowUsers .*#AllowUsers $value#" "$SSHD_CONF"
+  local suffix="$1" value="" u
+  for u in $(allow_users); do value="$value $u$suffix"; done
+  [ -n "$value" ] || return 0
+  sed -i "s#^AllowUsers .*#AllowUsers$value#" "$SSHD_CONF"
   sshd -t
   systemctl reload-or-restart ssh.service
 }
@@ -314,7 +325,7 @@ will: abschliessen --ohne-notfall-passwort"
   say "SSH nur noch aus $prefix.0/24"
   install -d -m 700 "$CONF_DIR"
   printf 'NETZ=%s.0/24\nPORT=%s\n' "$prefix" "$(listen_port)" > "$MARKER"
-  set_allow_users "$user@$prefix.0/24"
+  set_allow_users "@$prefix.0/24"
 
   say "Firewall: 22 nur noch auf wg0"
   ufw allow in on wg0 to any port 22 proto tcp comment 'SSH über WireGuard'
@@ -356,7 +367,7 @@ cmd_zuruecknehmen() {
   systemctl stop "$ROLLBACK_UNIT.timer" 2>/dev/null || true
   say "SSH wieder von überall (Port 22 öffentlich)"
   rm -f "$MARKER"
-  [ -n "$user" ] && set_allow_users "$user"
+  [ -n "$user" ] && set_allow_users ""
   ufw allow 22/tcp >/dev/null
   echo "Zurückgenommen. In der Hetzner-Firewall TCP 22 erlauben, falls gelöscht."
 }
