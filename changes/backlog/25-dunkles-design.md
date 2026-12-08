@@ -1,6 +1,6 @@
 # 25 Dunkles Design
 
-**Status:** Vorschlag, offene Fragen unten. Noch nichts gebaut.
+**Status:** entschieden (Andreas, 08.12.2026, siehe „Entscheidungen“). Umsetzung läuft.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md`. Bezug: Spezifikation 17 (Kartenfenster), 21 (Offline-Modus), 22 (UHS-Modul), 23 (Dashboard, hat schon einen Schalter „dunkel“ je Gerät).
 
@@ -22,7 +22,7 @@ Die App soll auch **dunkel** laufen: nachts im ELW und im Fahrzeug, damit der Bi
 
 - Drei Möglichkeiten: **Automatisch** (folgt dem Gerät), **Hell**, **Dunkel**. Standard: Automatisch.
 - Gemerkt **je Gerät** (`localStorage`, Mantine-Standard), nicht je Konto: Im ELW wechseln die Personen, der Bildschirm bleibt, und am Handy bestimmt ohnehin das Gerät. Das passt zum Dashboard (Spez. 23).
-- Umschalter in der Kopfzeile (Sonne/Mond-Menü) und im Bereich „Mein Konto“; auf Geräten mit Funktionskonto (UHS-Tablet, Anzeige, BR-Tablet) in deren Einstellungen.
+- Umschalter **überall** (Andreas, 08.12.2026): ein kleiner Knopf (Sonne/Mond/Automatisch) auf jeder Seite, auch auf öffentlichen Seiten und auf Geräten mit Funktionskonto.
 - Der Dashboard-Schalter wird zur selben Einstellung; ein gespeichertes `dark: true` wird einmalig übernommen.
 - Kein Aufblitzen beim Laden: `ColorSchemeScript` setzt das Schema vor dem ersten Zeichnen (ist schon eingebunden, nur der feste Standard fällt weg).
 
@@ -35,7 +35,7 @@ Die App soll auch **dunkel** laufen: nachts im ELW und im Fahrzeug, damit der Bi
 
 ### Lagekarte
 
-- **Grundkarte in Schwarz-Weiß** (Andreas, 08.12.2026): basemap.de liefert die Grundkarte auch als Graustufen-Variante (`de_basemapde_web_raster_grau`). Neue Kachelquelle „Grundkarte grau“ im Kachel-Proxy, wählbar im Ebenen-Menü. Die farbigen taktischen Zeichen heben sich davon besser ab, und die Karte wirkt nachts weniger grell. Offen: ob „grau“ im dunklen Design automatisch kommt (Frage 3).
+- **Grundkarte in Schwarz-Weiß** (Andreas, 08.12.2026): basemap.de liefert die Grundkarte auch als Graustufen-Variante (`de_basemapde_web_raster_grau`). Neue Kachelquelle „Grundkarte grau“ im Kachel-Proxy, wählbar im Ebenen-Menü. Die farbigen taktischen Zeichen heben sich davon besser ab, und die Karte wirkt nachts weniger grell. Sie ist eine **wählbare Darstellung**; das dunkle Design schaltet sie nicht automatisch um.
 - Die Karte wird nicht invertiert: Taktische Zeichen sind für hellen Grund gemacht (BBK-Vorgabe, weiße Füllung, Organisationsfarben).
 - Die Bedienelemente um die Karte (Leisten, Listen, Popups, Knöpfe) werden dunkel.
 - Für die Nacht im ELW zusätzlich ein Schalter **„Karte gedimmt“** im Ebenen-Menü: die Kacheln (nicht die Zeichen) werden per CSS-Filter abgedunkelt (`brightness`), die Zeichen bleiben unverändert. Gemerkt je Gerät.
@@ -55,15 +55,15 @@ Die App soll auch **dunkel** laufen: nachts im ELW und im Fahrzeug, damit der Bi
 
 Keine Migration, keine neue Abhängigkeit.
 
-## Offene Fragen
+## Entscheidungen (08.12.2026)
 
-| # | Frage | Empfehlung |
+| # | Frage | Entscheidung |
 |---|---|---|
-| 1 | **Zeitpunkt:** jetzt bauen oder erst nach der Generalprobe? Vor der Generalprobe sollten keine neuen Funktionen dazukommen; Etappe 1 berührt viele Seiten. | **Nach der Generalprobe.** Die Spezifikation jetzt entscheiden, dann bauen. |
-| 2 | Standard für neue Geräte: Automatisch (folgt dem Gerät) oder Hell? | **Automatisch.** Wer sein Handy dunkel hat, erwartet es auch hier. |
-| 3 | Grundkarte grau: nur als wählbare Ebene, oder im dunklen Design automatisch grau statt farbig? | **Wählbar, im dunklen Design automatisch grau** (am Gerät umstellbar). Dazu „Karte gedimmt“ für die Nacht. |
-| 4 | Rotlicht-Nachtmodus für den ELW? | **Nein.** Zerstört Bedeutungsfarben; dunkles Design plus gedimmte Karte reicht. |
-| 5 | Einstellung je Gerät oder je Konto? | **Je Gerät.** Wie beim Dashboard; im ELW wechseln die Personen. |
-| 6 | UHS-Tablet und Patientenprotokoll-Erfassung auch dunkel? Unterschriftenfeld und Sichtungsfarben müssen gut erkennbar bleiben. | **Ja**, das Unterschriftenfeld bleibt aber immer weiß mit schwarzem Strich (wie Papier, und so steht es auch im PDF). |
-| 7 | Darf das Dashboard ein eigenes Design behalten (z. B. Fernseher immer dunkel, Arbeitsplatz hell)? | **Nein, eine Einstellung je Gerät.** Fernseher ist ein eigenes Gerät und wird dort einmal auf Dunkel gestellt. |
-| 8 | Öffentliche Seiten (Anmeldung, Ansichtslink, Impressum, Datenschutz): auch dunkel? | **Ja**, mit „Automatisch“; dort ohne Umschalter. |
+| 1 | Zeitpunkt | **Jetzt bauen**, nicht erst nach der Generalprobe. |
+| 2 | Standard für neue Geräte | **Automatisch**; Umschalter auf allen Seiten. |
+| 3 | Grundkarte grau | **Wählbare Darstellung** im Ebenen-Menü, nicht automatisch im dunklen Design. Dazu „Karte gedimmt“. |
+| 4 | Rotlicht-Nachtmodus | Nein. |
+| 5 | Je Gerät oder je Konto | Je Gerät. |
+| 6 | UHS-Tablet und Patientenprotokoll | Ja, dunkel; Unterschriftenfeld bleibt weiß mit schwarzem Strich. |
+| 7 | Eigenes Design im Dashboard | Nein, eine Einstellung je Gerät. |
+| 8 | Öffentliche Seiten | Ja, Automatisch; nach Entscheidung 2 auch dort mit Umschalter. |
