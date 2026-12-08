@@ -10,6 +10,7 @@
 /** Die Kachelquellen, die der Proxy kennt. */
 export const TILE_SOURCES = [
   "basemap",
+  "basemap-grau",
   "relief",
   "luftbild",
   "beschriftung",
@@ -31,7 +32,7 @@ export interface TileLayerSpec {
   attribution: string;
 }
 
-export type MapStyleId = "karte" | "gelaende" | "luftbild";
+export type MapStyleId = "karte" | "grau" | "gelaende" | "luftbild";
 
 export interface MapStyle {
   id: MapStyleId;
@@ -62,6 +63,13 @@ export function mapStyles(): MapStyle[] {
       layers: [{ source: "basemap", attribution: bkg }],
     },
     {
+      // Graustufen (Spezifikation 25): farbige Zeichen heben sich besser ab,
+      // und nachts blendet die Karte weniger.
+      id: "grau",
+      label: "Karte grau",
+      layers: [{ source: "basemap-grau", attribution: bkg }],
+    },
+    {
       id: "gelaende",
       label: "Gelände",
       layers: [
@@ -81,7 +89,12 @@ export function mapStyles(): MapStyle[] {
 }
 
 export function isMapStyleId(value: unknown): value is MapStyleId {
-  return value === "karte" || value === "gelaende" || value === "luftbild";
+  return (
+    value === "karte" ||
+    value === "grau" ||
+    value === "gelaende" ||
+    value === "luftbild"
+  );
 }
 
 /**

@@ -55,6 +55,12 @@ describe("tileUpstreamUrl", () => {
     );
   });
 
+  it("asks basemap.de at the BKG for the map in shades of grey", () => {
+    expect(tileUpstreamUrl({ ...TILE, source: "basemap-grau" })).toBe(
+      "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_grau/default/GLOBAL_WEBMERCATOR/12/1323/2170.png",
+    );
+  });
+
   it("asks the BKG for the relief shading", () => {
     expect(tileUpstreamUrl({ ...TILE, source: "relief" })).toBe(
       "https://sgx.geodatenzentrum.de/wmts_basemapde_schummerung/tile/1.0.0/de_basemapde_web_raster_hillshade/default/GLOBAL_WEBMERCATOR/12/1323/2170.png",

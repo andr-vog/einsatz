@@ -292,16 +292,16 @@ export default function DatenschutzPage() {
           <Text>
             Für die Darstellung der Karte lädt der Server der Anwendung
             Kartenkacheln vom Bundesamt für Kartographie und Geodäsie (BKG,
-            Domain „sgx.geodatenzentrum.de“; Karte und Gelände) und vom
-            Landesamt für Geoinformation und Landentwicklung Baden-Württemberg
-            (LGL, Domain „owsproxy.lgl-bw.de“; Luftbild und Straßennamen) und
-            gibt sie an Ihren Browser weiter. Die Dienste erhalten dabei nur die
-            IP-Adresse des Servers und die Lage der abgerufenen Kachel, nicht
-            Ihre IP-Adresse. Beide sind Behörden in Deutschland; Daten gehen in
-            kein Drittland. Abgerufene Kacheln hält der Server bis zu sieben
-            Tage im Arbeitsspeicher vor. Rechtsgrundlage ist unser berechtigtes
-            Interesse an einer funktionsfähigen Kartendarstellung (Art. 6 Abs. 1
-            lit. f DSGVO).
+            Domain „sgx.geodatenzentrum.de“; Karte, Karte grau und Gelände) und
+            vom Landesamt für Geoinformation und Landentwicklung
+            Baden-Württemberg (LGL, Domain „owsproxy.lgl-bw.de“; Luftbild und
+            Straßennamen) und gibt sie an Ihren Browser weiter. Die Dienste
+            erhalten dabei nur die IP-Adresse des Servers und die Lage der
+            abgerufenen Kachel, nicht Ihre IP-Adresse. Beide sind Behörden in
+            Deutschland; Daten gehen in kein Drittland. Abgerufene Kacheln hält
+            der Server bis zu sieben Tage im Arbeitsspeicher vor.
+            Rechtsgrundlage ist unser berechtigtes Interesse an einer
+            funktionsfähigen Kartendarstellung (Art. 6 Abs. 1 lit. f DSGVO).
           </Text>
           <Text>
             Ihr Browser kontaktiert bei der Nutzung der Anwendung keinen
