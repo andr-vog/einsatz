@@ -1,12 +1,21 @@
+import { functionLabel } from "@/helfer/assignment-functions";
+import { incidentName } from "@/incidents/incident";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db, Queryable } from "@/server/db/db";
 import { appendLogEntry } from "@/server/frame-operation-log/frame-operation-log";
+import { carryCrew, endOpenAssignment } from "@/server/helfer/assignments";
+import { helferDisplayName } from "@/server/helfer/helfer-names";
 import { closeLocked, lockOpenIncidents } from "@/server/incidents/incidents";
 import { appendEntry } from "@/server/journal/journal";
 import { listSections } from "@/server/sections/sections";
 import { listStations } from "@/server/strength/stations";
-import { assertUuid } from "@/server/validation";
-import { listFrameOperationVehicles } from "@/server/vehicles/frame-operation-vehicles";
+import { assertUuid, ValidationError } from "@/server/validation";
+import {
+  listFrameOperationVehicles,
+  lockDeployedVehicle,
+  releaseLocked,
+  returnToPoolLocked,
+} from "@/server/vehicles/frame-operation-vehicles";
 import {
   endViewLinkConnectionsOf,
   revokeAllViewLinks,
@@ -68,10 +77,12 @@ export async function openPreparedFrameOperation(
   db: Db,
   id: string,
   actor: string,
+  decisions: StartDecisions = { takeOver: [], leave: [] },
 ): Promise<void> {
   assertUuid(id);
   await db.transaction(async (tx) => {
     if ((await lockFrameOperation(tx, id)) !== "planned") return;
+    await settleStartConflicts(tx, id, decisions, actor);
     await tx.query(
       `UPDATE frame_operations SET status = 'active', started_at = clock_timestamp()
         WHERE id = $1`,
@@ -91,6 +102,206 @@ export async function openPreparedFrameOperation(
       text: "Dienst eröffnet",
     });
   });
+}
+
+/**
+ * Was beim „Dienst eröffnen“ übernommen wird und was bleibt, wo es ist: IDs
+ * aus {@link listStartConflicts}.
+ */
+export interface StartDecisions {
+  takeOver: string[];
+  leave: string[];
+}
+
+/**
+ * Ein Fahrzeug oder eine Person der Vorbereitung, das bzw. die noch in einem
+ * anderen laufenden Rahmeneinsatz steckt (Andreas, 09.12.2026). `id` ist
+ * beim Fahrzeug das eingesetzte Fahrzeug der Vorbereitung, bei der Person
+ * ihre Nutzer-ID.
+ */
+export interface StartConflict {
+  id: string;
+  kind: "fahrzeug" | "helfer";
+  name: string;
+  /** Der laufende Rahmeneinsatz, in dem es steckt. */
+  elsewhere: string;
+  /** „Status 3, Einsatz 1“ bzw. „Führung, Führungsassistenz“. */
+  detail: string;
+}
+
+/** Was vor dem „Dienst eröffnen“ zu entscheiden ist, Fahrzeuge zuerst. */
+export async function listStartConflicts(
+  db: Queryable,
+  id: string,
+): Promise<StartConflict[]> {
+  assertUuid(id);
+  return (await startConflictRows(db, id)).map((c) => c.conflict);
+}
+
+interface ConflictRow {
+  conflict: StartConflict;
+  /** Bei einem Fahrzeug: das eingesetzte im laufenden Rahmeneinsatz. */
+  otherVehicleId: string | null;
+  otherFrameOperationId: string;
+}
+
+async function startConflictRows(
+  db: Queryable,
+  id: string,
+): Promise<ConflictRow[]> {
+  const { rows: vehicles } = await db.query<{
+    id: string;
+    call_sign: string;
+    other_id: string;
+    other_frame_operation_id: string;
+    elsewhere: string;
+    status: number;
+    incident_number: number | null;
+  }>(
+    `SELECT n.id, n.call_sign, e.id AS other_id,
+            e.frame_operation_id AS other_frame_operation_id, f.name AS elsewhere,
+            e.status, i.number AS incident_number
+       FROM frame_operation_vehicles n
+       JOIN frame_operation_vehicles e
+         ON e.vehicle_id = n.vehicle_id AND e.released_at IS NULL
+        AND e.frame_operation_id <> n.frame_operation_id
+       JOIN frame_operations f ON f.id = e.frame_operation_id AND f.status = 'active'
+       LEFT JOIN incidents i ON i.id = e.incident_id
+      WHERE n.frame_operation_id = $1 AND n.released_at IS NULL
+      ORDER BY lower(n.call_sign)`,
+    [id],
+  );
+  const { rows: people } = await db.query<{
+    user_id: string;
+    username: string;
+    first_name: string | null;
+    last_name: string | null;
+    abbreviation: string | null;
+    other_frame_operation_id: string;
+    elsewhere: string;
+    place: "fuehrung" | "fahrzeug" | "stelle";
+    place_name: string | null;
+    function: Parameters<typeof functionLabel>[0];
+  }>(
+    `SELECT u.id AS user_id, u.username, u.first_name, u.last_name, o.abbreviation,
+            e.frame_operation_id AS other_frame_operation_id, f.name AS elsewhere,
+            e.place, COALESCE(v.call_sign, s.name) AS place_name, e.function
+       FROM assignments n
+       JOIN assignments e
+         ON e.user_id = n.user_id AND e.ended_at IS NULL
+        AND e.frame_operation_id <> n.frame_operation_id
+       JOIN frame_operations f ON f.id = e.frame_operation_id AND f.status = 'active'
+       JOIN users u ON u.id = n.user_id
+       LEFT JOIN organizational_units o ON o.id = u.organizational_unit_id
+       LEFT JOIN frame_operation_vehicles v ON v.id = e.frame_operation_vehicle_id
+       LEFT JOIN stations s ON s.id = e.station_id
+      WHERE n.frame_operation_id = $1 AND n.ended_at IS NULL
+      ORDER BY lower(u.last_name), lower(u.first_name), u.username`,
+    [id],
+  );
+  return [
+    ...vehicles.map((v) => ({
+      conflict: {
+        id: v.id,
+        kind: "fahrzeug" as const,
+        name: v.call_sign,
+        elsewhere: v.elsewhere,
+        detail:
+          v.incident_number === null
+            ? `Status ${v.status}`
+            : `Status ${v.status}, ${incidentName(v.incident_number)}`,
+      },
+      otherVehicleId: v.other_id,
+      otherFrameOperationId: v.other_frame_operation_id,
+    })),
+    ...people.map((p) => ({
+      conflict: {
+        id: p.user_id,
+        kind: "helfer" as const,
+        name:
+          p.first_name && p.last_name
+            ? helferDisplayName({
+                firstName: p.first_name,
+                lastName: p.last_name,
+                abbreviation: p.abbreviation,
+              })
+            : p.username,
+        elsewhere: p.elsewhere,
+        detail: `${p.place === "fuehrung" ? "Führung" : p.place_name}, ${functionLabel(p.function)}`,
+      },
+      otherVehicleId: null,
+      otherFrameOperationId: p.other_frame_operation_id,
+    })),
+  ];
+}
+
+/**
+ * Setzt die Entscheidungen vor dem „Dienst eröffnen“ um: Übernommenes kommt
+ * aus dem laufenden Rahmeneinsatz heraus (ein Fahrzeug zuvor aus seinem
+ * Einsatz zurück in den Pool), alles andere aus der Vorbereitung. Fehlt eine
+ * Entscheidung, öffnet sich nichts.
+ */
+async function settleStartConflicts(
+  tx: Queryable,
+  id: string,
+  decisions: StartDecisions,
+  actor: string,
+): Promise<void> {
+  const conflicts = await startConflictRows(tx, id);
+  const name = (await getFrameOperation(tx, id))?.name ?? "";
+  for (const { conflict } of conflicts) {
+    if (
+      !decisions.takeOver.includes(conflict.id) &&
+      !decisions.leave.includes(conflict.id)
+    ) {
+      throw new ValidationError(
+        `Für „${conflict.name}“ fehlt die Entscheidung, ob übernommen wird.`,
+      );
+    }
+  }
+  for (const row of conflicts) {
+    const { conflict } = row;
+    const takeOver = decisions.takeOver.includes(conflict.id);
+    if (conflict.kind === "fahrzeug") {
+      const vehicle = await lockDeployedVehicle(
+        tx,
+        takeOver ? (row.otherVehicleId as string) : conflict.id,
+      );
+      if (takeOver && vehicle.incidentId) {
+        await returnToPoolLocked(tx, vehicle, actor);
+      }
+      if (takeOver) {
+        await carryCrew(tx, {
+          fromVehicleId: vehicle.id,
+          toFrameOperationId: id,
+          toVehicleId: conflict.id,
+          actor,
+          except: decisions.leave,
+        });
+      }
+      await releaseLocked(
+        tx,
+        { ...vehicle, incidentId: null },
+        actor,
+        takeOver ? {} : { journal: false },
+      );
+      await appendLogEntry(tx, {
+        frameOperationId: takeOver ? row.otherFrameOperationId : id,
+        kind: "fahrzeug-herausgelöst",
+        actor,
+        text: takeOver
+          ? `${conflict.name} an „${name}“ übergeben`
+          : `${conflict.name} bleibt in „${conflict.elsewhere}“, nicht übernommen`,
+      });
+    } else {
+      await endOpenAssignment(
+        tx,
+        takeOver ? row.otherFrameOperationId : id,
+        conflict.id,
+        actor,
+      );
+    }
+  }
 }
 
 /**

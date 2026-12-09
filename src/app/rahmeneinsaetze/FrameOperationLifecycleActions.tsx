@@ -1,10 +1,15 @@
 "use client";
 
-import { List, Menu, Text } from "@mantine/core";
+import { Group, List, Menu, Radio, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { IconButton } from "@/app/IconButton";
+import type {
+  StartConflict,
+  StartDecisions,
+} from "@/server/frame-operations/frame-operation-lifecycle";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 
 export interface FrameOperationLifecycleActionsProps {
@@ -24,7 +29,12 @@ export interface FrameOperationLifecycleActionsProps {
   onMailArchive?: (() => void) | null;
   /** „Archiv erzeugen“, falls es beim Abschluss nicht entstanden ist. */
   onCreateArchive: () => Promise<ActionResult>;
-  onOpenService: () => Promise<ActionResult>;
+  onOpenService: (decisions: StartDecisions) => Promise<ActionResult>;
+  /**
+   * Was beim „Dienst eröffnen“ noch in einem anderen laufenden Rahmeneinsatz
+   * steckt; je Eintrag fragt der Dialog, ob es übernommen wird.
+   */
+  startConflicts?: StartConflict[];
   onMarkNotConducted: () => Promise<ActionResult>;
 }
 
@@ -38,6 +48,7 @@ export function FrameOperationLifecycleActions({
   onMailArchive = null,
   onCreateArchive,
   onOpenService,
+  startConflicts = [],
   onMarkNotConducted,
 }: FrameOperationLifecycleActionsProps) {
   const [closeConfirmOpen, closeConfirm] = useDisclosure(false);
@@ -126,6 +137,7 @@ export function FrameOperationLifecycleActions({
         opened={openServiceConfirmOpen}
         onClose={openServiceConfirm.close}
         onConfirm={onOpenService}
+        conflicts={startConflicts}
       />
 
       <ConfirmationModal
@@ -145,18 +157,39 @@ export function FrameOperationLifecycleActions({
   );
 }
 
-/** Die Rückfrage vor „Dienst eröffnen“, auch in der Kopfzeile der Lageansicht. */
+/**
+ * Die Rückfrage vor „Dienst eröffnen“, auch in der Kopfzeile der Lageansicht.
+ * Steckt ein Fahrzeug oder ein Helfer der Vorbereitung noch in einem anderen
+ * laufenden Rahmeneinsatz, fragt sie je Eintrag, ob er übernommen oder nicht
+ * eingeplant wird (Andreas, 09.12.2026); eröffnet wird erst, wenn alles
+ * entschieden ist.
+ */
 export function OpenServiceConfirmation({
   name,
   opened,
   onClose,
   onConfirm,
+  conflicts = [],
 }: {
   name: string;
   opened: boolean;
   onClose: () => void;
-  onConfirm: () => Promise<ActionResult>;
+  onConfirm: (decisions: StartDecisions) => Promise<ActionResult>;
+  conflicts?: StartConflict[];
 }) {
+  const [choices, setChoices] = useState<Record<string, keyof StartDecisions>>(
+    {},
+  );
+  const confirm = async (): Promise<ActionResult> => {
+    if (conflicts.some((c) => !choices[c.id])) {
+      return {
+        error: "Bitte für jedes Fahrzeug und jeden Helfer entscheiden.",
+      };
+    }
+    const chosen = (choice: keyof StartDecisions) =>
+      conflicts.filter((c) => choices[c.id] === choice).map((c) => c.id);
+    return onConfirm({ takeOver: chosen("takeOver"), leave: chosen("leave") });
+  };
   return (
     <ConfirmationModal
       opened={opened}
@@ -164,12 +197,35 @@ export function OpenServiceConfirmation({
       title={`Dienst „${name}“ eröffnen`}
       confirmLabel="Dienst eröffnen"
       confirmColor="green"
-      onConfirm={onConfirm}
+      onConfirm={confirm}
     >
       <Text>
         Das ETB beginnt jetzt mit „Dienst eröffnet“. Ab dann gilt der
         Rahmeneinsatz als aktiv.
       </Text>
+      {conflicts.length > 0 && (
+        <Stack gap="sm" mt="md">
+          <Text fw={500}>Noch in einem laufenden Rahmeneinsatz:</Text>
+          {conflicts.map((c) => (
+            <Radio.Group
+              key={c.id}
+              label={`${c.name} ist noch in „${c.elsewhere}“ (${c.detail}).`}
+              value={choices[c.id] ?? null}
+              onChange={(value) =>
+                setChoices((all) => ({
+                  ...all,
+                  [c.id]: value as keyof StartDecisions,
+                }))
+              }
+            >
+              <Group mt={4}>
+                <Radio value="takeOver" label={`In „${name}“ übernehmen`} />
+                <Radio value="leave" label="Nicht einplanen" />
+              </Group>
+            </Radio.Group>
+          ))}
+        </Stack>
+      )}
     </ConfirmationModal>
   );
 }

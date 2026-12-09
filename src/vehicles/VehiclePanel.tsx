@@ -99,6 +99,8 @@ export interface DeployableVehicleView {
   organizationalUnitName: string | null;
   /** Andere offene Rahmeneinsätze, in denen es schon eingesetzt ist. */
   deployedIn: string[];
+  /** Hier nicht einsetzbar: Es steckt in einem anderen laufenden Rahmeneinsatz. */
+  blocked: boolean;
 }
 
 /** Ein Kartenzeichen des Rahmeneinsatzes, zur Wahl für die Verknüpfung. */
@@ -646,8 +648,8 @@ function DeployForm({
           ]
             .filter(Boolean)
             .join(" · "),
-          // Nur in einem offenen Rahmeneinsatz zugleich: erst dort herauslösen.
-          disabled: v.deployedIn.length > 0,
+          // Nur in einem laufenden Rahmeneinsatz zugleich: erst dort herauslösen.
+          disabled: v.blocked,
         }))}
         value={chosen}
         onChange={setChosen}

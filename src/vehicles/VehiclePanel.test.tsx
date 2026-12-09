@@ -43,6 +43,7 @@ function setup(over: Partial<VehiclePanelProps> = {}) {
         vehicleType: "NEF",
         organizationalUnitName: null,
         deployedIn: [],
+        blocked: false,
       },
       {
         id: "v10",
@@ -50,6 +51,7 @@ function setup(over: Partial<VehiclePanelProps> = {}) {
         vehicleType: "KTW",
         organizationalUnitName: null,
         deployedIn: ["Marathon"],
+        blocked: true,
       },
     ],
     canLead: true,
@@ -440,6 +442,32 @@ describe("VehiclePanel", () => {
       }),
     );
     expect(screen.getByRole("button", { name: "Einsetzen" })).toBeDisabled();
+  });
+
+  it("offers a vehicle deployed elsewhere when it is not blocked here, as in a Vorbereitung", async () => {
+    const props = setup({
+      deployable: [
+        {
+          id: "v10",
+          callSign: "RK 87/1",
+          vehicleType: "KTW",
+          organizationalUnitName: null,
+          deployedIn: ["Marathon"],
+          blocked: false,
+        },
+      ],
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Fahrzeug einsetzen" }),
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Fahrzeug" }));
+    await userEvent.click(
+      screen.getByRole("option", {
+        name: "RK 87/1 · KTW · eingesetzt in Marathon",
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Einsetzen" }));
+    expect(props.onDeploy).toHaveBeenCalledWith("v10");
   });
 
   it("releases a vehicle after asking", async () => {

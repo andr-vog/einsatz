@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
-import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
+import {
+  createFrameOperation,
+  prepareFrameOperation,
+} from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { listEntries } from "@/server/journal/journal";
 import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
@@ -293,6 +296,30 @@ describe("assign in two Rahmeneinsätze", () => {
     expect(
       (await assignmentBoard(db, other.id)).stations[0].people,
     ).toMatchObject([{ displayName: "Vico Vogelgesang (STM)" }]);
+  });
+
+  it("assigns a person in a Vorbereitung while assigned in a running Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, vico, rtw } = await twoOperations(db);
+    const planned = await prepareFrameOperation(db, {
+      name: "Herbstmarkt",
+      actor: "chef",
+    });
+    await assign(db, op.id, { userId: vico, ...onVehicle(rtw.id) }, "chef");
+
+    await assign(
+      db,
+      planned.id,
+      {
+        userId: vico,
+        target: { place: "fuehrung" },
+        function: "fuehrungsassistenz",
+      },
+      "chef",
+    );
+    expect((await assignmentBoard(db, planned.id)).fuehrung).toMatchObject([
+      { displayName: "Vico Vogelgesang (STM)" },
+    ]);
   });
 
   it("assigns the person again once the other Rahmeneinsatz is closed", async () => {

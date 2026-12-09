@@ -5,6 +5,7 @@ import { getArchiveInfo } from "@/server/archive/archives";
 import { requireUser } from "@/server/auth/current-user";
 import { hasRight, visibleFrameOperationIds } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
+import { listStartConflicts } from "@/server/frame-operations/frame-operation-lifecycle";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
 import { mailAvailable, mailProblem } from "@/server/mail/smtp-config";
@@ -60,6 +61,11 @@ export default async function FrameOperationsPage() {
           ? (await listIncidents(db, frameOperation.id))
               .filter((i) => i.status === "open")
               .map((i) => `${incidentLabel(i.number)} ${i.title}`)
+          : [],
+      // „Dienst eröffnen“ fragt nach, was noch anderswo läuft.
+      startConflicts:
+        canLead && frameOperation.status === "planned"
+          ? await listStartConflicts(db, frameOperation.id)
           : [],
     })),
   );

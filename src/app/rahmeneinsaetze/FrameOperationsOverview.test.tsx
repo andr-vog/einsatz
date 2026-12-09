@@ -734,7 +734,10 @@ describe("FrameOperationsOverview", () => {
           within(dialog).getByRole("button", { name: item }),
         );
       }
-      expect(onOpenService).toHaveBeenCalledWith("p");
+      expect(onOpenService).toHaveBeenCalledWith("p", {
+        takeOver: [],
+        leave: [],
+      });
       expect(onMarkNotConducted).toHaveBeenCalledWith("p");
     });
   });

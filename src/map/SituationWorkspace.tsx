@@ -1,5 +1,9 @@
 "use client";
 
+import type {
+  StartConflict,
+  StartDecisions,
+} from "@/server/frame-operations/frame-operation-lifecycle";
 import "./situation-workspace.css";
 import { Alert, Box } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
@@ -142,7 +146,9 @@ export interface SituationWorkspaceProps
    */
   windowRole?: WindowRole;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
-  onOpenService?: (() => Promise<ActionResult>) | null;
+  onOpenService?: ((decisions: StartDecisions) => Promise<ActionResult>) | null;
+  /** Was beim „Dienst eröffnen“ noch in einem anderen laufenden Rahmeneinsatz steckt. */
+  startConflicts?: StartConflict[];
   /**
    * Ein Einzeleinsatz: ein ETB, keine Einsätze-Ansicht, Fahrzeuge werden dem
    * einen Einsatz hinzugefügt und aus ihm entfernt.
@@ -277,6 +283,7 @@ export function SituationWorkspace({
   patientsUrl = null,
   windowRole = "main",
   onOpenService = null,
+  startConflicts = [],
   onChangePlannedStart = null,
   single = false,
   onExpand = null,
@@ -657,6 +664,7 @@ export function SituationWorkspace({
         mapWindow ? null : () => openDashboardWindow(frameOperationId)
       }
       onOpenService={onOpenService}
+      startConflicts={startConflicts}
       onChangePlannedStart={onChangePlannedStart}
       single={single}
       onExpand={onExpand}

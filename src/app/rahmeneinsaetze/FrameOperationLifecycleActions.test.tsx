@@ -192,6 +192,67 @@ describe("FrameOperationLifecycleActions", () => {
         within(dialog).getByRole("button", { name: "Dienst eröffnen" }),
       );
       expect(props.onOpenService).toHaveBeenCalledTimes(1);
+      expect(props.onOpenService).toHaveBeenCalledWith({
+        takeOver: [],
+        leave: [],
+      });
+    });
+
+    it("asks for each vehicle and Helfer still in a running Rahmeneinsatz whether to take it over", async () => {
+      const props = setup({
+        status: "planned",
+        startConflicts: [
+          {
+            id: "v1",
+            kind: "fahrzeug",
+            name: "RK 83/1",
+            elsewhere: "Stadtlauf",
+            detail: "Status 4, Einsatz 3",
+          },
+          {
+            id: "u1",
+            kind: "helfer",
+            name: "Vico Vogelgesang (STM)",
+            elsewhere: "Stadtlauf",
+            detail: "Führung, Führungsassistenz",
+          },
+        ],
+      });
+      await openMenu();
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Dienst eröffnen" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Dienst „Hochwasser“ eröffnen",
+      });
+      expect(dialog).toHaveTextContent(
+        "RK 83/1 ist noch in „Stadtlauf“ (Status 4, Einsatz 3).",
+      );
+      const confirm = within(dialog).getByRole("button", {
+        name: "Dienst eröffnen",
+      });
+
+      await userEvent.click(
+        within(
+          within(dialog).getByRole("radiogroup", { name: /RK 83\/1/ }),
+        ).getByRole("radio", { name: "In „Hochwasser“ übernehmen" }),
+      );
+      await userEvent.click(confirm);
+      expect(props.onOpenService).not.toHaveBeenCalled();
+      expect(dialog).toHaveTextContent(
+        "Bitte für jedes Fahrzeug und jeden Helfer entscheiden.",
+      );
+
+      await userEvent.click(
+        within(
+          within(dialog).getByRole("radiogroup", { name: /Vico Vogelgesang/ }),
+        ).getByRole("radio", { name: "Nicht einplanen" }),
+      );
+      await userEvent.click(confirm);
+      expect(props.onOpenService).toHaveBeenCalledWith({
+        takeOver: ["v1"],
+        leave: ["u1"],
+      });
     });
 
     it("marks the Dienst as nicht durchgeführt only after confirming", async () => {
