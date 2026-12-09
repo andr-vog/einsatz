@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { assign, assignmentBoard } from "@/server/helfer/assignments";
+import { createHelfer } from "@/server/helfer/helfer";
 import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import { appendEntry, listEntries } from "@/server/journal/journal";
+import { createOrganizationalUnit } from "@/server/masterdata/organizational-units";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { createSection } from "@/server/sections/sections";
 import { createStation } from "@/server/strength/stations";
 import { ValidationError } from "@/server/validation";
 import {
+  assignVehicle,
   deployVehicle,
   listFrameOperationVehicles,
   releaseVehicle,
@@ -25,6 +29,7 @@ import {
 } from "./create-frame-operation";
 import {
   closeFrameOperation,
+  listStartConflicts,
   markFrameOperationNotConducted,
   OPERATION_CLOSED_ENTRY_TEXT,
   openPreparedFrameOperation,
@@ -291,6 +296,223 @@ describe("openPreparedFrameOperation („Dienst eröffnen“)", () => {
     ]);
 
     expect(await listEntries(db, op.id)).toHaveLength(1);
+  });
+});
+
+describe("opening while vehicles and Helfer are in a running Rahmeneinsatz", () => {
+  /**
+   * „Stadtlauf“ läuft: RTW in Einsatz 1, Vico in der Führung. „Weinfest“ ist
+   * vorbereitet, mit demselben RTW und Vico in der Führung.
+   */
+  async function inBoth(db: Db) {
+    const running = await createFrameOperation(db, { name: "Stadtlauf" });
+    const planned = await prepareFrameOperation(db, {
+      name: "Weinfest",
+      actor: "chef",
+    });
+    const vehicle = await createVehicle(
+      db,
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+    const old = await deployVehicle(db, {
+      frameOperationId: running.id,
+      vehicleId: vehicle.id,
+      actor: "a",
+    });
+    const incident = await createIncident(db, {
+      frameOperationId: running.id,
+      title: "Verletzter Läufer",
+      actor: "a",
+    });
+    await assignVehicle(db, {
+      id: old.id,
+      incidentId: incident.id,
+      actor: "a",
+    });
+    const rtw = await deployVehicle(db, {
+      frameOperationId: planned.id,
+      vehicleId: vehicle.id,
+      actor: "a",
+    });
+    const unit = await createOrganizationalUnit(
+      db,
+      { name: "OV Steinheim", kind: "ortsverein", abbreviation: "STM" },
+      "admin",
+    );
+    const vico = (
+      await createHelfer(
+        db,
+        {
+          firstName: "Vico",
+          lastName: "Vogelgesang",
+          organizationalUnitId: unit.id,
+          email: null,
+        },
+        "admin",
+      )
+    ).id;
+    for (const op of [running, planned]) {
+      await assign(
+        db,
+        op.id,
+        {
+          userId: vico,
+          target: { place: "fuehrung" },
+          function: "fuehrungsassistenz",
+        },
+        "chef",
+      );
+    }
+    return { running, planned, rtw, old, vico };
+  }
+
+  const callSigns = async (db: Db, id: string) =>
+    (await listFrameOperationVehicles(db, id)).map((v) => v.callSign);
+  const fuehrung = async (db: Db, id: string) =>
+    (await assignmentBoard(db, id)).fuehrung.map((p) => p.displayName);
+
+  it("lists what is still in a running Rahmeneinsatz, and where", async () => {
+    const db = await freshDb();
+    const { planned, rtw, vico } = await inBoth(db);
+
+    expect(await listStartConflicts(db, planned.id)).toEqual([
+      {
+        id: rtw.id,
+        kind: "fahrzeug",
+        name: "RK 83/1",
+        elsewhere: "Stadtlauf",
+        detail: "Status 2, Einsatz 1",
+      },
+      {
+        id: vico,
+        kind: "helfer",
+        name: "Vico Vogelgesang (STM)",
+        elsewhere: "Stadtlauf",
+        detail: "Führung, Führungsassistenz",
+      },
+    ]);
+  });
+
+  it("does not open without a decision for each", async () => {
+    const db = await freshDb();
+    const { planned, rtw } = await inBoth(db);
+
+    await expect(
+      openPreparedFrameOperation(db, planned.id, "anna", {
+        takeOver: [rtw.id],
+        leave: [],
+      }),
+    ).rejects.toThrow(
+      "Für „Vico Vogelgesang (STM)“ fehlt die Entscheidung, ob übernommen wird.",
+    );
+    expect((await getFrameOperation(db, planned.id))?.status).toBe("planned");
+  });
+
+  it("takes them over: out of the running Rahmeneinsatz, back from its Einsatz first", async () => {
+    const db = await freshDb();
+    const { running, planned, rtw, vico } = await inBoth(db);
+
+    await openPreparedFrameOperation(db, planned.id, "anna", {
+      takeOver: [rtw.id, vico],
+      leave: [],
+    });
+
+    expect((await getFrameOperation(db, planned.id))?.status).toBe("active");
+    expect(await callSigns(db, planned.id)).toEqual(["RK 83/1"]);
+    expect(await callSigns(db, running.id)).toEqual([]);
+    expect(await fuehrung(db, planned.id)).toEqual(["Vico Vogelgesang (STM)"]);
+    expect(await fuehrung(db, running.id)).toEqual([]);
+    expect((await listEntries(db, running.id)).map((e) => e.text)).toContain(
+      "RK 83/1 herausgelöst",
+    );
+    expect((await listLogEntries(db, running.id)).map((e) => e.text)).toContain(
+      "RK 83/1 an „Weinfest“ übergeben",
+    );
+  });
+
+  it("takes the Besatzung of a vehicle taken over along with it", async () => {
+    const db = await freshDb();
+    const { running, planned, rtw, old, vico } = await inBoth(db);
+    const lea = (
+      await createHelfer(
+        db,
+        {
+          firstName: "Lea",
+          lastName: "Lang",
+          organizationalUnitId: (
+            await createOrganizationalUnit(
+              db,
+              { name: "OV Murr", kind: "ortsverein", abbreviation: "MUR" },
+              "admin",
+            )
+          ).id,
+          email: null,
+        },
+        "admin",
+      )
+    ).id;
+    await assign(
+      db,
+      running.id,
+      {
+        userId: lea,
+        target: { place: "fahrzeug", vehicleId: old.id },
+        function: "fahrzeugfuehrer",
+      },
+      "chef",
+    );
+
+    await openPreparedFrameOperation(db, planned.id, "anna", {
+      takeOver: [rtw.id],
+      leave: [vico],
+    });
+
+    const car = (await assignmentBoard(db, planned.id)).vehicles[0];
+    expect(car.people).toMatchObject([
+      { displayName: "Lea Lang (MUR)", function: "fahrzeugfuehrer" },
+    ]);
+    expect(car.crew).toEqual({ leaders: 0, subLeaders: 1, crew: 0 });
+    expect((await assignmentBoard(db, running.id)).vehicles).toEqual([]);
+  });
+
+  it("leaves them where they are: out of the new Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { running, planned, rtw, vico } = await inBoth(db);
+
+    await openPreparedFrameOperation(db, planned.id, "anna", {
+      takeOver: [],
+      leave: [rtw.id, vico],
+    });
+
+    expect(await callSigns(db, planned.id)).toEqual([]);
+    expect(await callSigns(db, running.id)).toEqual(["RK 83/1"]);
+    expect(await fuehrung(db, planned.id)).toEqual([]);
+    expect(await fuehrung(db, running.id)).toEqual(["Vico Vogelgesang (STM)"]);
+    expect((await listEntries(db, planned.id))[0].text).toBe(
+      SERVICE_OPENED_ENTRY_TEXT,
+    );
+    expect((await listLogEntries(db, planned.id)).map((e) => e.text)).toContain(
+      "RK 83/1 bleibt in „Stadtlauf“, nicht übernommen",
+    );
+  });
+
+  it("is held by the database too: no start while something is in two running ones", async () => {
+    const db = await freshDb();
+    const { planned } = await inBoth(db);
+
+    await expect(
+      db.query("UPDATE frame_operations SET status = 'active' WHERE id = $1", [
+        planned.id,
+      ]),
+    ).rejects.toThrow("bereits in „Stadtlauf“");
   });
 });
 

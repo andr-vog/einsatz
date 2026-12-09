@@ -47,6 +47,10 @@ import {
   type ViewLinkItem,
   ViewLinkPanel,
 } from "@/map/ViewLinkPanel";
+import type {
+  StartConflict,
+  StartDecisions,
+} from "@/server/frame-operations/frame-operation-lifecycle";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 
 const FOOTER_HEIGHT = 56;
@@ -64,6 +68,7 @@ export function LageansichtShell({
   onOpenMapWindow = null,
   onOpenDashboardWindow = null,
   onOpenService = null,
+  startConflicts = [],
   onChangePlannedStart = null,
   single = false,
   onExpand = null,
@@ -112,7 +117,9 @@ export function LageansichtShell({
   /** Knopf „Dashboard“ (nur am Desktop, Spezifikation 23), wie „Karte“. */
   onOpenDashboardWindow?: (() => void) | null;
   /** „Dienst eröffnen“ einer Vorbereitung; nur für Admin und Führung. */
-  onOpenService?: (() => Promise<ActionResult>) | null;
+  onOpenService?: ((decisions: StartDecisions) => Promise<ActionResult>) | null;
+  /** Was beim „Dienst eröffnen“ noch in einem anderen laufenden Rahmeneinsatz steckt. */
+  startConflicts?: StartConflict[];
   /** Ein Einzeleinsatz: ein Einsatz ohne Rahmeneinsatz. */
   single?: boolean;
   /** „Zum Rahmeneinsatz erweitern“ eines Einzeleinsatzes; nur für Admin und Führung. */
@@ -413,6 +420,7 @@ export function LageansichtShell({
             focusMenuButton();
           }}
           onConfirm={onOpenService}
+          conflicts={startConflicts}
         />
       )}
       <Modal.Stack>

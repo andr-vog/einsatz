@@ -33,6 +33,7 @@ import {
   devicesFor,
 } from "@/server/devices/device-allocations";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { listStartConflicts } from "@/server/frame-operations/frame-operation-lifecycle";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { GEOCODER_ATTRIBUTION } from "@/server/geocoder/photon";
 import {
@@ -508,6 +509,11 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
         canLead && frameOperation.status === "planned"
           ? openPreparedFrameOperationAction.bind(null, frameOperation.id)
           : null
+      }
+      startConflicts={
+        canLead && frameOperation.status === "planned"
+          ? await listStartConflicts(db, frameOperation.id)
+          : []
       }
       single={single !== null}
       onExpand={

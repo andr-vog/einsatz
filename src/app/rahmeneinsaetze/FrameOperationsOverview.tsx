@@ -32,6 +32,10 @@ import {
 } from "@/incidents/NewSingleIncidentForm";
 import { confirmLogout } from "@/offline/service-worker";
 import type {
+  StartConflict,
+  StartDecisions,
+} from "@/server/frame-operations/frame-operation-lifecycle";
+import type {
   FrameOperationKind,
   FrameOperationStatus,
 } from "@/server/frame-operations/frame-operations";
@@ -60,6 +64,8 @@ export interface FrameOperationSummary {
   openIncidents?: string[];
   /** Ob ein abgeschlossener sein Archiv-PDF hat. */
   hasArchive?: boolean;
+  /** Was beim „Dienst eröffnen“ einer Vorbereitung noch anderswo läuft. */
+  startConflicts?: StartConflict[];
 }
 
 /** Vorbereitungen nach geplantem Beginn, ohne Beginn zuletzt, dann nach Bezeichnung. */
@@ -95,7 +101,10 @@ export function FrameOperationsOverview({
   /** „Archiv erzeugen“ eines abgeschlossenen ohne Archiv-PDF. */
   onCreateArchive?: (frameOperationId: string) => Promise<ActionResult>;
   /** „Dienst eröffnen“ einer Vorbereitung. */
-  onOpenService?: (frameOperationId: string) => Promise<ActionResult>;
+  onOpenService?: (
+    frameOperationId: string,
+    decisions: StartDecisions,
+  ) => Promise<ActionResult>;
   /** „Nicht durchgeführt“ einer Vorbereitung. */
   onMarkNotConducted?: (frameOperationId: string) => Promise<ActionResult>;
   /** „Dienst vorbereiten“; ohne gibt es den Knopf nicht. */
@@ -228,7 +237,10 @@ export function FrameOperationsOverview({
                   : null
               }
               onCreateArchive={() => onCreateArchive(frameOperation.id)}
-              onOpenService={() => onOpenService(frameOperation.id)}
+              onOpenService={(decisions) =>
+                onOpenService(frameOperation.id, decisions)
+              }
+              startConflicts={frameOperation.startConflicts}
               onMarkNotConducted={() => onMarkNotConducted(frameOperation.id)}
             />
           )}

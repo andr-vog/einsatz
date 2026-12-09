@@ -353,7 +353,7 @@ export async function assign(
   assertUuid(frameOperationId);
   const input = requireAssignmentInput(raw);
   await db.transaction(async (tx) => {
-    await lockOpenFrameOperation(tx, frameOperationId);
+    const status = await lockOpenFrameOperation(tx, frameOperationId);
     const name = await lockAssignable(tx, input.userId);
     const place = await resolveTarget(tx, frameOperationId, input.target);
     if (!FUNCTIONS_OF[place.kind].includes(input.function)) {
@@ -361,13 +361,13 @@ export async function assign(
         `${functionLabel(input.function)} passt nicht zu ${place.label}.`,
       );
     }
-    // Eine Person ist höchstens in einem offenen Rahmeneinsatz eingeteilt
-    // (Andreas, 08.12.2026); die Datenbank hält das auch (Migration 095).
-    const elsewhere = await assignedElsewhere(
-      tx,
-      frameOperationId,
-      input.userId,
-    );
+    // Eine Person ist höchstens in einem laufenden Rahmeneinsatz eingeteilt
+    // (Andreas, 08./09.12.2026); vorbereiten lässt sie sich trotzdem, beim
+    // „Dienst eröffnen“ fällt die Entscheidung. Die Datenbank hält das auch
+    // (Migrationen 095, 096).
+    const elsewhere =
+      status === "active" &&
+      (await assignedElsewhere(tx, frameOperationId, input.userId));
     if (elsewhere) {
       throw new ValidationError(
         `${name} ist bereits in „${elsewhere}“ eingeteilt. Erst dort die Einteilung beenden.`,
@@ -430,7 +430,7 @@ export async function assign(
   });
 }
 
-/** Der andere offene Rahmeneinsatz, in dem die Person eingeteilt ist. */
+/** Der andere laufende Rahmeneinsatz, in dem die Person eingeteilt ist. */
 async function assignedElsewhere(
   tx: Queryable,
   frameOperationId: string,
@@ -440,7 +440,7 @@ async function assignedElsewhere(
     `SELECT f.name FROM assignments a
        JOIN frame_operations f ON f.id = a.frame_operation_id
       WHERE a.user_id = $2 AND a.ended_at IS NULL
-        AND a.frame_operation_id <> $1 AND f.status <> 'closed'
+        AND a.frame_operation_id <> $1 AND f.status = 'active'
       LIMIT 1`,
     [frameOperationId, userId],
   );
@@ -471,26 +471,12 @@ export async function endAssignment(
   await db.transaction(async (tx) => {
     await lockOpenFrameOperation(tx, frameOperationId);
     const name = await nameOfUser(tx, userId);
-    const previous = await openAssignmentOf(tx, frameOperationId, userId);
-    if (previous) {
-      await endRow(tx, previous.id, actor);
-      const old = await resolveTarget(tx, frameOperationId, targetOf(previous));
-      await appendLogEntry(tx, {
-        frameOperationId,
-        kind: "einteilung-beendet",
-        actor,
-        text: `${name}: Einteilung ${placeText(old, previous.function, previous.strength)} beendet`,
-      });
-      await queuePush(tx, [userId], {
-        title: "Einteilung beendet",
-        body: placeText(old, previous.function, previous.strength),
-        url: "/h",
-        tag: `einteilung-${frameOperationId}`,
-      });
-      if (previous.frame_operation_vehicle_id) {
-        await followAssignments(tx, previous.frame_operation_vehicle_id, actor);
-      }
-    }
+    const previous = await endOpenAssignment(
+      tx,
+      frameOperationId,
+      userId,
+      actor,
+    );
     if (options.leave) {
       const { rows } = await tx.query(
         `DELETE FROM attendances WHERE frame_operation_id = $1 AND user_id = $2
@@ -509,6 +495,105 @@ export async function endAssignment(
       throw new ValidationError("Diese Person ist nicht eingeteilt.");
     }
   });
+}
+
+/**
+ * Beendet die offene Einteilung einer Person in einem gesperrten
+ * Rahmeneinsatz, wie {@link endAssignment}, in der Transaktion des Aufrufers.
+ * Liefert, ob es eine gab.
+ */
+export async function endOpenAssignment(
+  tx: Queryable,
+  frameOperationId: string,
+  userId: string,
+  actor: string,
+): Promise<boolean> {
+  const name = await nameOfUser(tx, userId);
+  const previous = await openAssignmentOf(tx, frameOperationId, userId);
+  if (previous) {
+    await endRow(tx, previous.id, actor);
+    const old = await resolveTarget(tx, frameOperationId, targetOf(previous));
+    await appendLogEntry(tx, {
+      frameOperationId,
+      kind: "einteilung-beendet",
+      actor,
+      text: `${name}: Einteilung ${placeText(old, previous.function, previous.strength)} beendet`,
+    });
+    await queuePush(tx, [userId], {
+      title: "Einteilung beendet",
+      body: placeText(old, previous.function, previous.strength),
+      url: "/h",
+      tag: `einteilung-${frameOperationId}`,
+    });
+    if (previous.frame_operation_vehicle_id) {
+      await followAssignments(tx, previous.frame_operation_vehicle_id, actor);
+    }
+  }
+  return !!previous;
+}
+
+/**
+ * Beim „Dienst eröffnen“ (Andreas, 09.12.2026): Die Besatzung, die im
+ * laufenden Rahmeneinsatz auf einem übernommenen Fahrzeug eingeteilt ist,
+ * geht mit ihm, mit Funktion und Stärke. Wer im neuen schon eingeteilt ist
+ * oder in `except` steht, bleibt außen vor. Vor dem Herauslösen aus dem
+ * laufenden aufrufen, das die alte Einteilung beendet.
+ */
+export async function carryCrew(
+  tx: Queryable,
+  input: {
+    fromVehicleId: string;
+    toFrameOperationId: string;
+    toVehicleId: string;
+    actor: string;
+    except: string[];
+  },
+): Promise<void> {
+  const { rows } = await tx.query<{
+    user_id: string;
+    function: AssignmentFunction;
+    strength: Strength;
+  }>(
+    `SELECT a.user_id, a.function, a.strength FROM assignments a
+      WHERE a.frame_operation_vehicle_id = $1 AND a.ended_at IS NULL
+        AND a.user_id <> ALL($3::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM assignments n
+                         WHERE n.user_id = a.user_id AND n.ended_at IS NULL
+                           AND n.frame_operation_id = $2)
+      ORDER BY a.started_at`,
+    [input.fromVehicleId, input.toFrameOperationId, input.except],
+  );
+  if (rows.length === 0) return;
+  const target = { place: "fahrzeug", vehicleId: input.toVehicleId } as const;
+  const place = await resolveTarget(tx, input.toFrameOperationId, target);
+  for (const row of rows) {
+    await tx.query(
+      `INSERT INTO assignments (id, frame_operation_id, user_id, place,
+         frame_operation_vehicle_id, function, strength, started_by)
+       VALUES ($1, $2, $3, 'fahrzeug', $4, $5, $6, $7)`,
+      [
+        randomUUID(),
+        input.toFrameOperationId,
+        row.user_id,
+        input.toVehicleId,
+        row.function,
+        row.strength,
+        input.actor,
+      ],
+    );
+    await tx.query(
+      `INSERT INTO attendances (frame_operation_id, user_id) VALUES ($1, $2)
+       ON CONFLICT DO NOTHING`,
+      [input.toFrameOperationId, row.user_id],
+    );
+    await appendLogEntry(tx, {
+      frameOperationId: input.toFrameOperationId,
+      kind: "helfer-eingeteilt",
+      actor: input.actor,
+      text: `${await nameOfUser(tx, row.user_id)} eingeteilt: ${placeText(place, row.function, row.strength)} (mit dem Fahrzeug übernommen)`,
+    });
+  }
+  await followAssignments(tx, input.toVehicleId, input.actor);
 }
 
 /**

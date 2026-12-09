@@ -143,6 +143,7 @@ describe("SituationWorkspace", () => {
           vehicleType: "RTW",
           organizationalUnitName: null,
           deployedIn: [],
+          blocked: false,
         },
       ];
       render(<SituationWorkspace {...props} />);
@@ -219,6 +220,7 @@ describe("SituationWorkspace", () => {
           vehicleType: "RTW",
           organizationalUnitName: null,
           deployedIn: [],
+          blocked: false,
         },
       ];
       render(<SituationWorkspace {...props} />);

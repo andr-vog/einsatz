@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "@/server/db/db";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
+import { prepareFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import {
   insertFrameOperation,
   setFrameOperationStatus,
@@ -168,6 +169,28 @@ describe("deployVehicle", () => {
     await expect(deploy(other.id)).resolves.toMatchObject({
       frameOperationId: other.id,
     });
+  });
+
+  it("plans a vehicle into a Vorbereitung while it is deployed in a running Rahmeneinsatz", async () => {
+    const db = await freshDb();
+    const { op, rtw } = await setUp(db);
+    const planned = await prepareFrameOperation(db, {
+      name: "Weinfest",
+      actor: "chef",
+    });
+    const other = await prepareFrameOperation(db, {
+      name: "Stadtfest",
+      actor: "chef",
+    });
+    for (const frameOperationId of [planned.id, other.id, op.id]) {
+      await deployVehicle(db, {
+        frameOperationId,
+        vehicleId: rtw.id,
+        actor: "anna",
+      });
+    }
+    expect(await listFrameOperationVehicles(db, planned.id)).toHaveLength(1);
+    expect(await listFrameOperationVehicles(db, op.id)).toHaveLength(1);
   });
 
   it("deploys a vehicle again once its Rahmeneinsatz is closed", async () => {
@@ -438,11 +461,19 @@ describe("listDeployableVehicles", () => {
       (await listDeployableVehicles(db, op.id)).map((v) => [
         v.callSign,
         v.deployedIn,
+        v.blocked,
       ]),
     ).toEqual([
-      ["RK 83/1", ["Marathon"]],
-      ["RK 85/1", []],
+      ["RK 83/1", ["Marathon"], true],
+      ["RK 85/1", [], false],
     ]);
+    const planned = await prepareFrameOperation(db, {
+      name: "Weinfest",
+      actor: "chef",
+    });
+    expect(
+      (await listDeployableVehicles(db, planned.id)).map((v) => v.blocked),
+    ).toEqual([false, false]);
   });
 
   it("names type and Gliederung", async () => {

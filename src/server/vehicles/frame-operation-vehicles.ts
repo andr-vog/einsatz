@@ -118,9 +118,15 @@ export interface DeployableVehicle {
   organizationalUnitName: string | null;
   /**
    * Andere offene Rahmeneinsätze (aktiv oder in Vorbereitung), in denen es
-   * eingesetzt ist; einsetzen geht trotzdem.
+   * eingesetzt ist.
    */
   deployedIn: string[];
+  /**
+   * Ob es sich hier nicht einsetzen lässt: Dieser Rahmeneinsatz läuft, und
+   * das Fahrzeug steckt in einem anderen laufenden. In einer Vorbereitung
+   * geht es; beim „Dienst eröffnen“ fällt die Entscheidung.
+   */
+  blocked: boolean;
 }
 
 /** Die aktiven Fahrzeuge, die in diesem Rahmeneinsatz nicht eingesetzt sind. */
@@ -135,13 +141,21 @@ export async function listDeployableVehicles(
     vehicle_type: string;
     unit_name: string | null;
     deployed_in: string[];
+    blocked: boolean;
   }>(
     `SELECT v.id, v.call_sign, v.vehicle_type, u.name AS unit_name,
             ARRAY(SELECT o.name FROM frame_operation_vehicles e
                     JOIN frame_operations o ON o.id = e.frame_operation_id
                    WHERE e.vehicle_id = v.id AND e.released_at IS NULL
                      AND e.frame_operation_id <> $1 AND o.status <> 'closed'
-                   ORDER BY o.name) AS deployed_in
+                   ORDER BY o.name) AS deployed_in,
+            EXISTS (SELECT 1 FROM frame_operations t
+                     WHERE t.id = $1 AND t.status = 'active')
+              AND EXISTS (SELECT 1 FROM frame_operation_vehicles e
+                            JOIN frame_operations o ON o.id = e.frame_operation_id
+                           WHERE e.vehicle_id = v.id AND e.released_at IS NULL
+                             AND e.frame_operation_id <> $1
+                             AND o.status = 'active') AS blocked
        FROM vehicles v
        LEFT JOIN organizational_units u ON u.id = v.organizational_unit_id
       WHERE v.active
@@ -158,6 +172,7 @@ export async function listDeployableVehicles(
     vehicleType: row.vehicle_type,
     organizationalUnitName: row.unit_name,
     deployedIn: row.deployed_in,
+    blocked: row.blocked,
   }));
 }
 
@@ -234,7 +249,7 @@ export async function deployIn(
   input: { frameOperationId: string; vehicleId: string; actor: string },
   options: { journal?: boolean } = {},
 ): Promise<FrameOperationVehicle> {
-  await lockOpenFrameOperation(tx, input.frameOperationId);
+  const status = await lockOpenFrameOperation(tx, input.frameOperationId);
   const { rows: source } = await tx.query<{
     call_sign: string;
     vehicle_type: string;
@@ -261,17 +276,19 @@ export async function deployIn(
     [input.frameOperationId, input.vehicleId],
   );
   if (taken[0]) throw alreadyDeployed(vehicle.call_sign);
-  // Ein Fahrzeug ist höchstens in einem offenen Rahmeneinsatz eingesetzt
-  // (Andreas, 08.12.2026); die Datenbank hält das auch (Migration 095).
+  // Ein Fahrzeug ist höchstens in einem laufenden Rahmeneinsatz eingesetzt
+  // (Andreas, 08./09.12.2026); vorbereiten lässt es sich trotzdem, beim
+  // „Dienst eröffnen“ fällt die Entscheidung. Die Datenbank hält das auch
+  // (Migrationen 095, 096).
   const { rows: elsewhere } = await tx.query<{ name: string }>(
     `SELECT o.name FROM frame_operation_vehicles e
        JOIN frame_operations o ON o.id = e.frame_operation_id
       WHERE e.vehicle_id = $2 AND e.released_at IS NULL
-        AND e.frame_operation_id <> $1 AND o.status <> 'closed'
+        AND e.frame_operation_id <> $1 AND o.status = 'active'
       LIMIT 1`,
     [input.frameOperationId, input.vehicleId],
   );
-  if (elsewhere[0]) {
+  if (status === "active" && elsewhere[0]) {
     throw new ValidationError(
       `Das Fahrzeug „${vehicle.call_sign}“ ist bereits in „${elsewhere[0].name}“ eingesetzt. Erst dort herauslösen.`,
     );

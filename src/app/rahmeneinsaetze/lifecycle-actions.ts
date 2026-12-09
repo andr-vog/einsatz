@@ -10,11 +10,13 @@ import {
 import { ARCHIVE_FAILED, createArchive } from "@/server/archive/archives";
 import { actorName } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
+import { isUuid } from "@/server/db/uuid";
 import { changePlannedStart } from "@/server/frame-operations/create-frame-operation";
 import {
   closeFrameOperation,
   markFrameOperationNotConducted,
   openPreparedFrameOperation,
+  type StartDecisions,
 } from "@/server/frame-operations/frame-operation-lifecycle";
 import { expandToFrameOperation } from "@/server/incidents/single-incident";
 import {
@@ -81,8 +83,29 @@ export async function sendArchiveMailAction(
 /** „Dienst eröffnen“: aus der Vorbereitung aktiv, mit dem ersten ETB-Eintrag. */
 export async function openPreparedFrameOperationAction(
   frameOperationId: string,
+  decisions: unknown = { takeOver: [], leave: [] },
 ): Promise<ActionResult> {
-  return changeStatus(frameOperationId, openPreparedFrameOperation);
+  return changeStatus(frameOperationId, (db, id, actor) =>
+    openPreparedFrameOperation(db, id, actor, requireStartDecisions(decisions)),
+  );
+}
+
+/** Die Entscheidungen aus dem Dialog: je zwei Listen von IDs. */
+function requireStartDecisions(raw: unknown): StartDecisions {
+  const ids = (value: unknown) =>
+    Array.isArray(value) &&
+    value.length <= 500 &&
+    value.every((id) => typeof id === "string" && isUuid(id));
+  if (
+    typeof raw !== "object" ||
+    raw === null ||
+    !ids((raw as StartDecisions).takeOver) ||
+    !ids((raw as StartDecisions).leave)
+  ) {
+    throw new ValidationError("Die Entscheidungen sind ungültig.");
+  }
+  const { takeOver, leave } = raw as StartDecisions;
+  return { takeOver, leave };
 }
 
 /** Ändert den geplanten Beginn einer Vorbereitung („“ für keinen). */

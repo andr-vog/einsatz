@@ -150,6 +150,18 @@ expectBadCallsRejected(
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         openPreparedFrameOperationAction(NOT_A_UUID),
       ),
+      ...[null, "x", { takeOver: [] }, { takeOver: ["x"], leave: [] }].map(
+        (decisions) =>
+          rejects(
+            `the decisions ${JSON.stringify(decisions)}`,
+            "Die Entscheidungen sind ungültig.",
+            (f) =>
+              openPreparedFrameOperationAction(
+                f.frameOperationId,
+                decisions as Bad,
+              ),
+          ),
+      ),
     ],
     setPlannedStartAction: [
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
