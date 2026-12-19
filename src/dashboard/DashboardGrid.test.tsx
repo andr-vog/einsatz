@@ -49,6 +49,13 @@ describe("DashboardGrid", () => {
     expect(screen.getByRole("region", { name: "ETB" })).toBeInTheDocument();
   });
 
+  it("names each Baustein in normal case, not in capitals", () => {
+    show([clock("uhr-1", 0, 0)]);
+    expect(screen.getByText("Uhr")).not.toHaveStyle({
+      textTransform: "uppercase",
+    });
+  });
+
   it("lists the Bausteine in reading order, as they stand on a phone", () => {
     show([clock("uhr-2", 0, 4), clock("uhr-1", 6, 0)]);
     expect(

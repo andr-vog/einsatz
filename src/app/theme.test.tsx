@@ -1,4 +1,4 @@
-import { DEFAULT_THEME, Modal, mergeMantineTheme } from "@mantine/core";
+import { Badge, DEFAULT_THEME, Modal, mergeMantineTheme } from "@mantine/core";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@/test/render";
 import { cssVariablesResolver, theme } from "./theme";
@@ -33,6 +33,17 @@ describe("theme", () => {
     const { header } = renderModal();
 
     expect(header).toHaveStyle({ alignItems: "flex-start" });
+  });
+});
+
+describe("theme for Badges", () => {
+  it("writes Badges in normal case, not in capitals", () => {
+    render(<Badge>Aktiv</Badge>);
+
+    const badge = screen
+      .getByText("Aktiv")
+      .closest(".mantine-Badge-root") as HTMLElement;
+    expect(badge.style.textTransform).toBe("none");
   });
 });
 

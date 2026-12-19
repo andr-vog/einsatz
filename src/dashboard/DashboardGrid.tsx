@@ -186,7 +186,7 @@ export function DashboardGrid({
                   <IconGripVertical size={16} />
                 </ActionIcon>
               )}
-              <Text size="xs" fw={700} tt="uppercase" c="dimmed" truncate>
+              <Text size="sm" fw={700} c="dimmed" truncate>
                 {label}
               </Text>
               {editing && (

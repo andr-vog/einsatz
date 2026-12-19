@@ -31,6 +31,8 @@ export const theme = createTheme({
   // Components geladen, und dort ist `Modal` nur eine Client-Referenz ohne
   // `extend` – jede Seite antwortete dann mit 500.
   components: {
+    // Etiketten wie „Aktiv“ oder „Laufend“ in normaler Schreibung: liest sich schneller als Großbuchstaben.
+    Badge: { styles: { root: { textTransform: "none" } } },
     Modal: {
       styles: {
         header: { alignItems: "flex-start" },

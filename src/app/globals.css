@@ -5,6 +5,8 @@ body {
 
 body {
   margin: 0;
+  /* Ziffern gleich breit: Uhrzeiten, ETB-Nummern und Stärken springen nicht. */
+  font-variant-numeric: tabular-nums;
 }
 
 /* Ausdruck eines Patientenprotokolls: ohne Bedienelemente. */

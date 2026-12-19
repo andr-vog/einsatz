@@ -302,7 +302,7 @@ function RunningGroup({
               <Group gap="xs" wrap="nowrap">
                 <ExerciseBadge exercise={o.exercise} />
                 {o.kind === "single" && (
-                  <Text size="xs" fw={700} c="blue" tt="uppercase">
+                  <Text size="sm" fw={700} c="blue">
                     Einzeleinsatz
                   </Text>
                 )}
