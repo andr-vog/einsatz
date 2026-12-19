@@ -19,7 +19,7 @@ jobs:
   check:
     name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       TEST_DATABASE_URL: postgres://einsatz:einsatz@localhost:5437/postgres
     steps:
@@ -71,6 +71,19 @@ jobs:
       - name: Produktions-Build
         run: npm run build
         env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      # Browser- und Mehrbenutzertests gegen den Build eben (Spezifikation 27,
+      # PR 6): offline schreiben, zwei Plätze live, Übernahme, Abschluss mit
+      # wartendem Gerät. Chromium in der Version, die @playwright/test
+      # erwartet.
+      - name: Chromium für die Browsertests
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser- und Mehrbenutzertests
+        run: npm run e2e
+        env:
+          CI: "1"
           NEXT_TELEMETRY_DISABLED: "1"
 
       # Das Archiv eines Rahmeneinsatzes muss PDF/A-2b sein (Backlog 11).

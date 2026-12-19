@@ -97,6 +97,8 @@ B = bestätigt, T = teilweise, D = bestätigt, aber so entschieden (Spez./Andrea
 
 **PR 6 `test/browser-mehrbenutzer`**
 - Playwright-Tests gegen den Produktions-Build in CI: Offline schreiben → online → angekommen; zwei Browser gleichzeitig (Übernahme, Abschluss mit wartendem Gerät); Speicher voll simuliert.
+- Umgesetzt in `e2e/` (`npm run e2e`, Schritt in `check.yml` nach dem Build): eigene Datenbank `einsatz_e2e` auf dem Test-Postgres, Testkonten wie `npm run dev:seed`, Anmeldung einmal über die Login-Seite. Fünf Fälle: offline geschrieben und beim anderen Platz angekommen (genau einmal), Speicher voll, Eintrag live beim anderen Platz, Übernahme beim „Dienst eröffnen“ live im abgebenden Rahmeneinsatz, Abschluss mit wartendem Gerät (Hinweis im Dialog, Eintrag kommt als Nachtrag).
+- Beobachtet: „Live“ steht beim Laden schon da, bevor der Live-Strom offen ist (1–3 s). Der Abschlussdialog nennt ein Gerät erst, wenn der Server das Ende seiner Verbindung bemerkt hat; bei einem Netzausfall ohne sauberes Trennen kann das dauern. Beides bleibt ein Hinweis, kein Fehler im Ablauf.
 
 **PR 7 `test/lasttest`**
 - Skript gegen den Testserver: 20 Live-Verbindungen, 30 Ortungen alle 10 s, 1.000 ETB-Einträge, 100 Einsätze. Misst Antwortzeit des Neuladens und CPU. Erst danach entscheiden, ob gezielte Teilaktualisierung nötig ist.
