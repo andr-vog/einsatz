@@ -918,11 +918,11 @@ function VehicleRow({
             ))}
           </Box>
         )}
-        <Text size="xs" c="dimmed">
-          {symbolLabel
-            ? `Kartenzeichen „${symbolLabel}“`
-            : "Kein Kartenzeichen"}
-        </Text>
+        {symbolLabel && (
+          <Text size="xs" c="dimmed">
+            Kartenzeichen „{symbolLabel}“
+          </Text>
+        )}
 
         {editing === "crew" && (
           <CrewForm
