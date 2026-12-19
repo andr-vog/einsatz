@@ -47,7 +47,9 @@ import { locateSite } from "@/incidents/locate-site";
 import type { EntryContent } from "@/journal/entry-route";
 import type { JournalEntryView } from "@/journal/JournalEntry";
 import { JournalPanel } from "@/journal/JournalPanel";
+import type { JournalTarget } from "@/journal/offline-queue";
 import type { AddJournalEntry } from "@/journal/useOfflineJournal";
+import { type SendQueuedEntry, useOfflineSync } from "@/journal/useOfflineSync";
 import { registerServiceWorker } from "@/offline/service-worker";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 import type { GeoHit } from "@/server/geocoder/geocoder";
@@ -186,6 +188,10 @@ export interface SituationWorkspaceProps
   /** Die Werte für Von und An eines neuen ETB-Eintrags und einer Korrektur. */
   correspondents: string[];
   onAddJournalEntry: AddJournalEntry;
+  /** Wohin ein neuer Eintrag im ETB der Lageansicht geht (beim Einzeleinsatz sein Einsatz). */
+  journalTarget: JournalTarget;
+  /** Sendet wartende Offline-Einträge nach, gleich aus welchem ETB. */
+  onSendQueuedEntry: SendQueuedEntry;
   onCorrectJournalEntry: (
     id: string,
     content: EntryContent,
@@ -300,6 +306,8 @@ export function SituationWorkspace({
   journalEntries,
   correspondents,
   onAddJournalEntry,
+  journalTarget,
+  onSendQueuedEntry,
   onCorrectJournalEntry,
   onAnnulJournalEntry,
   stations,
@@ -324,6 +332,8 @@ export function SituationWorkspace({
     () => router.refresh(),
   );
   useEffect(() => closeLageansichtNotifications, []);
+  // Offline-Modus: wartende ETB-Einträge nachsenden, das Kartenfenster nicht doppelt.
+  useOfflineSync(currentUsername, onSendQueuedEntry, !mapWindow);
   // Offline-Modus: Diese Lageansicht und ihre Kacheln bleiben ohne Netz da.
   useEffect(() => {
     void registerServiceWorker();
@@ -739,8 +749,9 @@ export function SituationWorkspace({
                 </Alert>
               )}
               <JournalPanel
-                readOnly={planned}
+                readOnly={planned || status === "closed"}
                 frameOperationId={frameOperationId}
+                target={journalTarget}
                 entries={journalEntries}
                 correspondents={correspondents}
                 onAdd={onAddJournalEntry}

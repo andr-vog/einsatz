@@ -24,7 +24,7 @@ import {
   panelProps,
   setup,
 } from "./JournalPanel.fixtures";
-import { clearOfflineQueue } from "./offline-queue";
+import { clearOfflineQueue, QUEUE_STORAGE_FAILED } from "./offline-queue";
 
 const SAVE_ERROR = "Speichern fehlgeschlagen. Bitte erneut versuchen.";
 const CORRESPONDENTS = ["UHSt 2", "EAL", "Leitstelle", "Deichwache"];
@@ -630,6 +630,20 @@ describe("JournalPanel without a connection (offline mode)", () => {
     expect(newEntryField()).toHaveValue("");
     expect(screen.getByText("wartet auf Verbindung")).toBeInTheDocument();
     expect(screen.getByText("Pegel 4,20 m")).toBeInTheDocument();
+  });
+
+  it("keeps the text and says so when the entry can neither be sent nor stored", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("voll", "QuotaExceededError");
+    });
+    setup({ offlineAuthor: "anna", entries: [] });
+
+    await add("Pegel 4,20 m");
+
+    expect(newEntryField()).toHaveValue("Pegel 4,20 m");
+    expect(screen.getByText(QUEUE_STORAGE_FAILED)).toBeInTheDocument();
+    expect(screen.queryByText("wartet auf Verbindung")).toBeNull();
   });
 
   it("sends a new entry with its device data when online", async () => {

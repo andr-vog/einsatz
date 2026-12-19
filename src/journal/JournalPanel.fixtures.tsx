@@ -9,6 +9,7 @@ export function panelProps(
 ): JournalPanelProps {
   return {
     frameOperationId: "op-1",
+    target: { kind: "rahmeneinsatz", id: "op-1" },
     entries: [entry()],
     correspondents: [],
     onAdd: vi.fn(async () => ({})),

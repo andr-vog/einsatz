@@ -16,16 +16,24 @@ const berlinTime = (iso: string) =>
  * Ein neuer Eintrag, der noch auf dem Gerät liegt (Offline-Modus): Er hat noch
  * keine Nummer; die vergibt der Server beim Eingang. Hat der Server ihn
  * abgewiesen, steht er rot mit dem Grund da, und sein Text lässt sich
- * kopieren, bevor er verworfen wird: Nichts geht unbemerkt verloren.
+ * kopieren, bevor er verworfen wird: Nichts geht unbemerkt verloren. Ist
+ * gerade ein anderer Name angemeldet (`signedIn`), wartet er, bis seiner es
+ * wieder ist.
  */
 export function QueuedJournalEntry({
   entry,
+  signedIn,
   onDiscard,
 }: {
   entry: QueuedEntry;
+  signedIn?: string;
   onDiscard: () => void;
 }) {
   const refused = entry.error !== undefined;
+  const waitingFor =
+    signedIn !== undefined && signedIn !== entry.device.author
+      ? entry.device.author
+      : null;
   const clipboard = useClipboardCopy();
   return (
     <Paper
@@ -42,7 +50,11 @@ export function QueuedJournalEntry({
       <Group justify="space-between" wrap="nowrap">
         <Group gap="xs">
           <Badge size="xs" color={refused ? "red" : "orange"} variant="light">
-            {refused ? "nicht übertragen" : "wartet auf Verbindung"}
+            {refused
+              ? "nicht übertragen"
+              : waitingFor
+                ? `wartet auf Anmeldung von ${waitingFor}`
+                : "wartet auf Verbindung"}
           </Badge>
           <Text size="xs" c="dimmed">
             erfasst {berlinTime(entry.device.recordedAt)}

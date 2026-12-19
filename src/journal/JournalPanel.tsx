@@ -19,6 +19,7 @@ import {
   type JournalEntryView,
   shownNumber,
 } from "@/journal/JournalEntry";
+import type { JournalTarget } from "@/journal/offline-queue";
 import { QueuedJournalEntry } from "@/journal/QueuedJournalEntry";
 import { useEntryRouteMemory } from "@/journal/useEntryRouteMemory";
 import {
@@ -32,6 +33,8 @@ const SAVE_ERROR = "Speichern fehlgeschlagen. Bitte erneut versuchen.";
 export interface JournalPanelProps {
   /** Das ETB: Rahmeneinsatz oder Einsatz (Schlüssel für Merkliste und Warteschlange). */
   frameOperationId: string;
+  /** Wohin ein neuer Eintrag geht; ein wartender behält es bis zum Nachsenden. */
+  target: JournalTarget;
   entries: JournalEntryView[];
   /** Die Werte für Von und An eines neuen Eintrags und einer Korrektur. */
   correspondents: string[];
@@ -59,6 +62,7 @@ const NEW_ENTRY: EntryContent = {
 
 export function JournalPanel({
   frameOperationId,
+  target,
   entries,
   correspondents,
   onAdd,
@@ -82,7 +86,12 @@ export function JournalPanel({
   const [partner, setPartner] = useState<string | null>(null);
   const [presetRoute, setPresetRoute] = useState<PresetRoute>();
   const memory = useEntryRouteMemory(frameOperationId);
-  const offline = useOfflineJournal(frameOperationId, offlineAuthor, onAdd);
+  const offline = useOfflineJournal(
+    frameOperationId,
+    target,
+    offlineAuthor,
+    onAdd,
+  );
 
   const shown = entries.filter(
     (e) =>
@@ -220,6 +229,7 @@ export function JournalPanel({
           <QueuedJournalEntry
             key={queued.device.id}
             entry={queued}
+            signedIn={offlineAuthor}
             onDiscard={() => offline.discard(queued.device.id)}
           />
         ))}

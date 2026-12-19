@@ -1,6 +1,6 @@
 import type { ActionResult } from "@/app/action-result";
 import type { DeviceEntryInput } from "./device-entry";
-import type { EntryContent } from "./entry-route";
+import { type EntryContent, formatEntryRoute } from "./entry-route";
 
 /**
  * Die Warteschlange des Offline-Modus: neue ETB-Einträge, die dieses Gerät
@@ -12,13 +12,34 @@ import type { EntryContent } from "./entry-route";
  * Entscheidung 24). Abmelden leert sie ({@link clearOfflineQueue}).
  */
 export interface QueuedEntry {
-  /** Das ETB, in das der Eintrag gehört: Rahmeneinsatz oder Einsatz. */
+  /** Das ETB, in dem der Eintrag wartend angezeigt wird: Rahmeneinsatz oder Einsatz. */
   journalId: string;
+  /**
+   * Wohin der Eintrag geht, fest ab der Erfassung: Wird ein Einzeleinsatz
+   * inzwischen zum Rahmeneinsatz erweitert, bleibt er trotzdem im ETB des
+   * Einsatzes. Fehlt bei Einträgen aus älteren Fassungen: dann das ETB des
+   * Rahmeneinsatzes `journalId`.
+   */
+  target?: JournalTarget;
   content: EntryContent;
   device: DeviceEntryInput & { recordedAt: string };
   /** Hat der Server den Eintrag abgewiesen, seine Meldung; er wartet dann nicht mehr. */
   error?: string;
 }
+
+/** Das ETB, in das ein Eintrag geht. */
+export interface JournalTarget {
+  kind: "rahmeneinsatz" | "einsatz";
+  id: string;
+}
+
+/** Wohin ein wartender Eintrag geht. */
+export function targetOf(entry: QueuedEntry): JournalTarget {
+  return entry.target ?? { kind: "rahmeneinsatz", id: entry.journalId };
+}
+
+export const QUEUE_STORAGE_FAILED =
+  "Der Eintrag ließ sich weder senden noch auf diesem Gerät speichern. Der Text bleibt im Feld; bitte auf Papier sichern.";
 
 const STORAGE_KEY = "einsatz:etb-warteschlange";
 const listeners = new Set<() => void>();
@@ -35,15 +56,33 @@ function read(): QueuedEntry[] {
   }
 }
 
+/**
+ * Speichert die Warteschlange. Scheitert das (Speicher voll oder gesperrt),
+ * wirft es und lässt alles, wie es war: Ein Eintrag gilt erst als
+ * zwischengespeichert, wenn er wirklich im Speicher steht.
+ */
 function write(entries: QueuedEntry[]): void {
   try {
     if (entries.length === 0) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
   } catch {
-    // Speicher voll oder gesperrt: Der Eintrag bleibt nur bis zum Neuladen.
+    throw new Error(QUEUE_STORAGE_FAILED);
   }
   snapshot = entries;
   for (const listener of listeners) listener();
+}
+
+/**
+ * Für Änderungen, die nichts verlieren, wenn sie scheitern: Bleibt ein
+ * angekommener Eintrag stehen, geht er noch einmal, und der Server erkennt
+ * ihn an seiner Kennung.
+ */
+function tryWrite(entries: QueuedEntry[]): void {
+  try {
+    write(entries);
+  } catch {
+    // bleibt, wie es war
+  }
 }
 
 /** Alle Einträge der Warteschlange, älteste zuerst; stabil, bis sie sich ändert. */
@@ -71,50 +110,58 @@ export function subscribeQueue(listener: () => void): () => void {
   };
 }
 
+/** Legt einen Eintrag ab; wirft mit {@link QUEUE_STORAGE_FAILED}, wenn das nicht geht. */
 export function enqueue(entry: QueuedEntry): void {
   write([...read(), entry]);
 }
 
 /** Nimmt einen Eintrag aus der Warteschlange (angenommen oder verworfen). */
 export function dequeue(deviceId: string): void {
-  write(read().filter((e) => e.device.id !== deviceId));
+  tryWrite(read().filter((e) => e.device.id !== deviceId));
 }
 
 function reject(deviceId: string, error: string): void {
-  write(read().map((e) => (e.device.id === deviceId ? { ...e, error } : e)));
+  tryWrite(read().map((e) => (e.device.id === deviceId ? { ...e, error } : e)));
 }
 
 /** Leert die Warteschlange ganz: beim Abmelden. */
 export function clearOfflineQueue(): void {
-  write([]);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // gesperrt: dann stand dort auch nichts
+  }
+  snapshot = [];
+  for (const listener of listeners) listener();
 }
 
-const syncing = new Set<string>();
+let syncing = false;
 
 /**
- * Schickt die wartenden Einträge eines ETB der Reihe nach an den Server.
- * Fehlt die Verbindung noch (der Aufruf wirft), hört sie auf und versucht es
- * später wieder; weist der Server einen Eintrag ab, bleibt er mit der Meldung
- * sichtbar stehen, und die übrigen gehen weiter. Ein zweiter Versand eines
- * schon angekommenen Eintrags verdoppelt nichts: der Server erkennt ihn an
- * seiner Kennung. Liefert, wie viele angekommen sind.
+ * Schickt die wartenden Einträge der Reihe nach an den Server, gleich aus
+ * welchem ETB, jeden an sein Ziel; nur die unter dem angemeldeten Namen
+ * geschriebenen (der Server nimmt keine anderen an), die übrigen warten, bis
+ * ihr Name angemeldet ist. Fehlt die Verbindung noch (der Aufruf wirft), hört
+ * sie auf und versucht es später wieder; weist der Server einen Eintrag ab,
+ * bleibt er mit der Meldung sichtbar stehen, und die übrigen gehen weiter. Ein
+ * zweiter Versand eines schon angekommenen Eintrags verdoppelt nichts: der
+ * Server erkennt ihn an seiner Kennung. Liefert, wie viele angekommen sind.
  */
 export async function syncQueue(
-  journalId: string,
+  author: string,
   send: (
-    content: EntryContent,
-    device: DeviceEntryInput,
+    entry: QueuedEntry & { target: JournalTarget },
   ) => Promise<ActionResult>,
 ): Promise<number> {
-  if (syncing.has(journalId)) return 0;
-  syncing.add(journalId);
+  if (syncing) return 0;
+  syncing = true;
   let sent = 0;
   try {
     for (const entry of read()) {
-      if (entry.journalId !== journalId || entry.error !== undefined) continue;
+      if (entry.device.author !== author || entry.error !== undefined) continue;
       let result: ActionResult;
       try {
-        result = await send(entry.content, entry.device);
+        result = await send({ ...entry, target: targetOf(entry) });
       } catch {
         break;
       }
@@ -125,7 +172,37 @@ export async function syncQueue(
       }
     }
   } finally {
-    syncing.delete(journalId);
+    syncing = false;
   }
   return sent;
+}
+
+const berlinTime = (iso: string) =>
+  new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(iso));
+
+/**
+ * Die Einträge als Text, je Eintrag Kopfzeile (Erfassungszeit, Name, Von/An,
+ * Weg) und Text: zum Kopieren, wenn sie sonst nirgends hinkommen.
+ */
+export function queueAsText(entries: readonly QueuedEntry[]): string {
+  return entries
+    .map((entry) => {
+      const route = formatEntryRoute(entry.content);
+      const head = [
+        berlinTime(entry.device.recordedAt),
+        entry.device.author,
+        route &&
+          [route.parties, route.channel && `(${route.channel})`]
+            .filter(Boolean)
+            .join(" "),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return `${head}\n${entry.content.text}`;
+    })
+    .join("\n\n");
 }

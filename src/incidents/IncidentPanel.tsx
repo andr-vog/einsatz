@@ -827,6 +827,7 @@ export function IncidentDetail(
         </Text>
         <JournalPanel
           frameOperationId={incident.id}
+          target={{ kind: "einsatz", id: incident.id }}
           entries={incident.entries}
           correspondents={props.correspondents}
           onAdd={(content, device) =>
