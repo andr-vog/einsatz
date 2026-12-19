@@ -34,7 +34,7 @@ export type SendMail = (
 
 /** Was der Dialog vorbelegt und vorschlägt. */
 export interface ArchiveMailPreset {
-  /** Die Empfänger des letzten Versands, vorbelegt. */
+  /** Vorbelegte Empfänger: keine (Spezifikation 27). */
   recipients: string[];
   /** Alle bisherigen Empfänger, zuletzt benutzte zuerst. */
   suggestions: string[];
@@ -132,21 +132,20 @@ export async function sendArchiveMail(
   });
 }
 
-/** Vorbelegung und Vorschläge aus den bisherigen Versänden. */
+/**
+ * Vorschläge aus den bisherigen Versänden, die jüngsten zuerst. Vorbelegt
+ * wird niemand: Die Empfänger des letzten Versands gehörten oft zu einem
+ * anderen Rahmeneinsatz (Spezifikation 27).
+ */
 export async function archiveMailPreset(
   db: Queryable,
 ): Promise<ArchiveMailPreset> {
-  const { rows } = await db.query<{ address: string; latest: boolean }>(
-    `SELECT address,
-            last_mailing = max(last_mailing) OVER () AS latest
-       FROM archive_mail_recipients
+  const { rows } = await db.query<{ address: string }>(
+    `SELECT address FROM archive_mail_recipients
       ORDER BY last_mailing DESC, address
       LIMIT ${SUGGESTIONS}`,
   );
-  return {
-    recipients: rows.filter((row) => row.latest).map((row) => row.address),
-    suggestions: rows.map((row) => row.address),
-  };
+  return { recipients: [], suggestions: rows.map((row) => row.address) };
 }
 
 async function rememberRecipients(db: Queryable, recipients: string[]) {

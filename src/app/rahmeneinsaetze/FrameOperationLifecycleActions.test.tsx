@@ -71,6 +71,29 @@ describe("FrameOperationLifecycleActions", () => {
     ).toEqual(["E 1 Verletzter Läufer", "E 3 Kreislauf"]);
   });
 
+  it("reminds to let devices that were offline catch up, naming who lost the connection lately", async () => {
+    setup({
+      lostConnections: [
+        { name: "anna", lostAt: "2026-12-19T13:05:00.000Z" },
+        { name: "Lea Lang (MUR)", lostAt: "2026-12-19T13:20:00.000Z" },
+      ],
+    });
+    const dialog = await askToClose();
+
+    expect(dialog).toHaveTextContent(
+      "Arbeitsplätze, die offline waren, vorher abgleichen lassen",
+    );
+    expect(dialog).toHaveTextContent(
+      "Live-Verbindung in den letzten 30 Minuten verloren und nicht zurück: anna (14:05), Lea Lang (MUR) (14:20)",
+    );
+  });
+
+  it("names nobody when no connection was lost", async () => {
+    setup();
+    const dialog = await askToClose();
+    expect(dialog).not.toHaveTextContent("Live-Verbindung");
+  });
+
   it("names no Einsätze when none is open", async () => {
     setup();
     const dialog = await askToClose();

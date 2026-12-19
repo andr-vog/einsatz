@@ -28,6 +28,7 @@ import {
   findUserBySessionToken,
 } from "@/server/auth/sessions";
 import { endDeviceAllocation } from "@/server/devices/device-allocations";
+import { recentlyLost } from "@/server/events/frame-operation-presence";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { endAssignment } from "@/server/helfer/assignments";
@@ -202,6 +203,18 @@ describe("a Live-Verbindung of the Lageansicht", () => {
 
     await open[0].close();
     expectAccepted(await openLiveEvents(frameOperationId));
+  });
+
+  it("tells the Abschluss who lost the connection and did not come back", async () => {
+    const stream = await openLageansicht();
+    const { username } = (await findUserBySessionToken(db(), state.token!))!;
+    expect(recentlyLost(frameOperationId)).toEqual([]);
+
+    await stream.close();
+
+    expect(recentlyLost(frameOperationId)).toEqual([
+      { name: username, lostAt: expect.any(Date) },
+    ]);
   });
 
   it("still lets another user in when one user is at the limit", async () => {

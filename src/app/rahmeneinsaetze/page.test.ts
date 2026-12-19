@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
 
 import { describe, expect, it } from "vitest";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { enterLageansicht } from "@/server/events/frame-operation-presence";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { closeIncident, createIncident } from "@/server/incidents/incidents";
 import type { ActAs } from "@/test/action-checks";
@@ -108,6 +109,24 @@ describe("FrameOperationsPage", () => {
       "E 1 Läufer",
       "E 3 Kreislauf",
     ]);
+  });
+
+  it("hands the Abschluss who lost the live connection lately", async () => {
+    const db = state.db as Db;
+    const a = await insertFrameOperation(db, { name: "A", description: null });
+    enterLageansicht(a.id, "anna", Date.now() - 60_000)(Date.now() - 30_000);
+    await actAs("fuehrung");
+
+    const page = (await FrameOperationsPage()) as {
+      props: {
+        children: {
+          props: { frameOperations: { lostConnections?: unknown[] }[] };
+        };
+      };
+    };
+    expect(
+      page.props.children.props.frameOperations[0].lostConnections,
+    ).toEqual([{ name: "anna", lostAt: expect.any(String) }]);
   });
 
   it("shows Führung every Rahmeneinsatz and offers to lead them", async () => {

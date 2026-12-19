@@ -7,7 +7,11 @@ import {
   type ArchiveMail,
   sendArchiveMail,
 } from "@/server/archive/archive-mail";
-import { ARCHIVE_FAILED, createArchive } from "@/server/archive/archives";
+import {
+  ARCHIVE_FAILED,
+  createArchive,
+  RECORD_ARCHIVES_FAILED,
+} from "@/server/archive/archives";
 import { actorName } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { isUuid } from "@/server/db/uuid";
@@ -53,7 +57,7 @@ export async function closeFrameOperationAction(
 export async function createArchiveAction(
   frameOperationId: string,
 ): Promise<ActionResult> {
-  return changeStatus(
+  const archive = await changeStatus(
     frameOperationId,
     async (db, id, actor) => {
       await createArchive(
@@ -62,11 +66,17 @@ export async function createArchiveAction(
         actor,
         patientRecordsEnabled() ? getPatientDb() : null,
       );
-      if (patientRecordsEnabled()) {
-        await createRecordArchives(patientContext(), id, actor);
-      }
     },
     ARCHIVE_FAILED,
+  );
+  if (archive.error || !patientRecordsEnabled()) return archive;
+  // Eigene Meldung: Das Archiv-PDF steht, nur PDF/A fehlen.
+  return changeStatus(
+    frameOperationId,
+    async (_db, id, actor) => {
+      await createRecordArchives(patientContext(), id, actor);
+    },
+    RECORD_ARCHIVES_FAILED,
   );
 }
 

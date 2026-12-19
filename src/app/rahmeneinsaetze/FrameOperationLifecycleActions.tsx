@@ -22,6 +22,11 @@ export interface FrameOperationLifecycleActionsProps {
   openIncidents?: string[];
   /** Ob ein abgeschlossener sein Archiv-PDF schon hat. */
   hasArchive?: boolean;
+  /**
+   * Wer die Live-Verbindung der Lageansicht zuletzt verloren hat (ISO-Zeit):
+   * Dort können offline geschriebene Einträge warten.
+   */
+  lostConnections?: { name: string; lostAt: string }[];
   onClose: () => Promise<ActionResult>;
   /**
    * „Archiv per E-Mail senden“; ohne eingerichteten Versand fehlt es. Öffnet
@@ -39,12 +44,19 @@ export interface FrameOperationLifecycleActionsProps {
   onMarkNotConducted: () => Promise<ActionResult>;
 }
 
+const berlinClock = (iso: string) =>
+  new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    timeStyle: "short",
+  }).format(new Date(iso));
+
 export function FrameOperationLifecycleActions({
   name,
   status,
   notConducted = false,
   openIncidents = [],
   hasArchive = false,
+  lostConnections = [],
   onClose,
   onMailArchive = null,
   onCreateArchive,
@@ -118,6 +130,18 @@ export function FrameOperationLifecycleActions({
           oder ändern, und das ETB samt technischem Protokoll wird als PDF/A
           archiviert. Alle Ansichtslinks dieses Rahmeneinsatzes werden gelöscht.
         </Text>
+        <Text mt="sm">
+          Arbeitsplätze, die offline waren, vorher abgleichen lassen: Ihre
+          wartenden ETB-Einträge stehen im Offline-Hinweis der Lageansicht.
+        </Text>
+        {lostConnections.length > 0 && (
+          <Text mt="sm" c="orange">
+            Live-Verbindung in den letzten 30 Minuten verloren und nicht zurück:{" "}
+            {lostConnections
+              .map((l) => `${l.name} (${berlinClock(l.lostAt)})`)
+              .join(", ")}
+          </Text>
+        )}
         {openIncidents.length > 0 && (
           <>
             <Text mt="sm">

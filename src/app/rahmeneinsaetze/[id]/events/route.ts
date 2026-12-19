@@ -5,8 +5,10 @@ import {
 } from "@/server/auth/current-user";
 import { mayInFrameOperation } from "@/server/auth/permissions";
 import { findUserBySessionToken } from "@/server/auth/sessions";
+import { actorName } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import { subscribeFrameOperation } from "@/server/events/frame-operation-events";
+import { enterLageansicht } from "@/server/events/frame-operation-presence";
 import { openLiveConnection } from "@/server/events/live-connections";
 import { frameOperationEventStream } from "@/server/events/sse";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
@@ -31,6 +33,8 @@ export async function GET(
   if (!release) {
     return new NextResponse("Zu viele Live-Verbindungen", { status: 429 });
   }
+  // Für den Abschluss: wer die Lageansicht zuletzt verloren hat (Spez. 27).
+  const leave = enterLageansicht(id, actorName(user));
   return frameOperationEventStream({
     subscribe: (notify) => subscribeFrameOperation(id, notify),
     // Direkt über die Session, nicht getCurrentUser: der Strom zählt nicht als
@@ -44,6 +48,9 @@ export async function GET(
         (await getFrameOperation(db, id)) !== null
       );
     },
-    onClose: release,
+    onClose: () => {
+      release();
+      leave();
+    },
   });
 }

@@ -5,6 +5,7 @@ import { getArchiveInfo } from "@/server/archive/archives";
 import { requireUser } from "@/server/auth/current-user";
 import { hasRight, visibleFrameOperationIds } from "@/server/auth/permissions";
 import { getDb } from "@/server/db/pg";
+import { recentlyLost } from "@/server/events/frame-operation-presence";
 import { listStartConflicts } from "@/server/frame-operations/frame-operation-lifecycle";
 import { listFrameOperations } from "@/server/frame-operations/frame-operations";
 import { listIncidents } from "@/server/incidents/incidents";
@@ -61,6 +62,14 @@ export default async function FrameOperationsPage() {
           ? (await listIncidents(db, frameOperation.id))
               .filter((i) => i.status === "open")
               .map((i) => `${incidentLabel(i.number)} ${i.title}`)
+          : [],
+      // Der Abschluss nennt, wo offline geschriebene Einträge warten könnten.
+      lostConnections:
+        canLead && frameOperation.status === "active"
+          ? recentlyLost(frameOperation.id).map((l) => ({
+              name: l.name,
+              lostAt: l.lostAt.toISOString(),
+            }))
           : [],
       // „Dienst eröffnen“ fragt nach, was noch anderswo läuft.
       startConflicts:

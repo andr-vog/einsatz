@@ -64,6 +64,8 @@ export interface FrameOperationSummary {
   openIncidents?: string[];
   /** Ob ein abgeschlossener sein Archiv-PDF hat. */
   hasArchive?: boolean;
+  /** Wer die Live-Verbindung zuletzt verloren hat; der Abschluss nennt sie. */
+  lostConnections?: { name: string; lostAt: string }[];
   /** Was beim „Dienst eröffnen“ einer Vorbereitung noch anderswo läuft. */
   startConflicts?: StartConflict[];
 }
@@ -227,6 +229,7 @@ export function FrameOperationsOverview({
               notConducted={frameOperation.notConducted}
               openIncidents={frameOperation.openIncidents}
               hasArchive={frameOperation.hasArchive}
+              lostConnections={frameOperation.lostConnections}
               onClose={() => onCloseFrameOperation(frameOperation.id)}
               onMailArchive={
                 archiveMail
