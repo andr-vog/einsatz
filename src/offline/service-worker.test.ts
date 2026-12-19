@@ -15,6 +15,8 @@ const OP = "/rahmeneinsaetze/0b7f6c1e-6c55-4a51-9d0e-0f3c2b1a9e01";
 /** Ein CacheStorage im Speicher, mit Schlüsseln als URL-Text. */
 function fakeCaches() {
   const stores = new Map<string, Map<string, Response>>();
+  /** Speicher voll: jedes Ablegen scheitert. */
+  const state = { full: false };
   const keyOf = (r: Request | string) => (typeof r === "string" ? r : r.url);
   const open = async (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
@@ -22,6 +24,7 @@ function fakeCaches() {
     return {
       match: async (r: Request | string) => store.get(keyOf(r))?.clone(),
       put: async (r: Request | string, response: Response) => {
+        if (state.full) throw new DOMException("voll", "QuotaExceededError");
         store.set(keyOf(r), response);
       },
       keys: async () => [...store.keys()].map((url) => new Request(url)),
@@ -30,6 +33,7 @@ function fakeCaches() {
   };
   return {
     stores,
+    state,
     open,
     keys: async () => [...stores.keys()],
     delete: async (name: string) => stores.delete(name),
@@ -162,6 +166,25 @@ describe("the service worker (public/sw.js)", () => {
     expect(await (await sw.request(tile))?.text()).toBe(`net ${ORIGIN}${tile}`);
     expect(await (await sw.request(stocked))?.text()).toBe("vorrat");
     expect(network).not.toHaveBeenCalled();
+  });
+
+  it("delivers what the network sent when storing it fails (storage full), never an older stored copy", async () => {
+    let network: (r: Request) => Promise<Response> = async (r) =>
+      r.mode === "navigate" ? html("Lage 14:00") : new Response(`alt ${r.url}`);
+    const sw = loadServiceWorker((r) => network(r));
+    const tile = "/kacheln/basemap/15/1/1.png";
+    await sw.request(OP, { navigate: true });
+    sw.caches.state.full = true;
+    network = async (r) =>
+      r.mode === "navigate" ? html("Lage 15:00") : new Response(`neu ${r.url}`);
+
+    expect(await (await sw.request(OP, { navigate: true }))?.text()).toBe(
+      "Lage 15:00",
+    );
+    expect(await (await sw.request(tile))?.text()).toBe(`neu ${ORIGIN}${tile}`);
+    expect(
+      await (await sw.request("/_next/static/chunks/app.js"))?.text(),
+    ).toBe(`neu ${ORIGIN}/_next/static/chunks/app.js`);
   });
 
   it("does not keep a tile the proxy refused", async () => {
