@@ -56,10 +56,13 @@ export function PushSettings(props: PushSettingsProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Erst im Browser bekannt; bis dahin kein Hinweis, damit der Server rendern kann.
+  const [standalone, setStandalone] = useState(true);
   const { enable } = props;
 
   useEffect(() => {
     let cancelled = false;
+    setStandalone(browser.standalone());
     (async () => {
       const support = browser.support();
       if (support !== "ok") return setState(support);
@@ -215,7 +218,7 @@ export function PushSettings(props: PushSettingsProps) {
             Abmelden schaltet sie auf diesem Gerät auch aus.
           </Text>
         )}
-        {state !== "ios-browser" && !browser.standalone() && <InstallHint />}
+        {state !== "ios-browser" && !standalone && <InstallHint />}
       </Stack>
     </Card>
   );

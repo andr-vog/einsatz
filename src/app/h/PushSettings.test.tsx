@@ -1,4 +1,6 @@
+import { MantineProvider } from "@mantine/core";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test/render";
 import {
@@ -180,6 +182,32 @@ describe("PushSettings", () => {
     expect(
       await screen.findByText(/„Zum Startbildschirm hinzufügen“/),
     ).toBeVisible();
+  });
+});
+
+describe("PushSettings on the server", () => {
+  it("asks the browser nothing while rendering, so the server can render it", () => {
+    const browser = aBrowser({
+      support: vi.fn(() => "ok" as const),
+      standalone: vi.fn(() => false),
+      permission: vi.fn(() => "default" as const),
+    });
+
+    renderToString(
+      <MantineProvider>
+        <PushSettings
+          publicKey="BPUBLIC"
+          enable={vi.fn(async () => ({}))}
+          disable={vi.fn(async () => ({}))}
+          test={vi.fn(async () => ({}))}
+          browser={browser}
+        />
+      </MantineProvider>,
+    );
+
+    expect(browser.standalone).not.toHaveBeenCalled();
+    expect(browser.support).not.toHaveBeenCalled();
+    expect(browser.permission).not.toHaveBeenCalled();
   });
 });
 
