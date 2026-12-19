@@ -29,11 +29,13 @@ import {
 } from "./create-frame-operation";
 import {
   closeFrameOperation,
+  conflictState,
   listStartConflicts,
   markFrameOperationNotConducted,
   OPERATION_CLOSED_ENTRY_TEXT,
   openPreparedFrameOperation,
   SERVICE_OPENED_ENTRY_TEXT,
+  START_CONFLICTS_CHANGED,
 } from "./frame-operation-lifecycle";
 import { FRAME_OPERATION_CLOSED, getFrameOperation } from "./frame-operations";
 
@@ -390,6 +392,7 @@ describe("opening while vehicles and Helfer are in a running Rahmeneinsatz", () 
         name: "RK 83/1",
         elsewhere: "Stadtlauf",
         detail: "Status 2, Einsatz 1",
+        crew: [],
       },
       {
         id: vico,
@@ -431,7 +434,7 @@ describe("opening while vehicles and Helfer are in a running Rahmeneinsatz", () 
     expect(await fuehrung(db, planned.id)).toEqual(["Vico Vogelgesang (STM)"]);
     expect(await fuehrung(db, running.id)).toEqual([]);
     expect((await listEntries(db, running.id)).map((e) => e.text)).toContain(
-      "RK 83/1 herausgelöst",
+      "RK 83/1 an „Weinfest“ übergeben",
     );
     expect((await listLogEntries(db, running.id)).map((e) => e.text)).toContain(
       "RK 83/1 an „Weinfest“ übergeben",
@@ -470,6 +473,10 @@ describe("opening while vehicles and Helfer are in a running Rahmeneinsatz", () 
       "chef",
     );
 
+    expect((await listStartConflicts(db, planned.id))[0].crew).toEqual([
+      "Lea Lang (MUR)",
+    ]);
+
     await openPreparedFrameOperation(db, planned.id, "anna", {
       takeOver: [rtw.id],
       leave: [vico],
@@ -481,6 +488,74 @@ describe("opening while vehicles and Helfer are in a running Rahmeneinsatz", () 
     ]);
     expect(car.crew).toEqual({ leaders: 0, subLeaders: 1, crew: 0 });
     expect((await assignmentBoard(db, running.id)).vehicles).toEqual([]);
+  });
+
+  it("names the running Rahmeneinsätze it took something from, so they hear of it", async () => {
+    const db = await freshDb();
+    const { running, planned, rtw, vico } = await inBoth(db);
+
+    expect(
+      await openPreparedFrameOperation(db, planned.id, "anna", {
+        takeOver: [rtw.id, vico],
+        leave: [],
+      }),
+    ).toEqual([running.id]);
+  });
+
+  it("names none when it took nothing", async () => {
+    const db = await freshDb();
+    const { planned, rtw, vico } = await inBoth(db);
+
+    expect(
+      await openPreparedFrameOperation(db, planned.id, "anna", {
+        takeOver: [],
+        leave: [rtw.id, vico],
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not take over what changed since the dialog showed it", async () => {
+    const db = await freshDb();
+    const { running, planned, rtw, old, vico } = await inBoth(db);
+    const seen = Object.fromEntries(
+      (await listStartConflicts(db, planned.id)).map((c) => [
+        c.id,
+        conflictState(c),
+      ]),
+    );
+    await db.query(
+      "UPDATE frame_operation_vehicles SET status = 3 WHERE id = $1",
+      [old.id],
+    );
+
+    await expect(
+      openPreparedFrameOperation(db, planned.id, "anna", {
+        takeOver: [rtw.id, vico],
+        leave: [],
+        seen,
+      }),
+    ).rejects.toThrow(START_CONFLICTS_CHANGED);
+    expect((await getFrameOperation(db, planned.id))?.status).toBe("planned");
+    expect(await callSigns(db, running.id)).toEqual(["RK 83/1"]);
+  });
+
+  it("opens when what the dialog showed is still so", async () => {
+    const db = await freshDb();
+    const { planned, rtw, vico } = await inBoth(db);
+    const seen = Object.fromEntries(
+      (await listStartConflicts(db, planned.id)).map((c) => [
+        c.id,
+        conflictState(c),
+      ]),
+    );
+
+    await openPreparedFrameOperation(db, planned.id, "anna", {
+      takeOver: [rtw.id, vico],
+      leave: [],
+      seen,
+    });
+
+    expect((await getFrameOperation(db, planned.id))?.status).toBe("active");
   });
 
   it("leaves them where they are: out of the new Rahmeneinsatz", async () => {

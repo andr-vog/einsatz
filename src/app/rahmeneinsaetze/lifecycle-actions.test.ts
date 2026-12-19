@@ -61,15 +61,20 @@ import {
   createFrameOperation,
   prepareFrameOperation,
 } from "@/server/frame-operations/create-frame-operation";
-import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import {
+  closeFrameOperation,
+  START_CONFLICTS_CHANGED,
+} from "@/server/frame-operations/frame-operation-lifecycle";
 import { getFrameOperation } from "@/server/frame-operations/frame-operations";
 import { storeOverlayImage } from "@/server/image-overlays/image-storage";
 import { createIncident, listIncidents } from "@/server/incidents/incidents";
 import { createSingleIncident } from "@/server/incidents/single-incident";
 import { listEntries } from "@/server/journal/journal";
+import { createVehicle } from "@/server/masterdata/vehicles";
 import { listRecordArchives } from "@/server/patient-records/record-archives";
 import * as recordPdf from "@/server/patient-records/record-pdf";
 import { createRecord } from "@/server/patient-records/records";
+import { deployVehicle } from "@/server/vehicles/frame-operation-vehicles";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -92,6 +97,8 @@ import {
 import { signIn, signInAs } from "@/test/sign-in";
 import { uploadsDirPerTest } from "@/test/uploads-dir";
 import * as actions from "./lifecycle-actions";
+
+const NIL_UUID = "00000000-0000-0000-0000-000000000001";
 
 const {
   closeFrameOperationAction,
@@ -150,17 +157,24 @@ expectBadCallsRejected(
       rejects("a non-UUID Rahmeneinsatz-ID", INVALID_ID, () =>
         openPreparedFrameOperationAction(NOT_A_UUID),
       ),
-      ...[null, "x", { takeOver: [] }, { takeOver: ["x"], leave: [] }].map(
-        (decisions) =>
-          rejects(
-            `the decisions ${JSON.stringify(decisions)}`,
-            "Die Entscheidungen sind ungültig.",
-            (f) =>
-              openPreparedFrameOperationAction(
-                f.frameOperationId,
-                decisions as Bad,
-              ),
-          ),
+      ...[
+        null,
+        "x",
+        { takeOver: [] },
+        { takeOver: ["x"], leave: [] },
+        { takeOver: [], leave: [], seen: "x" },
+        { takeOver: [], leave: [], seen: { x: "Status 2" } },
+        { takeOver: [], leave: [], seen: { [NIL_UUID]: 7 } },
+      ].map((decisions) =>
+        rejects(
+          `the decisions ${JSON.stringify(decisions)}`,
+          "Die Entscheidungen sind ungültig.",
+          (f) =>
+            openPreparedFrameOperationAction(
+              f.frameOperationId,
+              decisions as Bad,
+            ),
+        ),
       ),
     ],
     setPlannedStartAction: [
@@ -501,6 +515,75 @@ describe("openPreparedFrameOperationAction", () => {
     expect(await listEntries(db, op.id)).toMatchObject([
       { text: "Dienst eröffnet", author: "chefin" },
     ]);
+  });
+});
+
+describe("openPreparedFrameOperationAction taking over a vehicle from a running Rahmeneinsatz", () => {
+  async function inBoth() {
+    const db = state.db as Db;
+    const running = await createFrameOperation(db, { name: "Stadtfest" });
+    const planned = await prepareFrameOperation(db, {
+      name: "Weinfest",
+      actor: "chef",
+    });
+    const vehicle = await createVehicle(
+      db,
+      {
+        callSign: "RK 83/1",
+        vehicleType: "RTW",
+        organizationalUnitId: null,
+        defaultCrew: { leaders: 0, subLeaders: 1, crew: 2 },
+        composition: null,
+        traccarDevice: null,
+      },
+      "chef",
+    );
+    const old = await deployVehicle(db, {
+      frameOperationId: running.id,
+      vehicleId: vehicle.id,
+      actor: "a",
+    });
+    const rtw = await deployVehicle(db, {
+      frameOperationId: planned.id,
+      vehicleId: vehicle.id,
+      actor: "a",
+    });
+    return { running, planned, rtw, old };
+  }
+
+  it("tells the running Rahmeneinsatz live that the vehicle left", async () => {
+    await actAs("fuehrung");
+    const { running, planned, rtw } = await inBoth();
+
+    const { result, events } = await liveEventsFor(running.id, () =>
+      openPreparedFrameOperationAction(planned.id, {
+        takeOver: [rtw.id],
+        leave: [],
+      }),
+    );
+
+    expect(result).toEqual({});
+    expect(events).toBeGreaterThan(0);
+  });
+
+  it("refuses when the vehicle changed since the dialog, and shows the new state", async () => {
+    await actAs("fuehrung");
+    const db = state.db as Db;
+    const { planned, rtw, old } = await inBoth();
+    await db.query(
+      "UPDATE frame_operation_vehicles SET status = 3 WHERE id = $1",
+      [old.id],
+    );
+    state.revalidatedPaths.length = 0;
+
+    expect(
+      await openPreparedFrameOperationAction(planned.id, {
+        takeOver: [rtw.id],
+        leave: [],
+        seen: { [rtw.id]: "Stadtfest\u0000Status 2" },
+      }),
+    ).toEqual({ error: START_CONFLICTS_CHANGED });
+    expect(state.revalidatedPaths).toContain(`/rahmeneinsaetze/${planned.id}`);
   });
 });
 

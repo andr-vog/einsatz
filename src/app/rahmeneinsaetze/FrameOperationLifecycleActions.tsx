@@ -6,10 +6,11 @@ import { useState } from "react";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { IconButton } from "@/app/IconButton";
-import type {
-  StartConflict,
-  StartDecisions,
-} from "@/server/frame-operations/frame-operation-lifecycle";
+import {
+  conflictState,
+  type StartConflict,
+  type StartDecisions,
+} from "@/frame-operations/start-conflict";
 import type { FrameOperationStatus } from "@/server/frame-operations/frame-operations";
 
 export interface FrameOperationLifecycleActionsProps {
@@ -164,6 +165,9 @@ export function FrameOperationLifecycleActions({
  * eingeplant wird (Andreas, 09.12.2026); eröffnet wird erst, wenn alles
  * entschieden ist.
  */
+/** Je Eintrag: übernehmen oder nicht einplanen. */
+type Choice = "takeOver" | "leave";
+
 export function OpenServiceConfirmation({
   name,
   opened,
@@ -177,18 +181,21 @@ export function OpenServiceConfirmation({
   onConfirm: (decisions: StartDecisions) => Promise<ActionResult>;
   conflicts?: StartConflict[];
 }) {
-  const [choices, setChoices] = useState<Record<string, keyof StartDecisions>>(
-    {},
-  );
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
   const confirm = async (): Promise<ActionResult> => {
     if (conflicts.some((c) => !choices[c.id])) {
       return {
         error: "Bitte für jedes Fahrzeug und jeden Helfer entscheiden.",
       };
     }
-    const chosen = (choice: keyof StartDecisions) =>
+    const chosen = (choice: Choice) =>
       conflicts.filter((c) => choices[c.id] === choice).map((c) => c.id);
-    return onConfirm({ takeOver: chosen("takeOver"), leave: chosen("leave") });
+    return onConfirm({
+      takeOver: chosen("takeOver"),
+      leave: chosen("leave"),
+      // Was gezeigt wurde: Hat es sich bis zum Eröffnen geändert, lehnt der Server ab.
+      seen: Object.fromEntries(conflicts.map((c) => [c.id, conflictState(c)])),
+    });
   };
   return (
     <ConfirmationModal
@@ -214,7 +221,7 @@ export function OpenServiceConfirmation({
               onChange={(value) =>
                 setChoices((all) => ({
                   ...all,
-                  [c.id]: value as keyof StartDecisions,
+                  [c.id]: value as Choice,
                 }))
               }
             >
@@ -222,6 +229,11 @@ export function OpenServiceConfirmation({
                 <Radio value="takeOver" label={`In „${name}“ übernehmen`} />
                 <Radio value="leave" label="Nicht einplanen" />
               </Group>
+              {c.crew && c.crew.length > 0 && (
+                <Text size="sm" c="dimmed" mt={4}>
+                  Bei „übernehmen“ geht die Besatzung mit: {c.crew.join(", ")}
+                </Text>
+              )}
             </Radio.Group>
           ))}
         </Stack>

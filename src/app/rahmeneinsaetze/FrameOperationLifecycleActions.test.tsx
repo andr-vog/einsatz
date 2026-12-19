@@ -195,6 +195,7 @@ describe("FrameOperationLifecycleActions", () => {
       expect(props.onOpenService).toHaveBeenCalledWith({
         takeOver: [],
         leave: [],
+        seen: {},
       });
     });
 
@@ -208,6 +209,7 @@ describe("FrameOperationLifecycleActions", () => {
             name: "RK 83/1",
             elsewhere: "Stadtlauf",
             detail: "Status 4, Einsatz 3",
+            crew: ["Lea Lang (MUR)", "Tom Tal (MUR)"],
           },
           {
             id: "u1",
@@ -227,6 +229,9 @@ describe("FrameOperationLifecycleActions", () => {
       });
       expect(dialog).toHaveTextContent(
         "RK 83/1 ist noch in „Stadtlauf“ (Status 4, Einsatz 3).",
+      );
+      expect(dialog).toHaveTextContent(
+        "Bei „übernehmen“ geht die Besatzung mit: Lea Lang (MUR), Tom Tal (MUR)",
       );
       const confirm = within(dialog).getByRole("button", {
         name: "Dienst eröffnen",
@@ -252,6 +257,10 @@ describe("FrameOperationLifecycleActions", () => {
       expect(props.onOpenService).toHaveBeenCalledWith({
         takeOver: ["v1"],
         leave: ["u1"],
+        seen: {
+          v1: "Stadtlauf\u0000Status 4, Einsatz 3\u0000Lea Lang (MUR)\u0000Tom Tal (MUR)",
+          u1: "Stadtlauf\u0000Führung, Führungsassistenz",
+        },
       });
     });
 
