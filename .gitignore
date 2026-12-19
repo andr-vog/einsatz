@@ -50,3 +50,6 @@ next-env.d.ts
 
 # Ergebnisse von npm run lasttest
 lasttest-*.json
+e2e/.auth/
+test-results/
+playwright-report/
