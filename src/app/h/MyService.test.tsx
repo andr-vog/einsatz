@@ -205,9 +205,9 @@ describe("MyService", () => {
     expect(screen.getByRole("button", { name: "Abmelden" })).toBeVisible();
   });
 
-  it("leads Admin and Führung back to the Lageführung, without the Registrierungs-QR", () => {
+  it("leads Admin and Führung back to the Übersicht, without the Registrierungs-QR", () => {
     render(<MyService {...BASE} entries={[]} backToLead />);
-    expect(screen.getByRole("link", { name: /Lageführung/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Übersicht/ })).toHaveAttribute(
       "href",
       "/uebersicht",
     );

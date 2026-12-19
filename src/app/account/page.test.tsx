@@ -103,14 +103,14 @@ describe("account page", () => {
 });
 
 describe("account page for Helfer", () => {
-  it("leads back to Mein Dienst instead of the Lageführung", async () => {
+  it("leads back to Mein Dienst instead of the Übersicht", async () => {
     await actAs("helfer");
     render(await AccountPage());
     expect(screen.getByRole("link", { name: /Mein Dienst/ })).toHaveAttribute(
       "href",
       "/h",
     );
-    expect(screen.queryByRole("link", { name: /Lageführung/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Übersicht/ })).toBeNull();
   });
 });
 

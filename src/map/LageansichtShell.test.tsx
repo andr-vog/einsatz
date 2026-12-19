@@ -300,7 +300,7 @@ describe("LageansichtShell", () => {
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
         "Zur allgemeinen Lagekarte",
-        "Zur Lageführung",
+        "Zur Übersicht",
         "Automatisch",
         "Hell",
         "Dunkel",
@@ -330,7 +330,7 @@ describe("LageansichtShell", () => {
         "Standard-Ausschnitt festlegen",
         "Technisches Protokoll",
         "Zur allgemeinen Lagekarte",
-        "Zur Lageführung",
+        "Zur Übersicht",
         "Automatisch",
         "Hell",
         "Dunkel",
@@ -412,12 +412,12 @@ describe("LageansichtShell", () => {
       ).toHaveAttribute("href", "/");
     });
 
-    it("leads back to the Lageführung", async () => {
+    it("leads back to the Übersicht", async () => {
       renderShell();
       await openMenu(testId);
       expect(
         await screen.findByRole("menuitem", {
-          name: "Zur Lageführung",
+          name: "Zur Übersicht",
         }),
       ).toHaveAttribute("href", "/uebersicht");
     });

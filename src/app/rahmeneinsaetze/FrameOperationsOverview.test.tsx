@@ -32,11 +32,11 @@ describe("FrameOperationsOverview", () => {
     ).toBeInTheDocument();
   });
 
-  it("leads back to the Lageführung", () => {
+  it("leads back to the Übersicht", () => {
     render(
       <FrameOperationsOverview frameOperations={[]} createAction={noop} />,
     );
-    expect(screen.getByRole("link", { name: /Lageführung/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Übersicht/ })).toHaveAttribute(
       "href",
       "/uebersicht",
     );
@@ -52,17 +52,31 @@ describe("FrameOperationsOverview", () => {
     );
   });
 
-  it("links admins to the Nutzerverwaltung", () => {
+  it("links admins to the Datenversorgung instead of each of its areas", () => {
     render(
       <FrameOperationsOverview
         frameOperations={[]}
         createAction={noop}
         isAdmin
+        canLead
+        patientDisclosure
       />,
     );
     expect(
-      screen.getByRole("link", { name: /Nutzerverwaltung/ }),
-    ).toHaveAttribute("href", "/admin/users");
+      screen.getByRole("link", { name: "Datenversorgung" }),
+    ).toHaveAttribute("href", "/admin");
+    for (const name of [
+      "Nutzerverwaltung",
+      "Systemprotokoll",
+      "Einstellungen",
+      "Aktualisierung",
+      "Patientenprotokoll",
+      "Stammdaten",
+      "Helfer",
+      "Patientenauskunft",
+    ]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+    }
   });
 
   it("tells admins what is wrong with Traccar", () => {
@@ -117,7 +131,7 @@ describe("FrameOperationsOverview", () => {
     expect(screen.queryByText(/What3Words/)).toBeNull();
   });
 
-  it("links Admin and Führung to the Stammdaten", () => {
+  it("links the Führung to the Stammdaten and Helfer, without the Datenversorgung", () => {
     render(
       <FrameOperationsOverview
         frameOperations={[]}
@@ -133,100 +147,10 @@ describe("FrameOperationsOverview", () => {
       "href",
       "/admin/helfer",
     );
+    expect(screen.queryByRole("link", { name: "Datenversorgung" })).toBeNull();
   });
 
-  it("links admins, and only admins, to the Einstellungen", () => {
-    const { unmount } = render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        isAdmin
-      />,
-    );
-    expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
-      "href",
-      "/admin/einstellungen",
-    );
-    unmount();
-    render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        canLead
-      />,
-    );
-    expect(screen.queryByRole("link", { name: "Einstellungen" })).toBeNull();
-  });
-
-  it("links admins, and only admins, to the Aktualisierung", () => {
-    const { unmount } = render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        isAdmin
-      />,
-    );
-    expect(
-      screen.getByRole("link", { name: "Aktualisierung" }),
-    ).toHaveAttribute("href", "/admin/aktualisierung");
-    unmount();
-    render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        canLead
-      />,
-    );
-    expect(screen.queryByRole("link", { name: "Aktualisierung" })).toBeNull();
-  });
-
-  it("links admins, and only admins, to the Systemprotokoll", () => {
-    const { unmount } = render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        isAdmin
-      />,
-    );
-    expect(
-      screen.getByRole("link", { name: "Systemprotokoll" }),
-    ).toHaveAttribute("href", "/admin/systemprotokoll");
-    unmount();
-    render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        canLead
-      />,
-    );
-    expect(screen.queryByRole("link", { name: "Systemprotokoll" })).toBeNull();
-  });
-
-  it("links admins, and only admins, to the Patientenprotokoll templates", () => {
-    const { unmount } = render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        isAdmin
-      />,
-    );
-    expect(
-      screen.getByRole("link", { name: "Patientenprotokoll" }),
-    ).toHaveAttribute("href", "/admin/patientenprotokoll");
-    unmount();
-    render(
-      <FrameOperationsOverview
-        frameOperations={[]}
-        createAction={noop}
-        canLead
-      />,
-    );
-    expect(
-      screen.queryByRole("link", { name: "Patientenprotokoll" }),
-    ).toBeNull();
-  });
-
-  it("links admin and Führung to the Patientenauskunft once the Patientenprotokoll is set up", () => {
+  it("links the Führung to the Patientenauskunft once the Patientenprotokoll is set up", () => {
     const { unmount } = render(
       <FrameOperationsOverview
         frameOperations={[]}

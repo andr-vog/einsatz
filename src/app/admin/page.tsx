@@ -10,7 +10,7 @@ export default async function DataSupplyPage() {
   return (
     <Container size="lg" py="lg">
       <Stack>
-        <BackLink href="/uebersicht" label="Lageführung" />
+        <BackLink href="/uebersicht" label="Übersicht" />
         <Title order={2}>Datenversorgung</Title>
         <DataSupply patientDisclosure={patientRecordsEnabled()} />
       </Stack>

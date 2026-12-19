@@ -257,47 +257,32 @@ export function FrameOperationsOverview({
 
   return (
     <Stack>
-      <BackLink href="/uebersicht" label="Lageführung" />
+      <BackLink href="/uebersicht" label="Übersicht" />
       <Group justify="space-between">
         <Title order={1}>Rahmeneinsätze</Title>
         <Group gap="sm">
-          {isAdmin && (
+          {isAdmin ? (
+            <Anchor component={Link} href="/admin" size="sm">
+              Datenversorgung
+            </Anchor>
+          ) : (
             <>
-              <Anchor component={Link} href="/admin/users" size="sm">
-                Nutzerverwaltung
-              </Anchor>
-              <Anchor component={Link} href="/admin/systemprotokoll" size="sm">
-                Systemprotokoll
-              </Anchor>
-              <Anchor component={Link} href="/admin/einstellungen" size="sm">
-                Einstellungen
-              </Anchor>
-              <Anchor component={Link} href="/admin/aktualisierung" size="sm">
-                Aktualisierung
-              </Anchor>
-              <Anchor
-                component={Link}
-                href="/admin/patientenprotokoll"
-                size="sm"
-              >
-                Patientenprotokoll
-              </Anchor>
+              {canLead && (
+                <Anchor component={Link} href="/admin/stammdaten" size="sm">
+                  Stammdaten
+                </Anchor>
+              )}
+              {canLead && (
+                <Anchor component={Link} href="/admin/helfer" size="sm">
+                  Helfer
+                </Anchor>
+              )}
+              {canLead && patientDisclosure && (
+                <Anchor component={Link} href="/patientenauskunft" size="sm">
+                  Patientenauskunft
+                </Anchor>
+              )}
             </>
-          )}
-          {canLead && (
-            <Anchor component={Link} href="/admin/stammdaten" size="sm">
-              Stammdaten
-            </Anchor>
-          )}
-          {canLead && (
-            <Anchor component={Link} href="/admin/helfer" size="sm">
-              Helfer
-            </Anchor>
-          )}
-          {canLead && patientDisclosure && (
-            <Anchor component={Link} href="/patientenauskunft" size="sm">
-              Patientenauskunft
-            </Anchor>
           )}
           <Anchor component={Link} href="/account" size="sm">
             Konto

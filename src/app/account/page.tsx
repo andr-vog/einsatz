@@ -43,7 +43,7 @@ export default async function AccountPage() {
           {user.role === "helfer" ? (
             <BackLink href="/h" label="Mein Dienst" />
           ) : (
-            <BackLink href="/uebersicht" label="Lageführung" />
+            <BackLink href="/uebersicht" label="Übersicht" />
           )}
           <LogoutButton action={logoutAction} />
         </Group>
