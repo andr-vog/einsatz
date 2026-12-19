@@ -26,6 +26,17 @@ describe("DataSupply", () => {
     ]);
   });
 
+  it("describes only what the Einstellungen hold", () => {
+    render(<DataSupply patientDisclosure={false} />);
+
+    expect(
+      screen.getByRole("link", { name: /Einstellungen/ }),
+    ).toHaveTextContent("Schlüssel für What3Words und Traccar");
+    expect(
+      screen.getByRole("link", { name: /Einstellungen/ }),
+    ).not.toHaveTextContent("Zwei-Faktor");
+  });
+
   it("adds the Patientenauskunft when the Patientenprotokoll is on", () => {
     render(<DataSupply patientDisclosure />);
 

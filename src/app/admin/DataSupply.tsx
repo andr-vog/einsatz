@@ -29,7 +29,7 @@ const ENTRIES: Entry[] = [
   {
     href: "/admin/einstellungen",
     title: "Einstellungen",
-    text: "Zwei-Faktor-Pflicht, Schlüssel für What3Words und Traccar",
+    text: "Schlüssel für What3Words und Traccar",
   },
   {
     href: "/admin/patientenprotokoll",
