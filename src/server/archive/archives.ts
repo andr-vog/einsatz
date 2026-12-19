@@ -17,6 +17,10 @@ export interface ArchiveInfo {
 export const ARCHIVE_FAILED =
   "Der Rahmeneinsatz ist abgeschlossen, aber das Archiv-PDF ließ sich nicht erzeugen. Bitte „Archiv erzeugen“ erneut versuchen.";
 
+/** Wenn nur PDF/A von Patientenprotokollen fehlen; das Archiv-PDF steht. */
+export const RECORD_ARCHIVES_FAILED =
+  "Der Rahmeneinsatz ist abgeschlossen und das Archiv-PDF erzeugt, aber nicht jedes Patientenprotokoll ließ sich als PDF/A ablegen. Bitte „Archiv erzeugen“ erneut versuchen; klappt es wieder nicht, steht der Grund im Systemprotokoll.";
+
 /**
  * Erzeugt das PDF/A-Archiv eines abgeschlossenen Rahmeneinsatzes, speichert
  * es mit seiner SHA-256-Prüfsumme und vermerkt beides im technischen

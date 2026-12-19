@@ -62,7 +62,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 - **SMTP-Zugang** wie die anderen Dienst-Schlüssel auch im Admin unter Einstellungen (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`; verschlüsselt, Umgebung hat Vorrang). Nur mit TLS: Port 465 von Anfang an, sonst STARTTLS als Pflicht.
 - **Nur das Archiv** (ETB und technisches Protokoll) geht per E-Mail, nie die PDF/A der Patientenprotokolle (Gesundheitsdaten).
 - **Wer:** Admin und Führung, wie der Abschluss. Höchstens 20 Empfänger, nur schlichte Adressen.
-- **Vorschläge:** Die Empfänger des letzten Versands sind vorbelegt, alle früheren werden vorgeschlagen (Tabelle `archive_mail_recipients`, Migration 077).
+- **Vorschläge:** Alle früheren Empfänger werden vorgeschlagen, die jüngsten zuerst (Tabelle `archive_mail_recipients`, Migration 077). Vorbelegt ist niemand: Die des letzten Versands gehörten oft zu einem anderen Rahmeneinsatz (Spezifikation 27).
 - **Protokoll:** Jeder Versand, auch ein gescheiterter, steht im technischen Einsatzprotokoll (`archiv-versendet`, `archiv-versand-fehlgeschlagen`) mit Empfängern, Betreff und Prüfsumme bzw. Antwort des Mailservers.
 
 ## Akzeptanzkriterien

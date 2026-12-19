@@ -55,7 +55,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 import * as archivePdf from "@/server/archive/archive-pdf";
-import { ARCHIVE_FAILED, getArchiveInfo } from "@/server/archive/archives";
+import {
+  ARCHIVE_FAILED,
+  getArchiveInfo,
+  RECORD_ARCHIVES_FAILED,
+} from "@/server/archive/archives";
 import { listLogEntries } from "@/server/frame-operation-log/frame-operation-log";
 import {
   createFrameOperation,
@@ -324,7 +328,7 @@ describe("closeFrameOperationAction with Patientenprotokollen", () => {
     ]);
   });
 
-  it("stays closed when the PDF/A fail, and makes the missing ones with „Archiv erzeugen“", async () => {
+  it("stays closed when the PDF/A fail, says that only they are missing, and makes them with „Archiv erzeugen“", async () => {
     await actAs("fuehrung");
     const op = await withRecords();
     vi.spyOn(recordPdf, "renderRecordPdf").mockRejectedValueOnce(
@@ -333,7 +337,7 @@ describe("closeFrameOperationAction with Patientenprotokollen", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect(await closeFrameOperationAction(op.id)).toEqual({
-      error: ARCHIVE_FAILED,
+      error: RECORD_ARCHIVES_FAILED,
     });
     expect((await getFrameOperation(state.db as Db, op.id))?.status).toBe(
       "closed",

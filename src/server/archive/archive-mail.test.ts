@@ -199,7 +199,7 @@ describe("sendArchiveMail", () => {
 });
 
 describe("archiveMailPreset", () => {
-  it("presets the recipients of the last mailing and suggests all earlier ones", async () => {
+  it("presets no recipients, so no mail goes to those of another Rahmeneinsatz by mistake, and suggests all earlier ones", async () => {
     configureSmtp();
     const db = await freshDb();
     const op = await archived(db);
@@ -225,7 +225,7 @@ describe("archiveMailPreset", () => {
     );
 
     expect(await archiveMailPreset(db)).toEqual({
-      recipients: ["kv@example.org", "leitung@example.org"],
+      recipients: [],
       suggestions: ["kv@example.org", "leitung@example.org", "alt@example.org"],
     });
   });
