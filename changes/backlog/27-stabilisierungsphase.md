@@ -69,7 +69,7 @@ B = bestätigt, T = teilweise, D = bestätigt, aber so entschieden (Spez./Andrea
 **PR 1 `fix/offline-etb`** (Funde 1, 5, Abgleich, Abgewiesene, Formular) – keine Migration
 1. Speichern auf dem Gerät scheitert → Fehler statt „wartet“: Der Text bleibt im Feld, rote Meldung „Weder gesendet noch auf dem Gerät gespeichert. Text bleibt stehen, bitte auf Papier sichern.“
 2. Jeder wartende Eintrag trägt sein **Ziel fest** (Rahmen-ETB oder Einsatz-ID) ab der Erfassung; eine Action nimmt Ziel + Rahmeneinsatz.
-3. Abgleich **für alle** wartenden Einträge des Geräts, auf jeder angemeldeten Seite der App, nicht nur im offenen ETB.
+3. Abgleich **für alle** wartenden Einträge des Geräts aus jeder Lageansicht (gleich welches Rahmeneinsatzes), nicht nur im offenen ETB.
 4. Abweisungen unterscheiden: „falscher Name“ wird neu versucht, sobald der richtige Name angemeldet ist; „abgeschlossen“ bleibt endgültig (siehe PR 4).
 5. Im Offline-Hinweis „Alle wartenden Einträge kopieren“ (Text mit Gerätezeit, Name, Von/An) als Rückfall.
 6. Abgeschlossener Rahmeneinsatz: ETB nur lesen.
