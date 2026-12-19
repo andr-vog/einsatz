@@ -1,6 +1,6 @@
 # 25 Dunkles Design
 
-**Status:** entschieden (Andreas, 08.12.2026, siehe „Entscheidungen“). Umsetzung läuft.
+**Status:** entschieden (Andreas, 08.12.2026, siehe „Entscheidungen“). Etappe 1 (App-Design) und Etappe 2 (Karte grau und gedimmt) umgesetzt. Offen: Die Ansichtslink-Seite (`/view`) hat noch keinen Umschalter.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md`. Bezug: Spezifikation 17 (Kartenfenster), 21 (Offline-Modus), 22 (UHS-Modul), 23 (Dashboard, hat schon einen Schalter „dunkel“ je Gerät).
 
