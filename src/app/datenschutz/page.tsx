@@ -215,10 +215,9 @@ export default function DatenschutzPage() {
             geladene Lageansicht eines Rahmeneinsatzes; Programmdateien und
             Kartenkacheln, auch einen vorab gespeicherten Kartenausschnitt.
             Darin stehen keine Patientendaten; Patientenprotokoll, Mobilansicht
-            und Helfergeräte speichern nichts für den Offline-Betrieb.
-            Abmelden löscht alles davon auf diesem Gerät. Auch diese
-            Speicherung ist für die gewünschte Funktion unbedingt erforderlich
-            (§ 25 Abs. 2 TDDDG).
+            und Helfergeräte speichern nichts für den Offline-Betrieb. Abmelden
+            löscht alles davon auf diesem Gerät. Auch diese Speicherung ist für
+            die gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 TDDDG).
           </Text>
           <Text>
             Wer sich mit einem Passkey anmeldet, für den speichert die Anwendung
