@@ -539,6 +539,47 @@ describe("opening while vehicles and Helfer are in a running Rahmeneinsatz", () 
     expect(await callSigns(db, running.id)).toEqual(["RK 83/1"]);
   });
 
+  it("does not take over a vehicle whose status changes while the opening waits for it", async () => {
+    const db = await freshDb();
+    const { running, planned, rtw, old, vico } = await inBoth(db);
+    const seen = Object.fromEntries(
+      (await listStartConflicts(db, planned.id)).map((c) => [
+        c.id,
+        conflictState(c),
+      ]),
+    );
+    // Eine gleichzeitige Statusänderung im laufenden Rahmeneinsatz hält
+    // seine Sperre, während „Dienst eröffnen“ beginnt.
+    let release: () => void = () => {};
+    let locked: () => void = () => {};
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    const change = db.transaction(async (tx) => {
+      await tx.query(
+        "SELECT 1 FROM frame_operations WHERE id = $1 FOR UPDATE",
+        [running.id],
+      );
+      locked();
+      await new Promise<void>((resolve) => (release = resolve));
+      await tx.query(
+        "UPDATE frame_operation_vehicles SET status = 3 WHERE id = $1",
+        [old.id],
+      );
+    });
+    await isLocked;
+
+    const opening = openPreparedFrameOperation(db, planned.id, "anna", {
+      takeOver: [rtw.id, vico],
+      leave: [],
+      seen,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await change;
+
+    await expect(opening).rejects.toThrow(START_CONFLICTS_CHANGED);
+    expect(await callSigns(db, running.id)).toEqual(["RK 83/1"]);
+  });
+
   it("opens when what the dialog showed is still so", async () => {
     const db = await freshDb();
     const { planned, rtw, vico } = await inBoth(db);

@@ -34,8 +34,35 @@ describe("OfflineIndicator", () => {
 
     expect(screen.queryByRole("button")).toBeNull();
     expect(
-      screen.getByLabelText("Live verbunden, zuletzt geladen 15:02"),
-    ).toHaveTextContent("Live");
+      screen.getByLabelText("Live verbunden, zuletzt geladen 15:02:00"),
+    ).toHaveTextContent("Live · 15:02:00");
+  });
+
+  it("shows only „Live“ on the phone, the time in the label", () => {
+    render(
+      <OfflineIndicator
+        connected
+        compact
+        loadedAt={new Date("2026-12-19T14:02:00Z")}
+      />,
+    );
+    expect(
+      screen.getByLabelText("Live verbunden, zuletzt geladen 15:02:00"),
+    ).toHaveTextContent(/^Live$/);
+  });
+
+  it("says the connection is being set up until it stands, not yet „Live“", () => {
+    render(
+      <OfflineIndicator
+        connected
+        connecting
+        loadedAt={new Date("2026-12-19T14:02:00Z")}
+      />,
+    );
+    expect(screen.queryByText(/^Live/)).toBeNull();
+    expect(
+      screen.getByLabelText("Verbindung wird aufgebaut, Stand 15:02:00"),
+    ).toHaveTextContent("Verbindung wird aufgebaut");
   });
 
   it("names the time of the last load as the shown state when offline", async () => {

@@ -74,6 +74,7 @@ export function LageansichtShell({
   single = false,
   onExpand = null,
   connected = true,
+  connecting = false,
   loadedAt,
   viewLinks,
   onCreateViewLink,
@@ -136,6 +137,8 @@ export function LageansichtShell({
     | ((plannedStart: string) => Promise<ActionResult>)
     | null;
   /** Ist die Live-Verbindung getrennt, zeigt die Kopfzeile ein Symbol dafür. */
+  /** Die erste Live-Verbindung steht noch nicht. */
+  connecting?: boolean;
   connected?: boolean;
   /** Wann die angezeigte Lage geladen wurde; ohne Verbindung ihr Stand. */
   loadedAt?: Date;
@@ -297,7 +300,11 @@ export function LageansichtShell({
             <ExerciseBadge exercise={exercise} />
           </Group>
           <Group gap="sm" wrap="nowrap">
-            <OfflineIndicator connected={connected} loadedAt={loadedAt} />
+            <OfflineIndicator
+              connected={connected}
+              connecting={connecting}
+              loadedAt={loadedAt}
+            />
             {onOpenMapWindow && (
               <Button
                 size="xs"
@@ -366,7 +373,12 @@ export function LageansichtShell({
             </Popover>
           </Title>
           <ExerciseBadge exercise={exercise} />
-          <OfflineIndicator connected={connected} loadedAt={loadedAt} compact />
+          <OfflineIndicator
+            connected={connected}
+            connecting={connecting}
+            loadedAt={loadedAt}
+            compact
+          />
           {help}
           {statusBadge}
           {menu}

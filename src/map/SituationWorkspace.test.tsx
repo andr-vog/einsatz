@@ -131,6 +131,7 @@ describe("SituationWorkspace", () => {
     routerRefresh.mockClear();
     renderWorkspace({
       loadedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      eventsHook: vi.fn(() => ({ connected: true, connecting: false })),
     });
 
     expect(routerRefresh).toHaveBeenCalledTimes(1);
@@ -176,6 +177,15 @@ describe("SituationWorkspace", () => {
     routerRefresh.mockClear();
     fire();
     expect(routerRefresh).toHaveBeenCalled();
+  });
+
+  it("says the connection is being set up until the live stream stands", () => {
+    renderWorkspace({
+      eventsHook: vi.fn(() => ({ connected: true, connecting: true })),
+    });
+    const header = within(screen.getByTestId("desktop-header"));
+    expect(header.getByText("Verbindung wird aufgebaut")).toBeInTheDocument();
+    expect(header.queryByText(/^Live/)).toBeNull();
   });
 
   describe("in an Einzeleinsatz", () => {

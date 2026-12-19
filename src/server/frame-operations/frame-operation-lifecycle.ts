@@ -27,7 +27,11 @@ import {
   revokeAllViewLinks,
 } from "@/server/viewlinks/view-links";
 import { formatStrength } from "@/strength/strength";
-import { getFrameOperation, lockFrameOperation } from "./frame-operations";
+import {
+  getFrameOperation,
+  lockFrameOperation,
+  lockOpenFrameOperation,
+} from "./frame-operations";
 
 /** Automatischer ETB-Eintrag beim Abschließen eines Rahmeneinsatzes. */
 export const OPERATION_CLOSED_ENTRY_TEXT = "Rahmeneinsatz geschlossen";
@@ -268,6 +272,34 @@ async function crewGoingAlong(
 }
 
 /**
+ * Die laufenden Rahmeneinsätze, in denen ein Fahrzeug oder ein Helfer der
+ * Vorbereitung `id` noch steckt, nach ID geordnet (gleiche Sperrfolge).
+ */
+async function otherRunningFrameOperations(
+  tx: Queryable,
+  id: string,
+): Promise<string[]> {
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT DISTINCT f.id
+       FROM frame_operations f
+      WHERE f.status = 'active' AND f.id <> $1
+        AND (EXISTS (SELECT 1 FROM frame_operation_vehicles n
+                       JOIN frame_operation_vehicles e
+                         ON e.vehicle_id = n.vehicle_id AND e.released_at IS NULL
+                      WHERE n.frame_operation_id = $1 AND n.released_at IS NULL
+                        AND e.frame_operation_id = f.id)
+          OR EXISTS (SELECT 1 FROM assignments n
+                       JOIN assignments e
+                         ON e.user_id = n.user_id AND e.ended_at IS NULL
+                      WHERE n.frame_operation_id = $1 AND n.ended_at IS NULL
+                        AND e.frame_operation_id = f.id))
+      ORDER BY f.id`,
+    [id],
+  );
+  return rows.map((r) => r.id);
+}
+
+/**
  * Setzt die Entscheidungen vor dem „Dienst eröffnen“ um: Übernommenes kommt
  * aus dem laufenden Rahmeneinsatz heraus (ein Fahrzeug zuvor aus seinem
  * Einsatz zurück in den Pool), alles andere aus der Vorbereitung. Fehlt eine
@@ -281,6 +313,13 @@ async function settleStartConflicts(
   decisions: StartDecisions,
   actor: string,
 ): Promise<string[]> {
+  // Erst die laufenden Rahmeneinsätze sperren, aus denen etwas kommt, dann
+  // lesen und mit dem Dialog vergleichen: Eine Änderung dort (Status,
+  // Einsatz, Besatzung) läuft unter derselben Sperre und ist so entweder
+  // schon im Vergleich oder wartet, bis die Übernahme durch ist.
+  for (const other of await otherRunningFrameOperations(tx, id)) {
+    await lockOpenFrameOperation(tx, other);
+  }
   const conflicts = await startConflictRows(tx, id);
   const name = (await getFrameOperation(tx, id))?.name ?? "";
   for (const { conflict } of conflicts) {

@@ -37,17 +37,25 @@ function refuse(source: FakeEventSource) {
 }
 
 describe("useFrameOperationEvents", () => {
-  it("opens an EventSource for the url and starts connected", () => {
+  it("opens an EventSource for the url and says it is still connecting until it opens", () => {
     const { result } = renderHook(() => useFrameOperationEvents("/e", vi.fn()));
     expect(latest().url).toBe("/e");
-    expect(result.current.connected).toBe(true);
+    expect(result.current).toEqual({ connected: true, connecting: true });
+    act(() => latest().onopen?.());
+    expect(result.current).toEqual({ connected: true, connecting: false });
   });
 
-  it("does not reload on the first connect", () => {
+  it("is no longer connecting once the first attempt fails", () => {
+    const { result } = renderHook(() => useFrameOperationEvents("/e", vi.fn()));
+    act(() => latest().onerror?.());
+    expect(result.current).toEqual({ connected: false, connecting: false });
+  });
+
+  it("reloads once on the first connect: a change while connecting is not lost", () => {
     const onChanged = vi.fn();
     renderHook(() => useFrameOperationEvents("/e", onChanged));
     act(() => latest().onopen?.());
-    expect(onChanged).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it("reloads on each message", () => {
@@ -62,12 +70,12 @@ describe("useFrameOperationEvents", () => {
     const { result } = renderHook(() =>
       useFrameOperationEvents("/e", onChanged),
     );
-    act(() => latest().onopen?.()); // first connect: no reload
+    act(() => latest().onopen?.()); // first connect: one reload
     act(() => latest().onerror?.()); // gap
     expect(result.current.connected).toBe(false);
     act(() => latest().onopen?.()); // reconnect: reload the full state
     expect(result.current.connected).toBe(true);
-    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(onChanged).toHaveBeenCalledTimes(2);
   });
 
   it("closes the source on unmount", () => {
