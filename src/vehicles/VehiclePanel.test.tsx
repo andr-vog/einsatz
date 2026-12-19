@@ -155,6 +155,8 @@ describe("VehiclePanel", () => {
     expect(
       within(row("RK 85/1")).getByText("Kartenzeichen „85-1“"),
     ).toBeVisible();
+    // Ohne Kartenzeichen steht dazu nichts, statt an jeder Karte „kein“.
+    expect(row("RK 83/1")).not.toHaveTextContent("Kartenzeichen");
   });
 
   it("puts the Live-Punkt of the linked Kartenzeichen before the Funkrufname", () => {
