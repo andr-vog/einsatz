@@ -1,12 +1,15 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EntryContent } from "./entry-route";
-import { clearOfflineQueue, queuedEntries } from "./offline-queue";
 import {
-  RETRY_MS,
-  SEND_TIMEOUT_MS,
-  useOfflineJournal,
-} from "./useOfflineJournal";
+  clearOfflineQueue,
+  type JournalTarget,
+  QUEUE_STORAGE_FAILED,
+  queuedEntries,
+} from "./offline-queue";
+import { SEND_TIMEOUT_MS, useOfflineJournal } from "./useOfflineJournal";
+
+const FRAME: JournalTarget = { kind: "rahmeneinsatz", id: "op-1" };
 
 const CONTENT: EntryContent = {
   text: "Deich hält",
@@ -31,7 +34,7 @@ describe("useOfflineJournal", () => {
   it("sends a new entry straight away when online, with a device key", async () => {
     const onAdd = vi.fn(async () => ({}));
     const { result } = renderHook(() =>
-      useOfflineJournal("op-1", "anna", onAdd),
+      useOfflineJournal("op-1", FRAME, "anna", onAdd),
     );
 
     expect(await act(() => result.current.add(CONTENT))).toEqual({});
@@ -49,7 +52,7 @@ describe("useOfflineJournal", () => {
       error: "Der Text darf nicht leer sein.",
     }));
     const { result } = renderHook(() =>
-      useOfflineJournal("op-1", "anna", onAdd),
+      useOfflineJournal("op-1", FRAME, "anna", onAdd),
     );
 
     expect(await act(() => result.current.add(CONTENT))).toEqual({
@@ -58,11 +61,11 @@ describe("useOfflineJournal", () => {
     expect(queuedEntries()).toEqual([]);
   });
 
-  it("queues an entry written offline with the time it was recorded, and sends it once back online", async () => {
+  it("queues an entry written offline with its target and the time it was recorded", async () => {
     const onAdd = vi.fn(async () => ({}));
     act(() => setOnline(false));
     const { result } = renderHook(() =>
-      useOfflineJournal("op-1", "anna", onAdd),
+      useOfflineJournal("op-1", FRAME, "anna", onAdd),
     );
 
     let added: unknown;
@@ -75,6 +78,7 @@ describe("useOfflineJournal", () => {
     expect(result.current.waiting).toEqual([
       {
         journalId: "op-1",
+        target: FRAME,
         content: CONTENT,
         device: {
           id: expect.any(String),
@@ -83,46 +87,55 @@ describe("useOfflineJournal", () => {
         },
       },
     ]);
-    const { device } = result.current.waiting[0];
-
-    act(() => setOnline(true));
-
-    await waitFor(() => expect(result.current.waiting).toEqual([]));
-    expect(onAdd).toHaveBeenCalledWith(CONTENT, device);
   });
 
-  it("queues an entry whose sending fails, and retries it", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const onAdd = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue({});
+  it("keeps the target an entry was written for, also in another ETB view", async () => {
+    act(() => setOnline(false));
+    const incident: JournalTarget = { kind: "einsatz", id: "inc-1" };
     const { result } = renderHook(() =>
-      useOfflineJournal("op-1", "anna", onAdd),
+      useOfflineJournal("op-1", incident, "anna", vi.fn()),
     );
 
-    let added: unknown;
-    await act(async () => {
-      added = await result.current.add(CONTENT);
+    await act(() => result.current.add(CONTENT));
+
+    expect(queuedEntries()[0]).toMatchObject({
+      journalId: "op-1",
+      target: incident,
     });
-    expect(added).toEqual({ queued: true });
-    await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(2));
+  });
+
+  it("says so when an entry can neither be sent nor stored on the device", async () => {
+    act(() => setOnline(false));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("voll", "QuotaExceededError");
+    });
+    const { result } = renderHook(() =>
+      useOfflineJournal("op-1", FRAME, "anna", vi.fn()),
+    );
+
+    expect(await act(() => result.current.add(CONTENT))).toEqual({
+      error: QUEUE_STORAGE_FAILED,
+    });
+    expect(result.current.waiting).toEqual([]);
+  });
+
+  it("queues an entry whose sending fails", async () => {
+    const onAdd = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() =>
+      useOfflineJournal("op-1", FRAME, "anna", onAdd),
+    );
+
+    expect(await act(() => result.current.add(CONTENT))).toEqual({
+      queued: true,
+    });
     expect(result.current.waiting).toHaveLength(1);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(RETRY_MS);
-    });
-
-    await waitFor(() => expect(result.current.waiting).toEqual([]));
-    expect(onAdd).toHaveBeenCalledTimes(3);
   });
 
   it("queues an entry the server does not answer in time (network without internet)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const onAdd = vi.fn(() => new Promise<object>(() => {}));
     const { result } = renderHook(() =>
-      useOfflineJournal("op-1", "anna", onAdd),
+      useOfflineJournal("op-1", FRAME, "anna", onAdd),
     );
 
     let added: Promise<unknown> = Promise.resolve();
@@ -140,8 +153,17 @@ describe("useOfflineJournal", () => {
   it("shows only the entries of its own ETB and discards one on request", async () => {
     act(() => setOnline(false));
     const onAdd = vi.fn(async () => ({}));
-    const one = renderHook(() => useOfflineJournal("op-1", "anna", onAdd));
-    const other = renderHook(() => useOfflineJournal("op-2", "anna", onAdd));
+    const one = renderHook(() =>
+      useOfflineJournal("op-1", FRAME, "anna", onAdd),
+    );
+    const other = renderHook(() =>
+      useOfflineJournal(
+        "op-2",
+        { kind: "rahmeneinsatz", id: "op-2" },
+        "anna",
+        onAdd,
+      ),
+    );
 
     await act(async () => {
       await one.result.current.add(CONTENT);
@@ -158,7 +180,7 @@ describe("useOfflineJournal", () => {
     act(() => setOnline(false));
     const onAdd = vi.fn(async () => ({}));
     const { result } = renderHook(() =>
-      useOfflineJournal("op-1", undefined, onAdd),
+      useOfflineJournal("op-1", FRAME, undefined, onAdd),
     );
 
     await act(() => result.current.add(CONTENT));

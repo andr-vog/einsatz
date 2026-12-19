@@ -4,6 +4,8 @@ import {
   clearOfflineQueue,
   enqueue,
   type QueuedEntry,
+  queueAsText,
+  queuedEntries,
 } from "@/journal/offline-queue";
 import { act, cleanup, render, screen } from "@/test/render";
 import { CONNECTION_LOST_LABEL, OfflineIndicator } from "./OfflineIndicator";
@@ -69,5 +71,26 @@ describe("OfflineIndicator", () => {
     expect(
       screen.getByRole("button", { name: "1 Eintrag nicht übertragen" }),
     ).toBeInTheDocument();
+  });
+
+  it("copies all waiting entries as text, as a fallback", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    act(() => enqueue(queued("a")));
+    act(() => enqueue(queued("b", "Der Rahmeneinsatz ist abgeschlossen.")));
+    render(<OfflineIndicator connected={false} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: CONNECTION_LOST_LABEL }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Alle Einträge kopieren" }),
+    );
+
+    expect(writeText).toHaveBeenCalledWith(queueAsText(queuedEntries()));
+    Reflect.deleteProperty(navigator, "clipboard");
   });
 });

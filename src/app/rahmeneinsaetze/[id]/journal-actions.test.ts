@@ -30,7 +30,8 @@ import {
   FRAME_OPERATION_PLANNED,
   insertFrameOperation,
 } from "@/server/frame-operations/frame-operations";
-import { listEntries } from "@/server/journal/journal";
+import { createIncident } from "@/server/incidents/incidents";
+import { listEntries, listIncidentEntries } from "@/server/journal/journal";
 import {
   type ActAs,
   expectBadCallsRejected,
@@ -58,7 +59,12 @@ import { aLeadAccount } from "@/test/patient-device";
 import { signIn, signInAs } from "@/test/sign-in";
 import * as actions from "./journal-actions";
 
-const { addJournalEntryAction, annulEntryAction, correctEntryAction } = actions;
+const {
+  addJournalEntryAction,
+  addQueuedEntryAction,
+  annulEntryAction,
+  correctEntryAction,
+} = actions;
 
 const actAs: ActAs = async (caller) => {
   state.token =
@@ -87,6 +93,32 @@ expectBadCallsRejected(
         addJournalEntryAction(f.frameOperationId, ENTRY, device),
       ),
     ],
+    addQueuedEntryAction: [
+      rejects("no target", INVALID_ID, () =>
+        addQueuedEntryAction(null as Bad, ENTRY, NO_DEVICE),
+      ),
+      rejects("an unknown kind of target", INVALID_ID, (f) =>
+        addQueuedEntryAction(
+          { kind: "abschnitt", id: f.frameOperationId } as Bad,
+          ENTRY,
+          NO_DEVICE,
+        ),
+      ),
+      rejects("a non-UUID Einsatz-ID", "Einsatz nicht gefunden.", () =>
+        addQueuedEntryAction(
+          { kind: "einsatz", id: NOT_A_UUID },
+          ENTRY,
+          NO_DEVICE,
+        ),
+      ),
+      ...entryContentCalls((f, content) =>
+        addQueuedEntryAction(
+          { kind: "rahmeneinsatz", id: f.frameOperationId },
+          content,
+          NO_DEVICE,
+        ),
+      ),
+    ],
     correctEntryAction: [
       rejects("a non-UUID Eintrag-ID", INVALID_ID, () =>
         correctEntryAction(NOT_A_UUID, ENTRY),
@@ -111,6 +143,8 @@ expectForeignObjectsRejected(
   actions,
   {
     addJournalEntryAction: "takes only the Rahmeneinsatz-ID",
+    // Nimmt eine Rahmeneinsatz- oder eine Einsatz-ID, nie beide.
+    addQueuedEntryAction: "takes only the Rahmeneinsatz-ID",
     correctEntryAction: "takes no Rahmeneinsatz-ID",
     annulEntryAction: "takes no Rahmeneinsatz-ID",
   },
@@ -377,9 +411,64 @@ function entryContentCalls(
   ];
 }
 
+/** Ohne Gerätedaten: Die prüfen `deviceCalls` an den beiden Zielen. */
+const NO_DEVICE = undefined as Bad;
+
 function aFrameOperation() {
   return insertFrameOperation(db(), { name: "Cyclassics", description: null });
 }
+
+describe("addQueuedEntryAction", () => {
+  const anna = (recordedAt: Date) => ({
+    id: randomUUID(),
+    recordedAt: recordedAt.toISOString(),
+    author: "anna",
+  });
+
+  it("puts an entry into the ETB of the Rahmeneinsatz it was written for", async () => {
+    state.token = await signInAs(db(), "anna");
+    const op = await aFrameOperation();
+
+    expect(
+      await addQueuedEntryAction(
+        { kind: "rahmeneinsatz", id: op.id },
+        ENTRY,
+        anna(new Date()),
+      ),
+    ).toEqual({});
+
+    expect(await listEntries(db(), op.id)).toEqual([
+      expect.objectContaining({ text: ENTRY.text, author: "anna" }),
+    ]);
+  });
+
+  it("puts an entry into the ETB of the Einsatz it was written for, also after the Rahmeneinsatz changed", async () => {
+    state.token = await signInAs(db(), "anna");
+    const op = await aFrameOperation();
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Gestürzte Person",
+      actor: "anna",
+    });
+
+    expect(
+      await addQueuedEntryAction(
+        { kind: "einsatz", id: incident.id },
+        ENTRY,
+        anna(new Date()),
+      ),
+    ).toEqual({});
+
+    expect(await listIncidentEntries(db(), incident.id)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ text: ENTRY.text, author: "anna" }),
+      ]),
+    );
+    expect(
+      (await listEntries(db(), op.id)).filter((e) => e.text === ENTRY.text),
+    ).toEqual([]);
+  });
+});
 
 describe("addJournalEntryAction in a Rahmeneinsatz in Vorbereitung", () => {
   const planned = () =>

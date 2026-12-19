@@ -122,6 +122,7 @@ import {
 } from "./incident-actions";
 import {
   addJournalEntryAction,
+  addQueuedEntryAction,
   annulEntryAction,
   correctEntryAction,
 } from "./journal-actions";
@@ -569,6 +570,12 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
           ? addIncidentEntryAction.bind(null, single.id)
           : addJournalEntryAction.bind(null, frameOperation.id)
       }
+      journalTarget={
+        single
+          ? { kind: "einsatz", id: single.id }
+          : { kind: "rahmeneinsatz", id: frameOperation.id }
+      }
+      onSendQueuedEntry={addQueuedEntryAction}
       onCorrectJournalEntry={correctEntryAction}
       onAnnulJournalEntry={annulEntryAction}
       onSetDefaultView={setDefaultViewAction.bind(null, frameOperation.id)}

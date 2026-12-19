@@ -30,6 +30,8 @@ export function buildProps(over: Partial<SituationWorkspaceProps> = {}) {
     journalEntries: [],
     correspondents: [],
     onAddJournalEntry: vi.fn(succeed),
+    journalTarget: { kind: "rahmeneinsatz", id: "op-x" },
+    onSendQueuedEntry: vi.fn(succeed),
     onCorrectJournalEntry: vi.fn(succeed),
     onAnnulJournalEntry: vi.fn(succeed),
     onSetDefaultView: vi.fn(succeed),

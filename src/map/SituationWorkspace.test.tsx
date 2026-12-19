@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entry } from "@/journal/JournalEntry.fixtures";
+import { clearOfflineQueue, enqueue } from "@/journal/offline-queue";
 import { report } from "@/strength/StrengthPanel.fixtures";
 import { dataTransfer } from "@/test/data-transfer";
 import { stubMatchMedia } from "@/test/match-media";
@@ -94,6 +95,36 @@ describe("SituationWorkspace", () => {
     } finally {
       Reflect.deleteProperty(navigator, "serviceWorker");
     }
+  });
+
+  it("shows the ETB of a closed Rahmeneinsatz read-only", () => {
+    renderWorkspace({ status: "closed" });
+
+    expect(within(pane("etb")).queryByLabelText("Neuer Eintrag")).toBeNull();
+  });
+
+  it("sends entries waiting on the device to their own ETB, whichever Rahmeneinsatz is open", async () => {
+    enqueue({
+      journalId: "op-other",
+      target: { kind: "einsatz", id: "inc-1" },
+      content: { text: "Pegel", sender: null, recipient: null, channel: null },
+      device: {
+        id: "d-1",
+        recordedAt: "2026-12-19T10:00:00.000Z",
+        author: "anna",
+      },
+    });
+    const { props } = buildProps();
+    render(<SituationWorkspace {...props} />);
+
+    await waitFor(() =>
+      expect(props.onSendQueuedEntry).toHaveBeenCalledWith(
+        { kind: "einsatz", id: "inc-1" },
+        expect.objectContaining({ text: "Pegel" }),
+        expect.objectContaining({ id: "d-1", author: "anna" }),
+      ),
+    );
+    act(() => clearOfflineQueue());
   });
 
   it("hands the shell the frame operation, its view links and the live connection", async () => {

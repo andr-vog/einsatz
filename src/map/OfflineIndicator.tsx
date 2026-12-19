@@ -7,9 +7,11 @@ import { IconButton } from "@/app/IconButton";
 import { useOnline } from "@/app/useOnline";
 import {
   noQueuedEntries,
+  queueAsText,
   queuedEntries,
   subscribeQueue,
 } from "@/journal/offline-queue";
+import { useClipboardCopy } from "./useClipboardCopy";
 
 export const CONNECTION_LOST_LABEL =
   "Verbindung getrennt – wird automatisch wiederhergestellt";
@@ -28,6 +30,8 @@ const entries = (n: number) => (n === 1 ? "1 Eintrag" : `${n} Einträge`);
  * Netz), mit der Uhrzeit seit wann und wie viele ETB-Einträge auf dem Gerät
  * warten. Danach, solange noch Einträge übertragen werden, blau; ein
  * abgewiesener Eintrag rot. Sonst nichts. `compact` (Handy) zeigt nur das Symbol.
+ * Liegen Einträge auf dem Gerät, lassen sie sich alle als Text kopieren: der
+ * Rückfall, wenn sie sonst nirgends hinkommen.
  */
 export function OfflineIndicator({
   connected,
@@ -45,6 +49,7 @@ export function OfflineIndicator({
   const waiting = queue.filter((e) => e.error === undefined).length;
   const refused = queue.length - waiting;
   const [since, setSince] = useState<Date | null>(null);
+  const clipboard = useClipboardCopy();
   useEffect(() => {
     setSince((current) => (online ? null : (current ?? new Date())));
   }, [online]);
@@ -105,6 +110,19 @@ export function OfflineIndicator({
               {entries(refused)} hat der Server abgewiesen. Sie stehen rot im
               ETB; dort lässt sich ihr Text kopieren.
             </Text>
+          )}
+          {queue.length > 0 && (
+            <Button
+              size="compact-sm"
+              variant="light"
+              onClick={() => void clipboard.copy(queueAsText(queue))}
+            >
+              {clipboard.status === "copied"
+                ? "Kopiert"
+                : clipboard.status === "failed"
+                  ? "Kopieren nicht möglich"
+                  : "Alle Einträge kopieren"}
+            </Button>
           )}
         </Stack>
       </Popover.Dropdown>

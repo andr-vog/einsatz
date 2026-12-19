@@ -59,4 +59,19 @@ describe("QueuedJournalEntry", () => {
     await userEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
     expect(onDiscard).toHaveBeenCalled();
   });
+
+  it("says whose sign-in an entry written under another name waits for", () => {
+    render(
+      <QueuedJournalEntry
+        entry={queued()}
+        signedIn="bernd"
+        onDiscard={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("wartet auf Anmeldung von anna"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("wartet auf Verbindung")).toBeNull();
+  });
 });
