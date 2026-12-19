@@ -338,7 +338,7 @@ export function SituationWorkspace({
   const mapWindow = windowRole === "map";
   // In der Vorbereitung gibt es noch kein ETB, also weder Stärke noch Einsätze.
   const planned = status === "planned";
-  const { connected } = eventsHook(
+  const { connected, connecting } = eventsHook(
     `/rahmeneinsaetze/${frameOperationId}/events`,
     () => router.refresh(),
   );
@@ -701,6 +701,7 @@ export function SituationWorkspace({
       setDefaultViewDisabled={!mapShown}
       navigation={grid ? null : mainViewBar}
       connected={connected}
+      connecting={connecting}
       loadedAt={loadedAt ? new Date(loadedAt) : undefined}
       help={help}
     >

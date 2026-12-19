@@ -22,6 +22,13 @@ const clock = (date: Date) =>
     timeStyle: "short",
   }).format(date);
 
+/** Mit Sekunden: So sieht man, dass der Stand gerade erst bestätigt wurde. */
+const clockWithSeconds = (date: Date) =>
+  new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin",
+    timeStyle: "medium",
+  }).format(date);
+
 const entries = (n: number) => (n === 1 ? "1 Eintrag" : `${n} Einträge`);
 
 /**
@@ -29,18 +36,23 @@ const entries = (n: number) => (n === 1 ? "1 Eintrag" : `${n} Einträge`);
  * nicht erreichbar ist (Live-Verbindung getrennt oder der Browser meldet kein
  * Netz), mit der Uhrzeit seit wann und wie viele ETB-Einträge auf dem Gerät
  * warten. Danach, solange noch Einträge übertragen werden, blau; ein
- * abgewiesener Eintrag rot. Sonst ein leises „Live“ (Spezifikation 27): Der
- * Zustand der Verbindung ist immer zu sehen. `loadedAt` ist, wann die
+ * abgewiesener Eintrag rot. Sonst ein leises „Live · 14:32:18“ mit dem
+ * zuletzt bestätigten Stand, oder gelb „Verbindung wird aufgebaut“, solange
+ * die erste Live-Verbindung noch nicht steht (Spezifikation 27): Der Zustand
+ * der Verbindung ist immer zu sehen. `loadedAt` ist, wann die
  * angezeigte Lage geladen wurde; ohne Verbindung ist das ihr Stand. `compact`
  * (Handy) zeigt nur das Symbol. Liegen Einträge auf dem Gerät, lassen sie sich
  * alle als Text kopieren: der Rückfall, wenn sie sonst nirgends hinkommen.
  */
 export function OfflineIndicator({
   connected,
+  connecting = false,
   loadedAt,
   compact = false,
 }: {
   connected: boolean;
+  /** Die erste Live-Verbindung steht noch nicht. */
+  connecting?: boolean;
   loadedAt?: Date;
   compact?: boolean;
 }) {
@@ -59,14 +71,27 @@ export function OfflineIndicator({
   }, [online]);
 
   if (online && queue.length === 0) {
+    const at = loadedAt ? clockWithSeconds(loadedAt) : null;
+    if (connecting) {
+      return (
+        <Badge
+          variant="dot"
+          color="yellow"
+          size={compact ? "xs" : "sm"}
+          aria-label={`Verbindung wird aufgebaut${at ? `, Stand ${at}` : ""}`}
+        >
+          {compact ? "Verbindung …" : "Verbindung wird aufgebaut"}
+        </Badge>
+      );
+    }
     return (
       <Badge
         variant="dot"
         color="green"
         size={compact ? "xs" : "sm"}
-        aria-label={`Live verbunden${loadedAt ? `, zuletzt geladen ${clock(loadedAt)}` : ""}`}
+        aria-label={`Live verbunden${at ? `, zuletzt geladen ${at}` : ""}`}
       >
-        Live
+        {compact || !at ? "Live" : `Live · ${at}`}
       </Badge>
     );
   }
