@@ -62,6 +62,7 @@ export function LageansichtShell({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  archiveOutdated = false,
   archiveMail = null,
   interimPdfUrl = null,
   patientsUrl = null,
@@ -98,6 +99,11 @@ export function LageansichtShell({
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /**
+   * Nach dem neuesten Archiv kam noch ein Nachtrag: Der Download sagt es, bis
+   * „Archiv erzeugen“ (Übersicht) die nächste Fassung gemacht hat.
+   */
+  archiveOutdated?: boolean;
   /**
    * „Archiv per E-Mail senden“ (Admin und Führung, SMTP eingerichtet, Archiv
    * vorhanden); sonst null.
@@ -221,7 +227,9 @@ export function LageansichtShell({
         )}
         {archiveUrl && (
           <Menu.Item component="a" href={archiveUrl} download>
-            Archiv herunterladen (PDF/A)
+            {archiveOutdated
+              ? "Archiv herunterladen (ohne letzten Nachtrag)"
+              : "Archiv herunterladen (PDF/A)"}
           </Menu.Item>
         )}
         {archiveUrl && archiveMail && (

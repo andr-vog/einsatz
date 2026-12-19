@@ -1,20 +1,26 @@
 import { randomBytes } from "node:crypto";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { findUserByUsername } from "@/server/auth/users";
 import type { Db } from "@/server/db/db";
 import { openDb } from "@/server/db/pg";
 import {
   createFrameOperation,
   prepareFrameOperation,
 } from "@/server/frame-operations/create-frame-operation";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
+import { listFrameOperations } from "@/server/frame-operations/frame-operations";
+import { assign } from "@/server/helfer/assignments";
 import { createVehicle } from "@/server/masterdata/vehicles";
 import { deployVehicle } from "@/server/vehicles/frame-operation-vehicles";
+import { DEV_FRAME_OPERATION_NAME, DEV_HELFER } from "../scripts/dev/dev-seed";
 import { e2eDatabaseUrl } from "./database";
 
 /** Die gespeicherten Anmeldungen aus `anmelden.setup.ts`. */
 export const SIGNED_IN = {
   admin: "e2e/.auth/admin.json",
   fuehrung: "e2e/.auth/fuehrung.json",
+  helfer: "e2e/.auth/helfer.json",
 } as const;
 
 export type Account = keyof typeof SIGNED_IN;
@@ -23,6 +29,7 @@ export type Account = keyof typeof SIGNED_IN;
 export const ACCOUNT_NAME: Record<Account, string> = {
   admin: "admin@dev.local",
   fuehrung: "fuehrung@dev.local",
+  helfer: "Mia Mitarbeit (DEV)",
 };
 
 let db: Db | null = null;
@@ -121,4 +128,32 @@ export async function writeEntry(page: Page, text: string): Promise<void> {
 /** Der Teil der Seite, in dem das ETB seine Einträge zeigt. */
 export function journal(page: Page) {
   return page.locator("main");
+}
+
+/**
+ * Teilt den Testhelfer als Führungsassistenz im Rahmeneinsatz ein. Er darf
+ * nur in einem laufenden eingeteilt sein; „Übung Dev“ aus dem Seed wird
+ * dafür abgeschlossen.
+ */
+export async function assignHelferToLead(
+  frameOperationId: string,
+): Promise<void> {
+  const db = e2eDb();
+  for (const o of await listFrameOperations(db)) {
+    if (o.name === DEV_FRAME_OPERATION_NAME && o.status === "active") {
+      await closeFrameOperation(db, o.id, "fuehrung@dev.local");
+    }
+  }
+  const helfer = await findUserByUsername(db, DEV_HELFER.username);
+  if (!helfer) throw new Error("Testhelfer fehlt");
+  await assign(
+    db,
+    frameOperationId,
+    {
+      userId: helfer.id,
+      target: { place: "fuehrung" },
+      function: "fuehrungsassistenz",
+    },
+    "fuehrung@dev.local",
+  );
 }

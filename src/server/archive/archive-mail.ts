@@ -8,7 +8,7 @@ import {
   smtpConfig,
 } from "@/server/mail/smtp-config";
 import { assertUuid, ValidationError } from "@/server/validation";
-import { archiveFileName, readArchivePdf } from "./archives";
+import { archiveFileName, getArchiveInfo, readArchivePdf } from "./archives";
 
 /** Was der Versand-Dialog schickt. */
 export interface ArchiveMail {
@@ -50,6 +50,10 @@ export const MAIL_NOT_CONFIGURED =
   "Der Versand per E-Mail ist nicht eingerichtet.";
 export const NO_ARCHIVE =
   "Es gibt noch kein Archiv-PDF. Bitte zuerst „Archiv erzeugen“.";
+
+/** Nach einem Nachtrag fehlt dem neuesten Archiv-PDF ein Eintrag. */
+export const OUTDATED_ARCHIVE =
+  "Nach dem Archiv kam noch ein Nachtrag. Bitte zuerst „Archiv erzeugen“; dann geht die neue Fassung.";
 
 /** Der Versand über SMTP; Port 465 mit TLS von Anfang an, sonst nur mit STARTTLS. */
 export const sendOverSmtp: SendMail = async (config, mail) => {
@@ -95,6 +99,9 @@ export async function sendArchiveMail(
   if (!config) throw new ValidationError(MAIL_NOT_CONFIGURED);
   const archive = await readArchivePdf(db, frameOperationId);
   if (!archive) throw new ValidationError(NO_ARCHIVE);
+  if ((await getArchiveInfo(db, frameOperationId))?.outdated) {
+    throw new ValidationError(OUTDATED_ARCHIVE);
+  }
 
   const to = recipients.join(", ");
   try {

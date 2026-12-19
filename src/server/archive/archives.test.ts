@@ -92,6 +92,42 @@ describe("createArchive", () => {
     expect(await createArchive(db, op.id, "anna")).toEqual(second);
   });
 
+  it("ends with an archive holding both of two late entries that arrive while it is made", async () => {
+    const db = await freshDb();
+    const op = await closed(db);
+    await createArchive(db, op.id, "chef");
+    await appendLateEntry(db, op.id, "anna");
+    const render = archivePdf.renderArchivePdf;
+    const gates: (() => void)[] = [];
+    vi.spyOn(archivePdf, "renderArchivePdf").mockImplementation(
+      async (...args) => {
+        if (gates.length < 2) {
+          await new Promise<void>((resolve) => gates.push(resolve));
+        }
+        return render(...args);
+      },
+    );
+    const wait = async (n: number) => {
+      while (gates.length < n) await new Promise((r) => setTimeout(r, 5));
+    };
+
+    // A erzeugt für den ersten Nachtrag, B kommt dazwischen und erzeugt auch;
+    // A wird zuerst fertig.
+    const forAnna = createArchive(db, op.id, "anna");
+    await wait(1);
+    await appendLateEntry(db, op.id, "ben");
+    const forBen = createArchive(db, op.id, "ben");
+    await wait(2);
+    gates[0]();
+    await forAnna;
+    gates[1]();
+    await forBen;
+
+    const latest = await getArchiveInfo(db, op.id);
+    expect(latest?.outdated).toBe(false);
+    expect(latest?.version).toBeGreaterThan(2);
+  });
+
   it("notes a failed PDF in the Protokoll, stores nothing and can be repeated", async () => {
     const db = await freshDb();
     const op = await closed(db);

@@ -131,8 +131,9 @@ describe("useOfflineJournal", () => {
     expect(result.current.waiting).toHaveLength(1);
   });
 
-  it("queues an entry the server does not answer in time (network without internet)", async () => {
+  it("queues an entry the server does not answer in time (network without internet), recorded when it was sent", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-19T17:59:55Z"));
     const onAdd = vi.fn(() => new Promise<object>(() => {}));
     const { result } = renderHook(() =>
       useOfflineJournal("op-1", FRAME, "anna", onAdd),
@@ -148,6 +149,11 @@ describe("useOfflineJournal", () => {
 
     expect(await added).toEqual({ queued: true });
     expect(queuedEntries()).toHaveLength(1);
+    // Abgeschickt um 17:59:55, nicht erst nach dem Warten: Ein Abschluss um
+    // 18:00 macht ihn so zum Nachtrag, nicht zu einem Eintrag danach.
+    expect(queuedEntries()[0].device.recordedAt).toBe(
+      "2026-12-19T17:59:55.000Z",
+    );
   });
 
   it("shows only the entries of its own ETB and discards one on request", async () => {

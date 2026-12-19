@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { addQueuedEntryAction } from "@/app/rahmeneinsaetze/[id]/journal-actions";
 import { DeviceHome } from "@/patient-records/DeviceHome";
 import { offeredKinds } from "@/patient-records/frame-settings";
 import { toRecordListItem } from "@/patient-records/record-data";
 import { requireMyService } from "@/server/auth/current-user";
+import { actorName } from "@/server/auth/users";
 import { getDb } from "@/server/db/pg";
 import { uhsHasTablet } from "@/server/devices/device-allocations";
 import { findHelfer } from "@/server/helfer/helfer";
@@ -88,6 +90,7 @@ export default async function MyServicePage() {
         test: testPushAction,
       }}
       logout={logoutAction}
+      offlineJournal={{ author: actorName(user), send: addQueuedEntryAction }}
     />
   );
 }

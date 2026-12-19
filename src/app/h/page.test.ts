@@ -29,6 +29,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { addQueuedEntryAction } from "@/app/rahmeneinsaetze/[id]/journal-actions";
 import { DeviceHome, type DeviceHomeProps } from "@/patient-records/DeviceHome";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { assign } from "@/server/helfer/assignments";
@@ -97,6 +98,10 @@ describe("Mein Dienst", () => {
       ],
     });
     expect(page.props.patients).toBeUndefined();
+    // Offline geschriebene ETB-Einträge gehen auch von hier nach, unter dem
+    // Namen, unter dem die Lageansicht sie abgelegt hat.
+    expect(page.props.offlineJournal?.author).toBe("Hanna Helfer");
+    expect(page.props.offlineJournal?.send).toBe(addQueuedEntryAction);
   });
 
   it("shows Führung its Einteilung and the Benachrichtigungen, without recording patients here", async () => {

@@ -56,6 +56,7 @@ import {
 import { createViewLink } from "@/server/viewlinks/view-links";
 import type { ActAs } from "@/test/action-checks";
 import { freshDb } from "@/test/db";
+import { appendLateEntry } from "@/test/late-entry";
 import { expectPageRequiresLogin } from "@/test/page-checks";
 import { assignAsAssistant, signIn } from "@/test/sign-in";
 import LageansichtPage from "./page";
@@ -303,6 +304,21 @@ describe("Lageansicht page", () => {
     const { props } = await visit(op.id);
 
     expect(props.archiveUrl).toBe(`/rahmeneinsaetze/${op.id}/archiv`);
+    expect(props.archiveOutdated).toBe(false);
+  });
+
+  it("marks the archive outdated after a late entry and offers no mailing of it", async () => {
+    const op = await createFrameOperation(db, { name: "Lage" });
+    await closeFrameOperation(db, op.id, "chef");
+    await createArchive(db, op.id, "chef");
+    await appendLateEntry(db, op.id);
+    await actAs("fuehrung");
+
+    const { props } = await visit(op.id);
+
+    expect(props.archiveUrl).toBe(`/rahmeneinsaetze/${op.id}/archiv`);
+    expect(props.archiveOutdated).toBe(true);
+    expect(props.archiveMail).toBeNull();
   });
 
   it("offers What3Words in the Standortanzeige only with W3W_API_KEY, never the key itself", async () => {

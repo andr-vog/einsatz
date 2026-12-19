@@ -1,6 +1,8 @@
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@/test/render";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NO_ROUTE } from "@/journal/entry-route";
+import { clearOfflineQueue, enqueue } from "@/journal/offline-queue";
+import { act, cleanup, render, screen, waitFor } from "@/test/render";
 import { MyService, type MyServiceEntryProps } from "./MyService";
 
 const BASE = {
@@ -36,7 +38,76 @@ const ON_RTW: MyServiceEntryProps = {
   note: "Kanal 2\nTreffpunkt Rathaus",
 };
 
+afterEach(() => {
+  cleanup();
+  clearOfflineQueue();
+});
+
 describe("MyService", () => {
+  it("sends ETB entries this device wrote offline, also after the Rahmeneinsatz closed and the Lageansicht is gone", async () => {
+    enqueue({
+      journalId: "f1",
+      target: { kind: "rahmeneinsatz", id: "f1" },
+      content: { text: "Lage ruhig", ...NO_ROUTE },
+      device: {
+        id: "d1",
+        author: "Vico Vogelgesang (STM)",
+        recordedAt: "2026-12-19T17:59:55.000Z",
+      },
+    });
+    let arrive: (v: object) => void = () => {};
+    const send = vi.fn(
+      () => new Promise<object>((resolve) => (arrive = resolve)),
+    );
+    render(
+      <MyService
+        {...BASE}
+        entries={[]}
+        offlineJournal={{ author: "Vico Vogelgesang (STM)", send }}
+      />,
+    );
+
+    expect(
+      await screen.findByText(/1 ETB-Eintrag dieses Geräts wird übertragen/),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith(
+        { kind: "rahmeneinsatz", id: "f1" },
+        expect.objectContaining({ text: "Lage ruhig" }),
+        expect.objectContaining({ id: "d1" }),
+      ),
+    );
+    await act(async () => arrive({}));
+    await waitFor(() => expect(screen.queryByText(/ETB-Eintrag/)).toBeNull());
+  });
+
+  it("names entries the server refused, so they can be copied from the queue", async () => {
+    enqueue({
+      journalId: "f1",
+      target: { kind: "rahmeneinsatz", id: "f1" },
+      content: { text: "Zu spät", ...NO_ROUTE },
+      device: {
+        id: "d2",
+        author: "Vico Vogelgesang (STM)",
+        recordedAt: "2026-12-17T17:59:55.000Z",
+      },
+    });
+    const send = vi.fn(async () => ({ error: "Abgeschlossen" }));
+    await act(async () => {
+      render(
+        <MyService
+          {...BASE}
+          entries={[]}
+          offlineJournal={{ author: "Vico Vogelgesang (STM)", send }}
+        />,
+      );
+    });
+
+    expect(
+      await screen.findByText(/1 ETB-Eintrag dieses Geräts nicht übertragen/),
+    ).toBeVisible();
+  });
+
   it("explains the Registrierungs-QR while the Helfer is in no Dienst", () => {
     render(<MyService {...BASE} entries={[]} />);
     expect(screen.getByText("Du bist gerade in keinem Dienst.")).toBeVisible();

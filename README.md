@@ -109,12 +109,17 @@ Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
   endgültig. Danach nimmt der Server keine Änderung mehr an, und das ETB samt
   den ETBs seiner Einsätze und dem technischen Protokoll wird als PDF/A-2b in
   der Datenbank archiviert, mit SHA-256-Prüfsumme im technischen Protokoll.
-  Das Archiv lässt sich in der Übersicht und im Menü der Lageansicht
+  Einzige Ausnahme: ETB-Einträge, die vor dem Abschluss offline erfasst
+  wurden, nimmt er bis 24 Stunden danach noch an („nach Abschluss
+  nachgetragen“); das Archiv bekommt dann sofort eine weitere Fassung, die
+  früheren bleiben. Nachsenden geht aus jeder Lageansicht und aus „Mein
+  Dienst“. Das Archiv lässt sich in der Übersicht und im Menü der Lageansicht
   herunterladen, aber weder ändern noch löschen.
 - **Archiv per E-Mail**: Ist ein SMTP-Zugang eingerichtet, fragt der Abschluss
-  gleich, an wen das Archiv-PDF gehen soll (Empfänger des letzten Versands
-  vorbelegt, frühere als Vorschläge); später geht es aus dem Menü der Übersicht
-  und der Lageansicht erneut. Jeder Versand, auch ein gescheiterter, steht im
+  gleich, an wen das Archiv-PDF gehen soll (keine Vorbelegung, frühere
+  Empfänger als Vorschläge); später geht es aus dem Menü der Übersicht
+  und der Lageansicht erneut. Ein Archiv, dem ein Nachtrag fehlt, geht erst
+  nach „Archiv erzeugen“ hinaus. Jeder Versand, auch ein gescheiterter, steht im
   technischen Protokoll. Patientenprotokolle gehen nie per E-Mail.
 - **Passwort vergessen**: Mit SMTP-Zugang und fester Adresse der Anwendung
   (`WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGINS`) bietet die Anmeldung „Passwort

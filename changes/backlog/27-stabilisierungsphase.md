@@ -119,3 +119,16 @@ B = bestätigt, T = teilweise, D = bestätigt, aber so entschieden (Spez./Andrea
 4. **Lasttest:** gegen den Testserver oder eine Kopie von einsatz-1 (gleicher Typ, eine Stunde)? **Empfehlung:** kurzlebige Kopie, damit der Betrieb unberührt bleibt.
 5. **Löschfrist Rahmeneinsätze:** Vorschlag an den DSB 10 Jahre wie Patientenprotokolle, oder kürzer (z. B. 3 Jahre ETB, Uploads 1 Jahr)? **Empfehlung:** Andreas klärt mit dem DSB; wir bauen danach eine Admin-Einstellung mit automatischer Löschung.
 6. **Übernahme aus fremdem Rahmeneinsatz:** Reicht das Recht im neuen Rahmeneinsatz, oder braucht es auch Führung im alten (bzw. Admin)? **Empfehlung:** Führungsassistenz darf es nur, wenn sie auch im alten eingeteilt ist; Führung und Admin wie heute. Der ETB-Eintrag im alten sagt heute nur „RTW 1 herausgelöst“; er sollte das Ziel nennen („an „Weinfest“ übergeben“).
+
+## Zweites Review (19.12.2026, Stand 395ff62)
+
+Bestätigt und behoben in `fix/nachtrag-archiv-abgleich`:
+- Zwei Nachträge während der Archiverzeugung: Die zweite Erzeugung nahm die Fassung der ersten, obwohl ihr der zweite Nachtrag fehlte. Jetzt wird eine Fassung, die mehr enthält, die nächste, und die Erzeugung wiederholt sich (bis dreimal), solange noch ein Nachtrag fehlt.
+- Führungsassistenz nach dem Abschluss: Die Einteilung endet, die Lageansicht ist zu; wartende Einträge gehen jetzt auch von „Mein Dienst“ aus nach (Browsertest mit Helferkonto).
+- Erfassungszeit eines Eintrags ist der Moment des Absendens, nicht das Ende der 10 s Wartezeit.
+- Ein Archiv, dem ein Nachtrag fehlt, geht nicht per E-Mail hinaus; die Lageansicht sagt beim Download „ohne letzten Nachtrag“.
+- Abschlussdialog und README nennen den Nachtrag bis 24 h; Meldung bei fehlenden Patienten-PDF/A verweist auf „PDF/A erzeugen“ in der Ablage.
+
+In `fix/live-und-uebernahme`: „Live“ erst mit offener Verbindung, sichtbarer Stand; Fahrzeugübernahme prüft den gesehenen Stand unter der Sperre.
+
+Bewusst offen: Einträge aus Fassungen vor PR 1 ohne Ziel (Übergang, vor dem Update abgleichen); eine echte Abgleich-Übersicht je Arbeitsplatz statt des 30-min-Hinweises (mittelfristig); Lasttest mit mehreren schreibenden Plätzen.

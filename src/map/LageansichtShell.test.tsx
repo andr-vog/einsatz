@@ -479,6 +479,20 @@ describe("LageansichtShell", () => {
       expect(item).toHaveAttribute("download");
     });
 
+    it("says when the archive lacks a late entry", async () => {
+      renderShell({
+        status: "closed",
+        archiveUrl: "/rahmeneinsaetze/op-1/archiv",
+        archiveOutdated: true,
+      });
+      await openMenu("desktop-header");
+      expect(
+        await screen.findByRole("menuitem", {
+          name: "Archiv herunterladen (ohne letzten Nachtrag)",
+        }),
+      ).toHaveAttribute("href", "/rahmeneinsaetze/op-1/archiv");
+    });
+
     it("mails the archive from the menu when mailing is set up", async () => {
       const onSend = vi.fn(async () => ({}));
       renderShell({
