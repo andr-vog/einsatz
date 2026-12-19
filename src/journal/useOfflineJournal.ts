@@ -56,6 +56,9 @@ export function useOfflineJournal(
 
   const add = async (content: EntryContent): Promise<AddResult> => {
     if (!author) return onAdd(content);
+    // Erfasst ist er beim Absenden, nicht erst, wenn das Warten auf den
+    // Server aufgibt: Sonst fiele ein Eintrag kurz vor dem Abschluss danach.
+    const recordedAt = new Date().toISOString();
     const device: DeviceEntryInput = {
       id: crypto.randomUUID(),
       recordedAt: null,
@@ -68,7 +71,7 @@ export function useOfflineJournal(
           journalId,
           target,
           content,
-          device: { ...device, recordedAt: new Date().toISOString() },
+          device: { ...device, recordedAt },
         });
       } catch {
         return { error: QUEUE_STORAGE_FAILED };

@@ -131,6 +131,8 @@ export interface SituationWorkspaceProps
   notConducted?: boolean;
   /** Wo das Archiv-PDF eines abgeschlossenen liegt; ohne Archiv null. */
   archiveUrl?: string | null;
+  /** Nach dem neuesten Archiv kam noch ein Nachtrag. */
+  archiveOutdated?: boolean;
   /**
    * „Archiv per E-Mail senden“ (Admin und Führung, SMTP eingerichtet, Archiv
    * vorhanden); sonst null.
@@ -291,6 +293,7 @@ export function SituationWorkspace({
   plannedStart = null,
   notConducted = false,
   archiveUrl = null,
+  archiveOutdated = false,
   archiveMail = null,
   interimPdfUrl = null,
   patientsUrl = null,
@@ -675,6 +678,7 @@ export function SituationWorkspace({
       plannedStart={plannedStart}
       notConducted={notConducted}
       archiveUrl={archiveUrl}
+      archiveOutdated={archiveOutdated}
       archiveMail={archiveMail}
       interimPdfUrl={interimPdfUrl}
       patientsUrl={patientsUrl}

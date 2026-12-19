@@ -137,9 +137,12 @@ export function FrameOperationLifecycleActions({
         onConfirm={close}
       >
         <Text>
-          Der Abschluss ist endgültig: Danach lässt sich nichts mehr eintragen
-          oder ändern, und das ETB samt technischem Protokoll wird als PDF/A
-          archiviert. Alle Ansichtslinks dieses Rahmeneinsatzes werden gelöscht.
+          Der Abschluss ist endgültig: Danach lässt sich nichts mehr ändern, und
+          das ETB samt technischem Protokoll wird als PDF/A archiviert. Alle
+          Ansichtslinks dieses Rahmeneinsatzes werden gelöscht. Nur
+          ETB-Einträge, die vor dem Abschluss offline erfasst wurden, kommen bis
+          24 Stunden danach noch an; sie stehen als „nach Abschluss
+          nachgetragen“ im ETB, und das Archiv bekommt eine neue Fassung.
         </Text>
         <Text mt="sm">
           Arbeitsplätze, die offline waren, vorher abgleichen lassen: Ihre

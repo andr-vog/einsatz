@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   ACCOUNT_NAME,
+  assignHelferToLead,
   deploy,
   journal,
   newVehicle,
@@ -129,6 +130,58 @@ test("Abschluss mit wartendem Gerät: Hinweis im Dialog, Eintrag kommt als Nacht
   await expect(
     journal(closed).getByText(/nach Abschluss nachgetragen/),
   ).toBeVisible();
+
+  await again.close();
+  await lead.close();
+});
+
+test("Führungsassistenz nach dem Abschluss: ihr Nachtrag geht von „Mein Dienst“ aus nach", async ({
+  browser,
+}) => {
+  const name = `E2E Assistenz ${uniqueSuffix()}`;
+  const id = await runningFrameOperation(name);
+  await assignHelferToLead(id);
+  const field = await signedIn(browser, "helfer");
+  const lead = await signedIn(browser, "fuehrung");
+  const offline = await openSituation(field, id);
+
+  await field.setOffline(true);
+  await expect(
+    offline.getByRole("button", { name: /Verbindung getrennt/ }),
+  ).toBeVisible();
+  const text = `Assistenz vor dem Abschluss ${uniqueSuffix()}`;
+  await writeEntry(offline, text);
+  const device = await field.storageState();
+  await field.close();
+
+  const page = await lead.newPage();
+  await frameOperationMenu(page, name);
+  await page.getByRole("menuitem", { name: "Abschließen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Abschließen" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Mit dem Abschluss endet die Einteilung; die Lageansicht ist zu, „Mein
+  // Dienst“ bleibt.
+  const again = await browser.newContext({ storageState: device });
+  const back = await again.newPage();
+  await back.goto("/h");
+  await expect(
+    back.getByRole("heading", { name: "Mein Dienst" }),
+  ).toBeVisible();
+
+  const closed = await lead.newPage();
+  await closed.goto(`/rahmeneinsaetze/${id}`);
+  await expect(async () => {
+    await closed.reload();
+    await expect(journal(closed).getByText(text)).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 60_000 });
+  await expect(
+    journal(closed).getByText(/nach Abschluss nachgetragen/),
+  ).toBeVisible();
+  await expect(back.getByText(/ETB-Eintrag dieses Geräts/)).toHaveCount(0);
 
   await again.close();
   await lead.close();

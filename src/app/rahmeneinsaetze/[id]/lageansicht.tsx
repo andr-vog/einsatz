@@ -489,8 +489,9 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       archiveUrl={
         archive ? `/rahmeneinsaetze/${frameOperation.id}/archiv` : null
       }
+      archiveOutdated={archive?.outdated ?? false}
       archiveMail={
-        archive && canLead && mailAvailable()
+        archive && !archive.outdated && canLead && mailAvailable()
           ? {
               preset: await archiveMailPreset(db),
               onSend: sendArchiveMailAction.bind(null, frameOperation.id),

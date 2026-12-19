@@ -15,9 +15,15 @@ import {
 } from "@mantine/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
 import { BackLink } from "@/app/BackLink";
+import {
+  noQueuedEntries,
+  queuedEntries,
+  subscribeQueue,
+} from "@/journal/offline-queue";
+import { type SendQueuedEntry, useOfflineSync } from "@/journal/useOfflineSync";
 import { useFrameOperationEvents } from "@/map/useFrameOperationEvents";
 import { formatBerlinShort } from "@/time/berlin-clock";
 import { PushSettings, type PushSettingsProps } from "./PushSettings";
@@ -65,6 +71,12 @@ export interface MyServiceProps {
   /** Benachrichtigungen auf diesem Gerät (Spezifikation 24, Etappe 4). */
   push?: PushSettingsProps;
   logout: () => Promise<void>;
+  /**
+   * ETB-Einträge, die dieses Gerät offline geschrieben hat, gehen auch von
+   * hier nach: Nach dem Abschluss endet die Einteilung in der Führung, und
+   * die Lageansicht ist dann nicht mehr erreichbar (Nachtrag nach Abschluss).
+   */
+  offlineJournal?: { author: string; send: SendQueuedEntry };
   /** Für Tests: ersetzt die Live-Verbindung. */
   eventsHook?: typeof useFrameOperationEvents;
 }
@@ -89,6 +101,7 @@ export function MyService(props: MyServiceProps) {
     <Container size="xs" px="sm" py="md">
       {props.patients && <LiveRefresh eventsHook={props.eventsHook} />}
       <Stack gap="md">
+        {props.offlineJournal && <QueuedEntries {...props.offlineJournal} />}
         {props.backToLead && (
           <BackLink href="/uebersicht" label="Lageführung" />
         )}
@@ -311,4 +324,43 @@ function LiveRefresh(props: { eventsHook?: typeof useFrameOperationEvents }) {
   const eventsHook = props.eventsHook ?? useFrameOperationEvents;
   eventsHook("/patienten/events", () => router.refresh());
   return null;
+}
+
+const etbEntries = (n: number) =>
+  n === 1 ? "1 ETB-Eintrag" : `${n} ETB-Einträge`;
+
+/** Sendet die wartenden ETB-Einträge dieses Geräts nach und sagt, wie viele es sind. */
+function QueuedEntries({
+  author,
+  send,
+}: {
+  author: string;
+  send: SendQueuedEntry;
+}) {
+  useOfflineSync(author, send);
+  const own = useSyncExternalStore(
+    subscribeQueue,
+    queuedEntries,
+    noQueuedEntries,
+  ).filter((e) => e.device.author === author);
+  const refused = own.filter((e) => e.error !== undefined).length;
+  const waiting = own.length - refused;
+  if (own.length === 0) return null;
+  return (
+    <Alert color={refused > 0 ? "red" : "blue"}>
+      {waiting > 0 && (
+        <Text size="sm">
+          {etbEntries(waiting)} dieses Geräts{" "}
+          {waiting === 1 ? "wird" : "werden"} übertragen.
+        </Text>
+      )}
+      {refused > 0 && (
+        <Text size="sm">
+          {etbEntries(refused)} dieses Geräts nicht übertragen. Der Text steht
+          in der Lageansicht; ist sie nicht mehr erreichbar, bitte der Führung
+          melden.
+        </Text>
+      )}
+    </Alert>
+  );
 }

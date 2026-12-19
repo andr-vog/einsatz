@@ -18,7 +18,16 @@ export interface ArchiveInfo {
    * Abschluss): „Archiv erzeugen“ macht eine weitere.
    */
   outdated: boolean;
+  /** Bis zu diesem Zeitpunkt enthält die Fassung das ETB sicher. */
+  contentAsOf: Date;
 }
+
+/**
+ * So oft macht {@link createArchive} eine weitere Fassung, wenn während der
+ * Erzeugung noch ein Nachtrag ankam; danach bleibt es bei „veraltet“, und
+ * „Archiv erzeugen“ holt den Rest nach.
+ */
+const ARCHIVE_ATTEMPTS = 3;
 
 /** Was die Oberfläche meldet, wenn das Archiv-PDF nicht entstehen konnte. */
 export const ARCHIVE_FAILED =
@@ -26,7 +35,7 @@ export const ARCHIVE_FAILED =
 
 /** Wenn nur PDF/A von Patientenprotokollen fehlen; das Archiv-PDF steht. */
 export const RECORD_ARCHIVES_FAILED =
-  "Der Rahmeneinsatz ist abgeschlossen und das Archiv-PDF erzeugt, aber nicht jedes Patientenprotokoll ließ sich als PDF/A ablegen. Bitte „Archiv erzeugen“ erneut versuchen; klappt es wieder nicht, steht der Grund im Systemprotokoll.";
+  "Der Rahmeneinsatz ist abgeschlossen und das Archiv-PDF erzeugt, aber nicht jedes Patientenprotokoll ließ sich als PDF/A ablegen. Unter „Patientenprotokolle“ → „Ablage (PDF/A)“ mit „PDF/A erzeugen“ erneut versuchen; klappt es wieder nicht, steht der Grund im Systemprotokoll.";
 
 /**
  * Erzeugt das PDF/A-Archiv eines abgeschlossenen Rahmeneinsatzes, speichert
@@ -45,8 +54,24 @@ export async function createArchive(
   pdb: Queryable | null = null,
 ): Promise<ArchiveInfo> {
   assertUuid(frameOperationId);
-  const existing = await getArchiveInfo(db, frameOperationId);
-  if (existing && !existing.outdated) return existing;
+  let archive = await getArchiveInfo(db, frameOperationId);
+  for (let attempt = 0; attempt < ARCHIVE_ATTEMPTS; attempt++) {
+    if (archive && !archive.outdated) return archive;
+    archive = await createArchiveOnce(db, frameOperationId, actor, pdb);
+  }
+  return archive as ArchiveInfo;
+}
+
+/**
+ * Eine Fassung aus dem jetzigen Stand. Kam während der Erzeugung ein
+ * Nachtrag an, ist sie schon wieder veraltet; das sagt ihr `outdated`.
+ */
+async function createArchiveOnce(
+  db: Db,
+  frameOperationId: string,
+  actor: string | null,
+  pdb: Queryable | null,
+): Promise<ArchiveInfo> {
   let pdf: Buffer;
   let contentAsOf: Date;
   try {
@@ -65,20 +90,24 @@ export async function createArchive(
   }
   const sha256 = createHash("sha256").update(pdf).digest("hex");
   return db.transaction(async (tx) => {
-    // Zwei gleichzeitige Erzeugungen: Die zweite findet das erste Archiv.
+    // Zwei gleichzeitige Erzeugungen: Die zweite findet das erste Archiv und
+    // nimmt es, wenn es aktuell ist oder mindestens so viel enthält wie ihr
+    // eigenes PDF. Enthält ihres mehr (ein Nachtrag kam dazwischen), wird es
+    // die nächste Fassung.
     await tx.query("SELECT 1 FROM frame_operations WHERE id = $1 FOR UPDATE", [
       frameOperationId,
     ]);
     const raced = await getArchiveInfo(tx, frameOperationId);
-    if (raced && (!raced.outdated || raced.version > (existing?.version ?? 0)))
+    if (
+      raced &&
+      (!raced.outdated || raced.contentAsOf.getTime() >= contentAsOf.getTime())
+    )
       return raced;
     const version = (raced?.version ?? 0) + 1;
-    const {
-      rows: [row],
-    } = await tx.query<{ created_at: Date }>(
+    await tx.query(
       `INSERT INTO frame_operation_archives
          (frame_operation_id, version, created_by, sha256, pdf, content_as_of)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at`,
+       VALUES ($1, $2, $3, $4, $5, $6)`,
       [frameOperationId, version, actor, sha256, pdf, contentAsOf],
     );
     const what = `${ARCHIVE_PDFA}, ${pdf.length} Bytes, SHA-256 ${sha256}`;
@@ -91,14 +120,7 @@ export async function createArchive(
           ? `Archiv erzeugt (${what})`
           : `Archiv neu erzeugt, Fassung ${version} nach Nachtrag (${what})`,
     });
-    return {
-      version,
-      createdAt: new Date(row.created_at),
-      createdBy: actor,
-      sha256,
-      size: pdf.length,
-      outdated: false,
-    };
+    return (await getArchiveInfo(tx, frameOperationId)) as ArchiveInfo;
   });
 }
 
@@ -146,8 +168,10 @@ export async function getArchiveInfo(
     sha256: string;
     size: number;
     outdated: boolean;
+    content_as_of: Date;
   }>(
     `SELECT a.version, a.created_at, a.created_by, a.sha256,
+            COALESCE(a.content_as_of, a.created_at) AS content_as_of,
             octet_length(a.pdf) AS size,
             EXISTS (SELECT 1 FROM journal_entries e
                      WHERE e.frame_operation_id = a.frame_operation_id
@@ -167,6 +191,7 @@ export async function getArchiveInfo(
         sha256: row.sha256,
         size: Number(row.size),
         outdated: row.outdated,
+        contentAsOf: new Date(row.content_as_of),
       }
     : null;
 }

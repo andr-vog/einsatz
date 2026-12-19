@@ -6,10 +6,12 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { forgetServiceKeys } from "@/server/settings/service-keys";
 import { freshDb } from "@/test/db";
+import { appendLateEntry } from "@/test/late-entry";
 import {
   archiveMailPreset,
   MAIL_NOT_CONFIGURED,
   NO_ARCHIVE,
+  OUTDATED_ARCHIVE,
   type OutgoingMail,
   type SendMail,
   sendArchiveMail,
@@ -187,6 +189,23 @@ describe("sendArchiveMail", () => {
       sendArchiveMail(db, op.id, bad as never, "chef", send),
     ).rejects.toThrow(message);
     expect(sent).toEqual([]);
+  });
+
+  it("refuses an archive that a late entry made outdated, until a new version exists", async () => {
+    configureSmtp();
+    const db = await freshDb();
+    const op = await archived(db);
+    await appendLateEntry(db, op.id);
+    const { sent, send } = outbox();
+
+    await expect(
+      sendArchiveMail(db, op.id, mail, "chef", send),
+    ).rejects.toThrow(OUTDATED_ARCHIVE);
+    expect(sent).toEqual([]);
+
+    await createArchive(db, op.id, "chef");
+    await sendArchiveMail(db, op.id, mail, "chef", send);
+    expect(sent).toHaveLength(1);
   });
 
   it("refuses an ID that is no UUID", async () => {
