@@ -100,6 +100,7 @@ import {
   useFrameOperationEvents,
 } from "./useFrameOperationEvents";
 import { useMainView } from "./useMainView";
+import { useReloadStalePage } from "./useReloadStalePage";
 import { useStalenessClock } from "./useStalenessClock";
 import { useUploads } from "./useUploads";
 import type { CreateViewLinkResult, ViewLinkItem } from "./ViewLinkPanel";
@@ -167,6 +168,12 @@ export interface SituationWorkspaceProps
    * Reiter „Bereitstellung“ erscheint im Raster nur, wenn es einen gibt.
    */
   staging?: Omit<StagingPanelProps, "readOnly" | "incidents">;
+  /**
+   * Wann der Server diese Lage gerendert hat (ISO). Ist sie beim Öffnen älter
+   * als `STALE_PAGE_MS` (useReloadStalePage), kam sie aus dem Offline-Speicher: dann sofort
+   * neu laden, sobald Netz da ist. Ohne Verbindung ist sie der angezeigte Stand.
+   */
+  loadedAt?: string;
   /** Nutzername des angemeldeten Nutzers; eigene ETB-Einträge zählen nicht als neu. */
   currentUsername: string;
   viewLinks: ViewLinkItem[];
@@ -294,6 +301,7 @@ export function SituationWorkspace({
   single = false,
   onExpand = null,
   currentUsername,
+  loadedAt,
   staging,
   viewLinks,
   onCreateViewLink,
@@ -334,6 +342,7 @@ export function SituationWorkspace({
   useEffect(() => closeLageansichtNotifications, []);
   // Offline-Modus: wartende ETB-Einträge nachsenden, das Kartenfenster nicht doppelt.
   useOfflineSync(currentUsername, onSendQueuedEntry, !mapWindow);
+  useReloadStalePage(loadedAt, () => router.refresh());
   // Offline-Modus: Diese Lageansicht und ihre Kacheln bleiben ohne Netz da.
   useEffect(() => {
     void registerServiceWorker();
@@ -688,6 +697,7 @@ export function SituationWorkspace({
       setDefaultViewDisabled={!mapShown}
       navigation={grid ? null : mainViewBar}
       connected={connected}
+      loadedAt={loadedAt ? new Date(loadedAt) : undefined}
       help={help}
     >
       <Box

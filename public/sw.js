@@ -73,6 +73,21 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+/**
+ * Legt eine Antwort ab, wenn es geht. Scheitert das (Speicher voll, etwa
+ * durch den Kachelvorrat), gilt die Antwort trotzdem: Ein Fehler beim
+ * Ablegen ist kein Netzfehler und darf nie eine ältere Fassung nach vorn
+ * holen.
+ */
+async function keep(cache, key, response) {
+  try {
+    await cache.put(key, response);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function clearAll() {
   for (const name of await caches.keys()) {
     if (name.startsWith("einsatz-")) await caches.delete(name);
@@ -84,7 +99,7 @@ async function fromCacheFirst(request, cacheName) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone());
+  if (response.ok) await keep(cache, request, response.clone());
   return response;
 }
 
@@ -98,7 +113,7 @@ async function tile(request) {
   const response = await fetch(request);
   if (response.ok) {
     const cache = await caches.open(TILES);
-    await cache.put(request, response.clone());
+    if (!(await keep(cache, request, response.clone()))) return response;
     if (++seenSinceTrim >= 100) {
       seenSinceTrim = 0;
       const keys = await cache.keys();
@@ -113,12 +128,9 @@ async function page(request) {
   const cache = await caches.open(PAGES);
   // Ohne Suchanteil: dieselbe Lageansicht, gleich mit welchem ?-Zusatz.
   const key = request.url.split("?")[0];
+  let response;
   try {
-    const response = await fetch(request);
-    // Eine Umleitung (etwa zur Anmeldung) ist keine Lageansicht.
-    if (response.ok && !response.redirected)
-      await cache.put(key, response.clone());
-    return response;
+    response = await fetch(request);
   } catch (error) {
     const cached = await cache.match(key);
     if (cached) return cached;
@@ -128,4 +140,8 @@ async function page(request) {
       headers: { "Content-Type": "text/html; charset=utf-8" },
     });
   }
+  // Eine Umleitung (etwa zur Anmeldung) ist keine Lageansicht.
+  if (response.ok && !response.redirected)
+    await keep(cache, key, response.clone());
+  return response;
 }

@@ -127,6 +127,20 @@ describe("SituationWorkspace", () => {
     act(() => clearOfflineQueue());
   });
 
+  it("reloads a Lageansicht that comes from the offline store, and shows when it was loaded", () => {
+    routerRefresh.mockClear();
+    renderWorkspace({
+      loadedAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+
+    expect(routerRefresh).toHaveBeenCalledTimes(1);
+    expect(
+      within(screen.getByTestId("desktop-header")).getByLabelText(
+        /^Live verbunden, zuletzt geladen /,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("hands the shell the frame operation, its view links and the live connection", async () => {
     let fire: () => void = () => {};
     const eventsHook = vi.fn((_url: string, onChanged: () => void) => {

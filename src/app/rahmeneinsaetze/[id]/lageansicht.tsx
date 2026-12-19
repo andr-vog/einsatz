@@ -528,6 +528,9 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
           : null
       }
       currentUsername={actorName(user)}
+      // Wann gerendert: Ist das beim Öffnen alt, kam die Seite aus dem
+      // Offline-Speicher (Spezifikation 27).
+      loadedAt={new Date().toISOString()}
       staging={
         rooms.length > 0
           ? {

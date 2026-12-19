@@ -24,10 +24,35 @@ afterEach(() => {
 });
 
 describe("OfflineIndicator", () => {
-  it("shows nothing while connected with nothing waiting", () => {
-    render(<OfflineIndicator connected />);
+  it("shows a quiet „Live“ with the time of the last load while connected with nothing waiting", () => {
+    render(
+      <OfflineIndicator
+        connected
+        loadedAt={new Date("2026-12-19T14:02:00Z")}
+      />,
+    );
 
     expect(screen.queryByRole("button")).toBeNull();
+    expect(
+      screen.getByLabelText("Live verbunden, zuletzt geladen 15:02"),
+    ).toHaveTextContent("Live");
+  });
+
+  it("names the time of the last load as the shown state when offline", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(
+      <OfflineIndicator
+        connected
+        loadedAt={new Date("2026-12-19T13:40:00Z")}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: CONNECTION_LOST_LABEL });
+    expect(button).toHaveTextContent("Offline · Stand 14:40");
+    await userEvent.click(button);
+    expect(
+      await screen.findByText(/Die Lage zeigt den Stand von 14:40\./),
+    ).toBeInTheDocument();
   });
 
   it("says since when it is offline and how many entries wait, and explains it", async () => {

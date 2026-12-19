@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Popover, Stack, Text } from "@mantine/core";
+import { Badge, Button, Popover, Stack, Text } from "@mantine/core";
 import { IconCloudUpload, IconWifiOff } from "@tabler/icons-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { IconButton } from "@/app/IconButton";
@@ -29,15 +29,19 @@ const entries = (n: number) => (n === 1 ? "1 Eintrag" : `${n} Einträge`);
  * nicht erreichbar ist (Live-Verbindung getrennt oder der Browser meldet kein
  * Netz), mit der Uhrzeit seit wann und wie viele ETB-Einträge auf dem Gerät
  * warten. Danach, solange noch Einträge übertragen werden, blau; ein
- * abgewiesener Eintrag rot. Sonst nichts. `compact` (Handy) zeigt nur das Symbol.
- * Liegen Einträge auf dem Gerät, lassen sie sich alle als Text kopieren: der
- * Rückfall, wenn sie sonst nirgends hinkommen.
+ * abgewiesener Eintrag rot. Sonst ein leises „Live“ (Spezifikation 27): Der
+ * Zustand der Verbindung ist immer zu sehen. `loadedAt` ist, wann die
+ * angezeigte Lage geladen wurde; ohne Verbindung ist das ihr Stand. `compact`
+ * (Handy) zeigt nur das Symbol. Liegen Einträge auf dem Gerät, lassen sie sich
+ * alle als Text kopieren: der Rückfall, wenn sie sonst nirgends hinkommen.
  */
 export function OfflineIndicator({
   connected,
+  loadedAt,
   compact = false,
 }: {
   connected: boolean;
+  loadedAt?: Date;
   compact?: boolean;
 }) {
   const online = useOnline() && connected;
@@ -54,8 +58,21 @@ export function OfflineIndicator({
     setSince((current) => (online ? null : (current ?? new Date())));
   }, [online]);
 
-  if (online && queue.length === 0) return null;
+  if (online && queue.length === 0) {
+    return (
+      <Badge
+        variant="dot"
+        color="green"
+        size={compact ? "xs" : "sm"}
+        aria-label={`Live verbunden${loadedAt ? `, zuletzt geladen ${clock(loadedAt)}` : ""}`}
+      >
+        Live
+      </Badge>
+    );
+  }
 
+  // Ohne Verbindung zeigt die Lage, was zuletzt geladen wurde.
+  const shownAt = loadedAt ?? since;
   const color = !online ? "orange" : refused > 0 ? "red" : "blue";
   const label = !online
     ? CONNECTION_LOST_LABEL
@@ -63,7 +80,7 @@ export function OfflineIndicator({
       ? `${entries(refused)} nicht übertragen`
       : `${entries(waiting)} ${waiting === 1 ? "wird" : "werden"} übertragen`;
   const short = !online
-    ? `Offline${since ? ` seit ${clock(since)}` : ""}${waiting > 0 ? ` · ${waiting} warten` : ""}`
+    ? `Offline${loadedAt ? ` · Stand ${clock(loadedAt)}` : since ? ` seit ${clock(since)}` : ""}${waiting > 0 ? ` · ${waiting} warten` : ""}`
     : label;
   const Icon = online ? IconCloudUpload : IconWifiOff;
 
@@ -93,10 +110,11 @@ export function OfflineIndicator({
           </Text>
           {!online && (
             <Text size="sm">
-              Die Lage zeigt den Stand{since ? ` von ${clock(since)}` : ""}. Das
-              ETB lässt sich weiter schreiben: Neue Einträge warten auf diesem
-              Gerät und gehen automatisch nach, sobald die Verbindung zurück
-              ist. Bearbeiten und Annullieren gehen erst wieder online.
+              Die Lage zeigt den Stand
+              {shownAt ? ` von ${clock(shownAt)}` : ""}. Das ETB lässt sich
+              weiter schreiben: Neue Einträge warten auf diesem Gerät und gehen
+              automatisch nach, sobald die Verbindung zurück ist. Bearbeiten und
+              Annullieren gehen erst wieder online.
             </Text>
           )}
           {waiting > 0 && (
