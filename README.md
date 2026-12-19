@@ -14,7 +14,7 @@ Produktivbetrieb freigegeben.
 Oberfläche und Fachsprache sind deutsch. Die Begriffe sind in
 [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md) festgelegt.
 
-![Lagekarte mit taktischen Zeichen und Einsatzabschnitt neben dem Einsatztagebuch](docs/screenshots/lagekarte-etb.png)
+![Lagekarte mit Einsätzen neben dem Einsatztagebuch, nur taktische Einträge](docs/screenshots/lagekarte-etb.png)
 
 <p>
   <img src="docs/screenshots/staerke.png" width="68%" alt="Stärkemeldungen je Station mit Summen">
@@ -163,7 +163,7 @@ Einrichtung einer Authenticator-App.
 | ------------------ | ----- |
 | `DATABASE_URL`     | Verbindungs-URL zu PostgreSQL. Liegt die Datenbank nicht auf derselben Maschine, mit `?sslmode=verify-full&sslrootcert=/etc/einsatz/db-ca/ca.crt` (CA-Datei `ca.crt` in `DATABASE_CA_DIR`, siehe dort; `sslmode=no-verify` verschlüsselt ohne Prüfung): Ohne `sslmode` spricht `pg` Klartext, und jeder Container im selben Docker-Netz könnte mitlesen. In Produktion warnt der Start dann, die Migration ebenso für `MIGRATION_DATABASE_URL`. |
 | `MIGRATION_DATABASE_URL` | Optional. Migration und Backup als Eigentümer des Schemas; die App nutzt dann `DATABASE_URL` mit einer eigenen Laufzeit-Rolle ohne Rechte am Schema. Der Server selbst braucht diese URL nicht: `compose.prod.yaml` gibt sie nur den Diensten `migrate` und `backup` (siehe „Betrieb“). Steht sie doch in der Umgebung des Servers, warnt der Start in Produktion. |
-| `PATIENT_DATABASE_URL` | Optional. Rolle des Patientenprotokolls (Spezifikation 20) auf derselben Datenbank; nur sie kommt an das Schema `patient`, die Laufzeit-Rolle nicht. Ohne sie ist das Patientenprotokoll aus. Braucht `MIGRATION_DATABASE_URL` und drei verschiedene Rollen; in Produktion ist dann TLS zur Datenbank Pflicht, sonst startet die App nicht. Beim Start fragt die App außerdem die Datenbank, ob ihre beiden Rollen wirklich getrennt sind: Ist eine Superuser oder Eigentümer (auch über eine Mitgliedschaft), oder kommt die Laufzeit-Rolle an das Schema `patient`, startet sie nicht. Mit ihr ist der zweite Faktor für alle Rollen Pflicht, und an Patientenprotokolle kommt nur eine Sitzung, die mit zweitem Faktor entstand. |
+| `PATIENT_DATABASE_URL` | Optional. Rolle des Patientenprotokolls (Spezifikation 20) auf derselben Datenbank; nur sie kommt an das Schema `patient`, die Laufzeit-Rolle nicht. Ohne sie ist das Patientenprotokoll aus. Braucht `MIGRATION_DATABASE_URL` und drei verschiedene Rollen; in Produktion ist dann TLS zur Datenbank Pflicht, sonst startet die App nicht. Beim Start fragt die App außerdem die Datenbank, ob ihre beiden Rollen wirklich getrennt sind: Ist eine Superuser oder Eigentümer (auch über eine Mitgliedschaft), oder kommt die Laufzeit-Rolle an das Schema `patient`, startet sie nicht. Mit ihr ist der zweite Faktor bei der Anmeldung für alle Rollen außer Helfern Pflicht. Helfer, die auf einem Fahrzeug, in einem Trupp oder als UHS-Helfer eingeteilt sind, legen Protokolle auch ohne an; für alles Weitere (UHS-Leitung, Mitlesen in der Führung, Ablage) fragt die App nach dem zweiten Faktor, ohne neue Anmeldung (Spezifikation 24). |
 | `ADMIN_USERNAME`   | Benutzername des ersten Admins, angelegt von `npm run db:seed` (in `compose.prod.yaml` vom Dienst `migrate`). Nur nötig, solange es keine Benutzer gibt. |
 | `ADMIN_PASSWORD`   | Passwort des ersten Admins. Nur nötig, solange es keine Benutzer gibt. Passwortregeln siehe unten. |
 | `UPLOADS_DIR`      | Optional. Ablage für hochgeladene Bilder; Standard ist `data/uploads` im Arbeitsverzeichnis. |
@@ -913,8 +913,9 @@ Schlüssel-Volume (siehe `PATIENT_DATABASE_URL`); startet sie nicht, zeigt das
 Script den Grund, stellt die alte `.env` wieder her und startet ohne
 Patientenprotokoll.
 
-Ab dann braucht **jedes Konto einen zweiten Faktor**; wer keinen hat, richtet
-ihn bei der nächsten Anmeldung ein. Darum nicht während eines laufenden
+Ab dann braucht **jedes Konto außer Helfern einen zweiten Faktor**; wer keinen
+hat, richtet ihn bei der nächsten Anmeldung ein. Helfer werden erst danach
+gefragt, wenn sie fremde Patientendaten lesen wollen (Spezifikation 24). Darum nicht während eines laufenden
 Einsatzes einschalten und die Nutzer vorher informieren.
 
 ### Kontosperre im Notfall aufheben

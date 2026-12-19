@@ -32,6 +32,7 @@ export interface PresetRoute {
 export function EntryForm({
   label,
   placeholder,
+  hint,
   textRef,
   initial,
   compact = false,
@@ -48,6 +49,8 @@ export function EntryForm({
   /** Das unsichtbare Label des Textfelds. */
   label: string;
   placeholder?: string;
+  /** Ein dauerhafter, leiser Hinweis unter dem Textfeld. */
+  hint?: string;
   textRef?: Ref<HTMLTextAreaElement>;
   initial: EntryContent;
   /** Kleine Weg-Auswahl und Knöpfe, damit sie im schmaleren Eintrag in eine Zeile passen. */
@@ -160,6 +163,8 @@ export function EntryForm({
         onKeyDown={submitOnCtrlEnter(submit)}
         placeholder={placeholder}
         readOnly={busy}
+        description={hint}
+        inputWrapperOrder={["input", "description"]}
       />
       <ErrorAlert error={error} onClose={onDismissError} />
       {/* gap="sm": Neben dem 150 px breiten Freitext-Weg bleibt „Eintrag

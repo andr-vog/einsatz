@@ -28,6 +28,14 @@ import {
 } from "@/journal/useOfflineJournal";
 import { SHOW_END, useScrollToEnd } from "@/journal/useScrollToEnd";
 
+/**
+ * Das ETB ist taktisch, Gesundheitsdaten gehören ins Patientenprotokoll
+ * (Spezifikation 20, Grundsatz; Spezifikation 27): Was hier steht, landet im
+ * Archiv-PDF, in der Sicherung und bleibt nach einer Korrektur als Fassung.
+ */
+export const NO_PATIENT_DATA =
+  "Keine Patientendaten ins ETB – dafür gibt es das Patientenprotokoll.";
+
 const SAVE_ERROR = "Speichern fehlgeschlagen. Bitte erneut versuchen.";
 
 export interface JournalPanelProps {
@@ -247,6 +255,7 @@ export function JournalPanel({
           <EntryForm
             label="Neuer Eintrag"
             placeholder="Ereignis festhalten …"
+            hint={NO_PATIENT_DATA}
             textRef={newEntryRef}
             initial={NEW_ENTRY}
             correspondents={correspondents}
