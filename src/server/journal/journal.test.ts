@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import {
+  FRAME_OPERATION_CLOSED,
   FRAME_OPERATION_PLANNED,
   insertFrameOperation,
 } from "@/server/frame-operations/frame-operations";
@@ -9,6 +10,7 @@ import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
 import {
   appendEntry,
+  lateEntryAllowed,
   listEntries,
   listIncidentEntries,
   listIncidentEntriesOf,
@@ -503,5 +505,162 @@ describe("an entry written on a device (offline mode)", () => {
     expect(future.recordedAt).toBeNull();
     expect(ancient.recordedAt).toBeNull();
     expect(await listEntries(db, op.id)).toHaveLength(2);
+  });
+});
+
+describe("an offline entry that arrives after the Rahmeneinsatz was closed", () => {
+  const HOUR = 60 * 60 * 1000;
+  type TestDb = Awaited<ReturnType<typeof freshDb>>;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /**
+   * Ein jetzt abgeschlossener Rahmeneinsatz; danach steht die Uhr der
+   * Anwendung `hoursLater` Stunden später (die Datenbank setzt `closed_at`
+   * selbst und lässt es nicht zurückdatieren).
+   */
+  async function closedFrameOperation(db: TestDb, hoursLater: number) {
+    const op = await aFrameOperation(db);
+    const {
+      rows: [{ closed_at }],
+    } = await db.query<{ closed_at: Date }>(
+      `UPDATE frame_operations SET status = 'closed' WHERE id = $1
+        RETURNING closed_at`,
+      [op.id],
+    );
+    const closedAt = new Date(closed_at);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(closedAt.getTime() + hoursLater * HOUR);
+    return { op, closedAt };
+  }
+
+  const appendFromDevice = (
+    db: TestDb,
+    frameOperationId: string,
+    client: { id: string; recordedAt: Date | null },
+  ) =>
+    db.transaction((tx) =>
+      appendEntry(tx, {
+        frameOperationId,
+        text: "Deich hält",
+        type: "manuell",
+        author: "anna",
+        route: NO_ROUTE,
+        client,
+      }),
+    );
+
+  it("is taken up to 24 hours after the close if it was recorded before it", async () => {
+    const db = await freshDb();
+    const { op, closedAt } = await closedFrameOperation(db, 2);
+    const recordedAt = new Date(closedAt.getTime() - HOUR);
+
+    const entry = await appendFromDevice(db, op.id, {
+      id: randomUUID(),
+      recordedAt,
+    });
+
+    expect(entry.afterClose).toBe(true);
+    expect(entry.recordedAt).toEqual(recordedAt);
+    expect(await listEntries(db, op.id)).toEqual([
+      expect.objectContaining({ id: entry.id, afterClose: true }),
+    ]);
+  });
+
+  it("is refused once the 24 hours are over", async () => {
+    const db = await freshDb();
+    const { op, closedAt } = await closedFrameOperation(db, 25);
+
+    await expect(
+      appendFromDevice(db, op.id, {
+        id: randomUUID(),
+        recordedAt: new Date(closedAt.getTime() - HOUR),
+      }),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
+    expect(await listEntries(db, op.id)).toEqual([]);
+  });
+
+  it("is refused if it was recorded after the close, or without a device time", async () => {
+    const db = await freshDb();
+    const { op, closedAt } = await closedFrameOperation(db, 2);
+
+    for (const recordedAt of [new Date(closedAt.getTime() + HOUR), null]) {
+      await expect(
+        appendFromDevice(db, op.id, { id: randomUUID(), recordedAt }),
+      ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
+    }
+    await expect(
+      db.transaction((tx) =>
+        appendEntry(tx, {
+          frameOperationId: op.id,
+          text: "online nachgeschoben",
+          type: "manuell",
+          author: "anna",
+          route: NO_ROUTE,
+        }),
+      ),
+    ).rejects.toThrow(new ValidationError(FRAME_OPERATION_CLOSED));
+    expect(await listEntries(db, op.id)).toEqual([]);
+  });
+
+  it("answers a repeated send with the entry saved before the close", async () => {
+    const db = await freshDb();
+    const op = await aFrameOperation(db);
+    const client = { id: randomUUID(), recordedAt: null };
+    const first = await appendFromDevice(db, op.id, client);
+    await db.query(
+      `UPDATE frame_operations SET status = 'closed', closed_at = clock_timestamp()
+        WHERE id = $1`,
+      [op.id],
+    );
+
+    const again = await appendFromDevice(db, op.id, client);
+
+    expect(again.id).toBe(first.id);
+    expect(again.afterClose).toBe(false);
+  });
+});
+
+describe("lateEntryAllowed", () => {
+  const closedAt = new Date("2026-12-19T12:00:00Z");
+  const at = (iso: string) => new Date(iso);
+
+  it("allows an entry recorded before the close, within 24 hours after it", () => {
+    expect(
+      lateEntryAllowed(
+        at("2026-12-19T11:59:00Z"),
+        closedAt,
+        at("2026-12-20T11:59:00Z"),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses one recorded after the close, without a time or too late", () => {
+    expect(
+      lateEntryAllowed(
+        at("2026-12-19T12:01:00Z"),
+        closedAt,
+        at("2026-12-19T13:00:00Z"),
+      ),
+    ).toBe(false);
+    expect(lateEntryAllowed(null, closedAt, at("2026-12-19T13:00:00Z"))).toBe(
+      false,
+    );
+    expect(
+      lateEntryAllowed(
+        at("2026-12-19T11:00:00Z"),
+        closedAt,
+        at("2026-12-20T12:01:00Z"),
+      ),
+    ).toBe(false);
+    expect(
+      lateEntryAllowed(
+        at("2026-12-19T11:00:00Z"),
+        null,
+        at("2026-12-19T13:00:00Z"),
+      ),
+    ).toBe(false);
   });
 });

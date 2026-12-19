@@ -177,6 +177,21 @@ describe("FrameOperationLifecycleActions", () => {
     expect(onMailArchive).toHaveBeenCalled();
   });
 
+  it("offers „Archiv erzeugen“ again once an entry arrived after the archive", async () => {
+    const props = setup({
+      status: "closed",
+      hasArchive: true,
+      archiveOutdated: true,
+    });
+    await openMenu();
+    const item = await screen.findByRole("menuitem", {
+      name: "Archiv erzeugen",
+    });
+    expect(screen.getAllByRole("menuitem")).toEqual([item]);
+    await userEvent.click(item);
+    expect(props.onCreateArchive).toHaveBeenCalled();
+  });
+
   it("has nothing to offer for a closed Rahmeneinsatz with its archive: closing is final", () => {
     setup({ status: "closed", hasArchive: true });
     expect(

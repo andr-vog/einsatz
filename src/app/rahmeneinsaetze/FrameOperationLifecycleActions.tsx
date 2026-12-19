@@ -27,6 +27,11 @@ export interface FrameOperationLifecycleActionsProps {
    * Dort können offline geschriebene Einträge warten.
    */
   lostConnections?: { name: string; lostAt: string }[];
+  /**
+   * Nach dem Archiv kam noch ein Eintrag an (Nachtrag nach Abschluss), und
+   * die neue Fassung ist nicht entstanden: „Archiv erzeugen“ holt sie nach.
+   */
+  archiveOutdated?: boolean;
   onClose: () => Promise<ActionResult>;
   /**
    * „Archiv per E-Mail senden“; ohne eingerichteten Versand fehlt es. Öffnet
@@ -57,6 +62,7 @@ export function FrameOperationLifecycleActions({
   openIncidents = [],
   hasArchive = false,
   lostConnections = [],
+  archiveOutdated = false,
   onClose,
   onMailArchive = null,
   onCreateArchive,
@@ -69,8 +75,13 @@ export function FrameOperationLifecycleActions({
   const [openServiceConfirmOpen, openServiceConfirm] = useDisclosure(false);
 
   // Ein abgeschlossener ist endgültig; zu tun bleibt höchstens sein Archiv:
-  // erzeugen, falls es fehlt, oder per E-Mail verschicken.
-  if (status === "closed" && (notConducted || (hasArchive && !onMailArchive)))
+  // erzeugen, falls es fehlt oder ihm ein Nachtrag fehlt, oder per E-Mail
+  // verschicken.
+  const archiveMissing = !hasArchive || archiveOutdated;
+  if (
+    status === "closed" &&
+    (notConducted || (!archiveMissing && !onMailArchive))
+  )
     return null;
 
   const close = async () => {
@@ -105,12 +116,12 @@ export function FrameOperationLifecycleActions({
           {status === "active" && (
             <Menu.Item onClick={closeConfirm.open}>Abschließen</Menu.Item>
           )}
-          {status === "closed" && !hasArchive && (
+          {status === "closed" && archiveMissing && (
             <Menu.Item onClick={() => onCreateArchive()}>
               Archiv erzeugen
             </Menu.Item>
           )}
-          {status === "closed" && hasArchive && onMailArchive && (
+          {status === "closed" && !archiveMissing && onMailArchive && (
             <Menu.Item onClick={onMailArchive}>
               Archiv per E-Mail senden
             </Menu.Item>

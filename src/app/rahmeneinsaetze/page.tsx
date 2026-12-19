@@ -43,40 +43,45 @@ export default async function FrameOperationsPage() {
     : all;
   const canLead = hasRight(user.role, "einsätze-führen");
   const summaries: FrameOperationSummary[] = await Promise.all(
-    frameOperations.map(async (frameOperation) => ({
-      id: frameOperation.id,
-      number: frameOperation.number,
-      name: frameOperation.name,
-      description: frameOperation.description,
-      status: frameOperation.status,
-      kind: frameOperation.kind,
-      exercise: frameOperation.exercise,
-      plannedStart: frameOperation.plannedStart?.toISOString() ?? null,
-      notConducted: frameOperation.notConducted,
-      hasArchive:
-        frameOperation.status === "closed" &&
-        (await getArchiveInfo(db, frameOperation.id)) !== null,
-      // Der Abschluss nennt die offenen Einsätze, die er mit abschließt.
-      openIncidents:
-        canLead && frameOperation.status === "active"
-          ? (await listIncidents(db, frameOperation.id))
-              .filter((i) => i.status === "open")
-              .map((i) => `${incidentLabel(i.number)} ${i.title}`)
-          : [],
-      // Der Abschluss nennt, wo offline geschriebene Einträge warten könnten.
-      lostConnections:
-        canLead && frameOperation.status === "active"
-          ? recentlyLost(frameOperation.id).map((l) => ({
-              name: l.name,
-              lostAt: l.lostAt.toISOString(),
-            }))
-          : [],
-      // „Dienst eröffnen“ fragt nach, was noch anderswo läuft.
-      startConflicts:
-        canLead && frameOperation.status === "planned"
-          ? await listStartConflicts(db, frameOperation.id)
-          : [],
-    })),
+    frameOperations.map(async (frameOperation) => {
+      const archive =
+        frameOperation.status === "closed"
+          ? await getArchiveInfo(db, frameOperation.id)
+          : null;
+      return {
+        id: frameOperation.id,
+        number: frameOperation.number,
+        name: frameOperation.name,
+        description: frameOperation.description,
+        status: frameOperation.status,
+        kind: frameOperation.kind,
+        exercise: frameOperation.exercise,
+        plannedStart: frameOperation.plannedStart?.toISOString() ?? null,
+        notConducted: frameOperation.notConducted,
+        hasArchive: archive !== null,
+        archiveOutdated: archive?.outdated ?? false,
+        // Der Abschluss nennt die offenen Einsätze, die er mit abschließt.
+        openIncidents:
+          canLead && frameOperation.status === "active"
+            ? (await listIncidents(db, frameOperation.id))
+                .filter((i) => i.status === "open")
+                .map((i) => `${incidentLabel(i.number)} ${i.title}`)
+            : [],
+        // Der Abschluss nennt, wo offline geschriebene Einträge warten könnten.
+        lostConnections:
+          canLead && frameOperation.status === "active"
+            ? recentlyLost(frameOperation.id).map((l) => ({
+                name: l.name,
+                lostAt: l.lostAt.toISOString(),
+              }))
+            : [],
+        // „Dienst eröffnen“ fragt nach, was noch anderswo läuft.
+        startConflicts:
+          canLead && frameOperation.status === "planned"
+            ? await listStartConflicts(db, frameOperation.id)
+            : [],
+      };
+    }),
   );
 
   return (

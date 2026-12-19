@@ -484,6 +484,7 @@ function journalEntry(doc: PDFKit.PDFDocument, entry: ArchiveEntry): void {
         entry.recordedAt
           ? `offline erfasst ${archiveTime(entry.recordedAt)}`
           : null,
+        entry.afterClose ? "nach Abschluss nachgetragen" : null,
         annulled ? "ANNULLIERT" : null,
       ]
         .filter(Boolean)

@@ -974,6 +974,34 @@ describe("addIncidentEntry", () => {
     ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
     expect(await listIncidentEntries(db, incident.id)).toEqual([]);
   });
+
+  it("takes an entry recorded offline before the Einsatz closed, marked as after the close", async () => {
+    const db = await freshDb();
+    const op = await setUp(db);
+    const incident = await create(db, op);
+    const recordedAt = new Date(Date.now() - 60_000);
+    await closeIncident(db, { id: incident.id, actor: "anna" });
+
+    await addIncidentEntry(db, {
+      incidentId: incident.id,
+      content,
+      actor: "bernd",
+      client: { id: crypto.randomUUID(), recordedAt },
+    });
+
+    const entries = await listIncidentEntries(db, incident.id);
+    expect(entries.at(-1)).toEqual(
+      expect.objectContaining({ text: content.text, afterClose: true }),
+    );
+    await expect(
+      addIncidentEntry(db, {
+        incidentId: incident.id,
+        content,
+        actor: "bernd",
+        client: { id: crypto.randomUUID(), recordedAt: new Date() },
+      }),
+    ).rejects.toThrow("Einsatz 1 ist abgeschlossen.");
+  });
 });
 
 describe("listIncidents", () => {

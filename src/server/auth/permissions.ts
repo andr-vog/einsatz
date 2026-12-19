@@ -155,6 +155,29 @@ export async function mayInFrameOperation(
   return lead !== null && LEAD_FUNCTION_RIGHTS[lead].includes(right);
 }
 
+/**
+ * Ob der Nutzer bis zum Abschluss dieses abgeschlossenen Rahmeneinsatzes in
+ * seiner Führung eingeteilt war: Dann darf er offline vor dem Abschluss
+ * Erfasstes noch nachtragen (Nachtrag nach Abschluss). Die Einteilung endet
+ * mit dem Abschluss, also nicht vor `closed_at`.
+ */
+export async function wasLeadingAtClose(
+  db: Queryable,
+  userId: string,
+  frameOperationId: string,
+): Promise<boolean> {
+  if (!isUuid(frameOperationId)) return false;
+  const { rows } = await db.query(
+    `SELECT 1 FROM assignments a
+       JOIN frame_operations f ON f.id = a.frame_operation_id
+      WHERE a.frame_operation_id = $1 AND a.user_id = $2
+        AND a.place = 'fuehrung' AND f.status = 'closed'
+        AND a.ended_at >= f.closed_at`,
+    [frameOperationId, userId],
+  );
+  return rows.length > 0;
+}
+
 /** Ob der Nutzer in diesem Rahmeneinsatz mitarbeiten darf ({@link mayInFrameOperation}). */
 export const mayWorkInFrameOperation = (
   db: Queryable,

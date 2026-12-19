@@ -6,6 +6,7 @@ import { createFrameOperation } from "@/server/frame-operations/create-frame-ope
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { ValidationError } from "@/server/validation";
 import { freshDb } from "@/test/db";
+import { appendLateEntry } from "@/test/late-entry";
 import * as archivePdf from "./archive-pdf";
 import {
   archiveFileName,
@@ -62,6 +63,33 @@ describe("createArchive", () => {
         (e) => e.kind === "archiv-erzeugt",
       ),
     ).toHaveLength(1);
+  });
+
+  it("makes a further version after an entry arrived late, keeping the first", async () => {
+    const db = await freshDb();
+    const op = await closed(db);
+    const first = await createArchive(db, op.id, "chef");
+    expect(first).toMatchObject({ version: 1, outdated: false });
+
+    await appendLateEntry(db, op.id);
+    expect(await getArchiveInfo(db, op.id)).toMatchObject({
+      version: 1,
+      outdated: true,
+    });
+    const second = await createArchive(db, op.id, "anna");
+
+    expect(second).toMatchObject({ version: 2, outdated: false });
+    expect(second.sha256).not.toBe(first.sha256);
+    expect((await readArchivePdf(db, op.id))?.sha256).toBe(second.sha256);
+    expect((await readArchivePdf(db, op.id, 1))?.sha256).toBe(first.sha256);
+    expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
+      kind: "archiv-erzeugt",
+      actor: "anna",
+      text: expect.stringMatching(
+        /^Archiv neu erzeugt, Fassung 2 nach Nachtrag \(PDF\/A-2b, /,
+      ),
+    });
+    expect(await createArchive(db, op.id, "anna")).toEqual(second);
   });
 
   it("notes a failed PDF in the Protokoll, stores nothing and can be repeated", async () => {

@@ -24,6 +24,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 - Schriften eingebettet, Zeitzone Europe/Berlin, Seitenzahlen und Erzeugungszeitpunkt auf jeder Seite.
 - Eine Prüfsumme (SHA-256) des PDFs wird gespeichert und im technischen Einsatzprotokoll vermerkt.
 - Das PDF wird serverseitig gespeichert und ist nicht änderbar oder löschbar (wie Einsatz und Protokoll). Ein erneutes Abschließen nach „Wieder öffnen“ (falls erlaubt) erzeugt eine neue Fassung, die alte bleibt erhalten.
+- Nachtrag nach Abschluss (Spezifikation 27, Migration 097): Kommt nach dem Archiv noch ein offline vor dem Abschluss erfasster ETB-Eintrag an, entsteht gleich eine weitere Fassung des Archivs (Fassung 2, 3 …); die früheren bleiben unverändert und sind mit `?fassung=1` herunterladbar. Das technische Einsatzprotokoll vermerkt „Archiv neu erzeugt, Fassung 2 nach Nachtrag“ mit Prüfsumme. Scheitert das, bietet das Menü wieder „Archiv erzeugen“.
 - Scheitert die PDF-Erzeugung, bleibt der Einsatz abgeschlossen; der Fehler wird angezeigt und die Erzeugung lässt sich wiederholen. Das wird im technischen Einsatzprotokoll vermerkt.
 - Die gespeicherten PDFs eines Einsatzes sind in der Einsatzansicht herunterladbar.
 
@@ -35,7 +36,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 
 ### Abgeschlossene Einsätze
 - Lesbar: Lagekarte, ETB, Stärke und technisches Protokoll werden angezeigt.
-- Nicht bearbeitbar: Keine Eingabefelder und Aktionen in der Oberfläche; serverseitig weist jede schreibende Action einen abgeschlossenen Einsatz ab, unabhängig von der Oberfläche.
+- Nicht bearbeitbar: Keine Eingabefelder und Aktionen in der Oberfläche; serverseitig weist jede schreibende Action einen abgeschlossenen Einsatz ab, unabhängig von der Oberfläche. Einzige Ausnahme ist der Nachtrag nach Abschluss (Spezifikation 21, Punkt 3).
 - Live-Positionen aus Traccar bewegen Kartenzeichen eines abgeschlossenen Einsatzes nicht (heute schon so).
 
 ## Sicherheit

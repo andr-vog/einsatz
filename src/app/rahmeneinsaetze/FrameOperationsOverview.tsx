@@ -66,6 +66,8 @@ export interface FrameOperationSummary {
   hasArchive?: boolean;
   /** Wer die Live-Verbindung zuletzt verloren hat; der Abschluss nennt sie. */
   lostConnections?: { name: string; lostAt: string }[];
+  /** Dem Archiv fehlt ein Nachtrag nach Abschluss. */
+  archiveOutdated?: boolean;
   /** Was beim „Dienst eröffnen“ einer Vorbereitung noch anderswo läuft. */
   startConflicts?: StartConflict[];
 }
@@ -230,6 +232,7 @@ export function FrameOperationsOverview({
               openIncidents={frameOperation.openIncidents}
               hasArchive={frameOperation.hasArchive}
               lostConnections={frameOperation.lostConnections}
+              archiveOutdated={frameOperation.archiveOutdated}
               onClose={() => onCloseFrameOperation(frameOperation.id)}
               onMailArchive={
                 archiveMail

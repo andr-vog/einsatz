@@ -21,6 +21,7 @@ const entry = (over: Partial<ArchiveEntry> = {}): ArchiveEntry => ({
   annulledBy: null,
   revisions: [],
   recordedAt: null,
+  afterClose: false,
   ...over,
 });
 
@@ -127,6 +128,26 @@ describe("renderArchivePdf", () => {
 
     expect(text).toContain(
       "30.11.2026, 09:00:00 · anna · manuell · offline erfasst 30.11.2026, 08:32:00",
+    );
+  });
+
+  it("marks an entry that arrived only after the close", async () => {
+    const text = await textOf(
+      await renderArchivePdf(
+        content({
+          journal: [
+            entry({
+              recordedAt: at("2026-11-30T07:32:00Z"),
+              afterClose: true,
+            }),
+          ],
+        }),
+        GENERATED,
+      ),
+    );
+
+    expect(text).toContain(
+      "offline erfasst 30.11.2026, 08:32:00 · nach Abschluss nachgetragen",
     );
   });
 

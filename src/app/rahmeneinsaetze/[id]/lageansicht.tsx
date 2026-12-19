@@ -194,6 +194,7 @@ const toView = (
   numberLabel: entryNumberLabel(entry, numbering),
   createdAt: entry.createdAt.toISOString(),
   recordedAt: entry.recordedAt ? entry.recordedAt.toISOString() : null,
+  afterClose: entry.afterClose,
   text: entry.text,
   type: entry.type,
   state: entry.state,

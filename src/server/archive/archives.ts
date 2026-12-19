@@ -7,10 +7,17 @@ import { ARCHIVE_PDFA, renderArchivePdf } from "./archive-pdf";
 
 /** Was über das Archiv eines Rahmeneinsatzes bekannt ist, ohne das PDF. */
 export interface ArchiveInfo {
+  /** Die neueste Fassung, ab 1; eine weitere entsteht nur nach einem Nachtrag. */
+  version: number;
   createdAt: Date;
   createdBy: string | null;
   sha256: string;
   size: number;
+  /**
+   * Nach dieser Fassung kam noch ein ETB-Eintrag an (Nachtrag nach
+   * Abschluss): „Archiv erzeugen“ macht eine weitere.
+   */
+  outdated: boolean;
 }
 
 /** Was die Oberfläche meldet, wenn das Archiv-PDF nicht entstehen konnte. */
@@ -24,9 +31,11 @@ export const RECORD_ARCHIVES_FAILED =
 /**
  * Erzeugt das PDF/A-Archiv eines abgeschlossenen Rahmeneinsatzes, speichert
  * es mit seiner SHA-256-Prüfsumme und vermerkt beides im technischen
- * Einsatzprotokoll. Gibt es schon eines, bleibt es, wie es ist: Das Archiv
- * entsteht genau einmal. Scheitert die Erzeugung, steht das im Protokoll und
- * der Fehler fliegt weiter; der Rahmeneinsatz bleibt abgeschlossen.
+ * Einsatzprotokoll. Gibt es schon eines, bleibt es, wie es ist; nur wenn
+ * danach noch ein Eintrag nachgetragen wurde, entsteht eine weitere Fassung,
+ * und die früheren bleiben unverändert stehen. Scheitert die Erzeugung, steht
+ * das im Protokoll und der Fehler fliegt weiter; der Rahmeneinsatz bleibt
+ * abgeschlossen.
  */
 export async function createArchive(
   db: Db,
@@ -37,9 +46,11 @@ export async function createArchive(
 ): Promise<ArchiveInfo> {
   assertUuid(frameOperationId);
   const existing = await getArchiveInfo(db, frameOperationId);
-  if (existing) return existing;
+  if (existing && !existing.outdated) return existing;
   let pdf: Buffer;
+  let contentAsOf: Date;
   try {
+    contentAsOf = await settledNow(db, frameOperationId);
     const content = await loadArchiveContent(db, frameOperationId, pdb);
     pdf = await renderArchivePdf(content, new Date());
   } catch (error) {
@@ -59,69 +70,133 @@ export async function createArchive(
       frameOperationId,
     ]);
     const raced = await getArchiveInfo(tx, frameOperationId);
-    if (raced) return raced;
+    if (raced && (!raced.outdated || raced.version > (existing?.version ?? 0)))
+      return raced;
+    const version = (raced?.version ?? 0) + 1;
     const {
       rows: [row],
     } = await tx.query<{ created_at: Date }>(
-      `INSERT INTO frame_operation_archives (frame_operation_id, created_by, sha256, pdf)
-       VALUES ($1, $2, $3, $4) RETURNING created_at`,
-      [frameOperationId, actor, sha256, pdf],
+      `INSERT INTO frame_operation_archives
+         (frame_operation_id, version, created_by, sha256, pdf, content_as_of)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at`,
+      [frameOperationId, version, actor, sha256, pdf, contentAsOf],
     );
+    const what = `${ARCHIVE_PDFA}, ${pdf.length} Bytes, SHA-256 ${sha256}`;
     await appendLogEntry(tx, {
       frameOperationId,
       kind: "archiv-erzeugt",
       actor,
-      text: `Archiv erzeugt (${ARCHIVE_PDFA}, ${pdf.length} Bytes, SHA-256 ${sha256})`,
+      text:
+        version === 1
+          ? `Archiv erzeugt (${what})`
+          : `Archiv neu erzeugt, Fassung ${version} nach Nachtrag (${what})`,
     });
     return {
+      version,
       createdAt: new Date(row.created_at),
       createdBy: actor,
       sha256,
       size: pdf.length,
+      outdated: false,
     };
   });
 }
 
+/**
+ * Nach einem Nachtrag nach Abschluss: macht die nächste Fassung des Archivs.
+ * Scheitert das, bleibt der Eintrag trotzdem gespeichert; das Protokoll
+ * vermerkt es, und „Archiv erzeugen“ holt die Fassung nach.
+ */
+export async function archiveAfterLateEntry(
+  db: Db,
+  frameOperationId: string,
+  actor: string | null,
+  pdb: Queryable | null = null,
+): Promise<void> {
+  try {
+    await createArchive(db, frameOperationId, actor, pdb);
+  } catch (error) {
+    console.error("Archiv nach Nachtrag nicht erzeugt", error);
+  }
+}
+
+/**
+ * Die Uhrzeit, bis zu der das Archiv das ETB sicher enthält: genommen unter
+ * der Sperre des Rahmeneinsatzes, also erst, wenn jeder gerade laufende
+ * Eintrag (der sie hält) gespeichert ist.
+ */
+async function settledNow(db: Queryable, frameOperationId: string) {
+  const { rows } = await db.query<{ now: Date }>(
+    `SELECT clock_timestamp() AS now FROM frame_operations
+      WHERE id = $1 FOR SHARE`,
+    [frameOperationId],
+  );
+  return new Date(rows[0]?.now ?? Date.now());
+}
+
+/** Die neueste Fassung des Archivs, oder null, solange es keines gibt. */
 export async function getArchiveInfo(
   db: Queryable,
   frameOperationId: string,
 ): Promise<ArchiveInfo | null> {
   const { rows } = await db.query<{
+    version: number;
     created_at: Date;
     created_by: string | null;
     sha256: string;
     size: number;
+    outdated: boolean;
   }>(
-    `SELECT created_at, created_by, sha256, octet_length(pdf) AS size
-       FROM frame_operation_archives WHERE frame_operation_id = $1`,
+    `SELECT a.version, a.created_at, a.created_by, a.sha256,
+            octet_length(a.pdf) AS size,
+            EXISTS (SELECT 1 FROM journal_entries e
+                     WHERE e.frame_operation_id = a.frame_operation_id
+                       AND e.created_at > COALESCE(a.content_as_of, a.created_at))
+              AS outdated
+       FROM frame_operation_archives a
+      WHERE a.frame_operation_id = $1
+      ORDER BY a.version DESC LIMIT 1`,
     [frameOperationId],
   );
   const row = rows[0];
   return row
     ? {
+        version: row.version,
         createdAt: new Date(row.created_at),
         createdBy: row.created_by,
         sha256: row.sha256,
         size: Number(row.size),
+        outdated: row.outdated,
       }
     : null;
 }
 
-/** Das gespeicherte Archiv-PDF eines Rahmeneinsatzes, falls es eines gibt. */
+/**
+ * Das gespeicherte Archiv-PDF eines Rahmeneinsatzes, falls es eines gibt: die
+ * neueste Fassung oder die mit `version`.
+ */
 export async function readArchivePdf(
   db: Queryable,
   frameOperationId: string,
-): Promise<{ pdf: Buffer; sha256: string; name: string } | null> {
+  version?: number,
+): Promise<{
+  pdf: Buffer;
+  sha256: string;
+  name: string;
+  version: number;
+} | null> {
   const { rows } = await db.query<{
     pdf: Buffer;
     sha256: string;
     name: string;
+    version: number;
   }>(
-    `SELECT a.pdf, a.sha256, o.name
+    `SELECT a.pdf, a.sha256, o.name, a.version
        FROM frame_operation_archives a
        JOIN frame_operations o ON o.id = a.frame_operation_id
-      WHERE a.frame_operation_id = $1`,
-    [frameOperationId],
+      WHERE a.frame_operation_id = $1 AND ($2::integer IS NULL OR a.version = $2)
+      ORDER BY a.version DESC LIMIT 1`,
+    [frameOperationId, version ?? null],
   );
   return rows[0] ?? null;
 }

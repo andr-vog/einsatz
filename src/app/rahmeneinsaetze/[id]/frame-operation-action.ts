@@ -34,6 +34,13 @@ export interface FrameOperationScope {
    * und das Archiv.
    */
   whenClosed?: true;
+  /**
+   * Ein offline erfasster ETB-Eintrag (Nachtrag nach Abschluss): Er darf auch
+   * in einen abgeschlossenen Rahmeneinsatz, von jedem, der bis zum Abschluss
+   * in dessen Führung eingeteilt war; ob er noch angenommen wird, entscheidet
+   * die Domänenlogik (`appendEntry`).
+   */
+  lateEntry?: boolean;
 }
 
 /**
@@ -56,10 +63,12 @@ export async function frameOperationAction(
   const user = await requireFrameOperationRight(
     scope.right,
     scope.frameOperation,
+    { lateEntry: scope.lateEntry },
   );
   const db = getDb();
   if (
     !scope.whenClosed &&
+    !scope.lateEntry &&
     (await isFrameOperationClosed(db, scope.frameOperation))
   ) {
     return { error: FRAME_OPERATION_CLOSED };
