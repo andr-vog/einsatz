@@ -47,3 +47,6 @@ next-env.d.ts
 
 # Updates aus dem Admin: Stand und Auftrag des Update-Dienstes
 /update/
+
+# Ergebnisse von npm run lasttest
+lasttest-*.json
