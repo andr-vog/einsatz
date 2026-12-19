@@ -17,6 +17,7 @@ import {
   mayInFrameOperation,
   type Right,
   seesAllFrameOperations,
+  wasLeadingAtClose,
 } from "./permissions";
 import {
   deleteSession,
@@ -319,11 +320,15 @@ export type FrameOperationRef =
  * Erzwingt ein Recht in einem bestimmten Rahmeneinsatz: Wer in die Führung
  * eingeteilt ist, kommt nur in diesen und mit dem, was seine Funktion gibt
  * ({@link mayInFrameOperation}). Wer alle Rahmeneinsätze sieht, braucht keine
- * Nachschau; für alle anderen gilt ein unbekanntes Objekt als fremd.
+ * Nachschau; für alle anderen gilt ein unbekanntes Objekt als fremd. Mit
+ * `lateEntry` reicht für die Mitarbeit auch, bis zum Abschluss in der Führung
+ * eingeteilt gewesen zu sein ({@link wasLeadingAtClose}): für den Nachtrag
+ * nach Abschluss.
  */
 export async function requireFrameOperationRight(
   right: Right,
   frameOperation: FrameOperationRef,
+  options: { lateEntry?: boolean } = {},
 ): Promise<AuthenticatedUser> {
   const signedIn = await getCurrentUser();
   if (!signedIn) redirect("/login");
@@ -339,6 +344,22 @@ export async function requireFrameOperationRight(
       redirect("/geraet");
     }
     return signedIn;
+  }
+  if (
+    options.lateEntry === true &&
+    right === "einsätze-mitarbeiten" &&
+    !seesAllFrameOperations(signedIn.role)
+  ) {
+    // Die Einteilung ist mit dem Abschluss beendet, der Helfer also nicht
+    // mehr in der vollen Anwendung; nachtragen darf er trotzdem.
+    const db = getDb();
+    const id =
+      typeof frameOperation === "function"
+        ? await frameOperation(db)
+        : frameOperation;
+    if (id !== null && (await wasLeadingAtClose(db, signedIn.id, id))) {
+      return signedIn;
+    }
   }
   const user = await admitToFullApp(admitAccountHolder(signedIn));
   if (seesAllFrameOperations(user.role)) {

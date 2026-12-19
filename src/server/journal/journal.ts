@@ -3,7 +3,11 @@ import type { DeviceEntryInput } from "@/journal/device-entry";
 import type { EntryContent, EntryRoute } from "@/journal/entry-route";
 import type { JournalEntryType } from "@/journal/entry-type";
 import type { Queryable } from "@/server/db/db";
-import { lockJournalOfFrameOperation } from "@/server/frame-operations/frame-operations";
+import {
+  FRAME_OPERATION_CLOSED,
+  FRAME_OPERATION_PLANNED,
+  lockFrameOperationWithClose,
+} from "@/server/frame-operations/frame-operations";
 import {
   assertObject,
   assertUuid,
@@ -43,6 +47,12 @@ export interface JournalEntry extends EntryRoute {
    * null, wenn er online geschrieben wurde oder die Gerätezeit nicht plausibel war.
    */
   recordedAt: Date | null;
+  /**
+   * Erst nach dem Abschluss angekommen (Nachtrag nach Abschluss): offline vor
+   * dem Abschluss des Rahmeneinsatzes bzw. Einsatzes erfasst, bis 24 Stunden
+   * danach nachgetragen.
+   */
+  afterClose: boolean;
 }
 
 interface JournalRow {
@@ -63,6 +73,7 @@ interface JournalRow {
   channel: string | null;
   client_id: string | null;
   recorded_at: string | Date | null;
+  after_close: boolean;
 }
 
 const toEntry = (
@@ -86,6 +97,7 @@ const toEntry = (
   channel: row.channel,
   revisions,
   recordedAt: row.recorded_at ? new Date(row.recorded_at) : null,
+  afterClose: row.after_close,
 });
 
 interface RevisionRow {
@@ -109,7 +121,7 @@ const toRevision = (row: RevisionRow): JournalRevision => ({
 const REVISION_COLUMNS = "text, author, created_at, sender, recipient, channel";
 
 const COLUMNS =
-  "id, frame_operation_id, incident_id, number, created_at, text, type, state, author, edited_at, annulled_at, annulled_by, sender, recipient, channel, client_id, recorded_at";
+  "id, frame_operation_id, incident_id, number, created_at, text, type, state, author, edited_at, annulled_at, annulled_by, sender, recipient, channel, client_id, recorded_at, after_close";
 
 const MAX_TEXT_LENGTH = 10_000;
 /** So weit darf die Uhr eines Geräts vorgehen, ohne dass die Gerätezeit verworfen wird. */
@@ -154,6 +166,26 @@ export function requireDeviceEntry(
   return { id: value.id, recordedAt: time };
 }
 
+/** So lange nach dem Abschluss nimmt ein ETB noch offline Erfasstes an. */
+export const LATE_ENTRY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Ob ein Eintrag nach dem Abschluss noch nachgetragen werden darf: Er wurde
+ * offline vor dem Abschluss erfasst (plausible Gerätezeit) und kommt
+ * höchstens 24 Stunden danach an.
+ */
+export function lateEntryAllowed(
+  recordedAt: Date | null,
+  closedAt: Date | null,
+  now: Date,
+): boolean {
+  if (recordedAt === null || closedAt === null) return false;
+  return (
+    recordedAt.getTime() <= closedAt.getTime() &&
+    now.getTime() <= closedAt.getTime() + LATE_ENTRY_MS
+  );
+}
+
 /** Die Gerätezeit, wenn sie plausibel ist: nicht in der Zukunft, nicht zu alt. */
 function plausibleRecordedAt(recordedAt: Date | null): Date | null {
   if (recordedAt === null || Number.isNaN(recordedAt.getTime())) return null;
@@ -193,8 +225,9 @@ function trimmedRouteValue(value: unknown, field: string): string | null {
  * Nummern laufen je ETB ab 1. Muss innerhalb einer Transaktion laufen; sperrt
  * die Rahmeneinsatz-Zeile, damit parallele Anhänge nicht dieselbe Nummer vergeben.
  *
- * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockJournalOfFrameOperation},
- * die zugleich jeden Eintrag in einen Rahmeneinsatz in Vorbereitung abweist);
+ * Die Serialisierung leistet der `FOR UPDATE`-Lock ({@link lockFrameOperationWithClose});
+ * ein Rahmeneinsatz in Vorbereitung nimmt keinen Eintrag an, ein
+ * abgeschlossener nur den Nachtrag nach Abschluss ({@link lateEntryAllowed});
  * der `UNIQUE (frame_operation_id, number)`-Constraint ist der Backstop der DB. Beides
  * ist in `journal.test.ts` gepinnt. Die Uhrzeit wird erst unter dem Lock
  * genommen (`clock_timestamp()`, nicht der Transaktionsbeginn `now()`), damit
@@ -215,6 +248,11 @@ export async function appendEntry(
      * gespeicherten Eintrag, statt ihn doppelt anzuhängen.
      */
     client?: DeviceEntry;
+    /**
+     * Der Einsatz dieses ETB ist abgeschlossen: wann, und was die Meldung
+     * sagt, wenn der Eintrag dafür zu spät kommt.
+     */
+    incidentClosed?: { at: Date; message: string };
   },
 ): Promise<JournalEntry> {
   assertUuid(input.frameOperationId);
@@ -225,7 +263,10 @@ export async function appendEntry(
     text: input.text,
     ...input.route,
   });
-  await lockJournalOfFrameOperation(tx, input.frameOperationId);
+  const frameOperation = await lockFrameOperationWithClose(
+    tx,
+    input.frameOperationId,
+  );
   if (input.client) {
     const { rows: known } = await tx.query<JournalRow>(
       `SELECT ${COLUMNS} FROM journal_entries WHERE client_id = $1`,
@@ -241,6 +282,18 @@ export async function appendEntry(
       return (await loadEntry(tx, known[0].id)) as JournalEntry;
     }
   }
+  if (frameOperation.status === "planned")
+    throw new ValidationError(FRAME_OPERATION_PLANNED);
+  const recordedAt = plausibleRecordedAt(input.client?.recordedAt ?? null);
+  // Abgeschlossen ist es nur noch für den Nachtrag nach Abschluss offen; der
+  // Einsatz schließt vor seinem Rahmeneinsatz, seine Zeit gilt dann.
+  const closed =
+    input.incidentClosed ??
+    (frameOperation.status === "closed"
+      ? { at: frameOperation.closedAt, message: FRAME_OPERATION_CLOSED }
+      : null);
+  if (closed && !lateEntryAllowed(recordedAt, closed.at, new Date()))
+    throw new ValidationError(closed.message);
   const { rows: numberRows } = await tx.query<{ next: number }>(
     `SELECT COALESCE(MAX(number), 0) + 1 AS next FROM journal_entries
       WHERE frame_operation_id = $1 AND incident_id IS NOT DISTINCT FROM $2`,
@@ -251,8 +304,8 @@ export async function appendEntry(
   const { rows } = await tx.query<JournalRow>(
     `INSERT INTO journal_entries
        (id, frame_operation_id, incident_id, number, text, type, author, sender,
-        recipient, channel, client_id, recorded_at, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, clock_timestamp())
+        recipient, channel, client_id, recorded_at, after_close, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, clock_timestamp())
      RETURNING ${COLUMNS}`,
     [
       randomUUID(),
@@ -266,7 +319,8 @@ export async function appendEntry(
       recipient,
       channel,
       input.client?.id ?? null,
-      plausibleRecordedAt(input.client?.recordedAt ?? null),
+      recordedAt,
+      closed !== null,
     ],
   );
   return toEntry(rows[0]);

@@ -221,6 +221,28 @@ export async function lockFrameOperation(
 }
 
 /**
+ * Sperrt die Rahmeneinsatz-Zeile wie {@link lockFrameOperation} und liefert
+ * neben dem Status, wann er abgeschlossen wurde (für den Nachtrag nach
+ * Abschluss, siehe `appendEntry`).
+ */
+export async function lockFrameOperationWithClose(
+  tx: Queryable,
+  id: string,
+): Promise<{ status: FrameOperationStatus; closedAt: Date | null }> {
+  const { rows } = await tx.query<{
+    status: FrameOperationStatus;
+    closed_at: Date | string | null;
+  }>(
+    "SELECT status, closed_at FROM frame_operations WHERE id = $1 FOR UPDATE",
+    [id],
+  );
+  if (!rows[0])
+    throw new ValidationError("Der Rahmeneinsatz existiert nicht mehr.");
+  const { status, closed_at } = rows[0];
+  return { status, closedAt: closed_at ? new Date(closed_at) : null };
+}
+
+/**
  * Sperrt einen Rahmeneinsatz für einen ETB-Eintrag wie {@link lockFrameOperation};
  * einen in Vorbereitung weist sie ab (sein ETB beginnt erst mit „Dienst
  * eröffnen“), einen abgeschlossenen auch: Sein ETB steht im Archiv.

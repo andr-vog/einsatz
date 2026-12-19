@@ -37,6 +37,8 @@ export interface JournalEntryView extends EntryRoute {
   revisions: JournalRevisionView[];
   /** Offline auf dem Gerät erfasst (Uhr des Geräts); sonst null oder fehlend. */
   recordedAt?: string | null;
+  /** Erst nach dem Abschluss nachgetragen (Nachtrag nach Abschluss). */
+  afterClose?: boolean;
 }
 
 /** Ein Eintrag im ETB samt seinen früheren Fassungen und seinem Menü. */
@@ -71,7 +73,11 @@ export function JournalEntry({
           <Text fw={700}>#{shownNumber(entry)}</Text>
           {entry.recordedAt && (
             <Text size="xs" c="orange">
-              offline erfasst {berlinTime(entry.recordedAt)}, nachgetragen
+              {`offline erfasst ${berlinTime(entry.recordedAt)}, ${
+                entry.afterClose
+                  ? "nach Abschluss nachgetragen"
+                  : "nachgetragen"
+              }`}
             </Text>
           )}
           <Text size="xs" c="dimmed">

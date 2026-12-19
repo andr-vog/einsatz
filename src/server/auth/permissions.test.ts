@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { insertFrameOperation } from "@/server/frame-operations/frame-operations";
 import { endAssignment } from "@/server/helfer/assignments";
 import { freshDb } from "@/test/db";
@@ -15,6 +16,7 @@ import {
   ROLES,
   roleLabel,
   visibleFrameOperationIds,
+  wasLeadingAtClose,
 } from "./permissions";
 import { insertUser, type Role } from "./users";
 
@@ -164,6 +166,33 @@ describe("rights from the Einteilung in the Führung", () => {
       [op.id],
     );
     expect(await mayWorkInFrameOperation(db, helfer, op.id)).toBe(false);
+  });
+});
+
+describe("wasLeadingAtClose", () => {
+  async function setup() {
+    const db = await freshDb();
+    const op = await insertFrameOperation(db, { name: "A", description: null });
+    const { userId } = await aLeadAccount(db, op.id, "fuehrungsassistenz");
+    return { db, op, userId };
+  }
+
+  it("holds for whoever was in the Führung until the Rahmeneinsatz closed", async () => {
+    const { db, op, userId } = await setup();
+    expect(await wasLeadingAtClose(db, userId, op.id)).toBe(false);
+
+    await closeFrameOperation(db, op.id, "anna");
+
+    expect(await wasLeadingAtClose(db, userId, op.id)).toBe(true);
+  });
+
+  it("does not hold once the Einteilung ended before the close", async () => {
+    const { db, op, userId } = await setup();
+    await endAssignment(db, op.id, userId, "anna");
+
+    await closeFrameOperation(db, op.id, "anna");
+
+    expect(await wasLeadingAtClose(db, userId, op.id)).toBe(false);
   });
 });
 

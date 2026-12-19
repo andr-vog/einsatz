@@ -64,6 +64,20 @@ describe("JournalEntry", () => {
     ).toBeInTheDocument();
   });
 
+  it("says when an entry recorded offline arrived only after the close", () => {
+    setup({
+      createdAt: "2026-07-03T09:10:00.000Z",
+      recordedAt: "2026-07-03T08:32:00.000Z",
+      afterClose: true,
+    });
+
+    expect(
+      screen.getByText(
+        "offline erfasst 03.07.26, 10:32, nach Abschluss nachgetragen",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says nothing about offline for an entry written online", () => {
     setup({ recordedAt: null });
 

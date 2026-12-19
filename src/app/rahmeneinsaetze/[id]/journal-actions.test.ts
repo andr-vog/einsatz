@@ -26,10 +26,14 @@ vi.mock("next/navigation", async (original) => ({
 
 import type { ActionResult } from "@/app/action-result";
 import type { EntryContent } from "@/journal/entry-route";
+import { createArchive, getArchiveInfo } from "@/server/archive/archives";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import {
+  FRAME_OPERATION_CLOSED,
   FRAME_OPERATION_PLANNED,
   insertFrameOperation,
 } from "@/server/frame-operations/frame-operations";
+import { endAssignment } from "@/server/helfer/assignments";
 import { createIncident } from "@/server/incidents/incidents";
 import { listEntries, listIncidentEntries } from "@/server/journal/journal";
 import {
@@ -467,6 +471,71 @@ describe("addQueuedEntryAction", () => {
     expect(
       (await listEntries(db(), op.id)).filter((e) => e.text === ENTRY.text),
     ).toEqual([]);
+  });
+});
+
+describe("addJournalEntryAction after the close (Nachtrag nach Abschluss)", () => {
+  /** Eine Führungsassistenz „Lea Lang (STM)“ in einem laufenden Rahmeneinsatz. */
+  async function withAssistant() {
+    const op = await aFrameOperation();
+    const lead = await aLeadAccount(db(), op.id, "fuehrungsassistenz");
+    await db().query(
+      `UPDATE organizational_units SET abbreviation = 'STM'
+        WHERE id = (SELECT organizational_unit_id FROM users WHERE id = $1)`,
+      [lead.userId],
+    );
+    state.token = lead.token;
+    return { op, lead };
+  }
+  const offline = (recordedAt: Date) => ({
+    id: randomUUID(),
+    recordedAt: recordedAt.toISOString(),
+    author: "Lea Lang (STM)",
+  });
+
+  it("takes an entry recorded offline before the close from the Führung until then, and archives again", async () => {
+    const { op } = await withAssistant();
+    const recordedAt = new Date();
+    await closeFrameOperation(db(), op.id, "chef");
+    await createArchive(db(), op.id, "chef");
+
+    expect(
+      await addJournalEntryAction(op.id, ENTRY, offline(recordedAt)),
+    ).toEqual({});
+
+    expect((await listEntries(db(), op.id)).at(-1)).toEqual(
+      expect.objectContaining({ author: "Lea Lang (STM)", afterClose: true }),
+    );
+    expect(await getArchiveInfo(db(), op.id)).toMatchObject({
+      version: 2,
+      outdated: false,
+    });
+  });
+
+  it("refuses an entry written after the close, and one without a device", async () => {
+    const { op } = await withAssistant();
+    await closeFrameOperation(db(), op.id, "chef");
+
+    expect(await addJournalEntryAction(op.id, ENTRY)).toEqual({
+      error: FRAME_OPERATION_CLOSED,
+    });
+    expect(
+      await addJournalEntryAction(op.id, ENTRY, offline(new Date())),
+    ).toEqual({ error: FRAME_OPERATION_CLOSED });
+    expect(await listEntries(db(), op.id)).toEqual([
+      expect.objectContaining({ type: "rahmeneinsatz-geschlossen" }),
+    ]);
+  });
+
+  it("sends away whoever left the Führung before the close", async () => {
+    const { op, lead } = await withAssistant();
+    const recordedAt = new Date();
+    await endAssignment(db(), op.id, lead.userId, "chef");
+    await closeFrameOperation(db(), op.id, "chef");
+
+    await expect(
+      addJournalEntryAction(op.id, ENTRY, offline(recordedAt)),
+    ).rejects.toMatchObject({ redirectTo: "/h" });
   });
 });
 

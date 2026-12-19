@@ -52,6 +52,7 @@ describe("frameOperationAction", () => {
     expect(requireFrameOperationRight).toHaveBeenCalledWith(
       "einsätze-mitarbeiten",
       "op-1",
+      { lateEntry: undefined },
     );
     expect(run).toHaveBeenCalledWith({ tag: "db" }, A_USER);
     expect(revalidatePath).toHaveBeenCalledWith("/rahmeneinsaetze/op-1");

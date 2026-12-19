@@ -23,6 +23,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { createArchive, getArchiveInfo } from "@/server/archive/archives";
+import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import {
   insertFrameOperation,
   NO_INCIDENTS_WHILE_PLANNED,
@@ -571,6 +573,35 @@ describe("incident actions", () => {
     state.token = await signInAs(db(), "chef", "fuehrung");
     expect(await updateIncidentAction(incident.id, input)).toEqual({});
     expect((await getIncident(db(), incident.id))?.mapSymbolId).toBeNull();
+  });
+
+  it("takes an entry recorded offline before the close into the Einsatz-ETB, and archives again", async () => {
+    state.token = await signInAs(db(), "chef", "fuehrung");
+    const op = await insertFrameOperation(db(), {
+      name: "Marathon",
+      description: null,
+    });
+    const incident = await createIncident(db(), {
+      frameOperationId: op.id,
+      title: "Läufer",
+      actor: "chef",
+    });
+    const recordedAt = new Date();
+    await closeFrameOperation(db(), op.id, "chef");
+    await createArchive(db(), op.id, "chef");
+
+    expect(
+      await addIncidentEntryAction(incident.id, ENTRY, {
+        id: randomUUID(),
+        recordedAt: recordedAt.toISOString(),
+        author: "chef",
+      }),
+    ).toEqual({});
+
+    expect((await listIncidentEntries(db(), incident.id)).at(-1)).toMatchObject(
+      { author: "chef", afterClose: true },
+    );
+    expect(await getArchiveInfo(db(), op.id)).toMatchObject({ version: 2 });
   });
 });
 

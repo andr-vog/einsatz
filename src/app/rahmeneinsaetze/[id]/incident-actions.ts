@@ -4,6 +4,7 @@ import type { ActionResult } from "@/app/action-result";
 import type { IncidentSite } from "@/incidents/incident";
 import type { DeviceEntryInput } from "@/journal/device-entry";
 import type { EntryContent } from "@/journal/entry-route";
+import { archiveAfterLateEntry } from "@/server/archive/archives";
 import { hasRight } from "@/server/auth/permissions";
 import { actorName } from "@/server/auth/users";
 import { frameOperationOfIncident } from "@/server/frame-operations/frame-operation-of";
@@ -15,8 +16,15 @@ import {
   updateIncident,
 } from "@/server/incidents/incidents";
 import { requireDeviceEntry } from "@/server/journal/journal";
+import {
+  getPatientDb,
+  patientRecordsEnabled,
+} from "@/server/patient-records/patient-db";
 import { assertObject } from "@/server/validation";
-import { frameOperationAction } from "./frame-operation-action";
+import {
+  frameOperationAction,
+  isFrameOperationClosed,
+} from "./frame-operation-action";
 
 /** Die Angaben eines Einsatzes aus dem Formular; der Meldezeitpunkt als ISO-Zeit. */
 export interface IncidentInput {
@@ -144,15 +152,26 @@ export async function addIncidentEntryAction(
 ): Promise<ActionResult> {
   const frameOperation = frameOperationOfIncident(incidentId);
   return frameOperationAction(
-    { right: "einsätze-mitarbeiten", frameOperation },
+    { right: "einsätze-mitarbeiten", frameOperation, lateEntry: true },
     async (db, user) => {
-      await addIncidentEntry(db, {
+      const entry = await addIncidentEntry(db, {
         incidentId,
         content,
         actor: actorName(user),
         client: requireDeviceEntry(device, actorName(user)),
       });
-      return (await frameOperation(db)) as string;
+      if (
+        entry.afterClose &&
+        (await isFrameOperationClosed(db, entry.frameOperationId))
+      ) {
+        await archiveAfterLateEntry(
+          db,
+          entry.frameOperationId,
+          actorName(user),
+          patientRecordsEnabled() ? getPatientDb() : null,
+        );
+      }
+      return entry.frameOperationId;
     },
   );
 }

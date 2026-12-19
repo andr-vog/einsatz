@@ -23,10 +23,11 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 
-import { createArchive } from "@/server/archive/archives";
+import { createArchive, readArchivePdf } from "@/server/archive/archives";
 import { createFrameOperation } from "@/server/frame-operations/create-frame-operation";
 import { closeFrameOperation } from "@/server/frame-operations/frame-operation-lifecycle";
 import { freshDb } from "@/test/db";
+import { appendLateEntry } from "@/test/late-entry";
 import { expectRouteRequiresLogin, type SendAs } from "@/test/route-checks";
 import { signIn } from "@/test/sign-in";
 import { routeParams } from "@/test/upload-request";
@@ -36,8 +37,8 @@ import { GET } from "./route";
 const db = () => state.db as Db;
 const NO_SUCH_ID = "00000000-0000-4000-8000-000000000000";
 
-const get = (id: string) =>
-  GET(new Request(`http://localhost/rahmeneinsaetze/${id}/archiv`), {
+const get = (id: string, query = "") =>
+  GET(new Request(`http://localhost/rahmeneinsaetze/${id}/archiv${query}`), {
     params: routeParams({ id }).params,
   });
 
@@ -84,6 +85,27 @@ describe("GET /rahmeneinsaetze/[id]/archiv", () => {
     expect(response.headers.get("X-Content-SHA256")).toBe(
       createHash("sha256").update(body).digest("hex"),
     );
+  });
+
+  it("serves the newest version by default and an earlier one on request", async () => {
+    state.token = await signIn(db(), "fuehrung");
+    const op = await archived("Stadtlauf");
+    const first = await readArchivePdf(db(), op.id);
+    await appendLateEntry(db(), op.id);
+    await createArchive(db(), op.id, "chef");
+
+    const newest = await get(op.id);
+    const earlier = await get(op.id, "?fassung=1");
+
+    expect(newest.headers.get("Content-Disposition")).toContain(
+      'filename="Stadtlauf (Fassung 2) - Archiv.pdf"',
+    );
+    expect(earlier.headers.get("X-Content-SHA256")).toBe(first?.sha256);
+    expect(earlier.headers.get("Content-Disposition")).toContain(
+      'filename="Stadtlauf - Archiv.pdf"',
+    );
+    expect((await get(op.id, "?fassung=3")).status).toBe(404);
+    expect((await get(op.id, "?fassung=x")).status).toBe(404);
   });
 
   it("answers 404 while there is no archive", async () => {

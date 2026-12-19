@@ -20,12 +20,14 @@ import {
   type FrameOperationKind,
   frameOperationKind,
   lockActiveFrameOperation,
+  lockFrameOperationWithClose,
   lockOpenFrameOperation,
   NO_INCIDENTS_WHILE_PLANNED,
 } from "@/server/frame-operations/frame-operations";
 import {
   appendEntry,
   type DeviceEntry,
+  type JournalEntry,
   requireEntryContent,
 } from "@/server/journal/journal";
 import {
@@ -763,7 +765,8 @@ export async function reopenLocked(
 
 /**
  * Hängt einen manuellen Eintrag (mit Von, An und Weg) an das ETB eines
- * offenen Einsatzes an.
+ * offenen Einsatzes an; an das eines abgeschlossenen nur einen offline vor dem
+ * Abschluss erfassten, bis 24 Stunden danach (Nachtrag nach Abschluss).
  */
 export async function addIncidentEntry(
   db: Db,
@@ -774,12 +777,23 @@ export async function addIncidentEntry(
     /** Vom Gerät geschrieben (Offline-Modus), siehe {@link appendEntry}. */
     client?: DeviceEntry;
   },
-): Promise<void> {
+): Promise<JournalEntry> {
   const { text, ...route } = requireEntryContent(input.content);
-  await db.transaction(async (tx) => {
-    const incident = await lockIncident(tx, input.incidentId);
-    requireOpen(incident);
-    await appendEntry(tx, {
+  return db.transaction(async (tx) => {
+    // Wie lockIncident, aber auch in einem abgeschlossenen Rahmeneinsatz.
+    const found = await getIncident(tx, input.incidentId);
+    if (!found) throw new ValidationError("Einsatz nicht gefunden.");
+    await lockFrameOperationWithClose(tx, found.frameOperationId);
+    const {
+      rows: [row],
+    } = await tx.query<Row>(
+      `SELECT ${COLUMNS} FROM incidents WHERE id = $1 FOR UPDATE`,
+      [found.id],
+    );
+    const incident = toIncident(row);
+    // Abgeschlossen nimmt es nur noch den Nachtrag nach Abschluss an; das
+    // prüft appendEntry nach dem Abgleich doppelt gesendeter Einträge.
+    return appendEntry(tx, {
       frameOperationId: incident.frameOperationId,
       incidentId: incident.id,
       text,
@@ -787,6 +801,12 @@ export async function addIncidentEntry(
       author: input.actor,
       route,
       client: input.client,
+      incidentClosed: incident.closedAt
+        ? {
+            at: incident.closedAt,
+            message: `${incidentName(incident.number)} ist abgeschlossen.`,
+          }
+        : undefined,
     });
   });
 }

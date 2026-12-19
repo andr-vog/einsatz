@@ -53,6 +53,8 @@ export interface ArchiveEntry extends EntryRoute {
   revisions: ArchiveRevision[];
   /** Offline auf dem Gerät erfasst (Uhr des Geräts); sonst null. */
   recordedAt: Date | null;
+  /** Erst nach dem Abschluss nachgetragen (Nachtrag nach Abschluss). */
+  afterClose: boolean;
 }
 
 /** Der Kopf eines Einsatzes im Archiv, mit seinem ETB. */
@@ -210,6 +212,7 @@ async function collectContent(
     annulledBy: entry.annulledBy,
     revisions: entry.revisions,
     recordedAt: entry.recordedAt,
+    afterClose: entry.afterClose,
   });
   const single = frameOperation.kind === "single";
   const sections = new Map(
