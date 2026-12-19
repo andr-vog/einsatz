@@ -554,7 +554,8 @@ export async function releaseLocked(
   tx: Queryable,
   vehicle: FrameOperationVehicle,
   actor: string,
-  options: { journal?: boolean } = {},
+  /** `journal: false` ohne ETB-Eintrag; `journalText` statt „… herausgelöst“. */
+  options: { journal?: boolean; journalText?: string } = {},
 ): Promise<void> {
   // Herauslösen aus einem Bereitstellungsraum heraus ist dessen Abgang.
   await closeOpenStay(tx, {
@@ -586,7 +587,10 @@ export async function releaseLocked(
     vehicle,
     actor,
     {
-      journal: ["fahrzeug-herausgelöst", `${vehicle.callSign} herausgelöst`],
+      journal: [
+        "fahrzeug-herausgelöst",
+        options.journalText ?? `${vehicle.callSign} herausgelöst`,
+      ],
       log: [
         "fahrzeug-herausgelöst",
         `Fahrzeug „${vehicle.callSign}“ herausgelöst`,

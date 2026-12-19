@@ -737,6 +737,7 @@ describe("FrameOperationsOverview", () => {
       expect(onOpenService).toHaveBeenCalledWith("p", {
         takeOver: [],
         leave: [],
+        seen: {},
       });
       expect(onMarkNotConducted).toHaveBeenCalledWith("p");
     });

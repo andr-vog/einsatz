@@ -1,3 +1,9 @@
+import {
+  conflictState,
+  START_CONFLICTS_CHANGED,
+  type StartConflict,
+  type StartDecisions,
+} from "@/frame-operations/start-conflict";
 import { functionLabel } from "@/helfer/assignment-functions";
 import { incidentName } from "@/incidents/incident";
 import { NO_ROUTE } from "@/journal/entry-route";
@@ -78,11 +84,11 @@ export async function openPreparedFrameOperation(
   id: string,
   actor: string,
   decisions: StartDecisions = { takeOver: [], leave: [] },
-): Promise<void> {
+): Promise<string[]> {
   assertUuid(id);
-  await db.transaction(async (tx) => {
-    if ((await lockFrameOperation(tx, id)) !== "planned") return;
-    await settleStartConflicts(tx, id, decisions, actor);
+  return db.transaction(async (tx) => {
+    if ((await lockFrameOperation(tx, id)) !== "planned") return [];
+    const others = await settleStartConflicts(tx, id, decisions, actor);
     await tx.query(
       `UPDATE frame_operations SET status = 'active', started_at = clock_timestamp()
         WHERE id = $1`,
@@ -101,33 +107,16 @@ export async function openPreparedFrameOperation(
       actor,
       text: "Dienst eröffnet",
     });
+    return others;
   });
 }
 
-/**
- * Was beim „Dienst eröffnen“ übernommen wird und was bleibt, wo es ist: IDs
- * aus {@link listStartConflicts}.
- */
-export interface StartDecisions {
-  takeOver: string[];
-  leave: string[];
-}
-
-/**
- * Ein Fahrzeug oder eine Person der Vorbereitung, das bzw. die noch in einem
- * anderen laufenden Rahmeneinsatz steckt (Andreas, 09.12.2026). `id` ist
- * beim Fahrzeug das eingesetzte Fahrzeug der Vorbereitung, bei der Person
- * ihre Nutzer-ID.
- */
-export interface StartConflict {
-  id: string;
-  kind: "fahrzeug" | "helfer";
-  name: string;
-  /** Der laufende Rahmeneinsatz, in dem es steckt. */
-  elsewhere: string;
-  /** „Status 3, Einsatz 1“ bzw. „Führung, Führungsassistenz“. */
-  detail: string;
-}
+export {
+  conflictState,
+  START_CONFLICTS_CHANGED,
+  type StartConflict,
+  type StartDecisions,
+} from "@/frame-operations/start-conflict";
 
 /** Was vor dem „Dienst eröffnen“ zu entscheiden ist, Fahrzeuge zuerst. */
 export async function listStartConflicts(
@@ -199,6 +188,10 @@ async function startConflictRows(
       ORDER BY lower(u.last_name), lower(u.first_name), u.username`,
     [id],
   );
+  const crews = new Map<string, string[]>();
+  for (const v of vehicles) {
+    crews.set(v.id, await crewGoingAlong(db, v.other_id, id));
+  }
   return [
     ...vehicles.map((v) => ({
       conflict: {
@@ -210,6 +203,7 @@ async function startConflictRows(
           v.incident_number === null
             ? `Status ${v.status}`
             : `Status ${v.status}, ${incidentName(v.incident_number)}`,
+        crew: crews.get(v.id) ?? [],
       },
       otherVehicleId: v.other_id,
       otherFrameOperationId: v.other_frame_operation_id,
@@ -236,17 +230,57 @@ async function startConflictRows(
 }
 
 /**
+ * Wer auf dem Fahrzeug im laufenden Rahmeneinsatz eingeteilt ist und mit ihm
+ * mitgeht: alle außer denen, die im neuen schon eingeteilt sind (wie
+ * `carryCrew`).
+ */
+async function crewGoingAlong(
+  db: Queryable,
+  otherVehicleId: string,
+  id: string,
+): Promise<string[]> {
+  const { rows } = await db.query<{
+    username: string;
+    first_name: string | null;
+    last_name: string | null;
+    abbreviation: string | null;
+  }>(
+    `SELECT u.username, u.first_name, u.last_name, o.abbreviation
+       FROM assignments a
+       JOIN users u ON u.id = a.user_id
+       LEFT JOIN organizational_units o ON o.id = u.organizational_unit_id
+      WHERE a.frame_operation_vehicle_id = $1 AND a.ended_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM assignments n
+                         WHERE n.user_id = a.user_id AND n.ended_at IS NULL
+                           AND n.frame_operation_id = $2)
+      ORDER BY a.started_at`,
+    [otherVehicleId, id],
+  );
+  return rows.map((p) =>
+    p.first_name && p.last_name
+      ? helferDisplayName({
+          firstName: p.first_name,
+          lastName: p.last_name,
+          abbreviation: p.abbreviation,
+        })
+      : p.username,
+  );
+}
+
+/**
  * Setzt die Entscheidungen vor dem „Dienst eröffnen“ um: Übernommenes kommt
  * aus dem laufenden Rahmeneinsatz heraus (ein Fahrzeug zuvor aus seinem
  * Einsatz zurück in den Pool), alles andere aus der Vorbereitung. Fehlt eine
- * Entscheidung, öffnet sich nichts.
+ * Entscheidung oder hat sich Übernommenes seit dem Dialog geändert, öffnet
+ * sich nichts. Liefert die laufenden Rahmeneinsätze, aus denen etwas
+ * übernommen wurde: Sie haben sich mit geändert.
  */
 async function settleStartConflicts(
   tx: Queryable,
   id: string,
   decisions: StartDecisions,
   actor: string,
-): Promise<void> {
+): Promise<string[]> {
   const conflicts = await startConflictRows(tx, id);
   const name = (await getFrameOperation(tx, id))?.name ?? "";
   for (const { conflict } of conflicts) {
@@ -258,7 +292,15 @@ async function settleStartConflicts(
         `Für „${conflict.name}“ fehlt die Entscheidung, ob übernommen wird.`,
       );
     }
+    if (
+      decisions.seen &&
+      decisions.takeOver.includes(conflict.id) &&
+      decisions.seen[conflict.id] !== conflictState(conflict)
+    ) {
+      throw new ValidationError(START_CONFLICTS_CHANGED);
+    }
   }
+  const others = new Set<string>();
   for (const row of conflicts) {
     const { conflict } = row;
     const takeOver = decisions.takeOver.includes(conflict.id);
@@ -283,7 +325,9 @@ async function settleStartConflicts(
         tx,
         { ...vehicle, incidentId: null },
         actor,
-        takeOver ? {} : { journal: false },
+        takeOver
+          ? { journalText: `${conflict.name} an „${name}“ übergeben` }
+          : { journal: false },
       );
       await appendLogEntry(tx, {
         frameOperationId: takeOver ? row.otherFrameOperationId : id,
@@ -301,7 +345,9 @@ async function settleStartConflicts(
         actor,
       );
     }
+    if (takeOver) others.add(row.otherFrameOperationId);
   }
+  return [...others];
 }
 
 /**

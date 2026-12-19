@@ -16,6 +16,7 @@ import {
   closeFrameOperation,
   markFrameOperationNotConducted,
   openPreparedFrameOperation,
+  START_CONFLICTS_CHANGED,
   type StartDecisions,
 } from "@/server/frame-operations/frame-operation-lifecycle";
 import { expandToFrameOperation } from "@/server/incidents/single-incident";
@@ -26,7 +27,10 @@ import {
 import { patientContext } from "@/server/patient-records/patient-session";
 import { createRecordArchives } from "@/server/patient-records/record-archives";
 import { ValidationError } from "@/server/validation";
-import { frameOperationAction } from "./[id]/frame-operation-action";
+import {
+  frameOperationAction,
+  revalidateFrameOperation,
+} from "./[id]/frame-operation-action";
 
 /**
  * Schließt einen Rahmeneinsatz endgültig ab und erzeugt gleich danach sein
@@ -80,17 +84,33 @@ export async function sendArchiveMailAction(
   );
 }
 
-/** „Dienst eröffnen“: aus der Vorbereitung aktiv, mit dem ersten ETB-Eintrag. */
+/**
+ * „Dienst eröffnen“: aus der Vorbereitung aktiv, mit dem ersten ETB-Eintrag.
+ * Wurde dabei etwas aus einem laufenden Rahmeneinsatz übernommen, erfährt
+ * auch der es sofort (Live-Aktualisierung). Hat sich dort seit dem Dialog
+ * etwas geändert, zeigt die Seite den neuen Stand.
+ */
 export async function openPreparedFrameOperationAction(
   frameOperationId: string,
   decisions: unknown = { takeOver: [], leave: [] },
 ): Promise<ActionResult> {
-  return changeStatus(frameOperationId, (db, id, actor) =>
-    openPreparedFrameOperation(db, id, actor, requireStartDecisions(decisions)),
-  );
+  let others: string[] = [];
+  const result = await changeStatus(frameOperationId, async (db, id, actor) => {
+    others = await openPreparedFrameOperation(
+      db,
+      id,
+      actor,
+      requireStartDecisions(decisions),
+    );
+  });
+  for (const other of others) revalidateFrameOperation(other);
+  if (result.error === START_CONFLICTS_CHANGED && isUuid(frameOperationId)) {
+    revalidatePath(`/rahmeneinsaetze/${frameOperationId}`);
+  }
+  return result;
 }
 
-/** Die Entscheidungen aus dem Dialog: je zwei Listen von IDs. */
+/** Die Entscheidungen aus dem Dialog: je zwei Listen von IDs, dazu was er zeigte. */
 function requireStartDecisions(raw: unknown): StartDecisions {
   const ids = (value: unknown) =>
     Array.isArray(value) &&
@@ -104,8 +124,21 @@ function requireStartDecisions(raw: unknown): StartDecisions {
   ) {
     throw new ValidationError("Die Entscheidungen sind ungültig.");
   }
-  const { takeOver, leave } = raw as StartDecisions;
-  return { takeOver, leave };
+  const { takeOver, leave, seen } = raw as StartDecisions;
+  if (seen === undefined) return { takeOver, leave };
+  if (
+    typeof seen !== "object" ||
+    seen === null ||
+    Array.isArray(seen) ||
+    Object.keys(seen).length > 1000 ||
+    Object.entries(seen).some(
+      ([id, state]) =>
+        !isUuid(id) || typeof state !== "string" || state.length > 5000,
+    )
+  ) {
+    throw new ValidationError("Die Entscheidungen sind ungültig.");
+  }
+  return { takeOver, leave, seen };
 }
 
 /** Ändert den geplanten Beginn einer Vorbereitung („“ für keinen). */
