@@ -1,6 +1,6 @@
 # 26 Passwort selbst zurücksetzen
 
-**Status:** entschieden (Andreas, 08.12.2026, siehe „Entscheidungen“). Umsetzung läuft.
+**Status:** entschieden (Andreas, 08.12.2026, siehe „Entscheidungen“). Umgesetzt (Migration 094).
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md`. Bezug: Spezifikation 02 (Rollen, zweiter Faktor, Passkeys, Kontosperre), 11 (SMTP-Versand), 24 (Helfer, Einladung, Schritt nach oben).
 
