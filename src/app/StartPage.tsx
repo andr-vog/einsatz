@@ -103,7 +103,7 @@ export function StartPage({
   return (
     <Stack gap="xl">
       <Group justify="space-between">
-        <Title order={1}>Lageführung</Title>
+        <Title order={1}>Übersicht</Title>
         <Group gap="md">
           <Button
             visibleFrom="sm"

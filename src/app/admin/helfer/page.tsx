@@ -28,7 +28,7 @@ export default async function HelferPage() {
       <Stack>
         <BackLink
           href={user.role === "admin" ? "/admin" : "/uebersicht"}
-          label={user.role === "admin" ? "Datenversorgung" : "Lageführung"}
+          label={user.role === "admin" ? "Datenversorgung" : "Übersicht"}
         />
         <HelferPanel
           helfer={helfer}

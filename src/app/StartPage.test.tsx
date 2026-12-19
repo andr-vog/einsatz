@@ -27,6 +27,14 @@ const tiles = () =>
     .map((tile) => tile.textContent);
 
 describe("StartPage", () => {
+  it("is called Übersicht, like the button that leads here", () => {
+    setup();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Übersicht" }),
+    ).toBeVisible();
+  });
+
   it("opens the Lagekarte in a second window", async () => {
     const mapWindow = {
       location: { href: "about:blank" },

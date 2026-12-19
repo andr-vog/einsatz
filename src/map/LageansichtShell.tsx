@@ -261,7 +261,7 @@ export function LageansichtShell({
           Zur allgemeinen Lagekarte
         </Menu.Item>
         <Menu.Item component={Link} href="/uebersicht">
-          Zur Lageführung
+          Zur Übersicht
         </Menu.Item>
         <Menu.Divider />
         <ColorSchemeMenuItems />

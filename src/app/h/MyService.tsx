@@ -66,7 +66,7 @@ export interface MyServiceProps {
    */
   uhs?: { frameOperationId: string; open: boolean; needsTabletPin: boolean };
   stepUp: StepUpProps;
-  /** Für Admin und Führung: der Weg zurück in die Lageführung. */
+  /** Für Admin und Führung: der Weg zurück zur Übersicht. */
   backToLead?: boolean;
   /** Benachrichtigungen auf diesem Gerät (Spezifikation 24, Etappe 4). */
   push?: PushSettingsProps;
@@ -102,9 +102,7 @@ export function MyService(props: MyServiceProps) {
       {props.patients && <LiveRefresh eventsHook={props.eventsHook} />}
       <Stack gap="md">
         {props.offlineJournal && <QueuedEntries {...props.offlineJournal} />}
-        {props.backToLead && (
-          <BackLink href="/uebersicht" label="Lageführung" />
-        )}
+        {props.backToLead && <BackLink href="/uebersicht" label="Übersicht" />}
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Stack gap={0} style={{ minWidth: 0 }}>
             <Title order={1} size="h3">

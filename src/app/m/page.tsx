@@ -24,7 +24,7 @@ export default async function MobilePage() {
         home={
           user.role === "helfer"
             ? { href: "/h", label: "Zu Mein Dienst" }
-            : { href: "/uebersicht", label: "Zur Lageführung" }
+            : { href: "/uebersicht", label: "Zur Übersicht" }
         }
       />
     </>
