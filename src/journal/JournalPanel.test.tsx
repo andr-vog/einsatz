@@ -13,7 +13,11 @@ import { buttonColor } from "@/test/button-color";
 import { act, cleanup, render, screen, within } from "@/test/render";
 import type { JournalEntryType } from "./entry-type";
 import { entry } from "./JournalEntry.fixtures";
-import { JournalPanel, type JournalPanelProps } from "./JournalPanel";
+import {
+  JournalPanel,
+  type JournalPanelProps,
+  NO_PATIENT_DATA,
+} from "./JournalPanel";
 import {
   addButton,
   chooseAction,
@@ -597,6 +601,14 @@ describe("JournalPanel – Meldung, wenn das Speichern scheitert", () => {
         expect(screen.queryByRole("alert")).toBeNull();
       },
     );
+  });
+});
+
+describe("the hint under a new entry", () => {
+  it("reminds that Patientendaten belong in the Patientenprotokoll", () => {
+    setup({ entries: [entry({ number: 1, text: "Gestürzt" })] });
+
+    expect(newEntryField()).toHaveAccessibleDescription(NO_PATIENT_DATA);
   });
 });
 

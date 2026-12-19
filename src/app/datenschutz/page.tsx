@@ -208,6 +208,19 @@ export default function DatenschutzPage() {
             dieses Cookie ist unbedingt erforderlich (§ 25 Abs. 2 TDDDG).
           </Text>
           <Text>
+            Für den Offline-Modus der Lageansicht (Netzausfall im
+            Einsatzleitwagen) speichert die Anwendung im Browser des Geräts:
+            noch nicht übertragene ETB-Einträge mit Text, Von, An, Weg, Name und
+            Erfassungszeit, bis der Server sie angenommen hat; die zuletzt
+            geladene Lageansicht eines Rahmeneinsatzes; Programmdateien und
+            Kartenkacheln, auch einen vorab gespeicherten Kartenausschnitt.
+            Darin stehen keine Patientendaten; Patientenprotokoll, Mobilansicht
+            und Helfergeräte speichern nichts für den Offline-Betrieb.
+            Abmelden löscht alles davon auf diesem Gerät. Auch diese
+            Speicherung ist für die gewünschte Funktion unbedingt erforderlich
+            (§ 25 Abs. 2 TDDDG).
+          </Text>
+          <Text>
             Wer sich mit einem Passkey anmeldet, für den speichert die Anwendung
             je Passkey nur dessen öffentlichen Schlüssel, eine Kennung, einen
             Nutzungszähler, die selbst gewählte Bezeichnung sowie wann er

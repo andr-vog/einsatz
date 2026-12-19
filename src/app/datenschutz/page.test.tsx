@@ -216,6 +216,20 @@ describe("DatenschutzPage", () => {
     ).not.toHaveLength(0);
   });
 
+  it("describes what the offline mode keeps in the browser, and that logging out deletes it", () => {
+    render(<DatenschutzPage />);
+    expect(
+      paragraphsWith(
+        /Offline-Modus/,
+        /noch nicht übertragene ETB-Einträge/,
+        /zuletzt geladene Lageansicht/,
+        /Kartenkacheln/,
+        /keine Patientendaten/,
+        /Abmelden löscht/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
   it("describes the server-side fetch of KML addresses and icons", () => {
     render(<DatenschutzPage />);
     expect(screen.getByRole("heading", { name: /KML/ })).toBeInTheDocument();

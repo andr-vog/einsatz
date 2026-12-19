@@ -2,7 +2,7 @@
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Begriffe: siehe `UBIQUITOUS_LANGUAGE.md` (Rahmeneinsatz, Einsatz, Stelle, Mitarbeit, Raumkonto, technisches Einsatzprotokoll). Felder und gemeinsames Datenmodell: siehe Anhang `20-patientenprotokoll-feldliste.md`. Bezug: Spezifikation 04 (Helfer-Zugang, zurückgestellt), 08 (Patienten- und Betroffenenzähler), 11 (Archiv), 19 (Raumkonto als Muster).
 
-**Stand:** in vier Etappen umgesetzt (05.12.2026, siehe „Stand der Umsetzung“); die fachlichen Fragen sind entschieden. Offen sind nur die Rechtsfragen beim Datenschutzbeauftragten (Voraussetzung 1). Bis sie geklärt sind und die Datenschutzerklärung angepasst ist, keine echten Patientendaten erfassen.
+**Stand:** in vier Etappen umgesetzt (05.12.2026, siehe „Stand der Umsetzung“); die fachlichen Fragen sind entschieden. Offen sind nur die Rechtsfragen beim Datenschutzbeauftragten (Voraussetzung 1). Die Datenschutzerklärung (Abschnitt 14) beschreibt die Regelungen schon so, wie sie gebaut sind; sie ist der Entwurf, den der DSB prüft. Bis er zugestimmt hat, keine echten Patientendaten erfassen.
 
 ## Ziel
 
