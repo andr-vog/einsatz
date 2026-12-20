@@ -2,6 +2,8 @@
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`.
 
+**Stand (20.12.2026):** umgesetzt. Überholt: „genau ein Archiv, keine Fassungen“ (Entscheidung 30.11.) gilt nicht mehr; seit Spezifikation 27 (Nachtrag nach Abschluss) entstehen weitere Fassungen. Dateiname und Versandprotokoll nennen die Fassung.
+
 ## Ziel
 
 Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzprotokoll als PDF/A gespeichert, damit die Dokumentation unveränderlich in die Akte geht. Ein Dialog bietet an, das Archiv per E-Mail zu versenden. Abgeschlossene Einsätze bleiben lesbar, sind aber nicht mehr bearbeitbar.
@@ -32,7 +34,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 - Nach erfolgreichem Abschluss öffnet sich ein Dialog: Empfänger (mehrere, mit Vorschlägen aus früheren Versänden), Betreff und Text vorbelegt, PDF als Anhang.
 - Der Dialog lässt sich überspringen; der Versand ist später aus der Einsatzansicht erneut möglich.
 - SMTP-Zugang über Umgebungsvariablen, in `README.md` dokumentiert. Ohne Konfiguration fehlt der Versand-Dialog, alles andere funktioniert; eine halbe Konfiguration hält den Server nicht an (wie bei Traccar: Warnung im Log, Hinweis für Admins).
-- Jeder Versand (Empfänger, Zeitpunkt, Nutzer, Ergebnis) steht im technischen Einsatzprotokoll.
+- Jeder Versand (Empfänger, Zeitpunkt, Nutzer, Ergebnis, Fassung) steht im technischen Einsatzprotokoll. Verschickt wird die neueste Fassung, und nur, wenn ihr kein Nachtrag fehlt; PDF, Fassung und diese Prüfung kommen aus einer Abfrage. Der Anhang heißt „<Name> (Fassung N) - Archiv.pdf“.
 
 ### Abgeschlossene Einsätze
 - Lesbar: Lagekarte, ETB, Stärke und technisches Protokoll werden angezeigt.
@@ -47,7 +49,7 @@ Beim Abschließen eines Einsatzes werden das ETB und das technische Einsatzproto
 
 ## Entscheidungen (30.11.2026)
 
-- **Abschluss endgültig:** „Wieder öffnen“ für Rahmeneinsätze entfällt; es gibt genau ein Archiv je Rahmeneinsatz, keine Fassungen. Einsätze unter einem aktiven Rahmeneinsatz lassen sich weiter wieder öffnen.
+- **Abschluss endgültig:** „Wieder öffnen“ für Rahmeneinsätze entfällt. ~~Es gibt genau ein Archiv je Rahmeneinsatz, keine Fassungen.~~ Überholt durch Spezifikation 27: Ein Nachtrag nach Abschluss erzeugt eine weitere Fassung (siehe oben). Einsätze unter einem aktiven Rahmeneinsatz lassen sich weiter wieder öffnen.
 - **Ablage in der Datenbank** (`frame_operation_archives`, `bytea`), damit das Archiv im Datenbank-Backup liegt; Trigger sperren Ändern, Löschen und Leeren.
 - **Bibliothek:** `pdfkit` mit `subset: "PDF/A-2b"` und eingebetteter Liberation Sans (OFL). veraPDF prüft in der CI ein Beispiel-Archiv (`npm run ci:archive-sample`).
 - **Reihenfolge:** Erst Archiv, Download und Schreibschutz (dieser Schritt); der Versand per E-Mail folgt als eigener Schritt.
