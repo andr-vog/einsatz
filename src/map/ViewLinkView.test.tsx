@@ -44,6 +44,14 @@ describe("ViewLinkView", () => {
     ).toBeNull();
   });
 
+  it("lets the viewer switch to the dark design, as on every other page", async () => {
+    renderView();
+    await userEvent.click(screen.getByRole("button", { name: "Darstellung" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Dunkel" }),
+    ).toBeInTheDocument();
+  });
+
   it("centers on a tapped symbol instead of opening a map app", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const { adapter } = renderView({ symbols: [aSymbol] });
