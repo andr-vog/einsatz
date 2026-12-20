@@ -395,7 +395,7 @@ describe("sendArchiveMailAction", () => {
     });
     const attachments = smtp.sent[0].attachments as { filename: string }[];
     expect(attachments.map((a) => a.filename)).toEqual([
-      "Hochwasser - Archiv.pdf",
+      "Hochwasser (Fassung 1) - Archiv.pdf",
     ]);
     expect((await listLogEntries(state.db as Db, op.id)).at(-1)).toMatchObject({
       kind: "archiv-versendet",
@@ -419,7 +419,7 @@ describe("sendArchiveMailAction", () => {
 
     const attachments = smtp.sent[0].attachments as { filename: string }[];
     expect(attachments.map((a) => a.filename)).toEqual([
-      "Hochwasser - Archiv.pdf",
+      "Hochwasser (Fassung 1) - Archiv.pdf",
     ]);
   });
 
