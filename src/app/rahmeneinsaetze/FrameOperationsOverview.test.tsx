@@ -471,6 +471,47 @@ describe("FrameOperationsOverview", () => {
     expect(link).toHaveAttribute("download");
   });
 
+  it("marks the archive link when a late entry is missing from it", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[
+          op({
+            id: "a",
+            status: "closed",
+            hasArchive: true,
+            archiveOutdated: true,
+          }),
+        ]}
+        createAction={noop}
+      />,
+    );
+    expect(
+      screen.getByRole("link", {
+        name: "Archiv (PDF/A, ohne letzten Nachtrag)",
+      }),
+    ).toHaveAttribute("href", "/rahmeneinsaetze/a/archiv");
+  });
+
+  it("explains each of the three ways to start, like the Übersicht", () => {
+    render(
+      <FrameOperationsOverview
+        frameOperations={[]}
+        createAction={noop}
+        prepareAction={vi.fn(async () => ({}))}
+        createSingleAction={vi.fn(async () => ({}))}
+        locateSite={vi.fn(async () => ({ error: "x" }))}
+        canLead
+      />,
+    );
+    for (const text of [
+      "Ein einzelner Einsatz, sofort mit ETB",
+      "Vorab planen, ETB ab der Eröffnung",
+      "Sofort eröffnet, mit ETB",
+    ]) {
+      expect(screen.getByText(text)).toBeVisible();
+    }
+  });
+
   it("offers no archive before there is one", () => {
     render(
       <FrameOperationsOverview
