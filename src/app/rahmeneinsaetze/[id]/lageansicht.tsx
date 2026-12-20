@@ -577,8 +577,12 @@ export async function renderLageansicht(id: string, windowRole: WindowRole) {
       }
       journalTarget={
         single
-          ? { kind: "einsatz", id: single.id }
-          : { kind: "rahmeneinsatz", id: frameOperation.id }
+          ? { kind: "einsatz", id: single.id, label: frameOperation.name }
+          : {
+              kind: "rahmeneinsatz",
+              id: frameOperation.id,
+              label: frameOperation.name,
+            }
       }
       onSendQueuedEntry={addQueuedEntryAction}
       onCorrectJournalEntry={correctEntryAction}

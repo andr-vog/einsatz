@@ -19,10 +19,13 @@ import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
 import { BackLink } from "@/app/BackLink";
 import {
+  dequeue,
+  isStuck,
   noQueuedEntries,
   queuedEntries,
   subscribeQueue,
 } from "@/journal/offline-queue";
+import { QueuedJournalEntry } from "@/journal/QueuedJournalEntry";
 import { type SendQueuedEntry, useOfflineSync } from "@/journal/useOfflineSync";
 import { useFrameOperationEvents } from "@/map/useFrameOperationEvents";
 import { formatBerlinShort } from "@/time/berlin-clock";
@@ -327,7 +330,13 @@ function LiveRefresh(props: { eventsHook?: typeof useFrameOperationEvents }) {
 const etbEntries = (n: number) =>
   n === 1 ? "1 ETB-Eintrag" : `${n} ETB-Einträge`;
 
-/** Sendet die wartenden ETB-Einträge dieses Geräts nach und sagt, wie viele es sind. */
+/**
+ * Sendet die wartenden ETB-Einträge dieses Geräts nach und sagt, wie viele es
+ * sind. Abgewiesene und wiederholt scheiternde stehen einzeln da, mit Zeit,
+ * ETB und Text zum Kopieren: Die Lageansicht ist nach dem Ende der Einteilung
+ * oft nicht mehr erreichbar, und außer diesem Gerät hat niemand den Text.
+ * Nur die unter dem eigenen Namen geschriebenen.
+ */
 function QueuedEntries({
   author,
   send,
@@ -341,24 +350,34 @@ function QueuedEntries({
     queuedEntries,
     noQueuedEntries,
   ).filter((e) => e.device.author === author);
+  const troubled = own.filter((e) => e.error !== undefined || isStuck(e));
   const refused = own.filter((e) => e.error !== undefined).length;
   const waiting = own.length - refused;
   if (own.length === 0) return null;
   return (
-    <Alert color={refused > 0 ? "red" : "blue"}>
-      {waiting > 0 && (
-        <Text size="sm">
-          {etbEntries(waiting)} dieses Geräts{" "}
-          {waiting === 1 ? "wird" : "werden"} übertragen.
-        </Text>
-      )}
-      {refused > 0 && (
-        <Text size="sm">
-          {etbEntries(refused)} dieses Geräts nicht übertragen. Der Text steht
-          in der Lageansicht; ist sie nicht mehr erreichbar, bitte der Führung
-          melden.
-        </Text>
-      )}
-    </Alert>
+    <Stack gap="xs">
+      <Alert color={troubled.length > 0 ? "red" : "blue"}>
+        {waiting > 0 && (
+          <Text size="sm">
+            {etbEntries(waiting)} dieses Geräts{" "}
+            {waiting === 1 ? "wird" : "werden"} übertragen.
+          </Text>
+        )}
+        {refused > 0 && (
+          <Text size="sm">
+            {etbEntries(refused)} dieses Geräts nicht übertragen. Bitte den Text
+            kopieren und der Führung geben; erst danach verwerfen.
+          </Text>
+        )}
+      </Alert>
+      {troubled.map((entry) => (
+        <QueuedJournalEntry
+          key={entry.device.id}
+          entry={entry}
+          showTarget
+          onDiscard={() => dequeue(entry.device.id)}
+        />
+      ))}
+    </Stack>
   );
 }

@@ -57,7 +57,44 @@ describe("QueuedJournalEntry", () => {
       await screen.findByRole("button", { name: "Kopiert" }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
-    expect(onDiscard).toHaveBeenCalled();
+    expect(onDiscard).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ja, verwerfen" }),
+    );
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks an entry that keeps failing, lets its text be copied, but not discarded", () => {
+    render(
+      <QueuedJournalEntry
+        entry={queued({ failures: 3 })}
+        onDiscard={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("Übertragung scheitert wiederholt"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Text kopieren" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Verwerfen" })).toBeNull();
+  });
+
+  it("names the ETB it was recorded for, if asked", () => {
+    render(
+      <QueuedJournalEntry
+        entry={queued({
+          target: { kind: "einsatz", id: "e1", label: "E 3 Brand" },
+        })}
+        onDiscard={vi.fn()}
+        showTarget
+      />,
+    );
+
+    expect(screen.getByText("für E 3 Brand")).toBeInTheDocument();
   });
 
   it("says whose sign-in an entry written under another name waits for", () => {

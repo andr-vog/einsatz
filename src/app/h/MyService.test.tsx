@@ -108,6 +108,53 @@ describe("MyService", () => {
     ).toBeVisible();
   });
 
+  it("shows own refused entries with time, ETB and text, to copy and, after confirming, discard", async () => {
+    const refused = (id: string, author: string) => ({
+      journalId: "f1",
+      target: {
+        kind: "rahmeneinsatz" as const,
+        id: "f1",
+        label: "Stadtlauf",
+      },
+      content: { text: `Zu spät von ${author}`, ...NO_ROUTE },
+      device: { id, author, recordedAt: "2026-12-17T17:59:55.000Z" },
+      error: "Die Frist für Nachträge ist abgelaufen.",
+    });
+    enqueue(refused("d3", "Vico Vogelgesang (STM)"));
+    enqueue(refused("d4", "Lea Lang (STM)"));
+    render(
+      <MyService
+        {...BASE}
+        entries={[]}
+        offlineJournal={{
+          author: "Vico Vogelgesang (STM)",
+          send: vi.fn(async () => ({})),
+        }}
+      />,
+    );
+
+    expect(
+      await screen.findByText("Zu spät von Vico Vogelgesang (STM)"),
+    ).toBeVisible();
+    expect(screen.queryByText("Zu spät von Lea Lang (STM)")).toBeNull();
+    expect(screen.getByText("für Stadtlauf")).toBeVisible();
+    expect(screen.getByText("erfasst 17.12.26, 18:59")).toBeVisible();
+    expect(
+      screen.getByText("Die Frist für Nachträge ist abgelaufen."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Text kopieren" })).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ja, verwerfen" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Zu spät von Vico Vogelgesang (STM)"),
+      ).toBeNull(),
+    );
+  });
+
   it("explains the Registrierungs-QR while the Helfer is in no Dienst", () => {
     render(<MyService {...BASE} entries={[]} />);
     expect(screen.getByText("Du bist gerade in keinem Dienst.")).toBeVisible();
