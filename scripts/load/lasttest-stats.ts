@@ -40,12 +40,16 @@ export interface Measurements {
   refreshes: number[];
   /** Einträge, die am Ende in einer Lageansicht fehlten (Summe über alle). */
   missing: number;
+  /** Einträge, die am Ende in der ersten Lageansicht mehrfach standen. */
+  duplicates: number;
   /** Gesendete Ortungen und davon gescheiterte. */
   positionsSent: number;
   positionsFailed: number;
   /** Dauer des ganzen Laufs. */
   durationMs: number;
   viewers: number;
+  /** Wie viele Arbeitsplätze gleichzeitig schrieben. */
+  writers: number;
 }
 
 const ms = (value: number | null) =>
@@ -60,7 +64,11 @@ function row(label: string, values: number[]): string {
 export function report(m: Measurements): string {
   const minutes = m.durationMs / 60_000;
   return [
-    `Lasttest: ${m.viewers} Lageansichten, Dauer ${minutes.toFixed(1)} min`,
+    `Lasttest: ${m.viewers} Lageansichten, ${m.writers} ${
+      m.writers === 1
+        ? "schreibender Arbeitsplatz"
+        : "schreibende Arbeitsplätze"
+    }, Dauer ${minutes.toFixed(1)} min`,
     row("Einsatz eröffnen (Action)", m.incidentActions),
     row("ETB-Eintrag (Action)", m.entryActions),
     row("ETB-Eintrag live sichtbar", m.liveLatencies),
@@ -71,6 +79,7 @@ export function report(m: Measurements): string {
         : "–"
     }`,
     `Fehlende Einträge am Ende: ${m.missing}`,
+    `Doppelte Einträge am Ende: ${m.duplicates}`,
     `Ortungen gesendet: ${m.positionsSent}, gescheitert: ${m.positionsFailed}`,
   ].join("\n");
 }
@@ -80,7 +89,10 @@ export interface Options {
   baseUrl: string;
   users: string[];
   viewers: number;
+  /** Schreibende Arbeitsplätze, je eines der ersten Konten; schreiben gleichzeitig. */
+  writers: number;
   incidents: number;
+  /** ETB-Einträge je schreibendem Arbeitsplatz. */
   entries: number;
   entryIntervalMs: number;
   frameOperationId: string | null;
@@ -112,7 +124,9 @@ const list = (raw: string | undefined) =>
 
 /**
  * Liest die Einstellungen. Jede Lageansicht hält eine Live-Verbindung, und
- * der Server erlaubt je Konto zehn; die schreibende Ansicht zählt mit.
+ * der Server erlaubt je Konto zehn; die schreibenden Ansichten zählen mit.
+ * Jeder schreibende Arbeitsplatz braucht ein eigenes Konto (erst damit ist es
+ * wie im ELW: mehrere Menschen schreiben gleichzeitig ins selbe ETB).
  */
 export function readOptions(env: Record<string, string | undefined>): Options {
   const baseUrl = (env.LT_BASE_URL ?? "").replace(/\/+$/, "");
@@ -124,7 +138,12 @@ export function readOptions(env: Record<string, string | undefined>): Options {
       "LT_USERS fehlt: Konten mit Komma getrennt, das erste legt an.",
     );
   const viewers = count(env, "LT_VIEWERS", 20);
-  const capacity = users.length * LIVE_CONNECTIONS_PER_USER - 1;
+  const writers = count(env, "LT_WRITERS", 1);
+  if (writers < 1 || writers > users.length)
+    throw new Error(
+      `LT_WRITERS muss zwischen 1 und ${users.length} liegen: je schreibendem Arbeitsplatz ein eigenes Konto aus LT_USERS.`,
+    );
+  const capacity = users.length * LIVE_CONNECTIONS_PER_USER - writers;
   if (viewers > capacity)
     throw new Error(
       `${viewers} Lageansichten brauchen mehr Konten: je Konto höchstens ${LIVE_CONNECTIONS_PER_USER} Live-Verbindungen, mit ${users.length} also höchstens ${capacity} Ansichten.`,
@@ -139,6 +158,7 @@ export function readOptions(env: Record<string, string | undefined>): Options {
     baseUrl,
     users,
     viewers,
+    writers,
     incidents: count(env, "LT_INCIDENTS", 100),
     entries: count(env, "LT_ENTRIES", 1000),
     entryIntervalMs: count(env, "LT_ENTRY_INTERVAL_MS", 500),
@@ -149,7 +169,7 @@ export function readOptions(env: Record<string, string | undefined>): Options {
   };
 }
 
-/** Welches Konto die Lageansicht `index` öffnet: reihum, das erste schreibt. */
+/** Welches Konto die Lageansicht `index` öffnet: reihum, nach dem ersten, das anlegt. */
 export function userOfViewer(index: number, users: string[]): number {
   return (index + 1) % users.length;
 }
@@ -187,3 +207,11 @@ export const ENTRY_MARK = /LT-([a-z0-9]{4}-\d{6})/g;
 /** Vier Zeichen, die einen Lauf kennzeichnen. */
 export const runId = () =>
   Math.random().toString(36).slice(2, 6).padEnd(4, "0");
+
+/** Wie viele Marken mehr als einmal im Text stehen (doppelt angelegte Einträge). */
+export function countDuplicates(text: string): number {
+  const seen = new Map<string, number>();
+  for (const match of text.matchAll(ENTRY_MARK))
+    seen.set(match[1], (seen.get(match[1]) ?? 0) + 1);
+  return [...seen.values()].filter((n) => n > 1).length;
+}
