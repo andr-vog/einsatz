@@ -3,10 +3,12 @@ import {
   clearOfflineQueue,
   dequeue,
   enqueue,
+  isStuck,
   QUEUE_STORAGE_FAILED,
   type QueuedEntry,
   queueAsText,
   queuedEntries,
+  STUCK_AFTER,
   subscribeQueue,
   syncQueue,
 } from "./offline-queue";
@@ -126,6 +128,66 @@ describe("offline queue", () => {
 
     expect(send).toHaveBeenCalledTimes(1);
     expect(queuedEntries().map((e) => e.device.id)).toEqual(["a", "b"]);
+  });
+
+  it("counts no failure while no ETB gets an answer, and tries each ETB once", async () => {
+    enqueue(queued("a", "op-1"));
+    enqueue(queued("b", "op-1"));
+    enqueue(queued("c", "op-2"));
+    const send = vi.fn(async (_entry: QueuedEntry) => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    for (let run = 0; run < 4; run++) await syncQueue("anna", send);
+
+    expect(sent(send)).toEqual(["a", "c", "a", "c", "a", "c", "a", "c"]);
+    expect(queuedEntries().every((e) => !isStuck(e))).toBe(true);
+    expect(queuedEntries().map((e) => e.failures)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("does not let an entry that keeps failing hold up other ETBs, and marks it as stuck", async () => {
+    enqueue(queued("a", "op-1"));
+    enqueue(queued("b", "op-2"));
+    const send = vi.fn(async (entry: QueuedEntry) => {
+      if (entry.device.id === "a") throw new Error("Server Components render");
+      return {};
+    });
+
+    await syncQueue("anna", send);
+
+    expect(sent(send)).toEqual(["a", "b"]);
+    expect(queuedEntries()).toEqual([{ ...queued("a", "op-1"), failures: 1 }]);
+    expect(isStuck(queuedEntries()[0])).toBe(false);
+
+    enqueue(queued("c", "op-2"));
+    await syncQueue("anna", send);
+    enqueue(queued("d", "op-2"));
+    await syncQueue("anna", send);
+
+    expect(queuedEntries()).toEqual([{ ...queued("a", "op-1"), failures: 3 }]);
+    expect(isStuck(queuedEntries()[0])).toBe(true);
+  });
+
+  it("keeps the order within an ETB, until its first entry counts as stuck", async () => {
+    enqueue({ ...queued("a", "op-1"), failures: STUCK_AFTER - 1 });
+    enqueue(queued("b", "op-1"));
+    enqueue(queued("c", "op-2"));
+    const send = vi.fn(async (entry: QueuedEntry) => {
+      if (entry.device.id === "a") throw new Error("kaputt");
+      return {};
+    });
+
+    await syncQueue("anna", send);
+    expect(sent(send)).toEqual(["a", "c"]);
+    expect(isStuck(queuedEntries()[0])).toBe(true);
+
+    await syncQueue("anna", send);
+    expect(sent(send)).toEqual(["a", "c", "a", "b"]);
+    expect(queuedEntries().map((e) => e.device.id)).toEqual(["a"]);
   });
 
   it("keeps a refused entry visible with the reason, sends the rest, and does not retry it", async () => {

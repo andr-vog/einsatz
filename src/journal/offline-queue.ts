@@ -25,12 +25,36 @@ export interface QueuedEntry {
   device: DeviceEntryInput & { recordedAt: string };
   /** Hat der Server den Eintrag abgewiesen, seine Meldung; er wartet dann nicht mehr. */
   error?: string;
+  /**
+   * Wie oft sein Versand technisch scheiterte (der Aufruf warf), während der
+   * Server in derselben Runde andere Einträge annahm: Dann liegt es am
+   * Eintrag, nicht an der Verbindung. Ab {@link STUCK_AFTER} „hängt“ er.
+   */
+  failures?: number;
+}
+
+/**
+ * Nach so vielen technischen Fehlschlägen „hängt“ ein Eintrag: Er wird weiter
+ * versucht, hält aber die späteren Einträge seines ETB nicht mehr auf und ist
+ * eigens gekennzeichnet.
+ */
+export const STUCK_AFTER = 3;
+
+/** Ob ein wartender Eintrag wiederholt technisch scheiterte. */
+export function isStuck(entry: QueuedEntry): boolean {
+  return entry.error === undefined && (entry.failures ?? 0) >= STUCK_AFTER;
 }
 
 /** Das ETB, in das ein Eintrag geht. */
 export interface JournalTarget {
   kind: "rahmeneinsatz" | "einsatz";
   id: string;
+  /**
+   * Wie das ETB bei der Erfassung hieß (Rahmeneinsatz oder Einsatz), damit
+   * ein abgewiesener Eintrag auch dann noch zuzuordnen ist, wenn die
+   * Lageansicht nicht mehr erreichbar ist. Fehlt bei älteren Einträgen.
+   */
+  label?: string;
 }
 
 /** Wohin ein wartender Eintrag geht. */
@@ -124,6 +148,19 @@ function reject(deviceId: string, error: string): void {
   tryWrite(read().map((e) => (e.device.id === deviceId ? { ...e, error } : e)));
 }
 
+function countFailures(deviceIds: readonly string[]): void {
+  if (deviceIds.length === 0) return;
+  tryWrite(
+    read().map((e) =>
+      deviceIds.includes(e.device.id)
+        ? { ...e, failures: (e.failures ?? 0) + 1 }
+        : e,
+    ),
+  );
+}
+
+const targetKey = (target: JournalTarget) => `${target.kind}:${target.id}`;
+
 /** Leert die Warteschlange ganz: beim Abmelden. */
 export function clearOfflineQueue(): void {
   try {
@@ -141,11 +178,16 @@ let syncing = false;
  * Schickt die wartenden Einträge der Reihe nach an den Server, gleich aus
  * welchem ETB, jeden an sein Ziel; nur die unter dem angemeldeten Namen
  * geschriebenen (der Server nimmt keine anderen an), die übrigen warten, bis
- * ihr Name angemeldet ist. Fehlt die Verbindung noch (der Aufruf wirft), hört
- * sie auf und versucht es später wieder; weist der Server einen Eintrag ab,
- * bleibt er mit der Meldung sichtbar stehen, und die übrigen gehen weiter. Ein
- * zweiter Versand eines schon angekommenen Eintrags verdoppelt nichts: der
- * Server erkennt ihn an seiner Kennung. Liefert, wie viele angekommen sind.
+ * ihr Name angemeldet ist. Scheitert ein Aufruf technisch (er wirft), warten
+ * die späteren Einträge desselben ETB bis zur nächsten Runde, damit die
+ * Reihenfolge darin bleibt; die anderer ETB gehen trotzdem weiter. Hat der
+ * Server in derselben Runde andere Einträge beantwortet, lag es nicht an der
+ * Verbindung: Der Eintrag zählt einen Fehlschlag und „hängt“ ab
+ * {@link STUCK_AFTER} (er wird weiter versucht, hält aber sein ETB nicht mehr
+ * auf). Weist der Server einen Eintrag ab, bleibt er mit der Meldung sichtbar
+ * stehen. Ein zweiter Versand eines schon angekommenen Eintrags verdoppelt
+ * nichts: der Server erkennt ihn an seiner Kennung. Liefert, wie viele
+ * angekommen sind.
  */
 export async function syncQueue(
   author: string,
@@ -156,21 +198,31 @@ export async function syncQueue(
   if (syncing) return 0;
   syncing = true;
   let sent = 0;
+  let answered = false;
+  const failed: string[] = [];
+  const held = new Set<string>();
   try {
     for (const entry of read()) {
       if (entry.device.author !== author || entry.error !== undefined) continue;
+      const target = targetOf(entry);
+      const stuck = isStuck(entry);
+      if (!stuck && held.has(targetKey(target))) continue;
       let result: ActionResult;
       try {
-        result = await send({ ...entry, target: targetOf(entry) });
+        result = await send({ ...entry, target });
       } catch {
-        break;
+        failed.push(entry.device.id);
+        if (!stuck) held.add(targetKey(target));
+        continue;
       }
+      answered = true;
       if (result.error) reject(entry.device.id, result.error);
       else {
         dequeue(entry.device.id);
         sent++;
       }
     }
+    if (answered) countFailures(failed);
   } finally {
     syncing = false;
   }
