@@ -69,6 +69,34 @@ describe("DeviceHome", () => {
     );
   });
 
+  it("says without network to take the patient on paper, instead of hanging", async () => {
+    renderHome({
+      incidents: [],
+      onCreate: vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Patient erfassen" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Einfaches Ereignis" }),
+    );
+
+    expect(
+      await screen.findByText(/Das hat nicht geklappt/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ohne Netz den Patienten auf Papier erfassen/),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Einfaches Ereignis" }),
+      ).toBeNull(),
+    );
+  });
+
   it("offers a helper without vehicle only a patient without incident", async () => {
     renderHome({ vehicleCallSign: null, incidents: [] });
     expect(

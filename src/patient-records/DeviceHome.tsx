@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import { ACTION_FAILED, settleAction } from "@/app/action-failure";
 import type { ActionResult } from "@/app/action-result";
 import { ErrorAlert } from "@/app/ErrorAlert";
 import { CLOSURE_LABELS, recordLabel } from "./closures";
@@ -29,6 +30,10 @@ import {
 } from "./field-catalog";
 import type { RecordListItem } from "./record-data";
 import { formatDateTime } from "./record-format";
+
+/** Was ohne Verbindung zum Server zu tun ist. */
+const ON_PAPER =
+  "Ohne Netz den Patienten auf Papier erfassen und später mit „Papierprotokoll nacherfassen“ eintragen.";
 
 export interface DeviceHomeProps {
   kind: "uhs" | "helfer";
@@ -78,13 +83,23 @@ export function DeviceHome(props: DeviceHomeProps) {
     setBusy(kind);
     setError(null);
     try {
-      const result = await props.onCreate(kind, forIncident || null, lateEntry);
-      if (result.error || !result.number) {
-        setError(result.error ?? "Das hat nicht geklappt.");
+      // Ohne Netz wirft der Aufruf: nicht hängen bleiben, sondern aufs
+      // Papier verweisen (Patientenprotokolle gibt es nur online).
+      const result = await settleAction(() =>
+        props.onCreate(kind, forIncident || null, lateEntry),
+      );
+      if (!result) return;
+      const number = "number" in result ? result.number : undefined;
+      if (result.error || !number) {
+        setError(
+          result.error === ACTION_FAILED
+            ? `${ACTION_FAILED} ${ON_PAPER}`
+            : (result.error ?? "Das hat nicht geklappt."),
+        );
         setChoosingFor(null);
         return;
       }
-      router.push(`/patienten/${result.number}`);
+      router.push(`/patienten/${number}`);
     } finally {
       setBusy(null);
     }
