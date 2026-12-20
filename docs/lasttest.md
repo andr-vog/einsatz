@@ -156,9 +156,19 @@ Dafür muss vorher `traccar.caddy.aus` wieder `traccar.caddy` heißen, mit
 `lasttest-traccar.drklb-eenord.de` statt `traccar.drklb-eenord.de` darin und
 einem eigenen DNS-Eintrag.
 
+Mit **mehreren schreibenden Arbeitsplätzen** (drittes Review: wichtiger als
+mehr Zuschauer). Jedes der ersten `LT_WRITERS` Konten schreibt gleichzeitig
+`LT_ENTRIES` Einträge ins selbe ETB; das entspricht Szenario 1 der
+Abnahmeübung (drei Plätze, je 100 Einträge):
+
+```
+LT_BASE_URL=https://lasttest.drklb-eenord.de LT_USERS=DEIN_KONTO,lasttest2,lasttest3 LT_WRITERS=3 LT_ENTRIES=100 npm run lasttest
+```
+
 Weitere Stellschrauben (Umgebungsvariablen): `LT_VIEWERS` (20),
-`LT_INCIDENTS` (100), `LT_ENTRIES` (1000), `LT_ENTRY_INTERVAL_MS` (500),
-`LT_POSITION_INTERVAL_MS` (10000).
+`LT_WRITERS` (1, höchstens so viele wie Konten), `LT_INCIDENTS` (100),
+`LT_ENTRIES` (1000, je schreibendem Arbeitsplatz), `LT_ENTRY_INTERVAL_MS`
+(500), `LT_POSITION_INTERVAL_MS` (10000).
 
 Am Ende steht der Bericht im Terminal, die Einzelwerte in
 `lasttest-<Zeit>.json`. Den Bericht und die höchsten CPU-Werte aus
@@ -180,6 +190,7 @@ löschen und den Tunnel zu einsatz-1 wieder verbinden.
 | Neuladen der Lageansicht p95 | unter 1 s | über 2 s |
 | CPU der App (`docker stats`) | meist unter 100 % | dauerhaft am Limit |
 | Fehlende Einträge am Ende | 0 | mehr als 0 |
+| Doppelte Einträge am Ende | 0 | mehr als 0 |
 
 Liegt etwas in der rechten Spalte, folgt die gezielte Teilaktualisierung
 (nur das ETB bzw. nur die Karte neu laden statt der ganzen Lageansicht).

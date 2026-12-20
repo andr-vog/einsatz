@@ -9,6 +9,7 @@ import {
 } from "@playwright/test";
 import { generateSync } from "otplib";
 import {
+  countDuplicates,
   ENTRY_MARK,
   entryMark,
   entryText,
@@ -24,7 +25,8 @@ import {
 /**
  * `npm run lasttest`: Lasttest gegen eine kurzlebige Kopie des Servers
  * (Spezifikation 27, PR 7). Öffnet echte Lageansichten in Chromium, legt
- * Einsätze an, schreibt ETB-Einträge, schickt auf Wunsch Ortungen an Traccar
+ * Einsätze an, schreibt ETB-Einträge (auf Wunsch von mehreren Arbeitsplätzen
+ * gleichzeitig, `LT_WRITERS`), schickt auf Wunsch Ortungen an Traccar
  * und misst, wie lange Server-Actions, die Live-Anzeige und das Neuladen der
  * Lageansichten dauern. Anleitung: docs/lasttest.md. Nie gegen den
  * Produktivserver: Alles landet in einer Übung „Lasttest …“.
@@ -163,7 +165,9 @@ async function writeEntries(
   options: Options,
   times: number[],
   sentAt: Map<string, number>,
+  writer: number,
 ): Promise<void> {
+  // Je Arbeitsplatz eine eigene Kennung: Die Marken bleiben eindeutig.
   const run = runId();
   const field = page.getByLabel("Neuer Eintrag");
   for (let i = 1; i <= options.entries; i++) {
@@ -182,7 +186,8 @@ async function writeEntries(
       { timeout: 60_000 },
     );
     times.push(Date.now() - started);
-    if (i % 100 === 0) console.log(`${i} ETB-Einträge geschrieben`);
+    if (i % 100 === 0)
+      console.log(`Arbeitsplatz ${writer + 1}: ${i} ETB-Einträge geschrieben`);
     const rest = options.entryIntervalMs - (Date.now() - started);
     if (rest > 0) await page.waitForTimeout(rest);
   }
@@ -228,6 +233,8 @@ async function main() {
     positionsFailed: 0,
     durationMs: 0,
     viewers: options.viewers,
+    writers: options.writers,
+    duplicates: 0,
   };
   const browser = await chromium.launch();
   try {
@@ -240,6 +247,14 @@ async function main() {
     const frameOperationId =
       options.frameOperationId ?? (await createExercise(writer));
     await writer.goto(`/rahmeneinsaetze/${frameOperationId}`);
+    // Weitere schreibende Arbeitsplätze, je mit eigenem Konto.
+    const writers = [writer];
+    for (let w = 1; w < options.writers; w++) {
+      const page = await contexts[w].newPage();
+      await page.goto(`/rahmeneinsaetze/${frameOperationId}`);
+      await page.getByLabel("Neuer Eintrag").waitFor({ timeout: 60_000 });
+      writers.push(page);
+    }
 
     const viewers: Page[] = [];
     for (let i = 0; i < options.viewers; i++) {
@@ -253,7 +268,11 @@ async function main() {
     const sentAt = new Map<string, number>();
     try {
       await createIncidents(writer, options, m.incidentActions);
-      await writeEntries(writer, options, m.entryActions, sentAt);
+      await Promise.all(
+        writers.map((page, w) =>
+          writeEntries(page, options, m.entryActions, sentAt, w),
+        ),
+      );
       // Den letzten Einträgen Zeit geben, überall anzukommen.
       await writer.waitForTimeout(10_000);
     } finally {
@@ -273,6 +292,10 @@ async function main() {
         else m.liveLatencies.push(at - sent);
       }
     }
+
+    m.duplicates = countDuplicates(
+      (await viewers[0]?.evaluate(() => document.body.innerText)) ?? "",
+    );
 
     const text = report(m);
     console.log(`\n${text}`);

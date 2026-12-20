@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countDuplicates,
   ENTRY_MARK,
   entryText,
   osmandUrl,
@@ -44,9 +45,14 @@ describe("report", () => {
       positionsFailed: 1,
       durationMs: 2 * 60_000,
       viewers: 2,
+      writers: 3,
+      duplicates: 0,
     });
 
-    expect(text).toContain("Lasttest: 2 Lageansichten, Dauer 2.0 min");
+    expect(text).toContain(
+      "Lasttest: 2 Lageansichten, 3 schreibende Arbeitsplätze, Dauer 2.0 min",
+    );
+    expect(text).toContain("Doppelte Einträge am Ende: 0");
     expect(text).toMatch(/ETB-Eintrag \(Action\) +2 +p50 +50 ms/);
     expect(text).toContain("Neuladen je Lageansicht und Minute: 10.0");
     expect(text).toContain("Ortungen gesendet: 60, gescheitert: 1");
@@ -64,6 +70,7 @@ describe("readOptions", () => {
       baseUrl: "https://kopie.example.org",
       users: ["chef", "anna", "bernd"],
       viewers: 20,
+      writers: 1,
       incidents: 100,
       entries: 1000,
       osmandUrl: null,
@@ -74,6 +81,19 @@ describe("readOptions", () => {
     expect(() => readOptions({ ...env, LT_USERS: "chef,anna" })).toThrow(
       /mit 2 also höchstens 19 Ansichten/,
     );
+  });
+
+  it("lets several accounts write at once, each its own Arbeitsplatz", () => {
+    expect(readOptions({ ...env, LT_WRITERS: "3" }).writers).toBe(3);
+    expect(() => readOptions({ ...env, LT_WRITERS: "4" })).toThrow(
+      /LT_WRITERS muss zwischen 1 und 3/,
+    );
+    expect(() => readOptions({ ...env, LT_WRITERS: "0" })).toThrow(
+      /LT_WRITERS/,
+    );
+    expect(() =>
+      readOptions({ ...env, LT_WRITERS: "3", LT_VIEWERS: "28" }),
+    ).toThrow(/höchstens 27 Ansichten/);
   });
 
   it("refuses a missing address, a bad number and positions without devices", () => {
@@ -109,6 +129,15 @@ describe("osmandUrl", () => {
     expect(url.searchParams.get("id")).toBe("lasttest-1");
     expect(url.searchParams.get("timestamp")).toBe("1797681600");
     expect(Number(url.searchParams.get("lat"))).toBeCloseTo(48.8975, 3);
+  });
+});
+
+describe("countDuplicates", () => {
+  it("counts each mark that stands more than once", () => {
+    const a = entryText("ab12", 1);
+    const b = entryText("ab12", 2);
+    expect(countDuplicates(`${a}\n${b}\n${a}\n${a}`)).toBe(1);
+    expect(countDuplicates(`${a}\n${b}`)).toBe(0);
   });
 });
 
