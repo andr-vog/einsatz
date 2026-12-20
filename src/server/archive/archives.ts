@@ -198,7 +198,9 @@ export async function getArchiveInfo(
 
 /**
  * Das gespeicherte Archiv-PDF eines Rahmeneinsatzes, falls es eines gibt: die
- * neueste Fassung oder die mit `version`.
+ * neueste Fassung oder die mit `version`. PDF, Fassung und `outdated` kommen
+ * aus derselben Abfrage, beschreiben also sicher dieselbe Fassung: Wer
+ * verschickt oder anzeigt, prüft genau das PDF, das er in der Hand hält.
  */
 export async function readArchivePdf(
   db: Queryable,
@@ -209,14 +211,21 @@ export async function readArchivePdf(
   sha256: string;
   name: string;
   version: number;
+  /** Nach dieser Fassung kam noch ein ETB-Eintrag an. */
+  outdated: boolean;
 } | null> {
   const { rows } = await db.query<{
     pdf: Buffer;
     sha256: string;
     name: string;
     version: number;
+    outdated: boolean;
   }>(
-    `SELECT a.pdf, a.sha256, o.name, a.version
+    `SELECT a.pdf, a.sha256, o.name, a.version,
+            EXISTS (SELECT 1 FROM journal_entries e
+                     WHERE e.frame_operation_id = a.frame_operation_id
+                       AND e.created_at > COALESCE(a.content_as_of, a.created_at))
+              AS outdated
        FROM frame_operation_archives a
        JOIN frame_operations o ON o.id = a.frame_operation_id
       WHERE a.frame_operation_id = $1 AND ($2::integer IS NULL OR a.version = $2)
@@ -224,6 +233,21 @@ export async function readArchivePdf(
     [frameOperationId, version ?? null],
   );
   return rows[0] ?? null;
+}
+
+/**
+ * Wie eine Fassung heißt, wenn sie das Haus verlässt (Dateiname, Versand):
+ * immer mit Fassungsnummer, und wenn danach noch ein Nachtrag kam, mit dem
+ * Hinweis darauf.
+ */
+export function archiveVersionName(archive: {
+  name: string;
+  version: number;
+  outdated: boolean;
+}): string {
+  return `${archive.name} (Fassung ${archive.version}${
+    archive.outdated ? ", ohne letzten Nachtrag" : ""
+  })`;
 }
 
 /**

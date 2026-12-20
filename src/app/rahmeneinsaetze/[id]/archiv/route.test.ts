@@ -77,7 +77,7 @@ describe("GET /rahmeneinsaetze/[id]/archiv", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("application/pdf");
     expect(response.headers.get("Content-Disposition")).toBe(
-      `attachment; filename="Stadtlauf Nord - Archiv.pdf"; filename*=UTF-8''${encodeURIComponent("Stadtlauf „Nord“ – Archiv.pdf")}`,
+      `attachment; filename="Stadtlauf Nord (Fassung 1) - Archiv.pdf"; filename*=UTF-8''${encodeURIComponent("Stadtlauf „Nord“ (Fassung 1) – Archiv.pdf")}`,
     );
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     const body = Buffer.from(await response.arrayBuffer());
@@ -102,7 +102,7 @@ describe("GET /rahmeneinsaetze/[id]/archiv", () => {
     );
     expect(earlier.headers.get("X-Content-SHA256")).toBe(first?.sha256);
     expect(earlier.headers.get("Content-Disposition")).toContain(
-      'filename="Stadtlauf - Archiv.pdf"',
+      'filename="Stadtlauf (Fassung 1, ohne letzten Nachtrag) - Archiv.pdf"',
     );
     expect((await get(op.id, "?fassung=3")).status).toBe(404);
     expect((await get(op.id, "?fassung=x")).status).toBe(404);
