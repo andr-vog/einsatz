@@ -60,3 +60,26 @@ describe("cssVariablesResolver", () => {
     },
   );
 });
+
+describe("Kontrast nach WCAG AA (axe in e2e/barrierefreiheit.spec.ts)", () => {
+  const variables = () =>
+    cssVariablesResolver(mergeMantineTheme(DEFAULT_THEME, theme));
+
+  it("setzt gedimmten Text im hellen Schema dunkler als Mantines Grau 6", () => {
+    expect(variables().light["--mantine-color-dimmed"]).toBe("#5c636a");
+  });
+
+  it("setzt gedimmten Text im dunklen Schema heller als Mantines Dunkel 2", () => {
+    expect(variables().dark["--mantine-color-dimmed"]).toBe("#a8a8a8");
+  });
+
+  it("setzt Links im dunklen Schema in hellem DRK-Rot", () => {
+    expect(variables().dark["--mantine-color-anchor"]).toBe(
+      "var(--mantine-color-drk-2)",
+    );
+  });
+
+  it("schreibt auf hellen Flächen wie grünen Badges dunkel statt weiß", () => {
+    expect(theme.autoContrast).toBe(true);
+  });
+});
