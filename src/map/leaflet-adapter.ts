@@ -22,13 +22,20 @@ import type { MapView, ViewExtent } from "./view";
  */
 export const leafletMapAdapterFactory: MapAdapterFactory = {
   create(container, options) {
-    const map = L.map(container).setView(
+    const map = L.map(container, { zoomControl: false }).setView(
       [options.initialView.lat, options.initialView.lng],
       options.initialView.zoom,
     );
     // Zoom unten rechts über der Attribution – oben liegt die schwebende Suche,
     // darüber die Spalte der Kartenknöpfe.
-    map.zoomControl.setPosition("bottomright");
+    // Eigene Zoomknöpfe, damit sie deutsch beschriftet sind.
+    L.control
+      .zoom({
+        position: "bottomright",
+        zoomInTitle: "Vergrößern",
+        zoomOutTitle: "Verkleinern",
+      })
+      .addTo(map);
     map.pm.setLang("de");
 
     // Auf der Vollbild-Karte gibt es keinen Footer; Impressum und Datenschutz
