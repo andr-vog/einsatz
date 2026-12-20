@@ -1,12 +1,13 @@
 # 27 Stabilisierungsphase
 
-**Status:** entschieden (Andreas, 19.12.2026: alle Fragen wie empfohlen). Umsetzung läuft.
+**Status:** entschieden (Andreas, 19.12.2026: alle Fragen wie empfohlen).
+
+**Stand (20.12.2026):** PR 1–7 umgesetzt und gemergt, dazu die Funde aus dem zweiten und dritten Review (Abschnitte am Ende). Offen: Vollübung (Checkliste `docs/abnahmeuebung.md`), Löschfrist (DSB), Abgleich-Übersicht je Arbeitsplatz. Die Tabellen unten zeigen den Befund vom 19.12. **vor** der Umsetzung, nicht den heutigen Stand.
 
 Allgemeine Vorgaben: siehe `00-uebersicht.md`. Bezug: Spezifikation 11 (Abschluss), 15 (Dienstvorbereitung), 20 (Patientenprotokoll), 21 (Offline-Modus), 24 (Zugänge).
 
-Grundlage: externes Review (Stand 09.12.2026). Geprüft gegen `main` 76b7baf
-(PR 181, 09.12.2026); seitdem ist nichts gemergt, also ist **nichts davon
-schon behoben**.
+Grundlage: externes Review (Stand 09.12.2026). Geprüft am 19.12. gegen `main`
+76b7baf (PR 181); damals war davon noch nichts behoben.
 
 ## Ziel
 
@@ -132,3 +133,14 @@ Bestätigt und behoben in `fix/nachtrag-archiv-abgleich`:
 In `fix/live-und-uebernahme`: „Live“ erst mit offener Verbindung, sichtbarer Stand; Fahrzeugübernahme prüft den gesehenen Stand unter der Sperre.
 
 Bewusst offen: Einträge aus Fassungen vor PR 1 ohne Ziel (Übergang, vor dem Update abgleichen); eine echte Abgleich-Übersicht je Arbeitsplatz statt des 30-min-Hinweises (mittelfristig); Lasttest mit mehreren schreibenden Plätzen.
+
+## Drittes Review (20.12.2026, Stand 942e480)
+
+Alle Funde bestätigt. Behoben in `fix/archiv-fassung-und-offline`:
+- Versand: PDF, Fassung und „veraltet“ kommen aus einer Abfrage; vorher konnte Fassung 1 hinausgehen, während Fassung 2 geprüft wurde. Dateiname und Versandprotokoll nennen die Fassung.
+- Offline-Abgleich je ETB getrennt; ein wiederholt technisch scheiternder Eintrag „hängt“ und hält andere nicht auf (Spezifikation 21).
+- „Mein Dienst“ zeigt eigene abgewiesene Einträge mit Zeit, ETB, Grund, „Text kopieren“ und „Verwerfen“ nach Bestätigung.
+
+In `fix/review-3-kleinigkeiten`: veraltetes Archiv auch in der Übersicht der Rahmeneinsätze gekennzeichnet, Fehlermeldung bei „Archiv erzeugen“, Widersprüche in Spez. 11/27 bereinigt, Lasttest mit mehreren schreibenden Arbeitsplätzen, Checkliste für die Abnahmeübung (`docs/abnahmeuebung.md`).
+
+Nicht mehr in dieser Phase (Review: keine weiteren Korrekturschleifen, erst Übung): Aktualitätsanzeige auf allen Oberflächen, Kurzanleitung, Übergabe bei Personalwechsel, Tastatur, Wiedervorlagen, Aufteilung großer Komponenten.
