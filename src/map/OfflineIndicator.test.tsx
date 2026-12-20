@@ -24,6 +24,21 @@ afterEach(() => {
 });
 
 describe("OfflineIndicator", () => {
+  it("announces the live state as a status, so screen readers read its label", () => {
+    render(
+      <OfflineIndicator
+        connected
+        loadedAt={new Date("2026-12-19T14:02:00Z")}
+      />,
+    );
+
+    expect(
+      screen.getByRole("status", {
+        name: "Live verbunden, zuletzt geladen 15:02:00",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("shows a quiet „Live“ with the time of the last load while connected with nothing waiting", () => {
     render(
       <OfflineIndicator
@@ -61,7 +76,9 @@ describe("OfflineIndicator", () => {
     );
     expect(screen.queryByText(/^Live/)).toBeNull();
     expect(
-      screen.getByLabelText("Verbindung wird aufgebaut, Stand 15:02:00"),
+      screen.getByRole("status", {
+        name: "Verbindung wird aufgebaut, Stand 15:02:00",
+      }),
     ).toHaveTextContent("Verbindung wird aufgebaut");
   });
 

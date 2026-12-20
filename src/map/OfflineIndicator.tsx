@@ -78,6 +78,7 @@ export function OfflineIndicator({
           variant="dot"
           color="yellow"
           size={compact ? "xs" : "sm"}
+          role="status"
           aria-label={`Verbindung wird aufgebaut${at ? `, Stand ${at}` : ""}`}
         >
           {compact ? "Verbindung …" : "Verbindung wird aufgebaut"}
@@ -89,6 +90,8 @@ export function OfflineIndicator({
         variant="dot"
         color="green"
         size={compact ? "xs" : "sm"}
+        // Ohne Rolle lesen Bildschirmleser das aria-label eines div nicht vor.
+        role="status"
         aria-label={`Live verbunden${at ? `, zuletzt geladen ${at}` : ""}`}
       >
         {compact || !at ? "Live" : `Live · ${at}`}

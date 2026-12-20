@@ -19,6 +19,21 @@ it("places the zoom control bottom right on every map", () => {
   expect(zoom?.closest(".leaflet-bottom.leaflet-right")).not.toBeNull();
 });
 
+it("labels the zoom buttons in German", () => {
+  const { container } = mountLeafletMap();
+
+  expect(
+    container
+      .querySelector(".leaflet-control-zoom-in")
+      ?.getAttribute("aria-label"),
+  ).toBe("Vergrößern");
+  expect(
+    container
+      .querySelector(".leaflet-control-zoom-out")
+      ?.getAttribute("aria-label"),
+  ).toBe("Verkleinern");
+});
+
 it("gives its drawing hints in German", () => {
   const { adapter, container } = mountLeafletMap();
 
