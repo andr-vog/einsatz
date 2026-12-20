@@ -216,7 +216,9 @@ export function FrameOperationsOverview({
             size="sm"
             style={{ flexShrink: 0 }}
           >
-            Archiv (PDF/A)
+            {frameOperation.archiveOutdated
+              ? "Archiv (PDF/A, ohne letzten Nachtrag)"
+              : "Archiv (PDF/A)"}
           </Anchor>
         )}
         <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
@@ -297,16 +299,24 @@ export function FrameOperationsOverview({
             Abmelden
           </Button>
           {canLead && createSingleAction && locateSite && (
-            <Button variant="default" onClick={singleDialog.open}>
-              Einsatz anlegen
-            </Button>
+            <Explained text="Ein einzelner Einsatz, sofort mit ETB">
+              <Button variant="default" onClick={singleDialog.open}>
+                Einsatz anlegen
+              </Button>
+            </Explained>
           )}
           {canLead && prepareAction && (
-            <Button variant="default" onClick={prepareDialog.open}>
-              Dienst vorbereiten
-            </Button>
+            <Explained text="Vorab planen, ETB ab der Eröffnung">
+              <Button variant="default" onClick={prepareDialog.open}>
+                Dienst vorbereiten
+              </Button>
+            </Explained>
           )}
-          {canLead && <Button onClick={open}>Neuer Rahmeneinsatz</Button>}
+          {canLead && (
+            <Explained text="Sofort eröffnet, mit ETB">
+              <Button onClick={open}>Neuer Rahmeneinsatz</Button>
+            </Explained>
+          )}
         </Group>
       </Group>
 
@@ -404,6 +414,18 @@ function FrameOperationGroup({
         {title}
       </Title>
       {children}
+    </Stack>
+  );
+}
+
+/** Ein Anlege-Knopf mit einer Zeile darunter, was er anlegt (wie auf der Übersicht). */
+function Explained({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <Stack gap={2} align="center">
+      {children}
+      <Text size="xs" c="dimmed">
+        {text}
+      </Text>
     </Stack>
   );
 }
