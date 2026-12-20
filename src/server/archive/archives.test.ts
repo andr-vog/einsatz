@@ -10,6 +10,7 @@ import { appendLateEntry } from "@/test/late-entry";
 import * as archivePdf from "./archive-pdf";
 import {
   archiveFileName,
+  archiveVersionName,
   createArchive,
   getArchiveInfo,
   readArchivePdf,
@@ -182,6 +183,41 @@ describe("readArchivePdf", () => {
     const db = await freshDb();
     const op = await closed(db);
     expect(await readArchivePdf(db, op.id)).toBeNull();
+  });
+
+  it("says in the same answer whether a late entry came after that version", async () => {
+    const db = await freshDb();
+    const op = await closed(db);
+    await createArchive(db, op.id, "chef");
+    expect(await readArchivePdf(db, op.id)).toMatchObject({
+      version: 1,
+      outdated: false,
+    });
+
+    await appendLateEntry(db, op.id);
+    expect(await readArchivePdf(db, op.id)).toMatchObject({
+      version: 1,
+      outdated: true,
+    });
+    await createArchive(db, op.id, "chef");
+    expect(await readArchivePdf(db, op.id)).toMatchObject({
+      version: 2,
+      outdated: false,
+    });
+    expect(await readArchivePdf(db, op.id, 1)).toMatchObject({
+      outdated: true,
+    });
+  });
+});
+
+describe("archiveVersionName", () => {
+  it("always names the version, and a missing late entry", () => {
+    expect(
+      archiveVersionName({ name: "Stadtlauf", version: 1, outdated: false }),
+    ).toBe("Stadtlauf (Fassung 1)");
+    expect(
+      archiveVersionName({ name: "Stadtlauf", version: 2, outdated: true }),
+    ).toBe("Stadtlauf (Fassung 2, ohne letzten Nachtrag)");
   });
 });
 

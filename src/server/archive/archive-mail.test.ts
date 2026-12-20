@@ -82,7 +82,7 @@ describe("sendArchiveMail", () => {
         text: "Guten Tag,\nanbei das Archiv.",
         attachments: [
           {
-            filename: "Stadtlauf - Archiv.pdf",
+            filename: "Stadtlauf (Fassung 1) - Archiv.pdf",
             content: archive?.pdf,
             contentType: "application/pdf",
           },
@@ -92,7 +92,7 @@ describe("sendArchiveMail", () => {
     expect((await listLogEntries(db, op.id)).at(-1)).toMatchObject({
       kind: "archiv-versendet",
       actor: "chef",
-      text: `Archiv per E-Mail an leitung@example.org, kv@example.org gesendet (Betreff „Archiv 2026-001 Stadtlauf“, SHA-256 ${archive?.sha256})`,
+      text: `Archiv (Fassung 1) per E-Mail an leitung@example.org, kv@example.org gesendet (Betreff „Archiv 2026-001 Stadtlauf“, SHA-256 ${archive?.sha256})`,
     });
   });
 
@@ -117,7 +117,7 @@ describe("sendArchiveMail", () => {
     expect(last).toMatchObject({
       kind: "archiv-versand-fehlgeschlagen",
       actor: "chef",
-      text: "Versand des Archivs per E-Mail an leitung@example.org, kv@example.org fehlgeschlagen: 535 5.7.8 Error: authentication failed",
+      text: "Versand des Archivs (Fassung 1) per E-Mail an leitung@example.org, kv@example.org fehlgeschlagen: 535 5.7.8 Error: authentication failed",
     });
     expect(JSON.stringify(last)).not.toContain("geheim-1234");
     expect((await archiveMailPreset(db)).suggestions).toEqual([]);
@@ -206,6 +206,46 @@ describe("sendArchiveMail", () => {
     await createArchive(db, op.id, "chef");
     await sendArchiveMail(db, op.id, mail, "chef", send);
     expect(sent).toHaveLength(1);
+    expect(sent[0].attachments[0].filename).toBe(
+      "Stadtlauf (Fassung 2) - Archiv.pdf",
+    );
+    expect((await listLogEntries(db, op.id)).at(-1)?.text).toMatch(
+      /^Archiv \(Fassung 2\) per E-Mail/,
+    );
+  });
+
+  it("sends exactly the version it checked, even if a new one appears meanwhile", async () => {
+    configureSmtp();
+    const db = await freshDb();
+    const op = await archived(db);
+    const first = await readArchivePdf(db, op.id);
+    // Gleich nach dem Laden des PDFs kommt ein Nachtrag, und Fassung 2
+    // entsteht; früher prüfte eine zweite Abfrage dann Fassung 2 und
+    // verschickte doch Fassung 1.
+    let raced = false;
+    const racing: Db = {
+      ...db,
+      query: (async (text: string, params?: readonly unknown[]) => {
+        const result = await db.query(text, params);
+        if (!raced && text.includes("a.pdf")) {
+          raced = true;
+          await appendLateEntry(db, op.id);
+          await createArchive(db, op.id, "chef");
+        }
+        return result;
+      }) as Db["query"],
+    };
+    const { sent, send } = outbox();
+
+    await sendArchiveMail(racing, op.id, mail, "chef", send);
+
+    expect(sent[0].attachments[0]).toMatchObject({
+      filename: "Stadtlauf (Fassung 1) - Archiv.pdf",
+      content: first?.pdf,
+    });
+    expect((await listLogEntries(db, op.id)).at(-1)?.text).toContain(
+      `Archiv (Fassung 1) per E-Mail an leitung@example.org, kv@example.org gesendet (Betreff „Archiv 2026-001 Stadtlauf“, SHA-256 ${first?.sha256})`,
+    );
   });
 
   it("refuses an ID that is no UUID", async () => {

@@ -8,7 +8,11 @@ import {
   smtpConfig,
 } from "@/server/mail/smtp-config";
 import { assertUuid, ValidationError } from "@/server/validation";
-import { archiveFileName, getArchiveInfo, readArchivePdf } from "./archives";
+import {
+  archiveFileName,
+  archiveVersionName,
+  readArchivePdf,
+} from "./archives";
 
 /** Was der Versand-Dialog schickt. */
 export interface ArchiveMail {
@@ -97,11 +101,12 @@ export async function sendArchiveMail(
     throw new ValidationError(mailProblem() ?? MAIL_NOT_CONFIGURED);
   }
   if (!config) throw new ValidationError(MAIL_NOT_CONFIGURED);
+  // PDF, Fassung und Aktualität aus einer Abfrage: Geprüft wird genau die
+  // Fassung, die verschickt wird, auch wenn gleichzeitig eine neue entsteht.
   const archive = await readArchivePdf(db, frameOperationId);
   if (!archive) throw new ValidationError(NO_ARCHIVE);
-  if ((await getArchiveInfo(db, frameOperationId))?.outdated) {
-    throw new ValidationError(OUTDATED_ARCHIVE);
-  }
+  if (archive.outdated) throw new ValidationError(OUTDATED_ARCHIVE);
+  const version = `Fassung ${archive.version}`;
 
   const to = recipients.join(", ");
   try {
@@ -112,7 +117,7 @@ export async function sendArchiveMail(
       text,
       attachments: [
         {
-          filename: archiveFileName(archive.name),
+          filename: archiveFileName(archiveVersionName(archive)),
           content: archive.pdf,
           contentType: "application/pdf",
         },
@@ -124,7 +129,7 @@ export async function sendArchiveMail(
       frameOperationId,
       kind: "archiv-versand-fehlgeschlagen",
       actor,
-      text: `Versand des Archivs per E-Mail an ${to} fehlgeschlagen: ${reason}`,
+      text: `Versand des Archivs (${version}) per E-Mail an ${to} fehlgeschlagen: ${reason}`,
     });
     throw new ValidationError(`Der Versand ist fehlgeschlagen: ${reason}`);
   }
@@ -133,7 +138,7 @@ export async function sendArchiveMail(
       frameOperationId,
       kind: "archiv-versendet",
       actor,
-      text: `Archiv per E-Mail an ${to} gesendet (Betreff „${subject}“, SHA-256 ${archive.sha256})`,
+      text: `Archiv (${version}) per E-Mail an ${to} gesendet (Betreff „${subject}“, SHA-256 ${archive.sha256})`,
     });
     await rememberRecipients(tx, recipients);
   });

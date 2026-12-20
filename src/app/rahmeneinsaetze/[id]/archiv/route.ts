@@ -1,4 +1,8 @@
-import { archiveFileName, readArchivePdf } from "@/server/archive/archives";
+import {
+  archiveFileName,
+  archiveVersionName,
+  readArchivePdf,
+} from "@/server/archive/archives";
 import { requireFrameOperationRight } from "@/server/auth/current-user";
 import { getDb } from "@/server/db/pg";
 import { isUuid } from "@/server/db/uuid";
@@ -21,10 +25,7 @@ export async function GET(
     ? await readArchivePdf(getDb(), id, version)
     : null;
   if (!archive) return new Response(null, { status: 404 });
-  const name =
-    archive.version > 1
-      ? `${archive.name} (Fassung ${archive.version})`
-      : archive.name;
+  const name = archiveVersionName(archive);
   return new Response(new Uint8Array(archive.pdf), {
     headers: {
       "Content-Type": "application/pdf",
