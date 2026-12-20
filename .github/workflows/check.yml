@@ -75,7 +75,8 @@ jobs:
 
       # Browser- und Mehrbenutzertests gegen den Build eben (Spezifikation 27,
       # PR 6): offline schreiben, zwei Plätze live, Übernahme, Abschluss mit
-      # wartendem Gerät. Chromium in der Version, die @playwright/test
+      # wartendem Gerät. Dazu axe-core auf den Hauptseiten, hell und dunkel
+      # (WCAG 2.1 AA). Chromium in der Version, die @playwright/test
       # erwartet.
       - name: Chromium für die Browsertests
         run: npx playwright install --with-deps chromium

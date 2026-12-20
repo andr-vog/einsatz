@@ -21,9 +21,9 @@ Weitere Kommandos:
 - `npm run build` / `npm start` – Produktions-Build/-Start
 - `npm run format` – Biome-Formatter schreibend anwenden
 - `npm run test:watch` – Vitest im Watch-Modus
-- `npm run e2e` – Browser- und Mehrbenutzertests (Playwright, `e2e/`) gegen
-  den Produktions-Build: erst `npm run build`, Test-Postgres wie unten; legt
-  die Datenbank `einsatz_e2e` jedes Mal neu an. Läuft auch in CI.
+- `npm run e2e` – Browser-, Mehrbenutzer- und Barrierefreiheitstests
+  (Playwright, axe-core, `e2e/`) gegen den Produktions-Build: erst
+  `npm run build`, Test-Postgres wie unten; legt die Datenbank `einsatz_e2e` jedes Mal neu an. Läuft auch in CI.
 - `npm run db:migrate` / `npm run db:seed` – DB migrieren / Erst-Admin anlegen
 - `npm run user:unlock -- <nutzername>` – Kontosperre im Notfall aufheben
 
