@@ -192,6 +192,22 @@ describe("FrameOperationLifecycleActions", () => {
     expect(props.onCreateArchive).toHaveBeenCalled();
   });
 
+  it("says why „Archiv erzeugen“ failed", async () => {
+    setup({
+      status: "closed",
+      onCreateArchive: vi.fn(async () => ({
+        error: "Das Archiv-PDF ließ sich nicht erzeugen.",
+      })),
+    });
+    await openMenu();
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Archiv erzeugen" }),
+    );
+    expect(
+      await screen.findByText("Das Archiv-PDF ließ sich nicht erzeugen."),
+    ).toBeInTheDocument();
+  });
+
   it("has nothing to offer for a closed Rahmeneinsatz with its archive: closing is final", () => {
     setup({ status: "closed", hasArchive: true });
     expect(
