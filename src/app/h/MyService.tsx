@@ -15,7 +15,12 @@ import {
 } from "@mantine/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { LogoutButton } from "@/app/account/LogoutButton";
 import { BackLink } from "@/app/BackLink";
 import {
@@ -92,18 +97,20 @@ export interface MyServiceProps {
  * Änderungen von selbst.
  */
 export function MyService(props: MyServiceProps) {
-  const router = useRouter();
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [router]);
+  const reachable = useRefreshWhileReachable();
 
   return (
     <Container size="xs" px="sm" py="md">
       {props.patients && <LiveRefresh eventsHook={props.eventsHook} />}
       <Stack gap="md">
+        {!reachable && (
+          <Alert color="orange">
+            <Text size="sm">
+              Keine Verbindung zum Server. Die Seite aktualisiert sich, sobald
+              das Netz zurück ist. Patienten bis dahin auf Papier erfassen.
+            </Text>
+          </Alert>
+        )}
         {props.offlineJournal && <QueuedEntries {...props.offlineJournal} />}
         {props.backToLead && <BackLink href="/uebersicht" label="Übersicht" />}
         <Group justify="space-between" align="flex-start" wrap="nowrap">
@@ -317,6 +324,43 @@ function Colleagues({
       )}
     </Card>
   );
+}
+
+/**
+ * Lädt die Seite alle {@link REFRESH_MS} neu, aber nur, wenn der Server
+ * antwortet: Ohne Netz fiele `router.refresh` auf eine volle Navigation
+ * zurück, und das Handy zeigte die Fehlerseite des Browsers. Meldet das
+ * Gerät sein Netz zurück, sieht es gleich nach. Liefert, ob der Server
+ * zuletzt erreichbar war.
+ */
+function useRefreshWhileReachable(): boolean {
+  const router = useRouter();
+  const [reachable, setReachable] = useState(true);
+  useEffect(() => {
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      const ok = await serverAnswers();
+      setReachable(ok);
+      if (ok) router.refresh();
+    };
+    const timer = setInterval(() => void check(), REFRESH_MS);
+    const onOnline = () => void check();
+    window.addEventListener("online", onOnline);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [router]);
+  return reachable;
+}
+
+/** Ob der Server antwortet, über die Gesundheitsprüfung ohne Anmeldung. */
+async function serverAnswers(): Promise<boolean> {
+  try {
+    return (await fetch("/gesund", { cache: "no-store" })).ok;
+  } catch {
+    return false;
+  }
 }
 
 /** Auf einem Fahrzeug: Alarm und Protokolle kommen live wie am Helfergerät. */

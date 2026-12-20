@@ -46,8 +46,8 @@ eingeteilt bist und mit wem. Bis die Führung dich einteilt, steht dort nur
   Handy gespeichert.
 - Kein Netz: **auf Papier** weiterschreiben. Wenn das Netz wieder da ist,
   das Protokoll mit dem Schalter **Papierprotokoll nacherfassen** eintragen.
-- Zeigt das Handy eine Fehlerseite, lade die Seite neu, sobald du wieder Netz
-  hast.
+- Oben steht dann „Keine Verbindung zum Server“. Sobald das Netz zurück ist,
+  aktualisiert sich die Seite von selbst.
 
 ## 5. Rote Meldung – was tun?
 

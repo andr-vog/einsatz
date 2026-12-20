@@ -2,7 +2,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NO_ROUTE } from "@/journal/entry-route";
 import { clearOfflineQueue, enqueue } from "@/journal/offline-queue";
-import { act, cleanup, render, screen, waitFor } from "@/test/render";
+import {
+  act,
+  cleanup,
+  render,
+  routerRefresh,
+  screen,
+  waitFor,
+} from "@/test/render";
 import { MyService, type MyServiceEntryProps } from "./MyService";
 
 const BASE = {
@@ -41,6 +48,9 @@ const ON_RTW: MyServiceEntryProps = {
 afterEach(() => {
   cleanup();
   clearOfflineQueue();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  routerRefresh.mockClear();
 });
 
 describe("MyService", () => {
@@ -153,6 +163,53 @@ describe("MyService", () => {
         screen.queryByText("Zu spät von Vico Vogelgesang (STM)"),
       ).toBeNull(),
     );
+  });
+
+  it("follows changes every 30 seconds while the server answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MyService {...BASE} entries={[ENTRY]} />);
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(fetchMock).toHaveBeenCalledWith("/gesund", { cache: "no-store" });
+    expect(routerRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Keine Verbindung/)).toBeNull();
+  });
+
+  it("does not reload without network, which would show the browser's error page, and says so until the server answers again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = vi.fn(async (): Promise<Response> => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<MyService {...BASE} entries={[ENTRY]} />);
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(routerRefresh).not.toHaveBeenCalled();
+    expect(screen.getByText(/Keine Verbindung zum Server/)).toBeInTheDocument();
+
+    fetchMock.mockImplementation(async () => new Response("ok"));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(routerRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Keine Verbindung zum Server/)).toBeNull();
+  });
+
+  it("checks right away when the device reports its network back", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("ok")),
+    );
+    render(<MyService {...BASE} entries={[ENTRY]} />);
+
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(1));
   });
 
   it("explains the Registrierungs-QR while the Helfer is in no Dienst", () => {
