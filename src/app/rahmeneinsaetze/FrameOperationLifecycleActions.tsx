@@ -3,6 +3,7 @@
 import { Group, List, Menu, Radio, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useState } from "react";
+import { beginAction } from "@/app/action-notification";
 import type { ActionResult } from "@/app/action-result";
 import { ConfirmationModal } from "@/app/ConfirmationModal";
 import { IconButton } from "@/app/IconButton";
@@ -84,6 +85,17 @@ export function FrameOperationLifecycleActions({
   )
     return null;
 
+  // „Archiv erzeugen“ kann scheitern; der Grund kommt als Meldung, sonst
+  // bliebe der Klick ohne sichtbare Folge.
+  const createArchive = async () => {
+    const report = beginAction({
+      id: `archiv-erzeugen-${name}`,
+      title: `Archiv für „${name}“`,
+    });
+    const result = await onCreateArchive();
+    if (result.error) report(result.error);
+  };
+
   const close = async () => {
     const result = await onClose();
     if (!result.error) onMailArchive?.();
@@ -117,7 +129,7 @@ export function FrameOperationLifecycleActions({
             <Menu.Item onClick={closeConfirm.open}>Abschließen</Menu.Item>
           )}
           {status === "closed" && archiveMissing && (
-            <Menu.Item onClick={() => onCreateArchive()}>
+            <Menu.Item onClick={() => void createArchive()}>
               Archiv erzeugen
             </Menu.Item>
           )}
