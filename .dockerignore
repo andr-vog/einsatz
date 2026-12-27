@@ -21,6 +21,10 @@ tsconfig.tsbuildinfo
 **/*.fixtures.tsx
 src/test
 scripts/ci
+# Browsertests: Der Build prüft die Typen aller Dateien im Image, und diese
+# brauchen scripts/dev, das unten fehlt.
+e2e
+playwright.config.ts
 
 # Dev-/Doku-Dateien, die zum Bauen und Betreiben nicht gebraucht werden
 docs

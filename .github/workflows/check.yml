@@ -73,6 +73,11 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+      # Derselbe Bau wie auf dem Server: .dockerignore lässt Dateien weg, die der
+      # Build oben noch sieht. Fehlt davon eine, scheitert sonst erst das Update.
+      - name: Image bauen
+        run: docker build --tag einsatz/app:check .
+
       # Browser- und Mehrbenutzertests gegen den Build eben (Spezifikation 27,
       # PR 6): offline schreiben, zwei Plätze live, Übernahme, Abschluss mit
       # wartendem Gerät. Dazu axe-core auf den Hauptseiten, hell und dunkel
