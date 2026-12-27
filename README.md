@@ -532,6 +532,12 @@ Traccar-Client-App (Protokoll OsmAnd) per HTTPS an; die App spricht Traccar
   stellt das Image der Datenbank um und legt den Dump bereit; dann
   `… zurueckspielen /var/lib/einsatz/traccar/umzug.dump --ja` (mit
   Timescale-Vorbereitung) und `… einrichten --protokolle PORTS`.
+- **Speicherort der Datenbank:** Images bis Postgres 17 (etwa Timescale)
+  legten ihre Daten früher neben `traccar_pgdata` in ein namenloses Volume;
+  nach `docker compose down` startete Traccar dann mit leerer Datenbank.
+  `… datenbank-umziehen [--image timescale/timescaledb:2.32.3-pg17]` sichert,
+  zieht die Daten um und aktualisiert auf Wunsch das Image. Neue
+  Installationen brauchen das nicht.
 - **Umzug nur der Geräte:** `… uebernehmen --von https://traccar.alt.example.org`
   holt Gruppen und Geräte über die API (ohne Verlauf) und zeigt, welche
   Protokolle sie dort benutzt haben.
