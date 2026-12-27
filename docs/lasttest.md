@@ -68,7 +68,7 @@ Traccar keine Benachrichtigungen (E-Mail, Push) eingerichtet sind. Sonst
 Traccar abschalten:
 
 ```
-cd /opt/traccar && sudo docker compose down
+cd /opt/traccar && sudo docker compose stop
 ```
 
 ## 4. Kopie auf die neue Adresse umstellen

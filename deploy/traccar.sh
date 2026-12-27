@@ -47,6 +47,13 @@
 #   zurueckspielen DATEI --ja
 #        Einen pg_dump (-Fc) zurückspielen: aus der Sicherung oder von einem
 #        anderen Traccar mit Postgres (samt Verlauf). Ersetzt alles.
+#   datenbank-umziehen [--image IMAGE]
+#        Bei Postgres-Images bis 17 (etwa Timescale) lagen die Daten in einem
+#        namenlosen Volume, das "docker compose down" vom Container trennt:
+#        Danach startet Traccar mit leerer Datenbank. Sichert, kopiert die
+#        Daten ins Volume traccar_pgdata und prüft sie; bei einem Fehler läuft
+#        der alte Stand weiter. IMAGE wechselt dabei auf eine neuere Version
+#        mit derselben Postgres-Hauptversion (Sicherheitsupdates).
 #   status
 set -euo pipefail
 shopt -s inherit_errexit
@@ -81,6 +88,31 @@ set_var() {
     echo "$key=$value" >> "$file"
   fi
 }
+
+# ------------------------------------------------- Speicherort der Daten ---
+
+env_value() { sed -n "s#^$2=##p" "$1" 2>/dev/null | tail -n1; }
+
+# image_env IMAGE NAME: Umgebungsvariable, die das Image selbst setzt.
+image_env() {
+  docker image inspect "$1" >/dev/null 2>&1 || docker pull -q "$1" >/dev/null
+  docker image inspect "$1" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n "s#^$2=##p"
+}
+
+# Images bis Postgres 17 erklären /var/lib/postgresql/data selbst zum Volume.
+# Das verdeckt traccar_pgdata (eingehängt eine Ebene höher), und die Daten
+# landen namenlos daneben. PGDATA in db.env legt sie hinein, im selben Schema
+# wie Postgres 18. Nur für eine leere Datenbank oder nach dem Kopieren.
+set_pgdata() {
+  local image="$1" major
+  [ "$(image_env "$image" PGDATA)" = /var/lib/postgresql/data ] || return 0
+  major="$(image_env "$image" PG_MAJOR)"
+  [[ "$major" =~ ^[0-9]+$ ]] || die "Postgres-Version von $image unbekannt"
+  set_var "$TRACCAR_DIR/db.env" PGDATA "/var/lib/postgresql/$major/docker"
+}
+
+# Verzeichnis, in dem die laufende Datenbank ihre Daten hat.
+running_pgdata() { compose exec -T db sh -c 'echo "$PGDATA"'; }
 
 # ------------------------------------------------------------------- API ---
 
@@ -172,6 +204,9 @@ EOF
   # Die Ports schreibt "protokolle"; bis dahin nur die Weboberfläche.
   [ -f "$TRACCAR_DIR/compose.override.yaml" ] || write_override ""
 
+  docker volume inspect traccar_pgdata >/dev/null 2>&1 ||
+    set_pgdata "$(env_value "$env" TRACCAR_DB_IMAGE)"
+
   docker network inspect traccar_network >/dev/null 2>&1 || docker network create traccar_network >/dev/null
 
   setup_caddy "$domain"
@@ -198,6 +233,9 @@ EOF
     open="$(sed -n 's#^TRACCAR_PROTOKOLLE=##p' "$TRACCAR_DIR/.env" | sed 's#^osmand,\{0,1\}##')"
     cmd_protokolle "${open:--}"
   fi
+
+  [ "$(running_pgdata)" != /var/lib/postgresql/data ] ||
+    say "Achtung: Die Datenbank liegt in einem namenlosen Volume. Kein \"docker compose down\"; zuerst: $SELF datenbank-umziehen"
 
   say "Fertig"
   cat <<EOF
@@ -663,6 +701,7 @@ cmd_zurueckspielen() {
   # Ganz neu, mit dem Image aus .env (TRACCAR_DB_IMAGE): so passt auch ein
   # Wechsel auf Timescale, und nichts Altes bleibt liegen.
   compose down -v
+  set_pgdata "$(env_value "$TRACCAR_DIR/.env" TRACCAR_DB_IMAGE)"
   compose up -d --wait db
   # Den Dump einmal in den Container der Datenbank, dort zurückspielen.
   compose exec -T db sh -c 'cat > /tmp/traccar.dump' < "$file"
@@ -701,6 +740,80 @@ cmd_zurueckspielen() {
   echo "Danach: $SELF einrichten (Benutzer der App, Registrierung aus, Ports)"
 }
 
+# ---------------------------------------------------- datenbank-umziehen ---
+
+db_query() { compose exec -T db psql -X -v ON_ERROR_STOP=1 -U traccar -d traccar -Atc "$1"; }
+db_counts() { db_query 'SELECT (SELECT count(*) FROM tc_devices), (SELECT count(*) FROM tc_positions)'; }
+
+cmd_datenbank_umziehen() {
+  local env="$TRACCAR_DIR/.env" db_env="$TRACCAR_DIR/db.env" image old_image
+  [ -f "$env" ] || die "$env fehlt: zuerst $SELF einrichten"
+  old_image="$(env_value "$env" TRACCAR_DB_IMAGE)"
+  image="$old_image"
+  case "${1:-}" in
+    "") ;;
+    --image) image="${2:?}" ;;
+    *) die "unbekannte Option $1" ;;
+  esac
+  if [ "$(running_pgdata)" != /var/lib/postgresql/data ]; then
+    echo "Die Daten liegen schon in traccar_pgdata, nichts umzuziehen."
+    return 0
+  fi
+  [ "$(image_env "$image" PG_MAJOR)" = "$(image_env "$old_image" PG_MAJOR)" ] ||
+    die "$image hat eine andere Postgres-Hauptversion als $old_image"
+
+  local container source target before after
+  container="$(compose ps -q db)"
+  source="$(docker inspect "$container" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')"
+  [ -n "$source" ] || die "kein Volume unter /var/lib/postgresql/data gefunden"
+  target="$(image_env "$old_image" PG_MAJOR)/docker"
+
+  say "Vorher sichern"
+  cmd_sichern
+
+  say "Traccar anhalten"
+  compose stop traccar
+  before="$(db_counts)" || { compose up -d; die "Datenbank nicht lesbar, nichts geändert"; }
+  compose stop db
+
+  # Die alten Einstellungen; bei einem Fehler gelten sie wieder. Das
+  # namenlose Volume wird nur gelesen und bleibt am Container der Datenbank.
+  local backup
+  backup="$(mktemp -d)"
+  cp -p "$env" "$backup/.env"
+  [ ! -f "$db_env" ] || cp -p "$db_env" "$backup/db.env"
+  back() {
+    cp -p "$backup/.env" "$env"
+    if [ -f "$backup/db.env" ]; then cp -p "$backup/db.env" "$db_env"; else rm -f "$db_env"; fi
+    rm -rf "$backup"
+    compose up -d --wait || true
+    die "$1; der alte Stand läuft wieder"
+  }
+
+  say "Daten kopieren ($source -> traccar_pgdata/$target)"
+  docker run --rm --network none --entrypoint sh \
+    -v "$source:/from:ro" -v traccar_pgdata:/to "$old_image" \
+    -c "rm -rf '/to/$target' && mkdir -p '/to/$target' && cp -a /from/. '/to/$target/'" ||
+    back "Kopieren gescheitert"
+
+  say "Datenbank am neuen Ort starten ($image)"
+  set_var "$env" TRACCAR_DB_IMAGE "$image"
+  (set_pgdata "$old_image") || back "PGDATA nicht gesetzt"
+  compose up -d --wait db || back "Die Datenbank startet nicht"
+  [ "$(running_pgdata)" = "/var/lib/postgresql/$target" ] || back "Die Datenbank benutzt den neuen Ort nicht"
+  if [ -n "$(db_query "SELECT 1 FROM pg_extension WHERE extname = 'timescaledb'")" ]; then
+    db_query 'ALTER EXTENSION timescaledb UPDATE' || back "Timescale ließ sich nicht aktualisieren"
+  fi
+  after="$(db_counts)" || back "Die Datenbank ist nicht lesbar"
+  [ "$before" = "$after" ] || back "Geräte|Positionen vorher $before, nachher $after"
+  rm -rf "$backup"
+
+  compose up -d --wait
+  say "Fertig: $after Geräte|Positionen, $(db_query 'SHOW server_version')"
+  echo "Das alte Volume $source bleibt als Rückfall liegen. Nach ein paar Tagen löschen:"
+  echo "  cd $TRACCAR_DIR && docker compose down && docker compose up -d --wait && docker volume rm $source"
+}
+
 cmd_status() {
   compose ps
   cmd_protokolle
@@ -716,6 +829,7 @@ case "${1:-}" in
   app-rechte) cmd_app_rechte ;;
   sichern) cmd_sichern ;;
   zurueckspielen) shift; cmd_zurueckspielen "$@" ;;
+  datenbank-umziehen) shift; cmd_datenbank_umziehen "$@" ;;
   status) cmd_status ;;
   -h | --help | "") usage ;;
   *) die "unbekannter Aufruf $1 (--help zeigt alle)" ;;
