@@ -363,8 +363,14 @@ cmd_pruefen() {
     if [ -n "${PRUEFEN_OHNE_DOCKER:-}" ]; then
       [ -s "$work/traccar/traccar.dump" ] || die "traccar.dump fehlt in der Sicherung"
     else
-      docker run --rm -i --network none postgres:18 pg_restore --list < "$work/traccar/traccar.dump" | grep -q 'TABLE public tc_devices' ||
-        die "traccar.dump aus der Sicherung ist nicht lesbar"
+      # Das Verzeichnis erst ganz lesen, dann durchsuchen: „| grep -q“ schließt
+      # beim ersten Treffer, docker bricht mit „broken pipe“ ab, und pipefail
+      # macht daraus einen Fehler, obwohl der Dump in Ordnung ist.
+      local toc
+      toc="$(read_dump --list)" || die "traccar.dump aus der Sicherung ist nicht lesbar"
+      grep -q 'TABLE public tc_devices' <<< "$toc" || die "traccar.dump enthält die Tabelle tc_devices nicht"
+      # --list liest nur den Anfang; erst das hier liest auch alle Daten.
+      read_dump --file=/dev/null || die "traccar.dump aus der Sicherung ist beschädigt"
       echo "traccar.dump lesbar."
     fi
   fi
@@ -378,6 +384,11 @@ cmd_pruefen() {
     echo "Achtung: Seit der letzten externen Sicherung sind Schlüssel dazugekommen; $0 sichern."
   say "Rücksicherungstest bestanden"
   date '+%Y-%m-%d %H:%M:%S' > "$STATE_DIR/extern-pruefung.ok"
+}
+
+# pg_restore auf den zurückgeholten Dump von Traccar, ohne Datenbank.
+read_dump() {
+  docker run --rm -i --network none postgres:18 pg_restore "$@" < "$work/traccar/traccar.dump"
 }
 
 # Ein Kommando im Image der App, mit AUTH_ENCRYPTION_KEY aus der .env und
