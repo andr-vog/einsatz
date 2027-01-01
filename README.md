@@ -773,7 +773,8 @@ größeren Update:**
 `pruefen` prüft beide Repositories (mit 5 % der Daten), holt die neueste
 Sicherung der App und alle Schlüssel in ein Wegwerf-Verzeichnis und öffnet sie
 im Image der App mit `AUTH_ENCRYPTION_KEY` (`backup verify`, `npm run
-patient:keys -- verify`). Danach ist das Verzeichnis wieder weg. Eine
+patient:keys -- verify`). Läuft Traccar auf dem Server, liest `pruefen` auch
+dessen Dump einmal ganz. Danach ist das Verzeichnis wieder weg. Eine
 Warnung zur Zahl der Schlüssel heißt nur, dass seit der letzten externen
 Sicherung ein Rahmeneinsatz einen Schlüssel bekam.
 

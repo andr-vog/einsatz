@@ -708,13 +708,16 @@ cmd_zurueckspielen() {
   # Eigentümer in der Quelle (etwa ein anderer Rollenname): Timescale legt
   # seine Hintergrund-Jobs (Aufbewahrung) mit Eigentümer ab, und den gibt es
   # beim Zurückspielen sonst nicht. Danach geht alles an traccar.
-  local owners owner
-  owners="$(compose exec -T db pg_restore --list /tmp/traccar.dump | awk '/^[0-9]+;/ && !/EXTENSION/ && NF > 6 {print $NF}' | sort -u | grep -vx traccar || true)"
+  local toc owners owner
+  # Erst ganz lesen, dann durchsuchen: „| grep -q“ bräche docker beim ersten
+  # Treffer ab, und mit pipefail gälte ein Timescale-Dump als gewöhnlicher.
+  toc="$(compose exec -T db pg_restore --list /tmp/traccar.dump)" || die "$file ist nicht lesbar"
+  owners="$(awk '/^[0-9]+;/ && !/EXTENSION/ && NF > 6 {print $NF}' <<< "$toc" | sort -u | grep -vx traccar || true)"
   for owner in $owners; do
     [[ "$owner" =~ ^[a-z_][a-z0-9_]*$ ]] || die "unerwarteter Eigentümer im Dump: $owner"
     compose exec -T db psql -q -U traccar -d postgres -c "DO \$\$BEGIN CREATE ROLE $owner NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END\$\$" >/dev/null
   done
-  if compose exec -T db pg_restore --list /tmp/traccar.dump | grep -q 'EXTENSION - timescaledb'; then
+  if grep -q 'EXTENSION - timescaledb' <<< "$toc"; then
     # Timescale: Erweiterung vorher anlegen und in den Restore-Modus; das
     # Image der Datenbank muss dieselbe Timescale-Version haben wie die Quelle.
     compose exec -T db psql -q -v ON_ERROR_STOP=1 -U traccar -d traccar \
