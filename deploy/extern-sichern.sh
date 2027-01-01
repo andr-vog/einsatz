@@ -304,8 +304,10 @@ with_ping() {
   local log rc
   log="$(mktemp)"
   curl -fsS -m 10 --retry 3 -o /dev/null "$url/start" || true
+  # set +e nur für die Pipe. Im Kommando selbst muss set -e wieder gelten,
+  # sonst liefe es nach einem gescheiterten restic weiter und meldete Erfolg.
   set +e
-  ("$@") 2>&1 | tee "$log"
+  (set -e; "$@") 2>&1 | tee "$log"
   rc=${PIPESTATUS[0]}
   set -e
   tail -c 10000 "$log" | curl -fsS -m 10 --retry 3 -o /dev/null --data-binary @- "$url/$rc" || true
